@@ -47,7 +47,7 @@ describe("RunTrace lê as DUAS origens de tool_call (#2550)", () => {
     render(<RunTrace toolCalls={[PROPOSTA_PREVIA]} />);
 
     expect(screen.getByText("save_lead_note")).toBeInTheDocument();
-    expect(screen.queryByText("(sem nome)")).toBeNull();
+    expect(screen.queryByText("(no name)")).toBeNull();
 
     const args = screen.getByText(/Prefere ligação à tarde/);
     expect(args.tagName).toBe("PRE");
@@ -60,7 +60,7 @@ describe("RunTrace lê as DUAS origens de tool_call (#2550)", () => {
     render(<RunTrace toolCalls={[PASSO_TOOL_NAME]} />);
 
     expect(screen.getByText("crm_get_lead")).toBeInTheDocument();
-    expect(screen.queryByText("(sem nome)")).toBeNull();
+    expect(screen.queryByText("(no name)")).toBeNull();
 
     const args = screen.getByText(/"lead-1"/);
     expect(args.tagName).toBe("PRE");
@@ -70,7 +70,7 @@ describe("RunTrace lê as DUAS origens de tool_call (#2550)", () => {
   it("sem nenhum dos dois formatos, segue caindo em (sem nome) e Args —", () => {
     render(<RunTrace toolCalls={[{ step: 1, result: "ok" }]} />);
 
-    expect(screen.getByText("(sem nome)")).toBeInTheDocument();
+    expect(screen.getByText("(no name)")).toBeInTheDocument();
     // vários "—" na tela (latência, horários, Args…): o Args é um deles.
     const tracos = screen.getAllByText("—");
     expect(tracos.some((el) => el.tagName === "PRE")).toBe(true);

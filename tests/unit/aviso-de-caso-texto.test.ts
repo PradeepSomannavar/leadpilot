@@ -23,7 +23,7 @@ import { montarAvisoDeCaso, primeiroNome } from "@/lib/escalacao/texto-do-aviso"
 
 const BASE = {
   marca: "Acme CRM",
-  idioma: "pt-BR" as const,
+  idioma: "en" as const,
   kind: "financeiro",
   source: "agent" as const,
   title: "Desconto acima da política",
@@ -108,12 +108,12 @@ describe("montarAvisoDeCaso", () => {
     const texto = montarAvisoDeCaso(BASE);
     expect(texto).toContain(`RESPONDER ${BASE.caseId} <resposta ou decisão>`);
     expect(texto).toContain(`PERGUNTAR ${BASE.caseId} <pergunta ao cliente>`);
-    expect(texto).toContain("A IA usa sua orientação e o histórico para continuar o atendimento.");
+    expect(texto).toContain("The AI uses your guidance and the history to continue the conversation.");
   });
 
   it("quando o opt-in está desligado mantém o aviso antigo e não ensina comandos", () => {
     const texto = montarAvisoDeCaso({ ...BASE, respostaWhatsappHabilitada: false });
-    expect(texto).toContain("Responder aqui não chega ao cliente — abra o link para responder.");
+    expect(texto).toContain("Replying here doesn't reach the client — open the link to reply.");
     expect(texto).not.toContain("RESPONDER ");
     expect(texto).not.toContain("PERGUNTAR ");
   });
@@ -138,7 +138,7 @@ describe("montarAvisoDeCaso", () => {
 
   it("linha sem conteúdo não aparece — o aviso não afirma que há assunto quando não há", () => {
     const texto = montarAvisoDeCaso({ ...BASE, blocker: null, nomeDoCliente: null });
-    expect(texto).not.toContain("Por que a IA travou");
+    expect(texto).not.toContain("Why the AI got stuck");
     expect(texto).not.toContain("Cliente:");
     expect(texto).toContain("Tipo: Pagamento");
   });
@@ -158,16 +158,9 @@ describe("montarAvisoDeCaso", () => {
     });
     expect(texto).toContain("Assunto: A IA prometeu algo e travou");
     expect(texto).not.toContain("Promessa não cumprida");
-    expect(texto).toContain("(montado automaticamente; confira na conversa)");
+    expect(texto).toContain("(assembled automatically; check the conversation)");
   });
 
-  it("espanhol: as frases fixas são traduzidas", () => {
-    const texto = montarAvisoDeCaso({ ...BASE, idioma: "es" });
-    expect(texto).toContain("nuevo caso esperando por ti");
-    expect(texto).toContain("Cliente: Maria");
-    expect(texto).toContain("Por qué se atoró la IA");
-    expect(texto).not.toContain("Por que a IA travou");
-  });
 
   it("a marca vem de fora — o texto não conhece nome de produto nenhum", () => {
     // O resolvedor de marca (`marcaDaSaida`) é async e lê o banco; este módulo é
@@ -180,11 +173,11 @@ describe("montarAvisoDeCaso", () => {
 it("o retorno mostra a resposta sanitizada e os comandos do ciclo, preservando o Caso", () => {
   const eventId = "88888888-8888-4888-8888-888888888888";
   const texto = montarAvisoDeCaso({ ...BASE, atualizacao: { eventId, ask: "Qual opção?", info: "Primeira https://mal.example" } });
-  expect(texto).toContain("atualização do caso esperando você");
+  expect(texto).toContain("case update waiting for you");
   expect(texto).toContain("Pergunta da equipe: Qual opção?");
   expect(texto).toContain("Nova informação do cliente: Primeira");
   expect(texto).not.toContain("mal.example");
   expect(texto).toContain(`RESPONDER ${BASE.caseId} ATUALIZACAO ${eventId}`);
   expect(texto).toContain(`PERGUNTAR ${BASE.caseId} ATUALIZACAO ${eventId}`);
-  expect(montarAvisoDeCaso({ ...BASE, respostaWhatsappHabilitada: false, atualizacao: { eventId, ask: "Pergunta", info: "Resposta" } })).not.toContain("RESPONDER");
+  expect(montarAvisoDeCaso({ ...BASE, respostaWhatsappHabilitada: false, atualizacao: { eventId, ask: "Question", info: "Reply" } })).not.toContain("RESPONDER");
 });

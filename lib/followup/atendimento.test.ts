@@ -211,7 +211,7 @@ function estadoCom(
       current_node_id: "t",
       status: "coletando",
     },
-    nomeDoFluxo: "Cadastro",
+    nomeDoFluxo: "Sign-up",
     checklist,
     valores,
     tentativas,
@@ -474,7 +474,7 @@ describe("finalizarFluxoDeAtendimento — encadeamento", () => {
 
 describe("montarResumoDoRoteiro (passa-bastão e tela, D4 — sem síntese por modelo)", () => {
   it("rótulo: valor na ordem das perguntas, e o que falta aparece marcado", () => {
-    const resumo = montarResumoDoRoteiro({ nomeDoFluxo: "Cadastro", checklist: cidadeECnh(), valores: { cidade: "Campinas" } });
+    const resumo = montarResumoDoRoteiro({ nomeDoFluxo: "Sign-up", checklist: cidadeECnh(), valores: { cidade: "Campinas" } });
     expect(resumo).toBe('Roteiro "Cadastro" — cidade: Campinas; cnh: (não respondido)');
   });
 
@@ -561,8 +561,8 @@ describe("roteiro já concluído: recomeça só se o roteiro permitir", () => {
 
   it("gatilho: o roteiro concluído sai da disputa e a palavra vai para o outro", async () => {
     const { pool, chamadas } = bancoDoGatilho([
-      { id: "cadastro", nome: "Cadastro", graph: { ...grafoCom(), settings: { max_tentativas_pergunta: 3, gatilhos: ["quero"] } } as FlowGraph, ja_concluiu: true },
-      { id: "agenda", nome: "Agenda", graph: { ...grafoCom(), settings: { max_tentativas_pergunta: 3, gatilhos: ["quero"] } } as FlowGraph, ja_concluiu: false },
+      { id: "cadastro", nome: "Sign-up", graph: { ...grafoCom(), settings: { max_tentativas_pergunta: 3, gatilhos: ["quero"] } } as FlowGraph, ja_concluiu: true },
+      { id: "agenda", nome: "Calendar", graph: { ...grafoCom(), settings: { max_tentativas_pergunta: 3, gatilhos: ["quero"] } } as FlowGraph, ja_concluiu: false },
     ]);
     const r = await escolherFluxoPeloGatilho(pool, { organizationId: ORG, contactId: "ct-1", texto: "quero" });
     expect(r?.id).toBe("agenda");
@@ -576,7 +576,7 @@ describe("roteiro já concluído: recomeça só se o roteiro permitir", () => {
 
   it("gatilho: com `pode_recomecar`, o roteiro concluído volta a ganhar a palavra", async () => {
     const { pool } = bancoDoGatilho([
-      { id: "agenda", nome: "Agenda", graph: { ...grafoCom(), settings: { max_tentativas_pergunta: 3, gatilhos: ["agendar"], pode_recomecar: true } } as FlowGraph, ja_concluiu: true },
+      { id: "agenda", nome: "Calendar", graph: { ...grafoCom(), settings: { max_tentativas_pergunta: 3, gatilhos: ["agendar"], pode_recomecar: true } } as FlowGraph, ja_concluiu: true },
     ]);
     const r = await escolherFluxoPeloGatilho(pool, { organizationId: ORG, contactId: "ct-1", texto: "quero agendar" });
     expect(r?.id).toBe("agenda");
@@ -659,10 +659,10 @@ describe("roteiro já concluído: recomeça só se o roteiro permitir", () => {
 
   it("etapa: o card na etapa do roteiro liga o roteiro, e a etapa é lida do CARD do contato", async () => {
     const { pool, chamadas } = bancoDaEtapa(ETAPA_X, [
-      { id: "proposta", nome: "Proposta", graph: { ...grafoCom(), settings: porEtapa(ETAPA_X) } as FlowGraph, ja_concluiu: false },
+      { id: "proposta", nome: "Proposal", graph: { ...grafoCom(), settings: porEtapa(ETAPA_X) } as FlowGraph, ja_concluiu: false },
     ]);
     const r = await escolherFluxoPelaEtapa(pool, { organizationId: ORG, contactId: "ct-1" });
-    expect(r).toEqual({ id: "proposta", nome: "Proposta" });
+    expect(r).toEqual({ id: "proposta", nome: "Proposal" });
     // O card vem do contato DESTA organização, pela mesma leitura que o motor usa.
     expect(chamadas[0]!.params).toEqual([ORG, "ct-1"]);
     expect(chamadas[0]!.sql).toMatch(/from crm_leads/);
@@ -673,14 +673,14 @@ describe("roteiro já concluído: recomeça só se o roteiro permitir", () => {
 
   it("etapa: o card em OUTRA etapa não liga este roteiro", async () => {
     const { pool } = bancoDaEtapa(ETAPA_Y, [
-      { id: "proposta", nome: "Proposta", graph: { ...grafoCom(), settings: porEtapa(ETAPA_X) } as FlowGraph, ja_concluiu: false },
+      { id: "proposta", nome: "Proposal", graph: { ...grafoCom(), settings: porEtapa(ETAPA_X) } as FlowGraph, ja_concluiu: false },
     ]);
     expect(await escolherFluxoPelaEtapa(pool, { organizationId: ORG, contactId: "ct-1" })).toBeNull();
   });
 
   it("etapa: contato sem card não liga nada — e nem paga a consulta dos roteiros", async () => {
     const { pool, chamadas } = bancoDaEtapa(null, [
-      { id: "proposta", nome: "Proposta", graph: { ...grafoCom(), settings: porEtapa(ETAPA_X) } as FlowGraph, ja_concluiu: false },
+      { id: "proposta", nome: "Proposal", graph: { ...grafoCom(), settings: porEtapa(ETAPA_X) } as FlowGraph, ja_concluiu: false },
     ]);
     expect(await escolherFluxoPelaEtapa(pool, { organizationId: ORG, contactId: "ct-1" })).toBeNull();
     expect(chamadas).toHaveLength(1);
@@ -715,7 +715,7 @@ describe("roteiro já concluído: recomeça só se o roteiro permitir", () => {
   it("⭐ ENTRADA JÁ GASTA: o enrollment nascido depois de o card entrar na etapa tira o roteiro da disputa", async () => {
     const { pool, chamadas } = bancoDaEtapa(
       ETAPA_X,
-      [{ id: "proposta", nome: "Proposta", graph: { ...grafoCom(), settings: porEtapa(ETAPA_X) } as FlowGraph, ja_concluiu: false }],
+      [{ id: "proposta", nome: "Proposal", graph: { ...grafoCom(), settings: porEtapa(ETAPA_X) } as FlowGraph, ja_concluiu: false }],
       { enrollments: [{ pointer_id: "proposta", started_at: DEPOIS_DA_ENTRADA }] },
     );
     expect(await escolherFluxoPelaEtapa(pool, { organizationId: ORG, contactId: "ct-1" })).toBeNull();
@@ -732,7 +732,7 @@ describe("roteiro já concluído: recomeça só se o roteiro permitir", () => {
   it("entrada NOVA: enrollment nascido antes de o card voltar à etapa não gasta esta entrada", async () => {
     const { pool } = bancoDaEtapa(
       ETAPA_X,
-      [{ id: "proposta", nome: "Proposta", graph: { ...grafoCom(), settings: porEtapa(ETAPA_X) } as FlowGraph, ja_concluiu: false }],
+      [{ id: "proposta", nome: "Proposal", graph: { ...grafoCom(), settings: porEtapa(ETAPA_X) } as FlowGraph, ja_concluiu: false }],
       { enrollments: [{ pointer_id: "proposta", started_at: ANTES_DA_ENTRADA }] },
     );
     expect((await escolherFluxoPelaEtapa(pool, { organizationId: ORG, contactId: "ct-1" }))?.id).toBe("proposta");
@@ -747,7 +747,7 @@ describe("roteiro já concluído: recomeça só se o roteiro permitir", () => {
       [
         {
           id: "agenda",
-          nome: "Agenda",
+          nome: "Calendar",
           graph: { ...grafoCom(), settings: { ...porEtapa(ETAPA_X), pode_recomecar: true } } as FlowGraph,
           ja_concluiu: true,
         },
@@ -760,7 +760,7 @@ describe("roteiro já concluído: recomeça só se o roteiro permitir", () => {
   it("⭐ card criado DIRETO na etapa (sem `stage_changed_at`): a entrada é o `created_at` do card", async () => {
     const roteiro = {
       id: "proposta",
-      nome: "Proposta",
+      nome: "Proposal",
       graph: { ...grafoCom(), settings: porEtapa(ETAPA_X) } as FlowGraph,
       ja_concluiu: false,
     };
@@ -785,7 +785,7 @@ describe("roteiro já concluído: recomeça só se o roteiro permitir", () => {
     // entre as duas datas é ANTERIOR à entrada e não a gasta.
     const { pool } = bancoDaEtapa(
       ETAPA_X,
-      [{ id: "proposta", nome: "Proposta", graph: { ...grafoCom(), settings: porEtapa(ETAPA_X) } as FlowGraph, ja_concluiu: false }],
+      [{ id: "proposta", nome: "Proposal", graph: { ...grafoCom(), settings: porEtapa(ETAPA_X) } as FlowGraph, ja_concluiu: false }],
       {
         stageChangedAt: ENTRADA,
         createdAt: ANTES_DA_ENTRADA,
@@ -804,7 +804,7 @@ describe("roteiro já concluído: recomeça só se o roteiro permitir", () => {
       [
         {
           id: "agenda",
-          nome: "Agenda",
+          nome: "Calendar",
           graph: { ...grafoCom(), settings: { ...porEtapa(ETAPA_X), pode_recomecar: true } } as FlowGraph,
           ja_concluiu: true,
         },
@@ -823,12 +823,12 @@ describe("roteiro já concluído: recomeça só se o roteiro permitir", () => {
     // changelog dizem isso ao operador (revisão do #3253, caso 3).
     const { pool } = bancoDaEtapa(
       ETAPA_X,
-      [{ id: "proposta", nome: "Proposta", graph: { ...grafoCom(), settings: porEtapa(ETAPA_X) } as FlowGraph, ja_concluiu: false }],
+      [{ id: "proposta", nome: "Proposal", graph: { ...grafoCom(), settings: porEtapa(ETAPA_X) } as FlowGraph, ja_concluiu: false }],
       { stageChangedAt: new Date("2026-01-01T00:00:00Z") },
     );
     expect(await escolherFluxoDoTurno(pool, { organizationId: ORG, contactId: "ct-1", texto: "oi" })).toEqual({
       id: "proposta",
-      nome: "Proposta",
+      nome: "Proposal",
       origem: "etapa",
     });
   });
@@ -836,7 +836,7 @@ describe("roteiro já concluído: recomeça só se o roteiro permitir", () => {
   it("etapa: card sem data de entrada legível — nada liga, e nenhum roteiro é consultado", async () => {
     const { pool, chamadas } = bancoDaEtapa(
       ETAPA_X,
-      [{ id: "proposta", nome: "Proposta", graph: { ...grafoCom(), settings: porEtapa(ETAPA_X) } as FlowGraph, ja_concluiu: false }],
+      [{ id: "proposta", nome: "Proposal", graph: { ...grafoCom(), settings: porEtapa(ETAPA_X) } as FlowGraph, ja_concluiu: false }],
       { stageChangedAt: null, createdAt: null },
     );
     expect(await escolherFluxoPelaEtapa(pool, { organizationId: ORG, contactId: "ct-1" })).toBeNull();
@@ -850,7 +850,7 @@ describe("roteiro já concluído: recomeça só se o roteiro permitir", () => {
   it("⭐ card GANHO parado na etapa não liga o roteiro — e a leitura dos roteiros nem acontece", async () => {
     const { pool, chamadas } = bancoDaEtapa(
       ETAPA_X,
-      [{ id: "proposta", nome: "Proposta", graph: { ...grafoCom(), settings: porEtapa(ETAPA_X) } as FlowGraph, ja_concluiu: false }],
+      [{ id: "proposta", nome: "Proposal", graph: { ...grafoCom(), settings: porEtapa(ETAPA_X) } as FlowGraph, ja_concluiu: false }],
       { status: "won" },
     );
     expect(await escolherFluxoPelaEtapa(pool, { organizationId: ORG, contactId: "ct-1" })).toBeNull();
@@ -863,7 +863,7 @@ describe("roteiro já concluído: recomeça só se o roteiro permitir", () => {
   it("⭐ card PERDIDO parado na etapa também não liga o roteiro", async () => {
     const { pool } = bancoDaEtapa(
       ETAPA_X,
-      [{ id: "proposta", nome: "Proposta", graph: { ...grafoCom(), settings: porEtapa(ETAPA_X) } as FlowGraph, ja_concluiu: false }],
+      [{ id: "proposta", nome: "Proposal", graph: { ...grafoCom(), settings: porEtapa(ETAPA_X) } as FlowGraph, ja_concluiu: false }],
       { status: "lost" },
     );
     expect(await escolherFluxoPelaEtapa(pool, { organizationId: ORG, contactId: "ct-1" })).toBeNull();
@@ -872,7 +872,7 @@ describe("roteiro já concluído: recomeça só se o roteiro permitir", () => {
   it("card ABERTO na mesma etapa segue ligando (o filtro não fechou a porta boa)", async () => {
     const { pool } = bancoDaEtapa(
       ETAPA_X,
-      [{ id: "proposta", nome: "Proposta", graph: { ...grafoCom(), settings: porEtapa(ETAPA_X) } as FlowGraph, ja_concluiu: false }],
+      [{ id: "proposta", nome: "Proposal", graph: { ...grafoCom(), settings: porEtapa(ETAPA_X) } as FlowGraph, ja_concluiu: false }],
       { status: "open" },
     );
     expect((await escolherFluxoPelaEtapa(pool, { organizationId: ORG, contactId: "ct-1" }))?.id).toBe("proposta");
@@ -884,11 +884,11 @@ describe("roteiro já concluído: recomeça só se o roteiro permitir", () => {
 
   it("⭐ palavra-gatilho que NÃO casa: a lista de roteiros ativos é lida uma vez só, e a etapa a reaproveita", async () => {
     const { pool, chamadas } = bancoDaEtapa(ETAPA_X, [
-      { id: "proposta", nome: "Proposta", graph: { ...grafoCom(), settings: porEtapa(ETAPA_X) } as FlowGraph, ja_concluiu: false },
+      { id: "proposta", nome: "Proposal", graph: { ...grafoCom(), settings: porEtapa(ETAPA_X) } as FlowGraph, ja_concluiu: false },
     ]);
     const r = await escolherFluxoDoTurno(pool, { organizationId: ORG, contactId: "ct-1", texto: "oi, tudo bem?" });
     // A etapa decide, e as duas portas custaram UMA leitura de roteiros.
-    expect(r).toEqual({ id: "proposta", nome: "Proposta", origem: "etapa" });
+    expect(r).toEqual({ id: "proposta", nome: "Proposal", origem: "etapa" });
     expect(chamadas.filter((c) => /from followup_flow_pointers p/.test(c.sql))).toHaveLength(1);
     // A ordem é a declarada: a palavra-gatilho lê os roteiros, e só então o card.
     expect(chamadas[0]!.sql).toMatch(/from followup_flow_pointers p/);
@@ -899,19 +899,19 @@ describe("roteiro já concluído: recomeça só se o roteiro permitir", () => {
     const { pool, chamadas } = bancoDaEtapa(ETAPA_X, [
       {
         id: "cadastro",
-        nome: "Cadastro",
+        nome: "Sign-up",
         graph: { ...grafoCom(), settings: { max_tentativas_pergunta: 3, gatilhos: ["quero"], etapas_do_funil: [ETAPA_X] } } as FlowGraph,
         ja_concluiu: false,
       },
     ]);
     const r = await escolherFluxoDoTurno(pool, { organizationId: ORG, contactId: "ct-1", texto: "quero" });
-    expect(r).toEqual({ id: "cadastro", nome: "Cadastro", origem: "gatilho" });
+    expect(r).toEqual({ id: "cadastro", nome: "Sign-up", origem: "gatilho" });
     expect(chamadas.some((c) => /from crm_leads/.test(c.sql))).toBe(false);
   });
 
   it("contato sem card aberto: nenhuma leitura de roteiros é paga à toa", async () => {
     const { pool, chamadas } = bancoDaEtapa(null, [
-      { id: "proposta", nome: "Proposta", graph: { ...grafoCom(), settings: porEtapa(ETAPA_X) } as FlowGraph, ja_concluiu: false },
+      { id: "proposta", nome: "Proposal", graph: { ...grafoCom(), settings: porEtapa(ETAPA_X) } as FlowGraph, ja_concluiu: false },
     ]);
     const r = await escolherFluxoDoTurno(pool, { organizationId: ORG, contactId: "ct-1", texto: "oi, tudo bem?" });
     expect(r).toBeNull();

@@ -63,7 +63,7 @@ async function login(page: Page, email: string): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(creds.password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app\//);
 }
 
@@ -76,7 +76,7 @@ test("o retorno marcado pelo agente aparece no Radar e na linha do tempo", async
   await login(page, creds.users.manager!.email);
 
   await page.goto("/app/radar");
-  await expect(page.getByRole("heading", { name: "Radar de risco" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Risk radar" })).toBeVisible();
 
   const linha = page.locator('[data-testid="radar-item"]', { hasText: creds.retorno.lead_title });
   await expect(linha).toBeVisible();
@@ -110,13 +110,13 @@ test("a linha do tempo do negócio mostra o retorno em português de gente", asy
 
   await page.getByRole("button", { name: creds.retorno.lead_title, exact: true }).click();
   const dossie = page.getByRole("dialog").first();
-  await expect(dossie.getByText("Retorno agendado", { exact: true }).first()).toBeVisible();
+  await expect(dossie.getByText("Follow-up scheduled", { exact: true }).first()).toBeVisible();
 
   // O que o operador LÊ, não o que a API devolve: rótulo humano, sem
   // identificador técnico e sem a frase repetida.
   const linha = (await dossie.innerText()).split("LINHA DO TEMPO")[1] ?? "";
   expect(linha).not.toMatch(/followup_scheduled|followup_cancelled|demand_closed/);
-  expect(linha).not.toContain("Atividade registrada");
+  expect(linha).not.toContain("Activity logged");
   await captura(page, "w2-retorno-na-linha-do-tempo.png");
 });
 
@@ -128,17 +128,17 @@ test("uma pessoa desmarca o retorno pela fila, e o agente descobre", async ({ pa
 
   const linha = page.locator('[data-testid="queue-row"]', { hasText: creds.retorno.contact_name });
   await expect(linha).toBeVisible();
-  await expect(linha).toContainText("Agendada");
+  await expect(linha).toContainText("Scheduled");
   await captura(page, "w2-retorno-na-fila-agendada.png");
 
   await linha.getByTestId("cancelar-item-da-fila").click();
-  await expect(page.getByText("Cancelar este retorno?")).toBeVisible();
+  await expect(page.getByText("Cancel this follow-up?")).toBeVisible();
   await captura(page, "w2-retorno-dialogo-de-cancelamento.png");
-  await page.getByRole("button", { name: "Cancelar retorno" }).click();
+  await page.getByRole("button", { name: "Cancel follow-up" }).click();
 
   // ⚠️ "Cancelada", não "Concluída". Antes desta wave `enabled=false` era as duas
   // coisas, e a fila dizia ao operador que a mensagem tinha saído.
-  await expect(linha).toContainText("Cancelada", { timeout: 15_000 });
+  await expect(linha).toContainText("Canceled", { timeout: 15_000 });
   await captura(page, "w2-retorno-na-fila-cancelada.png");
 
   // A OUTRA PONTA: o agente, consultando pela capacidade real, vê o

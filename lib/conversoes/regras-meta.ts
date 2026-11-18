@@ -20,11 +20,11 @@ import type { ChannelConversionInput } from "@/lib/channels/types";
  * como evento personalizado e não alimentaria a otimização padrão.
  */
 export const EVENTOS_DA_META = [
-  { valor: "LeadSubmitted", rotulo: "Lead enviado" },
-  { valor: "QualifiedLead", rotulo: "Lead qualificado" },
-  { valor: "InitiateCheckout", rotulo: "Início de compra (orçamento)" },
-  { valor: "AddToCart", rotulo: "Adicionou ao carrinho" },
-  { valor: "ViewContent", rotulo: "Viu o conteúdo" },
+  { valor: "LeadSubmitted", rotulo: "Lead submitted" },
+  { valor: "QualifiedLead", rotulo: "Qualified lead" },
+  { valor: "InitiateCheckout", rotulo: "Checkout started (quote)" },
+  { valor: "AddToCart", rotulo: "Added to cart" },
+  { valor: "ViewContent", rotulo: "Viewed content" },
 ] as const;
 
 export type EventoDaMeta = (typeof EVENTOS_DA_META)[number]["valor"];

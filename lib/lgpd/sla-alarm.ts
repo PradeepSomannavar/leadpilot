@@ -182,19 +182,19 @@ export async function triggerSlaAlarm(
       const etiqueta = noBrasil
         ? "[LGPD]"
         : daLoja
-          ? t("[Apagamento da loja]")
-          : t("[Pedido de titular]");
+          ? t("[Store erasure]")
+          : t("[Data subject request]");
       // Item 1 da #2347: passado o mês do art. 12.º, n.º 3, o rodapé não pode
       // mais dizer que o prazo interno é "mais curto que o legal" — nesse ponto
       // o prazo legal TAMBÉM venceu e a frase fazia parecer que havia folga.
       const mesLegalVencido = mesLegalDoPedidoVencido(request.received_at, agora);
       const rodapeForaDoBrasil = daLoja
-        ? t("Prazo interno do sistema.")
+        ? t("System internal deadline.")
         : prazoInternoForaDoBrasil(perfil, mesLegalVencido, t);
       // O rótulo vem do PERFIL do país (issue #2344): o art. 18 da LGPD é um
       // DIREITO do titular, não uma base legal. O Brasil declara "Direito
       // exercido"; o `??` cobre só perfil construído à mão em teste.
-      const rotulo = perfil.lei?.rotuloNoDocumento ?? "Base legal";
+      const rotulo = perfil.lei?.rotuloNoDocumento ?? "Legal basis";
       const rodapeHtml = noBrasil
         ? `${rotulo}: LGPD Lei nº 13.709/2018, Art. 18. SLA obrigatório conforme regulamentação vigente.`
         : rodapeForaDoBrasil;
@@ -202,12 +202,12 @@ export async function triggerSlaAlarm(
         ? `${rotulo}: LGPD Lei nº 13.709/2018, Art. 18.`
         : rodapeForaDoBrasil;
 
-      const subject = `${etiqueta} ${t("Solicitação {id} próxima do vencimento").replace("{id}", shortId)}`;
+      const subject = `${etiqueta} ${t("Request {id} close to the deadline").replace("{id}", shortId)}`;
 
       const thresholdLabel =
         threshold === "data_request_d5"
-          ? t("D+5 (acesso a dados)")
-          : t("D+10 (anonimização/exclusão)");
+          ? t("D+5 (data access)")
+          : t("D+10 (anonymization/deletion)");
 
       // A DATA vem do dia civil que a coluna guarda, não do instante com fuso:
       // `toLocaleString` com `timeZone: America/Sao_Paulo` devolvia o dia
@@ -224,7 +224,7 @@ export async function triggerSlaAlarm(
       const origemBruta = organizationName || marca.nome;
       const modeloDaFrase = noBrasil
         ? "A solicitação LGPD {id} de {org} atingiu o limiar {limiar}."
-        : t("A solicitação {id} de {org} atingiu o limiar {limiar}.");
+        : t("Request {id} from {org} reached the {limiar} threshold.");
       // O nome da organização entra por ÚLTIMO e por FUNÇÃO: é texto de quem
       // cadastrou, e como string de substituição um `$$`/`$&`/`$'` no nome
       // seria lido como padrão do `replace` — o Brasil deixaria de sair byte a
@@ -241,42 +241,42 @@ export async function triggerSlaAlarm(
       // `#dc2626` FICA, e não vira o accent: é semântica de ALERTA, não marca.
       // Um atraso que aparece em verde-sálvia porque o revendedor escolheu
       // verde deixa de comunicar urgência — a cor aqui é a informação.
-      const notaDeAtraso = t("Esta solicitação está {n} dia(s) em atraso.").replace(
+      const notaDeAtraso = t("This request is {n} day(s) overdue.").replace(
         "{n}",
         String(daysOverdue),
       );
       const overdueNote =
         daysOverdue > 0
           ? `<p style="color:#dc2626;font-weight:600;">⚠ ${notaDeAtraso}</p>`
-          : `<p>${t("O prazo vence em {data}.").replace("{data}", `<strong>${dueFmt}</strong>`)}</p>`;
+          : `<p>${t("The deadline is {data}.").replace("{data}", `<strong>${dueFmt}</strong>`)}</p>`;
       // O texto puro diz o prazo curto ("Prazo: 20/10/2026."), e não "O prazo
       // vence em" — duas frases que sempre foram diferentes.
-      const notaDePrazoTexto = daysOverdue > 0 ? notaDeAtraso : t("Prazo: {data}.").replace("{data}", dueFmt);
+      const notaDePrazoTexto = daysOverdue > 0 ? notaDeAtraso : t("Deadline: {data}.").replace("{data}", dueFmt);
 
       const html = `<!doctype html>
 <html lang="${idioma}">
 <body style="font-family:-apple-system,Helvetica,Arial,sans-serif;color:${NEUTROS_DE_SAIDA.texto};line-height:1.5;max-width:560px;margin:0 auto;padding:24px;">
-  <h2 style="margin:0 0 12px;font-size:18px;">${etiqueta} ${t("Alerta de SLA — Solicitação {id}").replace("{id}", `#${shortId}`)}</h2>
-  <p>${t("Olá,")}</p>
+  <h2 style="margin:0 0 12px;font-size:18px;">${etiqueta} ${t("SLA alert — Request {id}").replace("{id}", `#${shortId}`)}</h2>
+  <p>${t("Hello,")}</p>
   <p>${fraseHtml}</p>
   ${overdueNote}
-  <p>${t("Status atual:")} <code>${request.request_type}</code> / <code>${request.status}</code></p>
+  <p>${t("Current status:")} <code>${request.request_type}</code> / <code>${request.status}</code></p>
   <p style="margin:24px 0;">
-    <a href="${requestUrl}" style="background:${marca.accent};color:${marca.accentFg};padding:10px 18px;border-radius:6px;text-decoration:none;display:inline-block;">${t("Ver solicitação no painel")}</a>
+    <a href="${requestUrl}" style="background:${marca.accent};color:${marca.accentFg};padding:10px 18px;border-radius:6px;text-decoration:none;display:inline-block;">${t("View request in the dashboard")}</a>
   </p>
   <p style="font-size:12px;color:${NEUTROS_DE_SAIDA.suave};">${rodapeHtml}</p>
 </body>
 </html>`;
 
       // Texto puro não escapa: `&amp;` no corpo de um alarme é ruído.
-      const text = `${etiqueta} ${t("Alerta de SLA — Solicitação {id}").replace("{id}", `#${shortId}`)}
+      const text = `${etiqueta} ${t("SLA alert — Request {id}").replace("{id}", `#${shortId}`)}
 
 ${fraseTexto}
 ${notaDePrazoTexto}
 
 ${t("Status:")} ${request.request_type} / ${request.status}
 
-${t("Acesse:")} ${requestUrl}
+${t("Go to:")} ${requestUrl}
 
 ${rodapeTexto}`;
 
@@ -374,9 +374,9 @@ function prazoInternoForaDoBrasil(
   t: (texto: string) => string,
 ): string {
   const rgpd = perfil.lei?.nome === "RGPD" && citacaoDaLei(perfil) !== null;
-  if (!rgpd) return t("Prazo interno do sistema, mais curto que o prazo legal.");
-  if (mesLegalVencido) return t("O prazo do art. 12.º, n.º 3 do RGPD (um mês) venceu.");
-  return t("Prazo interno do sistema, mais curto que o prazo legal (RGPD: um mês, art. 12.º, n.º 3).");
+  if (!rgpd) return t("System internal deadline, shorter than the legal deadline.");
+  if (mesLegalVencido) return t("The GDPR Art. 12(3) deadline (one month) has passed.");
+  return t("System internal deadline, shorter than the legal deadline (GDPR: one month, Art. 12(3)).");
 }
 
 /**

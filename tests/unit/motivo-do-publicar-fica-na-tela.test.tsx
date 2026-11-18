@@ -147,7 +147,7 @@ describe("o motivo do Publicar bloqueado fica na tela", () => {
     // que o relato pede.
     const naTela = screen.getByText(motivo);
     expect(naTela).toBeVisible();
-    expect(motivo).toBe("Sem rascunho para publicar.");
+    expect(motivo).toBe("No draft to publish.");
   });
 
   it("o botão aponta para o motivo, para quem chega de teclado ou leitor de tela", () => {

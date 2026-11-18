@@ -115,7 +115,7 @@ describe("PATCH /api/v1/ai/agents/:id — nome repetido", () => {
     const res = await PATCH(pedido({ name: "Recepção" }), ctx);
     expect(res.status).toBe(409);
     expect(await res.json()).toEqual({
-      error: { code: "agent_name_taken", message: "Já existe um agente com esse nome." },
+      error: { code: "agent_name_taken", message: "An agent with this name already exists." },
     });
   });
 
@@ -135,7 +135,7 @@ describe("PATCH /api/v1/ai/agents/:id — nome repetido", () => {
 
   it("alteração aceita continua 200", async () => {
     deps.admin.mockReturnValue(bancoFake(null));
-    const res = await PATCH(pedido({ name: "Financeiro" }), ctx);
+    const res = await PATCH(pedido({ name: "Finance" }), ctx);
     expect(res.status).toBe(200);
   });
 });

@@ -59,7 +59,7 @@ export function CaseReplyPanel({ caseId, status }: { caseId: string; status: Cas
         { id: caseId, note: body.trim() },
         {
           onSuccess: () => {
-            toast.success(t("Caso encerrado. O cliente não recebeu mensagem."));
+            toast.success(t("Case closed. The customer didn't receive a message."));
             limpar();
           },
           onError: (err) => showApiError(err),
@@ -71,8 +71,8 @@ export function CaseReplyPanel({ caseId, status }: { caseId: string; status: Cas
       { id: caseId, action, body: body.trim() },
       {
         onSuccess: (result) => {
-          if (result.delivery === "service_stale") toast.info(t("Resposta registrada; não repassada porque o atendimento mudou. Revise a conversa."));
-          else toast.success(t("Resposta registrada para processamento."));
+          if (result.delivery === "service_stale") toast.info(t("Response recorded; not forwarded because the conversation changed. Review the conversation."));
+          else toast.success(t("Response recorded for processing."));
           limpar();
         },
         onError: (err) => showApiError(err),
@@ -82,10 +82,10 @@ export function CaseReplyPanel({ caseId, status }: { caseId: string; status: Cas
 
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-border p-4">
-      <h3 className="text-sm font-semibold">{t("O que você quer fazer?")}</h3>
+      <h3 className="text-sm font-semibold">{t("What do you want to do?")}</h3>
       {disabled ? <p className="text-xs text-muted-foreground">{disabledReason ? t(disabledReason) : null}</p> : null}
 
-      <div className="flex flex-col gap-2" role="radiogroup" aria-label={t("O que você quer fazer?")}>
+      <div className="flex flex-col gap-2" role="radiogroup" aria-label={t("What do you want to do?")}>
         {[...CASE_ACTIONS, CASE_CLOSE_WITHOUT_REPLY].map((opt) => (
           <button
             key={opt.action}
@@ -112,25 +112,25 @@ export function CaseReplyPanel({ caseId, status }: { caseId: string; status: Cas
         disabled={disabled}
         placeholder={
           semAviso
-            ? t("Escreva por que este caso não precisa mais de resposta (o cliente não recebe esta nota).")
-            : t("Escreva sua resposta para a IA...")
+            ? t("Write why this case no longer needs a reply (the customer doesn't receive this note).")
+            : t("Write your response for the AI...")
         }
         rows={3}
       />
       {!disabled && action === null ? (
-        <p className="text-xs text-muted-foreground">{t("Escolha uma das opções acima para enviar.")}</p>
+        <p className="text-xs text-muted-foreground">{t("Choose one of the options above to send.")}</p>
       ) : null}
       {semAviso ? (
         <p className="text-xs text-muted-foreground">
-          {t("A nota é obrigatória e fica só no caso. Nada é enviado ao cliente.")}
+          {t("The note is required and stays only on the case. Nothing is sent to the customer.")}
         </p>
       ) : null}
       <Button onClick={handleSubmit} disabled={!canSubmit}>
         {pendente
-          ? t("Enviando...")
+          ? t("Sending...")
           : semAviso
-            ? t("Encerrar caso")
-            : t("Enviar")}
+            ? t("Close case")
+            : t("Send")}
       </Button>
     </div>
   );

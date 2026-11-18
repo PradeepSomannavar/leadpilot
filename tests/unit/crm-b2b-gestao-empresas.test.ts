@@ -47,7 +47,7 @@ const CTX: HandlerCtx = {
   organization_id: ORG,
   actor: { type: "user", id: "u-1", role: "manager" },
   requestId: "req-test",
-  idioma: "pt-BR",
+  idioma: "en",
 };
 
 function bancoDeLeitura(data: unknown, error: unknown = null) {

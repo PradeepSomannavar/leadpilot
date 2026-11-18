@@ -91,7 +91,7 @@ async function loginComTotp(page: Page, email: string, senha: string, secret: st
   await page.goto("/login");
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(senha);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click({ timeout: 15_000 });
+  await page.getByRole("button", { name: "Log in", exact: true }).click({ timeout: 15_000 });
   await page.waitForURL(/\/login\/mfa/);
   if (msUntilNextTotpWindow() < 3_000) await page.waitForTimeout(msUntilNextTotpWindow() + 200);
   await page.locator('input[aria-label="Dígito 1"]').click({ timeout: 15_000 });
@@ -119,7 +119,7 @@ test.describe("modelos do canal intermediado pela tela", () => {
       category: "MARKETING",
       components: [
         { type: "BODY", text: TEXTO_APROVADO },
-        { type: "BUTTONS", buttons: [{ type: "QUICK_REPLY", text: "Sí, lo quiero" }, { type: "URL", text: "Ver", url: "https://loja.example/produto" }] },
+        { type: "BUTTONS", buttons: [{ type: "QUICK_REPLY", text: "Sí, lo quiero" }, { type: "URL", text: "View", url: "https://loja.example/produto" }] },
       ],
     });
     servidor = dubleDoProvedor();
@@ -155,7 +155,7 @@ test.describe("modelos do canal intermediado pela tela", () => {
     await page.goto("/app/connections?aba=parceiro&sub=templates");
 
     // 1. Sincroniza e abre o modelo: a prévia mostra o texto e os botões FORA do balão.
-    await page.getByRole("button", { name: "Sincronizar", exact: true }).click();
+    await page.getByRole("button", { name: "Sync", exact: true }).click();
     const linha = page.getByRole("button", { name: new RegExp(NOME) });
     await expect(linha).toBeVisible({ timeout: 30_000 });
     await linha.click();
@@ -167,16 +167,16 @@ test.describe("modelos do canal intermediado pela tela", () => {
     await page.screenshot({ path: path.join(EVIDENCIA, "01-previa-como-no-whatsapp.png"), fullPage: true });
 
     // 2. Editar: o formulário nasce com o texto aprovado; nome travado.
-    await aberto.getByRole("button", { name: "Editar" }).click();
+    await aberto.getByRole("button", { name: "Edit" }).click();
     const form = page.locator('[data-formulario-do-modelo="editar"]');
     await expect(form).toBeVisible();
-    await expect(form.getByLabel("Nome do modelo")).toBeDisabled();
-    const corpo = form.getByLabel("Conteúdo");
+    await expect(form.getByLabel("Template name")).toBeDisabled();
+    const corpo = form.getByLabel("Content");
     await expect(corpo).toHaveValue(TEXTO_APROVADO);
     await corpo.fill(TEXTO_NOVO);
     await expect(form.locator("[data-previa-do-modelo]")).toContainText("₲150.000");
     await page.screenshot({ path: path.join(EVIDENCIA, "02-editando.png"), fullPage: true });
-    await form.getByRole("button", { name: "Salvar e enviar para revisão" }).click();
+    await form.getByRole("button", { name: "Save and submit for review" }).click();
     await expect(form).toBeHidden({ timeout: 30_000 });
 
     const patch = recebidos.find((r) => r.metodo === "PATCH");
@@ -190,11 +190,11 @@ test.describe("modelos do canal intermediado pela tela", () => {
     // Depois de editar o modelo segue ABERTO (a linha alterna): clicar de novo o fecharia.
     const painel = page.locator(`[data-modelo-aberto="${NOME}"]`);
     if (!(await painel.isVisible())) await page.getByRole("button", { name: new RegExp(NOME) }).click();
-    await painel.getByRole("button", { name: "Apagar" }).click();
+    await painel.getByRole("button", { name: "Delete" }).click();
     const dialogo = page.getByRole("alertdialog");
     await expect(dialogo).toContainText("não dá para desfazer");
     await page.screenshot({ path: path.join(EVIDENCIA, "03-confirmar-apagar.png"), fullPage: true });
-    await dialogo.getByRole("button", { name: "Apagar" }).click();
+    await dialogo.getByRole("button", { name: "Delete" }).click();
     await expect(dialogo).toBeHidden({ timeout: 30_000 });
     expect(recebidos.some((r) => r.metodo === "DELETE" && r.caminho === `/v1/whatsapp/templates/${NOME}`)).toBe(true);
     await expect(page.getByRole("button", { name: new RegExp(NOME) })).toHaveCount(0, { timeout: 30_000 });

@@ -12,7 +12,7 @@ import { traduzir } from "@/lib/i18n/dicionario";
 
 import { PainelDeConfiguracao } from "./_form";
 
-export const metadata = { title: "Configuração da instalação" };
+export const metadata = { title: "Installation configuration" };
 export const dynamic = "force-dynamic";
 
 /**
@@ -31,11 +31,11 @@ const ORDEM: readonly {
 }[] = [
   {
     grupo: "email",
-    titulo: "E-mail",
+    titulo: "Email",
     resumo: "Sem isto o sistema não envia convite para a equipe nem recuperação de senha.",
     ponteiro: {
       href: "/admin/email",
-      texto: "O serviço de envio de e-mail — próprio ou externo — fica em E-mail →",
+      texto: "The email sending service — your own or external — is under Email →",
     },
   },
   {
@@ -48,7 +48,7 @@ const ORDEM: readonly {
     titulo: "WhatsApp",
     resumo: "As senhas que ligam o sistema ao programa que conecta o WhatsApp.",
   },
-  { grupo: "banco", titulo: "Banco de dados", resumo: "Onde ficam todos os seus dados." },
+  { grupo: "banco", titulo: "Database", resumo: "Onde ficam todos os seus dados." },
   { grupo: "fila", titulo: "Fila de tarefas", resumo: "Controla o ritmo dos envios." },
   {
     grupo: "ia",
@@ -61,7 +61,7 @@ const ORDEM: readonly {
     // do e-mail, logo acima.
     ponteiro: {
       href: "/admin/sistema#molde-de-ia",
-      texto: "A IA com que as empresas novas nascem se escolhe em Recursos opcionais →",
+      texto: "The AI new companies start with is chosen in Optional features →",
     },
   },
 ];
@@ -106,11 +106,11 @@ export default async function Page() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">
-          {traduzir("Configuração da instalação", idioma)}
+          {traduzir("Installation configuration", idioma)}
         </h1>
         <p className="mt-1 max-w-2xl text-sm text-text-muted">
           {traduzir(
-            "O que este servidor precisa saber para funcionar. O que dá para trocar aqui, você troca e vale na hora — sem mexer no servidor.",
+            "What this server needs to know to work. What can be changed here, you change and it takes effect right away — without touching the server.",
             idioma,
           )}
         </p>

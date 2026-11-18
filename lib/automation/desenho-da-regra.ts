@@ -194,46 +194,46 @@ const DIAS_PADRAO = "7";
  * chave (`t(PROBLEMAS.x)`), e para o teste conferir a frase sem copiá-la.
  */
 export const PROBLEMAS = {
-  semNome: "Dê um nome à automação.",
-  semGatilho: "A automação precisa de um gatilho.",
-  semEvento: "Escolha o que dispara a automação.",
+  semNome: "Give the automation a name.",
+  semGatilho: "The automation needs a trigger.",
+  semEvento: "Choose what triggers the automation.",
   duasEntradas:
-    "Esta caixa recebe duas ligações. Numa automação cada caixa vem de um lugar só: as ações formam uma fila.",
+    "This box receives two connections. In an automation each box comes from a single place: the actions form a chain.",
   condicoesForaDoLugar:
-    "As condições são conferidas antes de qualquer ação. Ligue esta caixa logo depois do gatilho.",
-  circulo: "Esta ligação fecha um círculo: as ações rodam uma vez, em ordem.",
+    "Conditions are checked before any action. Connect this box right after the trigger.",
+  circulo: "This connection closes a loop: the actions run once, in order.",
   foraDaAutomacao:
-    "Esta caixa não está ligada à automação. Ligue-a ou exclua-a: do jeito que está, ela não seria gravada.",
-  semAcao: "Ligue pelo menos uma ação depois do gatilho.",
-  acoesDemais: "Uma automação tem no máximo 10 ações.",
-  condicoesDemais: "No máximo 10 condições.",
-  condicaoGrandeDemais: "Revise as condições: um campo ou um valor passou do tamanho permitido.",
-  gatilhoInvalido: "Revise a configuração do gatilho.",
-  acaoDesconhecida: "Esta ação não existe nesta instalação. Exclua a caixa ou escolha outra ação.",
-  campoGrandeDemais: "Um campo desta ação passou do tamanho permitido.",
-  acaoIncompleta: "Revise os campos desta ação.",
-  passoDaIaInvalido: "Este passo “a IA decide” está incompleto. Hoje ele só se corrige pela API.",
+    "This box isn't connected to the automation. Connect it or delete it: as it is, it wouldn't be saved.",
+  semAcao: "Connect at least one action after the trigger.",
+  acoesDemais: "An automation has at most 10 actions.",
+  condicoesDemais: "At most 10 conditions.",
+  condicaoGrandeDemais: "Review the conditions: a field or value exceeded the allowed length.",
+  gatilhoInvalido: "Review the trigger settings.",
+  acaoDesconhecida: "This action doesn't exist in this installation. Delete the box or choose another action.",
+  campoGrandeDemais: "A field in this action exceeded the allowed length.",
+  acaoIncompleta: "Review this action's fields.",
+  passoDaIaInvalido: "This “the AI decides” step is incomplete. Today it can only be fixed through the API.",
 } as const;
 
 /** A frase por campo da ação recusado pelo schema — o que a pessoa precisa fazer. */
 export const PROBLEMA_DO_CAMPO: Record<string, string> = {
-  pipeline_id: "Escolha o funil.",
-  stage_id: "Escolha a etapa.",
-  channel_session_id: "Escolha o número de WhatsApp.",
-  template: "Escreva a mensagem.",
-  agent_id: "Escolha o agente que escreve.",
-  instruction: "Diga o que a IA deve fazer com os dados.",
-  tags: "Escreva de 1 a 10 tags, cada uma com até 60 caracteres.",
-  user_id: "Escolha o atendente.",
-  fila: "Monte a fila do rodízio com pelo menos uma pessoa, sem repetir ninguém.",
+  pipeline_id: "Choose the pipeline.",
+  stage_id: "Choose the stage.",
+  channel_session_id: "Choose the WhatsApp number.",
+  template: "Write the message.",
+  agent_id: "Choose the agent that writes.",
+  instruction: "Say what the AI should do with the data.",
+  tags: "Write 1 to 10 tags, each up to 60 characters.",
+  user_id: "Choose the agent.",
+  fila: "Build the rotation queue with at least one person, without repeating anyone.",
   modo: MENSAGEM_DO_RODIZIO_FORA_DO_LUGAR,
-  url: "Informe um endereço válido, começando com https://.",
-  flow_pointer_id: "Escolha o fluxo de follow-up.",
-  titulo: "Dê um título à tarefa.",
-  vence_em_dias: "O prazo vai de 0 a 365 dias.",
-  atribuir_a: "Escolha quem recebe a tarefa.",
-  prioridade: "Escolha a prioridade.",
-  plano_id: "Escolha o plano de tarefas.",
+  url: "Enter a valid address, starting with https://.",
+  flow_pointer_id: "Choose the follow-up flow.",
+  titulo: "Give the task a title.",
+  vence_em_dias: "The deadline goes from 0 to 365 days.",
+  atribuir_a: "Choose who receives the task.",
+  prioridade: "Choose the priority.",
+  plano_id: "Choose the task plan.",
 };
 
 /* ───────────────────────── gatilho ───────────────────────── */
@@ -674,12 +674,12 @@ export function excluirLigacao(desenho: Desenho, id: string): Desenho {
 }
 
 export const RECUSAS_DE_LIGACAO = {
-  noGatilho: "O gatilho não recebe ligações: ele é o começo da automação.",
-  condicoesDepoisDoGatilho: "As condições vêm logo depois do gatilho: elas são conferidas antes de qualquer ação.",
-  circulo: "Essa ligação fecharia um círculo: as ações rodam uma vez, em ordem.",
+  noGatilho: "The trigger doesn't receive connections: it's the start of the automation.",
+  condicoesDepoisDoGatilho: "Conditions come right after the trigger: they're checked before any action.",
+  circulo: "That connection would close a loop: the actions run once, in order.",
 } as const;
 export const AVISO_LIGACAO_TROCADA =
-  "Cada caixa vem de um lugar só: a ligação anterior desta caixa foi trocada pela nova.";
+  "Each box comes from a single place: this box's previous connection was replaced by the new one.";
 
 function alcanca(desenho: Desenho, de: string, ate: string): boolean {
   const vistas = new Set<string>();

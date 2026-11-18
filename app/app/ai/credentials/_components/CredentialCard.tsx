@@ -55,11 +55,11 @@ interface Props {
 }
 
 const STATUS_LABEL: Record<CredentialStatus, string> = {
-  validated: "Validada",
-  validating: "Validando…",
-  unvalidated: "Não validada",
-  invalid: "Inválida",
-  inactive: "Inativa",
+  validated: "Validated",
+  validating: "Validating…",
+  unvalidated: "Not validated",
+  invalid: "Invalid",
+  inactive: "Inactive",
 };
 
 const STATUS_VARIANT: Record<CredentialStatus, "default" | "secondary" | "destructive" | "outline"> = {
@@ -91,7 +91,7 @@ export function CredentialCard({ credential, canWrite, usageCount, usadaEm = [],
     startTransition(async () => {
       try {
         await apiClient.post(`/api/v1/ai/credentials/${credential.id}/revalidate`, {});
-        toast.success(t("Revalidando…"));
+        toast.success(t("Revalidating…"));
         await qc.invalidateQueries({ queryKey: credentialsListQueryKey });
       } catch (err) {
         showApiError(err);
@@ -107,8 +107,8 @@ export function CredentialCard({ credential, canWrite, usageCount, usadaEm = [],
         );
         toast.success(
           res?.data?.jev_desligado
-            ? t("Credencial removida. O Jev foi desligado.")
-            : t("Credencial removida."),
+            ? t("Credential removed. Jev was turned off.")
+            : t("Credential removed."),
         );
         setDeleteOpen(false);
         await qc.invalidateQueries({ queryKey: credentialsListQueryKey });
@@ -124,7 +124,7 @@ export function CredentialCard({ credential, canWrite, usageCount, usadaEm = [],
     <Button
       variant="ghost"
       size="icon"
-      aria-label={t("Excluir credencial")}
+      aria-label={t("Delete credential")}
       disabled={!canWrite || inUse || isPending}
       onClick={() => setDeleteOpen(true)}
     >
@@ -163,7 +163,7 @@ export function CredentialCard({ credential, canWrite, usageCount, usadaEm = [],
       {credential.validation_error && (
         <p className="text-xs text-destructive" title={credential.validation_error}>
           {erro.generico
-            ? `${t("Falha na validação")} (${credential.validation_error}).`
+            ? `${t("Validation failed")} (${credential.validation_error}).`
             : t(erro.frase)}
           {erro.chaveErrada && provedor && (
             <>
@@ -174,7 +174,7 @@ export function CredentialCard({ credential, canWrite, usageCount, usadaEm = [],
                 target="_blank"
                 rel="noreferrer"
               >
-                {t("Onde pegar a chave")}
+                {t("Where to get the key")}
               </a>
             </>
           )}
@@ -183,7 +183,7 @@ export function CredentialCard({ credential, canWrite, usageCount, usadaEm = [],
 
       {status === "unvalidated" && (
         <p className="text-xs text-muted-foreground">
-          {t("A validação não terminou. Clique em revalidar para testar a chave agora.")}
+          {t("Validation didn't finish. Click revalidate to test the key now.")}
         </p>
       )}
 
@@ -193,11 +193,11 @@ export function CredentialCard({ credential, canWrite, usageCount, usadaEm = [],
       {!ehProvedorDeDecisao(credential.provider) && (
         <dl className="grid grid-cols-2 gap-2 text-xs">
           <div>
-            <dt className="text-muted-foreground">{t(ehServicoDeVoz ? "Vozes" : "Modelos")}</dt>
+            <dt className="text-muted-foreground">{t(ehServicoDeVoz ? "Voices" : "Models")}</dt>
             <dd className="font-mono">{credential.models_available?.length ?? "—"}</dd>
           </div>
           <div>
-            <dt className="text-muted-foreground">{t("Em uso por")}</dt>
+            <dt className="text-muted-foreground">{t("In use by")}</dt>
             <dd className="font-mono">{usageCount}</dd>
           </div>
         </dl>
@@ -205,7 +205,7 @@ export function CredentialCard({ credential, canWrite, usageCount, usadaEm = [],
 
       {usadaEm.length > 0 && (
         <p className="text-xs" data-testid="credencial-usada-em">
-          <span className="text-muted-foreground">{t("Usada em")}:</span>{" "}
+          <span className="text-muted-foreground">{t("Used in")}:</span>{" "}
           {usadaEm.map((tarefa) => t(tarefa)).join(", ")}
         </p>
       )}
@@ -218,7 +218,7 @@ export function CredentialCard({ credential, canWrite, usageCount, usadaEm = [],
           <Button
             variant="ghost"
             size="icon"
-            aria-label={t("Editar credencial")}
+            aria-label={t("Edit credential")}
             disabled={isPending}
             onClick={() => setEditOpen(true)}
           >
@@ -227,7 +227,7 @@ export function CredentialCard({ credential, canWrite, usageCount, usadaEm = [],
           <Button
             variant="ghost"
             size="icon"
-            aria-label={t("Revalidar credencial")}
+            aria-label={t("Revalidate credential")}
             disabled={isPending}
             onClick={onRevalidate}
           >
@@ -243,7 +243,7 @@ export function CredentialCard({ credential, canWrite, usageCount, usadaEm = [],
                     frase, de 267 caracteres, vira UMA linha de ~1467px e o fim dela sai
                     da tela em 1280, 1366 e 1440. Mesmo padrão de PlatformAdminsTable. */}
                 <TooltipContent className="max-w-xs break-words">
-                  {t("Em uso por")} {usageCount} {t("versão(ões) de agente")}. {t("Para trocar a chave, use editar. Para excluir, nenhuma versão pode estar usando a chave — e versão já publicada ou substituída não aceita mais apontar para outra chave, então a exclusão fica travada enquanto esse histórico existir.")}
+                  {t("In use by")} {usageCount} {t("agent version(s)")}. {t("To change the key, use edit. To delete it, no version can be using the key — and a version that's already published or replaced can no longer be pointed to another key, so deletion stays locked while that history exists.")}
                 </TooltipContent>
               </Tooltip>
             </TooltipProvider>
@@ -263,7 +263,7 @@ export function CredentialCard({ credential, canWrite, usageCount, usadaEm = [],
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {t("Remover credencial")} &ldquo;{credential.label}&rdquo;?
+              {t("Remove credential")} &ldquo;{credential.label}&rdquo;?
             </AlertDialogTitle>
             <AlertDialogDescription>
               {/* O diálogo só abre com `usageCount === 0` (a chave em uso tem o
@@ -272,13 +272,13 @@ export function CredentialCard({ credential, canWrite, usageCount, usadaEm = [],
                   aqui. O que sobra é o irreversível — e, na chave do Jev, que
                   não trava, o efeito de excluí-la (a rota o desliga). */}
               {avisoAoExcluir && <>{avisoAoExcluir.map((frase) => t(frase)).join(" ")} </>}
-              {t("Esta ação não pode ser desfeita.")}
+              {t("This action can't be undone.")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={isPending}>{t("Cancelar")}</AlertDialogCancel>
+            <AlertDialogCancel disabled={isPending}>{t("Cancel")}</AlertDialogCancel>
             <AlertDialogAction onClick={onDelete} disabled={isPending}>
-              {t("Remover")}
+              {t("Remove")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

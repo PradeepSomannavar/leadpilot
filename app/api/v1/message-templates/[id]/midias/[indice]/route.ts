@@ -45,7 +45,7 @@ export async function GET(_req: NextRequest, { params }: RouteParams): Promise<R
 
   const posicao = Number(indice);
   if (!Number.isInteger(posicao) || posicao < 0) {
-    return fail("not_found", t("Imagem não encontrada."), 404, { requestId });
+    return fail("not_found", t("Image not found."), 404, { requestId });
   }
 
   const supabase = await createClient();
@@ -58,19 +58,19 @@ export async function GET(_req: NextRequest, { params }: RouteParams): Promise<R
   if (erroLeitura) {
     return fail("internal_error", "Erro ao ler a imagem.", 500, { requestId });
   }
-  if (!linha) return fail("not_found", t("Imagem não encontrada."), 404, { requestId });
+  if (!linha) return fail("not_found", t("Image not found."), 404, { requestId });
 
   const midias = ((linha as { midias: MidiaDeTemplate[] | null }).midias ?? []) as MidiaDeTemplate[];
   const midia = midias[posicao] as MidiaDeTemplate | undefined;
   if (!midia || !midiaPertenceAoTemplate(midia.storage_path, org.orgId, id)) {
-    return fail("not_found", t("Imagem não encontrada."), 404, { requestId });
+    return fail("not_found", t("Image not found."), 404, { requestId });
   }
 
   const { data: objeto, error: erroBaixa } = await createAdminClient()
     .storage.from(BUCKET_DAS_MIDIAS)
     .download(midia.storage_path);
   if (erroBaixa || !objeto) {
-    return fail("not_found", t("Imagem não encontrada."), 404, { requestId });
+    return fail("not_found", t("Image not found."), 404, { requestId });
   }
 
   const corpo = await objeto.arrayBuffer();

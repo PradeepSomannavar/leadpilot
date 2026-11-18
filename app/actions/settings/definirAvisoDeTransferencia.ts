@@ -17,7 +17,7 @@ export async function definirAvisoDeTransferencia(ligar: boolean): Promise<{ ok:
   const entrada = z.boolean().safeParse(ligar);
   if (!entrada.success) return { ok: false, error: 'Entrada inválida.' };
   const user = await loadAuthUser();
-  if (!user) return { ok: false, error: 'Sua sessão expirou. Entre de novo.' };
+  if (!user) return { ok: false, error: 'Your session expired. Sign in again.' };
   if (supportWriteError(user.support)) return { ok: false, error: 'Acesso somente leitura.' };
   const org = await resolveActiveOrg(user);
   if (!org || !podeAdministrarEmpresa(user, org)) return { ok: false, error: 'Só um administrador pode mudar esta opção.' };

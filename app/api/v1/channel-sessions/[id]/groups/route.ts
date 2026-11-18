@@ -59,7 +59,7 @@ function falhaDeGrupo(err: unknown, requestId: string): Response {
   });
   return fail(
     "channel_unavailable",
-    "O WhatsApp deste número não respondeu. Confira se ele está conectado e tente de novo.",
+    "This number's WhatsApp didn't respond. Check that it's connected and try again.",
     502,
     { requestId },
   );
@@ -90,7 +90,7 @@ export async function PUT(req: NextRequest, ctx: { params: Promise<{ id: string 
   if (!authz.ok) return authz.response;
   const id = idSchema.safeParse((await ctx.params).id);
   const corpo = corpoSchema.safeParse(await req.json().catch(() => null));
-  if (!id.success || !corpo.success) return fail("validation_error", "dados inválidos", 400, { requestId });
+  if (!id.success || !corpo.success) return fail("validation_error", "invalid data", 400, { requestId });
   try {
     const deps = criarDepsDeGrupos(createAdminClient());
     // #2729 — a chave da IA vem PRIMEIRA porque é a exceção: o body traz UMA

@@ -27,7 +27,7 @@ export function JaEstaPronto({
   const itens: { pronto: boolean; texto: string }[] = [
     {
       pronto: true,
-      texto: t("Servidor no ar e banco de dados instalado"),
+      texto: t("Server online and database installed"),
     },
     {
       // Três estados, não dois: cadastrada-e-confirmada, cadastrada-e-sendo-
@@ -37,22 +37,22 @@ export function JaEstaPronto({
       pronto: retrato.inteligencia.origemDaChave !== "nenhuma",
       texto:
         retrato.inteligencia.origemDaChave !== "nenhuma"
-          ? `${t("Inteligência contratada:")} ${retrato.inteligencia.rotulo}`
+          ? `${t("AI you signed up for:")} ${retrato.inteligencia.rotulo}`
           : retrato.inteligencia.chaveEmVerificacao
-            ? t("Chave cadastrada — conferindo com a empresa de IA")
-            : t("Falta a chave da inteligência artificial"),
+            ? t("Key registered — checking with the AI provider")
+            : t("The AI key is missing"),
     },
     {
       pronto: retrato.whatsapp.transporteApontado,
       texto: retrato.whatsapp.transporteApontado
-        ? t("WhatsApp pronto para conectar seu número")
-        : t("O WhatsApp desta instalação ainda não subiu"),
+        ? t("WhatsApp ready to connect your number")
+        : t("This installation's WhatsApp hasn't started yet"),
     },
     {
       pronto: Boolean(retrato.funil),
       texto: retrato.funil
-        ? `${t("Funil de vendas criado:")} ${retrato.funil.nome}`
-        : t("Nenhum funil de vendas ainda"),
+        ? `${t("Sales pipeline created:")} ${retrato.funil.nome}`
+        : t("No sales pipeline yet"),
     },
   ];
 
@@ -64,7 +64,7 @@ export function JaEstaPronto({
       className="rounded-lg border bg-background p-5"
     >
       <h3 id="ja-pronto" className="text-sm font-medium">
-        {t("Você já instalou o sistema. Isto aqui já está de pé:")}
+        {t("You've already installed the system. Here's what's already up and running:")}
       </h3>
       <ul className="mt-3 space-y-1.5 text-sm">
         {itens.map((it) => (
@@ -82,8 +82,8 @@ export function JaEstaPronto({
       </ul>
       <p className="mt-3 text-xs text-muted-foreground">
         {faltando === 0
-          ? t("Agora é montar quem vai atender por você.")
-          : t("O que falta a gente resolve nos próximos passos.")}
+          ? t("Now it's time to set up who'll handle things for you.")
+          : t("We'll sort out what's missing in the next steps.")}
       </p>
     </section>
   );

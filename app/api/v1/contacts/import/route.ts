@@ -82,7 +82,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const corpo = await lerCorpoComTeto(req, CSV_MAX_BYTES + 64 * 1024, {
     requestId,
     idioma: user.idioma,
-    acimaDoTeto: t("Arquivo maior que ") + `${Math.floor(CSV_MAX_BYTES / 1024 / 1024)}MB.`,
+    acimaDoTeto: t("File larger than ") + `${Math.floor(CSV_MAX_BYTES / 1024 / 1024)}MB.`,
   });
   if (!corpo.ok) return corpo.response;
 
@@ -95,7 +95,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   } catch {
     return fail(
       "validation_failed",
-      t("Envie o arquivo como multipart/form-data no campo 'file'."),
+      t("Send the file as multipart/form-data in the 'file' field."),
       422,
       { requestId },
     );
@@ -109,7 +109,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (!tipoOk) {
     return fail(
       "validation_failed",
-      t("Formato não suportado — envie um arquivo .csv. No Excel use 'Salvar como' → 'CSV UTF-8'."),
+      t("Unsupported format — send a .csv file. In Excel, use 'Save As' → 'CSV UTF-8'."),
       422,
       { requestId },
     );
@@ -117,7 +117,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (file.size > CSV_MAX_BYTES) {
     return fail(
       "validation_failed",
-      t("Arquivo maior que ") + `${Math.floor(CSV_MAX_BYTES / 1024 / 1024)}MB.`,
+      t("File larger than ") + `${Math.floor(CSV_MAX_BYTES / 1024 / 1024)}MB.`,
       413,
       { requestId },
     );
@@ -132,12 +132,12 @@ export async function POST(req: NextRequest): Promise<Response> {
   const text = decodificado.texto;
   const rows = parseCsv(text);
   if (rows.length < 2) {
-    return fail("validation_failed", t("CSV vazio ou sem linhas de dados."), 422, { requestId });
+    return fail("validation_failed", t("CSV is empty or has no data rows."), 422, { requestId });
   }
   const header = rows[0]!;
   const mapeado = mapHeader(header, t, doc);
   if (mapeado.motivo !== null) {
-    return fail("validation_failed", `${t("Cabeçalho inválido:")} ${mapeado.motivo}.`, 422, {
+    return fail("validation_failed", `${t("Invalid header:")} ${mapeado.motivo}.`, 422, {
       details: { header: header.join(", ") },
       requestId,
     });
@@ -148,7 +148,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (dataRows.length > CSV_MAX_DATA_ROWS) {
     return fail(
       "validation_failed",
-      `${t("Máximo de")} ${CSV_MAX_DATA_ROWS} ${t("linhas por importação — divida a planilha.")}`,
+      `${t("Maximum of")} ${CSV_MAX_DATA_ROWS} ${t("rows per import — split the spreadsheet.")}`,
       422,
       { requestId },
     );
@@ -175,7 +175,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     const parsed = schemaDoPais.safeParse({ ...contato, source: SOURCE_IMPORT_CSV });
     if (!parsed.success) {
       const primeiro = parsed.error.issues[0];
-      errors.push({ linha, motivo: primeiro?.message ?? t("dados inválidos") });
+      errors.push({ linha, motivo: primeiro?.message ?? t("invalid data") });
       continue;
     }
     candidatos.push({ linha, contato: parsed.data as Record<string, unknown> });

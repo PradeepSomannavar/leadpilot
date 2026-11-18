@@ -59,7 +59,7 @@ const UUID_RX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
  * certa para esse caso: o que estava errado era usá-la para tudo.
  */
 const MENSAGEM_GENERICA =
-  "Não foi possível executar o teste. Confira modelo, credencial e materiais do agente.";
+  "We couldn't run the test. Check the agent's model, credential and materials.";
 
 /**
  * Código de wire da falha de banco. Declarado em `lib/api/errors.ts`: `fail()`
@@ -74,7 +74,7 @@ const MENSAGEM_BANCO_CODIGO = "preview_banco_indisponivel";
  * continua sendo o log do app (mesmo marcador de sempre).
  */
 const MENSAGEM_BANCO =
-  "Não foi possível executar o teste: o banco de dados não respondeu (indisponibilidade ou tempo esgotado). Modelo e credencial do agente não têm relação com esta falha — tente de novo em instantes. O motivo exato fica no log do app, em [ai.test].";
+  "We couldn't run the test: the database didn't respond (unavailable or timed out). The agent's model and credential have nothing to do with this failure — try again in a moment. The exact reason is in the app log, under [ai.test].";
 
 type Ctx = { params: Promise<{ id: string; vid: string }> };
 
@@ -129,7 +129,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     tokenRole: "admin",
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.idioma ?? "pt-BR");
+  const t = (texto: string) => traduzir(texto, authz.idioma ?? "en");
   const { organizationId, actor } = authz;
 
   const teto = await tetoDeEscritaDoToken(authz, "ai_agents_test", requestId);
@@ -140,7 +140,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   try {
     raw = await req.json();
   } catch {
-    return fail("invalid_request", t("Body JSON inválido."), 400, { requestId });
+    return fail("invalid_request", t("Invalid JSON body."), 400, { requestId });
   }
   /**
    * #4424 — o histórico do teste é recusado ANTES de qualquer trabalho, com uma
@@ -165,7 +165,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
       return fail(
         "invalid_request",
         t(
-          "O histórico da conversa passou do limite: até 30 mensagens e 20.000 caracteres. Recomece a conversa para seguir.",
+          "The conversation history went over the limit: up to 30 messages and 20,000 characters. Restart the conversation to continue.",
         ),
         400,
         { requestId },
@@ -174,7 +174,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   }
   const parsed = testRunSchema.safeParse(raw);
   if (!parsed.success) {
-    return fail("validation_failed", t("Campos inválidos."), 422, {
+    return fail("validation_failed", t("Invalid fields."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });
@@ -199,7 +199,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     .eq("agent_id", id)
     .maybeSingle();
 
-  if (!version) return fail("not_found", t("Version não encontrada."), 404, { requestId });
+  if (!version) return fail("not_found", t("Version not found."), 404, { requestId });
 
   const startedAt = new Date();
 
@@ -229,7 +229,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     .single();
 
   if (runErr || !runRow) {
-    return fail("internal_error", "Erro ao iniciar test run.", 500, { requestId });
+    return fail("internal_error", "Error starting test run.", 500, { requestId });
   }
 
   let resultPayload: Record<string, unknown>;

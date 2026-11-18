@@ -106,7 +106,7 @@ vi.mock("@/lib/channels/meta/validate-credentials", () => ({
   validateMetaCredentials: vi.fn(async () => ({
     ok: true,
     displayPhoneNumber: "5511999998888",
-    verifiedName: "Loja",
+    verifiedName: "Store",
     qualityRating: "GREEN",
   })),
 }));

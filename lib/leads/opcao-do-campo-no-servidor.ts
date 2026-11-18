@@ -40,13 +40,13 @@ import { defsDoPadraoDoFunil } from "@/lib/leads/padrao-do-campo";
  * mas quem escreve por tool recebe só a mensagem (ver o comentário lá).
  */
 export const MENSAGEM_DE_FORA_DA_LISTA =
-  "O valor não é uma das opções cadastradas neste campo.";
+  "The value isn't one of the options registered in this field.";
 
 /** 422: o valor não é nenhuma das opções do campo de seleção do funil. */
 export function erroForaDaLista(
   recusas: readonly RecusaDeOpcao[],
   requestId: string,
-  idioma: Idioma = "pt-BR",
+  idioma: Idioma = "en",
 ): ApiError {
   // A frase é a chave traduzível; o CAMPO e o VALOR vão colados nela porque
   // quem escreve por tool (o agente de IA) recebe só a mensagem — `details` não
@@ -94,7 +94,7 @@ export function canonizaOpcoesDoFunil(
   );
 
   if (recusas.length > 0 && opcoes.manterForaDaLista !== true) {
-    throw erroForaDaLista(recusas, ctx.requestId, ctx.idioma ?? "pt-BR");
+    throw erroForaDaLista(recusas, ctx.requestId, ctx.idioma ?? "en");
   }
 
   // `mudados` e `recusas` vêm disjuntos (o recusado nunca é canônico), então o

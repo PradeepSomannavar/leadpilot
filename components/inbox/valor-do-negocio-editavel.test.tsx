@@ -99,9 +99,9 @@ const NEGOCIO = {
   stage_id: "s-1",
   custom_fields: {},
   field_defs: [],
-  funil_nome: "Origem",
-  etapa_nome: "Novo",
-  etapas_do_funil: [{ id: "s-1", name: "Novo", is_won: false, is_lost: false }],
+  funil_nome: "Source",
+  etapa_nome: "New",
+  etapas_do_funil: [{ id: "s-1", name: "New", is_won: false, is_lost: false }],
 };
 
 function resumo(leads: unknown[]) {

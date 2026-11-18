@@ -75,15 +75,15 @@ describe("GET /api/v1/contacts/:id/roteiros", () => {
     deps.modulo.mockResolvedValue(true);
     const grafo = {
       nodes: [
-        { id: "t", type: "trigger", label: "Início", position: { x: 0, y: 0 }, config: {} },
+        { id: "t", type: "trigger", label: "Start", position: { x: 0, y: 0 }, config: {} },
         {
           id: "c1",
           type: "collect",
-          label: "Nome",
+          label: "Name",
           position: { x: 0, y: 0 },
-          config: { key: "nome_completo", label: "Nome completo", type: "text", required: true, permite_correcao: true },
+          config: { key: "nome_completo", label: "Full name", type: "text", required: true, permite_correcao: true },
         },
-        { id: "e", type: "end", label: "Fim", position: { x: 0, y: 0 }, config: { outcome: "converted" } },
+        { id: "e", type: "end", label: "End", position: { x: 0, y: 0 }, config: { outcome: "converted" } },
       ],
       edges: [
         { id: "a", source: "t", target: "c1", priority: 0, condition: { type: "always" } },
@@ -101,7 +101,7 @@ describe("GET /api/v1/contacts/:id/roteiros", () => {
               status: "completed",
               started_at: "2026-09-24T10:00:00Z",
               completed_at: "2026-09-24T10:05:00Z",
-              followup_flow_pointers: { name: "Cadastro", surface: "atendimento" },
+              followup_flow_pointers: { name: "Sign-up", surface: "atendimento" },
               followup_flow_versions: { graph: grafo },
             },
           ],
@@ -113,7 +113,7 @@ describe("GET /api/v1/contacts/:id/roteiros", () => {
     expect(res.status).toBe(200);
     const corpo = (await res.json()) as { data: Array<{ nome: string; campos: unknown[] }> };
     expect(corpo.data).toHaveLength(1);
-    expect(corpo.data[0]!.campos).toEqual([{ key: "nome_completo", label: "Nome completo", valor: "Lia Mendes" }]);
+    expect(corpo.data[0]!.campos).toEqual([{ key: "nome_completo", label: "Full name", valor: "Lia Mendes" }]);
     expect(filtros).toContainEqual(["followup_flow_pointers.surface", "atendimento"]);
     expect(filtros).toContainEqual(["organization_id", "org"]);
   });
@@ -142,7 +142,7 @@ describe("GET /api/v1/contacts/:id/roteiros", () => {
 describe("GET /api/v1/contacts/:id/roteiros — negócio da execução (#3363)", () => {
   const grafoNoNegocio = {
     nodes: [
-      { id: "t", type: "trigger", label: "Início", position: { x: 0, y: 0 }, config: {} },
+      { id: "t", type: "trigger", label: "Start", position: { x: 0, y: 0 }, config: {} },
       {
         id: "c1",
         type: "collect",
@@ -157,7 +157,7 @@ describe("GET /api/v1/contacts/:id/roteiros — negócio da execução (#3363)",
           destino: "negocio",
         },
       },
-      { id: "e", type: "end", label: "Fim", position: { x: 0, y: 0 }, config: { outcome: "converted" } },
+      { id: "e", type: "end", label: "End", position: { x: 0, y: 0 }, config: { outcome: "converted" } },
     ],
     edges: [
       { id: "a", source: "t", target: "c1", priority: 0, condition: { type: "always" } },

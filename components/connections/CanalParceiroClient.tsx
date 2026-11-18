@@ -104,10 +104,10 @@ function ParaColar({ rotulo, valor }: { rotulo: string; valor: string }) {
           variant="outline"
           onClick={async () => {
             await copyToClipboard(valor);
-            toast.success(t("Copiado."));
+            toast.success(t("Copied."));
           }}
         >
-          {t("Copiar")}
+          {t("Copy")}
         </Button>
       </div>
     </div>
@@ -164,10 +164,10 @@ export function CanalParceiroClient() {
     void (async () => {
       try {
         await apiClient.post("/api/v1/channels/partner/um-clique", corpo);
-        toast.success(t("WhatsApp conectado. As mensagens já entram por aqui."));
+        toast.success(t("WhatsApp connected. Messages are already coming in here."));
         await carregar();
       } catch (e) {
-        toast.error(e instanceof Error ? t(e.message) : t("Não foi possível conectar."));
+        toast.error(e instanceof Error ? t(e.message) : t("Couldn't connect."));
       } finally {
         setConcluindo(false);
       }
@@ -186,7 +186,7 @@ export function CanalParceiroClient() {
       );
       window.location.assign(r.data.url);
     } catch (e) {
-      toast.error(e instanceof Error ? t(e.message) : t("Não foi possível abrir a conexão."));
+      toast.error(e instanceof Error ? t(e.message) : t("We couldn't open the connection."));
       setAbrindo(false);
     }
   };
@@ -202,16 +202,16 @@ export function CanalParceiroClient() {
       // A chave sai da memória da tela assim que é gravada: ela não volta num
       // GET, e deixá-la no input só cria uma cópia a mais de um segredo.
       setApiKey("");
-      toast.success(t("Canal conectado."));
+      toast.success(t("Channel connected."));
       await carregar();
     } catch (e) {
-      toast.error(e instanceof Error ? t(e.message) : t("Não foi possível conectar."));
+      toast.error(e instanceof Error ? t(e.message) : t("Couldn't connect."));
     } finally {
       setSalvando(false);
     }
   };
 
-  const rotulo = estado?.label ?? t("provedor parceiro");
+  const rotulo = estado?.label ?? t("partner provider");
   const conectado = estado?.connected ?? false;
   const pelaInstalacao = conectado && (estado?.pela_instalacao ?? false);
   // Um clique para quem não conectou, ou para reconectar o que a instalação conectou.
@@ -226,26 +226,26 @@ export function CanalParceiroClient() {
         <div className="flex items-start justify-between gap-3">
           <div>
             <h3 className="text-sm font-semibold">
-              {t("Conectar por")} {rotulo}
+              {t("Connect via")} {rotulo}
             </h3>
             <p className="text-xs text-muted-foreground">
               {t(
-                "Um número oficial (WhatsApp Business) conectado através do seu provedor. As mensagens entram e saem pelo CRM, e os modelos aprovados são os mesmos da sua conta.",
+                "An official number (WhatsApp Business) connected through your provider. Messages come in and out through the CRM, and the approved templates are the same ones from your account.",
               )}
             </p>
           </div>
           {conectado ? (
-            <Badge variant="secondary">{t("Conectado")}</Badge>
+            <Badge variant="secondary">{t("Connected")}</Badge>
           ) : (
-            <Badge variant="outline">{t("Não conectado")}</Badge>
+            <Badge variant="outline">{t("Not connected")}</Badge>
           )}
         </div>
 
         {conectado && (
           <div className="rounded-md border border-border bg-muted/40 p-3 text-sm">
-            <p className="font-medium">{estado?.display_name ?? t("Número conectado")}</p>
+            <p className="font-medium">{estado?.display_name ?? t("Connected number")}</p>
             <p className="text-xs text-muted-foreground">
-              {estado?.phone_number ?? t("sem número informado")} · {estado?.status ?? "—"}
+              {estado?.phone_number ?? t("no number provided")} · {estado?.status ?? "—"}
             </p>
             <div className="mt-2 empty:hidden">
               <DefeitoDoNumero status={estado?.status} motivo={estado?.status_reason} />
@@ -265,7 +265,7 @@ export function CanalParceiroClient() {
         )}
         {concluindo && (
           <p className="text-sm text-muted-foreground" role="status">
-            {t("Concluindo a conexão…")}
+            {t("Completing the connection…")}
           </p>
         )}
 
@@ -273,16 +273,16 @@ export function CanalParceiroClient() {
           <div className="flex flex-col gap-3 rounded-md border border-border p-3">
             <div>
               <p className="text-sm font-medium">
-                {conectado ? t("Reconectar o WhatsApp") : t("Conectar o WhatsApp com um clique")}
+                {conectado ? t("Reconnect WhatsApp") : t("Connect WhatsApp in one click")}
               </p>
               <p className="text-xs text-muted-foreground">
                 {t(
-                  "Abre a janela da Meta: você entra com o Facebook da empresa, escolhe o número e confirma. Não precisa de conta no provedor, e o webhook fica configurado sozinho.",
+                  "Opens the Meta window: you sign in with the company's Facebook, choose the number and confirm. You don't need a provider account, and the webhook is set up automatically.",
                 )}
               </p>
             </div>
             <fieldset className="flex flex-col gap-2">
-              <legend className="sr-only">{t("Como o número está hoje")}</legend>
+              <legend className="sr-only">{t("How the number is today")}</legend>
               <label className="flex cursor-pointer items-start gap-2 text-sm">
                 <input
                   type="radio"
@@ -292,10 +292,10 @@ export function CanalParceiroClient() {
                   onChange={() => setCoexistencia(true)}
                 />
                 <span>
-                  {t("O número já usa o app WhatsApp Business")}
+                  {t("The number already uses the WhatsApp Business app")}
                   <span className="block text-xs text-muted-foreground">
                     {t(
-                      "Continua funcionando no celular. A Meta mostra um QR para escanear com o app.",
+                      "It keeps working on the phone. Meta shows a QR code to scan with the app.",
                     )}
                   </span>
                 </span>
@@ -309,9 +309,9 @@ export function CanalParceiroClient() {
                   onChange={() => setCoexistencia(false)}
                 />
                 <span>
-                  {t("Número novo, ou que já está na API oficial")}
+                  {t("New number, or one already on the official API")}
                   <span className="block text-xs text-muted-foreground">
-                    {t("Só pelo CRM, sem o app no celular.")}
+                    {t("Only through the CRM, without the app on the phone.")}
                   </span>
                 </span>
               </label>
@@ -319,10 +319,10 @@ export function CanalParceiroClient() {
             <div>
               <Button onClick={abrirConexao} disabled={abrindo || concluindo}>
                 {abrindo
-                  ? t("Abrindo…")
+                  ? t("Opening…")
                   : conectado
-                    ? t("Reconectar meu WhatsApp")
-                    : t("Conectar meu WhatsApp")}
+                    ? t("Reconnect my WhatsApp")
+                    : t("Connect my WhatsApp")}
               </Button>
             </div>
             {!conectado && !usarChavePropria && (
@@ -331,8 +331,8 @@ export function CanalParceiroClient() {
                 className="self-start text-xs text-muted-foreground underline underline-offset-4"
                 onClick={() => setUsarChavePropria(true)}
               >
-                {t("Já tenho conta no")} {rotulo}
-                {t(": usar a minha chave")}
+                {t("I already have an account at")} {rotulo}
+                {t(": use my key")}
               </button>
             )}
           </div>
@@ -341,44 +341,44 @@ export function CanalParceiroClient() {
         {mostrarChavePropria && (
           <div className="flex flex-col gap-3">
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="parceiro-conta">{t("Conta")}</Label>
+              <Label htmlFor="parceiro-conta">{t("Account")}</Label>
               <Input
                 id="parceiro-conta"
                 value={accountId}
                 onChange={(e) => setAccountId(e.target.value)}
-                placeholder={t("id da conta conectada no provedor")}
+                placeholder={t("id of the account connected at the provider")}
                 autoComplete="off"
               />
               <p className="text-xs text-muted-foreground">
-                {t("É o identificador do número no painel do provedor — não o da Meta.")}
+                {t("It's the number's identifier in the provider's dashboard — not Meta's.")}
               </p>
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="parceiro-chave">{t("Chave de API")}</Label>
+              <Label htmlFor="parceiro-chave">{t("API key")}</Label>
               <Input
                 id="parceiro-chave"
                 type="password"
                 value={apiKey}
                 onChange={(e) => setApiKey(e.target.value)}
                 placeholder={
-                  estado?.has_api_key ? t("gravada — preencha para trocar") : t("cole a chave")
+                  estado?.has_api_key ? t("saved — fill in to replace it") : t("Paste the key")
                 }
                 autoComplete="off"
               />
               <p className="text-xs text-muted-foreground">
                 {t(
-                  "Guardada cifrada. Depois de gravar ela não é mostrada de novo — para trocar, cole a nova.",
+                  "Saved encrypted. Once saved it isn't shown again — to change it, paste the new one.",
                 )}
               </p>
             </div>
 
             <div>
               <Button onClick={conectar} disabled={salvando || !accountId || !apiKey}>
-                {salvando ? t("Verificando…") : conectado ? t("Reconectar") : t("Conectar")}
+                {salvando ? t("Verifying…") : conectado ? t("Reconnect") : t("Connect")}
               </Button>
               <p className="mt-1.5 text-xs text-muted-foreground">
-                {t("A credencial é testada contra o provedor antes de ser gravada.")}
+                {t("The credential is tested against the provider before it's saved.")}
               </p>
             </div>
           </div>
@@ -389,10 +389,10 @@ export function CanalParceiroClient() {
           um passo 2 vazio faz parecer que falta algo que ainda não podia existir. */}
       {recemConectado?.webhook_automatico && (
         <Card className="flex flex-col gap-1 p-4">
-          <h3 className="text-sm font-semibold">{t("Webhook configurado")}</h3>
+          <h3 className="text-sm font-semibold">{t("Webhook configured")}</h3>
           <p className="text-xs text-muted-foreground">
             {t(
-              "A instalação registrou o webhook no provedor: só os eventos deste número chegam a esta organização. Não há nada para colar.",
+              "The installation registered the webhook at the provider: only this number's events reach this organization. There's nothing to paste.",
             )}
           </p>
         </Card>
@@ -401,27 +401,27 @@ export function CanalParceiroClient() {
       {recemConectado && !recemConectado.webhook_automatico && (
         <Card className="flex flex-col gap-4 border-warning/40 bg-warning-bg p-4">
           <div>
-            <h3 className="text-sm font-semibold">{t("Falta ligar a volta")}</h3>
+            <h3 className="text-sm font-semibold">{t("Receiving isn't connected yet")}</h3>
             <p className="text-xs text-muted-foreground">
-              {t("Cole os dois valores abaixo no webhook do seu provedor. Sem isso o CRM")}{" "}
-              <strong>{t("envia mas não recebe")}</strong>
-              {t(": a resposta do cliente não chega, e nada na tela avisa. O segredo aparece")}{" "}
-              <strong>{t("uma única vez")}</strong>
-              {t(" — se sair desta tela sem copiá-lo, exclua a conexão e conecte de novo para gerar outro.")}
+              {t("Paste the two values below into your provider's webhook. Without this the CRM")}{" "}
+              <strong>{t("sends but doesn't receive")}</strong>
+              {t(": the client's reply never arrives, and nothing on screen warns you. The secret appears")}{" "}
+              <strong>{t("only once")}</strong>
+              {t(" — if you leave this screen without copying it, delete the connection and connect again to generate another one.")}
             </p>
           </div>
-          <ParaColar rotulo={t("URL do webhook")} valor={recemConectado.webhook_url} />
+          <ParaColar rotulo={t("Webhook URL")} valor={recemConectado.webhook_url} />
           {recemConectado.webhook_secret && (
-            <ParaColar rotulo={t("Segredo (assinatura)")} valor={recemConectado.webhook_secret} />
+            <ParaColar rotulo={t("Secret (signature)")} valor={recemConectado.webhook_secret} />
           )}
           <p className="text-xs text-muted-foreground">
             {t(
-              "Na inscrição do webhook no provedor, preencha o filtro de contas (accountIds) com a Conta deste número: assim só chegam aqui os eventos dele.",
+              "In the webhook subscription on the provider, fill the account filter (accountIds) with this number's Account: that way only its events arrive here.",
             )}
           </p>
           {recemConectado.quality_rating && (
             <p className="text-xs text-muted-foreground">
-              {t("Qualidade do número segundo a plataforma:")} {recemConectado.quality_rating}
+              {t("Number quality according to the platform:")} {recemConectado.quality_rating}
             </p>
           )}
         </Card>
@@ -431,7 +431,7 @@ export function CanalParceiroClient() {
         <Card className="flex flex-col gap-1 p-4">
           <h3 className="text-sm font-semibold">Webhook</h3>
           <p className="text-xs text-muted-foreground">
-            {t("Configurado automaticamente no provedor: só os eventos deste número chegam aqui.")}
+            {t("Set up automatically at the provider: only this number's events arrive here.")}
           </p>
         </Card>
       )}
@@ -442,14 +442,14 @@ export function CanalParceiroClient() {
             <h3 className="text-sm font-semibold">Webhook</h3>
             <p className="text-xs text-muted-foreground">
               {t(
-                "O endereço que o provedor usa para entregar as mensagens. O segredo não é mostrado de novo — para gerar outro, exclua a conexão e conecte de novo.",
+                "The address the provider uses to deliver messages. The secret isn't shown again — to generate another one, delete the connection and connect again.",
               )}
             </p>
           </div>
-          <ParaColar rotulo={t("URL do webhook")} valor={estado.webhook_url} />
+          <ParaColar rotulo={t("Webhook URL")} valor={estado.webhook_url} />
           <p className="text-xs text-muted-foreground">
             {t(
-              "Na inscrição do webhook no provedor, preencha o filtro de contas (accountIds) com a Conta deste número: assim só chegam aqui os eventos dele.",
+              "In the webhook subscription on the provider, fill the account filter (accountIds) with this number's Account: that way only its events arrive here.",
             )}
           </p>
         </Card>
@@ -458,28 +458,28 @@ export function CanalParceiroClient() {
       {conectado && !pelaInstalacao ? (
         <ParaIntegrar
           campos={[
-            { rotulo: t("Endpoint da API"), valor: estado?.endpoint ?? null },
-            { rotulo: t("Conta"), valor: estado?.account_id ?? null },
+            { rotulo: t("API endpoint"), valor: estado?.endpoint ?? null },
+            { rotulo: t("Account"), valor: estado?.account_id ?? null },
           ]}
           ajuda={
             <div className="space-y-1.5">
               <p>
                 {t(
-                  "A chave de API está no painel do provedor, na conta conectada — este CRM não a exibe de volta.",
+                  "The API key is in the provider's dashboard, on the connected account — this CRM doesn't display it back.",
                 )}
               </p>
               <p>
                 {t(
-                  "O webhook de um número aponta para um só destino. Para os dois CRMs receberem ao mesmo tempo, um deles precisa reencaminhar as mensagens ao outro.",
+                  "A number's webhook points to a single destination. For both CRMs to receive at the same time, one of them needs to forward the messages to the other.",
                 )}
               </p>
             </div>
           }
           aviso={
             <>
-              {t("Um número tem um único webhook.")}{" "}
+              {t("A number has a single webhook.")}{" "}
               {t(
-                "Para operar em dois CRMs ao mesmo tempo, configure o reencaminhamento de mensagens.",
+                "To operate in two CRMs at the same time, set up message forwarding.",
               )}
             </>
           }

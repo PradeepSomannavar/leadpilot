@@ -153,10 +153,10 @@ function clienteFake(): { cliente: never; escritas: Escrita[] } {
       return { data: { source_metadata: {} }, error: null };
     }
     if (tabela === "crm_pipelines" && colunas === "id, name") {
-      return { data: { id: FUNIL_DESTINO, name: "Vendas" }, error: null };
+      return { data: { id: FUNIL_DESTINO, name: "Sales" }, error: null };
     }
     if (tabela === "crm_pipelines" && colunas === "settings, name") {
-      return { data: { settings: {}, name: "Prospecção" }, error: null };
+      return { data: { settings: {}, name: "Prospecting" }, error: null };
     }
     if (tabela === "crm_pipelines" && colunas === "settings") {
       return { data: { settings: {} }, error: null };
@@ -271,7 +271,7 @@ describe("POST /clone com etapa de destino (#3643)", () => {
 
     expect(res.status).toBe(422);
     expect(corpo.error.code).toBe("stage_pipeline_mismatch");
-    expect(corpo.error.message).toBe("A etapa não pertence ao funil de destino.");
+    expect(corpo.error.message).toBe("The stage doesn't belong to the destination pipeline.");
     expect(createLeadHandler).not.toHaveBeenCalled();
     expect(escritas).toEqual([]);
   });

@@ -57,7 +57,7 @@ export function ImpersonateButton({
       const json: unknown = await res.json().catch(() => ({}));
       if (!res.ok) {
         const rawMsg = (json as { error?: { message?: string } })?.error?.message;
-        const errorMsg = rawMsg ? t(rawMsg) : t("Não foi possível iniciar impersonate");
+        const errorMsg = rawMsg ? t(rawMsg) : t("Couldn’t start impersonate");
         transition.cancel();
         toast.error(errorMsg);
         return;
@@ -74,7 +74,7 @@ export function ImpersonateButton({
 
     } catch (err) {
       transition.cancel();
-      toast.error(t("Erro de rede ao iniciar impersonate"));
+      toast.error(t("Network error starting impersonate"));
       console.error("[impersonate] start error", err);
     } finally {
       setBusy(false);
@@ -90,26 +90,26 @@ export function ImpersonateButton({
           disabled={disabled}
           aria-label={
             disabled
-              ? (disabledReason ?? t("Impersonate indisponível"))
-              : `${t("Acompanhar")} ${displayName}`
+              ? (disabledReason ?? t("Impersonate unavailable"))
+              : `${t("Assist")} ${displayName}`
           }
           title={disabled ? disabledReason : undefined}
         >
-          {t("Acompanhar organização")}
+          {t("Assist organization")}
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{t("Iniciar acompanhamento?")}</AlertDialogTitle>
+          <AlertDialogTitle>{t("Start assist session?")}</AlertDialogTitle>
           <AlertDialogDescription>
-            {t("Acompanhe")} <span className="font-semibold text-foreground">{displayName}</span> {t("com sua identidade de administrador. As ações pelo aplicativo serão registradas em seu nome. O acesso dura até uma hora.")}
+            {t("Assist")} <span className="font-semibold text-foreground">{displayName}</span> {t("with your administrator identity. Actions taken through the app will be logged under your name. Access lasts up to one hour.")}
           </AlertDialogDescription>
         </AlertDialogHeader>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={readonly} onChange={e => setReadonly(e.target.checked)} />{t("Somente leitura")}</label>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={readonly} onChange={e => setReadonly(e.target.checked)} />{t("Read only")}</label>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={busy}>{t("Cancelar")}</AlertDialogCancel>
+          <AlertDialogCancel disabled={busy}>{t("Cancel")}</AlertDialogCancel>
           <AlertDialogAction onClick={handleConfirm} disabled={busy}>
-            {busy ? t("Entrando…") : t("Confirmar e entrar")}
+            {busy ? t("Entering…") : t("Confirm and enter")}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

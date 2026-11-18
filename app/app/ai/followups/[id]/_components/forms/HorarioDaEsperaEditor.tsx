@@ -53,19 +53,19 @@ export function HorarioDaEsperaEditor({
     // Literais de propósito: o gate de espanhol enxerga cada chave usada.
     switch (dia) {
       case 0:
-        return t("Dom");
+        return t("Sun");
       case 1:
-        return t("Seg");
+        return t("Mon");
       case 2:
-        return t("Ter");
+        return t("Tue");
       case 3:
-        return t("Qua");
+        return t("Wed");
       case 4:
-        return t("Qui");
+        return t("Thu");
       case 5:
-        return t("Sex");
+        return t("Fri");
       case 6:
-        return t("Sáb");
+        return t("Sat");
       default:
         return "";
     }
@@ -79,17 +79,17 @@ export function HorarioDaEsperaEditor({
           checked={value !== null}
           onCheckedChange={(ligado) => onChange(ligado ? HORARIO_PADRAO : null)}
         />
-        <Label htmlFor="wait-horario-ligado">{t("Só terminar a espera em horário comercial")}</Label>
+        <Label htmlFor="wait-horario-ligado">{t("Only end the wait during business hours")}</Label>
       </div>
       <p className="text-xs text-muted-foreground">
-        {t("Se a espera vencer fora deste horário, o fluxo continua esperando até a próxima abertura. Vale o fuso da organização.")}
+        {t("If the wait ends outside these hours, the flow keeps waiting until the next opening. The organization's time zone applies.")}
       </p>
 
       {value !== null ? (
         <div className="space-y-2">
           <div className="grid grid-cols-2 gap-2">
             <div className="space-y-1">
-              <Label htmlFor="wait-horario-inicio">{t("Início")}</Label>
+              <Label htmlFor="wait-horario-inicio">{t("Start")}</Label>
               <Input
                 id="wait-horario-inicio"
                 type="time"
@@ -99,7 +99,7 @@ export function HorarioDaEsperaEditor({
               />
             </div>
             <div className="space-y-1">
-              <Label htmlFor="wait-horario-fim">{t("Fim")}</Label>
+              <Label htmlFor="wait-horario-fim">{t("End")}</Label>
               <Input
                 id="wait-horario-fim"
                 type="time"
@@ -109,10 +109,10 @@ export function HorarioDaEsperaEditor({
               />
             </div>
           </div>
-          {intervaloInvalido ? <p className="text-xs text-destructive">{t("Campo inválido.")}</p> : null}
+          {intervaloInvalido ? <p className="text-xs text-destructive">{t("Invalid field.")}</p> : null}
 
           <div>
-            <Label className="mb-1 block">{t("Dias")}</Label>
+            <Label className="mb-1 block">{t("Days")}</Label>
             <div className="flex flex-wrap gap-1">
               {DIAS.map((dia) => {
                 const ativo = value.weekdays.includes(dia);

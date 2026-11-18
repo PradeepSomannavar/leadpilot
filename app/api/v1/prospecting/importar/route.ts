@@ -47,39 +47,39 @@ export async function POST(req: NextRequest) {
   const teto = await tetoDeEscritaDoToken(auth, "prospecting", requestId);
   if (teto) return teto;
   if (auth.via === "token")
-    return fail("forbidden", "Importar planilha exige a tela.", 403, { requestId, headers });
+    return fail("forbidden", "Importing a spreadsheet requires the screen.", 403, { requestId, headers });
   const org = auth.organizationId;
 
   // A folga cobre o envelope multipart e os campos de texto além do arquivo.
   const corpo = await lerCorpoComTeto(req, IMPORT_MAX_BYTES + 64 * 1024, {
     requestId,
     headers,
-    acimaDoTeto: "Arquivo grande demais (máximo de 2 MB).",
+    acimaDoTeto: "File too large (2 MB maximum).",
   });
   if (!corpo.ok) return corpo.response;
   let form: FormData;
   try {
     form = await corpo.corpo.formData();
   } catch {
-    return fail("validation_failed", "Envie o formulário com o arquivo da planilha.", 422, {
+    return fail("validation_failed", "Submit the form with the spreadsheet file.", 422, {
       requestId,
       headers,
     });
   }
   const file = form.get("file");
   if (!(file instanceof File))
-    return fail("validation_failed", "Envie o arquivo no campo 'file'.", 422, {
+    return fail("validation_failed", "Send the file in the 'file' field.", 422, {
       requestId,
       headers,
     });
   if (!isCsvFilename(file.name) && !isXlsxFilename(file.name))
-    return fail("validation_failed", "Formato não suportado — envie .csv ou .xlsx.", 422, {
+    return fail("validation_failed", "Unsupported format — upload a .csv or .xlsx.", 422, {
       requestId,
       headers,
     });
   // O arquivo é conferido sem a folga do envelope.
   if (file.size > IMPORT_MAX_BYTES)
-    return fail("validation_failed", "Arquivo grande demais (máximo de 2 MB).", 422, {
+    return fail("validation_failed", "File too large (2 MB maximum).", 422, {
       requestId,
       headers,
     });
@@ -206,7 +206,7 @@ export async function POST(req: NextRequest) {
       "prospecting_unavailable",
       error instanceof ProspectingError
         ? error.message
-        : "Não foi possível importar a planilha. Tente novamente.",
+        : "We couldn't import the spreadsheet. Try again.",
       error instanceof ProspectingError ? error.status : 500,
       { requestId, headers },
     );

@@ -119,7 +119,7 @@ function cenario(eventos: EnrollmentEventRef[]) {
       return GRAFO;
     },
     async loadLeadFacts() {
-      return { lead_stage: "etapa-a", tags: [], contact_name: "Cliente", custom_fields: {} };
+      return { lead_stage: "etapa-a", tags: [], contact_name: "Client", custom_fields: {} };
     },
     async loadEnrollmentEvents() {
       return eventos;

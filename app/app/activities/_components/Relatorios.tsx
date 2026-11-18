@@ -26,8 +26,8 @@ export function Relatorios({ abaInicial }: { abaInicial: string }) {
   return (
     <Tabs defaultValue={abaInicial} className="flex flex-1 flex-col">
       <TabsList>
-        <TabsTrigger value="atividades">{t("Atividades")}</TabsTrigger>
-        <TabsTrigger value="etiquetas">{t("Por etiqueta")}</TabsTrigger>
+        <TabsTrigger value="atividades">{t("Activities")}</TabsTrigger>
+        <TabsTrigger value="etiquetas">{t("By tag")}</TabsTrigger>
       </TabsList>
       <TabsContent value="atividades" className="mt-4 flex flex-col gap-6">
         <ActivityReportClient />

@@ -199,7 +199,7 @@ describe("o texto é o de FORA do Brasil — o ramo brasileiro saiu inteiro", ()
     const t = montarAvisoArt12(aviso({ desfecho: "recusa", motivo: "pedido duplicado" }));
 
     expect(t.html).toContain("Direito exercido: RGPD art. 15.º");
-    expect(t.html, "o rótulo fixo voltou ao e-mail").not.toContain("Base legal");
+    expect(t.html, "o rótulo fixo voltou ao e-mail").not.toContain("Legal basis");
     expect(t.text).toContain("Direito exercido: RGPD art. 15.º");
   });
 
@@ -207,7 +207,7 @@ describe("o texto é o de FORA do Brasil — o ramo brasileiro saiu inteiro", ()
     const t = montarAvisoArt12(aviso({ perfil: { ...perfilDoPais("PT"), lei: null } }));
 
     expect(t.html).not.toContain("RGPD");
-    expect(t.html).not.toContain("Base legal");
+    expect(t.html).not.toContain("Legal basis");
   });
 
   it("nenhum texto leva o nome do produto — quem opera é a marca do cliente", () => {

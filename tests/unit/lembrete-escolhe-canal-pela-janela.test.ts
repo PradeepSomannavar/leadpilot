@@ -66,11 +66,11 @@ import { GET } from "@/app/api/v1/cron/agenda-reminder/route";
 
 const pedido = () => new Request("http://localhost/api/v1/cron/agenda-reminder") as never;
 const compromisso = {
-  id: "c-1", organization_id: "org-1", contact_id: "contato-1", title: "Retorno",
+  id: "c-1", organization_id: "org-1", contact_id: "contato-1", title: "Follow-up",
   starts_at: new Date(Date.now() + 30 * 60_000).toISOString(), created_at: null, location_details: null,
   reminder_sent_offsets_minutes: null, organizations: { status: "active" },
   calendar_event_types: {
-    name: "Consulta", reminder_enabled: true, reminder_minutes_before: 60, reminder_extra_offsets_minutes: null,
+    name: "Consultation", reminder_enabled: true, reminder_minutes_before: 60, reminder_extra_offsets_minutes: null,
     reminder_template_name: null, reminder_body: null, reminder_bodies: null, location_details: null,
   },
 };

@@ -109,19 +109,19 @@ const valuesDosMotivos = () =>
 const radio = (valor: string) =>
   document.querySelector<HTMLInputElement>(`input[name="lost-reason"][value="${valor}"]`)!;
 
-const confirmar = () => screen.getByRole("button", { name: "Confirmar" }) as HTMLButtonElement;
+const confirmar = () => screen.getByRole("button", { name: "Confirm" }) as HTMLButtonElement;
 
 describe("motivos de perda configurados no funil", () => {
   it("oferece os CADASTRADOS no funil e some com o padrão do produto", () => {
-    abrir(comFunil({ lost_reasons: ["Sem orçamento", "Fora do perfil"] }));
+    abrir(comFunil({ lost_reasons: ["No budget", "Fora do perfil"] }));
 
-    expect(valuesDosMotivos()).toEqual(["Sem orçamento", "Fora do perfil", "other"]);
+    expect(valuesDosMotivos()).toEqual(["No budget", "Fora do perfil", "other"]);
     // O padrão do produto não pode sobrar: motivo que o funil não tem é 22023 na cara do operador.
-    expect(screen.queryByText("Falha no pagamento")).toBeNull();
+    expect(screen.queryByText("Payment failed")).toBeNull();
   });
 
   it("grava o motivo do funil escolhido, com o texto dele", async () => {
-    abrir(comFunil({ lost_reasons: ["Sem orçamento", "Fora do perfil"] }));
+    abrir(comFunil({ lost_reasons: ["No budget", "Fora do perfil"] }));
 
     fireEvent.click(radio("Fora do perfil"));
     fireEvent.click(confirmar());
@@ -138,7 +138,7 @@ describe("motivos de perda configurados no funil", () => {
     // opção um beco sem saída: os únicos textos aceitos eram os rádios ao lado, e
     // cadastrar um motivo novo é admin-only — um `agent` com uma perda fora da
     // lista não tinha ação correta nenhuma.
-    abrir(comFunil({ lost_reasons: ["Sem orçamento"] }));
+    abrir(comFunil({ lost_reasons: ["No budget"] }));
 
     fireEvent.click(radio("other"));
     expect(confirmar().disabled).toBe(false);
@@ -149,12 +149,12 @@ describe("motivos de perda configurados no funil", () => {
   });
 
   it("com funil configurado, 'Outro' recusa ANTES DO CLIQUE o texto que o servidor negaria", () => {
-    abrir(comFunil({ lost_reasons: ["Sem orçamento"] }));
+    abrir(comFunil({ lost_reasons: ["No budget"] }));
 
     fireEvent.click(radio("other"));
     // O rótulo é "opcional" nos dois casos: deixar em branco é uma saída válida.
     const detalhe = screen.getByLabelText(/Detalhe \(opcional\)/);
-    fireEvent.change(detalhe, { target: { value: "Sem orçamento" } });
+    fireEvent.change(detalhe, { target: { value: "No budget" } });
     expect(confirmar().disabled).toBe(false); // valor que o funil aceita
 
     fireEvent.change(detalhe, { target: { value: "Cliente mudou de ideia" } });
@@ -164,14 +164,14 @@ describe("motivos de perda configurados no funil", () => {
     // recusa pela API. Duas frases quase idênticas para o mesmo "não" fariam o
     // operador achar que tropeçou em dois problemas diferentes.
     expect(screen.getByRole("alert").textContent).toBe(
-      "Esse motivo de perda não está na lista deste funil — escolha um dos motivos configurados.",
+      "That loss reason isn't on this pipeline's list — choose one of the configured reasons.",
     );
   });
 
   it("com funil configurado, 'Outro' diz ONDE se cadastra um motivo novo", () => {
     // Beco sem saída: a tela oferece "Outro", recusa todo texto que não seja um
     // motivo já cadastrado, e sem esta frase não diz onde se cadastra um novo.
-    abrir(comFunil({ lost_reasons: ["Sem orçamento"] }));
+    abrir(comFunil({ lost_reasons: ["No budget"] }));
     fireEvent.click(radio("other"));
     expect(screen.getByText(ONDE_CADASTRAR, { exact: false })).toBeTruthy();
   });
@@ -197,7 +197,7 @@ describe("motivos de perda configurados no funil", () => {
     expect(confirmar().disabled).toBe(true);
     expect(apiPost).not.toHaveBeenCalled();
     expect(screen.getByRole("alert").textContent).toBe(
-      "Esse motivo de perda não está na lista deste funil — escolha um dos motivos configurados.",
+      "That loss reason isn't on this pipeline's list — choose one of the configured reasons.",
     );
     expect(screen.getByText(ONDE_CADASTRAR, { exact: false })).toBeTruthy();
   });
@@ -234,13 +234,13 @@ describe("motivos de perda configurados no funil", () => {
     abrir(comFunil({}));
     expect(valuesDosMotivos()).not.toContain(MOTIVO_DA_TRANSFERENCIA);
     // O rótulo que o dava por legítimo na tela também não pode aparecer.
-    expect(screen.queryByText("Levado para outro funil")).toBeNull();
+    expect(screen.queryByText("Moved to another pipeline")).toBeNull();
 
     cleanup();
     // Cadastrado NO FUNIL também não volta: a exclusão da métrica no banco é
     // incondicional, então a lista do operador não pode reintroduzir o atalho.
-    abrir(comFunil({ lost_reasons: [MOTIVO_DA_TRANSFERENCIA, "Sem orçamento"] }));
-    expect(valuesDosMotivos()).toEqual(["Sem orçamento", "other"]);
+    abrir(comFunil({ lost_reasons: [MOTIVO_DA_TRANSFERENCIA, "No budget"] }));
+    expect(valuesDosMotivos()).toEqual(["No budget", "other"]);
   });
 });
 
@@ -252,7 +252,7 @@ describe("motivosDoFunil (a régua da leitura)", () => {
     // arquivo fecha. O dedupe segue ignorando espaço nas pontas.
     expect(
       motivosDoFunil({
-        lost_reasons: ["  Sem orçamento  ", "Sem orçamento", "", "Fora do perfil"],
+        lost_reasons: ["  Sem orçamento  ", "No budget", "", "Fora do perfil"],
       }),
     ).toEqual(["  Sem orçamento  ", "Fora do perfil"]);
   });
@@ -283,12 +283,12 @@ describe("motivosDoFunil (a régua da leitura)", () => {
   it("lixo no settings vira lista vazia, não motivo na tela", () => {
     expect(motivosDoFunil(null)).toEqual([]);
     expect(motivosDoFunil({})).toEqual([]);
-    expect(motivosDoFunil({ lost_reasons: "Sem orçamento" })).toEqual([]);
+    expect(motivosDoFunil({ lost_reasons: "No budget" })).toEqual([]);
   });
 });
 
 it("identifica o negócio sem alterar o motivo selecionado ou o cancelamento", () => {
-  const qc = comFunil({ lost_reasons: ["Sem orçamento"] });
+  const qc = comFunil({ lost_reasons: ["No budget"] });
   const close = vi.fn();
   render(
     <QueryClientProvider client={qc}>
@@ -302,8 +302,8 @@ it("identifica o negócio sem alterar o motivo selecionado ou o cancelamento", (
     </QueryClientProvider>,
   );
   expect(screen.getByText("Negócio de teste")).toBeInTheDocument();
-  expect(valuesDosMotivos()).toEqual(["Sem orçamento", "other"]);
-  fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+  expect(valuesDosMotivos()).toEqual(["No budget", "other"]);
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
   expect(close).toHaveBeenCalledWith(false);
   expect(apiPost).not.toHaveBeenCalled();
 });

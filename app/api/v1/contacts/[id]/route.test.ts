@@ -106,7 +106,7 @@ beforeEach(() => {
   vi.mocked(getContactHandler).mockResolvedValue({
     id: CONTATO,
     organization_id: ORG,
-    name: "Cliente",
+    name: "Client",
     phone_number: "+5511999998888",
   } as never);
 });

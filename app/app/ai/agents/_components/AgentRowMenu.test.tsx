@@ -36,13 +36,13 @@ function render(ui: ReactElement) {
   return renderBruto(<QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>);
 }
 
-const FRASE = "O agente padrão da organização não pode ser arquivado.";
+const FRASE = "The organization's default agent can't be archived.";
 
 function agente(isDefault: boolean): AgentRow {
   return {
     id: "00000000-0000-4000-8000-000000000001",
     organization_id: "00000000-0000-4000-8000-000000000002",
-    name: "Atendente",
+    name: "Agent",
     description: null,
     model: "anthropic/claude-sonnet-4-6",
     system_prompt: "",
@@ -61,8 +61,8 @@ function agente(isDefault: boolean): AgentRow {
 async function abreMenu(isDefault: boolean) {
   const user = userEvent.setup({ delay: null });
   render(<AgentRowMenu agent={agente(isDefault)} />);
-  await user.click(screen.getByRole("button", { name: "Menu de ações" }));
-  return { user, arquivar: await screen.findByRole("menuitem", { name: "Arquivar" }) };
+  await user.click(screen.getByRole("button", { name: "Actions menu" }));
+  return { user, arquivar: await screen.findByRole("menuitem", { name: "Archive" }) };
 }
 
 describe("AgentRowMenu — o agente padrão não se arquiva", () => {
@@ -92,7 +92,7 @@ describe("AgentRowMenu — o agente padrão não se arquiva", () => {
     const { user, arquivar } = await abreMenu(false);
 
     await user.click(arquivar);
-    await user.click(await screen.findByRole("button", { name: "Arquivar" }));
+    await user.click(await screen.findByRole("button", { name: "Archive" }));
 
     await vi.waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1));
     expect(toast.error).toHaveBeenCalledWith(FRASE);
@@ -104,7 +104,7 @@ describe("AgentRowMenu — o ⋯ cabe o dedo no celular", () => {
   // no celular o gatilho tinha 32px. Com `md:` o computador segue igual.
   it("o gatilho não encolhe abaixo de md", () => {
     render(<AgentRowMenu agent={agente(false)} />);
-    const classes = screen.getByRole("button", { name: "Menu de ações" }).className.split(/\s+/);
+    const classes = screen.getByRole("button", { name: "Actions menu" }).className.split(/\s+/);
 
     expect(classes).not.toContain("size-8");
     expect(classes).toContain("h-11");
@@ -130,8 +130,8 @@ describe("AgentRowMenu — a lista acompanha a ação sem F5", () => {
     render(<AgentRowMenu agent={agente(false)} />);
     const invalidar = vi.spyOn(queryClient, "invalidateQueries");
 
-    await user.click(screen.getByRole("button", { name: "Menu de ações" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Duplicar" }));
+    await user.click(screen.getByRole("button", { name: "Actions menu" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Duplicate" }));
 
     await vi.waitFor(() =>
       expect(invalidar).toHaveBeenCalledWith({ queryKey: agentsListQueryKey }),
@@ -144,12 +144,12 @@ describe("AgentRowMenu — a lista acompanha a ação sem F5", () => {
     render(<AgentRowMenu agent={agente(false)} />);
     const invalidar = vi.spyOn(queryClient, "invalidateQueries");
 
-    await user.click(screen.getByRole("button", { name: "Menu de ações" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Renomear" }));
-    const campo = await screen.findByLabelText("Nome");
+    await user.click(screen.getByRole("button", { name: "Actions menu" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Rename" }));
+    const campo = await screen.findByLabelText("Name");
     await user.clear(campo);
     await user.type(campo, "Atendente novo");
-    await user.click(screen.getByRole("button", { name: "Salvar" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
 
     await vi.waitFor(() =>
       expect(invalidar).toHaveBeenCalledWith({ queryKey: agentsListQueryKey }),
@@ -163,8 +163,8 @@ describe("AgentRowMenu — a lista acompanha a ação sem F5", () => {
     render(<AgentRowMenu agent={agente(false)} />);
     const invalidar = vi.spyOn(queryClient, "invalidateQueries");
 
-    await user.click(screen.getByRole("button", { name: "Menu de ações" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Duplicar" }));
+    await user.click(screen.getByRole("button", { name: "Actions menu" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Duplicate" }));
 
     await vi.waitFor(() => expect(toast.error).toHaveBeenCalled());
     expect(invalidar).not.toHaveBeenCalled();

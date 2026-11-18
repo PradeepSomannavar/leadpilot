@@ -6,7 +6,7 @@ import { ROLE_RANK } from "@/lib/auth/types";
 import { TemplatesClient } from "./_components/TemplatesClient";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Respostas rápidas" };
+export const metadata: Metadata = { title: "Quick replies" };
 
 export default async function TemplatesPage() {
   const user = await requireAuth();
@@ -26,9 +26,9 @@ export default async function TemplatesPage() {
             consumidos pelo composer do inbox. O nome "Templates" pertence aos da
             Meta (HSM), em Canais, onde é o termo técnico correto. Duas telas com
             o mesmo nome e propósitos opostos confundiam. A URL não muda. */}
-        <h1 className="text-2xl font-semibold tracking-tight">{t("Respostas rápidas")}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("Quick replies")}</h1>
         <p className="text-sm text-muted-foreground">
-          {t("Scripts salvos para responder mais rápido; pessoais ou compartilhados com a equipe.")}
+          {t("Saved scripts to reply faster; personal or shared with the team.")}
         </p>
       </header>
       <TemplatesClient canShare={canShare} currentUserId={user.id} />

@@ -126,7 +126,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     // `validation_error`: a tela precisa do motivo para esquecer a escolha em
     // vez de mostrar grade vazia. As duas acontecem antes de qualquer consulta.
     if (recusaDeCalendario(consulta.error)) {
-      return fail(CODIGO_DATA_DE_CALENDARIO_INVALIDA, t("Data de calendário inválida."), 422, {
+      return fail(CODIGO_DATA_DE_CALENDARIO_INVALIDA, t("Invalid calendar date."), 422, {
         requestId,
         details: consulta.error.flatten().fieldErrors as Record<string, unknown>,
       });
@@ -138,7 +138,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     );
     return fail(
       "validation_error",
-      t(faltaEscolha ? "Informe o funil e o campo de data." : "Período inválido."),
+      t(faltaEscolha ? "Enter the pipeline and the date field." : "Invalid period."),
       422,
       { requestId, details: consulta.error.flatten().fieldErrors as Record<string, unknown> },
     );
@@ -157,18 +157,18 @@ export async function GET(req: NextRequest): Promise<Response> {
     .eq("id", pipelineId)
     .maybeSingle();
   if (funilErr) return fail("internal_error", funilErr.message, 500, { requestId });
-  if (!funil) return fail("resource_not_found", t("Funil não encontrado."), 404, { requestId });
+  if (!funil) return fail("resource_not_found", t("Pipeline not found."), 404, { requestId });
 
   const camposDeData = camposDeDataDoNegocio(funil.settings);
   const inicial = camposDeData.find((c) => c.key === campo);
   if (!inicial) {
-    return fail("campo_nao_e_data", t("Este campo de data não existe mais neste funil."), 422, {
+    return fail("campo_nao_e_data", t("This date field no longer exists in this pipeline."), 422, {
       requestId,
     });
   }
   const final = campoFim && campoFim !== campo ? camposDeData.find((c) => c.key === campoFim) : undefined;
   if (campoFim && campoFim !== campo && !final) {
-    return fail("campo_nao_e_data", t("Este campo de data não existe mais neste funil."), 422, {
+    return fail("campo_nao_e_data", t("This date field no longer exists in this pipeline."), 422, {
       requestId,
     });
   }
@@ -243,7 +243,7 @@ export async function GET(req: NextRequest): Promise<Response> {
       // O rótulo do meio é do PRODUTO (não há campo para ele): o servidor
       // assina a palavra no idioma de quem lê, como faz com as mensagens de
       // erro — a tela nunca precisa traduzir o que recebe pronto.
-      rotuloMeio: t("Em andamento"),
+      rotuloMeio: t("In progress"),
     },
     { de, ate },
   );

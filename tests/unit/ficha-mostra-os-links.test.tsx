@@ -19,7 +19,7 @@ import { describe, expect, it, vi } from "vitest";
 import { ContactDetailClient } from "@/app/app/contacts/[id]/_client";
 import type { Contact } from "@/lib/types/contacts";
 
-const ORG = { orgId: "org-1", name: "Loja", role: "admin", cliente_pela_agenda: false };
+const ORG = { orgId: "org-1", name: "Store", role: "admin", cliente_pela_agenda: false };
 const USER = { id: "u-1", is_platform_admin: false, support: null };
 
 vi.mock("@/hooks/auth/AuthProvider", () => ({

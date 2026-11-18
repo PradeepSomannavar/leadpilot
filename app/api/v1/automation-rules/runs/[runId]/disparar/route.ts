@@ -62,7 +62,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
   const { user, org: activeOrg } = authz;
 
   const { runId } = await ctx.params;
-  if (!UUID_RX.test(runId)) return fail("invalid_request", t("Run não encontrado."), 400, { requestId });
+  if (!UUID_RX.test(runId)) return fail("invalid_request", t("Run not found."), 400, { requestId });
 
   const admin = createAdminClient();
 
@@ -81,7 +81,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
   if (!avisoId) {
     return fail(
       "state_conflict",
-      t("Não há nada parado para disparar neste aviso: ele já foi disparado ou descartado."),
+      t("There is nothing held to send in this notice: it was already sent or dismissed."),
       409,
       { requestId },
     );
@@ -101,11 +101,11 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
     if (runErr) throw new Error(runErr.message);
     if (!run) {
       await reabrir();
-      return fail("not_found", t("Run não encontrado."), 404, { requestId });
+      return fail("not_found", t("Run not found."), 404, { requestId });
     }
     if (!run.event_id) {
       await reabrir();
-      return fail("event_gone", t("O evento original deste run foi removido."), 409, { requestId });
+      return fail("event_gone", t("The original event for this run was removed."), 409, { requestId });
     }
 
     const { data: rule, error: ruleErr } = await supabase
@@ -117,7 +117,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
     if (ruleErr) throw new Error(ruleErr.message);
     if (!rule) {
       await reabrir();
-      return fail("not_found", t("Regra do run não encontrada."), 404, { requestId });
+      return fail("not_found", t("Run rule not found."), 404, { requestId });
     }
 
     // O recibo tem um resultado por ação, na ordem de `rule.actions`. Se a regra
@@ -132,7 +132,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
       await reabrir();
       return fail(
         "state_conflict",
-        t("A automação mudou depois que a ação ficou parada. Abra a automação e confira antes de disparar."),
+        t("The automation changed after the action was held. Open the automation and check it before sending."),
         409,
         { requestId },
       );
@@ -147,7 +147,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
     if (eventErr) throw new Error(eventErr.message);
     if (!eventRow) {
       await reabrir();
-      return fail("event_gone", t("O evento original deste run foi removido."), 409, { requestId });
+      return fail("event_gone", t("The original event for this run was removed."), 409, { requestId });
     }
     const evento = eventRow as unknown as EventRow;
     const context = await buildContext(admin, evento);
@@ -157,7 +157,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
       serviceBoundaries,
       organizationId: activeOrg.orgId,
       ruleId: rule.id as string,
-      ruleName: (rule.name as string) ?? "Automação",
+      ruleName: (rule.name as string) ?? "Automation",
       event: evento,
       context,
       requestId: evento.id,
@@ -177,7 +177,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
         await reabrir();
         return fail(
           "dispatch_postponed",
-          t("Agora está fora da janela de envio deste número (ou no limite do dia). Nada foi enviado; tente depois do horário indicado."),
+          t("It is now outside this number's sending window (or at the daily limit). Nothing was sent; try again after the time shown."),
           409,
           { requestId, details: { retry_at: until } },
         );
@@ -240,7 +240,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
     if (nadaSaiu) {
       return fail(
         "dispatch_failed",
-        t("Não foi possível disparar. O aviso continua aberto se nada saiu; leia o motivo na atividade das automações."),
+        t("Could not send. The notice stays open if nothing went out; read the reason in the automations activity."),
         422,
         { requestId, details: { run_id: novoRun.id } },
       );

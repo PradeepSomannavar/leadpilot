@@ -245,7 +245,7 @@ describe("o hook real, alimentado pelo canal do Realtime", () => {
       expect.objectContaining({
         category: "lead_assigned",
         kind: "lead_assigned",
-        title: "Lead atribuído a você",
+        title: "Lead assigned to you",
         body: "Ana Lima",
         tag: "lead-1",
         href: "/app/pipelines/pipe-1",
@@ -273,14 +273,14 @@ describe("o hook real, alimentado pelo canal do Realtime", () => {
     aoAtualizarNegocio(eventoUpdate(negocio({ id: "lead-2", owner_user_id: VENDEDOR, status: "won" }), { id: "lead-2" }));
     expect(entregarAvisoFalso).toHaveBeenCalledTimes(1);
     expect(entregarAvisoFalso).toHaveBeenCalledWith(
-      expect.objectContaining({ category: "lead_won", title: "Lead ganho", tag: "lead-2" }),
+      expect.objectContaining({ category: "lead_won", title: "Lead won", tag: "lead-2" }),
     );
     // E aberto → perdido também.
     aoAtualizarNegocio(eventoUpdate(negocio({ id: "lead-3", owner_user_id: VENDEDOR, status: "open" }), { id: "lead-3" }));
     aoAtualizarNegocio(eventoUpdate(negocio({ id: "lead-3", owner_user_id: VENDEDOR, status: "lost" }), { id: "lead-3" }));
     expect(entregarAvisoFalso).toHaveBeenCalledTimes(2);
     expect(entregarAvisoFalso).toHaveBeenLastCalledWith(
-      expect.objectContaining({ category: "lead_lost", title: "Lead perdido", tag: "lead-3" }),
+      expect.objectContaining({ category: "lead_lost", title: "Lead lost", tag: "lead-3" }),
     );
   });
 
@@ -318,7 +318,7 @@ describe("o hook pergunta ao banco quando a sessão nunca viu o negócio (#3224)
       expect.objectContaining({
         category: "lead_assigned",
         kind: "lead_assigned",
-        title: "Lead atribuído a você",
+        title: "Lead assigned to you",
         body: "Ana Lima",
         tag: "lead-1",
         href: "/app/pipelines/pipe-1",
@@ -340,7 +340,7 @@ describe("o hook pergunta ao banco quando a sessão nunca viu o negócio (#3224)
     );
     await vi.waitFor(() => expect(entregarAvisoFalso).toHaveBeenCalledTimes(1));
     expect(entregarAvisoFalso).toHaveBeenCalledWith(
-      expect.objectContaining({ category: "lead_won", kind: "lead_won", title: "Lead ganho", tag: "lead-1" }),
+      expect.objectContaining({ category: "lead_won", kind: "lead_won", title: "Lead won", tag: "lead-1" }),
     );
 
     eventosDoBancoFalso.mockResolvedValue([
@@ -354,7 +354,7 @@ describe("o hook pergunta ao banco quando a sessão nunca viu o negócio (#3224)
     );
     await vi.waitFor(() => expect(entregarAvisoFalso).toHaveBeenCalledTimes(2));
     expect(entregarAvisoFalso).toHaveBeenLastCalledWith(
-      expect.objectContaining({ category: "lead_lost", kind: "lead_lost", title: "Lead perdido", tag: "lead-2" }),
+      expect.objectContaining({ category: "lead_lost", kind: "lead_lost", title: "Lead lost", tag: "lead-2" }),
     );
   });
 
@@ -371,7 +371,7 @@ describe("o hook pergunta ao banco quando a sessão nunca viu o negócio (#3224)
     );
     expect(entregarAvisoFalso).toHaveBeenCalledTimes(2);
     expect(entregarAvisoFalso).toHaveBeenLastCalledWith(
-      expect.objectContaining({ category: "lead_won", title: "Lead ganho" }),
+      expect.objectContaining({ category: "lead_won", title: "Lead won" }),
     );
     expect(eventosDoBancoFalso).toHaveBeenCalledTimes(1);
   });

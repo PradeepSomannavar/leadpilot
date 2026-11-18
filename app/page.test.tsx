@@ -39,14 +39,14 @@ describe("/ — a página inicial pública", () => {
     expect(screen.getByText(/Atendimento e vendas pelo WhatsApp/)).toBeInTheDocument();
 
     const politica = screen
-      .getAllByRole("link", { name: "Política de Privacidade" })
+      .getAllByRole("link", { name: "Privacy Policy" })
       .map((a) => a.getAttribute("href"));
     expect(politica).toContain("/legal/privacy");
-    expect(screen.getByRole("link", { name: "Termos de Uso" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Terms of Use" })).toHaveAttribute(
       "href",
       "/legal/terms",
     );
-    expect(screen.getByRole("link", { name: "Entrar" })).toHaveAttribute("href", "/login");
+    expect(screen.getByRole("link", { name: "Log in" })).toHaveAttribute("href", "/login");
   });
 
   it("o nome vem da marca resolvida, não de texto fixo", async () => {

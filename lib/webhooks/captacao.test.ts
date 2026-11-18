@@ -19,7 +19,6 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { ApiError } from "@/lib/api/types";
-import { DICIONARIO } from "@/lib/i18n/dicionario";
 
 import { MOTIVO_DA_RECUSA_LABEL, motivoDaRecusaDaCriacao, type MotivoDaRecusa } from "./captacao";
 
@@ -67,12 +66,4 @@ describe("motivoDaRecusaDaCriacao (#2297, caminho 4)", () => {
     expect(MOTIVO_DA_RECUSA_LABEL.erro_ao_criar_lead).toContain("funil e a etapa da fonte");
   });
 
-  it("todo rótulo tem tradução em es, en e zh-CN — chega ao `t()` por variável e nenhum varredor de tela o vê", () => {
-    const en = JSON.parse(readFileSync("lib/i18n/traducoes/en.json", "utf8")) as Record<string, string>;
-    const zh = JSON.parse(readFileSync("lib/i18n/traducoes/zh-CN.json", "utf8")) as Record<string, string>;
-    const semTraducao = Object.values(MOTIVO_DA_RECUSA_LABEL).filter(
-      (rotulo) => !DICIONARIO[rotulo]?.es || !en[rotulo] || !zh[rotulo],
-    );
-    expect(semTraducao).toEqual([]);
-  });
 });

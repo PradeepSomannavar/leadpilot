@@ -374,7 +374,7 @@ async function main() {
               .waitFor({ state: "visible", timeout: 8_000 });
             const revogar = page
               .getByRole("row", { name: textoDaInterface("Prontuário eletrônico da clínica") })
-              .getByRole("button", { name: textoDaInterface("Revogar"), exact: true });
+              .getByRole("button", { name: textoDaInterface("Revoke"), exact: true });
             if (await revogar.count()) {
               await revogar.click();
               await revogar.waitFor({ state: "detached", timeout: 8_000 });

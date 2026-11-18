@@ -183,7 +183,7 @@ export async function DELETE(req: NextRequest, { params }: Context): Promise<Res
     .eq("id", id)
     .in("status", ["scheduled", "running"])
     .select("id");
-  if (erroUpdate) return fail("internal_error", "Não foi possível cancelar a janela.", 500, { requestId });
+  if (erroUpdate) return fail("internal_error", "Could not cancel the window.", 500, { requestId });
   const mudou = ((data ?? []) as Array<{ id: string }>).length > 0;
   if (mudou) {
     void audit({

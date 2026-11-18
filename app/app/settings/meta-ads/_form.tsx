@@ -22,14 +22,14 @@ import type { Idioma } from "@/lib/i18n/idiomas";
  * que já está certo, para falhar igual.
  */
 const ERRO_EM_PORTUGUES: Record<string, string> = {
-  validation_failed: "Confira os campos: algum valor não está no formato esperado.",
-  unauthenticated: "Sua sessão expirou. Entre de novo.",
-  forbidden_tenant: "Você não está em nenhuma organização ativa.",
-  forbidden_role: "Só um administrador da organização pode mudar esta conexão.",
-  mfa_required: "Confirme o segundo fator para salvar esta mudança.",
+  validation_failed: "Check the fields: some value is not in the expected format.",
+  unauthenticated: "Your session expired. Sign in again.",
+  forbidden_tenant: "You're not in any active organization.",
+  forbidden_role: "Only an organization admin can change this connection.",
+  mfa_required: "Confirm your second factor to save this change.",
   cifra_indisponivel:
-    "Esta instalação está sem a chave mestra de criptografia, e o token não foi gravado. Quem instalou o sistema precisa configurá-la — refazer o cadastro aqui não resolve.",
-  erro_ao_gravar: "Não consegui gravar agora. Tente de novo em instantes.",
+    "This installation is missing the encryption master key, so the token wasn't saved. Whoever installed the system needs to configure it — redoing this setup here won't fix it.",
+  erro_ao_gravar: "Couldn't save right now. Try again in a moment.",
 };
 
 export function FormularioDeMetaAds({
@@ -66,11 +66,11 @@ export function FormularioDeMetaAds({
         // O campo é limpo no sucesso: deixá-lo preenchido dá a impressão de que
         // a tela guarda o token, e ela nunca o mostra de volta.
         setToken("");
-        toast.success(t("Conexão salva."));
+        toast.success(t("Connection saved."));
         router.refresh();
         return;
       }
-      toast.error(t(ERRO_EM_PORTUGUES[resultado.error] ?? "Não consegui salvar agora."));
+      toast.error(t(ERRO_EM_PORTUGUES[resultado.error] ?? "I couldn't save right now."));
     });
   }
 
@@ -80,11 +80,11 @@ export function FormularioDeMetaAds({
       if (resultado.ok) {
         setToken("");
         setConta("");
-        toast.success(t("Conta desconectada."));
+        toast.success(t("Account disconnected."));
         router.refresh();
         return;
       }
-      toast.error(t(ERRO_EM_PORTUGUES[resultado.error] ?? "Não consegui desconectar agora."));
+      toast.error(t(ERRO_EM_PORTUGUES[resultado.error] ?? "I couldn't disconnect right now."));
     });
   }
 
@@ -92,26 +92,26 @@ export function FormularioDeMetaAds({
     <Card className="p-6">
       <form onSubmit={salvar} className="flex flex-col gap-5">
         <div className="flex flex-col gap-2">
-          <Label htmlFor="access_token">{t("Token de acesso")}</Label>
+          <Label htmlFor="access_token">{t("Access token")}</Label>
           <Input
             id="access_token"
             type="password"
             autoComplete="off"
             value={token}
             onChange={(e) => setToken(e.target.value)}
-            placeholder={conectada ? t("Guardado — preencha só para trocar") : "EAA…"}
+            placeholder={conectada ? t("Saved — fill in only to change it") : "EAA…"}
           />
           <p className="text-xs text-muted-foreground">
             {conectada
               ? t(
-                  "Já existe um token guardado. Deixe em branco para mantê-lo, ou cole um novo para substituir.",
+                  "A token is already saved. Leave it blank to keep it, or paste a new one to replace it.",
                 )
-              : t("Precisa da permissão ads_read.")}
+              : t("Requires the ads_read permission.")}
           </p>
         </div>
 
         <div className="flex flex-col gap-2">
-          <Label htmlFor="default_account_id">{t("Conta padrão (opcional)")}</Label>
+          <Label htmlFor="default_account_id">{t("Default account (optional)")}</Label>
           <Input
             id="default_account_id"
             value={conta}
@@ -120,14 +120,14 @@ export function FormularioDeMetaAds({
           />
           <p className="text-xs text-muted-foreground">
             {t(
-              "A conta que a tela de Meta Ads abre por padrão. Em branco, ela abre a primeira conta ativa que o token alcançar.",
+              "The account the Meta Ads screen opens by default. Left blank, it opens the first active account the token can reach.",
             )}
           </p>
         </div>
 
         <div className="flex items-center gap-3">
           <Button type="submit" disabled={isPending || !podeSalvar}>
-            {isPending ? t("Salvando…") : t("Salvar")}
+            {isPending ? t("Saving…") : t("Save")}
           </Button>
 
           {conectada && (
@@ -137,13 +137,13 @@ export function FormularioDeMetaAds({
               disabled={isPending}
               onClick={desconectar}
             >
-              {t("Desconectar")}
+              {t("Disconnect")}
             </Button>
           )}
 
           {!podeSalvar && (
             <span className="text-sm text-muted-foreground">
-              {t("Cole o token para poder salvar.")}
+              {t("Paste the token to be able to save.")}
             </span>
           )}
         </div>
@@ -157,7 +157,7 @@ export function FormularioDeMetaAds({
               estar conectado.
             */}
             {t(
-              "Desconectar apaga o token guardado. A tela de Meta Ads volta a pedir uma conexão, e nenhum dado histórico é perdido — nada é armazenado aqui.",
+              "Disconnecting deletes the saved token. The Meta Ads screen will ask you to connect again, and no historical data is lost — nothing is stored here.",
             )}
           </p>
         )}

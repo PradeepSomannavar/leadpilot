@@ -22,9 +22,9 @@ import userEvent from "@testing-library/user-event";
 type Tradutor = (texto: string) => string;
 
 const DICIONARIO: Record<string, { es: string }> = {
-  Responder: { es: "Responder" },
-  "Nota interna": { es: "Nota interna" },
-  Enviar: { es: "Enviar" },
+  Responder: { es: "Reply" },
+  "Nota interna": { es: "Internal note" },
+  Enviar: { es: "Send" },
   Mensagem: { es: "Mensaje" },
   "Escreva uma mensagem…": { es: "Escribe un mensaje…" },
   "Escreva uma nota interna… (só o time vê)": { es: "Escribe una nota interna… (solo el equipo la ve)" },
@@ -38,7 +38,7 @@ const DICIONARIO: Record<string, { es: string }> = {
   "Contato sem nome no CRM: {{nome}}/{{primeiro_nome}} ficaram literais no texto. Edite antes de enviar.": {
     es: "Contacto sin nombre en el CRM: {{nome}}/{{primeiro_nome}} quedaron como texto literal en el mensaje. Edítalo antes de enviar.",
   },
-  "Atendente": { es: "Agente" },
+  "Atendente": { es: "Agent" },
 };
 
 function fazTradutor(idioma: "pt_BR" | "es"): Tradutor {
@@ -207,7 +207,7 @@ describe("curinga DIGITADO interpola no envio (#2891)", () => {
   it("pt_BR: {{primeiro_nome}} digitado sai resolvido no corpo do POST", async () => {
     renderComposer({ contactName: "Rafael Melgaço" });
 
-    await enviarDigitando("Oi {{primeiro_nome}}, tudo bem?");
+    await enviarDigitando("Hi {{primeiro_nome}}, how are you?");
 
     expect(sendMutate).toHaveBeenCalledTimes(1);
     expect(sendMutate.mock.calls[0]![0]).toMatchObject({
@@ -221,7 +221,7 @@ describe("curinga DIGITADO interpola no envio (#2891)", () => {
     idioma = "es";
     renderComposer({ contactName: "Rafael Melgaço" });
 
-    await enviarDigitando("Oi {{primeiro_nome}}, tudo bem?");
+    await enviarDigitando("Hi {{primeiro_nome}}, how are you?");
 
     expect(sendMutate).toHaveBeenCalledTimes(1);
     expect(sendMutate.mock.calls[0]![0]).toMatchObject({ body: "Oi Rafael, tudo bem?" });
@@ -254,7 +254,7 @@ describe("curinga DIGITADO interpola no envio (#2891)", () => {
   it("a tecla Enter interpola do MESMO jeito que o botão", async () => {
     renderComposer({ contactName: "Rafael Melgaço" });
 
-    await enviarDigitando("Oi {{primeiro_nome}}, tudo bem?", "enter");
+    await enviarDigitando("Hi {{primeiro_nome}}, how are you?", "enter");
 
     expect(sendMutate.mock.calls[0]![0]).toMatchObject({ body: "Oi Rafael, tudo bem?" });
   });
@@ -272,7 +272,7 @@ describe("o que o conserto NÃO muda (preservado, medido)", () => {
   it("contato SEM nome: a faixa do #2844 continua barrando o envio digitado", async () => {
     renderComposer({ contactName: null, contactDisplayName: null });
 
-    await enviarDigitando("Oi {{primeiro_nome}}, tudo bem?");
+    await enviarDigitando("Hi {{primeiro_nome}}, how are you?");
 
     expect(sendMutate).not.toHaveBeenCalled();
     expect(screen.getByTestId("aviso-curinga-literal")).toBeInTheDocument();
@@ -292,22 +292,22 @@ describe("o que o conserto NÃO muda (preservado, medido)", () => {
     sendMutate.mockImplementation((_payload: unknown, opts: { onError: () => void }) => opts.onError());
     renderComposer({ contactName: "Rafael Melgaço" });
 
-    await enviarDigitando("Oi {{primeiro_nome}}, tudo bem?");
+    await enviarDigitando("Hi {{primeiro_nome}}, how are you?");
 
     expect(sendMutate).toHaveBeenCalledTimes(1);
-    expect((screen.getByLabelText("Mensagem") as HTMLTextAreaElement).value).toBe(
-      "Oi {{primeiro_nome}}, tudo bem?",
+    expect((screen.getByLabelText("Message") as HTMLTextAreaElement).value).toBe(
+      "Hi {{primeiro_nome}}, how are you?",
     );
   });
 
   it("nota interna não interpola — ela não vai ao cliente", async () => {
     renderComposer({ contactName: "Rafael Melgaço" });
 
-    await userEvent.click(screen.getByText("Nota interna"));
-    fireEvent.change(screen.getByLabelText("Mensagem"), {
+    await userEvent.click(screen.getByText("Internal note"));
+    fireEvent.change(screen.getByLabelText("Message"), {
       target: { value: "Viu {{primeiro_nome}} na planilha" },
     });
-    await userEvent.click(screen.getByLabelText("Enviar"));
+    await userEvent.click(screen.getByLabelText("Send"));
 
     expect(noteMutate).toHaveBeenCalledTimes(1);
     expect(noteMutate.mock.calls[0]![0]).toMatchObject({

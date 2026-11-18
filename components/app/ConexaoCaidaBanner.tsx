@@ -62,25 +62,25 @@ export function ConexaoCaidaBanner({ caidas }: { caidas: ConexaoCaida[] }) {
           {uma ? (
             <>
               WhatsApp <strong className="font-semibold">{uma.apelido}</strong>{" "}
-              {t("está desconectado")}
+              {t("is disconnected")}
             </>
           ) : (
             <>
               <strong className="font-semibold">
-                {caidas.length} {t("conexões")}
+                {caidas.length} {t("connections")}
               </strong>{" "}
-              {t("de WhatsApp estão desconectadas")}
+              {t("of WhatsApp are disconnected")}
             </>
           )}
-          {` — ${t("nenhuma mensagem entra nem sai.")}`}
+          {` — ${t("no messages come in or go out.")}`}
         </span>
       </div>
       {podeAbrirConexoes ? <Link
         href="/app/connections"
         className="rounded-md border border-red-400 bg-white/70 px-3 py-1 font-medium max-md:inline-flex max-md:min-h-11 max-md:items-center text-red-950 hover:bg-white dark:border-red-700 dark:bg-red-900/40 dark:text-red-50 dark:hover:bg-red-900/70"
       >
-        {precisaEscanear ? t("Escanear o QR") : t("Ver conexões")}
-      </Link> : <span>{t("Peça a quem administra para revisar a conexão do WhatsApp.")}</span>}
+        {precisaEscanear ? t("Scan the QR code") : t("View connections")}
+      </Link> : <span>{t("Ask an administrator to review the WhatsApp connection.")}</span>}
     </div>
   );
 }

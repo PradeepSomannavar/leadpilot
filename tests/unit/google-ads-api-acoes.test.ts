@@ -80,7 +80,7 @@ describe("ações de conversão", () => {
         ),
       );
     const r = await criarAcaoDeConversao(conexao, {
-      nome: "Lead qualificado",
+      nome: "Qualified lead",
       categoria: "QUALIFIED_LEAD",
       incluirEmConversoes: false,
       sufixo: "ab12c",
@@ -109,7 +109,7 @@ describe("ações de conversão", () => {
             {
               conversionAction: {
                 id: "1",
-                name: "Compra",
+                name: "Purchase",
                 category: "PURCHASE",
                 type: "UPLOAD_CLICKS",
                 status: "ENABLED",
@@ -127,7 +127,7 @@ describe("ações de conversão", () => {
       dados: [
         {
           id: "1",
-          nome: "Compra",
+          nome: "Purchase",
           categoria: "PURCHASE",
           tipo: "UPLOAD_CLICKS",
           status: "ENABLED",
@@ -145,7 +145,7 @@ describe("campanhas e recursos de mensagem", () => {
         JSON.stringify({
           results: [
             {
-              campaign: { id: "7", name: "Busca", status: "ENABLED" },
+              campaign: { id: "7", name: "Search", status: "ENABLED" },
               metrics: {
                 impressions: "1000",
                 clicks: "50",
@@ -163,7 +163,7 @@ describe("campanhas e recursos de mensagem", () => {
       dados: [
         {
           id: "7",
-          nome: "Busca",
+          nome: "Search",
           status: "ENABLED",
           impressoes: 1000,
           cliques: 50,
@@ -186,7 +186,7 @@ describe("campanhas e recursos de mensagem", () => {
             {
               asset: {
                 id: "1",
-                name: "Orçamento",
+                name: "Budget",
                 businessMessageAsset: {
                   starterMessage: "Quero um orçamento",
                   whatsappInfo: { countryCode: "55", phoneNumber: "31972004739" },
@@ -204,7 +204,7 @@ describe("campanhas e recursos de mensagem", () => {
       dados: [
         {
           id: "1",
-          nome: "Orçamento",
+          nome: "Budget",
           mensagemInicial: "Quero um orçamento",
           telefone: "5531972004739",
         },

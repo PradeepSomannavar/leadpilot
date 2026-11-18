@@ -97,7 +97,7 @@ beforeEach(() => {
   chamadas.tipos.mockResolvedValue({
     tipos: [
       { slug: "consulta-inicial", nome: "Consulta inicial", duracao_minutos: 30 },
-      { slug: "retorno", nome: "Retorno", duracao_minutos: 15 },
+      { slug: "retorno", nome: "Follow-up", duracao_minutos: 15 },
     ],
   });
   chamadas.horarios.mockResolvedValue({
@@ -292,11 +292,11 @@ describe("(g) remarcar com mais de um compromisso", () => {
         },
         {
           id: "9a1d2c3b-0000-4c1f-9a55-8f0f2f9e1d11",
-          titulo: "Retorno",
+          titulo: "Follow-up",
           inicio: "2030-01-09T17:00:00.000Z",
           quando: "quarta-feira 09/01 às 14:00",
           situacao: "confirmed",
-          tipo: { slug: "retorno", nome: "Retorno" },
+          tipo: { slug: "retorno", nome: "Follow-up" },
         },
       ],
     });

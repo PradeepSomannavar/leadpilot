@@ -55,21 +55,21 @@ type Tradutor = (texto: string) => string;
 function fraseDaRecusa(recusa: RecusaDoModelo, t: Tradutor): string {
   switch (recusa) {
     case "vazio":
-      return t("Informe o endereço do atalho.");
+      return t("Enter the shortcut address.");
     case "longo":
-      return t("O endereço é longo demais.");
+      return t("The address is too long.");
     case "invisivel":
-      return t("O endereço tem caractere invisível.");
+      return t("The address has an invisible character.");
     case "sem_esquema":
-      return t("Comece com tel:, http:// ou https://.");
+      return t("Start with tel:, http:// or https://.");
     case "esquema_proibido":
-      return t("Só tel:, http:// e https:// são aceitos.");
+      return t("Only tel:, http:// and https:// are accepted.");
     case "sem_destino":
-      return t("Falta o que vem depois do esquema.");
+      return t("What comes after the scheme is missing.");
     case "sem_barras":
-      return t("Depois do esquema, escreva // e o endereço.");
+      return t("After the scheme, write // and the address.");
     case "marcador_no_dominio":
-      return t("O domínio tem de ser fixo: use marcadores só depois da primeira /.");
+      return t("The domain must be fixed: use markers only after the first /.");
   }
   // Inalcançável: o switch cobre a união inteira. Existe para o dia em que um
   // código novo entrar em `RecusaDoModelo` sem frase — aí o TypeScript acusa
@@ -80,21 +80,21 @@ function fraseDaRecusa(recusa: RecusaDoModelo, t: Tradutor): string {
 function rotuloDoIcone(icone: IconeDeAtalho, t: Tradutor): string {
   switch (icone) {
     case "telefone":
-      return t("Telefone");
+      return t("Phone");
     case "carrinho":
-      return t("Carrinho");
+      return t("Cart");
     case "link":
       return t("Link");
     case "boleto":
-      return t("Boleto");
+      return t("Bank slip");
     case "documento":
-      return t("Documento");
+      return t("Document");
     case "mapa":
-      return t("Mapa");
+      return t("Map");
     case "email":
-      return t("E-mail");
+      return t("Email");
     case "site":
-      return t("Site");
+      return t("Website");
   }
   return "";
 }
@@ -127,10 +127,10 @@ export function EditorDeAtalhos({
 
   return (
     <div className="space-y-2" data-testid="editor-de-atalhos">
-      <Label className="text-xs">{t("Atalhos do card")}</Label>
+      <Label className="text-xs">{t("Card shortcuts")}</Label>
       <p className="text-xs text-muted-foreground">
         {t(
-          "Botões no card do negócio que abrem outro sistema com o dado do cliente já preenchido. Aceitam tel:, http:// e https://. Marcadores: {{telefone}}, {{nome}}, {{primeiro_nome}}, {{email}} e {{documento}}; campos personalizados entram como {{chave}}, {{lead.chave}} ou {{contact.chave}}.",
+          "Buttons on the deal card that open another system with the customer's data already filled in. They accept tel:, http:// and https://. Markers: {{telefone}}, {{nome}}, {{primeiro_nome}}, {{email}} and {{documento}}; custom fields go in as {{chave}}, {{lead.chave}} or {{contact.chave}}.",
         )}
       </p>
 
@@ -143,8 +143,8 @@ export function EditorDeAtalhos({
             data-testid={`atalho-${i}`}
           >
             <Input
-              aria-label={`${t("Rótulo do atalho")} ${i + 1}`}
-              placeholder={t("Rótulo (Ligar)")}
+              aria-label={`${t("Shortcut label")} ${i + 1}`}
+              placeholder={t("Label (Call)")}
               maxLength={TAMANHO_MAXIMO_DO_ROTULO}
               value={atalho.rotulo}
               disabled={!podeEditar}
@@ -155,7 +155,7 @@ export function EditorDeAtalhos({
               disabled={!podeEditar}
               onValueChange={(icone) => trocar(i, { icone: icone as IconeDeAtalho })}
             >
-              <SelectTrigger aria-label={`${t("Ícone do atalho")} ${i + 1}`}>
+              <SelectTrigger aria-label={`${t("Shortcut icon")} ${i + 1}`}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -167,8 +167,8 @@ export function EditorDeAtalhos({
               </SelectContent>
             </Select>
             <Input
-              aria-label={`${t("Endereço do atalho")} ${i + 1}`}
-              placeholder={t("tel:{{telefone}} ou https://…?cliente={{erp_id}}")}
+              aria-label={`${t("Shortcut address")} ${i + 1}`}
+              placeholder={t("tel:{{telefone}} or https://…?customer={{erp_id}}")}
               value={atalho.url}
               disabled={!podeEditar}
               aria-invalid={recusa !== null}
@@ -192,24 +192,24 @@ export function EditorDeAtalhos({
                   onValueChange={(modo) => trocar(i, { discagem: modo as ModoDeDiscagem })}
                 >
                   <SelectTrigger
-                    aria-label={`${t("Discagem do atalho")} ${i + 1}`}
+                    aria-label={`${t("Shortcut dialing")} ${i + 1}`}
                     className="w-64 text-xs"
                   >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="completo">{t("Com o código do país")}</SelectItem>
-                    <SelectItem value="sem_pais">{t("Sem o código do país (DDD + número)")}</SelectItem>
+                    <SelectItem value="completo">{t("With the country code")}</SelectItem>
+                    <SelectItem value="sem_pais">{t("Without the country code (area code + number)")}</SelectItem>
                   </SelectContent>
                 </Select>
                 <span className="text-xs text-muted-foreground">
-                  {t("Sem o código do país é o que o PABX costuma discar: DDD + número.")}
+                  {t("Without the country code is what the PBX usually dials: area code + number.")}
                 </span>
               </div>
             )}
             <button
               type="button"
-              aria-label={`${t("Remover atalho")} ${atalho.rotulo || i + 1}`}
+              aria-label={`${t("Remove shortcut")} ${atalho.rotulo || i + 1}`}
               className="justify-self-start rounded-md border border-border px-2 py-1 text-xs hover:bg-accent/10 disabled:opacity-50"
               disabled={!podeEditar}
               onClick={() => onChange(valor.filter((_, j) => j !== i))}
@@ -232,11 +232,11 @@ export function EditorDeAtalhos({
         onClick={() => onChange([...valor, { rotulo: "", icone: "link", url: "" }])}
       >
         <Plus size={12} weight="regular" aria-hidden />
-        {t("Adicionar atalho")}
+        {t("Add shortcut")}
       </button>
       {cheio && (
         <p className="text-xs text-muted-foreground">
-          {t("O limite é de seis atalhos por funil.")}
+          {t("The limit is six shortcuts per pipeline.")}
         </p>
       )}
     </div>

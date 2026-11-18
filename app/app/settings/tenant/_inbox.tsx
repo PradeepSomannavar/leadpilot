@@ -37,11 +37,11 @@ export function InboxDaEmpresaForm({ initial }: Props) {
     startTransition(async () => {
       const resultado = await atualizarBloqueioAteAssumir(ligado);
       if (resultado.ok) {
-        toast.success(t("Bloqueio da caixa de mensagem salvo."));
+        toast.success(t("Message box lock saved."));
         return;
       }
       if (resultado.error === "mfa_required") return irAoDesafioDeMfa();
-      toast.error(t("Não foi possível salvar o bloqueio da caixa de mensagem."));
+      toast.error(t("We couldn't save the message box lock."));
     });
   }
 
@@ -50,7 +50,7 @@ export function InboxDaEmpresaForm({ initial }: Props) {
       <h2 className="text-sm font-medium">{t("Inbox")}</h2>
       <p className="text-xs text-muted-foreground">
         {t(
-          "Regras de atendimento que valem para esta empresa inteira. Não mudam permissões: papel e acesso continuam decidindo o que cada pessoa alcança.",
+          "Support rules that apply to this whole company. They don't change permissions: role and access still decide what each person can reach.",
         )}
       </p>
       <label className="flex items-start gap-2 text-sm">
@@ -61,16 +61,16 @@ export function InboxDaEmpresaForm({ initial }: Props) {
           className="mt-1"
         />
         <span>
-          {t("Bloquear a caixa de mensagem até o atendente assumir a conversa")}
+          {t("Lock the message box until an agent takes over the conversation")}
           <span className="block text-xs text-muted-foreground">
             {t(
-              "Com a opção ligada, quem abre uma conversa sem responsável não consegue digitar nem enviar até clicar em Assumir. O botão Assumir continua sempre visível, e quem já assumiu continua respondendo normalmente.",
+              "With this option on, anyone who opens a conversation without an owner can't type or send until they click Take over. The Take over button is always visible, and whoever already took over keeps replying normally.",
             )}
           </span>
         </span>
       </label>
       <Button type="button" size="sm" disabled={isPending} onClick={salvar}>
-        {t("Aplicar regras de atendimento")}
+        {t("Apply service rules")}
       </Button>
     </Card>
   );

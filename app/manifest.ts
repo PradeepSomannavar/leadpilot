@@ -26,7 +26,7 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
     id: "/app",
     name: marca.nome,
     short_name: marca.nome,
-    description: traduzir("Atendimento e vendas pelo WhatsApp, também no celular.", idioma),
+    description: traduzir("Support and sales over WhatsApp, on your phone too.", idioma),
     display: "standalone",
     start_url: "/app",
     scope: "/",

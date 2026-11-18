@@ -123,12 +123,12 @@ export function contagemDoPrazo(
     // "1h" em vez de "0h". Fora dela o arredondamento é o de sempre
     // (`Math.floor` sobre a magnitude, irmão do `Math.trunc` de antes).
     const horasDeAtraso = Math.max(1, Math.floor(-horas));
-    return `${horasDeAtraso}h ${t("em atraso")}`;
+    return `${horasDeAtraso}h ${t("overdue")}`;
   }
 
   const inteiras = Math.trunc(horas);
-  if (inteiras < 24) return `${inteiras}h ${t("restantes")}`;
-  return `${Math.floor(inteiras / 24)}d ${t("restantes")}`;
+  if (inteiras < 24) return `${inteiras}h ${t("remaining")}`;
+  return `${Math.floor(inteiras / 24)}d ${t("remaining")}`;
 }
 
 /**
@@ -186,13 +186,13 @@ export function distanciaDoPrazo(
     return {
       label:
         horasDeAtraso < 24
-          ? t("atrasado hoje")
-          : `${Math.floor(horasDeAtraso / 24)}${t("d atrasado")}`,
+          ? t("overdue today")
+          : `${Math.floor(horasDeAtraso / 24)}${t("d overdue")}`,
       urgent: true,
     };
   }
 
   const urgent = horas < 48;
-  if (horas < 24) return { label: `${t("em")} ${Math.floor(horas)}h`, urgent };
-  return { label: `${t("em")} ${Math.floor(horas / 24)}d`, urgent };
+  if (horas < 24) return { label: `${t("in")} ${Math.floor(horas)}h`, urgent };
+  return { label: `${t("in")} ${Math.floor(horas / 24)}d`, urgent };
 }

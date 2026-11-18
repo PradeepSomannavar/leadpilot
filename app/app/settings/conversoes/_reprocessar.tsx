@@ -35,18 +35,18 @@ export function ReprocessarConversao({
             toast.success(
               t(
                 corpo.data?.queued
-                  ? "Reprocessamento agendado. Acompanhe o resultado nesta tela."
-                  : "Não há novo envio a agendar. Atualizamos a lista.",
+                  ? "Reprocessing scheduled. Track the result on this screen."
+                  : "There's no new submission to schedule. We've updated the list.",
               ),
             );
             router.refresh();
           } catch {
-            toast.error(t("Não foi possível reprocessar. Confira sua sessão e tente novamente."));
+            toast.error(t("We couldn't reprocess. Check your session and try again."));
           }
         })
       }
     >
-      {t(pendente ? "Agendando..." : "Verificar ou tentar novamente")}
+      {t(pendente ? "Scheduling..." : "Verify or try again")}
     </Button>
   );
 }

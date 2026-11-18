@@ -36,7 +36,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   const { id } = await ctx.params;
 
   const parsed = patchSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return fail("validation_failed", t("Campos inválidos."), 422, { requestId });
+  if (!parsed.success) return fail("validation_failed", t("Invalid fields."), 422, { requestId });
 
   const admin = createAdminClient();
   const { data: proposta } = await admin
@@ -61,7 +61,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   }
 
   const modelo = await resolverModelo(admin, authz.org.orgId, parsed.data.template_slug);
-  if (!modelo) return fail("validation_failed", t("Modelo não encontrado."), 422, { requestId });
+  if (!modelo) return fail("validation_failed", t("Template not found."), 422, { requestId });
 
   // §6.1 da spec de 21/09: trocar o modelo com rascunho em andamento perde o
   // texto ajustado à mão — por isso exige confirmação explícita.
@@ -71,7 +71,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   if (trocaDeModelo && temReescrita && parsed.data.descartar_reescritas !== true) {
     return fail(
       "proposal_context_stale",
-      t("Esta proposta tem seções reescritas à mão. Confirme o descarte para trocar o modelo."),
+      t("This proposal has sections rewritten by hand. Confirm discarding them to change the template."),
       409,
       { requestId },
     );

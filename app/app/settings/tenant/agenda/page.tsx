@@ -109,10 +109,10 @@ export default async function TiposDeAgendamentoPage() {
 
   return (
     <div className="flex h-full flex-col gap-6 p-6">
-      <CabecalhoDaSubTela titulo={tituloDaAgenda(org?.settings) ?? t("Agendamentos")} idioma={user.idioma}>
+      <CabecalhoDaSubTela titulo={tituloDaAgenda(org?.settings) ?? t("Appointments")} idioma={user.idioma}>
         <p className="mt-1 text-sm text-text-muted">
           {t(
-            "O que se pode marcar, quanto dura e quem atende. É isto que a tela de marcar e o agente de IA oferecem ao cliente.",
+            "What can be booked, how long it takes, and who attends. This is what the booking screen and the AI agent offer the client.",
           )}
         </p>
       </CabecalhoDaSubTela>

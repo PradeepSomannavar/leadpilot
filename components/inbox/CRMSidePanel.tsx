@@ -181,38 +181,38 @@ function EncerrarDemanda({ draft, onAbrir, onAlterar, onFechar, onPronto }: {
   onPronto: () => void;
 }) {
   const t = useT();
-  if (!draft) return <Button size="sm" variant="ghost" onClick={onAbrir}>{t("Encerrar demanda")}</Button>;
+  if (!draft) return <Button size="sm" variant="ghost" onClick={onAbrir}>{t("Close case")}</Button>;
   return <form className="mt-2 space-y-2" onSubmit={async (event) => {
     event.preventDefault(); onAlterar({ salvando: true });
     try {
       await apiClient.patch(`/api/v1/demandas/${draft.demandaId}`, { action: "encerrar", desfecho: draft.desfecho, expected_revision: draft.revision });
-      toast.success(t("Desfecho registrado.")); onFechar(); onPronto();
-    } catch { toast.error(t("Não foi possível encerrar. Cancele esta edição e abra novamente para revisar o desfecho.")); onPronto(); }
+      toast.success(t("Outcome recorded.")); onFechar(); onPronto();
+    } catch { toast.error(t("We couldn't close it. Cancel this edit and open it again to review the outcome.")); onPronto(); }
     finally { onAlterar({ salvando: false }); }
   }}>
-    <label className="block">{t("Desfecho")}
-      <select aria-label={t("Desfecho da demanda")} className="mt-1 w-full rounded-md border bg-background p-2" value={draft.desfecho} onChange={(e) => onAlterar({ desfecho: e.target.value })}>
-        <option value="resolvida">{t("Resolvida")}</option><option value="convertida">{t("Convertida")}</option>
-        <option value="nao_procede">{t("Não procede")}</option><option value="encerrada_pelo_cliente">{t("Encerrada pelo cliente")}</option>
-        <option value="perdida">{t("Perdida")}</option><option value="expirada_sem_resposta">{t("Expirada sem resposta")}</option>
+    <label className="block">{t("Outcome")}
+      <select aria-label={t("Case outcome")} className="mt-1 w-full rounded-md border bg-background p-2" value={draft.desfecho} onChange={(e) => onAlterar({ desfecho: e.target.value })}>
+        <option value="resolvida">{t("Resolved")}</option><option value="convertida">{t("Converted")}</option>
+        <option value="nao_procede">{t("Not applicable")}</option><option value="encerrada_pelo_cliente">{t("Closed by client")}</option>
+        <option value="perdida">{t("Lost")}</option><option value="expirada_sem_resposta">{t("Expired without response")}</option>
       </select>
     </label>
-    <p>{t("Registra o resultado desta demanda. As conversas dos outros canais permanecem disponíveis.")}</p>
-    <Button size="sm" disabled={draft.salvando} type="submit">{t("Confirmar desfecho")}</Button>
-    <Button size="sm" variant="ghost" type="button" disabled={draft.salvando} onClick={onFechar}>{t("Cancelar")}</Button>
+    <p>{t("Records the outcome of this case. Conversations in the other channels remain available.")}</p>
+    <Button size="sm" disabled={draft.salvando} type="submit">{t("Confirm outcome")}</Button>
+    <Button size="sm" variant="ghost" type="button" disabled={draft.salvando} onClick={onFechar}>{t("Cancel")}</Button>
   </form>;
 }
 
 const DESFECHO_LEGIVEL: Record<string, string> = {
-  resolvida: "Resolvida", convertida: "Convertida", nao_procede: "Não procede",
-  encerrada_pelo_cliente: "Encerrada pelo cliente", perdida: "Perdida", expirada_sem_resposta: "Expirada sem resposta",
+  resolvida: "Resolved", convertida: "Converted", nao_procede: "Not applicable",
+  encerrada_pelo_cliente: "Closed by client", perdida: "Lost", expirada_sem_resposta: "Expired without response",
 };
 
 /** Vocabulário de quem atende, não o do banco. */
 const ESTADO_LEGIVEL: Record<string, string> = {
-  aberta: "Aberta",
-  em_atendimento: "Em atendimento",
-  aguardando_cliente: "Aguardando o cliente",
+  aberta: "Open",
+  em_atendimento: "In progress",
+  aguardando_cliente: "Waiting for the client",
 };
 
 function horasDesde(iso: string): number {
@@ -249,7 +249,7 @@ function MarcarProximoPasso({ demandaId, onPronto }: { demandaId: string; onPron
     } catch {
       // Falha NÃO fecha o campo: fechar devolveria a tela ao estado de sucesso
       // e o texto se perderia sem que ninguém tivesse gravado nada.
-      toast.error(t("Não consegui salvar o próximo passo. Tente de novo."));
+      toast.error(t("Couldn't save the next step. Try again."));
     } finally {
       setSalvando(false);
     }
@@ -264,7 +264,7 @@ function MarcarProximoPasso({ demandaId, onPronto }: { demandaId: string; onPron
         data-testid="marcar-proximo-passo"
         onClick={() => setAberto(true)}
       >
-        {t("Marcar próximo passo")}
+        {t("Set next step")}
       </Button>
     );
   }
@@ -280,8 +280,8 @@ function MarcarProximoPasso({ demandaId, onPronto }: { demandaId: string; onPron
           if (e.key === "Escape") setAberto(false);
         }}
         maxLength={500}
-        placeholder={t("O que acontece a seguir?")}
-        aria-label={t("Próximo passo desta demanda")}
+        placeholder={t("What happens next?")}
+        aria-label={t("Next step for this case")}
         data-testid="campo-proximo-passo"
         className="w-full rounded-md border border-input bg-background px-2 py-1 text-base focus:outline-hidden focus:ring-1 focus:ring-ring md:text-xs"
       />
@@ -293,7 +293,7 @@ function MarcarProximoPasso({ demandaId, onPronto }: { demandaId: string; onPron
           data-testid="salvar-proximo-passo"
           onClick={() => void salvar()}
         >
-          {salvando ? t("Salvando…") : t("Salvar")}
+          {salvando ? t("Saving…") : t("Save")}
         </Button>
         <Button
           size="sm"
@@ -301,7 +301,7 @@ function MarcarProximoPasso({ demandaId, onPronto }: { demandaId: string; onPron
           className="h-11 text-xs lg:h-7"
           onClick={() => setAberto(false)}
         >
-          {t("Cancelar")}
+          {t("Cancel")}
         </Button>
       </div>
     </div>
@@ -349,9 +349,9 @@ function SemLista({
   if (!erro) return <p className="mt-2 text-xs text-muted-foreground">{t(vazio)}</p>;
   return (
     <div className="mt-2 space-y-1">
-      <p className="text-xs text-error-fg">{t("Não consegui ler estes dados.")}</p>
+      <p className="text-xs text-error-fg">{t("Couldn't read this data.")}</p>
       <Button size="sm" variant="outline" onClick={onTentarDeNovo}>
-        {t("Tentar de novo")}
+        {t("Try again")}
       </Button>
     </div>
   );
@@ -378,7 +378,7 @@ function SemLista({
  * ao lado de "Consulta marcada". Guardado em
  * tests/unit/inbox-leads-recentes-com-funil.test.tsx.
  */
-const STATUS_DO_LEAD: Record<string, string> = { open: "Aberto", won: "Ganho", lost: "Perdido" };
+const STATUS_DO_LEAD: Record<string, string> = { open: "Open", won: "Won", lost: "Lost" };
 
 /** "Funil · Etapa" — sem isto dois leads de mesmo título ficam idênticos (#943). */
 function ondeEstaOLead(l: LeadRow): string {
@@ -421,7 +421,7 @@ function EtiquetasDoNegocio({ tags }: { tags: string[] | null | undefined }) {
   if (!tags || tags.length === 0) return null;
   return (
     <div data-testid="inbox-lead-tags" className="flex flex-wrap items-center gap-1 pt-0.5">
-      <span className="text-[10px] text-muted-foreground">{t("Tags do negócio")}:</span>
+      <span className="text-[10px] text-muted-foreground">{t("Deal tags")}:</span>
       {tags.map((tag) => (
         <ChipDeEtiqueta key={tag} tag={tag} className="h-4 px-1.5 text-[10px]" />
       ))}
@@ -465,7 +465,7 @@ function InboxLeadEditor({
    */
   const recorrenteDoNegocio = (l: LeadRow) =>
     rotuloDaRecorrencia(l.recurring_value_cents, l.recurring_period, l.currency ?? "BRL", {
-      sufixo: t("/mês"),
+      sufixo: t("/month"),
     });
 
   return (
@@ -549,7 +549,7 @@ function InboxLeadEditor({
           data-testid="inbox-abrir-no-funil"
         >
           <ArrowRight size={12} className="mr-1" weight="regular" aria-hidden />
-          {t("Abrir no funil")}
+          {t("Open in pipeline")}
         </Link>
       </Button>
       <LevarParaOutroFunil
@@ -618,12 +618,12 @@ function ValorDoNegocio({
 
   async function salvar() {
     if (texto.trim() === "") {
-      setErro(t("Informe o valor."));
+      setErro(t("Enter the value."));
       return;
     }
     const cents = lerCampoDeMoeda(texto, moeda);
     if (cents === null) {
-      setErro(t("Valor inválido"));
+      setErro(t("Invalid value"));
       return;
     }
     setErro(null);
@@ -631,7 +631,7 @@ function ValorDoNegocio({
       await edit.mutateAsync({ leadId: lead.id, patch: { value_cents: cents } });
       // O que acabou de gravar fica escrito na régua da moeda — «R$ 1.234,56».
       setTexto(valorDoCampoDeMoeda(cents / 100, moeda));
-      toast.success(t("Valor atualizado."));
+      toast.success(t("Value updated."));
       onSalvo();
     } catch {
       // o hook já mostrou o erro
@@ -641,7 +641,7 @@ function ValorDoNegocio({
   if (!podeEditar) {
     return (
       <div className="space-y-0.5" data-testid="inbox-valor-do-negocio">
-        <span className="block text-xs font-medium text-text">{t("Valor do negócio")}</span>
+        <span className="block text-xs font-medium text-text">{t("Deal value")}</span>
         <p className="text-xs text-muted-foreground" data-testid="inbox-valor-somente-leitura">
           {formatMoney(lead.value_cents, lead.currency)}
         </p>
@@ -652,7 +652,7 @@ function ValorDoNegocio({
   return (
     <div className="space-y-1" data-testid="inbox-valor-do-negocio">
       <label className="block text-xs font-medium text-text" htmlFor={`valor-${lead.id}`}>
-        {t("Valor do negócio")} ({simboloDaMoeda(moeda)})
+        {t("Deal value")} ({simboloDaMoeda(moeda)})
       </label>
       <div className="flex items-center gap-1">
         <Input
@@ -683,7 +683,7 @@ function ValorDoNegocio({
           disabled={edit.isPending}
           onClick={() => void salvar()}
         >
-          {t("Salvar")}
+          {t("Save")}
         </Button>
       </div>
       {entendido !== null && (
@@ -720,7 +720,7 @@ function EtapaDoNegocio({ lead, onMovido }: { lead: LeadRow; onMovido: () => voi
     }
     try {
       await mover.mutateAsync({ action: "move", lead_ids: [lead.id], params: { stage_id: stageId } });
-      toast.success(t("Etapa atualizada."));
+      toast.success(t("Stage updated."));
       onMovido();
     } catch {
       // o hook já mostrou o erro
@@ -730,7 +730,7 @@ function EtapaDoNegocio({ lead, onMovido }: { lead: LeadRow; onMovido: () => voi
   return (
     <div className="space-y-1" data-testid="inbox-etapa-do-negocio">
       <label className="block text-xs font-medium text-text" htmlFor={`etapa-${lead.id}`}>
-        {t("Etapa do funil")}
+        {t("Pipeline stage")}
       </label>
       <Select value={lead.stage_id} onValueChange={(v) => void escolher(v)} disabled={mover.isPending}>
         <SelectTrigger id={`etapa-${lead.id}`} className="h-8 w-full text-xs" data-testid="inbox-etapa-select">
@@ -804,7 +804,7 @@ function LevarParaOutroFunil({
         data-testid="inbox-levar-para-outro-funil"
         onClick={() => setAberto(true)}
       >
-        {t("Levar para outro funil")}
+        {t("Move to another pipeline")}
       </Button>
       <MoveToOtherPipelineDialog
         open={aberto}
@@ -843,7 +843,7 @@ function CamposDoFunil({
   const [camposCarregados, setCamposCarregados] = useState(valores);
 
   if (fieldDefs.length === 0) {
-    return <p className="text-xs text-muted-foreground">{t("Este funil não tem campos extras.")}</p>;
+    return <p className="text-xs text-muted-foreground">{t("This pipeline has no extra fields.")}</p>;
   }
 
   async function salvar() {
@@ -853,7 +853,7 @@ function CamposDoFunil({
       // O que acabou de gravar vira a nova régua: o próximo salvamento não
       // reenvia este, e uma limpeza alheia no intervalo não é atropelada.
       setCamposCarregados({ ...customFields });
-      toast.success(t("Campos atualizados"));
+      toast.success(t("Fields updated"));
       onSalvo();
     } catch {
       // toast already shown
@@ -876,7 +876,7 @@ function CamposDoFunil({
         disabled={edit.isPending}
         onClick={() => void salvar()}
       >
-        {edit.isPending ? "Salvando…" : "Salvar"}
+        {edit.isPending ? "Saving…" : "Save"}
       </Button>
     </div>
   );
@@ -906,7 +906,7 @@ function BotaoDeRecolherDoPainel({
 }) {
   const t = useT();
   // Um rótulo só para `aria-label` e `title`: os dois nomeiam a MESMA ação.
-  const rotulo = recolhido ? t("Expandir painel do contato") : t("Recolher painel do contato");
+  const rotulo = recolhido ? t("Expand contact panel") : t("Collapse contact panel");
   return (
     <button
       type="button"
@@ -926,7 +926,7 @@ function BotaoDeRecolherDoPainel({
       ) : (
         <CaretDoubleLeft size={14} aria-hidden />
       )}
-      {!recolhido && <span>{t("Recolher")}</span>}
+      {!recolhido && <span>{t("Collapse")}</span>}
     </button>
   );
 }
@@ -1029,7 +1029,7 @@ export function CRMSidePanel({
 
   useEffect(() => {
     if (leadDialogOpen && defaultPipeline.isError) {
-      toast.error(t("Nenhum funil configurado nesta organização."));
+      toast.error(t("No pipeline configured in this organization."));
       setLeadDialogOpen(false);
     }
   }, [leadDialogOpen, defaultPipeline.isError, t]);
@@ -1204,7 +1204,7 @@ export function CRMSidePanel({
             <BotaoDeRecolherDoPainel recolhido={false} onAlternar={onAlternarRecolhido} />
           </div>
         )}
-        {t("Selecione uma conversa para ver detalhes do contato.")}
+        {t("Select a conversation to see the contact details.")}
       </aside>
     );
   }
@@ -1227,7 +1227,7 @@ export function CRMSidePanel({
     contato: (
       <section data-testid="inbox-contato">
         <h3 className="text-xs font-semibold text-text">
-          {t("Contato")}
+          {t("Contact")}
         </h3>
         <Card className="mt-2 space-y-2 p-3 text-sm">
           <div className="flex flex-wrap items-center gap-2">
@@ -1240,10 +1240,10 @@ export function CRMSidePanel({
               porque cliente é o padrão; um selo em toda conversa não informa nada.
             */}
             {contact?.contact_type === "fornecedor" && (
-              <Badge variant="secondary">{t("Fornecedor")}</Badge>
+              <Badge variant="secondary">{t("Supplier")}</Badge>
             )}
             {summaryContactId === contactId && recusaDeOfertas === "sem_interesse" && (
-              <Badge variant="secondary">{t("Sem interesse em ofertas")}</Badge>
+              <Badge variant="secondary">{t("Not interested in offers")}</Badge>
             )}
           </div>
           {contact?.phone_number && (
@@ -1261,7 +1261,7 @@ export function CRMSidePanel({
             contactId={contactId}
           />
           <div className="flex flex-wrap gap-2 pt-1">
-            {contactId&&conversation?<Link className="underline" href={`/app/agenda?contato=${contactId}&conversa=${conversation.id}`}>{t("Marcar compromisso")}</Link>:null}
+            {contactId&&conversation?<Link className="underline" href={`/app/agenda?contato=${contactId}&conversa=${conversation.id}`}>{t("Schedule appointment")}</Link>:null}
             <Button
               size="sm"
               variant="outline"
@@ -1270,7 +1270,7 @@ export function CRMSidePanel({
               onClick={() => setLeadDialogOpen(true)}
             >
               <Users size={12} className="mr-1" weight="regular" aria-hidden />
-              {leadDialogOpen && defaultPipeline.isLoading ? t("Carregando…") : t("Novo negócio")}
+              {leadDialogOpen && defaultPipeline.isLoading ? t("Loading…") : t("New deal")}
             </Button>
             {contactId && podeCriarTarefa && (
               <Button
@@ -1281,7 +1281,7 @@ export function CRMSidePanel({
                 onClick={() => setTarefaDialogOpen(true)}
               >
                 <CalendarCheck size={12} className="mr-1" weight="regular" aria-hidden />
-                {t("Nova tarefa")}
+                {t("New task")}
               </Button>
             )}
             {/*
@@ -1298,7 +1298,7 @@ export function CRMSidePanel({
             {contactId && (
               <Button asChild size="sm" variant="ghost" className="h-11 px-2 text-xs lg:h-7">
                 <Link href={`/app/contacts/${contactId}`}>
-                  {t("Ver contato")}
+                  {t("View contact")}
                   <ArrowRight size={12} className="ml-1" weight="regular" aria-hidden />
                 </Link>
               </Button>
@@ -1334,7 +1334,7 @@ export function CRMSidePanel({
             aria-pressed={tagEditorOpen}
             onClick={() => setTagEditorOpen((v) => !v)}
           >
-            <Tag size={12} className="mr-1" weight="regular" aria-hidden /> {t("Tags do contato")}
+            <Tag size={12} className="mr-1" weight="regular" aria-hidden /> {t("Contact tags")}
           </Button>
         </div>
         {tagEditorOpen && contactId && (
@@ -1392,7 +1392,7 @@ export function CRMSidePanel({
     demandas: (
       <section data-testid="inbox-demandas">
         <h3 className="text-xs font-semibold text-text">
-          {t("Demandas abertas")}
+          {t("Open cases")}
         </h3>
         {sectionsLoading ? (
           <Skeleton className="mt-2 h-14 w-full" />
@@ -1414,20 +1414,20 @@ export function CRMSidePanel({
                       {t(ESTADO_LEGIVEL[d.estado] ?? d.estado)}
                     </span>
                     <span className="shrink-0 tabular-nums text-muted-foreground">
-                      {t("há {tempo}").replace("{tempo}", `${horasDesde(d.aberta_em)}h`)}
+                      {t("{tempo} ago").replace("{tempo}", `${horasDesde(d.aberta_em)}h`)}
                     </span>
                   </div>
                   {/* O invariante 4 na frase, não só na cor: quem enxerga mal
                       cor precisa ler a mesma informação. */}
                   <div className={cn("mt-0.5", semPasso ? "font-medium" : "text-muted-foreground")}>
                     {d.proximo_passo === PROXIMO_PASSO_DA_MENSAGEM_NOVA
-                      ? t("Responder à nova mensagem do cliente")
-                      : (d.proximo_passo ?? t("Sem próximo passo definido"))}
+                      ? t("Reply to the client's new message")
+                      : (d.proximo_passo ?? t("No next step set"))}
                   </div>
                   {/* A SAÍDA. Sem ela esta seção só denunciava: o atendente via o
                       vazamento e tinha de sair da tela para resolver — peça que
                       só recebe é ilha pelo invariante 1. */}
-                  {d.id === conversation.current_demanda_id && <Badge variant="outline">{t("Demanda vigente neste canal")}</Badge>}
+                  {d.id === conversation.current_demanda_id && <Badge variant="outline">{t("Active case in this channel")}</Badge>}
                   {!readonly && <EncerrarDemanda
                     draft={desfechoDraft?.conversationId === conversation.id && desfechoDraft.contactId === contactId && desfechoDraft.demandaId === d.id ? desfechoDraft : null}
                     onAbrir={() => { if (contactId) setDesfechoDraft({ conversationId: conversation.id, contactId, demandaId: d.id, revision: d.revision, desfecho: "resolvida", salvando: false }); }}
@@ -1442,7 +1442,7 @@ export function CRMSidePanel({
           </ul>
         ) : (
           <SemLista
-            vazio="Nenhuma demanda aberta."
+            vazio="No open cases."
             erro={erro}
             onTentarDeNovo={() => setTentativa((n) => n + 1)}
           />
@@ -1491,11 +1491,11 @@ export function CRMSidePanel({
     memoria: (
       <>
         <section data-testid="inbox-memoria">
-          <h3 className="text-xs font-semibold">{t("Memória do contato")}</h3>
-          <p className="mt-1 text-xs text-muted-foreground">{t("Fatos duráveis registrados nas notas. Pendências pertencem à demanda vigente.")}</p>
+          <h3 className="text-xs font-semibold">{t("Contact memory")}</h3>
+          <p className="mt-1 text-xs text-muted-foreground">{t("Durable facts recorded in the notes. Pending items belong to the active case.")}</p>
           {!sectionsLoading && fatos.map((f) => <details key={f.id} className="mt-2 text-xs"><summary className="wrap-anywhere">{f.headline}</summary><p className="mt-1 whitespace-pre-wrap wrap-anywhere">{f.body}</p></details>)}
-          {!sectionsLoading && fatos.length === 0 && <p className="mt-2 text-xs text-muted-foreground">{t("Nenhum fato durável registrado.")}</p>}
-          {!sectionsLoading && historico.length > 0 && <div className="mt-3 text-xs"><h4>{t("Histórico encerrado — sem tarefas pendentes")}</h4>{historico.map((h) => <p key={h.id}>{t(DESFECHO_LEGIVEL[h.desfecho] ?? h.desfecho)}{h.fechada_em ? ` · ${shortDate(h.fechada_em, localeDaData)}` : ""}</p>)}</div>}
+          {!sectionsLoading && fatos.length === 0 && <p className="mt-2 text-xs text-muted-foreground">{t("No durable facts recorded.")}</p>}
+          {!sectionsLoading && historico.length > 0 && <div className="mt-3 text-xs"><h4>{t("Closed history — no pending tasks")}</h4>{historico.map((h) => <p key={h.id}>{t(DESFECHO_LEGIVEL[h.desfecho] ?? h.desfecho)}{h.fechada_em ? ` · ${shortDate(h.fechada_em, localeDaData)}` : ""}</p>)}</div>}
         </section>
         <Separator />
       </>
@@ -1510,7 +1510,7 @@ export function CRMSidePanel({
     leads: (
       <section data-testid="inbox-campos-lead">
         <h3 className="text-xs font-semibold text-text">
-          {t("Negócios recentes")}
+          {t("Recent deals")}
         </h3>
         {sectionsLoading ? (
           <Skeleton className="mt-2 h-14 w-full" />
@@ -1527,7 +1527,7 @@ export function CRMSidePanel({
           /></fieldset>
         ) : (
           <SemLista
-            vazio={t("Sem negócios.")}
+            vazio={t("No deals.")}
             erro={erro}
             onTentarDeNovo={() => setTentativa((n) => n + 1)}
           />
@@ -1549,7 +1549,7 @@ export function CRMSidePanel({
       <>
         <section data-testid="inbox-pedidos">
           <h3 className="text-xs font-semibold text-text">
-            {t("Pedidos recentes")}
+            {t("Recent orders")}
           </h3>
           {sectionsLoading ? (
             <Skeleton className="mt-2 h-14 w-full" />
@@ -1573,7 +1573,7 @@ export function CRMSidePanel({
               ))}
             </ul>
           ) : (
-            <SemLista vazio="Sem pedidos." erro={erro} onTentarDeNovo={() => setTentativa((n) => n + 1)} />
+            <SemLista vazio="No orders." erro={erro} onTentarDeNovo={() => setTentativa((n) => n + 1)} />
           )}
         </section>
         <Separator />
@@ -1584,7 +1584,7 @@ export function CRMSidePanel({
       <>
         <section data-testid="inbox-atividade">
           <h3 className="text-xs font-semibold text-text">
-            {t("Atividade")}
+            {t("Activity")}
           </h3>
           {sectionsLoading ? (
             <Skeleton className="mt-2 h-14 w-full" />
@@ -1617,7 +1617,7 @@ export function CRMSidePanel({
               ))}
             </ul>
           ) : (
-            <SemLista vazio="Sem atividade." erro={erro} onTentarDeNovo={() => setTentativa((n) => n + 1)} />
+            <SemLista vazio="No activity." erro={erro} onTentarDeNovo={() => setTentativa((n) => n + 1)} />
           )}
         </section>
         <Separator />
@@ -1629,9 +1629,9 @@ export function CRMSidePanel({
        atendente abre a conversa para fazer. */
     acervo: (
       <section data-testid="inbox-bloco-acervo">
-        <h3 className="text-xs font-semibold">{t("Acervo")}</h3>
+        <h3 className="text-xs font-semibold">{t("Library")}</h3>
         <p className="mt-1 mb-2 text-xs text-muted-foreground">
-          {t("Pergunte como a IA perguntaria — a resposta vem com a origem de cada trecho.")}
+          {t("Ask the way the AI would ask — the answer comes with the source of each excerpt.")}
         </p>
         <AcervoSearch podeAbrirFonte={podeAbrirAcervo} />
       </section>

@@ -102,7 +102,7 @@ export function PainelDeChamadaDeVoz() {
         | { error?: { message?: string }; data?: { aparelhoDesconectado?: boolean } }
         | null;
       if (!res.ok) {
-        toast.error(json?.error?.message ?? t("Não foi possível salvar."));
+        toast.error(json?.error?.message ?? t("Couldn't save."));
         return;
       }
       // A frase diz o que ACONTECEU, não o que foi gravado — e por isso vem do
@@ -111,10 +111,10 @@ export function PainelDeChamadaDeVoz() {
       // tranquilizadora sobre algo que não aconteceu, num assunto que é risco.
       toast.success(
         ligar
-          ? t("Chamada de voz ligada.")
+          ? t("Voice calling turned on.")
           : json?.data?.aparelhoDesconectado
-            ? t("Chamada de voz desligada e aparelho desconectado.")
-            : t("Chamada de voz desligada."),
+            ? t("Voice calling turned off and device disconnected.")
+            : t("Voice calling turned off."),
       );
       setAceitou(false);
       await carregar();
@@ -128,10 +128,10 @@ export function PainelDeChamadaDeVoz() {
   if (ilegivel) {
     return (
       <Card className="space-y-2 p-6">
-        <h2 className="text-sm font-semibold">{t("Chamada de voz pelo WhatsApp")}</h2>
+        <h2 className="text-sm font-semibold">{t("WhatsApp voice calling")}</h2>
         <p className="text-sm text-muted-foreground">
           {t(
-            "Não consegui verificar se a chamada de voz está ligada nesta empresa. Recarregue a página; se continuar, avise quem cuida da instalação.",
+            "I couldn't check whether voice calling is on in this company. Reload the page; if it continues, let whoever manages the installation know.",
           )}
         </p>
       </Card>
@@ -146,30 +146,30 @@ export function PainelDeChamadaDeVoz() {
     // qualidade que pegasse a página inteira acusaria o vizinho.
     <Card className="space-y-4 p-6" data-testid="painel-voz">
       <div className="space-y-1">
-        <h2 className="text-sm font-semibold">{t("Chamada de voz pelo WhatsApp")}</h2>
+        <h2 className="text-sm font-semibold">{t("WhatsApp voice calling")}</h2>
         <p className="text-sm text-muted-foreground">
           {estado.ligada
-            ? t("Ligada. Sua equipe pode ligar e receber chamadas pelo número conectado.")
-            : t("Desligada. Ninguém consegue ligar nem receber chamadas por aqui.")}
+            ? t("On. Your team can make and receive calls through the connected number.")
+            : t("Off. No one can make or receive calls here.")}
         </p>
       </div>
 
       {/* O RISCO, ANTES DO CONTROLE. Sem jargão: quem lê é dono de negócio. */}
       <div className="rounded-md border border-amber-300/60 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/40 dark:text-amber-100">
-        <p className="font-medium">{t("Leia antes de ligar")}</p>
+        <p className="font-medium">{t("Read before turning on")}</p>
         <p className="mt-1">
           {t(
-            "Para fazer chamadas, o sistema precisa conectar um segundo aparelho ao mesmo número de WhatsApp que você já usa para atender. Essa conexão não é feita pelo caminho oficial do WhatsApp.",
+            "To make calls, the system needs to connect a second device to the same WhatsApp number you already use for support. This connection isn't made through WhatsApp's official channel.",
           )}
         </p>
         <p className="mt-2">
           {t(
-            "O WhatsApp pode entender isso como uso indevido e bloquear a CONTA — não só a chamada. Se isso acontecer, você perde também as mensagens desse número, e recuperar depende do WhatsApp, não de nós.",
+            "WhatsApp may see this as misuse and block the ACCOUNT — not just the call. If that happens, you also lose the messages from that number, and recovering it depends on WhatsApp, not on us.",
           )}
         </p>
         <p className="mt-2">
           {t(
-            "Ligue apenas se a chamada de voz valer esse risco para o seu negócio. Você pode desligar a qualquer momento aqui mesmo — e o aparelho é desconectado na hora.",
+            "Only turn it on if voice calling is worth that risk for your business. You can turn it off at any time right here — and the device is disconnected instantly.",
           )}
         </p>
       </div>
@@ -179,18 +179,18 @@ export function PainelDeChamadaDeVoz() {
         // oferecer o botão faria a pessoa tentar, falhar e não saber por quê.
         <p className="text-sm text-muted-foreground">
           {t(
-            "Este servidor não tem a chamada de voz instalada. Quem cuida da instalação precisa ligá-la antes — depois esta opção fica disponível aqui.",
+            "This server doesn't have voice calling installed. Whoever manages the installation needs to enable it first — then this option becomes available here.",
           )}
         </p>
       ) : !estado.podeEditar ? (
         <p className="text-sm text-muted-foreground">
-          {t("Só quem é administrador desta empresa pode mudar isto.")}
+          {t("Only an administrator of this company can change this.")}
         </p>
       ) : estado.ligada ? (
         <div className="space-y-2">
           {estado.riscoAceitoEm ? (
             <p className="text-xs text-muted-foreground">
-              {t("Risco aceito em")} {new Date(estado.riscoAceitoEm).toLocaleString(tagDeIdioma)}
+              {t("Risk accepted on")} {new Date(estado.riscoAceitoEm).toLocaleString(tagDeIdioma)}
             </p>
           ) : null}
           <Button
@@ -199,7 +199,7 @@ export function PainelDeChamadaDeVoz() {
             disabled={salvando}
             onClick={() => void mudar(false)}
           >
-            {salvando ? t("Desligando…") : t("Desligar e desconectar o aparelho")}
+            {salvando ? t("Turning off…") : t("Turn off and disconnect the device")}
           </Button>
         </div>
       ) : (
@@ -214,7 +214,7 @@ export function PainelDeChamadaDeVoz() {
             />
             <span>
               {t(
-                "Eu li o aviso acima e aceito o risco de o WhatsApp bloquear esta conta.",
+                "I've read the warning above and accept the risk of WhatsApp blocking this account.",
               )}
             </span>
           </label>
@@ -226,7 +226,7 @@ export function PainelDeChamadaDeVoz() {
             disabled={salvando || !aceitou}
             onClick={() => void mudar(true)}
           >
-            {salvando ? t("Ligando…") : t("Ligar chamada de voz")}
+            {salvando ? t("Turning on…") : t("Turn on voice calling")}
           </Button>
         </div>
       )}

@@ -86,8 +86,8 @@ export function mergeThreadItems(
 }
 
 function dayLabel(d: Date, t: (texto: string) => string = (texto) => texto, locale: Locale): string {
-  if (isToday(d)) return t("Hoje");
-  if (isYesterday(d)) return t("Ontem");
+  if (isToday(d)) return t("Today");
+  if (isYesterday(d)) return t("Yesterday");
   return format(d, "dd/MM/yyyy", { locale: locale });
 }
 
@@ -255,7 +255,7 @@ export function ChatThread({
       }
     }
     if (!alvo) {
-      toast.info(t("A mensagem original não está mais na conversa."));
+      toast.info(t("The original message is no longer in the conversation."));
       return;
     }
     alvo.scrollIntoView({ block: "center" });
@@ -308,7 +308,7 @@ export function ChatThread({
         {...sinalDoCanal}
         className="flex h-full items-center justify-center text-sm text-muted-foreground"
       >
-        {t("Selecione uma conversa")}
+        {t("Select a conversation")}
       </div>
     );
   }
@@ -329,9 +329,9 @@ export function ChatThread({
         {...sinalDoCanal}
         className="flex h-full flex-col items-center justify-center gap-2 text-sm text-muted-foreground"
       >
-        <p>{t("Erro ao carregar mensagens.")}</p>
+        <p>{t("Error loading messages.")}</p>
         <Button size="sm" variant="outline" onClick={() => q.refetch()}>
-          {t("Tentar novamente")}
+          {t("Try again")}
         </Button>
       </div>
     );
@@ -343,7 +343,7 @@ export function ChatThread({
         {...sinalDoCanal}
         className="flex h-full items-center justify-center text-sm text-muted-foreground"
       >
-        {t("Nenhuma mensagem nesta conversa.")}
+        {t("No messages in this conversation.")}
       </div>
     );
   }
@@ -362,10 +362,10 @@ export function ChatThread({
     <div {...sinalDoCanal} className="relative flex h-full min-h-0 min-w-0 flex-col">
       {termo && (
         <div className="px-4 py-1 text-xs text-muted-foreground" role="status">
-          {t("Resultados nas mensagens carregadas")}: {resultados.size}
+          {t("Results in loaded messages")}: {resultados.size}
         </div>
       )}
-      <div ref={scrollerRef} role="region" aria-label={t("Mensagens da conversa")} tabIndex={0}
+      <div ref={scrollerRef} role="region" aria-label={t("Conversation messages")} tabIndex={0}
         onScroll={scroll.onScroll} onWheel={scroll.onWheel} onTouchMove={scroll.onTouchMove}
         onPointerDown={scroll.onPointerDown} onKeyDown={scroll.onKeyDown}
         className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain py-2">
@@ -378,7 +378,7 @@ export function ChatThread({
               onClick={() => { scroll.beforeLoadOlder(); q.fetchNextPage(); }}
               disabled={q.isFetchingNextPage}
             >
-              {q.isFetchingNextPage ? t("Carregando…") : t("Carregar mais antigas")}
+              {q.isFetchingNextPage ? t("Loading…") : t("Load older ones")}
             </Button>
           </div>
         )}
@@ -474,7 +474,7 @@ export function ChatThread({
         <div className="absolute inset-x-0 bottom-3 z-20 flex justify-center px-3" role="status" aria-live="polite">
           <Button size="sm" className="h-auto max-w-full whitespace-normal rounded-full shadow-lg"
             onClick={() => scroll.scrollToEnd()}>
-            {t("Novas mensagens · Ir para o fim")}
+            {t("New messages · Go to the end")}
           </Button>
         </div>
       )}

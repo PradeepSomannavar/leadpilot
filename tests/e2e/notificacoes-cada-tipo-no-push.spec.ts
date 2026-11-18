@@ -48,7 +48,7 @@ async function login(page: Page, email: string, senha: string): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(senha);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app/, { timeout: 60_000 });
 }
 
@@ -106,22 +106,22 @@ test.describe("Notificações — cada tipo tem o seu Push", () => {
     });
 
     await page.goto("/app/settings/notifications");
-    await expect(page.getByRole("heading", { name: "Notificações" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Notifications" })).toBeVisible();
     const push = (rotulo: string) => page.getByRole("switch", { name: `${rotulo} via push`, exact: true });
 
     // Os dois tipos que antes não se podiam calar estão na tela, só com Push.
-    await expect(push("A IA passou uma conversa para a equipe")).toBeVisible();
-    await expect(push("Negócio entrou numa etapa que avisa")).toBeVisible();
+    await expect(push("The AI handed a conversation to the team")).toBeVisible();
+    await expect(push("Deal entered a stage that alerts")).toBeVisible();
     await expect(page.getByRole("switch", { name: "A IA passou uma conversa para a equipe via in_app" })).toHaveCount(0);
     await captura(page, "01-antes");
 
     // Desliga o de mensagem, a passagem e a etapa: fica só o que o usuário pediu.
-    for (const rotulo of ["Nova mensagem", "A IA passou uma conversa para a equipe", "Negócio entrou numa etapa que avisa"]) {
+    for (const rotulo of ["New message", "The AI handed a conversation to the team", "Deal entered a stage that alerts"]) {
       await push(rotulo).click();
       await expect(push(rotulo)).toHaveAttribute("aria-checked", "false");
     }
 
-    const lead = push("Lead atribuído a você");
+    const lead = push("Lead assigned to you");
     await expect(lead).toHaveAttribute("aria-checked", "true");
     await expect(lead).toBeEnabled();
     await expect(page.getByText(/Cada aviso liga e desliga sozinho no Push/)).toBeVisible();
@@ -144,7 +144,7 @@ test.describe("Notificações — cada tipo tem o seu Push", () => {
 
     // Recarregar mantém a escolha (ela é do aparelho).
     await page.reload();
-    await expect(push("Nova mensagem")).toHaveAttribute("aria-checked", "false");
-    await expect(push("Lead atribuído a você")).toHaveAttribute("aria-checked", "true");
+    await expect(push("New message")).toHaveAttribute("aria-checked", "false");
+    await expect(push("Lead assigned to you")).toHaveAttribute("aria-checked", "true");
   });
 });

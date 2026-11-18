@@ -52,7 +52,7 @@ export function ConversasDosNumeros({ leadId }: { leadId: string | null }) {
   if (isError) {
     return (
       <p className="text-xs text-destructive" data-testid="numeros-com-erro">
-        {t("Não consegui carregar as conversas e ligações.")}
+        {t("I couldn't load the conversations and calls.")}
       </p>
     );
   }
@@ -66,7 +66,7 @@ export function ConversasDosNumeros({ leadId }: { leadId: string | null }) {
   if (conversas.length === 0 && ligacoes.length === 0) {
     return (
       <p className="text-xs text-text-muted" data-testid="numeros-sem-historico">
-        {t("Nenhuma conversa ou ligação nos outros números ainda.")}
+        {t("No conversations or calls on the other numbers yet.")}
       </p>
     );
   }
@@ -76,7 +76,7 @@ export function ConversasDosNumeros({ leadId }: { leadId: string | null }) {
       {conversas.length > 0 && (
         <section>
           <h4 className="mb-1 text-[11px] font-medium tracking-wide text-text-muted uppercase">
-            {t("Conversas")} · {conversas.length}
+            {t("Conversations")} · {conversas.length}
           </h4>
           <ul className="space-y-1">
             {conversas.map((conversa) => (
@@ -91,7 +91,7 @@ export function ConversasDosNumeros({ leadId }: { leadId: string | null }) {
       {ligacoes.length > 0 && (
         <section>
           <h4 className="mb-1 text-[11px] font-medium tracking-wide text-text-muted uppercase">
-            {t("Ligações")} · {ligacoes.length}
+            {t("Calls")} · {ligacoes.length}
           </h4>
           <ul className="space-y-1">
             {ligacoes.map((ligacao) => (
@@ -102,9 +102,9 @@ export function ConversasDosNumeros({ leadId }: { leadId: string | null }) {
               >
                 <Phone size={13} weight="regular" className="shrink-0 text-text-muted" aria-hidden />
                 <span className="min-w-0 truncate font-medium text-text">{nomeDaPessoa(ligacao, porId)}</span>
-                <span className="text-text-muted">{ligacao.direcao === "inbound" ? t("Recebida") : t("Feita")}</span>
+                <span className="text-text-muted">{ligacao.direcao === "inbound" ? t("Received") : t("Made")}</span>
                 <span className={ligacao.atendida ? "text-text-muted" : "text-destructive"}>
-                  {ligacao.em_andamento ? t("Em andamento") : ligacao.atendida ? t("Atendida") : t("Não atendida")}
+                  {ligacao.em_andamento ? t("In progress") : ligacao.atendida ? t("Answered") : t("Not answered")}
                 </span>
                 {ligacao.duracao_ms !== null && ligacao.atendida && (
                   <span className="text-text-muted tabular-nums">{duracao(ligacao.duracao_ms)}</span>
@@ -144,7 +144,7 @@ function ConversaDaLinha({
       {conversa.nao_lidas > 0 && (
         <span
           className="shrink-0 rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-medium text-primary-foreground tabular-nums"
-          aria-label={`${conversa.nao_lidas} ${t("sem ler")}`}
+          aria-label={`${conversa.nao_lidas} ${t("unread")}`}
         >
           {conversa.nao_lidas}
         </span>

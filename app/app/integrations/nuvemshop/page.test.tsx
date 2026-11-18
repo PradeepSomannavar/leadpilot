@@ -90,7 +90,7 @@ describe("a promessa da tela aponta para o lugar certo", () => {
 
     // O destino real, com o NOME da fonte que a pessoa vai encontrar na tela do acervo.
     expect(html).toContain("Agente de IA › Conhecimento");
-    expect(html).toContain("Catálogo de produtos");
+    expect(html).toContain("Product catalog");
     // O link para onde o texto manda.
     expect(html).toContain('href="/app/ai/knowledge/sources"');
     // A promessa antiga não aparece mais: era ela que mandava procurar errado.
@@ -112,7 +112,7 @@ describe("a promessa da tela aponta para o lugar certo", () => {
 
     const html = renderToStaticMarkup(await NuvemshopIntegrationPage());
 
-    expect(html).toContain("Conectar Nuvemshop");
+    expect(html).toContain("Connect Nuvemshop");
     // A promessa corrigida continua visível antes de conectar — é ela que
     // explica para onde os produtos vão quando a loja for ligada.
     expect(html).toContain("Agente de IA › Conhecimento");

@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { Nicho, validarJornadas } from "./jornada";
 
-const cena = { id: "chegada", titulo: "Chegada", cliente: "Pergunta", operacao: "Equipe atende", valor: "Contexto disponível", captura: "foto" };
-const historia = { id: "consulta", titulo: "Consulta", empresa: "Empresa fictícia", contexto: "Exemplo", resultado: "Atendimento", tipo: "roteiro-demonstrativo", nota: "Dados fictícios", dependencias: "Canal configurado", montagem: [{ modulo: "inbox", licao: "ler", porque: "Ver a conversa" }], cenas: [cena] };
-const nicho = { id: "clinicas", titulo: "Clínicas", resumo: "Atendimento", jornadas: [historia] };
+const cena = { id: "chegada", titulo: "Chegada", cliente: "Question", operacao: "Equipe atende", valor: "Contexto disponível", captura: "foto" };
+const historia = { id: "consulta", titulo: "Consultation", empresa: "Empresa fictícia", contexto: "Exemplo", resultado: "Support", tipo: "roteiro-demonstrativo", nota: "Dados fictícios", dependencias: "Canal configurado", montagem: [{ modulo: "inbox", licao: "ler", porque: "Ver a conversa" }], cenas: [cena] };
+const nicho = { id: "clinicas", titulo: "Clínicas", resumo: "Support", jornadas: [historia] };
 const modulos = [{ id: "inbox", licoes: [{ id: "ler" }] }];
 const capturas = { foto: { foto: "fotos/foto.png", destaques: [] } };
 
@@ -117,7 +117,7 @@ describe("apresentação estática", () => {
     expect(vista.textContent).toContain("Na operação");
     expect(vista.textContent).toContain("Por que ajuda");
     expect(vista.querySelector('a[aria-current="step"]')).not.toBeNull();
-    expect(demo.entradasBusca().map((e: { titulo: string }) => e.titulo)).toEqual(["Clínicas", "Consulta"]);
+    expect(demo.entradasBusca().map((e: { titulo: string }) => e.titulo)).toEqual(["Clínicas", "Consultation"]);
     vista.innerHTML = demo.render(demo.reconhecer("montagem.clinicas.consulta"));
     expect(vista.querySelector('a[href="#l.inbox.ler"]')).not.toBeNull();
     // Fallback de tela cheia mantém um controle de saída mesmo após renderizar outra cena.
@@ -135,7 +135,7 @@ describe("apresentação estática", () => {
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
     (vista.querySelector('[data-demo="copiar"]') as HTMLButtonElement).click();
     await Promise.resolve();
-    expect(vista.querySelector('[role="status"]')?.textContent).toBe("Link copiado.");
+    expect(vista.querySelector('[role="status"]')?.textContent).toBe("Link copied.");
     writeText.mockRejectedValue(new Error("bloqueado"));
     (vista.querySelector('[data-demo="copiar"]') as HTMLButtonElement).click();
     await Promise.resolve();

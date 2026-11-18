@@ -164,7 +164,7 @@ async function entrar(page: Page): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(creds.users.agent!.email);
   await page.locator("#password").fill(creds.password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app\//);
   const toque = await page.evaluate(() => window.matchMedia("(pointer: coarse)").matches);
   expect(toque, "o navegador do teste não emula toque — nada aqui mediria o celular").toBe(true);
@@ -172,12 +172,12 @@ async function entrar(page: Page): Promise<void> {
 
 const linha = (page: Page) => page.locator(`button[data-conversation-id="${conversa}"]`);
 const fio = (page: Page) => page.getByTestId("chat-thread");
-const voltar = (page: Page) => page.getByRole("button", { name: "Conversas", exact: true });
+const voltar = (page: Page) => page.getByRole("button", { name: "Conversations", exact: true });
 
 /** Abre a lista "Todas", acha a conversa pela busca (16px) e toca nela. */
 async function abrirPelaLista(page: Page): Promise<void> {
   await page.goto("/app/inbox?filter=all");
-  await page.getByLabel("Buscar conversas").fill(SUFIXO);
+  await page.getByLabel("Search conversations").fill(SUFIXO);
   await expect(linha(page)).toBeVisible({ timeout: 60_000 });
   await linha(page).tap();
   await esperarConversa(page);
@@ -264,7 +264,7 @@ test.describe("atender pelo celular", () => {
     await page.goto(`/app/inbox?filter=all&id=${conversa}`);
     await esperarConversa(page);
 
-    for (const nome of ["Conversas", "Ficha"]) {
+    for (const nome of ["Conversations", "Card"]) {
       const r = await page.getByRole("button", { name: nome, exact: true }).boundingBox();
       expect(r, `"${nome}" não está na tela`).not.toBeNull();
       expect(r!.height, `"${nome}" com ${r!.height}px de altura`).toBeGreaterThanOrEqual(44);
@@ -272,7 +272,7 @@ test.describe("atender pelo celular", () => {
     }
 
     const fileira = await page
-      .getByRole("button", { name: "Transferir", exact: true })
+      .getByRole("button", { name: "Transfer", exact: true })
       .evaluate((botao) => {
         const barra = botao.parentElement!;
         const filhos = Array.from(barra.children)
@@ -282,7 +282,7 @@ test.describe("atender pelo celular", () => {
       });
     const baixos = fileira.filter((f) => f.altura < 44);
     expect(baixos, "botão da fileira de ações abaixo de 44px").toEqual([]);
-    const assumir = fileira.find((f) => f.texto === "Assumir");
+    const assumir = fileira.find((f) => f.texto === "Take over");
     expect(assumir, "Assumir não está na fileira").toBeTruthy();
     expect(assumir!.esquerda).toBeGreaterThanOrEqual(0);
     expect(assumir!.direita).toBeLessThanOrEqual(LARGURA);
@@ -302,18 +302,18 @@ test.describe("atender pelo celular", () => {
     await page.goto(`/app/inbox?filter=all&id=${conversa}`);
     await esperarConversa(page);
 
-    await page.getByRole("button", { name: "Ficha", exact: true }).tap();
+    await page.getByRole("button", { name: "Card", exact: true }).tap();
     const ficha = page.getByRole("dialog");
-    await expect(ficha.getByRole("button", { name: "Novo negócio", exact: true })).toBeVisible({ timeout: 20_000 });
-    await ficha.getByRole("button", { name: "Tags do contato", exact: true }).tap();
-    await expect(ficha.getByPlaceholder("Nova tag…").first()).toBeVisible();
+    await expect(ficha.getByRole("button", { name: "New deal", exact: true })).toBeVisible({ timeout: 20_000 });
+    await ficha.getByRole("button", { name: "Contact tags", exact: true }).tap();
+    await expect(ficha.getByPlaceholder("New tag…").first()).toBeVisible();
 
     const alvos = [
-      { nome: "Tags do contato", local: ficha.getByRole("button", { name: "Tags do contato", exact: true }), largura: false },
-      { nome: "Novo negócio", local: ficha.getByRole("button", { name: "Novo negócio", exact: true }), largura: false },
-      { nome: "Ver contato", local: ficha.getByRole("link", { name: "Ver contato" }), largura: false },
-      { nome: "Adicionar tag", local: ficha.getByRole("button", { name: "Adicionar tag", exact: true }), largura: true },
-      { nome: "Nova tag…", local: ficha.getByPlaceholder("Nova tag…"), largura: false },
+      { nome: "Contact tags", local: ficha.getByRole("button", { name: "Contact tags", exact: true }), largura: false },
+      { nome: "New deal", local: ficha.getByRole("button", { name: "New deal", exact: true }), largura: false },
+      { nome: "View contact", local: ficha.getByRole("link", { name: "View contact" }), largura: false },
+      { nome: "Add tag", local: ficha.getByRole("button", { name: "Add tag", exact: true }), largura: true },
+      { nome: "New tag…", local: ficha.getByPlaceholder("New tag…"), largura: false },
     ];
     const pequenos: string[] = [];
     for (const alvo of alvos) {
@@ -356,7 +356,7 @@ test.describe("atender pelo celular", () => {
     const antes = await page.evaluate(() => window.history.length);
 
     await voltar(page).tap();
-    await page.getByLabel("Buscar conversas").fill(SUFIXO);
+    await page.getByLabel("Search conversations").fill(SUFIXO);
     await expect(linha(page)).toBeVisible({ timeout: 60_000 });
     expect(page.url()).not.toContain("id=");
     expect(await page.evaluate(() => window.history.length), "voltar empilhou uma entrada").toBe(antes);
@@ -399,7 +399,7 @@ test.describe("atender pelo celular", () => {
       expect(rolagem.documento).toBeLessThanOrEqual(rolagem.janela + 1);
       await page.screenshot({ path: path.join(EVIDENCE, "a6-lista-com-faixa.png") });
 
-      await page.getByLabel("Buscar conversas").fill(SUFIXO);
+      await page.getByLabel("Search conversations").fill(SUFIXO);
       await expect(linha(page)).toBeVisible({ timeout: 60_000 });
       await linha(page).tap();
       await esperarConversa(page);
@@ -461,14 +461,14 @@ test.describe("atender pelo celular", () => {
     await entrar(page);
     await page.goto(`/app/inbox?filter=all&id=${conversa}`);
     await esperarConversa(page);
-    await expect(page.getByRole("button", { name: "Transferir", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Transfer", exact: true })).toBeVisible();
 
-    await page.getByLabel("Mensagem", { exact: true }).tap();
+    await page.getByLabel("Message", { exact: true }).tap();
     try {
       // Modelo Android (`interactive-widget=resizes-content`): o teclado encolhe a janela.
       await page.setViewportSize({ width: LARGURA, height: 500 });
       await expect(page.locator("[data-teclado-aberto]")).toHaveCount(1);
-      await expect(page.getByRole("button", { name: "Transferir", exact: true })).toBeHidden();
+      await expect(page.getByRole("button", { name: "Transfer", exact: true })).toBeHidden();
 
       await expect
         .poll(
@@ -495,8 +495,8 @@ test.describe("atender pelo celular", () => {
     await esperarConversa(page);
     // A busca nas mensagens só existe aberta: abre antes de varrer, senão o
     // campo dela passaria sem medida.
-    await page.getByRole("button", { name: "Buscar nesta conversa", exact: true }).tap();
-    await expect(page.getByLabel("Buscar nas mensagens carregadas")).toBeVisible();
+    await page.getByRole("button", { name: "Search this conversation", exact: true }).tap();
+    await expect(page.getByLabel("Search loaded messages")).toBeVisible();
     // Só o que está DENTRO da camada da conversa: a lista e a barra de cima
     // ficam por baixo dela (invisíveis ou cobertas) e não são alcançáveis.
     const campos = await fio(page).evaluate((fioEl) => {
@@ -518,7 +518,7 @@ test.describe("atender pelo celular", () => {
     });
     // A varredura enxergou os dois campos que se toca no dia a dia.
     expect(campos.map((c) => c.campo)).toEqual(
-      expect.arrayContaining(["Mensagem", "Buscar nas mensagens carregadas"]),
+      expect.arrayContaining(["Message", "Search loaded messages"]),
     );
     expect(campos.filter((c) => c.px < 16), "campo com menos de 16px amplia a página no iPhone").toEqual([]);
   });
@@ -527,7 +527,7 @@ test.describe("atender pelo celular", () => {
     await entrar(page);
     await page.goto(`/app/inbox?filter=all&id=${conversa}`);
     await esperarConversa(page);
-    const campo = page.getByLabel("Mensagem", { exact: true });
+    const campo = page.getByLabel("Message", { exact: true });
     const antes = await page.getByTestId("message-bubble").count();
 
     await campo.tap();
@@ -539,7 +539,7 @@ test.describe("atender pelo celular", () => {
     await page.waitForTimeout(1_000);
     expect(await page.getByTestId("message-bubble").count(), "o Enter enviou").toBe(antes);
 
-    const enviar = page.getByRole("button", { name: "Enviar", exact: true });
+    const enviar = page.getByRole("button", { name: "Send", exact: true });
     const r = await enviar.boundingBox();
     expect(r, "Enviar não está na tela").not.toBeNull();
     expect(r!.width).toBeGreaterThanOrEqual(44);
@@ -561,28 +561,28 @@ test.describe("atender pelo celular", () => {
       expect(r!.height, `"${nome}" com ${r!.height}px de altura`).toBeGreaterThanOrEqual(44);
       if (largura) expect(r!.width, `"${nome}" com ${r!.width}px de largura`).toBeGreaterThanOrEqual(44);
     };
-    await medir("Anexar", true);
-    await medir("Gravar áudio", true);
-    await medir("Responder", false);
-    await medir("Nota interna", false);
+    await medir("Attach", true);
+    await medir("Record audio", true);
+    await medir("Reply", false);
+    await medir("Internal note", false);
     await expect(page.getByRole("button", { name: "Emoji", exact: true })).toBeHidden();
 
-    await page.getByLabel("Mensagem", { exact: true }).fill("oi");
-    await medir("Enviar", true);
+    await page.getByLabel("Message", { exact: true }).fill("oi");
+    await medir("Send", true);
     // Cartões flutuantes (proposta em destaque, chamada) têm z-50, acima da
     // camada da conversa: o centro do Enviar tem de ser o próprio Enviar.
-    const livre = await page.getByRole("button", { name: "Enviar", exact: true }).evaluate((b) => {
+    const livre = await page.getByRole("button", { name: "Send", exact: true }).evaluate((b) => {
       const r = b.getBoundingClientRect();
       const alvo = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
       return !!alvo && b.contains(alvo);
     });
     expect(livre, "algo flutua por cima do botão Enviar").toBe(true);
-    await page.getByLabel("Mensagem", { exact: true }).fill("");
+    await page.getByLabel("Message", { exact: true }).fill("");
 
     // A setinha "Opções da mensagem" (a porta do Responder) desenha 20px; a
     // área de acerto no toque é de 44. A medida é `elementFromPoint` a 20px do
     // centro nas quatro direções: a caixa do botão não enxerga o `::before`.
-    const opcoes = page.getByTestId("message-bubble").first().getByRole("button", { name: "Opções da mensagem" });
+    const opcoes = page.getByTestId("message-bubble").first().getByRole("button", { name: "Message options" });
     await opcoes.evaluate((b) => b.scrollIntoView({ block: "center" }));
     const acerto = await opcoes.evaluate((b) => {
       const r = b.getBoundingClientRect();
@@ -598,7 +598,7 @@ test.describe("atender pelo celular", () => {
     // O ✕ da citação: responder a uma mensagem pelo menu da bolha.
     await opcoes.tap();
     await page.getByRole("menuitem", { name: /Responder a esta mensagem/i }).tap();
-    await medir("Cancelar resposta", true);
+    await medir("Cancel reply", true);
   });
 
   test("B-4 anexar uma imagem: a prévia cabe em 390 e o envio vira balão", async ({ page }) => {
@@ -622,7 +622,7 @@ test.describe("atender pelo celular", () => {
     expect(r!.x + r!.width, "a prévia sai pela direita").toBeLessThanOrEqual(LARGURA);
     await page.screenshot({ path: path.join(EVIDENCE, "b4-previa-do-anexo.png") });
 
-    await dialogo.getByRole("button", { name: "Enviar", exact: true }).tap();
+    await dialogo.getByRole("button", { name: "Send", exact: true }).tap();
     await expect(dialogo).toBeHidden({ timeout: 30_000 });
     await expect.poll(() => page.getByTestId("message-bubble").count()).toBe(antes + 1);
     await expect(page.getByTestId("message-bubble").last().locator("img")).toHaveCount(1);
@@ -677,7 +677,7 @@ test.describe("atender pelo celular", () => {
       await esperarConversa(page);
 
       const resposta = page.waitForResponse((r) => r.url().includes(`/messages/${audio}/media?formato=aac`));
-      await page.getByRole("button", { name: "Reproduzir áudio" }).tap();
+      await page.getByRole("button", { name: "Play audio" }).tap();
       const r = await resposta;
       expect(r.status()).toBe(200);
       expect(r.headers()["content-type"]).toBe("audio/mp4");
@@ -699,8 +699,8 @@ test.describe("atender pelo celular", () => {
       const aac = await page.evaluate(() =>
         document.createElement("audio").canPlayType('audio/mp4; codecs="mp4a.40.2"'),
       );
-      const pausar = page.getByRole("button", { name: "Pausar áudio" });
-      const indisponivel = page.getByText("Mídia indisponível", { exact: false });
+      const pausar = page.getByRole("button", { name: "Pause audio" });
+      const indisponivel = page.getByText("Media unavailable", { exact: false });
       await expect(pausar.or(indisponivel).first()).toBeVisible({ timeout: 15_000 });
       const desfecho = (await pausar.count()) > 0 ? "tocando" : "indisponível";
       test.info().annotations.push({
@@ -741,10 +741,10 @@ test.describe("atender pelo celular", () => {
     await entrar(page);
     await page.goto(`/app/inbox?filter=all&id=${conversa}`);
     await esperarConversa(page);
-    const painel = page.getByLabel("Assistência do agente");
+    const painel = page.getByLabel("Agent assistance");
     await expect(painel, "o painel de sugestão não aparece com o teclado fechado").toBeVisible();
 
-    await page.getByLabel("Mensagem", { exact: true }).tap();
+    await page.getByLabel("Message", { exact: true }).tap();
     try {
       await page.setViewportSize({ width: LARGURA, height: 500 });
       await expect(page.locator("[data-teclado-aberto]")).toHaveCount(1);

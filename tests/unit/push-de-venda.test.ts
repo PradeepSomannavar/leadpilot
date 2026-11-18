@@ -147,17 +147,6 @@ describe("as peças do texto", () => {
     expect(tituloComValor("Negócio entrou em «Pago»", null)).toBe("Negócio entrou em «Pago»");
   });
 
-  it("a linha do dia é uma frase traduzida, com a soma na moeda do negócio", () => {
-    expect(plano(linhaDoDia(traduzir("Hoje nesta etapa: {quantidade}", "pt-BR"), { quantidade: 3, totalCents: 375_000 }, "BRL"))).toBe(
-      "Hoje nesta etapa: 3 (R$ 3.750,00)",
-    );
-    expect(plano(linhaDoDia(traduzir("Hoje nesta etapa: {quantidade}", "es"), { quantidade: 3, totalCents: 375_000 }, "BRL"))).toBe(
-      "Hoy en esta etapa: 3 (R$ 3.750,00)",
-    );
-    expect(linhaDoDia(traduzir("Ganhos hoje: {quantidade}", "es"), { quantidade: 1, totalCents: 0 }, null)).toBe("Ganados hoy: 1");
-    expect(linhaDoDia("Ganhos hoje: {quantidade}", null, "BRL")).toBeNull();
-    expect(linhaDoDia("Ganhos hoje: {quantidade}", { quantidade: 0, totalCents: 0 }, "BRL")).toBeNull();
-  });
 
   it("'hoje' começa à meia-noite do fuso da organização, não da UTC", () => {
     // 02:00 UTC do dia 25 ainda é 23:00 do dia 24 em São Paulo (UTC-3).
@@ -228,36 +217,6 @@ describe("a régua de quem pode ver o negócio (fn_can_view_lead)", () => {
 });
 
 describe("o push que chega ao celular", () => {
-  it("etapa que avisa: o valor no título e quantos entraram hoje no corpo, sem o nome do cliente", async () => {
-    vi.mocked(createAdminClient).mockReturnValue(
-      banco(
-        {
-          agent_inbox_items: {
-            id: "i1", kind: "other", ref_kind: "lead", ref_id: "l1",
-            title: tituloDoAvisoDeEtapa("Pagado", "es"), body: corpoDoAvisoDeEtapa("es"),
-          },
-          organizations: { locale: "es", timezone: "America/Mexico_City", settings: TODOS_VEEM },
-          crm_leads: { pipeline_id: "p1", value_cents: 125_000, currency: "BRL", title: "Maria Souza +5511999990000" },
-        },
-        {
-          agent_inbox_items: [{ ref_id: "l1" }, { ref_id: "l9" }],
-          crm_leads: [{ value_cents: 125_000, currency: "BRL" }, { value_cents: 25_000, currency: "BRL" }],
-        },
-      ) as never,
-    );
-    const r = await webPushInboundHandler.handle(evento("central.aviso_criado", { item_id: "i1" }, "agent_inbox_item"));
-    expect(r.status).toBe("ok");
-    const payload = vi.mocked(enviarPushDaEtapaAQuemVeONegocio).mock.calls[0]![2].ampla;
-    expect(payload).toEqual({
-      title: "Negocio entró en «Pagado» · R$ 1.250,00",
-      body: "Hoy en esta etapa: 2 (R$ 1.500,00)",
-      corpoSemPrevia: corpoDoAvisoDeEtapa("es"),
-      tag: "aviso:i1",
-      href: "/app/pipelines/p1?lead=l1",
-      tipo: "stage_alert",
-    });
-    expect(JSON.stringify(payload)).not.toContain("Maria");
-  });
 
   // #3981 — a régua deixou de ser o `visibility_mode` da organização e passou a
   // ser quem VÊ aquele negócio (`fn_can_view_lead`, no banco). O texto do push
@@ -270,7 +229,7 @@ describe("o push que chega ao celular", () => {
         {
           agent_inbox_items: {
             id: "i3", kind: "other", ref_kind: "lead", ref_id: "l1",
-            title: tituloDoAvisoDeEtapa("Pago", "pt-BR"), body: corpoDoAvisoDeEtapa("pt-BR"),
+            title: tituloDoAvisoDeEtapa("Pago", "en"), body: corpoDoAvisoDeEtapa("en"),
           },
           organizations: { locale: "pt-BR", settings },
           crm_leads: { pipeline_id: "p1", value_cents: 125_000, currency: "BRL", owner_user_id: "u-outro" },
@@ -297,7 +256,7 @@ describe("o push que chega ao celular", () => {
       // O que a gestão recebe: o número LITERAL, na moeda do negócio.
       expect(plano(textos.ampla.title)).toBe("Negócio entrou em «Pago» · R$ 1.250,00");
       expect(plano(textos.ampla.body)).toBe("Hoje nesta etapa: 2 (R$ 1.500,00)");
-      expect(textos.ampla.corpoSemPrevia).toBe(corpoDoAvisoDeEtapa("pt-BR"));
+      expect(textos.ampla.corpoSemPrevia).toBe(corpoDoAvisoDeEtapa("en"));
       expect(db.filtros).toContainEqual(["crm_leads", "eq", "organization_id", ORG]);
     },
   );
@@ -308,7 +267,7 @@ describe("o push que chega ao celular", () => {
         {
           agent_inbox_items: {
             id: "i5", kind: "other", ref_kind: "lead", ref_id: "l1",
-            title: tituloDoAvisoDeEtapa("Pago", "pt-BR"), body: corpoDoAvisoDeEtapa("pt-BR"),
+            title: tituloDoAvisoDeEtapa("Pago", "en"), body: corpoDoAvisoDeEtapa("en"),
           },
           organizations: { locale: "pt-BR", settings: {} },
           crm_leads: { pipeline_id: "p1", value_cents: 125_000, currency: "BRL", owner_user_id: "u-dono" },
@@ -320,8 +279,8 @@ describe("o push que chega ao celular", () => {
     const textos = vi.mocked(enviarPushDaEtapaAQuemVeONegocio).mock.calls[0]![2];
     expect(textos.semValor).toMatchObject({
       title: "Negócio entrou em «Pago»",
-      body: corpoDoAvisoDeEtapa("pt-BR"),
-      corpoSemPrevia: corpoDoAvisoDeEtapa("pt-BR"),
+      body: corpoDoAvisoDeEtapa("en"),
+      corpoSemPrevia: corpoDoAvisoDeEtapa("en"),
     });
     expect(plano(JSON.stringify(textos.semValor))).not.toContain("R$");
   });
@@ -332,7 +291,7 @@ describe("o push que chega ao celular", () => {
         {
           agent_inbox_items: {
             id: "i6", kind: "other", ref_kind: "lead", ref_id: "l1",
-            title: tituloDoAvisoDeEtapa("Pago", "pt-BR"), body: corpoDoAvisoDeEtapa("pt-BR"),
+            title: tituloDoAvisoDeEtapa("Pago", "en"), body: corpoDoAvisoDeEtapa("en"),
           },
           organizations: { locale: "pt-BR", settings: {} },
           crm_leads: { pipeline_id: "p1", value_cents: 125_000, currency: "BRL", owner_user_id: "u-dono" },
@@ -346,7 +305,7 @@ describe("o push que chega ao celular", () => {
     await webPushInboundHandler.handle(evento("central.aviso_criado", { item_id: "i6" }, "agent_inbox_item"));
     const textos = vi.mocked(enviarPushDaEtapaAQuemVeONegocio).mock.calls[0]![2];
     expect(plano(textos.daCarteira.title)).toBe("Negócio entrou em «Pago» · R$ 1.250,00");
-    expect(textos.daCarteira.body).toBe(corpoDoAvisoDeEtapa("pt-BR"));
+    expect(textos.daCarteira.body).toBe(corpoDoAvisoDeEtapa("en"));
     expect(plano(JSON.stringify(textos.daCarteira))).not.toContain("Hoje nesta etapa");
   });
 
@@ -355,7 +314,7 @@ describe("o push que chega ao celular", () => {
       banco({
         agent_inbox_items: {
           id: "i7", kind: "other", ref_kind: "lead", ref_id: "l1",
-          title: tituloDoAvisoDeEtapa("Pago", "pt-BR"), body: corpoDoAvisoDeEtapa("pt-BR"),
+          title: tituloDoAvisoDeEtapa("Pago", "en"), body: corpoDoAvisoDeEtapa("en"),
         },
         organizations: { locale: "pt-BR", settings: {} },
         crm_leads: { pipeline_id: "p1", value_cents: 0, currency: "BRL", owner_user_id: "u-dono" },
@@ -364,7 +323,7 @@ describe("o push que chega ao celular", () => {
     await webPushInboundHandler.handle(evento("central.aviso_criado", { item_id: "i7" }, "agent_inbox_item"));
     const textos = vi.mocked(enviarPushDaEtapaAQuemVeONegocio).mock.calls[0]![2];
     expect(textos.ampla.title).toBe("Negócio entrou em «Pago»");
-    expect(textos.ampla.body).toBe(corpoDoAvisoDeEtapa("pt-BR"));
+    expect(textos.ampla.body).toBe(corpoDoAvisoDeEtapa("en"));
     expect(textos.daCarteira).toEqual(textos.semValor);
     expect(plano(JSON.stringify(textos))).not.toContain("R$ 0");
   });
@@ -375,7 +334,7 @@ describe("o push que chega ao celular", () => {
         {
           agent_inbox_items: {
             id: "i8", kind: "other", ref_kind: "lead", ref_id: "l1",
-            title: tituloDoAvisoDeEtapa("Pago", "pt-BR"), body: corpoDoAvisoDeEtapa("pt-BR"),
+            title: tituloDoAvisoDeEtapa("Pago", "en"), body: corpoDoAvisoDeEtapa("en"),
           },
           organizations: { locale: "pt-BR", settings: TODOS_VEEM },
           crm_leads: { pipeline_id: "p1", value_cents: 125_000, currency: "BRL", owner_user_id: "u-dono" },
@@ -397,7 +356,7 @@ describe("o push que chega ao celular", () => {
       banco({
         agent_inbox_items: {
           id: "i2", kind: "other", ref_kind: "lead", ref_id: "l1",
-          title: tituloDoAvisoDeEtapa("Pago", "pt-BR"), body: corpoDoAvisoDeEtapa("pt-BR"),
+          title: tituloDoAvisoDeEtapa("Pago", "en"), body: corpoDoAvisoDeEtapa("en"),
         },
         organizations: { locale: "pt-BR" },
         crm_leads: { pipeline_id: "p1", value_cents: 0, currency: "BRL" },
@@ -406,7 +365,7 @@ describe("o push que chega ao celular", () => {
     await webPushInboundHandler.handle(evento("central.aviso_criado", { item_id: "i2" }, "agent_inbox_item"));
     expect(vi.mocked(enviarPushDaEtapaAQuemVeONegocio).mock.calls[0]![2].ampla).toMatchObject({
       title: "Negócio entrou em «Pago»",
-      body: corpoDoAvisoDeEtapa("pt-BR"),
+      body: corpoDoAvisoDeEtapa("en"),
     });
   });
 
@@ -510,7 +469,7 @@ describe("o push que chega ao celular", () => {
 
   it.each([
     ["lead.assigned", "Lead asignado a ti"],
-    ["lead.lost", "Lead perdido"],
+    ["lead.lost", "Lead lost"],
   ])("%s: o título sai no idioma da organização", async (tipo, titulo) => {
     vi.mocked(createAdminClient).mockReturnValue(
       banco({

@@ -78,7 +78,7 @@ describe("esperarComoHumano", () => {
   it("processamento rápido paga apenas o restante do alvo", async () => {
     const sleep = vi.fn();
     expect(
-      await esperarComoHumano({ texto: "Oi!", processamentoMs: 500, sleep, log: logDeTeste() }),
+      await esperarComoHumano({ texto: "Hi!", processamentoMs: 500, sleep, log: logDeTeste() }),
     ).toBe(700);
     expect(sleep).toHaveBeenCalledWith(700);
   });
@@ -88,7 +88,7 @@ describe("esperarComoHumano", () => {
     async (processamentoMs) => {
       const sleep = vi.fn();
       expect(
-        await esperarComoHumano({ texto: "Oi!", processamentoMs, sleep, log: logDeTeste() }),
+        await esperarComoHumano({ texto: "Hi!", processamentoMs, sleep, log: logDeTeste() }),
       ).toBe(1200);
     },
   );

@@ -67,7 +67,7 @@ describe("ProposalEditorClient — desfecho do envio (D3)", () => {
       },
     });
     render(<ProposalEditorClient id="p1" podeEditar={true} />);
-    expect(await screen.findByText("A definir")).toBeInTheDocument();
+    expect(await screen.findByText("To be defined")).toBeInTheDocument();
   });
 
   it("adicionar item manual novo: nasce com preço vazio ('A definir'), não com R$ 0,00", async () => {
@@ -75,7 +75,7 @@ describe("ProposalEditorClient — desfecho do envio (D3)", () => {
     render(<ProposalEditorClient id="p1" podeEditar={true} />);
     const botaoAdicionar = await screen.findByRole("button", { name: /item à mão/i });
     fireEvent.click(botaoAdicionar);
-    const camposDePreco = screen.getAllByPlaceholderText("A definir");
+    const camposDePreco = screen.getAllByPlaceholderText("To be defined");
     expect(camposDePreco.length).toBeGreaterThan(0);
   });
 });
@@ -196,7 +196,7 @@ describe("ProposalEditorClient — C2: ver como o cliente recebe", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () =>
-        new Response(JSON.stringify({ error: { code: "validation_failed", message: "Escolha e confirme o modelo da proposta antes de enviar." } }), {
+        new Response(JSON.stringify({ error: { code: "validation_failed", message: "Choose and confirm the proposal's template before sending." } }), {
           status: 422,
           headers: { "Content-Type": "application/json" },
         }),
@@ -218,7 +218,7 @@ describe("ProposalEditorClient — C2: ver como o cliente recebe", () => {
     render(<ProposalEditorClient id="p1" podeEditar={true} />);
     fireEvent.click(await screen.findByRole("button", { name: /ver como o cliente recebe/i }));
     const alerta = await screen.findByRole("alert");
-    expect(alerta).toHaveTextContent("Não foi possível gerar a prévia agora.");
+    expect(alerta).toHaveTextContent("Could not generate the preview right now.");
     vi.unstubAllGlobals();
   });
 });
@@ -330,7 +330,7 @@ describe("ProposalEditorClient — o que realmente sai no PATCH", () => {
         "validation_failed",
         { formErrors: [], fieldErrors: { "itens.0.descricao": ["Too small"] } },
         "req-1",
-        "Campos inválidos.",
+        "Invalid fields.",
       ),
     );
 
@@ -372,8 +372,8 @@ describe("ProposalEditorClient — Enviar envia o que está NA TELA", () => {
     });
 
     render(<ProposalEditorClient id="p1" podeEditar={true} />);
-    fireEvent.change(await screen.findByPlaceholderText("A definir"), { target: { value: "1200" } });
-    fireEvent.click(screen.getByRole("button", { name: "Enviar ao cliente" }));
+    fireEvent.change(await screen.findByPlaceholderText("To be defined"), { target: { value: "1200" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send to client" }));
 
     await waitFor(() => expect(post).toHaveBeenCalled());
     expect(ordem).toEqual(["patch", "post /api/v1/proposals/p1/send"]);
@@ -391,7 +391,7 @@ describe("ProposalEditorClient — Enviar envia o que está NA TELA", () => {
     });
 
     render(<ProposalEditorClient id="p1" podeEditar={true} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Enviar ao cliente" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Send to client" }));
 
     await waitFor(() => expect(post).toHaveBeenCalled());
     expect(patch).not.toHaveBeenCalled();
@@ -406,8 +406,8 @@ describe("ProposalEditorClient — Enviar envia o que está NA TELA", () => {
     const post = vi.mocked(apiClient.post);
 
     render(<ProposalEditorClient id="p1" podeEditar={true} />);
-    fireEvent.change(await screen.findByPlaceholderText("A definir"), { target: { value: "1200" } });
-    fireEvent.click(screen.getByRole("button", { name: "Enviar ao cliente" }));
+    fireEvent.change(await screen.findByPlaceholderText("To be defined"), { target: { value: "1200" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send to client" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/recarregue antes de editar/i);
     expect(post).not.toHaveBeenCalled();

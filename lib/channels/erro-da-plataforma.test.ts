@@ -120,7 +120,7 @@ describe("recusaDoEnvioDeModelo: o prefixo que o envio de modelo grava", () => {
   it("a tela da conversa: datafy_<n> com frase nossa e sem frase nossa", () => {
     const t = (s: string) => s;
     expect(motivoDaFalhaDaMensagem({ error_code: "datafy_error", error_message: "datafy_132000: Parameter mismatch" }, t))
-      .toBe("Os valores enviados não batem com as variáveis do modelo.");
+      .toBe("The values sent don't match the template's variables.");
     expect(motivoDaFalhaDaMensagem({ error_code: "datafy_error", error_message: "datafy_100: Parameter name is missing or empty" }, t))
       .toBe("(#100) Parameter name is missing or empty");
   });
@@ -144,6 +144,6 @@ describe("a tela da conversa: desfecho do parceiro com código sem frase nossa",
 
   it("sem o formato do desfecho, a frase do canal segue (500 do serviço)", () => {
     expect(motivoDaFalhaDaMensagem({ error_code: "zernio_error", error_message: "500 Internal Server Error" }, t))
-      .toBe("O canal recusou o envio. Confira a conexão em Conexões.");
+      .toBe("The channel refused to send it. Check the connection in Connections.");
   });
 });

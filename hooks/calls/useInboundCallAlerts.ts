@@ -82,7 +82,7 @@ export function useInboundCallAlerts(): void {
       entregarAviso({
         category: "call_inbound",
         kind: "call_inbound",
-        title: "Ligação recebida",
+        title: "Incoming call",
         body: name ? `${name} · ${fromNumber}` : fromNumber,
         corpoSemPrevia: name ?? "",
         tag: callId,

@@ -64,7 +64,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const { id } = await ctx.params;
   if (!z.string().uuid().safeParse(id).success) {
-    return fail("validation_error", t("Conversa inválida."), 422, { requestId });
+    return fail("validation_error", t("Invalid conversation."), 422, { requestId });
   }
 
   let input;
@@ -121,12 +121,12 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
 
     if (!resultado.ok) {
       if (resultado.motivo === "conversa_nao_encontrada") {
-        throw new ApiError(404, "not_found", undefined, requestId, t("Conversa não encontrada."));
+        throw new ApiError(404, "not_found", undefined, requestId, t("Conversation not found."));
       }
       const mensagem =
         resultado.motivo === "origem_invalida"
-          ? "Origem do rascunho inválida."
-          : "Texto do rascunho inválido.";
+          ? "Invalid draft source."
+          : "Invalid draft text.";
       throw new ApiError(422, "validation_error", undefined, requestId, t(mensagem));
     }
 
@@ -164,7 +164,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     if (desfecho.tipo === "conflito") {
       return fail(
         "idempotency_conflict",
-        t("Esta chave de idempotência já foi usada com outro conteúdo."),
+        t("This idempotency key has already been used with different content."),
         409,
         { requestId },
       );
@@ -173,7 +173,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     if (desfecho.tipo === "em_curso") {
       return fail(
         "idempotency_in_progress",
-        t("A mesma requisição ainda está em curso. Tente de novo em instantes."),
+        t("The same request is still in progress. Try again in a moment."),
         409,
         { requestId },
       );

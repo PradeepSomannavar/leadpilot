@@ -50,7 +50,7 @@ vi.mock("@/hooks/campanhas/useCampanhas", () => ({
 }));
 vi.mock("@/hooks/channels/useChannelSessions", () => ({
   useChannelSessions: () => ({ data: [], isLoading: false }),
-  channelLabel: (c: { display_name?: string | null }) => c.display_name ?? "Número sem nome",
+  channelLabel: (c: { display_name?: string | null }) => c.display_name ?? "Unnamed number",
 }));
 vi.mock("@/hooks/campanhas/useDestinoDaCampanha", () => ({
   useFunis: () => ({ data: [], isLoading: false }),

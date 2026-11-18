@@ -8,7 +8,7 @@ import { ROLE_RANK } from "@/lib/auth/types";
 import { ListaDeCadencias } from "./_components/ListaDeCadencias";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Cadências" };
+export const metadata: Metadata = { title: "Sequences" };
 
 export default async function CadenciasPage() {
   const user = await requireAuth();

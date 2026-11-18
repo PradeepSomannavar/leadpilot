@@ -35,9 +35,9 @@ export function AssinaturaForm({ initial }: { initial: AssinaturaConfig }) {
       try {
         await apiClient.patch("/api/v1/settings/assinatura", form);
         setSalvo(form);
-        toast.success(t("Assinatura salva."));
+        toast.success(t("Signature saved."));
       } catch (err) {
-        toast.error(err instanceof Error ? t(err.message) : t("Não consegui salvar."));
+        toast.error(err instanceof Error ? t(err.message) : t("Couldn't save."));
       }
     });
   }
@@ -45,13 +45,13 @@ export function AssinaturaForm({ initial }: { initial: AssinaturaConfig }) {
   const opcoes = [
     {
       chave: "humanos" as const,
-      titulo: "Assinar as mensagens dos atendentes",
-      corpo: "Cada atendente aparece pelo próprio nome, com as iniciais em maiúscula.",
+      titulo: "Sign agents' messages",
+      corpo: "Each agent appears under their own name, with capitalized initials.",
     },
     {
       chave: "ia" as const,
-      titulo: "Assinar as mensagens da IA",
-      corpo: "A IA aparece pelo nome abaixo, nunca pelo nome de um atendente.",
+      titulo: "Sign the AI's messages",
+      corpo: "The AI appears under the name below, never under an agent's name.",
     },
   ];
 
@@ -59,10 +59,10 @@ export function AssinaturaForm({ initial }: { initial: AssinaturaConfig }) {
     <form onSubmit={salvar} className="flex max-w-3xl flex-col gap-4" data-testid="form-assinatura">
       <Card className="space-y-4 p-4">
         <div>
-          <h2 className="text-sm font-semibold">{t("Quem fala aparece na mensagem?")}</h2>
+          <h2 className="text-sm font-semibold">{t("Show who is speaking in the message?")}</h2>
           <p className="text-xs text-muted-foreground">
             {t(
-              "Ligado, a mensagem que vai ao cliente ganha o nome de quem fala em negrito, na linha de cima. O histórico do CRM guarda o texto como foi escrito. Campanhas, lembretes e integrações por token não assinam.",
+              "When on, the message sent to the client gets the speaker's name in bold on the line above. The CRM history keeps the text as it was written. Campaigns, reminders and token integrations are not signed.",
             )}
           </p>
         </div>
@@ -83,7 +83,7 @@ export function AssinaturaForm({ initial }: { initial: AssinaturaConfig }) {
           </label>
         ))}
         <div className="max-w-sm space-y-1">
-          <Label htmlFor="assinatura-nome-ia">{t("Nome da IA")}</Label>
+          <Label htmlFor="assinatura-nome-ia">{t("AI name")}</Label>
           <Input
             id="assinatura-nome-ia"
             value={form.nome_ia}
@@ -91,7 +91,7 @@ export function AssinaturaForm({ initial }: { initial: AssinaturaConfig }) {
             disabled={isPending}
             onChange={(e) => setForm((f) => ({ ...f, nome_ia: e.target.value }))}
           />
-          <p className="text-xs text-muted-foreground">{t("Sem asteriscos nem quebra de linha.")}</p>
+          <p className="text-xs text-muted-foreground">{t("No asterisks or line breaks.")}</p>
         </div>
         <label className="flex cursor-pointer items-start gap-3">
           <input
@@ -103,10 +103,10 @@ export function AssinaturaForm({ initial }: { initial: AssinaturaConfig }) {
             className="mt-1 h-4 w-4 shrink-0 accent-primary"
           />
           <span className="space-y-1">
-            <span className="block text-sm font-medium">{t("Assinar com o nome de cada agente")}</span>
+            <span className="block text-sm font-medium">{t("Sign with each agent's name")}</span>
             <span className="block text-xs text-muted-foreground">
               {t(
-                "Ligado, cada mensagem da IA leva o nome do agente que a escreveu, como está no cadastro do agente. O Nome da IA acima fica para a mensagem sem agente.",
+                "When on, each AI message carries the name of the agent that wrote it, as registered for that agent. The AI name above is used for messages without an agent.",
               )}
             </span>
           </span>
@@ -114,9 +114,9 @@ export function AssinaturaForm({ initial }: { initial: AssinaturaConfig }) {
       </Card>
       <div className="flex items-center gap-3">
         <Button type="submit" disabled={isPending || !sujo}>
-          {isPending ? t("Salvando…") : t("Salvar assinatura")}
+          {isPending ? t("Saving…") : t("Save signature")}
         </Button>
-        {sujo ? <span className="text-xs text-muted-foreground">{t("Há mudanças não salvas.")}</span> : null}
+        {sujo ? <span className="text-xs text-muted-foreground">{t("There are unsaved changes.")}</span> : null}
       </div>
     </form>
   );

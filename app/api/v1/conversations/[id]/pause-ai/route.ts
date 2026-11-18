@@ -76,7 +76,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
     .eq("organization_id", org.orgId)
     .maybeSingle();
   if (convErr) return fail("internal_error", convErr.message, 500, { requestId });
-  if (!convData) return fail("not_found", t("Conversa não encontrada."), 404, { requestId });
+  if (!convData) return fail("not_found", t("Conversation not found."), 404, { requestId });
 
   const conv = convData as unknown as {
     id: string;
@@ -89,7 +89,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
   if (conv.status === "closed" || conv.status === "archived") {
     return fail(
       "state_conflict",
-      t("Esta conversa está encerrada — não há atendimento automático a pausar."),
+      t("This conversation is closed — there's no automatic support to pause."),
       409,
       { requestId },
     );
@@ -110,7 +110,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
     });
     if (rpcErr) return fail("internal_error", rpcErr.message, 500, { requestId });
     if (!atribuida || (atribuida as unknown[]).length === 0) {
-      return fail("state_conflict", t("Outro atendente assumiu esta conversa agora."), 409, {
+      return fail("state_conflict", t("Another agent just took over this conversation."), 409, {
         requestId,
       });
     }
@@ -133,7 +133,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
     .select("id, contact_id, organization_id, status, assigned_to_user_id, bot_silenced_until")
     .maybeSingle();
   if (updErr) return fail("internal_error", updErr.message, 500, { requestId });
-  if (!atualizada) return fail("not_found", t("Conversa não encontrada."), 404, { requestId });
+  if (!atualizada) return fail("not_found", t("Conversation not found."), 404, { requestId });
 
   const final = atualizada as unknown as Conversation;
 
@@ -158,7 +158,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
     actor: { type: "user", id: user.id, role: org.role },
     // Canônico em português: quem traduz é a LEITURA (`t(item.reason)`). Ver o
     // bloco "vocabulario de dominio persistido" em `lib/i18n/dicionario.ts`.
-    motivo: assumiu ? "Assumiu a conversa e pausou o atendimento automático" : MOTIVO,
+    motivo: assumiu ? "Took over the conversation and paused automatic support" : MOTIVO,
     payload: { assumiu_ao_pausar: assumiu },
   });
 

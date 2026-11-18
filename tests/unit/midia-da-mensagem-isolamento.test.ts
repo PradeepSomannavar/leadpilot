@@ -108,7 +108,7 @@ describe("mídia da mensagem respeita o namespace autorizado", () => {
     expect(estado.baixar).not.toHaveBeenCalled();
     expect(estado.buscarNoCanal).not.toHaveBeenCalled();
     expect(resposta.status).toBe(404);
-    expect(await resposta.json()).toMatchObject({ error: { code: "not_found", message: "Mensagem sem mídia." } });
+    expect(await resposta.json()).toMatchObject({ error: { code: "not_found", message: "Message has no media." } });
   });
 
   it("o mesmo bloqueio ocorre antes do download para reprodução AAC", async () => {
@@ -174,7 +174,7 @@ describe("mídia da mensagem respeita o namespace autorizado", () => {
       const resposta = await pedir(formato);
       expect(resposta.status).toBe(404);
       expect(resposta.headers.get("location")).toBeNull();
-      expect(await resposta.json()).toMatchObject({ error: { code: "not_found", message: "Mensagem sem mídia." } });
+      expect(await resposta.json()).toMatchObject({ error: { code: "not_found", message: "Message has no media." } });
     }
     expect(estado.assinar).not.toHaveBeenCalled();
     expect(estado.baixar).not.toHaveBeenCalled();

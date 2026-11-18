@@ -87,7 +87,7 @@ vi.mock("@/lib/notifications/web_push", () => ({
   enviarPushAoUsuario: async () => ({ sent: 0, gone: 0 }),
 }));
 vi.mock("@/lib/notifications/vapid", () => ({ vapidPronto: () => true }));
-vi.mock("@/lib/branding/saida", () => ({ marcaDaSaida: async () => ({ nome: "Marca" }) }));
+vi.mock("@/lib/branding/saida", () => ({ marcaDaSaida: async () => ({ nome: "Branding" }) }));
 
 // ─── 2. reatividade do fluxo ────────────────────────────────────────────────
 const applyReactivityEvent = vi.fn(async (_db: unknown, _clock: unknown, _row: unknown) => ({

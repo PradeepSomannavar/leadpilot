@@ -40,7 +40,7 @@ export function TenantHealthClient({ id }: TenantHealthClientProps) {
   if (isError || !data?.data) {
     return (
       <div className="rounded-lg border border-destructive/30 bg-destructive/5 px-6 py-10 text-center text-sm text-destructive">
-        {t("Não foi possível carregar o status de saúde do tenant. Tente recarregar a página.")}
+        {t("Couldn’t load the tenant’s health status. Try reloading the page.")}
       </div>
     );
   }
@@ -58,13 +58,13 @@ export function TenantHealthClient({ id }: TenantHealthClientProps) {
       {/* Toolbar */}
       <div className="flex items-center justify-between">
         <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
-          {t("Status de Saúde")}
+          {t("Health Status")}
         </h2>
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           {isFetching && (
             <ArrowsClockwise size={13} className="animate-spin" aria-hidden />
           )}
-          {lastChecked && <span>{t("Atualizado às")} {lastChecked}</span>}
+          {lastChecked && <span>{t("Updated at")} {lastChecked}</span>}
         </div>
       </div>
 

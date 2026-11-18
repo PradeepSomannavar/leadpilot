@@ -12,7 +12,7 @@ import {
 
 describe("chaveCadastravel", () => {
   it("aceita o que o formulário costuma mandar", () => {
-    for (const k of ["servico", "Telefone", "campo_1", "idv"])
+    for (const k of ["servico", "Phone", "campo_1", "idv"])
       expect(chaveCadastravel(k)).toBe(true);
   });
   it("recusa o que customFieldSchema recusa (não cria definição que a API rejeitaria)", () => {
@@ -32,7 +32,7 @@ describe("chaveCadastravel", () => {
 describe("rotuloSugerido", () => {
   it("troca _ por espaço e põe a primeira maiúscula", () =>
     expect(rotuloSugerido("servico_desejado")).toBe("Servico desejado"));
-  it("ignora _ à esquerda", () => expect(rotuloSugerido("_origem")).toBe("Origem"));
+  it("ignora _ à esquerda", () => expect(rotuloSugerido("_origem")).toBe("Source"));
   it("chave só de símbolos volta como veio", () => expect(rotuloSugerido("___")).toBe("___"));
 });
 
@@ -72,26 +72,26 @@ describe("tipoSugerido", () => {
 });
 
 describe("comNovoCampo", () => {
-  const existentes = [{ key: "servico", label: "Serviço", type: "text" as const }];
+  const existentes = [{ key: "servico", label: "Service", type: "text" as const }];
 
   it("acrescenta no fim e preserva o que já existia, na ordem", () => {
     const r = comNovoCampo(existentes, "cidade", " Cidade ", "text");
     expect(r).toEqual({
       ok: true,
-      fields: [...existentes, { key: "cidade", label: "Cidade", type: "text" }],
+      fields: [...existentes, { key: "cidade", label: "City", type: "text" }],
     });
   });
   it("o que grava passa em customFieldSchema (a server action não vai recusar)", () => {
-    const r = comNovoCampo([], "cidade", "Cidade", "text");
+    const r = comNovoCampo([], "cidade", "City", "text");
     expect(r.ok && r.fields.every((f) => customFieldSchema.safeParse(f).success)).toBe(true);
   });
   it("não duplica chave já cadastrada", () =>
-    expect(comNovoCampo(existentes, "servico", "Outro", "text")).toEqual({
+    expect(comNovoCampo(existentes, "servico", "Other", "text")).toEqual({
       ok: false,
       motivo: "ja_cadastrado",
     }));
   it("recusa chave que a API recusaria", () =>
-    expect(comNovoCampo(existentes, "e-mail", "E-mail", "email")).toEqual({
+    expect(comNovoCampo(existentes, "e-mail", "Email", "email")).toEqual({
       ok: false,
       motivo: "chave_invalida",
     }));
@@ -106,11 +106,11 @@ describe("comNovoCampo", () => {
       label: `C${i}`,
       type: "text" as const,
     }));
-    expect(comNovoCampo(cheio, "novo", "Novo", "text")).toEqual({ ok: false, motivo: "limite" });
+    expect(comNovoCampo(cheio, "novo", "New", "text")).toEqual({ ok: false, motivo: "limite" });
   });
   it("não muda a lista recebida", () => {
     const antes = [...existentes];
-    comNovoCampo(existentes, "cidade", "Cidade", "text");
+    comNovoCampo(existentes, "cidade", "City", "text");
     expect(existentes).toEqual(antes);
   });
 });

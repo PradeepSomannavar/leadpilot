@@ -142,7 +142,7 @@ function corpoWaha(media: Record<string, unknown> | null, camposExtras: Record<s
       hasMedia: true,
       timestamp: 1_760_000_000,
       ...(media ? { media } : {}),
-      _data: { pushName: "Cliente", message: { documentMessage: {}, messageContextInfo: {} } },
+      _data: { pushName: "Client", message: { documentMessage: {}, messageContextInfo: {} } },
       ...camposExtras,
     },
   };
@@ -160,7 +160,7 @@ function envelopeMeta(mensagens: unknown[], campo = "messages") {
             value: {
               messaging_product: "whatsapp",
               metadata: { display_phone_number: "5511300000000", phone_number_id: "phone-1" },
-              contacts: [{ profile: { name: "Cliente" }, wa_id: "553198966398" }],
+              contacts: [{ profile: { name: "Client" }, wa_id: "553198966398" }],
               ...(campo === "messages" ? { messages: mensagens } : { message_echoes: mensagens }),
             },
           },

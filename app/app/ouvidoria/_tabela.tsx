@@ -42,9 +42,9 @@ import { MANIFESTACOES_POR_PAGINA, type ManifestacaoNaLista } from "@/lib/ouvido
  */
 
 const STATUS_ROTULO: Record<StatusDaOuvidoria, string> = {
-  recebida: "Recebida",
-  em_analise: "Em análise",
-  concluida: "Concluída",
+  recebida: "Received",
+  em_analise: "Under review",
+  concluida: "Completed",
 };
 
 const STATUS_VARIANTE: Record<StatusDaOuvidoria, "default" | "secondary" | "outline"> = {
@@ -55,11 +55,11 @@ const STATUS_VARIANTE: Record<StatusDaOuvidoria, "default" | "secondary" | "outl
 
 const CANAL_ROTULO: Record<CanalDaOuvidoria, string> = {
   whatsapp: "WhatsApp",
-  web: "Site",
-  email: "E-mail",
-  telefone: "Telefone",
-  presencial: "Presencial",
-  outro: "Outro",
+  web: "Website",
+  email: "Email",
+  telefone: "Phone",
+  presencial: "In person",
+  outro: "Other",
 };
 
 /** A data como a pessoa lê. Data inválida não derruba a lista: mostra o cru. */
@@ -106,7 +106,7 @@ export function TabelaDeManifestacoes({
           variant={statusFiltro === null ? "default" : "ghost"}
           className="text-xs"
         >
-          <Link href={enderecoDaLista(null, 1)}>{t("Todas")}</Link>
+          <Link href={enderecoDaLista(null, 1)}>{t("All")}</Link>
         </Button>
         <Button
           asChild
@@ -114,7 +114,7 @@ export function TabelaDeManifestacoes({
           variant={statusFiltro === "recebida" ? "default" : "ghost"}
           className="text-xs"
         >
-          <Link href={enderecoDaLista("recebida", 1)}>{t("Recebidas")}</Link>
+          <Link href={enderecoDaLista("recebida", 1)}>{t("Received")}</Link>
         </Button>
         <Button
           asChild
@@ -122,7 +122,7 @@ export function TabelaDeManifestacoes({
           variant={statusFiltro === "em_analise" ? "default" : "ghost"}
           className="text-xs"
         >
-          <Link href={enderecoDaLista("em_analise", 1)}>{t("Em análise")}</Link>
+          <Link href={enderecoDaLista("em_analise", 1)}>{t("Under review")}</Link>
         </Button>
         <Button
           asChild
@@ -130,7 +130,7 @@ export function TabelaDeManifestacoes({
           variant={statusFiltro === "concluida" ? "default" : "ghost"}
           className="text-xs"
         >
-          <Link href={enderecoDaLista("concluida", 1)}>{t("Concluídas")}</Link>
+          <Link href={enderecoDaLista("concluida", 1)}>{t("Completed")}</Link>
         </Button>
 
         {!erro && (
@@ -144,10 +144,10 @@ export function TabelaDeManifestacoes({
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>{t("Protocolo")}</TableHead>
-              <TableHead>{t("Canal")}</TableHead>
+              <TableHead>{t("Protocol")}</TableHead>
+              <TableHead>{t("Channel")}</TableHead>
               <TableHead>{t("Status")}</TableHead>
-              <TableHead>{t("Recebida em")}</TableHead>
+              <TableHead>{t("Received on")}</TableHead>
               <TableHead className="w-[60px]" />
             </TableRow>
           </TableHeader>
@@ -155,15 +155,15 @@ export function TabelaDeManifestacoes({
             {erro ? (
               <TableRow>
                 <TableCell colSpan={5} className="py-8 text-center text-sm text-muted-foreground">
-                  {t("Não foi possível carregar as manifestações.")}
+                  {t("We couldn't load the submissions.")}
                 </TableCell>
               </TableRow>
             ) : manifestacoes.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={5} className="py-12 text-center text-sm text-muted-foreground">
-                  <p className="font-medium">{t("Nenhuma manifestação registrada.")}</p>
+                  <p className="font-medium">{t("No submissions recorded.")}</p>
                   <p className="text-xs">
-                    {t("As manifestações aparecem aqui assim que alguém falar com a empresa.")}
+                    {t("Submissions show up here as soon as someone reaches out to the company.")}
                   </p>
                 </TableCell>
               </TableRow>
@@ -184,7 +184,7 @@ export function TabelaDeManifestacoes({
                   </TableCell>
                   <TableCell>
                     <Button asChild size="sm" variant="ghost" className="px-2 text-xs">
-                      <Link href={`/app/ouvidoria/${m.id}`}>{t("Ver")}</Link>
+                      <Link href={`/app/ouvidoria/${m.id}`}>{t("View")}</Link>
                     </Button>
                   </TableCell>
                 </TableRow>
@@ -198,21 +198,21 @@ export function TabelaDeManifestacoes({
         <div className="flex items-center justify-between text-sm">
           <Button asChild={pagina > 1} variant="outline" size="sm" disabled={pagina <= 1}>
             {pagina > 1 ? (
-              <Link href={enderecoDaLista(statusFiltro, pagina - 1)}>{t("Anterior")}</Link>
+              <Link href={enderecoDaLista(statusFiltro, pagina - 1)}>{t("Previous")}</Link>
             ) : (
-              <span>{t("Anterior")}</span>
+              <span>{t("Previous")}</span>
             )}
           </Button>
           <span className="text-xs text-muted-foreground">
-            {t("Página")} {pagina}
+            {t("Page")} {pagina}
             {" · "}
-            {MANIFESTACOES_POR_PAGINA} {t("por página")}
+            {MANIFESTACOES_POR_PAGINA} {t("per page")}
           </span>
           <Button asChild={temMais} variant="outline" size="sm" disabled={!temMais}>
             {temMais ? (
-              <Link href={enderecoDaLista(statusFiltro, pagina + 1)}>{t("Próxima")}</Link>
+              <Link href={enderecoDaLista(statusFiltro, pagina + 1)}>{t("Next")}</Link>
             ) : (
-              <span>{t("Próxima")}</span>
+              <span>{t("Next")}</span>
             )}
           </Button>
         </div>

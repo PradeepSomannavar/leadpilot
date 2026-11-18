@@ -112,15 +112,15 @@ export function CredentialsList({
     return (
       <>
         <Card className="flex flex-col items-center gap-3 p-10 text-center">
-          <h2 className="font-medium">{t("Nenhuma chave cadastrada ainda")}</h2>
+          <h2 className="font-medium">{t("No key registered yet")}</h2>
           <p className="max-w-md text-sm text-muted-foreground">
             {t(
-              "Seus agentes só conseguem pensar depois que você cola aqui uma chave da Anthropic, da OpenAI ou do Google. A cobrança vai direto para a sua conta no provedor, e a chave fica guardada criptografada.",
+              "Your agents can only think once you paste an Anthropic, OpenAI, or Google key here. Billing goes straight to your account with the provider, and the key is stored encrypted.",
             )}
           </p>
           {canWrite && (
             <Button className="mt-1" onClick={() => setAddOpen(true)}>
-              <Plus size={14} aria-hidden className="mr-2" /> {t("Adicionar credencial")}
+              <Plus size={14} aria-hidden className="mr-2" /> {t("Add credential")}
             </Button>
           )}
         </Card>
@@ -134,14 +134,14 @@ export function CredentialsList({
       {soDecisao && (
         <Card className="border-amber-500/40 bg-amber-500/5 p-4" data-testid="aviso-so-decisao">
           <p className="text-sm">
-            {t("O Jev não conversa com o cliente — falta a chave da sua IA principal.")}
+            {t("Jev doesn't talk to the customer — your main AI's key is missing.")}
           </p>
         </Card>
       )}
       <div className="flex sm:justify-end">
         {canWrite && (
           <Button onClick={() => setAddOpen(true)} className="w-full sm:w-auto">
-            <Plus size={14} aria-hidden className="mr-2" /> {t("Adicionar credencial")}
+            <Plus size={14} aria-hidden className="mr-2" /> {t("Add credential")}
           </Button>
         )}
       </div>

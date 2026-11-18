@@ -70,14 +70,14 @@ export function vetoReason(gate: string, code: string, trecho?: string | null): 
   // A conversa passou para a equipe: o contato NÃO pediu para parar (#3310).
   if (gate === "stop" && code === "atendimento_com_humano") return "Não enviei: a conversa está com a equipe";
   const porGate: Record<string, string> = {
-    stop: "Não enviei: o contato pediu para parar de receber mensagens",
-    window: "Não enviei: fora da janela de horário permitida",
-    pacing: "Não enviei: limite de ritmo de envio atingido",
-    budget: "Não enviei: orçamento de IA esgotado",
-    warmup: "Não enviei: número ainda em aquecimento",
-    promise: "Não enviei: a mensagem prometia algo que não posso garantir",
+    stop: "Didn't send: the contact asked to stop receiving messages",
+    window: "Didn't send: outside the allowed time window",
+    pacing: "Didn't send: sending rate limit reached",
+    budget: "Didn't send: AI budget exhausted",
+    warmup: "Didn't send: number still warming up",
+    promise: "Didn't send: the message promised something I can't guarantee",
     internal_vocabulary:
-      "Não enviei: a mensagem usava termos internos do sistema que o cliente não deve ler",
+      "Didn't send: the message used internal system terms the client shouldn't see",
     near_dup:
       "Não enviei: o agente ia repetir quase a mesma mensagem que já foi enviada nesta conversa",
     teto_de_respostas:

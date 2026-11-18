@@ -47,7 +47,7 @@ async function abrir(org: string, kind: string): Promise<string | null> {
       kind,
       kind === "budget_exceeded" ? "critical" : "warn",
       kind === "budget_exceeded"
-        ? "O orçamento de IA foi atingido"
+        ? "The AI budget was reached"
         : "O gasto de IA passou do aviso",
     ],
   );

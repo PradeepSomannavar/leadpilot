@@ -65,7 +65,7 @@ const ctx: HandlerCtx = {
   organization_id: ORG,
   actor: { type: "user", id: USUARIO },
   requestId: "req-1",
-  idioma: "pt-BR",
+  idioma: "en",
 };
 
 /** A linha de `conversations` que o envio lê — a MESMA do teste do handler. */
@@ -165,7 +165,7 @@ describe("encaminhar mídia recebida — objeto copiado, nunca a media_url crua"
       status: 422,
       code: "nao_encaminhavel",
       message:
-        "A mídia desta mensagem ainda não chegou ao CRM. Tente encaminhar de novo em alguns segundos.",
+        "This message's media hasn't reached the CRM yet. Try forwarding again in a few seconds.",
     });
 
     // Nada saiu pela rede e nenhuma linha nasceu — e o texto técnico da guarda
@@ -233,7 +233,7 @@ describe("encaminhar mídia recebida — objeto copiado, nunca a media_url crua"
     ).rejects.toMatchObject({
       status: 422,
       code: "nao_encaminhavel",
-      message: "Esta mídia não pode ser encaminhada.",
+      message: "This media can't be forwarded.",
     });
     expect(copias).toEqual([]);
   });

@@ -82,12 +82,12 @@ describe("o nome do canal", () => {
     // `waha_session_name` era o segundo degrau da cadeia em `selectable.ts`, e
     // por isso um canal sem apelido virava a opção `org_2dd5e6ea`.
     const semNome = nomeDoCanal({ display_name: null, phone_number: null });
-    expect(semNome).toBe("Número sem nome");
+    expect(semNome).toBe("Unnamed number");
     expect(semNome).not.toMatch(/^org_/);
   });
 
   it("prefere o apelido, depois o telefone", () => {
-    expect(nomeDoCanal({ display_name: "Vendas", phone_number: "5511999" })).toBe("Vendas");
+    expect(nomeDoCanal({ display_name: "Sales", phone_number: "5511999" })).toBe("Sales");
     expect(nomeDoCanal({ display_name: null, phone_number: "5511999" })).toBe("5511999");
     // Apelido só de espaço não conta como apelido.
     expect(nomeDoCanal({ display_name: "   ", phone_number: "5511999" })).toBe("5511999");

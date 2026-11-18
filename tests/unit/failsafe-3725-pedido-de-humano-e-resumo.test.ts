@@ -32,7 +32,7 @@ import { MENSAGENS_NO_RESUMO, montarResumoDoCaso } from "@/lib/escalacao/resumo-
 
 const CONVERSA_DO_NAO = [
   { direction: "outbound", body: "Tem algum dia ou período melhor para o contato?" },
-  { direction: "inbound", body: "Não" },
+  { direction: "inbound", body: "No" },
 ] as const;
 
 /** A fala que, com a conversa acima, abria caso humano na `main`. */
@@ -40,7 +40,7 @@ const PROMESSA_DE_RETOMADA = "Sem problema! Nossa equipe vai te responder outro 
 
 describe("#3725 (a) — resposta curta de sim/não não é pedido de humano", () => {
   it.each([
-    "Não",
+    "No",
     "não",
     "Não.",
     "Não sei",
@@ -48,7 +48,7 @@ describe("#3725 (a) — resposta curta de sim/não não é pedido de humano", ()
     "Agora não",
     "Não, obrigado",
     "Pode ser",
-    "Sim",
+    "Yes",
     "Ok",
   ])("o detector de pedido não casa %j", (resposta) => {
     expect(detectHumanHandoffRequest(resposta)).toBe(false);
@@ -112,7 +112,7 @@ describe("#3725 (a) — resposta curta de sim/não não é pedido de humano", ()
 describe("#3725 (b) — o summary do caso vem da conversa", () => {
   const conversa = [
     { direction: "outbound", body: "Tem algum dia ou período melhor para o contato?" },
-    { direction: "inbound", body: "Não" },
+    { direction: "inbound", body: "No" },
     { direction: "outbound", body: "Sem problema! Nossa equipe te responde outro dia." },
   ];
 

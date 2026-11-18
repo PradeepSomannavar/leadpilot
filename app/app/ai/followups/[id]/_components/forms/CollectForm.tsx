@@ -82,7 +82,7 @@ export function CollectForm({
     };
     const parsed = collectConfigSchema.safeParse(candidate);
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? t("Configuração inválida."));
+      setError(parsed.error.issues[0]?.message ?? t("Invalid configuration."));
       return;
     }
     setError(null);
@@ -103,7 +103,7 @@ export function CollectForm({
   return (
     <div className="space-y-3">
       <div className="space-y-2">
-        <Label htmlFor="collect-label">{t("Pergunta (o que a IA deve perguntar)")}</Label>
+        <Label htmlFor="collect-label">{t("Question (what the AI should ask)")}</Label>
         <Input
           id="collect-label"
           maxLength={80}
@@ -116,7 +116,7 @@ export function CollectForm({
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="collect-key">{t("Chave do campo (onde a resposta é guardada)")}</Label>
+        <Label htmlFor="collect-key">{t("Field key (where the answer is stored)")}</Label>
         <Input
           id="collect-key"
           maxLength={60}
@@ -127,12 +127,12 @@ export function CollectForm({
           }}
         />
         <p className="text-xs text-text-muted">
-          {t("Minúsculas, sem espaço (ex.: cidade, cnh, moto_interesse).")}
+          {t("Lowercase, no spaces (e.g.: city, license, motorcycle_interest).")}
         </p>
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="collect-destino">{t("Onde a resposta é guardada")}</Label>
+        <Label htmlFor="collect-destino">{t("Where the answer is stored")}</Label>
         <Select
           value={destino}
           onValueChange={(v) => {
@@ -145,21 +145,21 @@ export function CollectForm({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="contato">{t("Ficha do contato")}</SelectItem>
+            <SelectItem value="contato">{t("Contact card")}</SelectItem>
             <SelectItem value="negocio">
-              {t("Card do negócio (cada negócio responde por si)")}
+              {t("Deal card (each deal answers for itself)")}
             </SelectItem>
           </SelectContent>
         </Select>
         <p className="text-xs text-text-muted">
           {t(
-            "No card, o valor é deste negócio: é o que a tela, os campos obrigatórios da etapa e as automações por data leem — e um negócio novo pergunta de novo.",
+            "On the card, the value belongs to this deal: it's what the screen, the stage's required fields and date-based automations read — and a new deal asks again.",
           )}
         </p>
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="collect-type">{t("Tipo da resposta")}</Label>
+        <Label htmlFor="collect-type">{t("Answer type")}</Label>
         <Select
           value={type}
           onValueChange={(v) => {
@@ -183,7 +183,7 @@ export function CollectForm({
 
       {type === "select" && (
         <div className="space-y-2">
-          <Label htmlFor="collect-options">{t("Opções (separe por vírgula)")}</Label>
+          <Label htmlFor="collect-options">{t("Options (separate with a comma)")}</Label>
           <Input
             id="collect-options"
             value={options}
@@ -196,7 +196,7 @@ export function CollectForm({
       )}
 
       <div className="flex items-center justify-between gap-3">
-        <Label htmlFor="collect-required">{t("Obrigatória")}</Label>
+        <Label htmlFor="collect-required">{t("Required")}</Label>
         <Switch
           id="collect-required"
           checked={required}
@@ -209,9 +209,9 @@ export function CollectForm({
 
       <div className="flex items-center justify-between gap-3">
         <div className="space-y-0.5">
-          <Label htmlFor="collect-correcao">{t("Permitir correção")}</Label>
+          <Label htmlFor="collect-correcao">{t("Allow correction")}</Label>
           <p className="text-xs text-text-muted">
-            {t("Se o cliente mudar de ideia, a nova informação substitui a anterior.")}
+            {t("If the client changes their mind, the new information replaces the previous one.")}
           </p>
         </div>
         <Switch
@@ -225,7 +225,7 @@ export function CollectForm({
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="collect-question">{t("Texto sugerido (opcional)")}</Label>
+        <Label htmlFor="collect-question">{t("Suggested text (optional)")}</Label>
         <Textarea
           id="collect-question"
           maxLength={400}
@@ -236,7 +236,7 @@ export function CollectForm({
           }}
         />
         <p className="text-xs text-text-muted">
-          {t("A IA pode adaptar a pergunta ao tom da conversa.")}
+          {t("The AI may adapt the question to the tone of the conversation.")}
         </p>
       </div>
 

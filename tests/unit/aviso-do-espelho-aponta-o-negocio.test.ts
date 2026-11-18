@@ -84,7 +84,7 @@ describe("o aviso gravado referencia o negócio", () => {
       negocioId: NEGOCIO,
       motivo: "perda_sem_motivo",
       detalhe: "d",
-      etapaDeDestino: "Perdido",
+      etapaDeDestino: "Lost",
     });
     expect(chamadas).toHaveLength(1);
     // Ordem dos parâmetros de `insertInboxItem`: org, kind, severity, title, body,
@@ -97,7 +97,7 @@ describe("o aviso gravado referencia o negócio", () => {
     await abreAvisoDoEspelhoRecusado(db, "org-1", {
       motivo: "crm_unavailable",
       detalhe: "d",
-      etapaDeDestino: "Perdido",
+      etapaDeDestino: "Lost",
     });
     expect(chamadas).toHaveLength(1);
     expect(chamadas[0]!.params.slice(5, 7)).toEqual([null, null]);

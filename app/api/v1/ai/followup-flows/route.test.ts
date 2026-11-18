@@ -115,7 +115,7 @@ describe("POST /api/v1/ai/followup-flows — roteiro de atendimento", () => {
     deps.client.mockResolvedValue(client);
     deps.modulo.mockResolvedValue(false);
 
-    const res = await POST(req({ name: "Cadastro", surface: "atendimento" }));
+    const res = await POST(req({ name: "Sign-up", surface: "atendimento" }));
     expect(res.status).toBe(404);
     expect(capturado.payload).toBeUndefined();
     expect(deps.modulo).toHaveBeenCalledWith(expect.anything(), "fluxos_atendimento");
@@ -126,7 +126,7 @@ describe("POST /api/v1/ai/followup-flows — roteiro de atendimento", () => {
     deps.client.mockResolvedValue(client);
     deps.modulo.mockResolvedValue(true);
 
-    const res = await POST(req({ name: "Cadastro", surface: "atendimento" }));
+    const res = await POST(req({ name: "Sign-up", surface: "atendimento" }));
     expect(res.status).toBe(201);
     expect(capturado.payload).toMatchObject({ organization_id: ORG, surface: "atendimento" });
   });

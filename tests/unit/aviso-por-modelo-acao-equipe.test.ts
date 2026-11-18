@@ -103,7 +103,7 @@ function ctx(admin: ActionCtx["admin"]): ActionCtx {
     ruleName: "Formulário: aviso à equipe",
     event: {} as ActionCtx["event"],
     context: {
-      lead: { id: LEAD, title: "Teste", status: "open", contact_id: CONTATO },
+      lead: { id: LEAD, title: "Test", status: "open", contact_id: CONTATO },
       contact: { name: "Ana Teste", display_name: "Ana Teste", phone_number: "+5531900000002" },
     },
     requestId: "req-1",

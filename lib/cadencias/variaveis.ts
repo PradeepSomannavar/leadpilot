@@ -12,10 +12,10 @@ export interface VariavelDoEmail {
 }
 
 export const VARIAVEIS_DO_EMAIL: VariavelDoEmail[] = [
-  { chave: "primeiro_nome", rotulo: "Primeiro nome", exemplo: "Mariana" },
-  { chave: "nome", rotulo: "Nome completo", exemplo: "Mariana Souza" },
-  { chave: "segmento", rotulo: "Segmento", exemplo: "Papel e celulose" },
-  { chave: "vendedor", rotulo: "Nome do vendedor", exemplo: "Luiz" },
+  { chave: "primeiro_nome", rotulo: "First name", exemplo: "Mariana" },
+  { chave: "nome", rotulo: "Full name", exemplo: "Mariana Souza" },
+  { chave: "segmento", rotulo: "Segment", exemplo: "Papel e celulose" },
+  { chave: "vendedor", rotulo: "Salesperson name", exemplo: "Luiz" },
 ];
 
 const PADRAO = /\{\{\s*([a-z_]+)\s*\}\}/g;

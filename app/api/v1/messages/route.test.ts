@@ -157,7 +157,7 @@ function pedido(opcoes: { chave?: string; corpo?: Record<string, unknown> } = {}
     body: JSON.stringify({
       conversation_id: CONVERSATION_ID,
       type: "text",
-      body: "Oi!",
+      body: "Hi!",
       ...(opcoes.corpo ?? {}),
     }),
   });

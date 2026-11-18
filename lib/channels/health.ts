@@ -131,9 +131,9 @@ function avisoDoDefeito(defeito: DefeitoDoNumero, apelido: string, idioma: Idiom
     return {
       kind: "channel_number_alert",
       severity: "critical",
-      title: t('O número "{apelido}" não recebe mensagens').replace("{apelido}", apelido),
+      title: t('The number "{apelido}" is not receiving messages').replace("{apelido}", apelido),
       body: t(
-        "A Meta informa que as mensagens dos clientes para este número não chegam ao CRM, embora ele ainda consiga enviar. Reconecte o número em Conexões. Se continuar assim, o número pode estar ligado a outra conta do WhatsApp Business (por exemplo, depois de ser vinculado a uma página do Facebook).",
+        "Meta reports that customers' messages to this number are not reaching the CRM, although it can still send. Reconnect the number in Connections. If it stays this way, the number may be linked to a different WhatsApp Business account (for example, after it was linked to a Facebook Page).",
       ),
       episodio: "NAO_RECEBE",
     };
@@ -143,22 +143,22 @@ function avisoDoDefeito(defeito: DefeitoDoNumero, apelido: string, idioma: Idiom
   const motivo =
     defeito.codigo === "131042"
       ? t(
-          "A Meta recusou mensagens por um problema de pagamento ou de elegibilidade da conta do WhatsApp Business (código 131042). Confira a forma de pagamento da conta no Gerenciador do WhatsApp, na Meta.",
+          "Meta refused messages because of a payment or eligibility issue with the WhatsApp Business account (code 131042). Check the account's payment method in WhatsApp Manager, at Meta.",
         )
       : defeito.codigo === "131031"
         ? t(
-            "A Meta bloqueou a conta do WhatsApp Business deste número (código 131031). Veja o motivo e peça a revisão no Gerenciador do WhatsApp, na Meta.",
+            "Meta locked the WhatsApp Business account of this number (code 131031). See the reason and request a review in WhatsApp Manager, at Meta.",
           )
         : defeito.codigo === "368"
           ? t(
-              "A Meta bloqueou temporariamente o envio deste número por violação de política (código 368). Veja o motivo no Gerenciador do WhatsApp, na Meta.",
+              "Meta temporarily blocked sending from this number for a policy violation (code 368). See the reason in WhatsApp Manager, at Meta.",
             )
-          : t("A Meta está recusando mensagens deste número (código {codigo}).").replace("{codigo}", defeito.codigo);
+          : t("Meta is refusing messages from this number (code {codigo}).").replace("{codigo}", defeito.codigo);
   return {
     kind: "channel_number_alert",
     severity: "critical",
-    title: t('A Meta restringiu o envio do número "{apelido}"').replace("{apelido}", apelido),
-    body: `${motivo} ${t("Este aviso fecha sozinho quando uma mensagem voltar a ser entregue.")}`,
+    title: t('Meta restricted sending from the number "{apelido}"').replace("{apelido}", apelido),
+    body: `${motivo} ${t("This notice closes on its own once a message is delivered again.")}`,
     episodio: `ENVIO_RESTRITO_${defeito.codigo}`,
   };
 }
@@ -268,7 +268,7 @@ export function avisoDaConexao(
   saude: SaudeObservada,
   apelido: string,
   /** Só os avisos novos do número de pé com defeito saem no idioma da organização; os de queda seguem em português. */
-  idioma: Idioma = "pt-BR",
+  idioma: Idioma = "en",
 ): AvisoDeConexao | null {
   if (!saude.reachable) {
     // "Não deu para perguntar" tem DOIS motivos que pedem ações opostas, e
@@ -411,7 +411,7 @@ export async function listarConexoesCaidas(
     )
     .map((s) => ({
     id: s.id as string,
-    apelido: (s.display_name as string | null) ?? (s.phone_number as string | null) ?? "sem nome",
+    apelido: (s.display_name as string | null) ?? (s.phone_number as string | null) ?? "no name",
     status: (s.status as string | null) ?? "",
   }));
 }
@@ -477,7 +477,7 @@ export async function sincronizarSaudeDaConexao(
    */
   origem: "varredura" | "empurrao" = "varredura",
   /** O idioma da organização, para os avisos que já saem traduzidos (`avisoDaConexao`). */
-  idioma: Idioma = "pt-BR",
+  idioma: Idioma = "en",
 ): Promise<"avisado" | "ja_avisado" | "resolvido" | "sem_mudanca"> {
   // ─── A sessão SEM NÚMERO não é conexão fora do ar (#3416) ─────────────────
   //

@@ -103,7 +103,7 @@ const regraDeComissaoCampos = z.object({
 });
 const temAlvo = (v: { attendant_user_id?: string | null; event_type_id?: string | null }) =>
   Boolean(v.attendant_user_id) || Boolean(v.event_type_id);
-const SEM_ALVO = { message: "Escolha ao menos uma pessoa ou um serviço." };
+const SEM_ALVO = { message: "Choose at least one person or one service." };
 
 export const regraDeComissaoSchema = regraDeComissaoCampos.refine(temAlvo, SEM_ALVO);
 
@@ -185,7 +185,7 @@ export function lerAlteracao(
   corpo: Record<string, unknown>,
 ): { ok: true; campos: Record<string, unknown> } | { ok: false; mensagem: string } {
   const lido = SCHEMA_PARCIAL_POR_ENTIDADE[tipo].safeParse(corpo);
-  if (!lido.success) return { ok: false, mensagem: lido.error.issues[0]?.message ?? "corpo inválido" };
+  if (!lido.success) return { ok: false, mensagem: lido.error.issues[0]?.message ?? "invalid body" };
   return {
     ok: true,
     campos: Object.fromEntries(Object.entries(lido.data).filter(([k]) => k in corpo)),
@@ -205,11 +205,11 @@ export const COLUNAS_POR_ENTIDADE: Record<EntidadeDoCatalogo, string> = {
 
 /** O que a tela chama cada coisa. Nunca o nome da tabela. */
 export const ROTULO_DA_ENTIDADE: Record<EntidadeDoCatalogo, string> = {
-  contas: "Conta",
-  formas_de_pagamento: "Forma de pagamento",
-  planos_de_conta: "Plano de contas",
-  regras_de_comissao: "Regra de comissão",
-  recorrencias: "Lançamento recorrente",
+  contas: "Account",
+  formas_de_pagamento: "Payment method",
+  planos_de_conta: "Chart of accounts",
+  regras_de_comissao: "Commission rule",
+  recorrencias: "Recurring entry",
 };
 
 export function ehEntidadeDoCatalogo(v: string): v is EntidadeDoCatalogo {

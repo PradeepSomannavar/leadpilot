@@ -28,11 +28,11 @@ interface Grupo {
 }
 
 const MOTIVO_CURTO: Record<MotivoDeDiagnostico, string> = {
-  de_partida: "Necessária para o sistema ligar",
-  chave_mestra: "É a chave que protege as outras",
-  gravada_na_montagem: "Gravada quando o programa foi montado",
-  pareada_com_conteiner: "Tem um par em outro programa do servidor",
-  lida_no_boot_de_outro_processo: "Lida por outro programa ao ligar",
+  de_partida: "Required for the system to start",
+  chave_mestra: "It's the key that protects the others",
+  gravada_na_montagem: "Recorded when the program was built",
+  pareada_com_conteiner: "Has a match in another program on the server",
+  lida_no_boot_de_outro_processo: "Read by another program at startup",
 };
 
 function CampoDeDiagnostico({ linha, idioma }: { linha: LinhaDaTela; idioma: Idioma }) {
@@ -50,7 +50,7 @@ function CampoDeDiagnostico({ linha, idioma }: { linha: LinhaDaTela; idioma: Idi
 
       {estado.configurado && definicao.natureza === "segredo" && (
         <p className="text-xs text-text-muted">
-          {t("Guardado, terminando em")} ••••{estado.last4 ?? ""}
+          {t("Saved, ending in")} ••••{estado.last4 ?? ""}
         </p>
       )}
 
@@ -72,9 +72,9 @@ function CampoDeDiagnostico({ linha, idioma }: { linha: LinhaDaTela; idioma: Idi
         // reprovando com o CSS "corrigido".
         className="inline-flex items-center py-1.5 text-xs font-medium text-text-muted underline underline-offset-2 hover:text-foreground"
       >
-        {definicao.motivo ? t(MOTIVO_CURTO[definicao.motivo]) : t("Não se troca por aqui")}
+        {definicao.motivo ? t(MOTIVO_CURTO[definicao.motivo]) : t("Can't be changed here")}
         {" · "}
-        {aberto ? t("ocultar") : t("por quê?")}
+        {aberto ? t("hide") : t("why?")}
       </button>
 
       {aberto && definicao.comoTrocar && (

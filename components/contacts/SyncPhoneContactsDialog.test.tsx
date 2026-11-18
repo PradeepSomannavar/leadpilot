@@ -107,14 +107,14 @@ describe("SyncPhoneContactsDialog — retomada", () => {
       .mockReturnValueOnce(respostaDaRota(resumo({ lidos: 500, importados: 500 })));
 
     montar();
-    await usuario.click(await screen.findByRole("button", { name: "Sincronizar" }));
+    await usuario.click(await screen.findByRole("button", { name: "Sync" }));
 
     // A tela mostra o resumo da passada e oferece CONTINUAR (não recomeçar).
     expect(await screen.findByText("1000 lido(s) no aparelho")).toBeInTheDocument();
     expect(screen.getByText("500 importado(s)")).toBeInTheDocument();
-    const continuar = await screen.findByRole("button", { name: "Continuar de onde parou" });
+    const continuar = await screen.findByRole("button", { name: "Continue where it left off" });
     // Enquanto há cursor, "Sincronizar de novo" (que volta ao zero) não aparece.
-    expect(screen.queryByRole("button", { name: "Sincronizar de novo" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Sync again" })).toBeNull();
 
     await usuario.click(continuar);
 
@@ -127,9 +127,9 @@ describe("SyncPhoneContactsDialog — retomada", () => {
     ]);
 
     // A agenda acabou: some o aviso de teto e volta o "Sincronizar de novo".
-    expect(await screen.findByRole("button", { name: "Sincronizar de novo" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Sync again" })).toBeInTheDocument();
     expect(screen.queryByText(/bateu no teto/i)).toBeNull();
-    expect(screen.queryByRole("button", { name: "Continuar de onde parou" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Continue where it left off" })).toBeNull();
   });
 
   it("agenda que cabe numa passada resolve no primeiro clique, sem cursor pendente", async () => {
@@ -137,12 +137,12 @@ describe("SyncPhoneContactsDialog — retomada", () => {
     fetchMock.mockReturnValueOnce(respostaDaRota(resumo({ lidos: 12, importados: 12 })));
 
     montar();
-    await usuario.click(await screen.findByRole("button", { name: "Sincronizar" }));
+    await usuario.click(await screen.findByRole("button", { name: "Sync" }));
 
     expect(await screen.findByText("12 importado(s)")).toBeInTheDocument();
     expect(screen.queryByText(/bateu no teto/i)).toBeNull();
-    expect(screen.queryByRole("button", { name: "Continuar de onde parou" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Sincronizar de novo" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Continue where it left off" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Sync again" })).toBeInTheDocument();
     expect(corposEnviados()).toEqual([{ channel_session_id: "canal-1", offset: 0 }]);
   });
 });
@@ -166,16 +166,16 @@ describe("SyncPhoneContactsDialog — o motivo da falha (#4102)", () => {
     );
 
     montar();
-    await usuario.click(await screen.findByRole("button", { name: "Sincronizar" }));
+    await usuario.click(await screen.findByRole("button", { name: "Sync" }));
 
     // O aviso fica na TELA (não só no toast): é o que a pessoa lê para destravar.
     const aviso = await screen.findByRole("alert");
-    expect(aviso).toHaveTextContent("Guardar o histórico anterior à vinculação");
+    expect(aviso).toHaveTextContent("Keep history from before linking");
     // O dano do relato era justamente a frase de número fora do ar.
     expect(aviso).not.toHaveTextContent(/não respondeu/i);
     expect(aviso).not.toHaveTextContent(/está conectado/i);
     // E o caminho: um atalho para a tela onde a opção mora.
-    expect(screen.getByRole("link", { name: "Abrir Conexões" })).toHaveAttribute("href", "/app/connections");
+    expect(screen.getByRole("link", { name: "Open Connections" })).toHaveAttribute("href", "/app/connections");
     // O toast também conta a causa certa — e não a de conexão.
     expect(vi.mocked(toast.error)).toHaveBeenCalledWith(expect.stringContaining("Guardar o histórico"));
   });
@@ -186,16 +186,16 @@ describe("SyncPhoneContactsDialog — o motivo da falha (#4102)", () => {
       erroDaRota(
         504,
         "channel_timeout",
-        "O WhatsApp deste número não respondeu. Confira se ele está conectado e tente de novo.",
+        "This number's WhatsApp didn't respond. Check that it's connected and try again.",
       ),
     );
 
     montar();
-    await usuario.click(await screen.findByRole("button", { name: "Sincronizar" }));
+    await usuario.click(await screen.findByRole("button", { name: "Sync" }));
 
     const aviso = await screen.findByRole("alert");
-    expect(aviso).toHaveTextContent("não respondeu");
+    expect(aviso).toHaveTextContent("did not respond");
     expect(aviso).not.toHaveTextContent(/Guardar o histórico/i);
-    expect(screen.queryByRole("link", { name: "Abrir Conexões" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Open Connections" })).toBeNull();
   });
 });

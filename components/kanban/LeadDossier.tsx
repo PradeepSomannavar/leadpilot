@@ -305,7 +305,7 @@ export function LeadDossier({
         }}
         className="ml-auto text-text-muted underline-offset-2 hover:text-text hover:underline"
       >
-        {t("Editar campos")}
+        {t("Edit fields")}
       </button>
     </div>
   );
@@ -316,7 +316,7 @@ export function LeadDossier({
      timeline concluiria que a timeline está incompleta. */
   const carimboDoScore = score?.at ? (
     <p className="pt-2 text-[11px] text-text-muted">
-      {t("Probabilidade recalculada automaticamente")} ·{" "}
+      {t("Probability recalculated automatically")} ·{" "}
       {new Date(score.at).toLocaleString(tagDoIdioma)}
     </p>
   ) : null;
@@ -344,7 +344,7 @@ export function LeadDossier({
   const contato = (
     <SecaoDoDossie
       id="contato"
-      titulo={t("Contato")}
+      titulo={t("Contact")}
       recolhida={fechadas.has("contato")}
       aoAlternar={alternar}
     >
@@ -365,7 +365,7 @@ export function LeadDossier({
   const numeros = temPessoaRelacionada ? (
     <SecaoDoDossie
       id="numeros-do-negocio"
-      titulo={t("Conversas e ligações dos números")}
+      titulo={t("Conversations and calls from the numbers")}
       recolhida={fechadas.has("numeros-do-negocio")}
       aoAlternar={alternar}
     >
@@ -378,14 +378,14 @@ export function LeadDossier({
   const dadosDoNegocio = (
     <SecaoDoDossie
       id="dados-do-negocio"
-      titulo={t("Dados do negócio")}
+      titulo={t("Deal details")}
       recolhida={fechadas.has("dados-do-negocio")}
       aoAlternar={alternar}
     >
       {origem.googleAds && (
         <dl className="mb-4 grid grid-cols-2 gap-3 text-sm">
           <div>
-            <dt className="text-xs uppercase text-muted-foreground">{t("Origem")}</dt>
+            <dt className="text-xs uppercase text-muted-foreground">{t("Source")}</dt>
             <dd className="mt-1">{t("Google Ads")}</dd>
           </div>
           <NiveisDaOrigem origem={origem} />
@@ -437,7 +437,7 @@ export function LeadDossier({
   const linhaDoTempo = (
     <SecaoDoDossie
       id="linha-do-tempo"
-      titulo={t("Linha do tempo")}
+      titulo={t("Timeline")}
       recolhida={timelineRecolhida}
       aoAlternar={alternar}
       className={naPagina ? undefined : "flex-1"}
@@ -452,7 +452,7 @@ export function LeadDossier({
               onClick={() => alternar("linha-do-tempo")}
               className="mt-2 text-xs text-text-muted underline-offset-2 hover:text-text hover:underline"
             >
-              {t("Ver tudo")}
+              {t("View all")}
             </button>
           )}
         </>
@@ -500,7 +500,7 @@ export function LeadDossier({
               className="inline-flex items-center gap-1.5 text-xs text-text-muted underline-offset-2 hover:text-text hover:underline"
             >
               <ArrowLeft size={14} aria-hidden />
-              {t("Voltar")}
+              {t("Back")}
             </Link>
             {expandirHref && (
               <Link
@@ -508,7 +508,7 @@ export function LeadDossier({
                 data-testid="negocio-expandir"
                 className="text-xs text-text-muted underline-offset-2 hover:text-text hover:underline"
               >
-                {t("Expandir")}
+                {t("Expand")}
               </Link>
             )}
           </div>
@@ -575,7 +575,7 @@ export function LeadDossier({
                 className="inline-flex shrink-0 items-center gap-1 text-xs whitespace-nowrap text-text-muted underline-offset-2 hover:text-text hover:underline"
               >
                 <ArrowsOutSimple size={12} aria-hidden />
-                {t("Expandir")}
+                {t("Expand")}
               </Link>
             )}
           </div>

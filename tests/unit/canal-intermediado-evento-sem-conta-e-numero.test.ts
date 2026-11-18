@@ -140,7 +140,7 @@ const mensagem = (extra: Record<string, unknown>) => ({
     direction: "incoming",
     text: "olá",
     attachments: [],
-    sender: { phoneNumber: "+5521988887777", name: "Cliente" },
+    sender: { phoneNumber: "+5521988887777", name: "Client" },
     sentAt: "2026-09-27T12:00:00.000Z",
   },
 });

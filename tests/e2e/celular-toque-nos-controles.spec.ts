@@ -176,7 +176,7 @@ test.describe("no celular, com o dedo", () => {
     expect(pilha.a21, "o toque 21 px abaixo do centro do interruptor de cima caiu no de baixo").toBe("de cima");
 
     // 2. O menu do usuário.
-    await page.getByRole("button", { name: "Menu do usuário" }).tap();
+    await page.getByRole("button", { name: "User menu" }).tap();
     const itens = await alturas(page, '[role="menuitem"]');
     expect(itens.length, "o menu do usuário não abriu").toBeGreaterThan(0);
     for (const { texto, h } of itens) expect(h, `item de menu "${texto}"`).toBeGreaterThanOrEqual(PISO_DE_TOQUE);
@@ -185,7 +185,7 @@ test.describe("no celular, com o dedo", () => {
     await expect(page.locator('[role="menu"]')).toHaveCount(0);
 
     // 3. A gaveta "Mais" da barra de abas.
-    await page.locator("nav[data-barra-inferior]").getByRole("button", { name: "Mais" }).tap();
+    await page.locator("nav[data-barra-inferior]").getByRole("button", { name: "More" }).tap();
     const gaveta = page.getByRole("dialog");
     await expect(gaveta).toBeVisible();
     const links = await alturas(page, '[role="dialog"] a[href]');
@@ -217,7 +217,7 @@ test.describe("no celular, com o dedo", () => {
     const campo = busca.getByRole("combobox");
     await expect(campo).toBeVisible();
     await campo.fill("x");
-    const limpar = busca.getByRole("button", { name: "Limpar", exact: true });
+    const limpar = busca.getByRole("button", { name: "Clear", exact: true });
     const caixa = (await limpar.boundingBox())!;
     await page.touchscreen.tap(caixa.x + caixa.width / 2, caixa.y + caixa.height / 2);
     await expect(busca, "tocar em Limpar fechou a busca").toBeVisible();
@@ -234,8 +234,8 @@ test.describe("no computador, com o mouse", () => {
     await loginComoAdmin(page, creds);
     expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(false);
 
-    await page.getByRole("button", { name: "Menu do usuário" }).click();
-    const sair = page.getByRole("menuitem", { name: "Sair" });
+    await page.getByRole("button", { name: "User menu" }).click();
+    const sair = page.getByRole("menuitem", { name: "Log out" });
     await expect(sair).toBeVisible();
     // `py-1.5` em volta de `text-sm`: 32 px. Se o `pointer-coarse:` vazar para o
     // mouse, isto vira 44.

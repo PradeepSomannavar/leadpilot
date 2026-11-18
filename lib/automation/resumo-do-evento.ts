@@ -71,7 +71,7 @@ async function idiomaDaOrganizacao(admin: Admin, organizationId: string): Promis
   const bruto = (data as { locale?: string | null } | null)?.locale;
   return typeof bruto === "string" && (IDIOMAS as readonly string[]).includes(bruto)
     ? (bruto as Idioma)
-    : "pt-BR";
+    : "en";
 }
 
 /** `crm_lead_scores.ai_probability` — só o número (`integer`, 0 a 100). */

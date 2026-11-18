@@ -58,7 +58,7 @@ const linha: Record<string, unknown> = {
   status: "STARTING",
   warmup_started_at: null,
   warmup_completed_at: null,
-  display_name: "Vendas",
+  display_name: "Sales",
   phone_number: null,
 };
 
@@ -82,7 +82,7 @@ function reiniciar(): void {
   linha.status = "STARTING";
   linha.warmup_started_at = null;
   linha.warmup_completed_at = null;
-  linha.display_name = "Vendas";
+  linha.display_name = "Sales";
   linha.phone_number = null;
   knobs = null;
   erroDosKnobs = null;

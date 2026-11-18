@@ -72,11 +72,11 @@ export function DiagnosticoDoContato({ contato, podeEditar, usuarioId }: Props) 
 
   const cabecalho = (
     <div className="flex flex-wrap items-center gap-2">
-      <h2 className="text-lg font-semibold">{t("Diagnóstico da empresa")}</h2>
-      {daIA && <Badge variant="secondary">{t("Escrito pela IA")}</Badge>}
+      <h2 className="text-lg font-semibold">{t("Company diagnosis")}</h2>
+      {daIA && <Badge variant="secondary">{t("Written by the AI")}</Badge>}
       {diagnostico.em && (
         <span className="text-xs text-muted-foreground">
-          {t("Atualizado em")}{" "}
+          {t("Updated on")}{" "}
           {format(new Date(diagnostico.em), "dd/MM/yyyy HH:mm", { locale: localeDaData })}
         </span>
       )}
@@ -89,14 +89,14 @@ export function DiagnosticoDoContato({ contato, podeEditar, usuarioId }: Props) 
       <Card className="space-y-4 p-4" data-testid="diagnostico-do-contato">
         {cabecalho}
         {vazio ? (
-          <p className="text-sm text-muted-foreground">{t("Nada preenchido ainda.")}</p>
+          <p className="text-sm text-muted-foreground">{t("Nothing filled in yet.")}</p>
         ) : (
           <dl className="grid grid-cols-1 gap-4 text-sm md:grid-cols-2">
-            <Linha rotulo={t("Segmento")} valor={diagnostico.segmento} />
+            <Linha rotulo={t("Segment")} valor={diagnostico.segmento} />
             <Linha rotulo={t("CNPJ")} valor={textosDoDiagnostico(diagnostico).cnpj} />
-            <Linha rotulo={t("Diagnóstico")} valor={diagnostico.resumo} largo />
-            <Linha rotulo={t("Oferta sugerida")} valor={diagnostico.oferta} largo />
-            <Linha rotulo={t("Observações da equipe")} valor={diagnostico.observacoes} largo />
+            <Linha rotulo={t("Diagnostics")} valor={diagnostico.resumo} largo />
+            <Linha rotulo={t("Suggested offer")} valor={diagnostico.oferta} largo />
+            <Linha rotulo={t("Team notes")} valor={diagnostico.observacoes} largo />
             {links.length > 0 && (
               <div className="md:col-span-2">
                 <dt className="text-xs uppercase text-muted-foreground">{t("Links")}</dt>
@@ -116,7 +116,7 @@ export function DiagnosticoDoContato({ contato, podeEditar, usuarioId }: Props) 
       {cabecalho}
       {daIA && (
         <p className="text-sm text-muted-foreground">
-          {t("Revise antes de usar. O selo da IA sai quando você salva uma mudança no diagnóstico ou na oferta.")}
+          {t("Review before using. The AI badge goes away when you save a change to the diagnosis or the offer.")}
         </p>
       )}
       <FormularioDoDiagnostico contato={contato} usuarioId={usuarioId} />
@@ -159,11 +159,11 @@ function FormularioDoDiagnostico({ contato, usuarioId }: { contato: Contact; usu
     e.preventDefault();
     setTentouSalvar(true);
     if (cnpjRecusado) {
-      toast.error(t("O CNPJ digitado não é válido. Confira e salve de novo."));
+      toast.error(t("The tax ID (CNPJ) entered isn't valid. Check it and save again."));
       return;
     }
     if (linksInvalidos.size > 0) {
-      toast.error(t("Confira os links marcados: só endereços http(s) valem."));
+      toast.error(t("Check the highlighted links: only http(s) addresses are valid."));
       return;
     }
     setRelendo(true);
@@ -187,7 +187,7 @@ function FormularioDoDiagnostico({ contato, usuarioId }: { contato: Contact; usu
           autor: autoriaDoUsuario(usuarioId),
         }),
       });
-      toast.success(t("Diagnóstico salvo."));
+      toast.success(t("Diagnosis saved."));
     } catch {
       // `useUpdateContact` já mostra o erro da API.
     } finally {
@@ -200,14 +200,14 @@ function FormularioDoDiagnostico({ contato, usuarioId }: { contato: Contact; usu
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="space-y-1">
           <Label htmlFor="diag-segmento" className="text-xs">
-            {t("Segmento")}
+            {t("Segment")}
           </Label>
           <Input
             id="diag-segmento"
             value={textos.segmento}
             onChange={(e) => definir("segmento", e.target.value)}
             maxLength={TETO_DO_DIAGNOSTICO.segmento}
-            placeholder={t("Ex.: clínica odontológica")}
+            placeholder={t("E.g.: dental clinic")}
           />
         </div>
         <div className="space-y-1">
@@ -224,37 +224,37 @@ function FormularioDoDiagnostico({ contato, usuarioId }: { contato: Contact; usu
             aria-invalid={(tentouSalvar && cnpjRecusado) || undefined}
           />
           {tentouSalvar && cnpjRecusado && (
-            <p className="text-[11px] text-destructive">{t("CNPJ inválido.")}</p>
+            <p className="text-[11px] text-destructive">{t("Invalid tax ID (CNPJ).")}</p>
           )}
         </div>
       </div>
       <div className="space-y-1">
         <Label htmlFor="diag-resumo" className="text-xs">
-          {t("Diagnóstico")}
+          {t("Diagnostics")}
         </Label>
         <Textarea
           id="diag-resumo"
           value={textos.resumo}
           onChange={(e) => definir("resumo", e.target.value)}
           maxLength={TETO_DO_DIAGNOSTICO.resumo}
-          placeholder={t("O que a empresa faz, o que falta e onde podemos ajudar")}
+          placeholder={t("What the company does, what's missing and where we can help")}
         />
       </div>
       <div className="space-y-1">
         <Label htmlFor="diag-oferta" className="text-xs">
-          {t("Oferta sugerida")}
+          {t("Suggested offer")}
         </Label>
         <Textarea
           id="diag-oferta"
           value={textos.oferta}
           onChange={(e) => definir("oferta", e.target.value)}
           maxLength={TETO_DO_DIAGNOSTICO.oferta}
-          placeholder={t("O que oferecer e por quê")}
+          placeholder={t("What to offer and why")}
         />
       </div>
       <div className="space-y-1">
         <Label htmlFor="diag-observacoes" className="text-xs">
-          {t("Observações da equipe")}
+          {t("Team notes")}
         </Label>
         <Textarea
           id="diag-observacoes"
@@ -281,14 +281,14 @@ function FormularioDoDiagnostico({ contato, usuarioId }: { contato: Contact; usu
                   placeholder={EXEMPLO_DE_LINK}
                   aria-invalid={erro || undefined}
                 />
-                {erro && <p className="text-[11px] text-destructive">{t("Endereço inválido.")}</p>}
+                {erro && <p className="text-[11px] text-destructive">{t("Invalid address.")}</p>}
               </div>
             );
           })}
         </div>
       </fieldset>
       <Button type="submit" size="sm" disabled={ocupado}>
-        {ocupado ? t("Salvando…") : t("Salvar diagnóstico")}
+        {ocupado ? t("Saving…") : t("Save diagnosis")}
       </Button>
     </form>
   );

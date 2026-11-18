@@ -123,7 +123,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   if (error) {
     if (error.code === "23505") {
-      return fail("sector_name_taken", t("Já existe um setor com este nome."), 409, { requestId });
+      return fail("sector_name_taken", t("A sector with this name already exists."), 409, { requestId });
     }
     return fail("internal_error", error.message, 500, { requestId });
   }

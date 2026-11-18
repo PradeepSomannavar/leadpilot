@@ -48,9 +48,7 @@
  */
 export const MOTIVO_DA_PAUSA_EM_TEXTO: Readonly<Record<string, string>> = {
   fora_da_lista_de_teste:
-    "Este número está em modo de teste: a IA só fala com os números da lista de teste. " +
-    'Para liberar o atendimento ao público, abra Conexões, toque em "Configurar acesso da IA" ' +
-    'no cartão do número e escolha "Liberar atendimento ao público".',
+    "This number is in test mode: the AI only talks to numbers on the test list. To open support to the public, go to Connections, tap \"Set up AI access\" on the number's card and choose \"Open support to the public\".",
 };
 
 /**

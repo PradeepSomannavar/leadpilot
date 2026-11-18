@@ -72,7 +72,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   try {
     formData = await corpo.corpo.formData();
   } catch {
-    return fail("invalid_request", t("Falha ao processar o envio do arquivo."), 400, { requestId });
+    return fail("invalid_request", t("Failed to process the file upload."), 400, { requestId });
   }
 
   const fileEntry = formData.get("file");
@@ -80,13 +80,13 @@ export async function POST(req: NextRequest): Promise<Response> {
   const nameRaw = formData.get("name");
 
   if (!(fileEntry instanceof File)) {
-    return fail("invalid_request", t("Nenhum arquivo foi enviado."), 400, { requestId });
+    return fail("invalid_request", t("No file was sent."), 400, { requestId });
   }
   const file = fileEntry;
 
   const nameParsed = nameSchema.safeParse(nameRaw);
   if (!nameParsed.success) {
-    return fail("validation_failed", t("Dê um nome ao material (2 a 120 caracteres)."), 422, {
+    return fail("validation_failed", t("Give the material a name (2 to 120 characters)."), 422, {
       requestId,
     });
   }
@@ -99,7 +99,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (agentIdRaw !== null && String(agentIdRaw).length > 0) {
     const agentIdParsed = agentIdSchema.safeParse(agentIdRaw);
     if (!agentIdParsed.success) {
-      return fail("validation_failed", t("Campo 'agent_id' deve ser UUID válido."), 422, { requestId });
+      return fail("validation_failed", t("The 'agent_id' field must be a valid UUID."), 422, { requestId });
     }
     const supabase = await createClient();
     const { data: agent, error: agentErr } = await supabase
@@ -110,10 +110,10 @@ export async function POST(req: NextRequest): Promise<Response> {
       .maybeSingle();
     if (agentErr) {
       console.error("[conhecimento-upload] validação do agente falhou:", agentErr.message);
-      return fail("internal_error", "Erro ao validar agent_id.", 500, { requestId });
+      return fail("internal_error", "Error validating agent_id.", 500, { requestId });
     }
     if (!agent) {
-      return fail("not_found", t("Assistente não encontrado nesta organização."), 404, { requestId });
+      return fail("not_found", t("Assistant not found in this organization."), 404, { requestId });
     }
     agentId = agentIdParsed.data;
   }
@@ -131,7 +131,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       return fail(
         "unsupported_media_type",
         t(
-          'Não leio Excel diretamente — no Excel use "Salvar como" → "CSV UTF-8 (delimitado por vírgulas)" e envie o CSV.',
+          'I can\'t read Excel files directly — in Excel, use "Save As" → "CSV UTF-8 (Comma delimited)" and send the CSV.',
         ),
         415,
         { requestId },
@@ -139,7 +139,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     }
     return fail(
       "unsupported_media_type",
-      t("Não sei ler esse tipo de arquivo. Envie PDF, Markdown (.md), CSV (.csv) ou texto (.txt)."),
+      t("I can't read this type of file. Send a PDF, Markdown (.md), CSV (.csv), or text (.txt) file."),
       415,
       { requestId },
     );

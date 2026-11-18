@@ -19,10 +19,10 @@ export default async function SupportEndedPage() {
         }}
       />
       <div className="mx-auto max-w-xl p-8">
-        <h1 className="text-xl font-semibold">{t("Encerre o acompanhamento para continuar")}</h1>
+        <h1 className="text-xl font-semibold">{t("End the assist session to continue")}</h1>
         <p className="mt-3 text-muted-foreground">
           {t(
-            "O prazo ou as permissões desta sessão mudaram. Saia do acompanhamento para voltar à sua organização.",
+            "The time limit or permissions for this session have changed. Exit the assist session to return to your organization.",
           )}
         </p>
       </div>

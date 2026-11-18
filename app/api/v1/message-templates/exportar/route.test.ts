@@ -118,7 +118,7 @@ describe("GET /message-templates/exportar", () => {
         midias: [],
       },
       {
-        title: "Preço",
+        title: "Price",
         body: "Nosso valor é...",
         shortcut: null,
         mostrar_na_barra: false,
@@ -139,7 +139,7 @@ describe("GET /message-templates/exportar", () => {
     expect(corpo.versao).toBe(1);
     expect(corpo.tipo).toBe("respostas_rapidas");
     expect(typeof corpo.gerado_em).toBe("string");
-    expect(corpo.itens.map((item: Linha) => item.titulo)).toEqual(["Boas-vindas", "Preço"]);
+    expect(corpo.itens.map((item: Linha) => item.titulo)).toEqual(["Boas-vindas", "Price"]);
     // Nada de id, dono ou carimbo da origem dentro do item.
     expect(Object.keys(corpo.itens[0]).sort()).toEqual(
       ["atalho", "corpo", "mostrar_na_barra", "titulo"].sort(),

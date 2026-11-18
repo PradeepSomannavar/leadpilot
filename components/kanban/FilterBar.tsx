@@ -45,10 +45,10 @@ interface FilterBarProps {
 }
 
 const STATUS_OPTIONS: Array<{ value: NonNullable<LeadFilters["status"]>; label: string }> = [
-  { value: "all", label: "Todos" },
-  { value: "open", label: "Abertos" },
-  { value: "won", label: "Ganhos" },
-  { value: "lost", label: "Perdidos" },
+  { value: "all", label: "All" },
+  { value: "open", label: "Open" },
+  { value: "won", label: "Won" },
+  { value: "lost", label: "Lost" },
 ];
 
 export function FilterBar({ filters, onChange, leads, settings }: FilterBarProps) {
@@ -120,18 +120,18 @@ export function FilterBar({ filters, onChange, leads, settings }: FilterBarProps
   }, [members, agents, user.id, t]);
   const ownerLabel =
     filters.owner === "unassigned"
-      ? t("Sem responsável")
+      ? t("No owner")
       : !filters.owner || filters.owner === "any"
-        ? t("Todos")
+        ? t("All")
         : filteredAgentId
-          ? (agents?.find((a) => a.agent_id === filteredAgentId)?.name ?? t("Agente"))
+          ? (agents?.find((a) => a.agent_id === filteredAgentId)?.name ?? t("Agent"))
           : filters.owner === user.id
-            ? t("Eu")
+            ? t("Me")
             : (members?.find((m) => m.user_id === filters.owner)?.full_name ??
-              t("Responsável"));
+              t("Owner"));
 
   const statusLabel = t(
-    STATUS_OPTIONS.find((o) => o.value === (filters.status ?? "all"))?.label ?? "Todos",
+    STATUS_OPTIONS.find((o) => o.value === (filters.status ?? "all"))?.label ?? "All",
   );
 
   // ⚠️ O RÓTULO DO GATILHO RESUME, E NÃO CORTA O FILTRO (#1274). O nome da
@@ -141,7 +141,7 @@ export function FilterBar({ filters, onChange, leads, settings }: FilterBarProps
   const marcadoresEscolhidos = marcadoresDoFiltro(filters.tag);
   const tagLabel =
     marcadoresEscolhidos.length === 0
-      ? t("Tag: todas")
+      ? t("Tag: all")
       : marcadoresEscolhidos.length === 1
         ? `${t("Tag")}: ${marcadoresEscolhidos[0]}`
         : `${t("Tag")}: ${marcadoresEscolhidos[0]} +${marcadoresEscolhidos.length - 1}`;
@@ -198,21 +198,21 @@ export function FilterBar({ filters, onChange, leads, settings }: FilterBarProps
     const rotulo = rotuloDoMotivoDePerda(motivo);
     return rotulo === motivo ? motivo : t(rotulo);
   };
-  const motivoLabel = filters.lostReason ? rotuloDoMotivo(filters.lostReason) : t("Todos");
+  const motivoLabel = filters.lostReason ? rotuloDoMotivo(filters.lostReason) : t("All");
   // O sentinela é texto do PRODUTO (traduzível); categoria de negócio é dado.
   // O literal vai escrito no ramo de propósito: `t(variável)` traduziria dado do
   // operador (a régua de `i18n-espanhol-cobre-a-tela`), e categoria de negócio
   // na tela tem de aparecer exatamente como foi cadastrada.
   const categoriaLabel =
     filters.lostCategory === SEM_CATEGORIA
-      ? t("Sem categoria")
-      : (filters.lostCategory ?? t("Todas"));
+      ? t("No category")
+      : (filters.lostCategory ?? t("All"));
 
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-surface p-2">
       <Input
         type="search"
-        placeholder={t("Buscar por título…")}
+        placeholder={t("Search by title…")}
         value={searchInput}
         onChange={(e) => setSearchInput(e.target.value)}
         className="h-9 w-full sm:w-64"
@@ -221,20 +221,20 @@ export function FilterBar({ filters, onChange, leads, settings }: FilterBarProps
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button variant="outline" size="sm">
-            {t("Responsável")}: {ownerLabel}
+            {t("Owner")}: {ownerLabel}
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start">
-          <DropdownMenuLabel>{t("Responsável")}</DropdownMenuLabel>
+          <DropdownMenuLabel>{t("Owner")}</DropdownMenuLabel>
           <DropdownMenuSeparator />
           <DropdownMenuItem onClick={() => onChange({ ...filters, owner: "any" })}>
-            {t("Todos")}
+            {t("All")}
           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => onChange({ ...filters, owner: "unassigned" })}>
-            {t("Sem responsável")}
+            {t("No owner")}
           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => onChange({ ...filters, owner: user.id })}>
-            {t("Eu")}
+            {t("Me")}
           </DropdownMenuItem>
           {/*
             Humanos e agentes numa lista SÓ, ordenados juntos por nome. Não existe
@@ -286,12 +286,12 @@ export function FilterBar({ filters, onChange, leads, settings }: FilterBarProps
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="outline" size="sm">
-                {t("Motivo")}: {motivoLabel}
+                {t("Reason")}: {motivoLabel}
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start">
               <DropdownMenuItem onClick={() => onChange({ ...filters, lostReason: undefined })}>
-                {t("Todos")}
+                {t("All")}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               {motivosPerdidos.map((motivo) => (
@@ -309,14 +309,14 @@ export function FilterBar({ filters, onChange, leads, settings }: FilterBarProps
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" size="sm">
-                  {t("Categoria")}: {categoriaLabel}
+                  {t("Category")}: {categoriaLabel}
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start">
                 <DropdownMenuItem
                   onClick={() => onChange({ ...filters, lostCategory: undefined })}
                 >
-                  {t("Todas")}
+                  {t("All")}
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 {categoriasPerdidas.map((categoria) => (
@@ -324,7 +324,7 @@ export function FilterBar({ filters, onChange, leads, settings }: FilterBarProps
                     key={categoria}
                     onClick={() => onChange({ ...filters, lostCategory: categoria })}
                   >
-                    {categoria === SEM_CATEGORIA ? t("Sem categoria") : categoria}
+                    {categoria === SEM_CATEGORIA ? t("No category") : categoria}
                   </DropdownMenuItem>
                 ))}
               </DropdownMenuContent>
@@ -346,7 +346,7 @@ export function FilterBar({ filters, onChange, leads, settings }: FilterBarProps
           <DropdownMenuItem
             onClick={() => onChange({ ...filters, tag: undefined, tagMode: undefined })}
           >
-            {t("Todas")}
+            {t("All")}
           </DropdownMenuItem>
           {/* O E/OU só aparece com DUAS etiquetas. Com uma só o parâmetro não
               muda o resultado — e um controle que não muda nada é pior do que
@@ -360,8 +360,8 @@ export function FilterBar({ filters, onChange, leads, settings }: FilterBarProps
                   onChange({ ...filters, tagMode: modo === "ou" ? "ou" : undefined })
                 }
               >
-                <DropdownMenuRadioItem value="e">{t("Todas (E)")}</DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="ou">{t("Qualquer uma (OU)")}</DropdownMenuRadioItem>
+                <DropdownMenuRadioItem value="e">{t("All (AND)")}</DropdownMenuRadioItem>
+                <DropdownMenuRadioItem value="ou">{t("Any (OR)")}</DropdownMenuRadioItem>
               </DropdownMenuRadioGroup>
             </>
           )}
@@ -395,7 +395,7 @@ export function FilterBar({ filters, onChange, leads, settings }: FilterBarProps
           checked={!!filters.overdueOnly}
           onChange={(e) => onChange({ ...filters, overdueOnly: e.target.checked })}
         />
-        {t("Apenas atrasados")}
+        {t("Overdue only")}
       </label>
 
       {(filters.search ||
@@ -413,7 +413,7 @@ export function FilterBar({ filters, onChange, leads, settings }: FilterBarProps
             onChange({ status: "all" });
           }}
         >
-          {t("Limpar filtros")}
+          {t("Clear filters")}
         </Button>
       )}
     </div>

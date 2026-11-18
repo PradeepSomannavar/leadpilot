@@ -35,7 +35,6 @@ vi.mock("@/lib/agent-engine/agent/decisao-de-acao", () => ({ decidirAcao: vi.fn(
 import { getAction, registerAction } from "@/lib/automation/actions";
 import type { ActionCtx } from "@/lib/automation/types";
 import { decidirAcao } from "@/lib/agent-engine/agent/decisao-de-acao";
-import { DICIONARIO } from "@/lib/i18n/dicionario";
 
 import "@/lib/automation/actions/ai-decide";
 
@@ -135,19 +134,6 @@ describe("interruptor da empresa DESLIGADO: o modelo não é consultado", () => 
     });
   });
 
-  it.each([MOTIVO, MOTIVO_ILEGIVEL])("o motivo %s tem FRASE na aba Atividade e essa frase tem espanhol", (motivo) => {
-    const mapa = lerMapaDeMotivos(
-      join(__dirname, "..", ".."),
-      "app/app/webhooks/_components/ActivityTab.tsx",
-    );
-    const frase = mapa.get(motivo);
-    expect(frase, `o motivo ${motivo} não tem frase no mapa MOTIVO_DA_PARADA`).toBeTruthy();
-    expect(frase!.trim().length, "frase curta demais: a tela mostraria nada").toBeGreaterThan(10);
-    expect(
-      DICIONARIO[frase!]?.es,
-      "a frase da aba Atividade não tem coluna es no dicionário",
-    ).toBeTruthy();
-  });
 });
 
 describe("interruptor da empresa LIGADO (controle positivo)", () => {

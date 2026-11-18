@@ -40,7 +40,7 @@ export function MediaRenderer({
   const isOutbound = message.direction === "outbound";
   switch (message.type) {
     case "image":
-      return <ImageMedia messageId={message.id} alt={t("Imagem recebida")} />;
+      return <ImageMedia messageId={message.id} alt={t("Image received")} />;
     case "sticker":
       return <StickerMedia messageId={message.id} />;
     case "audio": {
@@ -70,7 +70,7 @@ export function MediaRenderer({
                 data-testid="rotulo-transcricao"
                 className="text-[10px] uppercase tracking-wide opacity-70"
               >
-                {t("Transcrição")}
+                {t("Transcript")}
               </span>
               <p
                 data-testid="transcricao-de-audio"
@@ -84,7 +84,7 @@ export function MediaRenderer({
               data-testid="transcricao-de-audio-pendente"
               className="text-sm leading-relaxed opacity-60"
             >
-              {t("Transcrevendo…")}
+              {t("Transcribing…")}
             </p>
           ) : null}
         </div>

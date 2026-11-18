@@ -87,7 +87,7 @@ const NOVO: AgentInboxItem = {
   ref_id: "prop-nova",
   status: "open",
   created_at: "2026-09-27T10:00:00Z",
-  destination: { estado: "disponivel", rotulo: "Abrir proposta", href: "/app/proposals/prop-nova" },
+  destination: { estado: "disponivel", rotulo: "Open proposal", href: "/app/proposals/prop-nova" },
 };
 
 const DE_OUTRO_KIND: AgentInboxItem = {
@@ -159,8 +159,8 @@ describe("aviso de proposta em destaque", () => {
 
     const aviso = await screen.findByTestId("aviso-proposta-destaque");
     expect(aviso).toHaveTextContent("Proposta da Ana — Condomínio Alvorada");
-    expect(aviso).toHaveTextContent("A IA preparou uma proposta. Confira antes de enviar.");
-    expect(screen.getByRole("link", { name: "Abrir proposta" })).toHaveAttribute(
+    expect(aviso).toHaveTextContent("The AI prepared a proposal. Check it before sending.");
+    expect(screen.getByRole("link", { name: "Open proposal" })).toHaveAttribute(
       "href",
       "/app/proposals/prop-nova",
     );
@@ -226,7 +226,7 @@ describe("aviso de proposta em destaque", () => {
     rerender(<AvisoDePropostaEmDestaque />);
     await screen.findByTestId("aviso-proposta-destaque");
 
-    fireEvent.click(screen.getByRole("link", { name: "Abrir proposta" }));
+    fireEvent.click(screen.getByRole("link", { name: "Open proposal" }));
     expect(cartao()).toBeNull();
 
     // A proposta fica aberta na frente da pessoa; o cartão não pode reaparecer

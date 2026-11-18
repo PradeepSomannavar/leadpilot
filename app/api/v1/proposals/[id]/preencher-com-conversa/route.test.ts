@@ -67,7 +67,7 @@ function montarMundo(opts: MundoOpts = {}) {
       full_name: "Test User",
       avatar_url: null,
       is_platform_admin: false,
-      idioma: "pt-BR",
+      idioma: "en",
       organizations: [],
     },
     org: { orgId: ORG_ID, name: "Test Org", role: "manager" },
@@ -137,7 +137,7 @@ function montarMundo(opts: MundoOpts = {}) {
   vi.mocked(montarDocumentoDaProposta).mockImplementation(async () => {
     documentoMontado = true;
     if (opts.camposFaltando === undefined) {
-      return { camposFaltando: [{ caminho: "project.objective", rotulo: "Objetivo do projeto", onde: "briefing", secoes: [] }] } as never;
+      return { camposFaltando: [{ caminho: "project.objective", rotulo: "Project goal", onde: "briefing", secoes: [] }] } as never;
     }
     if (opts.camposFaltando === null) return null;
     return { camposFaltando: opts.camposFaltando } as never;
@@ -215,7 +215,7 @@ describe("POST /api/v1/proposals/[id]/preencher-com-conversa", () => {
 
   it("só falta campo onde !== briefing (ex.: prazo): sugestoes [], sem chamar a IA", async () => {
     const mundo = montarMundo({
-      camposFaltando: [{ caminho: "terms.deadline_days", rotulo: "Prazo", onde: "prazo" }],
+      camposFaltando: [{ caminho: "terms.deadline_days", rotulo: "Deadline", onde: "prazo" }],
     });
     const res = await mundo.POST();
     expect(res.status).toBe(200);
@@ -237,16 +237,16 @@ describe("POST /api/v1/proposals/[id]/preencher-com-conversa", () => {
 
   it("caminho feliz: recebe só os campos de briefing e devolve a sugestão", async () => {
     const mundo = montarMundo({
-      sugestao: [{ campo: "project.objective", rotulo: "Objetivo do projeto", valor: "Gerar contato de comprador" }],
+      sugestao: [{ campo: "project.objective", rotulo: "Project goal", valor: "Gerar contato de comprador" }],
     });
     const res = await mundo.POST();
     expect(res.status).toBe(200);
     expect(res.body.data).toEqual({
       disponivel: true,
       motivo: null,
-      sugestoes: [{ campo: "project.objective", rotulo: "Objetivo do projeto", valor: "Gerar contato de comprador" }],
+      sugestoes: [{ campo: "project.objective", rotulo: "Project goal", valor: "Gerar contato de comprador" }],
     });
-    expect(mundo.camposRecebidos).toEqual([{ caminho: "project.objective", rotulo: "Objetivo do projeto" }]);
+    expect(mundo.camposRecebidos).toEqual([{ caminho: "project.objective", rotulo: "Project goal" }]);
   });
 
   it("orçamento estourado (LlmBudgetExceededError): 200 com disponivel=false, motivo da mensagem do erro", async () => {

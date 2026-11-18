@@ -324,11 +324,11 @@ describe("o recomendado da tela", () => {
   // (#2890) vive em conversoes-recomendado-respeita-o-canal.test.tsx.
   it.each([
     ["ORÇAMENTO ENVIADO", "InitiateCheckout"],
-    ["Proposta", "InitiateCheckout"],
+    ["Proposal", "InitiateCheckout"],
     ["VISITA AGENDADA", "LeadSubmitted"],
-    ["Lead qualificado", "QualifiedLead"],
+    ["Qualified lead", "QualifiedLead"],
     ["COMPROU", null],
-    ["Novo contato", null],
+    ["New contact", null],
   ])("%s → %s", (nome, esperado) => {
     expect(eventoRecomendadoParaMeta(nome, true)).toBe(esperado);
   });

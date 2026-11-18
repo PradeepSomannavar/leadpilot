@@ -14,17 +14,17 @@ describe("camposDoFunil", () => {
   it("ignora entradas que não passam no schema", () => {
     expect(
       camposDoFunil({
-        fields: [{ key: "endereco", label: "Endereço", type: "text" }, { key: "??" }],
+        fields: [{ key: "endereco", label: "Address", type: "text" }, { key: "??" }],
       }),
-    ).toEqual([{ key: "endereco", label: "Endereço", type: "text" }]);
+    ).toEqual([{ key: "endereco", label: "Address", type: "text" }]);
   });
 });
 
 describe("settingsDoEmbed", () => {
   it("lê o objeto to-one do PostgREST", () => {
     expect(
-      settingsDoEmbed({ settings: { fields: [{ key: "empresa", label: "Empresa", type: "text" }] } }),
-    ).toEqual({ fields: [{ key: "empresa", label: "Empresa", type: "text" }] });
+      settingsDoEmbed({ settings: { fields: [{ key: "empresa", label: "Business", type: "text" }] } }),
+    ).toEqual({ fields: [{ key: "empresa", label: "Business", type: "text" }] });
   });
 
   it("lê array (relação que vacilou) pelo primeiro item", () => {
@@ -55,8 +55,8 @@ describe("camposPorEscopo (issue #2791)", () => {
   const settings = {
     fields: [
       { key: "cor_favorita", label: "Cor favorita", type: "text", escopo: "contato" },
-      { key: "prazo", label: "Prazo", type: "date", escopo: "negocio" },
-      { key: "endereco", label: "Endereço", type: "text" },
+      { key: "prazo", label: "Deadline", type: "date", escopo: "negocio" },
+      { key: "endereco", label: "Address", type: "text" },
     ],
   };
   const campos = camposDoFunil(settings);
@@ -100,7 +100,7 @@ describe("camposDeDataDoNegocio: o que o gatilho por data pode usar (achado na p
       { key: "nascimento", label: "Nascimento", type: "date", escopo: "contato" },
       { key: "entrega", label: "Entrega", type: "date", escopo: "negocio" },
       { key: "casamento", label: "Casamento", type: "date" },
-      { key: "endereco", label: "Endereço", type: "text" },
+      { key: "endereco", label: "Address", type: "text" },
     ],
   };
 

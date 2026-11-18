@@ -56,12 +56,12 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   const { id } = await ctx.params;
   const corpo = corpoSchema.safeParse(await req.json().catch(() => ({})));
   if (!z.string().uuid().safeParse(id).success || !corpo.success) {
-    return fail("validation_failed", t("Dados inválidos."), 422, { requestId });
+    return fail("validation_failed", t("Invalid data."), 422, { requestId });
   }
 
   const teto = await checkRateLimit(`mensagem-reenvio:${authz.user.id}`, TETO_POR_USUARIO, JANELA_SEGUNDOS);
   if (!teto.allowed) {
-    return fail("rate_limited", t("Muitas tentativas seguidas. Tente em um minuto."), 429, {
+    return fail("rate_limited", t("Too many attempts in a row. Try again in a minute."), 429, {
       requestId,
       headers: {
         "Retry-After": String(JANELA_SEGUNDOS),
@@ -74,19 +74,19 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   const supabase = await createClient();
   const { data: lida, error: erroDaLeitura } = await supabase.from("messages").select(COLUNAS)
     .eq("id", id).eq("organization_id", orgId).maybeSingle();
-  if (erroDaLeitura) return fail("internal_error", t("Erro ao buscar mensagem."), 500, { requestId });
-  if (!lida) return fail("not_found", t("Mensagem não encontrada."), 404, { requestId });
+  if (erroDaLeitura) return fail("internal_error", t("Error fetching message."), 500, { requestId });
+  if (!lida) return fail("not_found", t("Message not found."), 404, { requestId });
 
   const tipo = reenvioDaMensagem(lida, {
     userId: authz.user.id,
     podeReenviarDeOutros: roleAtLeast(authz.org.role, "manager"),
   });
   if (tipo === "nenhum") {
-    return fail("reenvio_indisponivel", t("Esta mensagem não pode ser reenviada."), 403, { requestId });
+    return fail("reenvio_indisponivel", t("This message can't be sent again."), 403, { requestId });
   }
   const confirmado = corpo.data.confirmado === true;
   if (tipo === "confirmar" && !confirmado) {
-    return fail("confirmacao_necessaria", t("Confirme antes de enviar de novo."), 409, { requestId });
+    return fail("confirmacao_necessaria", t("Confirm before sending again."), 409, { requestId });
   }
 
   // O handler não confere a janela de 24h para envio humano (a tela já barra o
@@ -94,10 +94,10 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   const { data: conversa } = await supabase.from("conversations")
     .select("id, last_inbound_at, channel_sessions:channel_session_id(provider)")
     .eq("id", lida.conversation_id).eq("organization_id", orgId).maybeSingle();
-  if (!conversa) return fail("not_found", t("Conversa não encontrada."), 404, { requestId });
+  if (!conversa) return fail("not_found", t("Conversation not found."), 404, { requestId });
   const sessao = conversa.channel_sessions as { provider?: string | null } | null;
   if (estadoDaJanela(sessao?.provider, conversa.last_inbound_at, new Date()).tipo === "fechada") {
-    return fail("janela_fechada", t("A janela de 24 horas fechou. Envie um modelo aprovado ou aguarde o cliente escrever."), 422, { requestId });
+    return fail("janela_fechada", t("The 24-hour window has closed. Send an approved template or wait for the customer to write."), 422, { requestId });
   }
 
   const metadataSemMotivo = Object.fromEntries(
@@ -118,7 +118,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     .eq("status", lida.status).eq("updated_at", lida.updated_at)
     .select("id, updated_at").maybeSingle();
   if (!travada) {
-    return fail("reenvio_em_curso", t("Esta mensagem já está sendo reenviada."), 409, { requestId });
+    return fail("reenvio_em_curso", t("This message is already being sent again."), 409, { requestId });
   }
 
   const input: SendMessageInput = {

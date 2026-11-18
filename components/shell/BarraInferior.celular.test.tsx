@@ -65,7 +65,7 @@ describe("a barra de abas do celular", () => {
   it("existe só abaixo de `md` — acima dela quem navega é a barra lateral", () => {
     estado.role = "admin";
     montar();
-    const barra = screen.getByRole("navigation", { name: "Navegação rápida" });
+    const barra = screen.getByRole("navigation", { name: "Quick navigation" });
     // `md:hidden` é o MESMO corte do `hidden md:block` da barra lateral no
     // `AppShell`. Se os dois divergirem, existe uma largura com duas navegações
     // na tela ou com nenhuma.
@@ -107,7 +107,7 @@ describe("a barra de abas do celular", () => {
     expect(BARRA_INFERIOR.distancia).toBe(0);
     expect(BARRA_INFERIOR.dono).toBe("components/shell/BarraInferior.tsx");
     montar();
-    const barra = screen.getByRole("navigation", { name: "Navegação rápida" });
+    const barra = screen.getByRole("navigation", { name: "Quick navigation" });
     expect(barra.style.bottom).toBe("0px");
   });
 

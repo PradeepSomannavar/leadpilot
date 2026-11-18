@@ -89,13 +89,13 @@ export function linkDaProposta(base: string, propostaId: string): string {
 
 export function montarAvisoDeProposta(e: { marca: string; idioma: Idioma; titulo: string | null; cliente: string | null; link: string }): string {
   const t = (texto: string): string => traduzir(texto, e.idioma);
-  const linhas = [`📄 ${e.marca}: ${t("a IA rascunhou uma proposta")}`, ""];
+  const linhas = [`📄 ${e.marca}: ${t("the AI drafted a proposal")}`, ""];
   const titulo = (e.titulo ?? "").trim().slice(0, 80);
-  if (titulo) linhas.push(`${t("Proposta")}: ${titulo}`);
+  if (titulo) linhas.push(`${t("Proposal")}: ${titulo}`);
   const cliente = primeiroNome(e.cliente);
-  if (cliente) linhas.push(`${t("Cliente")}: ${cliente}`);
-  linhas.push("", `${t("Revisar e enviar")}: ${e.link}`, "");
-  linhas.push(t("Responder aqui não chega ao cliente — abra o link para revisar."));
+  if (cliente) linhas.push(`${t("Client")}: ${cliente}`);
+  linhas.push("", `${t("Review and send")}: ${e.link}`, "");
+  linhas.push(t("Replying here doesn't reach the client — open the link to review."));
   return linhas.join("\n");
 }
 

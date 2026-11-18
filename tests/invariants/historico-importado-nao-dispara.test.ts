@@ -43,7 +43,7 @@ afterAll(async () => pool.end());
 
 const IMPORTADA = { historico_importado: "true" };
 
-async function novoContato(nome = "Histórico") {
+async function novoContato(nome = "History") {
   const contact = randomUUID();
   await pool.query("insert into contacts(id,organization_id,display_name) values($1,$2,$3)", [
     contact,

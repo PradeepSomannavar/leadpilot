@@ -15,7 +15,7 @@ const FIXOS_OK = {
   prefixo: "wp_",
   post_type: "imovel",
   campos: [
-    { chave: "preco", rotulo: "Preço de venda", meta_key: "preco", tipo: "preco", filtro: "maximo" },
+    { chave: "preco", rotulo: "Selling price", meta_key: "preco", tipo: "preco", filtro: "maximo" },
   ],
   categorias: [],
 };
@@ -38,7 +38,7 @@ describe("validarFixosDaReceita — o motivo vem pelo caminho inteiro", () => {
       categorias: [
         {
           chave: "bairro",
-          rotulo: "Bairro",
+          rotulo: "Neighborhood",
           taxonomia: "Localizacao",
           nivel: "filho",
           filtro: "contem",
@@ -73,7 +73,7 @@ describe("validarFixosDaReceita — o motivo vem pelo caminho inteiro", () => {
       ...FIXOS_OK,
       campos: [
         ...FIXOS_OK.campos,
-        { chave: "preco", rotulo: "Outro", meta_key: "preco2", tipo: "texto", filtro: "nenhum" },
+        { chave: "preco", rotulo: "Other", meta_key: "preco2", tipo: "texto", filtro: "nenhum" },
       ],
     });
 
@@ -85,7 +85,7 @@ describe("validarFixosDaReceita — o motivo vem pelo caminho inteiro", () => {
     const motivos = motivosDe({
       ...FIXOS_OK,
       campos: [
-        { chave: "id", rotulo: "Identificador", meta_key: "identificador", tipo: "texto", filtro: "nenhum" },
+        { chave: "id", rotulo: "Identifier", meta_key: "identificador", tipo: "texto", filtro: "nenhum" },
       ],
     });
 

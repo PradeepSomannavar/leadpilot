@@ -244,7 +244,7 @@ const NO_ESPERA = {
 const NO_FIM = {
   id: "fim",
   type: "end",
-  label: "Fim",
+  label: "End",
   position: { x: 0, y: 0 },
   config: { outcome: "exhausted" },
 } as never;

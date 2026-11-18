@@ -56,8 +56,8 @@ export function RecoveryCodesPanel({ codes, onAcknowledge }: RecoveryCodesPanelP
 
   const handleCopy = async () => {
     const ok = await copyToClipboard(codes.join("\n"));
-    if (ok) toast.success(t("Códigos copiados para a área de transferência."));
-    else toast.error(t("Não foi possível copiar. Selecione e copie manualmente."));
+    if (ok) toast.success(t("Codes copied to clipboard."));
+    else toast.error(t("Couldn't copy. Select and copy manually."));
   };
 
   const handleDownload = () => {
@@ -70,16 +70,16 @@ export function RecoveryCodesPanel({ codes, onAcknowledge }: RecoveryCodesPanelP
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    toast.success(t("Arquivo baixado."));
+    toast.success(t("File downloaded."));
   };
 
   return (
     <div className="space-y-4">
       <div className="rounded-md border border-border bg-muted/40 p-4">
         <p className="mb-3 text-sm text-muted-foreground">
-          {t("Salve esses 10 códigos em um local seguro. Cada um pode ser usado")}{" "}
-          <strong>{t("uma única vez")}</strong> {t("para entrar caso você perca acesso ao autenticador.")}{" "}
-          {t("Eles")} <strong>{t("não serão mostrados novamente")}</strong>.
+          {t("Save these 10 codes in a safe place. Each one can be used")}{" "}
+          <strong>{t("only once")}</strong> {t("to sign in if you lose access to your authenticator.")}{" "}
+          {t("The codes")} <strong>{t("won't be shown again")}</strong>.
         </p>
         <div className="grid grid-cols-2 gap-2">
           {codes.map((c, i) => (
@@ -95,10 +95,10 @@ export function RecoveryCodesPanel({ codes, onAcknowledge }: RecoveryCodesPanelP
 
       <div className="flex gap-2">
         <Button type="button" variant="outline" className="flex-1" onClick={handleCopy}>
-          {t("Copiar todos")}
+          {t("Copy all")}
         </Button>
         <Button type="button" variant="outline" className="flex-1" onClick={handleDownload}>
-          {t("Baixar .txt")}
+          {t("Download .txt")}
         </Button>
       </div>
 
@@ -109,7 +109,7 @@ export function RecoveryCodesPanel({ codes, onAcknowledge }: RecoveryCodesPanelP
           onChange={(e) => setAcked(e.target.checked)}
           className="mt-0.5 h-4 w-4 rounded-md border-border"
         />
-        <span>{t("Salvei meus códigos em local seguro.")}</span>
+        <span>{t("I saved my codes in a safe place.")}</span>
       </label>
 
       <Button
@@ -118,7 +118,7 @@ export function RecoveryCodesPanel({ codes, onAcknowledge }: RecoveryCodesPanelP
         disabled={!acked}
         onClick={onAcknowledge}
       >
-        {t("Concluir")}
+        {t("Finish")}
       </Button>
     </div>
   );

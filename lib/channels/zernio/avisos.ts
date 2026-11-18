@@ -59,27 +59,27 @@ const GRAVIDADE_DO_TEMPLATE: Record<string, "info" | "warn" | "critical"> = {
  * algo" a "não dá mais para enviar".
  */
 const GRAVIDADE_DO_NUMERO: Record<string, { sev: "info" | "warn" | "critical"; texto: string }> = {
-  "whatsapp.number.activated": { sev: "info", texto: "Número ativado." },
-  "whatsapp.number.reactivated": { sev: "info", texto: "Número reativado." },
-  "whatsapp.number.kyc_submitted": { sev: "info", texto: "Documentação enviada para verificação." },
+  "whatsapp.number.activated": { sev: "info", texto: "Number activated." },
+  "whatsapp.number.reactivated": { sev: "info", texto: "Number reactivated." },
+  "whatsapp.number.kyc_submitted": { sev: "info", texto: "Documentation submitted for verification." },
   "whatsapp.number.verification_required": {
     sev: "warn",
-    texto: "A plataforma pede verificação deste número.",
+    texto: "The platform requires verification for this number.",
   },
   "whatsapp.number.action_required": {
     sev: "warn",
-    texto: "A plataforma pede uma ação neste número.",
+    texto: "The platform requires an action on this number.",
   },
-  "whatsapp.number.declined": { sev: "critical", texto: "Número recusado pela plataforma." },
-  "whatsapp.number.suspended": { sev: "critical", texto: "Número SUSPENSO — não é possível enviar." },
+  "whatsapp.number.declined": { sev: "critical", texto: "Number rejected by the platform." },
+  "whatsapp.number.suspended": { sev: "critical", texto: "Number SUSPENDED — can't send." },
   "whatsapp.number.released": {
     sev: "critical",
-    texto: "Número liberado e não utilizável (terminal).",
+    texto: "Number released and unusable (terminal).",
   },
-  "account.disconnected": { sev: "critical", texto: "A conta do canal foi desconectada." },
-  "account.connected": { sev: "info", texto: "Conta do canal conectada." },
-  "verification.failed": { sev: "critical", texto: "Verificação recusada." },
-  "verification.approved": { sev: "info", texto: "Verificação aprovada." },
+  "account.disconnected": { sev: "critical", texto: "The channel account was disconnected." },
+  "account.connected": { sev: "info", texto: "Channel account connected." },
+  "verification.failed": { sev: "critical", texto: "Verification rejected." },
+  "verification.approved": { sev: "info", texto: "Verification approved." },
 };
 
 /** O evento merece um aviso? `null` quando não é dos nossos. */
@@ -90,7 +90,7 @@ export function avisoDoEvento(payload: unknown): AvisoDeCanal | null {
 
   if (evento === "whatsapp.template.status_updated") {
     const t = obj(p.template) ?? {};
-    const nome = str(t.name) ?? "(sem nome)";
+    const nome = str(t.name) ?? "(no name)";
     const estado = (str(t.status) ?? "UNKNOWN").toUpperCase();
     const motivo = str(t.reason);
     return {

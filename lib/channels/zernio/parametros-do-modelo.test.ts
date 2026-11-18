@@ -23,7 +23,7 @@ describe("parametrosDoParceiro", () => {
     const c = contrato([
       { type: "HEADER", format: "TEXT", text: "Oferta {{1}}" },
       { type: "BODY", text: "Olá {{1}}, sua {{2}} está esperando" },
-      { type: "BUTTONS", buttons: [{ type: "QUICK_REPLY", text: "Sim" }, { type: "URL", text: "Ver", url: "https://x.com/{{1}}" }] },
+      { type: "BUTTONS", buttons: [{ type: "QUICK_REPLY", text: "Yes" }, { type: "URL", text: "View", url: "https://x.com/{{1}}" }] },
     ]);
     const r = parametrosDoParceiro(c, { "button1:1": "cafeteira", "2": "encomenda", "header:1": "Liquidação", "1": "Maria" });
     expect(r.templateParams).toEqual(["Liquidação", "Maria", "encomenda", "cafeteira"]);
@@ -46,7 +46,7 @@ describe("parametrosDoParceiro", () => {
   it("cupom de copiar vai em templateButtonParams, pelo índice do botão", () => {
     const c = contrato([
       { type: "BODY", text: "Seu cupom" },
-      { type: "BUTTONS", buttons: [{ type: "COPY_CODE", text: "Copiar" }] },
+      { type: "BUTTONS", buttons: [{ type: "COPY_CODE", text: "Copy" }] },
     ]);
     expect(parametrosDoParceiro(c, { "button0:1": "CAFE10" })).toEqual({
       templateParams: [],

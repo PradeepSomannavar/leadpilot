@@ -52,7 +52,7 @@ function estado(): EstadoDaTelaDoAvisoDeAgendamento {
     },
     aviso_de_caso: { destino_mascarado: "+55 31 9****-6398", channel_session_id: CONEXAO_DO_CASO },
     conexoes: [
-      { id: CONEXAO_PROPRIA, nome: "Agenda", status: "WORKING", aceitaMensagemLivre: true },
+      { id: CONEXAO_PROPRIA, nome: "Calendar", status: "WORKING", aceitaMensagemLivre: true },
       { id: CONEXAO_DO_CASO, nome: "Plantão", status: "WORKING", aceitaMensagemLivre: true },
     ],
     entregas: [],
@@ -86,7 +86,7 @@ afterEach(cleanup);
 describe("o grupo do aviso acompanha a conexão que envia", () => {
   it("controle: sem trocar a conexão, salvar manda o grupo salvo", async () => {
     montar();
-    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(salvar).toHaveBeenCalledTimes(1));
     expect(salvar.mock.calls[0]?.[0]).toMatchObject({
       usa_numero_do_aviso_de_caso: false,
@@ -97,11 +97,11 @@ describe("o grupo do aviso acompanha a conexão que envia", () => {
 
   it("ligar 'usar o mesmo número do aviso de caso' troca a conexão e o PUT sai sem o grupo da conexão anterior", async () => {
     montar();
-    fireEvent.click(screen.getByRole("switch", { name: "Usar o mesmo número do aviso de caso" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Use the same number as the case alert" }));
     // A lista de grupos passa a ser pedida para a conexão do caso.
     expect(grupos).toHaveBeenLastCalledWith(CONEXAO_DO_CASO);
 
-    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(salvar).toHaveBeenCalledTimes(1));
     expect(salvar.mock.calls[0]?.[0]).toMatchObject({
       usa_numero_do_aviso_de_caso: true,
@@ -111,7 +111,7 @@ describe("o grupo do aviso acompanha a conexão que envia", () => {
 
   it("o grupo de outra conexão não aparece como 'Grupo salvo' depois da troca", () => {
     montar();
-    fireEvent.click(screen.getByRole("switch", { name: "Usar o mesmo número do aviso de caso" }));
-    expect(screen.queryByText("Grupo salvo")).toBeNull();
+    fireEvent.click(screen.getByRole("switch", { name: "Use the same number as the case alert" }));
+    expect(screen.queryByText("Group saved")).toBeNull();
   });
 });

@@ -57,7 +57,7 @@ describe("painel do inbox — o botão de tags diz de quem é a tag", () => {
       </QueryClientProvider>,
     );
 
-    expect(await screen.findByRole("button", { name: "Tags do contato" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Contact tags" })).toBeTruthy();
     // Guarda contra a volta do rótulo ambíguo: "Tag" exato, não o prefixo.
     expect(screen.queryByRole("button", { name: "Tag" })).toBeNull();
   });

@@ -319,7 +319,7 @@ describe("falha ao gravar o card mantém a proposta pendente e o protocolo da AP
     expect(r.headers.get("content-type")).toContain("application/json");
     expect(r.headers.get("x-request-id")).toBeTruthy();
     expect(corpo).toEqual({
-      error: { code: "internal_error", message: "Não foi possível gravar o dado." },
+      error: { code: "internal_error", message: "It wasn't possible to save the data." },
     });
     expect(JSON.stringify(corpo)).not.toContain(VALOR_PESSOAL);
     expect(h.db.lead_field_proposals[0]).toMatchObject({

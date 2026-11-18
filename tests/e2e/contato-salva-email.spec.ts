@@ -55,7 +55,7 @@ async function login(page: Page): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(creds.users.manager!.email);
   await page.locator("#password").fill(creds.password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app/, { timeout: 30_000 });
 }
 
@@ -134,9 +134,9 @@ test("documento inválido avisa no campo; corrigir permite criar e vazio continu
     }
   });
   try {
-    await page.getByRole("button", { name: "Novo contato", exact: true }).click();
-    const dialogo = page.getByRole("dialog", { name: "Novo contato", exact: true });
-    await dialogo.getByLabel("Nome", { exact: true }).fill(`Documento corrigido ${sufixo}`);
+    await page.getByRole("button", { name: "New contact", exact: true }).click();
+    const dialogo = page.getByRole("dialog", { name: "New contact", exact: true });
+    await dialogo.getByLabel("Name", { exact: true }).fill(`Documento corrigido ${sufixo}`);
     await dialogo.getByLabel("Email", { exact: true }).fill(`documento.${sufixo}@example.test`);
     const documento = dialogo.getByLabel(/CPF/);
     await documento.fill("123.456.789-00");
@@ -147,17 +147,17 @@ test("documento inválido avisa no campo; corrigir permite criar e vazio continu
     fs.mkdirSync("evidence/lote-bugfixes-01a178b3", { recursive: true });
     await page.screenshot({ path: "evidence/lote-bugfixes-01a178b3/documento-invalido-junto-do-campo.png" });
     // Com o documento inválido o envio fica impedido (#3621): o botão nem aceita o clique.
-    await expect(dialogo.getByRole("button", { name: "Criar contato", exact: true })).toBeDisabled();
+    await expect(dialogo.getByRole("button", { name: "Create contact", exact: true })).toBeDisabled();
     await expect(dialogo.getByRole("alert")).toHaveText("CPF inválido");
 
     await documento.fill("529.982.247-25");
     await documento.press("Tab");
     await expect(dialogo.getByRole("alert")).toHaveCount(0);
-    await expect(dialogo.getByRole("button", { name: "Criar contato", exact: true })).toBeEnabled();
+    await expect(dialogo.getByRole("button", { name: "Create contact", exact: true })).toBeEnabled();
     const salvo = page.waitForResponse(
       (r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/api/v1/contacts",
     );
-    await dialogo.getByRole("button", { name: "Criar contato", exact: true }).click();
+    await dialogo.getByRole("button", { name: "Create contact", exact: true }).click();
     const resposta = await salvo;
     expect(resposta.status()).toBe(201);
     criados.push(
@@ -167,8 +167,8 @@ test("documento inválido avisa no campo; corrigir permite criar e vazio continu
     // A tentativa inválida não chegou à rota: só o documento corrigido saiu.
     expect(documentosEnviados).toEqual(["529.982.247-25"]);
 
-    await page.getByRole("button", { name: "Novo contato", exact: true }).click();
-    await dialogo.getByLabel("Nome", { exact: true }).fill(`Sem documento ${sufixo}`);
+    await page.getByRole("button", { name: "New contact", exact: true }).click();
+    await dialogo.getByLabel("Name", { exact: true }).fill(`Sem documento ${sufixo}`);
     await dialogo.getByLabel("Email", { exact: true }).fill(`sem.documento.${sufixo}@example.test`);
     await dialogo.getByLabel(/CPF/).focus();
     await dialogo.getByLabel(/CPF/).press("Tab");
@@ -176,7 +176,7 @@ test("documento inválido avisa no campo; corrigir permite criar e vazio continu
     const salvoSemDocumento = page.waitForResponse(
       (r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/api/v1/contacts",
     );
-    await dialogo.getByRole("button", { name: "Criar contato", exact: true }).click();
+    await dialogo.getByRole("button", { name: "Create contact", exact: true }).click();
     const semDocumento = await salvoSemDocumento;
     expect(semDocumento.status()).toBe(201);
     criados.push(
@@ -206,17 +206,17 @@ test("documento segue Portugal: CPF brasileiro não passa como NIF", async ({ pa
   let contatoId: string | undefined;
   try {
     await login(page);
-    const dialogo = page.getByRole("dialog", { name: "Novo contato", exact: true });
+    const dialogo = page.getByRole("dialog", { name: "New contact", exact: true });
     const documento = dialogo.getByLabel(/NIF/);
     // O país foi gravado direto no banco, e os casos anteriores desta conta já
     // aqueceram o snapshot da empresa no cache curto (#3696): ele chega à tela
     // quando a entrada vence, não na recarga seguinte.
     await esperarEscritaDeFora(async () => {
       await page.goto("/app/contacts");
-      await page.getByRole("button", { name: "Novo contato", exact: true }).click();
+      await page.getByRole("button", { name: "New contact", exact: true }).click();
       await expect(documento).toBeVisible({ timeout: 3_000 });
     });
-    await dialogo.getByLabel("Nome", { exact: true }).fill(`Documento PT ${sufixo}`);
+    await dialogo.getByLabel("Name", { exact: true }).fill(`Documento PT ${sufixo}`);
     await documento.fill("52998224725");
     await documento.press("Tab");
     await expect(dialogo.getByRole("alert")).toHaveText("NIF inválido");
@@ -225,7 +225,7 @@ test("documento segue Portugal: CPF brasileiro não passa como NIF", async ({ pa
     await documento.press("Tab");
     await expect(dialogo.getByRole("alert")).toHaveCount(0);
     const salvo = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/api/v1/contacts");
-    await dialogo.getByRole("button", { name: "Criar contato", exact: true }).click();
+    await dialogo.getByRole("button", { name: "Create contact", exact: true }).click();
     const resposta = await salvo;
     expect(resposta.status()).toBe(201);
     contatoId = ((await resposta.json()) as { data: { contact: { id: string } } }).data.contact.id;

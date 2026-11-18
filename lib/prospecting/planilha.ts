@@ -95,7 +95,7 @@ export function lerPlanilhaDeProspeccao(sheet: SheetMatrix): LeituraDaPlanilhaDe
     return {
       erro:
         "A planilha precisa de uma coluna com o nome da empresa e outra com o telefone. " +
-        `Encontrei: ${encontradas.join(", ") || "nenhuma coluna"}. ` +
+        `Encontrei: ${encontradas.join(", ") || "no column"}. ` +
         `Nomes aceitos para a empresa: ${COLUNAS.name.join(", ")}. ` +
         `Nomes aceitos para o telefone: ${COLUNAS.phone.join(", ")}.`,
     };

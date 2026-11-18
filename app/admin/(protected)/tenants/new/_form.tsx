@@ -165,17 +165,17 @@ export function NewTenantForm({
         ...(agenciasLigado ? { agencia: values.agencia } : {}),
       });
 
-      toast.success(t("Tenant criado com sucesso!"));
+      toast.success(t("Tenant created successfully!"));
       setCreated(result.data);
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.code === "conflict") {
-          form.setError("slug", { message: t("Este slug já está em uso") });
+          form.setError("slug", { message: t("This slug is already in use") });
           return;
         }
-        toast.error(`${t("Erro ao criar tenant:")} ${err.message}`);
+        toast.error(`${t("Error creating tenant:")} ${err.message}`);
       } else {
-        toast.error(t("Erro inesperado ao criar tenant"));
+        toast.error(t("Unexpected error creating tenant"));
       }
     }
   });
@@ -187,46 +187,46 @@ export function NewTenantForm({
     return (
       <Card className="mx-auto max-w-2xl">
         <CardHeader>
-          <CardTitle>{t("Organização criada")}</CardTitle>
+          <CardTitle>{t("Organization created")}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <p>
-            {t("Você já é administrador de")} {created.display_name}.
+            {t("You're already an admin of")} {created.display_name}.
           </p>
           {created.owner_invitation && (
             <div className="space-y-3">
               <p>
                 {created.owner_invitation.email_dispatched
-                  ? t("Convite enviado por e-mail.")
+                  ? t("Invitation sent by email.")
                   : t(
-                      "O envio por e-mail não foi confirmado. Copie o link e compartilhe com o responsável.",
+                      "The email wasn't confirmed as sent. Copy the link and share it with the person in charge.",
                     )}
               </p>
-              <Label htmlFor="owner-invite">{t("Link do convite")}</Label>
+              <Label htmlFor="owner-invite">{t("Invitation link")}</Label>
               <Input id="owner-invite" readOnly value={created.owner_invitation.accept_url} />
               <p>
-                {t("Válido até")}{" "}
+                {t("Valid until")}{" "}
                 {new Date(created.owner_invitation.expires_at).toLocaleString(idioma)}.
               </p>
               <Button
                 onClick={async () => {
                   if (await copyToClipboard(created.owner_invitation!.accept_url))
-                    toast.success(t("Link copiado"));
-                  else toast.error(t("Selecione e copie o link acima."));
+                    toast.success(t("Link copied"));
+                  else toast.error(t("Select and copy the link above."));
                 }}
               >
-                {t("Copiar convite")}
+                {t("Copy invitation")}
               </Button>
               <p className="text-sm text-muted-foreground">
-                {t("Se o convite vencer, abra Equipe na organização para gerar outro.")}
+                {t("If the invitation expires, open Team in the organization to generate another one.")}
               </p>
             </div>
           )}
           <Button asChild>
-            <a href="/app">{t("Voltar ao aplicativo")}</a>
+            <a href="/app">{t("Back to the app")}</a>
           </Button>
           <Button variant="outline" asChild>
-            <a href={`/admin/tenants/${created.id}`}>{t("Ver organização")}</a>
+            <a href={`/admin/tenants/${created.id}`}>{t("View organization")}</a>
           </Button>
         </CardContent>
       </Card>
@@ -235,26 +235,26 @@ export function NewTenantForm({
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{t("Nova organização")}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("New organization")}</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          {t("Você terá acesso como administrador e poderá concluir a configuração inicial.")}
+          {t("You'll have admin access and will be able to complete the initial setup.")}
         </p>
       </div>
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">{t("Dados da organização")}</CardTitle>
+          <CardTitle className="text-base">{t("Organization details")}</CardTitle>
         </CardHeader>
         <CardContent>
           <form onSubmit={onSubmit} className="space-y-5" noValidate>
             {/* display_name */}
             <div className="space-y-1.5">
               <Label htmlFor="display_name">
-                {t("Nome de exibição")} <span className="text-error-fg">*</span>
+                {t("Display name")} <span className="text-error-fg">*</span>
               </Label>
               <Input
                 id="display_name"
-                placeholder={t("Loja da Maria")}
+                placeholder={t("Maria’s Store")}
                 {...register("display_name")}
                 onChange={(e) => handleDisplayNameChange(e.target.value)}
                 aria-invalid={!!errors.display_name}
@@ -278,7 +278,7 @@ export function NewTenantForm({
                 className="font-mono"
               />
               <p className="text-xs text-muted-foreground">
-                {t("Apenas letras minúsculas, números e hífens. Gerado automaticamente.")}
+                {t("Only lowercase letters, numbers, and hyphens. Generated automatically.")}
               </p>
               {errors.slug && (
                 <p className="text-xs text-error-fg">{t(errors.slug.message ?? "")}</p>
@@ -287,7 +287,7 @@ export function NewTenantForm({
 
             {/* legal_name */}
             <div className="space-y-1.5">
-              <Label htmlFor="legal_name">{t("Razão social")}</Label>
+              <Label htmlFor="legal_name">{t("Legal name")}</Label>
               <Input
                 id="legal_name"
                 placeholder={t("Maria da Silva LTDA")}
@@ -320,20 +320,20 @@ export function NewTenantForm({
             {/* plano: com a cobrança ligada, o plano de cobrança substitui o rótulo antigo (D-2) */}
             {cobranca.ligada ? (
               <div className="space-y-1.5">
-                <Label htmlFor="plano_id">{t("Plano de cobrança")}</Label>
+                <Label htmlFor="plano_id">{t("Billing plan")}</Label>
                 <Select
                   value={planoIdValue ?? ISENTA}
                   onValueChange={(v) => setValue("plano_id", v === ISENTA ? undefined : v)}
                 >
-                  <SelectTrigger id="plano_id" aria-label={t("Plano de cobrança")}>
+                  <SelectTrigger id="plano_id" aria-label={t("Billing plan")}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value={ISENTA}>{t("Sem cobrança (isenta)")}</SelectItem>
+                    <SelectItem value={ISENTA}>{t("No billing (exempt)")}</SelectItem>
                     {cobranca.planos.map((p) => (
                       <SelectItem key={p.id} value={p.id}>
                         {p.nome} · {formatarPreco(p.preco_cents, p.moeda)}{" "}
-                        {p.intervalo === "mes" ? t("por mês") : t("por ano")} · {p.trial_dias} {t("dias de teste")}
+                        {p.intervalo === "mes" ? t("per month") : t("per year")} · {p.trial_dias} {t("trial days")}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -341,21 +341,21 @@ export function NewTenantForm({
                 <p className="text-xs text-muted-foreground">
                   {cobranca.planos.length === 0
                     ? t(
-                        "Nenhum plano criado ainda: a empresa nasce isenta. Crie planos em Cobrança e atribua um no painel da empresa.",
+                        "No plan created yet: the company starts exempt. Create plans in Billing and assign one in the company's panel.",
                       )
                     : t(
-                        "Com um plano, a empresa começa em teste grátis pelos dias do plano. Isenta, ela não paga e não tem limites.",
+                        "With a plan, the company starts on a free trial for the plan's days. When exempt, it doesn't pay and has no limits.",
                       )}
                 </p>
               </div>
             ) : (
               <div className="space-y-1.5">
-                <Label htmlFor="plan">{t("Plano")}</Label>
+                <Label htmlFor="plan">{t("Plan")}</Label>
                 <Select
                   value={planValue}
                   onValueChange={(v) => setValue("plan", v as "standard" | "pro" | "enterprise")}
                 >
-                  <SelectTrigger id="plan" aria-label={t("Plano")}>
+                  <SelectTrigger id="plan" aria-label={t("Plan")}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -374,9 +374,9 @@ export function NewTenantForm({
             <div className="space-y-3 rounded-lg border p-4">
               <label className="flex items-center gap-2">
                 <input type="checkbox" {...register("agencia.habilitada")} />
-                {t("Permitir que esta agência administre organizações clientes")}
+                {t("Allow this agency to manage client organizations")}
               </label>
-              <Label htmlFor="limite_clientes">{t("Limite de organizações clientes")}</Label>
+              <Label htmlFor="limite_clientes">{t("Client organization limit")}</Label>
               <Input
                 id="limite_clientes"
                 type="number"
@@ -387,11 +387,11 @@ export function NewTenantForm({
               />
               <label className="flex items-center gap-2">
                 <input type="checkbox" {...register("agencia.clientes_inclusos")} />
-                {t("Incluir clientes no acordo comercial da agência")}
+                {t("Include clients in the agency's commercial agreement")}
               </label>
               <p className="text-sm text-muted-foreground">
                 {t(
-                  "Autoriza criar clientes sem assinatura individual, mesmo com cobrança ativa. Valores e porcentagens são negociados separadamente; não há cobrança automática por cliente.",
+                  "Allows creating clients without an individual subscription, even with billing active. Amounts and percentages are negotiated separately; there's no automatic per-client charge.",
                 )}
               </p>
             </div>
@@ -399,7 +399,7 @@ export function NewTenantForm({
             {/* owner_email */}
             <div className="space-y-1.5">
               <Label htmlFor="owner_email">
-                {t("E-mail do responsável")} <span className="text-error-fg">*</span>
+                {t("Responsible party’s email")} <span className="text-error-fg">*</span>
               </Label>
               <Input
                 id="owner_email"
@@ -422,7 +422,7 @@ export function NewTenantForm({
             {moldeDeIa && (
               <p className="rounded-md bg-muted/50 p-3 text-sm text-muted-foreground" data-testid="aviso-molde-de-ia">
                 {t(
-                  "A IA desta empresa vai nascer copiada de {empresa}, o molde escolhido em Recursos opcionais: o modelo de cada função e o modelo padrão, com a chave de IA desta instalação.",
+                  "This company's AI will be copied from {empresa}, the template chosen in Optional features: the model for each function and the default model, with this installation's AI key.",
                 ).replace("{empresa}", moldeDeIa.nome)}
               </p>
             )}
@@ -436,7 +436,7 @@ export function NewTenantForm({
                   !interfaceTemDestino(ownerInterface, "admin")
                 }
               >
-                {isSubmitting ? t("Criando...") : t("Criar organização")}
+                {isSubmitting ? t("Creating...") : t("Create organization")}
               </Button>
               <Button
                 type="button"
@@ -444,7 +444,7 @@ export function NewTenantForm({
                 onClick={() => router.back()}
                 disabled={isSubmitting}
               >
-                {t("Cancelar")}
+                {t("Cancel")}
               </Button>
             </div>
           </form>

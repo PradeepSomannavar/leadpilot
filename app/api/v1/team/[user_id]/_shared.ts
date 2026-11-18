@@ -55,9 +55,9 @@ export async function changeMemberRole(
     .eq("user_id", targetUserId)
     .maybeSingle();
   if (fetchErr) return fail("internal_error", fetchErr.message, 500, { requestId });
-  if (!target) return fail("not_found", t("Membro não encontrado."), 404, { requestId });
+  if (!target) return fail("not_found", t("Member not found."), 404, { requestId });
   if (target.revoked_at) {
-    return fail("state_conflict", t("Membro está revogado."), 409, { requestId });
+    return fail("state_conflict", t("Member access is revoked."), 409, { requestId });
   }
 
   if (target.role === "admin" && input.role !== "admin") {
@@ -71,7 +71,7 @@ export async function changeMemberRole(
     if ((count ?? 0) <= 1) {
       return fail(
         "state_conflict",
-        t("Não é possível rebaixar o último admin do tenant."),
+        t("Can't demote the tenant's last admin."),
         409,
         { requestId },
       );

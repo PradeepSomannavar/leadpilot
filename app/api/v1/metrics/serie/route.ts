@@ -75,7 +75,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     granularidade: url.searchParams.get("granularidade") ?? undefined,
   });
   if (!parsed.success) {
-    return fail("validation_failed", t("Query inválida."), 422, {
+    return fail("validation_failed", t("Invalid query."), 422, {
       details: parsed.error.flatten().fieldErrors as Record<string, unknown>,
       requestId,
     });
@@ -86,7 +86,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     ? new Date(parsed.data.from)
     : new Date(to.getTime() - THIRTY_DAYS_MS);
   if (from.getTime() >= to.getTime()) {
-    return fail("validation_failed", t("Janela inválida: 'from' deve ser anterior a 'to'."), 422, {
+    return fail("validation_failed", t("Invalid window: 'from' must be before 'to'."), 422, {
       requestId,
     });
   }

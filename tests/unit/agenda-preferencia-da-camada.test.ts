@@ -42,13 +42,13 @@ const FUNIS: FunilComDatas[] = [
     nome: "Viagens",
     campos: [
       { key: "data_inicio", label: "Embarque" },
-      { key: "data_fim", label: "Retorno" },
+      { key: "data_fim", label: "Follow-up" },
     ],
   },
   {
     id: "p-frota",
     nome: "Frota",
-    campos: [{ key: "revisao", label: "Revisão" }],
+    campos: [{ key: "revisao", label: "Review" }],
   },
 ];
 

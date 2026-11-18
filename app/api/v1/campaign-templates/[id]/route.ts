@@ -37,7 +37,7 @@ export async function PATCH(
 
   const parsed = editarTemplateSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return fail("validation_failed", t("Dados inválidos."), 422, { requestId });
+    return fail("validation_failed", t("Invalid data."), 422, { requestId });
   }
 
   const mudanca: Record<string, unknown> = { updated_by: authz.user.id };

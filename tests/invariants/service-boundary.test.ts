@@ -229,7 +229,7 @@ describe("transição real de atendimento", () => {
     await pool.query("insert into contacts(id,organization_id,display_name) values($1,$2,$3)", [
       foreign,
       GOV_ORG,
-      "Outro",
+      "Other",
     ]);
     await expect(
       pool.query(
@@ -563,7 +563,7 @@ describe("transição real de atendimento", () => {
     await pool.query("insert into contacts(id,organization_id,display_name) values($1,$2,$3)", [
       winner,
       GOV_ORG,
-      "Principal",
+      "Primary",
     ]);
     const merge = await pool.connect();
     await merge.query("begin");

@@ -318,7 +318,7 @@ describe("crm_list_honorarios_parcelas: a parcela é do contrato, o contrato é 
 // ---------------------------------------------------------------------------
 
 describe("crm_get_conversation_history: o 404 não abre dois estados distintos", () => {
-  const NAOMEXISTE = new ApiError(404, "not_found", undefined, "req-1", "Conversa não encontrada.");
+  const NAOMEXISTE = new ApiError(404, "not_found", undefined, "req-1", "Conversation not found.");
 
   it("⭐ uuid INEXISTENTE é recusado como recusa, e não como 404", async () => {
     supabase = supabaseFalso({});

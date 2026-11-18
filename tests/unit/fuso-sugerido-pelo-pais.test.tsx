@@ -25,11 +25,11 @@ vi.mock("@/app/actions/settings/updateTenant", () => ({
 
 /** O `country: null` da coluna é o Brasil, e o fuso nasce no padrão do produto. */
 const BASE: TenantInput = {
-  display_name: "Empresa",
+  display_name: "Business",
   legal_name: "Empresa Lda",
   cnpj: null,
   timezone: "America/Sao_Paulo",
-  locale: "pt-BR",
+  locale: "en",
   currency: "BRL",
   media_retention_days: 365,
   media_retention_enforced: true,
@@ -59,9 +59,9 @@ function tela(country: string | null) {
 /** Escolhe um país no seletor e devolve o que o campo de fuso passou a mostrar. */
 async function escolherPais(nome: string) {
   const user = userEvent.setup();
-  await user.click(screen.getByLabelText("País"));
+  await user.click(screen.getByLabelText("Country"));
   await user.click(await screen.findByRole("option", { name: nome }));
-  return screen.getByLabelText("Fuso horário").textContent ?? "";
+  return screen.getByLabelText("Time zone").textContent ?? "";
 }
 
 describe("o seletor de país sugere o fuso do país escolhido", () => {
@@ -84,10 +84,10 @@ describe("o seletor de país sugere o fuso do país escolhido", () => {
     await escolherPais("Portugal");
 
     const user = userEvent.setup();
-    await user.click(screen.getByLabelText("Fuso horário"));
+    await user.click(screen.getByLabelText("Time zone"));
     await user.click(await screen.findByRole("option", { name: "Europe/Madrid" }));
 
-    const mostrado = screen.getByLabelText("Fuso horário").textContent ?? "";
+    const mostrado = screen.getByLabelText("Time zone").textContent ?? "";
     expect(mostrado).toContain("Europe/Madrid");
     expect(mostrado).not.toContain("Europe/Lisbon");
   });

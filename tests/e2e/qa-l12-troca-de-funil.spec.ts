@@ -40,8 +40,8 @@ test.describe("Lote 12 — #936 a troca de funil", () => {
     // O DESTINO declara os MESMOS campos personalizados que a origem — sem
     // isso o valor fica na linha e some da tela, e o teste mediria outra coisa.
     const campos = [
-      { key: "orcamento", label: "Orçamento", type: "text" },
-      { key: "bairro", label: "Bairro", type: "text" },
+      { key: "orcamento", label: "Budget", type: "text" },
+      { key: "bairro", label: "Neighborhood", type: "text" },
     ];
     origemId = await insere("crm_pipelines", {
       organization_id: c.org_id,
@@ -58,7 +58,7 @@ test.describe("Lote 12 — #936 a troca de funil", () => {
     etapaOrigem = await insere("crm_stages", {
       organization_id: c.org_id,
       pipeline_id: origemId,
-      name: "Aberto",
+      name: "Open",
       slug: `aberto-o-${S}`,
       position: 1000,
     });
@@ -66,7 +66,7 @@ test.describe("Lote 12 — #936 a troca de funil", () => {
     await insere("crm_stages", {
       organization_id: c.org_id,
       pipeline_id: origemId,
-      name: "Perdido",
+      name: "Lost",
       slug: `perdido-o-${S}`,
       position: 2000,
       is_lost: true,
@@ -74,14 +74,14 @@ test.describe("Lote 12 — #936 a troca de funil", () => {
     etapaDestino = await insere("crm_stages", {
       organization_id: c.org_id,
       pipeline_id: destinoId,
-      name: "Entrada",
+      name: "Income",
       slug: `entrada-d-${S}`,
       position: 1000,
     });
     await insere("crm_stages", {
       organization_id: c.org_id,
       pipeline_id: destinoId,
-      name: "Perdido",
+      name: "Lost",
       slug: `perdido-d-${S}`,
       position: 2000,
       is_lost: true,
@@ -250,18 +250,18 @@ test.describe("Lote 12 — #936 a troca de funil", () => {
     const card = page.getByRole("group", { name: `Negócio: ${titulo}` });
     await expect(card).toBeVisible({ timeout: 60_000 });
 
-    await card.getByRole("button", { name: "Ações do negócio" }).click();
-    await page.getByRole("menuitem", { name: "Levar para outro funil" }).click();
-    const janela = page.getByRole("dialog", { name: "Levar para outro funil" });
+    await card.getByRole("button", { name: "Deal actions" }).click();
+    await page.getByRole("menuitem", { name: "Move to another pipeline" }).click();
+    const janela = page.getByRole("dialog", { name: "Move to another pipeline" });
     await expect(janela).toBeVisible();
 
     // A lista é a da organização SEM o funil atual — o atendente não é
     // oferecido a levar o negócio para onde ele já está.
-    await janela.getByRole("combobox", { name: "Funil de destino" }).click();
+    await janela.getByRole("combobox", { name: "Destination pipeline" }).click();
     await expect(page.getByRole("option", { name: `Troca Origem ${S}` })).toHaveCount(0);
     await page.getByRole("option", { name: `Troca Destino ${S}` }).click();
     await captura(page, "1578-01-destino-escolhido");
-    await janela.getByRole("button", { name: "Confirmar" }).click();
+    await janela.getByRole("button", { name: "Confirm" }).click();
     await expect(janela).toBeHidden({ timeout: 30_000 });
 
     // Efeito no BANCO: a origem fechou como perdida e o clone nasceu no destino.

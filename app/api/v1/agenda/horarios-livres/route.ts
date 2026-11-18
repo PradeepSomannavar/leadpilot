@@ -85,7 +85,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     duracao_minutos: url.searchParams.get("duracao_minutos") ?? undefined,
   });
   if (!parsed.success) {
-    return fail("validation_failed", t("Consulta inválida."), 422, {
+    return fail("validation_failed", t("Invalid query."), 422, {
       details: parsed.error.flatten().fieldErrors as Record<string, unknown>,
       requestId,
     });
@@ -94,7 +94,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const de = new Date(parsed.data.de);
   const ate = new Date(parsed.data.ate);
   if (ate.getTime() <= de.getTime()) {
-    return fail("validation_failed", t("O fim do período precisa ser depois do começo."), 422, {
+    return fail("validation_failed", t("The end of the period must be after the start."), 422, {
       requestId,
     });
   }

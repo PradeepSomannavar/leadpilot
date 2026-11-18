@@ -69,7 +69,7 @@ const NICHO = "dentista";
 function grafoDaEtiqueta(etiqueta: string): FlowGraph {
   return {
     nodes: [
-      { id: "t1", type: "trigger", label: "Início", position: P, config: {} },
+      { id: "t1", type: "trigger", label: "Start", position: P, config: {} },
       {
         id: "c1",
         type: "condition",

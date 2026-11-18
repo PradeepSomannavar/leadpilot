@@ -5,8 +5,8 @@ import { campaignConfigSchema, type OfertaDaCampanha, type Prospect } from "../.
 
 export const TEXTO_DO_PAR = "Hoje só tenho Linktree. Consulte a análise da minha empresa e me explique o que vocês oferecem.";
 export const TRES_OFERTAS: OfertaDaCampanha[] = ["site", "automacao_crm", "automacao_n8n"];
-export const COMPLEMENTO_TRES = "Além do site, o atendimento automatizado responde quem chama fora de hora e as automações tiram o trabalho repetido, sem trocar ninguém da equipe.";
-export const COMPLEMENTO_SEM_SITE = "O atendimento automatizado responde quem chama fora de hora e as automações tiram o trabalho repetido, sem trocar ninguém da equipe.";
+export const COMPLEMENTO_TRES = "Beyond the website, automated support answers people who reach out after hours and automations remove repetitive work, without replacing anyone on the team.";
+export const COMPLEMENTO_SEM_SITE = "Automated support answers people who reach out after hours and automations remove repetitive work, without replacing anyone on the team.";
 
 /**
  * Recursos exclusivos desta prova; não muda o agente/canal padrão do seed.

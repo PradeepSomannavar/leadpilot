@@ -292,15 +292,15 @@ export type AgentCreate = z.infer<typeof agentCreateSchema>;
 // ---------------------------------------------------------------------------
 
 export const SYSTEM_PROMPT_PLACEHOLDERS: Array<{ token: string; description: string }> = [
-  { token: "{{vocabulary.lead}}", description: "Vocabulário do tenant para 'lead' (ex: cliente)" },
-  { token: "{{vocabulary.deal}}", description: "Vocabulário do tenant para 'deal' (ex: pedido)" },
-  { token: "{{vocabulary.won}}", description: "Vocabulário do tenant para 'won' (ex: pago)" },
+  { token: "{{vocabulary.lead}}", description: "Tenant vocabulary for 'lead' (e.g., customer)" },
+  { token: "{{vocabulary.deal}}", description: "Tenant vocabulary for 'deal' (e.g., order)" },
+  { token: "{{vocabulary.won}}", description: "Tenant vocabulary for 'won' (e.g., paid)" },
   {
     token: "{{vocabulary.lost}}",
-    description: "Vocabulário do tenant para 'lost' (ex: cancelado)",
+    description: "Tenant vocabulary for 'lost' (e.g., canceled)",
   },
-  { token: "{{contact_name}}", description: "Nome do contato em atendimento" },
-  { token: "{{contact_locale}}", description: "Locale do contato (ex: pt-BR)" },
-  { token: "{{recent_messages}}", description: "Últimas N mensagens da conversa" },
-  { token: "{{retrieved_chunks}}", description: "Trechos da base de conhecimento (RAG)" },
+  { token: "{{contact_name}}", description: "Name of the contact in support" },
+  { token: "{{contact_locale}}", description: "Contact's locale (e.g., pt-BR)" },
+  { token: "{{recent_messages}}", description: "Last N messages in the conversation" },
+  { token: "{{retrieved_chunks}}", description: "Knowledge base excerpts (RAG)" },
 ];

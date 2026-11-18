@@ -17,16 +17,16 @@ export function PainelDaAssinatura({ dados, idioma }: { dados: DadosDoPainel; id
   // "2 de 3"; sem teto, "2 · sem limite" (e não "2 de sem limite").
   const deLimite = (usados: string, limite: string | null) =>
     limite === null
-      ? `${usados} · ${t("sem limite")}`
-      : t("{usados} de {limite}").replace("{usados}", usados).replace("{limite}", limite);
+      ? `${usados} · ${t("no limit")}`
+      : t("{usados} of {limite}").replace("{usados}", usados).replace("{limite}", limite);
   const limite = (n: number | null) => (n === null ? null : String(n));
 
   if (!dados.assinatura || !dados.plano) {
     return (
       <Card className="max-w-xl p-6">
-        <h2 className="text-sm font-semibold">{t("Seu plano")}</h2>
+        <h2 className="text-sm font-semibold">{t("Your plan")}</h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          {t("Sua empresa não tem plano de cobrança: não paga e não tem limites.")}
+          {t("Your company has no billing plan: it doesn't pay and has no limits.")}
         </p>
       </Card>
     );
@@ -40,30 +40,30 @@ export function PainelDaAssinatura({ dados, idioma }: { dados: DadosDoPainel; id
     <Card className="max-w-xl space-y-4 p-6">
       <div className="space-y-0.5">
         <h2 className="text-sm font-semibold">
-          {t("Seu plano")}: {p.nome}
+          {t("Your plan")}: {p.nome}
         </h2>
         <p className="text-sm text-muted-foreground">
-          {formatCents(p.preco_cents, p.moeda)} {p.intervalo === "mes" ? t("por mês") : t("por ano")}
+          {formatCents(p.preco_cents, p.moeda)} {p.intervalo === "mes" ? t("per month") : t("per year")}
         </p>
       </div>
       <p className="text-sm font-medium">{situacao}</p>
       {a.plano_agendado && (
         <p className="text-sm">
-          {t("Novo plano a partir de")} {dia(a.proximo_vencimento)}: {a.plano_agendado.nome}
+          {t("New plan starting")} {dia(a.proximo_vencimento)}: {a.plano_agendado.nome}
         </p>
       )}
-      {a.modo === "teste" && <p className="text-xs text-warning-fg">{t("Modo de teste: nenhum pagamento aqui é real.")}</p>}
+      {a.modo === "teste" && <p className="text-xs text-warning-fg">{t("Test mode: no payment here is real.")}</p>}
       {a.prazo_extra_ate && (
         <p className="text-sm">
-          {t("Prazo extra até")} {data.format(new Date(a.prazo_extra_ate))}
+          {t("Extension until")} {data.format(new Date(a.prazo_extra_ate))}
         </p>
       )}
       <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm">
-        <dt>{t("Pessoas")}</dt>
+        <dt>{t("People")}</dt>
         <dd data-uso="assentos">{deLimite(String(uso.assentos), limite(p.max_assentos))}</dd>
-        <dt>{t("Números conectados")}</dt>
+        <dt>{t("Connected numbers")}</dt>
         <dd data-uso="canais">{deLimite(String(uso.canais), limite(p.max_canais))}</dd>
-        <dt>{t("Uso de IA no mês")}</dt>
+        <dt>{t("AI usage this month")}</dt>
         <dd data-uso="ia">
           {deLimite(
             usd.format(dados.gastoIaUsdCents / 100),
@@ -81,18 +81,18 @@ function situacaoDaAssinatura(
   t: (texto: string) => string,
   dia: (v: string | null) => string,
 ): string {
-  if (a.pagamento_inicial_pendente) return t("Aguardando o primeiro pagamento. O acesso será liberado após a confirmação.");
+  if (a.pagamento_inicial_pendente) return t("Awaiting the first payment. Access will be granted after confirmation.");
   switch (a.estado) {
     case "trial":
       if (!a.trial_ate) return t(ROTULO_DO_ESTADO.trial);
-      return `${t("Teste grátis até")} ${dia(a.trial_ate)}${a.assinaturas_vivas > 0 ? ` · ${t("1ª cobrança agendada")}` : ""}`;
+      return `${t("Free trial until")} ${dia(a.trial_ate)}${a.assinaturas_vivas > 0 ? ` · ${t("1st charge scheduled")}` : ""}`;
     case "ativa":
-      return a.cancela_no_fim && a.proximo_vencimento ? `${t("Cancelada, acesso até")} ${dia(a.proximo_vencimento)}` : t(ROTULO_DO_ESTADO.ativa);
+      return a.cancela_no_fim && a.proximo_vencimento ? `${t("Canceled, access until")} ${dia(a.proximo_vencimento)}` : t(ROTULO_DO_ESTADO.ativa);
     case "em_atraso":
-      return a.vencida_desde ? `${t("Em atraso desde")} ${dia(a.vencida_desde)}` : t(ROTULO_DO_ESTADO.em_atraso);
+      return a.vencida_desde ? `${t("Overdue since")} ${dia(a.vencida_desde)}` : t(ROTULO_DO_ESTADO.em_atraso);
     case "cancelada":
       return a.proximo_vencimento && Date.parse(a.proximo_vencimento) > Date.now()
-        ? `${t("Cancelada, acesso até")} ${dia(a.proximo_vencimento)}`
+        ? `${t("Canceled, access until")} ${dia(a.proximo_vencimento)}`
         : t(ROTULO_DO_ESTADO.cancelada);
   }
 }

@@ -41,14 +41,14 @@ export function ContatoNoCard({ lead }: Props) {
           {telefone && (
             <span className="inline-flex shrink-0 items-center gap-1 tabular-nums">
               <Phone size={12} aria-hidden />
-              <span className="sr-only">{t("Telefone")}: </span>
+              <span className="sr-only">{t("Phone")}: </span>
               {telefone}
             </span>
           )}
           {email && (
             <span className="inline-flex min-w-0 items-center gap-1">
               <EnvelopeSimple size={12} aria-hidden />
-              <span className="sr-only">{t("E-mail")}: </span>
+              <span className="sr-only">{t("Email")}: </span>
               <span className="truncate">{email}</span>
             </span>
           )}

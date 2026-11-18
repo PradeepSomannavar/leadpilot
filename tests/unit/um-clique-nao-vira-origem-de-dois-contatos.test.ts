@@ -147,7 +147,7 @@ async function yDeduzOClique() {
     contact_id: "y",
     source: y.source,
     source_metadata: structuredClone(y.source_metadata),
-    tags: ["Site"],
+    tags: ["Website"],
   });
 }
 
@@ -203,7 +203,7 @@ describe("Y deduz o clique pelo horário, depois X o prova com o [ref:]", () => 
     // qualquer razão, aparece como dono do clique: nada dele é tocado.
     const y = contato("y");
     y.source = "site";
-    y.source_metadata = { ad_platform: "site", origem: "site", utm_campaign: "Outra" };
+    y.source_metadata = { ad_platform: "site", origem: "site", utm_campaign: "Other" };
     clique().contact_id = "y";
 
     await xProvaOClique();
@@ -212,7 +212,7 @@ describe("Y deduz o clique pelo horário, depois X o prova com o [ref:]", () => 
     expect(contato("y").source_metadata).toEqual({
       ad_platform: "site",
       origem: "site",
-      utm_campaign: "Outra",
+      utm_campaign: "Other",
     });
   });
 });

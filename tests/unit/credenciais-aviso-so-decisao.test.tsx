@@ -211,19 +211,19 @@ describe("tela de Credenciais — onde a chave do Jev trabalha", () => {
     ambiente([]);
     banco.settings = { jev: { ligado: true, modo: "observacao", aceite: ACEITE } };
     await abrir([JEV, ANTHROPIC]);
-    expect(screen.getByTestId("credencial-usada-em")).not.toHaveTextContent("Escolher qual agente atende");
+    expect(screen.getByTestId("credencial-usada-em")).not.toHaveTextContent("Choose which agent handles it");
 
     // Ativo, mas sem intenção nenhuma (o estado logo depois de criar um): o Jev
     // nunca é perguntado, e a chave não trabalha nisso.
     cleanup();
     banco.roteadores = [{ id: "roteador-vazio", intencoes: [{ count: 0 }] }];
     await abrir([JEV, ANTHROPIC]);
-    expect(screen.getByTestId("credencial-usada-em")).not.toHaveTextContent("Escolher qual agente atende");
+    expect(screen.getByTestId("credencial-usada-em")).not.toHaveTextContent("Choose which agent handles it");
 
     cleanup();
     banco.roteadores = [{ id: "roteador-ativo", intencoes: [{ count: 2 }] }];
     await abrir([JEV, ANTHROPIC]);
-    expect(screen.getByTestId("credencial-usada-em")).toHaveTextContent("Escolher qual agente atende");
+    expect(screen.getByTestId("credencial-usada-em")).toHaveTextContent("Choose which agent handles it");
   });
 
   it("a leitura da resposta ao follow-up só entra no \"Usada em\" com um follow-up publicado com o passo \"Classificar (IA)\"", async () => {
@@ -233,19 +233,19 @@ describe("tela de Credenciais — onde a chave do Jev trabalha", () => {
     const fluxo = (...tipos: string[]) => ({ versao: grafo(...tipos) });
     banco.fluxos = [fluxo("trigger", "action", "end")];
     await abrir([JEV, ANTHROPIC]);
-    expect(screen.getByTestId("credencial-usada-em")).not.toHaveTextContent("Ler a resposta ao follow-up");
+    expect(screen.getByTestId("credencial-usada-em")).not.toHaveTextContent("Read the follow-up reply");
 
     cleanup();
     banco.fluxos = [fluxo("trigger", "action", "ai_classify")];
     await abrir([JEV, ANTHROPIC]);
-    expect(screen.getByTestId("credencial-usada-em")).toHaveTextContent("Ler a resposta ao follow-up");
+    expect(screen.getByTestId("credencial-usada-em")).toHaveTextContent("Read the follow-up reply");
 
     // Nenhum publicado, mas uma inscrição andando numa versão com o passo: a chave trabalha nisso.
     cleanup();
     banco.fluxos = [];
     banco.versoesEmCurso = [grafo("trigger", "action", "ai_classify")];
     await abrir([JEV, ANTHROPIC]);
-    expect(screen.getByTestId("credencial-usada-em")).toHaveTextContent("Ler a resposta ao follow-up");
+    expect(screen.getByTestId("credencial-usada-em")).toHaveTextContent("Read the follow-up reply");
   });
 
   it("Jev desligado: a chave dele não trabalha em nada", async () => {
@@ -262,7 +262,7 @@ describe("tela de Credenciais — o que excluir a chave do Jev faz", () => {
   /** Abre o diálogo de exclusão do cartão que diz "Usada em" — o da chave em uso. */
   function excluirAChaveEmUso(): HTMLElement {
     const cartao = screen.getByTestId("credencial-usada-em").parentElement as HTMLElement;
-    fireEvent.click(within(cartao).getByRole("button", { name: "Excluir credencial" }));
+    fireEvent.click(within(cartao).getByRole("button", { name: "Delete credential" }));
     return screen.getByRole("alertdialog");
   }
 

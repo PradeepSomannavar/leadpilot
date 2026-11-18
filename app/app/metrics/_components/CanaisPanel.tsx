@@ -42,7 +42,7 @@ export function CanaisPanel({ owner }: Props) {
 
   if (isLoading) {
     return (
-      <div className="flex flex-col gap-2" aria-busy="true" aria-label={t("Por canal")}>
+      <div className="flex flex-col gap-2" aria-busy="true" aria-label={t("By channel")}>
         <Skeleton className="h-5 w-40" />
         <Skeleton className="h-32 w-full" />
       </div>
@@ -53,10 +53,10 @@ export function CanaisPanel({ owner }: Props) {
     return (
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">{t("Por canal")}</CardTitle>
+          <CardTitle className="text-base">{t("By channel")}</CardTitle>
         </CardHeader>
         <CardContent>
-          <p className="text-sm text-destructive">{t("Erro ao carregar os canais.")}</p>
+          <p className="text-sm text-destructive">{t("Failed to load channels.")}</p>
         </CardContent>
       </Card>
     );
@@ -69,21 +69,21 @@ export function CanaisPanel({ owner }: Props) {
     <Card>
       <CardHeader>
         <CardTitle className="text-base">
-          {t("Por canal")} · {total} {total === 1 ? t("conversa") : t("conversas")}
-          {owner ? ` ${t("do atendente")}` : ""}
+          {t("By channel")} · {total} {total === 1 ? t("conversation") : t("conversations")}
+          {owner ? ` ${t("of the agent")}` : ""}
         </CardTitle>
       </CardHeader>
       <CardContent>
         {canais.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t("Sem atividade no período.")}</p>
+          <p className="text-sm text-muted-foreground">{t("No activity in the period.")}</p>
         ) : (
           <Table className="max-md:block">
             <TableHeader className="max-md:hidden">
               <TableRow>
-                <TableHead>{t("Canal")}</TableHead>
-                <TableHead className="text-right">{t("Conversas")}</TableHead>
-                <TableHead className="text-right">{t("1ª resposta (média)")}</TableHead>
-                <TableHead className="text-right">{t("Sem resposta")}</TableHead>
+                <TableHead>{t("Channel")}</TableHead>
+                <TableHead className="text-right">{t("Conversations")}</TableHead>
+                <TableHead className="text-right">{t("1st reply (average)")}</TableHead>
+                <TableHead className="text-right">{t("No response")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody className="max-md:block">
@@ -95,16 +95,16 @@ export function CanaisPanel({ owner }: Props) {
                   <TableCell className="font-medium max-md:col-span-2 max-md:p-0">
                     {rotuloCanal(c, t)}
                     {c.is_archived ? (
-                      <span className="text-muted-foreground"> ({t("arquivado")})</span>
+                      <span className="text-muted-foreground"> ({t("archived")})</span>
                     ) : null}
                   </TableCell>
-                  <TableCell data-rotulo={t("Conversas")} className={CELULA_DE_NUMERO}>
+                  <TableCell data-rotulo={t("Conversations")} className={CELULA_DE_NUMERO}>
                     {c.conversations_handled}
                   </TableCell>
-                  <TableCell data-rotulo={t("1ª resposta (média)")} className={CELULA_DE_NUMERO}>
+                  <TableCell data-rotulo={t("1st reply (average)")} className={CELULA_DE_NUMERO}>
                     {formatarDuracao(c.avg_first_response_seconds)}
                   </TableCell>
-                  <TableCell data-rotulo={t("Sem resposta")} className={CELULA_DE_NUMERO}>
+                  <TableCell data-rotulo={t("No response")} className={CELULA_DE_NUMERO}>
                     {c.sem_resposta}
                   </TableCell>
                 </TableRow>

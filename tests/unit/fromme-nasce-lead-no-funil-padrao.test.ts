@@ -285,7 +285,7 @@ describe("#2448 · a conversa que começa pelo celular nasce no funil padrão", 
       organization_id: ORG,
       lead_id: "lead-novo",
       type: "lead_created",
-      reason: "primeira mensagem enviada pelo celular",
+      reason: "first message sent from the phone",
     });
     expect(logger.info).toHaveBeenCalledWith(
       "waha.ingest: lead criado a partir do celular",

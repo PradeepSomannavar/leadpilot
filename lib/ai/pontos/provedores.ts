@@ -158,7 +158,7 @@ export const PROVEDORES = [
     paisDeclarado: null,
     fonteDoPais: null,
     quandoUsar:
-      "O padrão recomendado para conversar com o cliente: é o que melhor segue instruções longas e usa as ferramentas do CRM.",
+      "The recommended default for talking with the customer: it's the one that best follows long instructions and uses the CRM's tools.",
     aceitaEndpointProprio: false,
     catalogoSincronizavel: false,
     ondePegarAChave: "https://console.anthropic.com/settings/keys",
@@ -175,7 +175,7 @@ export const PROVEDORES = [
     paisDeclarado: null,
     fonteDoPais: null,
     quandoUsar:
-      "Na configuração padrão, transcreve áudio. Para indexar material, uma chave OpenAI ou OpenRouter atende ao mesmo modelo de embedding.",
+      "By default, it transcribes audio. To index material, an OpenAI or OpenRouter key serves the same embedding model.",
     aceitaEndpointProprio: true,
     catalogoSincronizavel: false,
     ondePegarAChave: "https://platform.openai.com/api-keys",
@@ -192,7 +192,7 @@ export const PROVEDORES = [
     paisDeclarado: null,
     fonteDoPais: null,
     quandoUsar:
-      "Conecte sua conta pessoal do ChatGPT dentro dos limites da assinatura; para operação em volume, prefira uma chave de API da organização. Uma chave da própria organização pode servir de reserva.",
+      "Connect your personal ChatGPT account within the subscription's limits; for high-volume operation, prefer an organization API key. The organization's own key can serve as a fallback.",
     // A assinatura não se aponta para outro endereço nem sincroniza catálogo:
     // o endpoint é o da própria OpenAI e o modelo vem do que a conta tem.
     aceitaEndpointProprio: false,
@@ -218,7 +218,7 @@ export const PROVEDORES = [
     paisDeclarado: null,
     fonteDoPais: null,
     quandoUsar:
-      "Alternativa com contexto muito longo e custo baixo para tarefas de classificação.",
+      "An alternative with a very long context and low cost for classification tasks.",
     aceitaEndpointProprio: false,
     catalogoSincronizavel: false,
     ondePegarAChave: "https://aistudio.google.com/apikey",
@@ -236,7 +236,7 @@ export const PROVEDORES = [
     paisDeclarado: null,
     fonteDoPais: null,
     quandoUsar:
-      "Uma chave só dá acesso a centenas de modelos de dezenas de fabricantes, inclusive os gratuitos. É o caminho mais simples para experimentar sem abrir conta em cada provedor.",
+      "A single key gives access to hundreds of models from dozens of makers, including free ones. It's the simplest way to experiment without opening an account with each provider.",
     aceitaEndpointProprio: true,
     catalogoSincronizavel: true,
     ondePegarAChave: "https://openrouter.ai/keys",
@@ -259,7 +259,7 @@ export const PROVEDORES = [
       consultadoEm: "2026-11-12",
     },
     quandoUsar:
-      "Muito barata e desconta sozinha o trecho repetido da conversa, sem você configurar nada — o custo cai para quem atende com um roteiro que não muda.",
+      "Very cheap, and it automatically discounts the repeated part of the conversation without you configuring anything — the cost drops for anyone working from a script that doesn't change.",
     aceitaEndpointProprio: true,
     catalogoSincronizavel: true,
     ondePegarAChave: "https://platform.deepseek.com/api_keys",
@@ -278,7 +278,7 @@ export const PROVEDORES = [
     paisDeclarado: null,
     fonteDoPais: null,
     quandoUsar:
-      "Uma chave só para centenas de modelos de vários fabricantes, com a opção de manter o tráfego na Europa. Bom para comparar modelos sem abrir conta em cada provedor.",
+      "A single key for hundreds of models from several makers, with the option to keep traffic in Europe. Good for comparing models without opening an account with each provider.",
     aceitaEndpointProprio: true,
     catalogoSincronizavel: true,
     ondePegarAChave: "https://app.requesty.ai/api-keys",
@@ -294,7 +294,7 @@ export const PROVEDORES = [
     paisDeclarado: null,
     fonteDoPais: null,
     quandoUsar:
-      "Endpoint seu que fala a API da OpenAI — OmniRouter, 9Router, LiteLLM hospedado ou proxy corporativo, num endereço público. Você informa o endereço (base URL) e a chave, e o CRM conversa com ele como conversa com a OpenAI.",
+      "Your own endpoint that speaks the OpenAI API — OmniRouter, 9Router, a hosted LiteLLM, or a corporate proxy, at a public address. You provide the address (base URL) and the key, and the CRM talks to it the same way it talks to OpenAI.",
     aceitaEndpointProprio: true,
     catalogoSincronizavel: false,
     // O provedor personalizado NÃO tem portal de chave — quem emite a chave é
@@ -361,7 +361,7 @@ export const PROVEDORES_DE_DECISAO = [
     paisDeclarado: null,
     fonteDoPais: null,
     quandoUsar:
-      "Não conversa com o cliente: toma decisões rápidas e baratas — como perceber se o cliente está irritado — geralmente em menos de um segundo. Trabalha junto com a sua IA principal.",
+      "Doesn't talk to the customer: it makes quick, cheap decisions — like noticing if the customer is upset — usually in under a second. It works alongside your main AI.",
     aceitaEndpointProprio: false,
     catalogoSincronizavel: false,
     ondePegarAChave: "https://console.typesafe.ai/keys",

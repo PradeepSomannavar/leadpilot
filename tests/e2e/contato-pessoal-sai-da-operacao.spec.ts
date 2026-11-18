@@ -47,7 +47,7 @@ async function login(page: Page): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(creds.users.manager!.email);
   await page.locator("#password").fill(creds.password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app/, { timeout: 30_000 });
 }
 
@@ -73,8 +73,8 @@ test("marcar some da lista, Pessoais acha com selo, desmarcar volta sem selo", a
   await expect(page.getByTestId("marcar-pessoal")).toBeVisible({ timeout: 20_000 });
   await page.getByTestId("marcar-pessoal").click();
   const dialogo = page.getByRole("alertdialog");
-  await expect(dialogo.getByText("Marcar este contato como pessoal?")).toBeVisible();
-  await dialogo.getByRole("button", { name: "Marcar como pessoal" }).click();
+  await expect(dialogo.getByText("Mark this contact as personal?")).toBeVisible();
+  await dialogo.getByRole("button", { name: "Mark as personal" }).click();
   // Marcado: o botão virou desmarcar.
   await expect(page.getByTestId("desmarcar-pessoal")).toBeVisible({ timeout: 20_000 });
 
@@ -95,7 +95,7 @@ test("marcar some da lista, Pessoais acha com selo, desmarcar volta sem selo", a
   // O filtro Pessoais acha, com o selo.
   await page.getByTestId("filtro-pessoais").click();
   await expect(page.getByText(NOME).first()).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByText("Pessoal", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("Personal", { exact: true }).first()).toBeVisible();
   await page.screenshot({ path: "evidence/spec-21/contato-pessoal-filtro-com-selo.png", fullPage: true });
 
   // Desmarca PELA TELA, na ficha.
@@ -110,6 +110,6 @@ test("marcar some da lista, Pessoais acha com selo, desmarcar volta sem selo", a
   await expect(page.getByText(NOME).first()).toBeVisible({ timeout: 20_000 });
   // `exact: true` de propósito: o botão do filtro se chama "Pessoais" e casa
   // com "Pessoal" por substring — sem exato, ele sozinho já quebra a contagem.
-  await expect(page.getByText("Pessoal", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Personal", { exact: true })).toHaveCount(0);
   await page.screenshot({ path: "evidence/spec-21/contato-pessoal-volta-sem-selo.png", fullPage: true });
 });

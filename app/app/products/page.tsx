@@ -28,7 +28,7 @@ import { ProdutosClient } from "./_client";
 import { FonteDoFeed } from "./_fonte-do-feed";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Produtos" };
+export const metadata: Metadata = { title: "Products" };
 
 /**
  * O CATÁLOGO DA LOJA — onde o preço que a IA responde é cadastrado.
@@ -157,13 +157,13 @@ export default async function ProdutosPage({
       apresentacaoLigada={await apresentacaoDoCatalogoLigada(createAdminClient(), activeOrg.orgId)}
       fonteDoFeed={fonteDoFeed}
       textos={{
-        titulo: t("Produtos"),
+        titulo: t("Products"),
         subtitulo: t(
-          "O catálogo da loja. É daqui que o atendente de IA tira o preço quando alguém pergunta.",
+          "The store's catalog. This is where the AI agent gets the price from when someone asks.",
         ),
-        vazio: t("Nenhum produto cadastrado ainda"),
+        vazio: t("No products added yet"),
         vazioDica: t(
-          "Enquanto o catálogo estiver vazio, o atendente responde que não encontrou o produto — mesmo que a loja tenha.",
+          "While the catalog is empty, the agent will say it couldn't find the product — even if the store has it.",
         ),
       }}
     />

@@ -49,7 +49,7 @@ const semNbsp = (s: string) => s.replace(/[  ]/g, " ");
 const etapa = {
   id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
   pipeline_id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
-  name: "Em negociação",
+  name: "In negotiation",
   position: 1,
   color: null,
 } as unknown as Stage;
@@ -60,7 +60,7 @@ function lead(over: Partial<Lead>): Lead {
     organization_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
     pipeline_id: etapa.pipeline_id,
     stage_id: etapa.id,
-    title: "Negócio",
+    title: "Deal",
     description: null,
     contact_id: null,
     value_cents: 24990,

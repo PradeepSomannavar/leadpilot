@@ -24,9 +24,9 @@ export default async function LgpdRequestsPage() {
   return (
     <div className="flex h-full flex-col gap-6 md:p-6">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">{t("Solicitações LGPD")}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("LGPD requests")}</h1>
         <p className="text-sm text-muted-foreground">
-          {t("Anonimizações e solicitações de dados de titulares. Apenas admins.")}
+          {t("Anonymizations and data subject requests. Admins only.")}
         </p>
       </header>
       <RequestsTable />

@@ -18,7 +18,7 @@ export function ContadorDeCasos({ compacto }: { compacto: boolean }) {
   const { data } = useCases("open");
   const pendentes = (data?.cases ?? []).filter((c) => c.status === "awaiting_human").length;
   if (pendentes === 0) return null;
-  const rotulo = pendentes === 1 ? t("1 caso esperando você") : `${pendentes} ${t("casos esperando você")}`;
+  const rotulo = pendentes === 1 ? t("1 case waiting for you") : `${pendentes} ${t("cases waiting for you")}`;
   return (
     <span
       data-testid="contador-de-casos"

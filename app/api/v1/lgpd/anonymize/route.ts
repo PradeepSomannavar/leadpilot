@@ -85,7 +85,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     // também exigiria um `loadAuthUser()` extra, redundante com o que
     // `requireRole` já faz logo abaixo, e chegou a quebrar teste que não
     // esperava essa chamada a mais.
-    return fail("not_found", "Contato não encontrado.", 404, { requestId });
+    return fail("not_found", "Contact not found.", 404, { requestId });
   }
 
   // Permission: admin NA ORG DO CONTATO (pode diferir da org ativa do cookie)
@@ -124,7 +124,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   });
   if (c1Err) {
     if (c1Err.code === "42501") return fail("forbidden", "Sem permissão para anonimizar este contato.", 403, { requestId });
-    if (c1Err.code === "P0002") return fail("not_found", "Contato não encontrado.", 404, { requestId });
+    if (c1Err.code === "P0002") return fail("not_found", "Contact not found.", 404, { requestId });
     if (c1Err.code === "40001") return fail("state_conflict", "O contato está em atualização. Tente novamente.", 409, { requestId });
     return fail("internal_error", `contacts: ${c1Err.message}`, 500, { requestId });
   }

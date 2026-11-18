@@ -20,8 +20,8 @@ function campo(dark: string | null = null) {
       escopo="organizacao"
       logoDaCamada={{ url: clara, escuraUrl: dark }}
       logoHerdado={null}
-      origemDoHerdado="da instalação"
-      nomeEmVigor="Empresa"
+      origemDoHerdado="from the installation"
+      nomeEmVigor="Business"
     />,
   );
 }
@@ -75,7 +75,7 @@ describe("par de logos e herança", () => {
       .mockResolvedValueOnce({ ok: true, json: async () => ({ data: { logo_url: null } }) });
     vi.stubGlobal("fetch", fetchMock);
     campo();
-    fireEvent.change(screen.getByLabelText("Logo para o tema escuro (opcional)"), {
+    fireEvent.change(screen.getByLabelText("Logo for dark theme (optional)"), {
       target: { files: [new File(["png"], "logo.png", { type: "image/png" })] },
     });
     await waitFor(() => expect(imagem("escuro").src).toBe(escura));
@@ -83,7 +83,7 @@ describe("par de logos e herança", () => {
     expect(form.get("tema")).toBe("escuro");
     expect(form.get("escopo")).toBe("organizacao");
     expect(imagem("claro").src).toBe(clara);
-    fireEvent.click(screen.getByText("Remover logo escuro"));
+    fireEvent.click(screen.getByText("Remove dark logo"));
     await waitFor(() => expect(imagem("escuro").src).toBe(clara));
     expect(fetchMock.mock.calls[1]![0]).toContain("tema=escuro");
     expect(imagem("escuro").parentElement!.className).toContain("bg-white");

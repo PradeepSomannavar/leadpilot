@@ -148,12 +148,12 @@ export function CanvasDaAutomacao({ regra }: Props) {
 
   const tituloDaAcao = useCallback(
     (acao: AcaoDaRegra) =>
-      acao.type === "ai_decide" ? t("A IA decide") : t(ACTION_LABELS[acao.type as ActionType] ?? acao.type),
+      acao.type === "ai_decide" ? t("The AI decides") : t(ACTION_LABELS[acao.type as ActionType] ?? acao.type),
     [t],
   );
   const tituloDaCaixa = useCallback(
     (c: { data: DadosDaCaixa }) =>
-      c.data.kind === "gatilho" ? t("Gatilho") : c.data.kind === "condicoes" ? t("Condições") : tituloDaAcao(c.data.acao),
+      c.data.kind === "gatilho" ? t("Trigger") : c.data.kind === "condicoes" ? t("Terms") : tituloDaAcao(c.data.acao),
     [t, tituloDaAcao],
   );
 
@@ -161,11 +161,11 @@ export function CanvasDaAutomacao({ regra }: Props) {
   const etapas = useMemo(() => {
     const m = new Map<string, string>();
     for (const c of percurso.fila) {
-      if (c.data.kind === "gatilho") m.set(c.id, t("Quando"));
-      else if (c.data.kind === "condicoes") m.set(c.id, c === percurso.condicoes ? t("Se") : t("Fora do lugar"));
+      if (c.data.kind === "gatilho") m.set(c.id, t("When"));
+      else if (c.data.kind === "condicoes") m.set(c.id, c === percurso.condicoes ? t("If") : t("Out of place"));
     }
-    percurso.acoes.forEach((c, i) => m.set(c.id, `${t("Então")} · ${t("Ação")} ${i + 1}`));
-    for (const c of desenho.caixas) if (!m.has(c.id)) m.set(c.id, t("Fora da automação"));
+    percurso.acoes.forEach((c, i) => m.set(c.id, `${t("Then")} · ${t("Action")} ${i + 1}`));
+    for (const c of desenho.caixas) if (!m.has(c.id)) m.set(c.id, t("Outside the automation"));
     return m;
   }, [percurso, desenho, t]);
 
@@ -180,7 +180,7 @@ export function CanvasDaAutomacao({ regra }: Props) {
         return {
           ...l,
           type: "smoothstep" as const,
-          label: origem?.data.kind === "condicoes" ? t("se atender") : undefined,
+          label: origem?.data.kind === "condicoes" ? t("if it matches") : undefined,
           selected: l.id === ligacaoSelecionada,
         };
       }),
@@ -223,7 +223,7 @@ export function CanvasDaAutomacao({ regra }: Props) {
       if (tipo === "condicoes" && desenho.caixas.some((c) => c.data.kind === "condicoes")) {
         setNoSelecionado(ID_DAS_CONDICOES);
         setLigacaoSelecionada(null);
-        toast.info(t("As condições ficam numa caixa só. Acrescente a nova condição nela."));
+        toast.info(t("Conditions go in a single box. Add the new condition to it."));
         return;
       }
       if (tipo !== "condicoes" && acoesQueFechamLaco(evento, [{ type: tipo }]).length > 0) {
@@ -290,17 +290,17 @@ export function CanvasDaAutomacao({ regra }: Props) {
     if (!resultado.ok) {
       setNoSelecionado(null);
       setLigacaoSelecionada(null);
-      toast.error(t("A automação não foi salva. Corrija os pontos marcados nas caixas."));
+      toast.error(t("The automation wasn't saved. Fix the points marked in the boxes."));
       return;
     }
     try {
       if (regra) {
         await atualizar.mutateAsync({ id: regra.id, ...resultado.corpo });
         setSalvo(retrato(nome, desenho));
-        toast.success(t("Automação atualizada."));
+        toast.success(t("Automation updated."));
       } else {
         const criada = await criar.mutateAsync(resultado.corpo);
-        toast.success(t("Automação criada — ligue quando estiver pronta."));
+        toast.success(t("Automation created — turn it on when you're ready."));
         setSalvo(retrato(nome, desenho));
         // A regra nova entra na lista antes de trocar de endereço: a tela da
         // automação gravada abre direto, sem esperar a lista recarregar.
@@ -321,7 +321,7 @@ export function CanvasDaAutomacao({ regra }: Props) {
       atualizar.mutate(
         { id: regra.id, is_active: ligar },
         {
-          onSuccess: () => toast.success(ligar ? t("Automação ligada.") : t("Automação pausada.")),
+          onSuccess: () => toast.success(ligar ? t("Automation turned on.") : t("Automation paused.")),
           onError: () => setAtivo(!ligar),
         },
       );
@@ -426,31 +426,31 @@ export function CanvasDaAutomacao({ regra }: Props) {
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-surface px-4 py-3">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <Button type="button" variant="ghost" size="icon" asChild>
-            <Link href={VOLTAR} aria-label={t("Voltar para as automações")}>
+            <Link href={VOLTAR} aria-label={t("Back to automations")}>
               <CaretLeft size={16} aria-hidden />
             </Link>
           </Button>
           <Input
             value={nome}
             onChange={(e) => setNome(e.target.value)}
-            placeholder={t("Boas-vindas a contato novo")}
+            placeholder={t("Welcome to new contact")}
             maxLength={120}
-            aria-label={t("Nome da automação")}
+            aria-label={t("Automation name")}
             className="h-8 w-64 max-w-full"
           />
           <Badge variant={regra && ativo ? "success" : "neutral"}>
-            {!regra ? t("Ainda não criada") : ativo ? t("Ativa") : t("Pausada")}
+            {!regra ? t("Not created yet") : ativo ? t("Active") : t("Paused")}
           </Badge>
           {sujo ? (
             <Badge variant="warning" data-testid="designer-alteracoes">
-              {t("Alterações não salvas")}
+              {t("Unsaved changes")}
             </Badge>
           ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button type="button" variant="outline" size="sm" onClick={() => reorganizar(desenho)}>
             <TreeStructure size={14} aria-hidden className="mr-1" />
-            {t("Organizar")}
+            {t("Arrange")}
           </Button>
           {podeExcluir ? (
             <Button
@@ -462,11 +462,11 @@ export function CanvasDaAutomacao({ regra }: Props) {
               data-testid="designer-excluir"
             >
               <Trash size={14} aria-hidden className="mr-1" />
-              {selecionado ? t("Excluir caixa") : t("Excluir ligação")}
+              {selecionado ? t("Delete box") : t("Delete connection")}
             </Button>
           ) : null}
           <Button type="button" size="sm" onClick={() => void salvar()} disabled={salvando} data-testid="designer-salvar">
-            {salvando ? t("Salvando…") : regra ? t("Salvar alterações") : t("Criar automação")}
+            {salvando ? t("Saving…") : regra ? t("Save changes") : t("Create automation")}
           </Button>
           {regra ? (
             <label className="flex items-center gap-2 text-sm text-text">
@@ -474,9 +474,9 @@ export function CanvasDaAutomacao({ regra }: Props) {
                 checked={ativo}
                 disabled={atualizar.isPending}
                 onCheckedChange={alternarAtivo}
-                aria-label={ativo ? t("Pausar automação") : t("Ligar automação")}
+                aria-label={ativo ? t("Pause automation") : t("Turn on automation")}
               />
-              {ativo ? t("Ligada") : t("Pausada")}
+              {ativo ? t("On") : t("Paused")}
             </label>
           ) : null}
         </div>
@@ -485,7 +485,7 @@ export function CanvasDaAutomacao({ regra }: Props) {
       {preservadas ? (
         <div role="note" className="border-b border-border bg-muted px-4 py-2 text-xs text-text-muted">
           {t(
-            "Esta automação combina as condições por um grupo (qualquer uma, ou um grupo dentro de outro). Este desenho não edita esse grupo: ele é gravado como está.",
+            "This automation combines the conditions by a group (any of them, or a group inside another). This canvas does not edit that group: it is saved as it is.",
           )}
         </div>
       ) : null}
@@ -498,7 +498,7 @@ export function CanvasDaAutomacao({ regra }: Props) {
         />
         <Sheet open={paletaAberta} onOpenChange={setPaletaAberta}>
           <SheetContent side="left" className="w-72 max-w-[85vw] gap-0 p-0 lg:hidden">
-            <SheetTitle className="sr-only">{t("Adicionar caixa")}</SheetTitle>
+            <SheetTitle className="sr-only">{t("Add box")}</SheetTitle>
             <PaletaDaAutomacao
               variant="mobile"
               evento={evento}
@@ -547,7 +547,7 @@ export function CanvasDaAutomacao({ regra }: Props) {
             className="absolute bottom-4 left-4 z-10 shadow-md lg:hidden"
             onClick={() => setPaletaAberta(true)}
           >
-            <Plus size={14} aria-hidden /> {t("Adicionar caixa")}
+            <Plus size={14} aria-hidden /> {t("Add box")}
           </Button>
         </div>
 
@@ -564,7 +564,7 @@ export function CanvasDaAutomacao({ regra }: Props) {
         >
           {painel ? (
             <div className="flex shrink-0 justify-end p-2 lg:hidden">
-              <Button type="button" variant="ghost" size="icon" onClick={onPaneClick} aria-label={t("Fechar")}>
+              <Button type="button" variant="ghost" size="icon" onClick={onPaneClick} aria-label={t("Close")}>
                 <X size={16} aria-hidden />
               </Button>
             </div>
@@ -586,15 +586,15 @@ export function CanvasDaAutomacao({ regra }: Props) {
       <AlertDialog open={confirmarExclusao} onOpenChange={setConfirmarExclusao}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{selecionado ? t("Excluir esta caixa?") : t("Excluir esta ligação?")}</AlertDialogTitle>
+            <AlertDialogTitle>{selecionado ? t("Delete this box?") : t("Delete this connection?")}</AlertDialogTitle>
             <AlertDialogDescription>
               {selecionado
-                ? t("A caixa sai do desenho e a fila se fecha: o que vinha antes passa a ligar no que vinha depois. Nada muda na automação até você salvar.")
-                : t("A ligação sai do desenho. Nada muda na automação até você salvar.")}
+                ? t("The box leaves the diagram and the chain closes: what came before now connects to what came after. Nothing changes in the automation until you save.")
+                : t("The connection leaves the diagram. Nothing changes in the automation until you save.")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{t("Cancelar")}</AlertDialogCancel>
+            <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
             <AlertDialogAction
               onClick={(e) => {
                 e.preventDefault();
@@ -602,7 +602,7 @@ export function CanvasDaAutomacao({ regra }: Props) {
                 excluirSelecao();
               }}
             >
-              {t("Excluir")}
+              {t("Delete")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

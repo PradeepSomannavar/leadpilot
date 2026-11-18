@@ -42,7 +42,7 @@ type Pergunta = {
 /** Início → perguntas → Fim, da esquerda para a direita, com as ligações que o roteiro aceita ("always"). */
 function grafo(gatilhos: string[], perguntas: Pergunta[], fim: Record<string, unknown>) {
   const nos = [
-    { id: "inicio", type: "trigger", label: demo("Início"), config: {} },
+    { id: "inicio", type: "trigger", label: demo("Start"), config: {} },
     ...perguntas.map((p) => ({
       id: p.id,
       type: "collect",
@@ -57,7 +57,7 @@ function grafo(gatilhos: string[], perguntas: Pergunta[], fim: Record<string, un
         ...(p.sugerido ? { question: demo(p.sugerido) } : {}),
       },
     })),
-    { id: "fim", type: "end", label: demo("Fim"), config: fim },
+    { id: "fim", type: "end", label: demo("End"), config: fim },
   ].map((no, i) => ({ ...no, position: { x: i * 280, y: 0 } }));
   return {
     nodes: nos,
@@ -97,7 +97,7 @@ export async function semear(c: Contexto) {
         ["primeira consulta", "primeira vez", "paciente novo"],
         [
           { id: "cpf", rotulo: "CPF", key: "cpf", pergunta: "Qual é o seu CPF?", tipo: "cpf" },
-          { id: "nascimento", rotulo: "Data de nascimento", key: "data_nascimento", pergunta: "Qual é a sua data de nascimento?", tipo: "date" },
+          { id: "nascimento", rotulo: "Date of birth", key: "data_nascimento", pergunta: "Qual é a sua data de nascimento?", tipo: "date" },
           {
             id: "convenio",
             rotulo: "Convênio",

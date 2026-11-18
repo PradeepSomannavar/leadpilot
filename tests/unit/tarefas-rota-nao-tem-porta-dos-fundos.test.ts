@@ -63,7 +63,7 @@ function sessao(papel: Role) {
     full_name: "Ana",
     avatar_url: null,
     is_platform_admin: false,
-    idioma: "pt-BR" as const,
+    idioma: "en" as const,
     organizations: [{ organization_id: ORG, organization_name: "Org", role: papel }],
   };
   vi.mocked(requireRole).mockImplementation(async (min: Role) =>
@@ -140,7 +140,7 @@ function fazerSupabase(respostas: Resposta[]) {
 const LINHA = {
   id: TAREFA,
   organization_id: ORG,
-  title: "Ligar de volta",
+  title: "Call back",
   description: null,
   due_date: null,
   priority: "medium",
@@ -251,7 +251,7 @@ describe("POST /api/v1/tasks", () => {
     const espiao = fazerSupabase([{ data: LINHA }]);
     const { POST } = await import("@/app/api/v1/tasks/route");
 
-    const res = await POST(pedido({ title: "Ligar de volta" }));
+    const res = await POST(pedido({ title: "Call back" }));
 
     expect(res.status).toBe(201);
     expect(espiao.tabelas).toEqual(["crm_tasks"]);
@@ -268,7 +268,7 @@ describe("POST /api/v1/tasks", () => {
     const espiao = fazerSupabase([{ data: { ...LINHA, lead_id: LEAD } }]);
     const { POST } = await import("@/app/api/v1/tasks/route");
 
-    await POST(pedido({ title: "Ligar de volta", lead_id: LEAD }));
+    await POST(pedido({ title: "Call back", lead_id: LEAD }));
 
     const atividades = espiao.atividades();
     expect(atividades).toHaveLength(1);
@@ -276,7 +276,7 @@ describe("POST /api/v1/tasks", () => {
     expect(atividades[0]!.parametros[COLUNA.type]).toBe("task_created");
     // A linha nasce na organização da SESSÃO — o mesmo tenant da tarefa.
     expect(atividades[0]!.parametros[COLUNA.organization_id]).toBe(ORG);
-    expect(atividades[0]!.parametros[COLUNA.reason]).toBe("Ligar de volta");
+    expect(atividades[0]!.parametros[COLUNA.reason]).toBe("Call back");
   });
 
   it("tarefa SOLTA não inventa timeline — lead_id é not null lá", async () => {
@@ -302,7 +302,7 @@ describe("POST /api/v1/tasks", () => {
     fazerSupabase([{ data: LINHA }]);
     const { POST } = await import("@/app/api/v1/tasks/route");
 
-    const res = await POST(pedido({ title: "Ligar de volta" }));
+    const res = await POST(pedido({ title: "Call back" }));
 
     expect(res.status).toBe(403);
   });

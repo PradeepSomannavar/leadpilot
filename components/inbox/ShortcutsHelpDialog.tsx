@@ -8,17 +8,17 @@ interface Props {
 }
 
 const BINDINGS: { keys: string; description: string }[] = [
-  { keys: "j", description: "Próxima conversa" },
-  { keys: "k", description: "Conversa anterior" },
-  { keys: "r", description: "Focar resposta" },
+  { keys: "j", description: "Next conversation" },
+  { keys: "k", description: "Previous conversation" },
+  { keys: "r", description: "Go to the reply field" },
   // O atalho mais usado do inbox não estava aqui — vivia só no placeholder do
   // composer, que some no instante em que você começa a escrever, ou seja,
   // exatamente quando ia precisar dele para quebrar linha.
-  { keys: "Enter", description: "Enviar a mensagem" },
-  { keys: "Shift + Enter", description: "Quebrar linha sem enviar" },
-  { keys: "a", description: "Assumir conversa" },
-  { keys: "e", description: "Fechar conversa" },
-  { keys: "?", description: "Mostrar atalhos" },
+  { keys: "Enter", description: "Send the message" },
+  { keys: "Shift + Enter", description: "Line break without sending" },
+  { keys: "a", description: "Take over conversation" },
+  { keys: "e", description: "Close conversation" },
+  { keys: "?", description: "Show shortcuts" },
 ];
 
 export function ShortcutsHelpDialog({ open, onOpenChange }: Props) {
@@ -27,7 +27,7 @@ export function ShortcutsHelpDialog({ open, onOpenChange }: Props) {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{t("Atalhos de teclado")}</DialogTitle>
+          <DialogTitle>{t("Keyboard shortcuts")}</DialogTitle>
         </DialogHeader>
         <ul className="space-y-2 text-sm">
           {BINDINGS.map((b) => (

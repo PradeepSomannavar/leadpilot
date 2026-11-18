@@ -86,7 +86,7 @@ export function VelocidadeDaCampanha({
   if (!ehOficial) {
     return (
       <p className="text-sm text-muted-foreground" data-testid="velocidade-so-gradual">
-        {t("Número por QR envia uma mensagem por minuto: é a proteção contra banimento. O envio rápido é do número oficial.")}
+        {t("A QR number sends one message per minute: that's the protection against bans. Fast sending is for the official number.")}
       </p>
     );
   }
@@ -95,14 +95,14 @@ export function VelocidadeDaCampanha({
       v: "gradual",
       titulo: t("Gradual"),
       texto: t(
-        "Uma mensagem por minuto. O mais seguro para a qualidade do número: se a plataforma recusar o modelo, a campanha para antes de chegar a todos.",
+        "One message per minute. The safest for the number's quality: if the platform rejects the template, the campaign stops before reaching everyone.",
       ),
     },
     {
       v: "rapida",
-      titulo: t("Rápido"),
+      titulo: t("Fast"),
       texto: t(
-        "Tudo de uma vez: cerca de {n} por segundo (500 pessoas em 2 a 3 minutos). As respostas chegam juntas, e o agente atende algumas de cada vez.",
+        "All at once: about {n} per second (500 people in 2 to 3 minutes). Replies arrive together, and the agent handles a few at a time.",
       ).replace("{n}", String(POR_SEGUNDO_NA_RAPIDA)),
     },
     ...(transmissao
@@ -111,7 +111,7 @@ export function VelocidadeDaCampanha({
             v: "transmissao" as const,
             titulo: t("Broadcast"),
             texto: t(
-              "A lista inteira vai para o provedor numa chamada e sai em segundos. Você acompanha também no painel de broadcasts dele, com o estado de cada pessoa. O texto é o mesmo para todos.",
+              "The whole list goes to the provider in one call and goes out in seconds. You can also follow it in their broadcast dashboard, with each person's status. The text is the same for everyone.",
             ),
             travada: impedem.length > 0,
           },
@@ -120,7 +120,7 @@ export function VelocidadeDaCampanha({
   ];
   return (
     <fieldset className="space-y-2" data-testid="velocidade-da-campanha" disabled={desabilitado}>
-      <legend className="text-sm font-medium">{t("Velocidade de envio")}</legend>
+      <legend className="text-sm font-medium">{t("Sending speed")}</legend>
       <div className={`grid gap-2 ${opcoes.length > 2 ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
         {opcoes.map((o) => (
           <label
@@ -149,13 +149,13 @@ export function VelocidadeDaCampanha({
       {transmissao && impedem.length > 0 && (
         <p className="text-sm text-warning-fg" data-testid="broadcast-travado">
           {t(
-            "Broadcast indisponível com este modelo: ele usa dados de cada pessoa ({variaveis}), e o broadcast manda o mesmo texto a todos. Ponha texto fixo nessas variáveis ou use o envio rápido.",
+            "Broadcast unavailable with this template: it uses each person's data ({variaveis}), and broadcast sends the same text to everyone. Put fixed text in those variables or use fast sending.",
           ).replace("{variaveis}", impedem.map((v) => v.rotulo).join(", "))}
         </p>
       )}
       {valor === "transmissao" && impedem.length === 0 && fixas.length > 0 && (
         <p className="text-sm text-muted-foreground" data-testid="broadcast-texto-fixo">
-          {t("No broadcast, as variáveis saem iguais para todos:")}{" "}
+          {t("In a broadcast, variables go out the same for everyone:")}{" "}
           {fixas.map((v) => `${v.rotulo} = «${v.valor ?? ""}»`).join(" · ")}
         </p>
       )}
@@ -163,12 +163,12 @@ export function VelocidadeDaCampanha({
         <>
           <p className="text-sm text-muted-foreground" data-testid="broadcast-teto">
             {t(
-              "No broadcast vale a janela de horário, e a lista inteira tem de caber no teto diário do número (Conexões › Proteção de envio): ponha nele o nível de mensagens que a plataforma deu ao número. Se a lista não couber, a campanha pausa antes de mandar — o broadcast não manda em partes.",
+              "In a broadcast the time window applies, and the whole list has to fit within the number's daily cap (Connections › Sending protection): set it to the messaging tier the platform gave the number. If the list doesn't fit, the campaign pauses before sending — broadcast doesn't send in parts.",
             )}
           </p>
           <p className="text-sm text-muted-foreground" data-testid="broadcast-parar">
             {t(
-              "Quem pedir para parar enquanto o provedor entrega a lista sai das próximas campanhas, mas o provedor não tira uma pessoa do broadcast: para parar o envio, só cancelando a campanha inteira.",
+              "Anyone who asks to stop while the provider delivers the list is left out of future campaigns, but the provider doesn't remove a person from the broadcast: to stop sending, you have to cancel the whole campaign.",
             )}
           </p>
         </>

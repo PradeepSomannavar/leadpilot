@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from "vitest";
  * volta trouxe — cada valor num formato fixo, porque vai parar numa URL nossa.
  * Quem conclui é a tela autenticada, e o servidor confere estado e conta.
  */
-vi.mock("@/lib/branding/saida", () => ({ marcaDaSaida: vi.fn(async () => ({ nome: "Marca" })) }));
+vi.mock("@/lib/branding/saida", () => ({ marcaDaSaida: vi.fn(async () => ({ nome: "Branding" })) }));
 
 import { GET } from "@/app/auth/partner-return/[estado]/route";
 import { isPublicPath } from "@/lib/auth/public-paths";

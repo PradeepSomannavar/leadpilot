@@ -49,11 +49,11 @@ export function NoteMedia({ note }: { note: Note }) {
     if (!note.media_expired_at) return null; // nota só de texto
     const aviso =
       typeof note.media_retention_days === "number"
-        ? t("Anexo da nota apagado pela política de retenção ({n} dias)").replace(
+        ? t("Note attachment deleted by the retention policy ({n} days)").replace(
             "{n}",
             String(note.media_retention_days),
           )
-        : t("Anexo da nota apagado pela política de retenção.");
+        : t("Note attachment deleted by the retention policy.");
     return (
       <div className="mt-1.5">
         <MediaUnavailable detalhe={aviso} />
@@ -65,7 +65,7 @@ export function NoteMedia({ note }: { note: Note }) {
     case "image":
       return (
         <div className="mt-1.5">
-          <ImageMedia messageId={note.id} src={src} alt={t("Imagem da nota interna")} />
+          <ImageMedia messageId={note.id} src={src} alt={t("Internal note image")} />
         </div>
       );
     case "video":
@@ -113,9 +113,9 @@ export function NoteCard({ note, onDelete }: Props) {
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 text-[11px] font-semibold opacity-80">
             <NoteIcon size={12} weight="fill" aria-hidden />
-            <span>{note.created_by_name ?? t("Alguém")}</span>
+            <span>{note.created_by_name ?? t("Someone")}</span>
             <span aria-hidden>·</span>
-            <span>{t("Nota interna · só o time vê")}</span>
+            <span>{t("Internal note · only the team sees it")}</span>
           </div>
           {onDelete && (
             // Visível por padrão (toque e leitor de tela), escondido SÓ onde
@@ -128,7 +128,7 @@ export function NoteCard({ note, onDelete }: Props) {
               type="button"
               onClick={onDelete}
               className="opacity-100 transition-opacity hover:text-destructive [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-1 rounded-md"
-              aria-label={t("Excluir nota")}
+              aria-label={t("Delete note")}
             >
               <Trash size={12} weight="bold" />
             </button>

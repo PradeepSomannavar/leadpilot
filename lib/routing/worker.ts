@@ -505,7 +505,7 @@ async function processEvent(event: EventRow, now: Date): Promise<RoutingOutcome>
 }
 
 /** Título fixo: é por ele que quem lê a Central reconhece o aviso. */
-const TITULO_DA_ESPERA_VENCIDA = "A IA não passou a conversa no prazo";
+const TITULO_DA_ESPERA_VENCIDA = "The AI didn't hand off the conversation in time";
 
 /**
  * O aviso do prazo vencido (#3966). Insere direto, sem `on conflict`: quem

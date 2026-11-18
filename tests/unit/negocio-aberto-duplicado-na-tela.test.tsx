@@ -53,7 +53,7 @@ const ETAPA_ID = "11111111-1111-4111-8111-111111111111";
 const ETAPAS = [
   {
     id: ETAPA_ID,
-    name: "Novo",
+    name: "New",
     is_won: false,
     is_lost: false,
     is_archived: false,
@@ -91,10 +91,10 @@ function paginaCom(contatos: Contact[]) {
 
 /** Escolhe o contato da base e preenche o título — o caminho até o submit. */
 async function preencherEEnviar(user: ReturnType<typeof userEvent.setup>) {
-  await user.type(await screen.findByLabelText("Contato"), "Michelle");
+  await user.type(await screen.findByLabelText("Contact"), "Michelle");
   await user.click(await screen.findByRole("button", { name: /Michelle/ }));
-  await user.type(screen.getByLabelText("Título"), "Segundo negócio");
-  await user.click(screen.getByRole("button", { name: "Criar negócio" }));
+  await user.type(screen.getByLabelText("Title"), "Segundo negócio");
+  await user.click(screen.getByRole("button", { name: "Create deal" }));
 }
 
 function renderizar(leads?: Lead[], contactId?: string) {
@@ -132,9 +132,9 @@ describe("Novo negócio — aviso de negócio aberto duplicado, sem bloqueio", (
     // O aviso aparece ANTES de qualquer chamada de criação.
     expect(criarLead).not.toHaveBeenCalled();
     expect(
-      await screen.findByText("Este contato já tem um negócio aberto neste funil."),
+      await screen.findByText("This contact already has an open deal in this pipeline."),
     ).toBeTruthy();
-    expect(screen.getByText("Abrir mesmo assim?")).toBeTruthy();
+    expect(screen.getByText("Open one anyway?")).toBeTruthy();
 
     // O link aponta para o negócio que já está aberto — é ele que a pessoa
     // precisa ver antes de decidir.
@@ -143,7 +143,7 @@ describe("Novo negócio — aviso de negócio aberto duplicado, sem bloqueio", (
     expect(link.textContent).toBe("Michelle — contrato antigo");
 
     // Confirmar → cria (aviso, nunca bloqueio).
-    await user.click(screen.getByRole("button", { name: "Criar mesmo assim" }));
+    await user.click(screen.getByRole("button", { name: "Create anyway" }));
     await waitFor(() => expect(criarLead).toHaveBeenCalledTimes(1));
   });
 
@@ -152,9 +152,9 @@ describe("Novo negócio — aviso de negócio aberto duplicado, sem bloqueio", (
     renderizar([negocio()]);
 
     await preencherEEnviar(user);
-    expect(await screen.findByText("Abrir mesmo assim?")).toBeTruthy();
+    expect(await screen.findByText("Open one anyway?")).toBeTruthy();
 
-    await user.click(screen.getByRole("button", { name: "Não criar" }));
+    await user.click(screen.getByRole("button", { name: "Don't create" }));
 
     // Nem agora, nem depois: recusar não vira criação adiada.
     await new Promise((r) => setTimeout(r, 50));
@@ -169,7 +169,7 @@ describe("Novo negócio — aviso de negócio aberto duplicado, sem bloqueio", (
     await preencherEEnviar(user);
 
     await waitFor(() => expect(criarLead).toHaveBeenCalledTimes(1));
-    expect(screen.queryByText("Abrir mesmo assim?")).toBeNull();
+    expect(screen.queryByText("Open one anyway?")).toBeNull();
   });
 
   it("sem quadro na mão (Inbox): o aviso vem da meta.avisos da API, com o link", async () => {
@@ -185,8 +185,8 @@ describe("Novo negócio — aviso de negócio aberto duplicado, sem bloqueio", (
     const user = userEvent.setup();
     renderizar(undefined, MICHELLE.id);
 
-    await user.type(screen.getByLabelText("Título"), "Segundo negócio");
-    await user.click(screen.getByRole("button", { name: "Criar negócio" }));
+    await user.type(screen.getByLabelText("Title"), "Segundo negócio");
+    await user.click(screen.getByRole("button", { name: "Create deal" }));
 
     await waitFor(() => expect(criarLead).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(toast.warning).toHaveBeenCalledTimes(1));

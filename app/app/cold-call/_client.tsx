@@ -160,7 +160,7 @@ export function SeletorDoResultado({
   return (
     <>
       <label className="mt-3 block text-xs text-text-muted" htmlFor="resultado-cold-call">
-        {t("Resultado Cold Call")}
+        {t("Cold Call outcome")}
       </label>
       <select
         id="resultado-cold-call"
@@ -180,7 +180,7 @@ export function SeletorDoResultado({
       </select>
       {naoLigar && (
         <p id="resultado-cold-call-motivo" className="mt-1 text-xs font-medium text-error" data-testid="motivo-sem-resultado">
-          {t("Não ligar")} · {t(ROTULO_DE_NAO_LIGAR[naoLigar])}
+          {t("Do not call")} · {t(ROTULO_DE_NAO_LIGAR[naoLigar])}
         </p>
       )}
     </>
@@ -189,7 +189,7 @@ export function SeletorDoResultado({
 
 /** Quem não recebe ligação chega sem telefone (a rota não manda): a tela diz "Não ligar", não "Sem telefone". */
 function telefoneNaTela(lead: Lead, t: (texto: string) => string): string {
-  return lead.nao_ligar ? t("Não ligar") : (lead.telefone ?? t("Sem telefone"));
+  return lead.nao_ligar ? t("Do not call") : (lead.telefone ?? t("No phone number"));
 }
 
 function FotoDoLead({ lead, tamanho = "size-8" }: { lead: Lead; tamanho?: string }) {
@@ -245,9 +245,9 @@ export function ColdCall() {
     return (
       <div className="flex flex-col items-start gap-3">
         <h1>{t("Cold Call")}</h1>
-        <p className="text-sm text-text-muted">{t("Não consegui carregar a fila de ligações.")}</p>
+        <p className="text-sm text-text-muted">{t("I couldn't load the call queue.")}</p>
         <Button variant="outline" onClick={() => void consulta.refetch()}>
-          {t("Tentar de novo")}
+          {t("Try again")}
         </Button>
       </div>
     );
@@ -262,17 +262,17 @@ export function ColdCall() {
             <Phone size={24} weight="duotone" aria-hidden />
           </span>
           <div>
-            <h2 className="text-xl font-bold tracking-tight text-text">{t("Monte sua fila de ligações")}</h2>
+            <h2 className="text-xl font-bold tracking-tight text-text">{t("Build your call queue")}</h2>
             <p className="mt-1 text-sm leading-relaxed text-text-muted">
-              {t("Criamos um funil só para o cold call, com as etapas e um roteiro para editar. Depois é importar a lista e começar a ligar, um lead por vez.")}
+              {t("We created a pipeline just for cold calling, with the stages and a script you can edit. Then import the list and start calling, one lead at a time.")}
             </p>
           </div>
           {podeGerenciar ? (
             <Button onClick={() => criar.mutate()} disabled={criar.isPending} data-testid="criar-funil-cold-call">
-              {t("Criar funil de cold call")}
+              {t("Create cold call pipeline")}
             </Button>
           ) : (
-            <p className="text-sm text-text-muted">{t("Peça a quem administra o CRM para criar o funil.")}</p>
+            <p className="text-sm text-text-muted">{t("Ask whoever manages the CRM to create the pipeline.")}</p>
           )}
         </section>
       </div>
@@ -373,17 +373,17 @@ function Fila({
       <header className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-border/70 pb-3">
         <h1>{t("Cold Call")}</h1>
         <nav className="flex flex-wrap items-center gap-1 text-sm" aria-label={t("Cold Call")}>
-          <span className="border-b-2 border-accent px-3 py-1.5 font-semibold text-accent">{t("Ações manuais")}</span>
+          <span className="border-b-2 border-accent px-3 py-1.5 font-semibold text-accent">{t("Manual actions")}</span>
           {podeGerenciar && (
             <button type="button" onClick={aoEditarRoteiro} className="px-3 py-1.5 text-text-muted hover:text-text" data-testid="editar-roteiro">
-              {t("Roteiro")}
+              {t("Script")}
             </button>
           )}
           <Link href={`/app/pipelines/${funil.id}`} className="px-3 py-1.5 text-text-muted hover:text-text">
-            {t("Funil")}
+            {t("Pipeline")}
           </Link>
           <button type="button" onClick={aoAbrirGuia} className="px-3 py-1.5 text-text-muted hover:text-text" data-testid="abrir-guia">
-            {t("Como configurar")}
+            {t("How to set up")}
           </button>
         </nav>
         <div className="ml-auto">
@@ -395,13 +395,13 @@ function Fila({
 
       <section className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold tracking-tight text-text">{t("Ações manuais")}</h2>
+          <h2 className="text-xl font-bold tracking-tight text-text">{t("Manual actions")}</h2>
           <p className="mt-0.5 text-sm text-text-muted">
-            {t("Ligações para fazer, um contato por vez, com o roteiro e o resultado de cada uma.")}
+            {t("Calls to make, one contact at a time, with the script and the outcome of each one.")}
           </p>
         </div>
         <Button onClick={comecar} disabled={!fila.some((l) => !l.nao_ligar)} data-testid="vamos-comecar">
-          <Play size={16} className="mr-2" weight="fill" aria-hidden /> {t("Vamos começar")}
+          <Play size={16} className="mr-2" weight="fill" aria-hidden /> {t("Let's start")}
         </Button>
       </section>
 
@@ -413,12 +413,12 @@ function Fila({
               setEtapa(e.target.value);
               setPagina(0);
             }}
-            aria-label={t("Etapa")}
+            aria-label={t("Stage")}
             className={classeDoFiltro}
             data-testid="filtro-etapa"
           >
-            <option value="fila">{t("Fila de ligações")} ({fila.length})</option>
-            <option value="todos">{t("Todos")} ({leads.length})</option>
+            <option value="fila">{t("Call queue")} ({fila.length})</option>
+            <option value="todos">{t("All")} ({leads.length})</option>
             {etapas.map(([slug, nome]) => (
               <option key={slug} value={slug}>
                 {nome} ({leads.filter((l) => l.etapa === slug).length})
@@ -433,8 +433,8 @@ function Fila({
                 setBusca(e.target.value);
                 setPagina(0);
               }}
-              placeholder={t("Buscar por nome ou telefone")}
-              aria-label={t("Buscar por nome ou telefone")}
+              placeholder={t("Search by name or phone")}
+              aria-label={t("Search by name or phone")}
               className="h-10 pl-9"
             />
           </div>
@@ -445,10 +445,10 @@ function Fila({
                 setTitular(e.target.value);
                 setPagina(0);
               }}
-              aria-label={t("Selecionar responsável")}
+              aria-label={t("Select owner")}
               className={classeDoFiltro}
             >
-              <option value="">{t("Selecionar responsável")}</option>
+              <option value="">{t("Select owner")}</option>
               {[...nomes.entries()].map(([id, nome]) => (
                 <option key={id} value={id}>
                   {nome}
@@ -458,7 +458,7 @@ function Fila({
           )}
           {marcados.size > 0 && (
             <span className="ml-auto text-sm text-text-muted">
-              {marcados.size} {t("selecionados")}
+              {marcados.size} {t("selected")}
             </span>
           )}
         </div>
@@ -467,11 +467,11 @@ function Fila({
           <div className="flex flex-col items-center gap-2 px-6 py-16 text-center">
             <Phone size={32} className="text-text-muted" weight="duotone" aria-hidden />
             <p className="font-semibold text-text">
-              {leads.length === 0 ? t("Nenhum lead para ligar ainda") : t("Nada nesta lista")}
+              {leads.length === 0 ? t("No leads to call yet") : t("Nothing in this list")}
             </p>
             {leads.length === 0 && (
               <p className="max-w-md text-sm text-text-muted">
-                {t("Importe uma planilha: os leads entram na etapa Na fila, prontos para a primeira ligação.")}
+                {t("Import a spreadsheet: leads go into the In queue stage, ready for the first call.")}
               </p>
             )}
           </div>
@@ -484,7 +484,7 @@ function Fila({
                     <input
                       type="checkbox"
                       checked={tudoMarcado}
-                      aria-label={t("Selecionar todos")}
+                      aria-label={t("Select all")}
                       className="size-4 accent-[var(--color-accent)]"
                       onChange={() =>
                         setMarcados((atuais) => {
@@ -498,12 +498,12 @@ function Fila({
                       }
                     />
                   </th>
-                  <th className="px-3 py-3 font-medium">{t("Contatos")}</th>
-                  <th className="px-3 py-3 font-medium">{t("Campanha/fluxo")}</th>
-                  <th className="px-3 py-3 font-medium">{t("Atribuído a")}</th>
-                  <th className="px-3 py-3 font-medium">{t("Tipo")}</th>
+                  <th className="px-3 py-3 font-medium">{t("Contacts")}</th>
+                  <th className="px-3 py-3 font-medium">{t("Campaign/flow")}</th>
+                  <th className="px-3 py-3 font-medium">{t("Assigned to")}</th>
+                  <th className="px-3 py-3 font-medium">{t("Type")}</th>
                   <th className="px-3 py-3 font-medium">{t("Status")}</th>
-                  <th className="px-3 py-3 font-medium">{t("Data da adição")}</th>
+                  <th className="px-3 py-3 font-medium">{t("Date added")}</th>
                   <th className="w-10 px-3 py-3" />
                 </tr>
               </thead>
@@ -517,7 +517,7 @@ function Fila({
                         <input
                           type="checkbox"
                           checked={marcados.has(lead.id)}
-                          aria-label={`${t("Selecionar")} ${lead.titulo}`}
+                          aria-label={`${t("Select")} ${lead.titulo}`}
                           className="size-4 accent-[var(--color-accent)]"
                           onChange={() =>
                             setMarcados((atuais) => {
@@ -562,14 +562,14 @@ function Fila({
                           <span className="text-text-muted">—</span>
                         )}
                       </td>
-                      <td className="px-3 py-2.5 text-text">{t("Ligação")}</td>
+                      <td className="px-3 py-2.5 text-text">{t("Connection")}</td>
                       <td className="px-3 py-2.5 text-text">
                         {lead.nao_ligar ? (
                           <span className="font-medium text-error" data-testid="nao-ligar">
-                            {t("Não ligar")} · {t(ROTULO_DE_NAO_LIGAR[lead.nao_ligar])}
+                            {t("Do not call")} · {t(ROTULO_DE_NAO_LIGAR[lead.nao_ligar])}
                           </span>
                         ) : lead.tentativas === 0 && lead.etapa === "na-fila" ? (
-                          t("Não iniciada")
+                          t("Not started")
                         ) : (
                           t(lead.etapa_nome)
                         )}
@@ -581,8 +581,8 @@ function Fila({
                       <td className="px-3 py-2.5">
                         <button
                           type="button"
-                          title={t("Tirar da fila")}
-                          aria-label={`${t("Tirar da fila")}: ${lead.titulo}`}
+                          title={t("Remove from the queue")}
+                          aria-label={`${t("Remove from the queue")}: ${lead.titulo}`}
                           onClick={() => setRemovendo(lead)}
                           // 44 px de alvo no celular, como o Button size="icon"; compacto só a partir de lg.
                           className="flex size-11 items-center justify-center rounded-md text-text-muted hover:text-error lg:size-8"
@@ -601,13 +601,13 @@ function Fila({
         {visiveis.length > 0 && (
           <footer className="flex items-center justify-end gap-2 border-t border-border/60 p-3">
             <span className="mr-auto pl-1 text-xs tabular-nums text-text-muted">
-              {t("Página")} {atual + 1} {t("de")} {paginas}
+              {t("Page")} {atual + 1} {t("of")} {paginas}
             </span>
             <Button variant="outline" size="sm" disabled={atual === 0} onClick={() => setPagina(atual - 1)}>
-              <CaretLeft size={14} className="mr-1" aria-hidden /> {t("Anterior")}
+              <CaretLeft size={14} className="mr-1" aria-hidden /> {t("Previous")}
             </Button>
             <Button variant="outline" size="sm" disabled={atual >= paginas - 1} onClick={() => setPagina(atual + 1)}>
-              {t("Próxima")} <CaretRight size={14} className="ml-1" aria-hidden />
+              {t("Next")} <CaretRight size={14} className="ml-1" aria-hidden />
             </Button>
           </footer>
         )}
@@ -617,17 +617,17 @@ function Fila({
         <Dialog open onOpenChange={(aberto) => !aberto && setRemovendo(null)}>
           <DialogContent className="max-w-md">
             <DialogHeader>
-              <DialogTitle>{t("Tirar da fila?")}</DialogTitle>
+              <DialogTitle>{t("Remove from the queue?")}</DialogTitle>
             </DialogHeader>
             <p className="text-sm text-text-muted">
-              «{removendo.titulo}» {t("sai da fila e o lead é marcado como perdido no funil. Nada é apagado, e o histórico continua lá.")}
+              «{removendo.titulo}» {t("leaves the queue and the lead is marked as lost in the pipeline. Nothing is deleted, and the history stays there.")}
             </p>
             <div className="flex justify-end gap-2">
               <Button variant="ghost" onClick={() => setRemovendo(null)}>
-                {t("Cancelar")}
+                {t("Cancel")}
               </Button>
               <Button onClick={() => remover.mutate(removendo)} disabled={remover.isPending} data-testid="confirmar-remocao">
-                {t("Tirar da fila")}
+                {t("Remove from the queue")}
               </Button>
             </div>
           </DialogContent>
@@ -645,7 +645,7 @@ function EditorDoRoteiro({ roteiro, aoFechar }: { roteiro: string; aoFechar: () 
     mutationFn: () => apiClient.patch("/api/v1/cold-call", { roteiro: texto }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: CHAVE });
-      toast.success(t("Roteiro salvo."));
+      toast.success(t("Script saved."));
       aoFechar();
     },
     onError: showApiError,
@@ -654,27 +654,27 @@ function EditorDoRoteiro({ roteiro, aoFechar }: { roteiro: string; aoFechar: () 
     <Dialog open onOpenChange={(aberto) => !aberto && aoFechar()}>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle>{t("Roteiro de cold call")}</DialogTitle>
+          <DialogTitle>{t("Cold call script")}</DialogTitle>
         </DialogHeader>
         <p className="text-sm text-text-muted">
-          {t("Use [nome da empresa] e [seu nome]: na ligação, eles viram o nome do lead e o seu.")}
+          {t("Use [company name] and [your name]: during the call, they become the lead's name and yours.")}
         </p>
         <p className="text-sm text-text-muted">
-          {t("Use # para títulos, [Marca] no começo da fala para a situação, e as lacunas [nome do negócio] e [seu nome].")}
+          {t("Use # for headings, [Mark] at the start of a line for the situation, and the blanks [business name] and [your name].")}
         </p>
         <Textarea
           value={texto}
           onChange={(e) => setTexto(e.target.value)}
           rows={16}
-          aria-label={t("Roteiro de cold call")}
+          aria-label={t("Cold call script")}
           data-testid="texto-do-roteiro"
         />
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={aoFechar}>
-            {t("Cancelar")}
+            {t("Cancel")}
           </Button>
           <Button onClick={() => salvar.mutate()} disabled={salvar.isPending || !texto.trim()} data-testid="salvar-roteiro">
-            {t("Salvar")}
+            {t("Save")}
           </Button>
         </div>
       </DialogContent>
@@ -835,11 +835,11 @@ function Sessao({
       <div className="flex flex-col items-start gap-3" data-testid="sessao-concluida">
         <h1>{t("Cold Call")}</h1>
         <section className={cn(CARTAO, "flex w-full max-w-xl flex-col items-start gap-3 p-6")}>
-          <h2 className="text-xl font-bold tracking-tight text-text">{t("Fila concluída")}</h2>
+          <h2 className="text-xl font-bold tracking-tight text-text">{t("Queue finished")}</h2>
           <p className="text-sm text-text-muted">
-            {feitas} {t("ligações registradas nesta sessão.")}
+            {feitas} {t("calls recorded in this session.")}
           </p>
-          <Button onClick={aoSair}>{t("Voltar para a fila")}</Button>
+          <Button onClick={aoSair}>{t("Back to the queue")}</Button>
         </section>
       </div>
     );
@@ -851,11 +851,11 @@ function Sessao({
   const vozPronta = !!voz?.configured && !!voz.paired;
 
   const trocaDeLado = (
-    <div className="hidden shrink-0 rounded-lg bg-surface-elevated/60 p-0.5 lg:flex 2xl:hidden" role="tablist" aria-label={t("Painel")}>
+    <div className="hidden shrink-0 rounded-lg bg-surface-elevated/60 p-0.5 lg:flex 2xl:hidden" role="tablist" aria-label={t("Dashboard")}>
       {(
         [
-          ["resumo", t("Resumo")],
-          ["roteiro", t("Roteiro")],
+          ["resumo", t("Summary")],
+          ["roteiro", t("Script")],
         ] as const
       ).map(([id, rotulo]) => (
         <button
@@ -883,29 +883,29 @@ function Sessao({
           <Phone size={22} weight="fill" aria-hidden />
         </span>
         <h1 className="!text-2xl">{t("Cold Call")}</h1>
-        <span className="border-b-2 border-accent px-1 pb-1 text-sm font-semibold text-accent">{t("Ligando")}</span>
+        <span className="border-b-2 border-accent px-1 pb-1 text-sm font-semibold text-accent">{t("Turning on")}</span>
         <span className="pb-1 text-sm tabular-nums text-text-muted">
-          {t("Lead")} {posicao + 1} {t("de")} {ordem.length}
+          {t("Lead")} {posicao + 1} {t("of")} {ordem.length}
         </span>
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <span className="flex h-10 items-center gap-2 rounded-xl border border-border/70 bg-surface px-3 text-sm text-text" data-testid="status-no-topo">
             <Waveform size={18} className={naLinha ? "text-accent" : "text-text-muted"} aria-hidden />
             <span className={cn("size-2 rounded-full", vozPronta ? "bg-accent" : "bg-text-muted")} aria-hidden />
-            {ligacao.fase === "pronta" ? (vozPronta ? t("Online") : t("Discador do aparelho")) : t(ligacao.rotulo)}
+            {ligacao.fase === "pronta" ? (vozPronta ? t("Online") : t("Device dialer")) : t(ligacao.rotulo)}
           </span>
           <Button
             variant="outline"
             size="icon"
             className="transition-transform active:scale-95"
             onClick={aoSair}
-            title={t("Pausar")}
-            aria-label={t("Pausar")}
+            title={t("Pause")}
+            aria-label={t("Pause")}
             data-testid="pausar-sessao"
           >
             <Pause size={16} weight="fill" aria-hidden />
           </Button>
           <Button onClick={seguir} disabled={salvar.isPending} className="transition-transform active:scale-[.98]" data-testid="seguir-no-topo">
-            {t("Seguinte")} <ArrowRight size={16} className="ml-2" aria-hidden />
+            {t("Next")} <ArrowRight size={16} className="ml-2" aria-hidden />
           </Button>
         </div>
       </header>
@@ -915,7 +915,7 @@ function Sessao({
         <aside className="flex min-h-0 flex-col gap-3 lg:overflow-y-auto [scrollbar-width:thin]">
           <section className={cn(CARTAO, "p-4")}>
             <button type="button" onClick={aoSair} className="mb-3 flex items-center gap-2 text-sm font-semibold text-text transition-colors hover:text-accent">
-              <Users size={16} aria-hidden /> {t("Contato Informações")}
+              <Users size={16} aria-hidden /> {t("Contact Info")}
             </button>
             <div className="flex items-center gap-3">
               <span className="relative">
@@ -949,16 +949,16 @@ function Sessao({
             )}
 
             <div className="mt-3 flex flex-col gap-1 border-t border-border/50 pt-2">
-              <Sanfona titulo={t("Contato")}>
-                <CampoDoContato rotulo={t("Nome")} valor={lead.contato_nome ?? lead.titulo} />
-                <CampoDoContato rotulo={t("E-mail")} valor={lead.email} />
-                <CampoDoContato rotulo={t("Endereço")} valor={lead.endereco} />
+              <Sanfona titulo={t("Contact")}>
+                <CampoDoContato rotulo={t("Name")} valor={lead.contato_nome ?? lead.titulo} />
+                <CampoDoContato rotulo={t("Email")} valor={lead.email} />
+                <CampoDoContato rotulo={t("Address")} valor={lead.endereco} />
                 {lead.descricao && (
                   <p className="mb-2 whitespace-pre-wrap break-words leading-relaxed text-text-muted">{lead.descricao}</p>
                 )}
                 {lead.contato_id && (
                   <Link href={`/app/contacts/${lead.contato_id}`} className="text-accent hover:underline">
-                    {t("Ver contato")}
+                    {t("View contact")}
                   </Link>
                 )}
               </Sanfona>
@@ -976,7 +976,7 @@ function Sessao({
             </div>
             <SeletorDoResultado valor={resultado} aoMudar={setResultado} naoLigar={lead.nao_ligar} />
             <p className="mt-2 text-xs tabular-nums text-text-muted">
-              {t("Tentativas")}: {lead.tentativas}
+              {t("Attempts")}: {lead.tentativas}
             </p>
           </section>
 
@@ -984,17 +984,17 @@ function Sessao({
             <div className="px-1">
               <Phone size={18} className="mx-auto text-accent" aria-hidden />
               <p className="mt-1 text-lg font-bold tabular-nums text-text">{lead.tentativas}</p>
-              <p className="text-[11px] text-text-muted">{t("Tentativas")}</p>
+              <p className="text-[11px] text-text-muted">{t("Attempts")}</p>
             </div>
             <div className="px-1">
               <Clock size={18} className="mx-auto text-accent" aria-hidden />
               <p className="mt-1 text-lg font-bold tabular-nums text-text">{tempo}</p>
-              <p className="text-[11px] text-text-muted">{t("Duração")}</p>
+              <p className="text-[11px] text-text-muted">{t("Duration")}</p>
             </div>
-            <div className="px-1" title={t("Leads da fila que pediram reunião, entre os já tentados")}>
+            <div className="px-1" title={t("Queue leads who asked for a meeting, among those already attempted")}>
               <Check size={18} className="mx-auto text-accent" aria-hidden />
               <p className="mt-1 text-lg font-bold tabular-nums text-text">{conversao}%</p>
-              <p className="text-[11px] text-text-muted">{t("Conversão")}</p>
+              <p className="text-[11px] text-text-muted">{t("Conversion")}</p>
             </div>
           </section>
 
@@ -1006,9 +1006,9 @@ function Sessao({
             data-testid="cartao-da-ligacao"
           >
             <Waveform size={22} className={cn("mx-auto", naLinha ? "text-accent" : "text-text-muted")} aria-hidden />
-            <p className="mt-1 text-sm font-semibold text-text">{naLinha ? t("Ligação em andamento") : t(ligacao.rotulo)}</p>
+            <p className="mt-1 text-sm font-semibold text-text">{naLinha ? t("Call in progress") : t(ligacao.rotulo)}</p>
             <p className="text-xs text-text-muted">
-              {naLinha ? t("Mantenha o foco e siga o roteiro.") : t("Quando ligar, o andamento aparece aqui.")}
+              {naLinha ? t("Stay focused and follow the script.") : t("When you call, the progress shows up here.")}
             </p>
             <OndasDeAudio ativa={naLinha} />
           </section>
@@ -1038,7 +1038,7 @@ function Sessao({
               {lead.historico.slice(-3).map((h) => (
                 <li key={h.em} className="flex items-center gap-1.5 rounded-lg border border-border/60 px-2 py-1 text-xs text-text">
                   <Phone size={12} weight="fill" className="text-accent" aria-hidden />
-                  {h.resultado && RESULTADOS[h.resultado] ? t(RESULTADOS[h.resultado].rotulo) : t("Ligação")}
+                  {h.resultado && RESULTADOS[h.resultado] ? t(RESULTADOS[h.resultado].rotulo) : t("Connection")}
                   <span className="tabular-nums text-text-muted">{hora(h.em, idioma)}</span>
                 </li>
               ))}
@@ -1051,9 +1051,9 @@ function Sessao({
             ) : (
               <div className="flex h-full min-h-48 flex-col items-center justify-center gap-1 p-6 text-center">
                 <WhatsappLogo size={30} className="text-text-muted" aria-hidden />
-                <p className="text-sm font-medium text-text">{t("Ainda não há conversa com este contato")}</p>
+                <p className="text-sm font-medium text-text">{t("No conversation with this contact yet")}</p>
                 <p className="max-w-xs text-xs text-text-muted">
-                  {t("Quando houver mensagem no WhatsApp, ela aparece aqui, junto com as ligações.")}
+                  {t("When there's a WhatsApp message, it shows up here, together with the calls.")}
                 </p>
               </div>
             )}
@@ -1070,8 +1070,8 @@ function Sessao({
               />
             ) : (
               <div className="flex items-center gap-2 rounded-2xl border border-border bg-surface-elevated/40 px-4 py-3 text-sm text-text-muted">
-                {t("Digite uma mensagem...")}
-                <span className="ml-auto text-xs">{t("Inicie a conversa pelo Inbox")}</span>
+                {t("Type a message...")}
+                <span className="ml-auto text-xs">{t("Start the conversation from the Inbox")}</span>
               </div>
             )}
           </div>
@@ -1088,14 +1088,14 @@ function Sessao({
               <span className="flex size-8 items-center justify-center rounded-lg bg-accent-soft text-accent">
                 <PhoneOutgoing size={17} weight="fill" aria-hidden />
               </span>
-              {t("Resumo da Chamada")}
+              {t("Call Summary")}
             </h2>
             <div className="flex shrink-0 items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => setResumoAberto(!resumoAberto)}
-                aria-label={resumoAberto ? t("Recolher resumo") : t("Abrir resumo")}
-                title={resumoAberto ? t("Recolher resumo") : t("Abrir resumo")}
+                aria-label={resumoAberto ? t("Collapse summary") : t("Open summary")}
+                title={resumoAberto ? t("Collapse summary") : t("Open summary")}
                 className="rounded-md p-1 text-text-muted transition-colors hover:text-text"
               >
                 <CaretDown size={15} className={cn("transition-transform duration-200", resumoAberto && "rotate-180")} aria-hidden />
@@ -1131,20 +1131,20 @@ function Sessao({
               </p>
               {!ligacao.viaCrm && !lead.nao_ligar && ligacao.fase === "pronta" && (
                 <p className="mt-2 text-center text-[11px] leading-relaxed text-text-muted" data-testid="aviso-sem-telefonia">
-                  {t("A ligação pelo CRM ainda não está ligada. Por enquanto, o botão abre o discador do seu aparelho.")}
+                  {t("Calling from the CRM isn't turned on yet. For now, the button opens your device's dialer.")}
                 </p>
               )}
               <div className="mt-3 flex gap-2">
                 {naLinha ? (
                   <Button variant="outline" className="flex-1 border-error/50 text-error transition-transform active:scale-[.98]" onClick={ligacao.desligar} data-testid="desligar">
-                    <PhoneX size={16} className="mr-2" aria-hidden /> {t("Desligar")}
+                    <PhoneX size={16} className="mr-2" aria-hidden /> {t("Turn off")}
                   </Button>
                 ) : lead.nao_ligar ? (
                   // Mesma recusa da rota de voz, mostrada antes do clique: o botão existe, e diz por que não liga.
                   <div className="flex flex-1 flex-col items-center gap-1">
                     <Button className="w-full" disabled data-testid="ligar">
                       <Phone size={16} className="mr-2" weight="fill" aria-hidden />
-                      {t("Não ligar")}
+                      {t("Do not call")}
                     </Button>
                     <span className="text-center text-xs text-text-muted" data-testid="motivo-nao-ligar">
                       {t(ROTULO_DE_NAO_LIGAR[lead.nao_ligar])}
@@ -1153,20 +1153,20 @@ function Sessao({
                 ) : lead.telefone ? (
                   <Button className="flex-1 transition-transform active:scale-[.98]" onClick={() => void ligacao.ligar()} data-testid="ligar">
                     <Phone size={16} className="mr-2" weight="fill" aria-hidden />
-                    {ligacao.fase === "encerrada" ? t("Rediscar") : t("Ligar")}
+                    {ligacao.fase === "encerrada" ? t("Redial") : t("Turn on")}
                   </Button>
                 ) : (
-                  <span className="flex-1 text-center text-xs text-text-muted">{t("Este lead não tem telefone.")}</span>
+                  <span className="flex-1 text-center text-xs text-text-muted">{t("This lead has no phone number.")}</span>
                 )}
                 {lead.telefone && !lead.nao_ligar && (
                   <Button
                     variant="outline"
                     size="icon"
-                    title={t("Copiar número")}
-                    aria-label={t("Copiar número")}
+                    title={t("Copy number")}
+                    aria-label={t("Copy number")}
                     onClick={() => {
                       void copyToClipboard(lead.telefone!).then((copiou) =>
-                        copiou ? toast.success(t("Número copiado.")) : toast.error(t("Não consegui copiar o número.")),
+                        copiou ? toast.success(t("Number copied.")) : toast.error(t("I couldn't copy the number.")),
                       );
                     }}
                   >
@@ -1178,7 +1178,7 @@ function Sessao({
           )}
 
           <div>
-            <h3 className="mb-2 text-sm font-semibold text-text">{t("Ações Rápidas")}</h3>
+            <h3 className="mb-2 text-sm font-semibold text-text">{t("Quick Actions")}</h3>
             <div className="grid grid-cols-2 gap-2">
               {RESULTADOS_DA_LIGACAO.map((id) => {
                 const Icone = ICONES_DOS_RESULTADOS[id] ?? Phone;
@@ -1207,14 +1207,14 @@ function Sessao({
 
           <div>
             <label className="mb-1 block text-sm text-text" htmlFor="anotacao-da-ligacao">
-              {t("Anotação da ligação (opcional)")}
+              {t("Call note (optional)")}
             </label>
             <Textarea
               id="anotacao-da-ligacao"
               value={nota}
               onChange={(e) => setNota(e.target.value)}
               rows={3}
-              placeholder={t("Adicione uma observação...")}
+              placeholder={t("Add a note...")}
               className="min-h-20"
             />
           </div>
@@ -1226,13 +1226,13 @@ function Sessao({
               disabled={!resultado || salvar.isPending || !aceitaResultadoDaLigacao(lead.nao_ligar)}
               data-testid="salvar-e-seguir"
             >
-              <Check size={16} className="mr-2" aria-hidden /> {t("Salvar")}
+              <Check size={16} className="mr-2" aria-hidden /> {t("Save")}
             </Button>
             <Button
               variant="outline"
               size="icon"
-              title={t("Tirar da fila")}
-              aria-label={t("Tirar da fila")}
+              title={t("Remove from the queue")}
+              aria-label={t("Remove from the queue")}
               onClick={() => setRemovendo(true)}
               data-testid="tirar-da-fila"
             >
@@ -1241,7 +1241,7 @@ function Sessao({
           </div>
           {resultado === "reuniao" && (
             <Link href="/app/agenda" target="_blank" className="text-center text-sm text-accent hover:underline">
-              {t("Abrir a agenda para marcar a reunião")}
+              {t("Open the calendar to book the meeting")}
             </Link>
           )}
         </section>
@@ -1255,8 +1255,8 @@ function Sessao({
           <div className="flex shrink-0 items-center gap-1 border-b border-border/60 px-3 pt-2">
             {(
               [
-                ["roteiro", t("Roteiro")],
-                ["abertura", t("Abertura")],
+                ["roteiro", t("Script")],
+                ["abertura", t("Opening")],
               ] as const
             ).map(([id, rotulo]) => (
               <button
@@ -1276,8 +1276,8 @@ function Sessao({
             <div className="ml-auto flex items-center gap-0.5 pb-1">
               {(
                 [
-                  ["tarefas", ListChecks, t("Tarefas")],
-                  ["historico", ClockCounterClockwise, t("Ligações")],
+                  ["tarefas", ListChecks, t("Tasks")],
+                  ["historico", ClockCounterClockwise, t("Calls")],
                 ] as const
               ).map(([id, Icone, rotulo]) => (
                 <button
@@ -1319,15 +1319,15 @@ function Sessao({
             {abaDoRoteiro === "tarefas" && <TarefasDoContato contatoId={lead.contato_id} />}
             {abaDoRoteiro === "historico" && (
               <div>
-                <h2 className="mb-3 font-bold text-text">{t("Ligações")}</h2>
+                <h2 className="mb-3 font-bold text-text">{t("Calls")}</h2>
                 {lead.historico.length === 0 ? (
-                  <p className="text-sm text-text-muted">{t("Nenhuma ligação registrada ainda.")}</p>
+                  <p className="text-sm text-text-muted">{t("No calls recorded yet.")}</p>
                 ) : (
                   <ul className="flex flex-col gap-2 text-sm">
                     {[...lead.historico].reverse().map((h) => (
                       <li key={h.em} className="rounded-lg border border-border/60 px-3 py-2">
                         <p className="font-medium text-text">
-                          {h.resultado && RESULTADOS[h.resultado] ? t(RESULTADOS[h.resultado].rotulo) : t("Ligação")}
+                          {h.resultado && RESULTADOS[h.resultado] ? t(RESULTADOS[h.resultado].rotulo) : t("Connection")}
                         </p>
                         <p className="text-xs tabular-nums text-text-muted">{dataEHora(h.em, idioma)}</p>
                       </li>
@@ -1344,17 +1344,17 @@ function Sessao({
         <Dialog open onOpenChange={(aberto) => !aberto && setRemovendo(false)}>
           <DialogContent className="max-w-md">
             <DialogHeader>
-              <DialogTitle>{t("Tirar da fila?")}</DialogTitle>
+              <DialogTitle>{t("Remove from the queue?")}</DialogTitle>
             </DialogHeader>
             <p className="text-sm text-text-muted">
-              «{lead.titulo}» {t("sai da fila e o lead é marcado como perdido no funil. Nada é apagado, e o histórico continua lá.")}
+              «{lead.titulo}» {t("leaves the queue and the lead is marked as lost in the pipeline. Nothing is deleted, and the history stays there.")}
             </p>
             <div className="flex justify-end gap-2">
               <Button variant="ghost" onClick={() => setRemovendo(false)}>
-                {t("Cancelar")}
+                {t("Cancel")}
               </Button>
               <Button onClick={() => salvar.mutate("removido")} disabled={salvar.isPending} data-testid="confirmar-remocao">
-                {t("Tirar da fila")}
+                {t("Remove from the queue")}
               </Button>
             </div>
           </DialogContent>
@@ -1381,15 +1381,15 @@ function TarefasDoContato({ contatoId }: { contatoId: string | null }) {
   return (
     <div data-testid="tarefas-do-contato">
       <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 className="font-bold text-text">{t("Tarefas")}</h2>
+        <h2 className="font-bold text-text">{t("Tasks")}</h2>
         <Link href="/app/tasks" className="text-sm text-accent hover:underline">
-          + {t("Adicionar")}
+          + {t("Add")}
         </Link>
       </div>
       {tarefas.length === 0 ? (
         <div className="flex flex-col items-center gap-1 py-8 text-center">
           <ListChecks size={26} className="text-text-muted" aria-hidden />
-          <p className="text-sm font-medium text-text">{t("Ainda não há tarefas")}</p>
+          <p className="text-sm font-medium text-text">{t("No tasks yet")}</p>
         </div>
       ) : (
         <ul className="flex flex-col gap-2 text-sm">
@@ -1445,7 +1445,7 @@ function useLigacao(lead: Lead | null): Ligacao {
       rotulo = "Ligação encerrada";
     } else if (daLigacao.answered_at) {
       fase = "na-linha";
-      rotulo = "Em ligação";
+      rotulo = "On a call";
       inicioDoRelogio = Date.parse(daLigacao.answered_at);
     } else {
       fase = "discando";
@@ -1481,10 +1481,10 @@ function useLigacao(lead: Lead | null): Ligacao {
     const desfecho = comoTerminou(ultimoFim);
     if (desfecho === "recusada") {
       tocarRecusada();
-      toast.error(t("O lead recusou a chamada."));
+      toast.error(t("The lead declined the call."));
     } else {
       tocarEncerrou();
-      if (desfecho === "sem_resposta") toast(t("O telefone tocou e ninguém atendeu."));
+      if (desfecho === "sem_resposta") toast(t("The phone rang and nobody answered."));
     }
     // Um fim, um som: trocar de lead ou de idioma depois não pode tocar de novo.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1503,7 +1503,7 @@ function useLigacao(lead: Lead | null): Ligacao {
       caminho = caminhoDaLigacao(conferida, lead.contato_id, lead.nao_ligar);
     }
     if (caminho === "indefinido") {
-      toast.error(t("Não consegui confirmar o canal de voz. Tente ligar de novo."));
+      toast.error(t("I couldn't confirm the voice channel. Try calling again."));
       return;
     }
     if (caminho === "crm" && lead.contato_id) {

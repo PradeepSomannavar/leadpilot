@@ -123,7 +123,7 @@ it("#3824 — duas instâncias: cada seletor tem o PRÓPRIO nome acessível", ()
   );
   for (const id of ["instancia-1", "instancia-2"]) {
     const instancia = within(screen.getByTestId(id));
-    expect(instancia.getByRole("combobox", { name: "Escolha o vendedor dono" })).toBe(
+    expect(instancia.getByRole("combobox", { name: "Choose the owning salesperson" })).toBe(
       instancia.getByTestId("carteira-seletor"),
     );
   }

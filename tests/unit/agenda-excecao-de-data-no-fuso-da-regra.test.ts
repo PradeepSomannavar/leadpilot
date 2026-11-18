@@ -136,7 +136,7 @@ function tabelas(excecaoEm: string | null): Record<string, Linha[]> {
       {
         id: TIPO_ID,
         organization_id: ORG,
-        name: "Consulta",
+        name: "Consultation",
         is_active: true,
         duration_minutes: 30,
         buffer_before_minutes: 0,

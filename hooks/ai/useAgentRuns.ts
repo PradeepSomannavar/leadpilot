@@ -90,16 +90,16 @@ export function useAgentRuns(
       const payload = raw as { eventType?: string; new?: AgentRunRow } | null;
       qc.invalidateQueries({ queryKey: agentRunsKey(agentId) });
       if (payload?.eventType === "INSERT" && !payload.new?.is_dry_run) {
-        toast.info(t("Nova execução iniciada."));
+        toast.info(t("New run started."));
       }
       if (payload?.eventType === "UPDATE" && payload.new?.status === "completed") {
-        toast.success(t("Execução concluída."));
+        toast.success(t("Run completed."));
       }
       if (
         payload?.eventType === "UPDATE" &&
         (payload.new?.status === "failed" || payload.new?.status === "aborted")
       ) {
-        toast.error(`${t("Execução")} ${payload.new?.status}.`);
+        toast.error(`${t("Run")} ${payload.new?.status}.`);
       }
     },
     [agentId, qc, t],

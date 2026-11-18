@@ -124,7 +124,7 @@ describe("camposDeArquivoDoNegocio", () => {
       fields: [
         CAMPO_DOCUMENTO,
         { key: "doc_do_contato", label: "RG", type: "file", escopo: "contato" },
-        { key: "observacao", label: "Observação", type: "text" },
+        { key: "observacao", label: "Note", type: "text" },
       ],
     });
 
@@ -182,7 +182,7 @@ describe("anexarAnexosAosNegocios", () => {
       anexarAnexosAosNegocios(
         [original],
         [anexo()],
-        [{ key: "observacao", label: "Observação", type: "text" as const }],
+        [{ key: "observacao", label: "Note", type: "text" as const }],
       ),
     );
 
@@ -269,7 +269,7 @@ describe("ArquivosNoCard", () => {
     render(h(ArquivosNoCard, { lead }));
 
     expect(screen.getByTestId("arquivos-do-campo-documentos")).toHaveTextContent("0");
-    expect(screen.getByText("Nenhum arquivo anexado")).toBeInTheDocument();
+    expect(screen.getByText("No files attached")).toBeInTheDocument();
     expect(screen.queryByRole("link")).toBeNull();
   });
 

@@ -45,7 +45,7 @@ import { traduzir } from "@/lib/i18n/dicionario";
 import { FormularioDaMarcaDaOrganizacao } from "./_form";
 import { DominioDeEnvio } from "./_dominio-de-envio";
 
-export const metadata = { title: "Marca" };
+export const metadata = { title: "Branding" };
 export const dynamic = "force-dynamic";
 
 export default async function MarcaDaOrganizacaoPage() {
@@ -88,9 +88,9 @@ export default async function MarcaDaOrganizacaoPage() {
 
   return (
     <div className="flex h-full flex-col gap-6 overflow-y-auto p-6">
-      <CabecalhoDaSubTela titulo={traduzir("Marca", idioma)} idioma={idioma}>
+      <CabecalhoDaSubTela titulo={traduzir("Branding", idioma)} idioma={idioma}>
         <p className="max-w-2xl text-sm text-muted-foreground">
-          {traduzir("O nome e a cor que a sua empresa mostra para quem trabalha aqui dentro.", idioma)}
+          {traduzir("The name and color your company shows to people working here.", idioma)}
         </p>
       </CabecalhoDaSubTela>
 

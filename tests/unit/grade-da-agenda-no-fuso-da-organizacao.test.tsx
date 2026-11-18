@@ -77,7 +77,7 @@ const PESSOAS: Pessoa[] = [{ id: "p1", nome: "Ana", trilha: 1 }];
 
 const COMPROMISSO: Agendamento = {
   id: "a1",
-  titulo: "Consulta",
+  titulo: "Consultation",
   responsavelId: "p1",
   // 14:30Z — meia-noite menos uma hora em São Paulo (11:30), e 23:30 em Tóquio.
   comeca: "2026-09-16T14:30:00Z",

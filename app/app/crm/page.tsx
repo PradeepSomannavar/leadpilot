@@ -65,7 +65,7 @@ export default async function CrmHubPage() {
       modulosLigados={await modulosLigados(createAdminClient())}
       title={traduzir("CRM", idioma)}
       subtitle={traduzir(
-        "Onde a venda acontece — e o que você define uma vez para ela funcionar.",
+        "Where the sale happens — and what you set up once to make it work.",
         idioma,
       )}
       locale={idioma}

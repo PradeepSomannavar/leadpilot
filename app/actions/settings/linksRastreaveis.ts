@@ -14,15 +14,15 @@ export async function salvarLinkRastreavel(
 ): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
   const parsed = linkSchema.safeParse(input);
   if (!parsed.success)
-    return { ok: false, error: "Confira o nome, o telefone internacional e a mensagem." };
+    return { ok: false, error: "Check the name, the international phone number, and the message." };
   const user = await loadAuthUser();
-  if (!user) return { ok: false, error: "Entre novamente para salvar." };
+  if (!user) return { ok: false, error: "Sign in again to save." };
   if (supportWriteError(user.support))
-    return { ok: false, error: "Esta sessão de suporte não permite alterações." };
+    return { ok: false, error: "This support session doesn't allow changes." };
   const org = await resolveActiveOrg(user);
   if (!org || !podeAdministrarEmpresa(user, org))
-    return { ok: false, error: "Somente administradores podem alterar os links." };
-  if (await mfaEmDivida()) return { ok: false, error: "Confirme a verificação em duas etapas." };
+    return { ok: false, error: "Only admins can change links." };
+  if (await mfaEmDivida()) return { ok: false, error: "Confirm two-step verification." };
   const { id, ...fields } = parsed.data;
   const row = { ...fields, utm: normalizarUtm(fields.utm), organization_id: org.orgId };
   const admin = createAdminClient();
@@ -33,7 +33,7 @@ export async function salvarLinkRastreavel(
   if (error || !data)
     return {
       ok: false,
-      error: "Não foi possível salvar este link. Atualize a página e tente novamente.",
+      error: "We couldn't save this link. Refresh the page and try again.",
     };
   await audit({
     action: "ad_tracking_link.saved",

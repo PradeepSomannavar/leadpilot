@@ -62,7 +62,7 @@ function deps(over: Partial<{
       destinoEhDaPropriaOrganizacao,
       ...(over.mundo ? { carregaMundoDoAviso: async () => over.mundo as MundoDoAviso } : {}),
       registraJidDoAviso: async () => undefined,
-      marcaDaOrganizacao: async () => ({ nome: "Acme", idioma: "pt-BR" as const }),
+      marcaDaOrganizacao: async () => ({ nome: "Acme", idioma: "en" as const }),
     },
     transporte: {
       configurado: async () => true,
@@ -83,7 +83,7 @@ function deps(over: Partial<{
 
 describe("montarAvisoDeProposta", () => {
   it("marca, título, primeiro nome e link", () => {
-    const texto = montarAvisoDeProposta({ marca: "Acme", idioma: "pt-BR", titulo: "Site catálogo", cliente: "Maria Silva", link: "https://x/app/proposals/p" });
+    const texto = montarAvisoDeProposta({ marca: "Acme", idioma: "en", titulo: "Site catálogo", cliente: "Maria Silva", link: "https://x/app/proposals/p" });
     expect(texto).toContain("Acme");
     expect(texto).toContain("Site catálogo");
     expect(texto).toContain("Maria");

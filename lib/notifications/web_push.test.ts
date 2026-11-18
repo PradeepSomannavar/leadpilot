@@ -410,7 +410,7 @@ const doCliente = {
   title: "Ana",
   body: "texto do cliente",
   icon: "https://avatar",
-  corpoSemPrevia: "Nova mensagem",
+  corpoSemPrevia: "New message",
   tag: "msg:c1",
   href: "/app/inbox?id=c1",
 };
@@ -447,7 +447,7 @@ describe.each(entradas)("o funil da tela bloqueada — %s", (_nome, enviar) => {
     await enviar(admin);
     const saida = enviado();
     expect(saida.body).toBe("");
-    expect(saida.title).toBe("Novo aviso");
+    expect(saida.title).toBe("New alert");
     expect(saida).not.toHaveProperty("icon");
     expect(saida).not.toHaveProperty("corpoSemPrevia");
     expect(saida).toMatchObject({ tag: "msg:c1", href: "/app/inbox?id=c1" });
@@ -459,7 +459,7 @@ describe.each(entradas)("o funil da tela bloqueada — %s", (_nome, enviar) => {
     await enviar(admin);
     expect(enviado()).toStrictEqual({
       title: "Ana",
-      body: "Nova mensagem",
+      body: "New message",
       icon: "https://avatar",
       tag: "msg:c1",
       href: "/app/inbox?id=c1",
@@ -470,7 +470,7 @@ describe.each(entradas)("o funil da tela bloqueada — %s", (_nome, enviar) => {
     sendNotification.mockResolvedValue(undefined);
     const { admin } = adminFalso({ inscricoes: UMA, visiveis: UMA, org: { data: null, error: { message: "fora" } } });
     await enviar(admin);
-    expect(enviado()).toMatchObject({ title: "Novo aviso", body: "" });
+    expect(enviado()).toMatchObject({ title: "New alert", body: "" });
   });
 
   it("sem inscrição nenhuma não lê a opção da empresa", async () => {

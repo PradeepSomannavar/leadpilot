@@ -44,9 +44,9 @@ function formatUpdatedAt(iso: string, idioma: string): string {
  * longas dele («Pausar durante handoff»), porque ali há espaço para explicar.
  */
 const HANDOFF_EM_PALAVRA: Record<string, string> = {
-  pause: "Pausar",
-  cancel: "Cancelar",
-  allow: "Permitir",
+  pause: "Pause",
+  cancel: "Cancel",
+  allow: "Allow",
 };
 
 export function FlowsList({ initialData, canWrite, surface }: Props) {
@@ -70,7 +70,7 @@ export function FlowsList({ initialData, canWrite, surface }: Props) {
   // clique, para quem já sabe o que quer.
   const modelosButton = (
     <Button onClick={() => setModelosOpen(true)} className="w-full sm:w-auto">
-      <Sparkle size={14} aria-hidden className="mr-2" /> {t("Começar de um modelo")}
+      <Sparkle size={14} aria-hidden className="mr-2" /> {t("Start from a template")}
     </Button>
   );
 
@@ -81,7 +81,7 @@ export function FlowsList({ initialData, canWrite, surface }: Props) {
       className="w-full sm:w-auto"
     >
       <Plus size={14} aria-hidden className="mr-2" />
-      {deAtendimento ? t("Novo fluxo de atendimento") : t("Novo fluxo")}
+      {deAtendimento ? t("New support flow") : t("New flow")}
     </Button>
   );
 
@@ -94,7 +94,7 @@ export function FlowsList({ initialData, canWrite, surface }: Props) {
       className="w-full sm:w-auto"
       data-testid="import-followup-flow"
     >
-      <UploadSimple size={14} aria-hidden className="mr-2" /> {t("Importar fluxo")}
+      <UploadSimple size={14} aria-hidden className="mr-2" /> {t("Import flow")}
     </Button>
   );
 
@@ -118,15 +118,15 @@ export function FlowsList({ initialData, canWrite, surface }: Props) {
         <Card className="flex flex-col items-center gap-3 p-10 text-center">
           <FlowArrow size={36} aria-hidden className="text-text-muted" />
           <h2 className="font-medium">
-            {deAtendimento ? t("Nenhum fluxo de atendimento ainda") : t("Nenhum fluxo de follow-up ainda")}
+            {deAtendimento ? t("No support flows yet") : t("No follow-up flow yet")}
           </h2>
           <p className="max-w-sm text-sm text-text-muted">
             {deAtendimento
               ? t(
-                  "Os fluxos de atendimento cadastram as perguntas que a IA faz durante a conversa e o que acontece ao concluir — os dados ficam guardados por cliente.",
+                  "Support flows register the questions the AI asks during the conversation and what happens when it finishes — the data is stored per client.",
                 )
               : t(
-                  "Follow-ups reengajam contatos após silêncio, mudança de etapa, uma regra em Webhooks ou a resposta do contato — sem depender de alguém lembrar de mandar mensagem.",
+                  "Follow-ups re-engage contacts after silence, a stage change, a rule in Webhooks, or the contact's reply — without depending on someone remembering to send a message.",
                 )}
           </p>
           {canWrite && (
@@ -169,8 +169,8 @@ export function FlowsList({ initialData, canWrite, surface }: Props) {
                 </div>
                 <dl className="grid grid-cols-2 gap-2 pt-1 text-xs">
                   <div>
-                    <dt className="text-text-muted">{t("Versão")}</dt>
-                    <dd className="font-mono">{flow.active_version_id ? t("publicada") : "—"}</dd>
+                    <dt className="text-text-muted">{t("Version")}</dt>
+                    <dd className="font-mono">{flow.active_version_id ? t("published") : "—"}</dd>
                   </div>
                   <div>
                     <dt className="text-text-muted">{t("Handoff")}</dt>
@@ -180,7 +180,7 @@ export function FlowsList({ initialData, canWrite, surface }: Props) {
                   </div>
                 </dl>
                 <p className="mt-auto pt-2 text-xs text-text-muted">
-                  {t("Atualizado em")} {formatUpdatedAt(flow.updated_at, tagDoIdioma)}
+                  {t("Updated on")} {formatUpdatedAt(flow.updated_at, tagDoIdioma)}
                 </p>
               </Link>
               {canWrite && (

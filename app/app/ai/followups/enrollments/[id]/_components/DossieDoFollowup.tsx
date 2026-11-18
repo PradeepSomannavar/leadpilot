@@ -113,7 +113,7 @@ function LinhaDoTempo({
   if (eventos.length === 0) {
     return (
       <p className="py-4 text-sm text-text-muted" data-testid="dossie-timeline-vazia">
-        {t("Este follow-up ainda não deu nenhum passo.")}
+        {t("This follow-up hasn't taken any steps yet.")}
       </p>
     );
   }
@@ -122,7 +122,7 @@ function LinhaDoTempo({
     <>
       {truncado && (
         <p className="pb-2 text-xs text-warning-fg">
-          {t("Mostrando os primeiros passos — este follow-up tem histórico maior que o desta tela.")}
+          {t("Showing the first steps — this follow-up has more history than fits on this screen.")}
         </p>
       )}
       <ul className="border-l border-border pl-3" data-testid="dossie-timeline">
@@ -170,7 +170,7 @@ export function DossieDoFollowup({ id, canWrite }: Props) {
 
 
   if (isLoading) {
-    return <p className="p-6 text-sm text-text-muted">{t("Carregando o follow-up…")}</p>;
+    return <p className="p-6 text-sm text-text-muted">{t("Loading the follow-up…")}</p>;
   }
   // Erro NÃO vira "não existe": um follow-up que falhou ao carregar e um que
   // sumiu pedem ações opostas de quem está olhando.
@@ -178,10 +178,10 @@ export function DossieDoFollowup({ id, canWrite }: Props) {
     return (
       <div className="p-6">
         <p className="text-sm text-warning-fg">
-          {t("Não consegui carregar este follow-up. Recarregue a página; se persistir, ele pode ter sido removido.")}
+          {t("Couldn't load this follow-up. Reload the page; if it persists, it may have been removed.")}
         </p>
         <Link href="/app/ai/followups" className="mt-3 inline-block text-sm underline">
-          {t("Voltar para a fila")}
+          {t("Back to the queue")}
         </Link>
       </div>
     );
@@ -207,7 +207,7 @@ export function DossieDoFollowup({ id, canWrite }: Props) {
           href="/app/ai/followups"
           className="inline-flex w-fit items-center gap-1 text-sm text-text-muted hover:text-text"
         >
-          <CaretLeft size={14} aria-hidden /> {t("Fila de follow-ups")}
+          <CaretLeft size={14} aria-hidden /> {t("Follow-up queue")}
         </Link>
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-2xl font-semibold tracking-tight">{data.contact.name}</h1>
@@ -216,15 +216,15 @@ export function DossieDoFollowup({ id, canWrite }: Props) {
           </Badge>
         </div>
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-          <Campo rotulo={t("Fluxo")}>{data.flow.name ?? t("Fluxo removido")}</Campo>
-          <Campo rotulo={t("Agente")}>{data.agent_name ?? t("Nenhum agente fixado")}</Campo>
-          <Campo rotulo={t("Começou")}>{absoluta(data.started_at, localeDaData)}</Campo>
-          <Campo rotulo={t("Etapas executadas")}>{data.steps_taken}</Campo>
+          <Campo rotulo={t("Flow")}>{data.flow.name ?? t("Flow removed")}</Campo>
+          <Campo rotulo={t("Agent")}>{data.agent_name ?? t("No agent pinned")}</Campo>
+          <Campo rotulo={t("Started")}>{absoluta(data.started_at, localeDaData)}</Campo>
+          <Campo rotulo={t("Steps run")}>{data.steps_taken}</Campo>
         </div>
       </header>
 
       <section className="rounded-md border border-border p-4" data-testid="dossie-onde-esta">
-        <h2 className="mb-2 text-sm font-medium">{t("Onde está agora")}</h2>
+        <h2 className="mb-2 text-sm font-medium">{t("Where it is now")}</h2>
         <div className="flex flex-col gap-1">
           <p className="text-sm text-text">
             {data.no_atual ? (
@@ -238,23 +238,23 @@ export function DossieDoFollowup({ id, canWrite }: Props) {
               // O passo saiu do grafo pinado: dizer o id EXPLICITAMENTE é o que
               // permite alguém investigar; esconder deixaria a tela muda.
               <span className="text-text-muted">
-                {t("passo")} {data.current_node_id} — {t("não existe mais na versão publicada deste fluxo")}
+                {t("step")} {data.current_node_id} — {t("no longer exists in the published version of this flow")}
               </span>
             )}
           </p>
           <p className="flex items-center gap-1.5 text-sm text-text-muted" data-testid="dossie-proximo-passo">
             <Clock size={14} aria-hidden />
             {data.next_eval_at
-              ? `${t("Volta a andar")} ${relativa(data.next_eval_at, localeDaData)} (${absoluta(data.next_eval_at, localeDaData)})`
+              ? `${t("Resumes")} ${relativa(data.next_eval_at, localeDaData)} (${absoluta(data.next_eval_at, localeDaData)})`
               : data.status === "paused_manual"
-                ? t("Parado até alguém retomar")
+                ? t("Stopped until someone resumes it")
                 : data.completed_at
-                  ? `${t("Encerrado em")} ${absoluta(data.completed_at, localeDaData)}`
-                  : t("Sem próximo passo agendado")}
+                  ? `${t("Ended on")} ${absoluta(data.completed_at, localeDaData)}`
+                  : t("No next step scheduled")}
           </p>
           {data.outcome && (
             <p className="text-sm text-text-muted">
-              {t("Desfecho")}: {t(DESFECHOS[data.outcome as keyof typeof DESFECHOS])}
+              {t("Outcome")}: {t(DESFECHOS[data.outcome as keyof typeof DESFECHOS])}
             </p>
           )}
           {data.cancel_reason && (
@@ -262,19 +262,19 @@ export function DossieDoFollowup({ id, canWrite }: Props) {
               {/* `t()` devolve o próprio texto quando não há tradução: motivo gravado
                   como código cru continua aparecendo como antes, e o que tem entrada no
                   dicionário (ex.: MOTIVO_DA_VAGA_OCUPADA_DEMAIS) sai no idioma da tela. */}
-              {t("Motivo")}: {t(data.cancel_reason)}
+              {t("Reason")}: {t(data.cancel_reason)}
             </p>
           )}
           {data.last_error && (
             <p className="flex items-center gap-1.5 text-sm text-warning-fg">
-              <Warning size={14} aria-hidden /> {t("Falha ao processar a etapa")}: {data.last_error} ({t("nova tentativa automática")}{" "}
-              {data.attempts} {t("de")} {data.max_attempts})
+              <Warning size={14} aria-hidden /> {t("Failed to process the step")}: {data.last_error} ({t("automatic retry")}{" "}
+              {data.attempts} {t("of")} {data.max_attempts})
             </p>
           )}
           {motorOcupado && (
             <p className="text-xs text-text-muted" data-testid="dossie-motor-ocupado">
               {t(
-                "O automático está executando este follow-up agora — as ações abaixo podem ser recusadas por alguns instantes.",
+                "The automation is running this follow-up right now — the actions below may be refused for a few moments.",
               )}
             </p>
           )}
@@ -291,7 +291,7 @@ export function DossieDoFollowup({ id, canWrite }: Props) {
               disabled={intervir.isPending}
               onClick={() => intervir.mutate({ id, acao: "pause" })}
             >
-              <Pause size={14} aria-hidden className="mr-1" /> {t("Pausar")}
+              <Pause size={14} aria-hidden className="mr-1" /> {t("Pause")}
             </Button>
           )}
           {podeRetomar && (
@@ -302,7 +302,7 @@ export function DossieDoFollowup({ id, canWrite }: Props) {
               disabled={intervir.isPending}
               onClick={() => intervir.mutate({ id, acao: "resume" })}
             >
-              <Play size={14} aria-hidden className="mr-1" /> {t("Retomar")}
+              <Play size={14} aria-hidden className="mr-1" /> {t("Resume")}
             </Button>
           )}
           {podeMexerNoRelogio && (
@@ -319,7 +319,7 @@ export function DossieDoFollowup({ id, canWrite }: Props) {
                 setAdiando(true);
               }}
             >
-              <Clock size={14} aria-hidden className="mr-1" /> {t("Adiar")}
+              <Clock size={14} aria-hidden className="mr-1" /> {t("Postpone")}
             </Button>
           )}
           {/*
@@ -345,7 +345,7 @@ export function DossieDoFollowup({ id, canWrite }: Props) {
               disabled={intervir.isPending}
               onClick={() => (data.saidas.length === 1 ? pular() : setPulando(true))}
             >
-              <SkipForward size={14} aria-hidden className="mr-1" /> {t("Pular este passo")}
+              <SkipForward size={14} aria-hidden className="mr-1" /> {t("Skip this step")}
             </Button>
           )}
           {/*
@@ -361,7 +361,7 @@ export function DossieDoFollowup({ id, canWrite }: Props) {
               disabled={cancelar.isPending}
               onClick={() => setCancelando(true)}
             >
-              <Trash size={14} aria-hidden className="mr-1 text-error" /> {t("Cancelar follow-up")}
+              <Trash size={14} aria-hidden className="mr-1 text-error" /> {t("Cancel follow-up")}
             </Button>
           )}
         </section>
@@ -374,7 +374,7 @@ export function DossieDoFollowup({ id, canWrite }: Props) {
       />
 
       <section className="rounded-md border border-border p-4">
-        <h2 className="mb-1 text-sm font-medium">{t("O que já aconteceu")}</h2>
+        <h2 className="mb-1 text-sm font-medium">{t("What already happened")}</h2>
         <LinhaDoTempo
           eventos={data.eventos}
           nos={data.nos}
@@ -386,13 +386,13 @@ export function DossieDoFollowup({ id, canWrite }: Props) {
       <Dialog open={adiando} onOpenChange={setAdiando}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{t("Adiar o próximo passo")}</DialogTitle>
+            <DialogTitle>{t("Postpone the next step")}</DialogTitle>
             <DialogDescription>
-              {t("O follow-up continua no mesmo passo e volta a andar no horário que você escolher.")}
+              {t("The follow-up stays on the same step and resumes at the time you choose.")}
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-2">
-            <Label htmlFor="adiar-quando">{t("Novo horário")}</Label>
+            <Label htmlFor="adiar-quando">{t("New time")}</Label>
             <Input
               id="adiar-quando"
               type="datetime-local"
@@ -403,7 +403,7 @@ export function DossieDoFollowup({ id, canWrite }: Props) {
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setAdiando(false)}>
-              {t("Voltar")}
+              {t("Back")}
             </Button>
             <Button
               data-testid="dossie-adiar-confirmar"
@@ -415,7 +415,7 @@ export function DossieDoFollowup({ id, canWrite }: Props) {
                 setAdiando(false);
               }}
             >
-              {t("Adiar")}
+              {t("Postpone")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -424,13 +424,13 @@ export function DossieDoFollowup({ id, canWrite }: Props) {
       <AlertDialog open={cancelando} onOpenChange={setCancelando}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t("Cancelar este follow-up?")}</AlertDialogTitle>
+            <AlertDialogTitle>{t("Cancel this follow-up?")}</AlertDialogTitle>
             <AlertDialogDescription>
-              {t("O lead não receberá mais mensagens deste fluxo. Diferente de pausar, isto não pode ser desfeito.")}
+              {t("The lead won't receive any more messages from this flow. Unlike pausing, this can't be undone.")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{t("Voltar")}</AlertDialogCancel>
+            <AlertDialogCancel>{t("Back")}</AlertDialogCancel>
             <AlertDialogAction
               className={buttonVariants({ variant: "destructive" })}
               data-testid="dossie-cancelar-confirmar"
@@ -439,7 +439,7 @@ export function DossieDoFollowup({ id, canWrite }: Props) {
                 setCancelando(false);
               }}
             >
-              {t("Cancelar follow-up")}
+              {t("Cancel follow-up")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -448,10 +448,10 @@ export function DossieDoFollowup({ id, canWrite }: Props) {
       <Dialog open={pulando} onOpenChange={setPulando}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{t("Por onde seguir?")}</DialogTitle>
+            <DialogTitle>{t("Which way to go?")}</DialogTitle>
             <DialogDescription>
               {t(
-                "Este passo tem mais de um caminho no fluxo. Escolher por você seria decidir o rumo do atendimento sem perguntar.",
+                "This step has more than one path in the flow. Choosing for you would mean deciding the direction of the conversation without asking.",
               )}
             </DialogDescription>
           </DialogHeader>

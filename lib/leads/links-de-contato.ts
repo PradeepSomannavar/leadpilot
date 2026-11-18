@@ -23,14 +23,14 @@ export const TIPOS_DE_LINK = [
   // O endereço que a empresa põe na bio do perfil (uma página de links, um
   // catálogo, a agenda). Não é "Site": quem prospecta lê os dois de jeitos
   // diferentes, e a bio costuma ser a porta de agendamento ou de pedido.
-  { id: "bio", rotulo: "Link na bio", curto: "Bio" },
-  { id: "site", rotulo: "Site", curto: "Site" },
-  { id: "google_meu_negocio", rotulo: "Google Meu Negócio", curto: "Google" },
+  { id: "bio", rotulo: "Link in bio", curto: "Bio" },
+  { id: "site", rotulo: "Website", curto: "Website" },
+  { id: "google_meu_negocio", rotulo: "Google Business Profile", curto: "Google" },
   { id: "facebook", rotulo: "Facebook", curto: "FB" },
   { id: "linkedin", rotulo: "LinkedIn", curto: "In" },
   { id: "tiktok", rotulo: "TikTok", curto: "TikTok" },
   { id: "youtube", rotulo: "YouTube", curto: "YT" },
-  { id: "outro", rotulo: "Outro", curto: "Link" },
+  { id: "outro", rotulo: "Other", curto: "Link" },
 ] as const;
 
 export type TipoDeLink = (typeof TIPOS_DE_LINK)[number]["id"];

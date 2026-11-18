@@ -24,7 +24,7 @@ export function CamposDoVinculo({
   return (
     <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
       <div className="grid gap-1.5">
-        <Label htmlFor="vinculo-cargo">{t("Cargo")}</Label>
+        <Label htmlFor="vinculo-cargo">{t("Job title")}</Label>
         <Input
           id="vinculo-cargo"
           value={valor.job_title}
@@ -38,7 +38,7 @@ export function CamposDoVinculo({
           checked={valor.is_decision_maker}
           onCheckedChange={(v) => onChange({ ...valor, is_decision_maker: v })}
         />
-        <Label htmlFor="vinculo-decisor">{t("Decisor")}</Label>
+        <Label htmlFor="vinculo-decisor">{t("Decision maker")}</Label>
       </div>
     </div>
   );

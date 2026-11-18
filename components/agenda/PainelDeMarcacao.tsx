@@ -56,13 +56,13 @@ function AvisoDeJornadaNaoPublicada({ quemLeEhODono }: { quemLeEhODono: boolean 
     <>
       <p className="text-sm font-semibold text-text">
         {quemLeEhODono
-          ? t("Você ainda não publicou seus horários de atendimento")
-          : t("A jornada de atendimento ainda não foi publicada")}
+          ? t("You haven't published your business hours yet")
+          : t("The support schedule hasn't been published yet")}
       </p>
       <p className="mt-1 text-xs leading-4 text-text-muted">
         {quemLeEhODono
-          ? t("Sem eles ninguém consegue marcar — nem você, nem o agente.")
-          : t("Sem eles ninguém consegue marcar — nem quem atende, nem o agente.")}
+          ? t("Without them nobody can book — not you, not the agent.")
+          : t("Without them, no one can book — not the person handling support, nor the agent.")}
       </p>
     </>
   );
@@ -72,7 +72,7 @@ export function PainelDeMarcacao({
   ancora,
   agora,
   responsavel,
-  tipo = "Consulta",
+  tipo = "Consultation",
   tipoId,
   duracaoMin = 30,
   permiteEscolherDuracao = true,
@@ -640,12 +640,12 @@ export function PainelDeMarcacao({
   /** O mesmo motivo, na voz de quem olha UM dia apagado. */
   const razaoDoDia = (noMes: boolean): string =>
     !noMes
-      ? t("fora deste mês")
+      ? t("outside this month")
       : motivoDoBloqueio === "sem-jornada"
-        ? t("você ainda não publicou seus horários")
+        ? t("you haven't published your hours yet")
         : motivoDoBloqueio === "erro"
-          ? t("não consegui carregar os horários")
-          : t("nenhum horário livre neste dia");
+          ? t("I couldn't load the time slots")
+          : t("no open time slots on this day");
 
   const doDia = dia ? (horariosPorDia[format(dia, "yyyy-MM-dd")] ?? []) : [];
 
@@ -705,7 +705,7 @@ export function PainelDeMarcacao({
               tem bloco próprio; o literal e `mensagemDoDiaSemJanela(true)` ficam
               amarrados por teste em `agenda-do-atendente-diz-por-que.test.tsx`.
             */}
-            {t("Este dia está fora da jornada publicada (folga ou dia sem expediente).")}
+            {t("This day is outside the published schedule (day off or no office hours).")}
           </p>
         )}
         {/*
@@ -724,12 +724,12 @@ export function PainelDeMarcacao({
               "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-500",
             )}
           >
-            {t("Outro horário")}
+            {t("Another time")}
           </button>
         ) : (
           <div className="space-y-1.5">
             <label htmlFor="hora-do-encaixe" className="block text-xs font-medium text-text-muted">
-              {t("Outro horário")}
+              {t("Another time")}
             </label>
             <div className="flex gap-2">
               <Input
@@ -753,11 +753,11 @@ export function PainelDeMarcacao({
                 onClick={usarHoraDoEncaixe}
                 className="lg:h-9"
               >
-                {t("Usar")}
+                {t("Use")}
               </Button>
             </div>
             <p id="ajuda-do-encaixe" className="text-[11px] leading-4 text-text-subtle">
-              {t("Vale fora dos horários publicados. A agenda só recusa se o horário já estiver ocupado.")}
+              {t("You can pick a time outside published hours. The calendar only rejects it if that time is already taken.")}
             </p>
           </div>
         )}
@@ -776,19 +776,19 @@ export function PainelDeMarcacao({
           {/* "Marcado." — ponto final. Exclamação em sucesso é anti-pattern
               declarado do design system deste produto, e emoji em UI funcional
               também. */}
-          <h3 className="mt-3 text-base font-semibold">{t("Marcado.")}</h3>
+          <h3 className="mt-3 text-base font-semibold">{t("Booked.")}</h3>
           <p className="mt-1 text-sm text-text-muted">
-            {format(parede(marcado.instante), t("EEEE, d 'de' MMMM 'às' HH:mm"), { locale: localeDaData })}
+            {format(parede(marcado.instante), t("EEEE, MMMM d, HH:mm"), { locale: localeDaData })}
           </p>
           <p className="mt-0.5 text-xs text-text-subtle">
-            {tipo} · {duracaoConfirmada ?? duracaoMin} {t("min · com")} {responsavel.nome}
+            {tipo} · {duracaoConfirmada ?? duracaoMin} {t("min · with")} {responsavel.nome}
           </p>
           {quemSeraAtendido && !quemSeraAtendido.aceitaMensagem && (
             // Repetido aqui de propósito: o aviso do passo anterior sumiu da
             // tela junto com o formulário, e quem fecha o painel agora não tem
             // como saber que aquele agendamento não terá lembrete.
             <p data-testid="aviso-sem-lembrete-no-resumo" className="mt-2 text-xs text-warning">
-              {t("Sem lembrete automático —")} {quemSeraAtendido.nome} {t("pediu para não receber mensagens.")}
+              {t("No automatic reminder —")} {quemSeraAtendido.nome} {t("asked not to receive messages.")}
             </p>
           )}
           <div className="mt-5 flex gap-2">
@@ -803,7 +803,7 @@ export function PainelDeMarcacao({
                 setHoraDoEncaixe("");
               }}
             >
-              {t("Marcar outro")}
+              {t("Book another")}
             </Button>
             {/*
               ⚠️ ESTE BOTÃO NÃO TINHA `onClick` NENHUM.
@@ -827,7 +827,7 @@ export function PainelDeMarcacao({
                 data-testid="ver-na-agenda"
                 onClick={() => onVerNaAgenda(marcado.instante)}
               >
-                {t("Ver na agenda")}
+                {t("View in calendar")}
               </Button>
             )}
           </div>
@@ -879,7 +879,7 @@ export function PainelDeMarcacao({
           <AvatarDaPessoa pessoa={responsavel} tamanho="sm" />
           <span className="truncate text-sm font-semibold">{responsavel.nome}</span>
         </div>
-        <h3 className="mt-3 break-words text-base font-semibold leading-tight">{t("Agendar")} {tipo}</h3>
+        <h3 className="mt-3 break-words text-base font-semibold leading-tight">{t("Schedule")} {tipo}</h3>
         <dl className="mt-3 space-y-2 text-xs text-text-muted">
           {permiteEscolherDuracao ? null : (
             <div className="flex items-center gap-1.5">
@@ -911,7 +911,7 @@ export function PainelDeMarcacao({
               htmlFor="duracao-do-atendimento"
               className="block text-xs font-medium text-text-muted"
             >
-              {t("Duração (minutos)")}
+              {t("Duration (minutes)")}
             </label>
             <Input
               id="duracao-do-atendimento"
@@ -937,14 +937,14 @@ export function PainelDeMarcacao({
               )}
             >
               {duracaoOk
-                ? t("O padrão é a duração do serviço — ou, ao remarcar, o comprimento que o bloco já tem. Mude se este atendimento precisar de mais ou menos tempo.")
-                : t("Escolha uma duração entre 5 e 1440 minutos.")}
+                ? t("The default is the service duration — or, when rescheduling, the length the block already has. Change it if this appointment needs more or less time.")
+                : t("Choose a duration between 5 and 1440 minutes.")}
             </p>
           </div>
         ) : null}
         {fuso ? (
           <p className="mt-4 border-t border-border pt-3 text-[11px] leading-4 text-text-subtle">
-            {t("Horários no fuso")} <span className="font-mono">{fuso.replace("_", " ")}</span>.
+            {t("Times in the time zone")} <span className="font-mono">{fuso.replace("_", " ")}</span>.
           </p>
         ) : null}
       </aside>
@@ -969,13 +969,13 @@ export function PainelDeMarcacao({
       >
         <div className="mb-3 flex items-center justify-between">
           <span className="text-sm font-semibold first-letter:uppercase">
-            {format(mes, t("MMMM 'de' yyyy"), { locale: localeDaData })}
+            {format(mes, t("MMMM yyyy"), { locale: localeDaData })}
           </span>
           <div className="flex items-center gap-1">
             <Button
               variant="ghost"
               size="icon"
-              aria-label={t("Mês anterior")}
+              aria-label={t("Previous month")}
               data-testid="mes-anterior"
               onClick={() => irParaOMes(-1)}
             >
@@ -984,7 +984,7 @@ export function PainelDeMarcacao({
             <Button
               variant="ghost"
               size="icon"
-              aria-label={t("Próximo mês")}
+              aria-label={t("Next month")}
               data-testid="mes-seguinte"
               onClick={() => irParaOMes(32)}
             >
@@ -1000,7 +1000,7 @@ export function PainelDeMarcacao({
             data-testid="sem-jornada-publicada"
             className="mb-3 rounded-sm border border-warning/40 bg-warning-bg p-3"
           >
-            <AvisoDeJornadaNaoPublicada quemLeEhODono={responsavel.nome === "Você"} />
+            <AvisoDeJornadaNaoPublicada quemLeEhODono={responsavel.nome === "You"} />
             {/*
               O AVISO VIRA PORTA.
 
@@ -1018,7 +1018,7 @@ export function PainelDeMarcacao({
               data-testid="ir-configurar-horarios"
               className="mt-2 inline-block text-xs font-medium text-accent underline underline-offset-2 hover:text-accent-strong"
             >
-              {t("Configurar meus horários de atendimento")}
+              {t("Set up my support hours")}
             </Link>
           </div>
         )}
@@ -1036,16 +1036,16 @@ export function PainelDeMarcacao({
             data-motivo="erro"
             className="mb-3 rounded-sm border border-warning/40 bg-warning-bg p-3"
           >
-            <p className="text-sm font-semibold text-text">{t("Não consegui carregar os horários")}</p>
+            <p className="text-sm font-semibold text-text">{t("Couldn't load the hours")}</p>
             <p className="mt-1 text-xs leading-4 text-text-muted">
-              {t("Os dias ficam bloqueados até eu conseguir — é mais seguro que oferecer um horário que talvez não exista. Numa instalação nova, isso costuma ser a jornada de atendimento que ainda não foi publicada.")}
+              {t("The days stay locked until I can load them — that's safer than offering a time slot that might not exist. On a new installation, this is usually the support schedule that hasn't been published yet.")}
             </p>
             <Link
               href="/app/team?aba=atendimento"
               data-testid="ir-configurar-horarios"
               className="mt-2 inline-block text-xs font-medium text-accent underline underline-offset-2 hover:text-accent-strong"
             >
-              {t("Configurar meus horários de atendimento")}
+              {t("Set up my support hours")}
             </Link>
           </div>
         )}
@@ -1057,18 +1057,18 @@ export function PainelDeMarcacao({
             className="mb-3 rounded-sm border border-border bg-surface-elevated p-3"
           >
             <p className="text-sm font-semibold text-text">
-              {t("Nenhum horário livre em")} {format(mes, "MMMM", { locale: localeDaData })}
+              {t("No free time slots in")} {format(mes, "MMMM", { locale: localeDaData })}
             </p>
             <p className="mt-1 text-xs leading-4 text-text-muted">
-              {t("Não há horário livre publicado neste mês.")}
+              {t("There's no published free time slot this month.")}
             </p>
           </div>
         )}
 
-        {googleCoberturaParcial && <p role="status" className="mb-2 text-xs text-warning">{t("Ocupação do Google ainda não verificada neste período.")}</p>}
+        {googleCoberturaParcial && <p role="status" className="mb-2 text-xs text-warning">{t("Google's availability hasn't been checked for this period yet.")}</p>}
         {fusoSuposto && (
           <p data-testid="fuso-suposto" className="mb-2 text-[11px] leading-4 text-text-subtle">
-            {t("Estamos supondo o fuso")} <span className="font-mono">{(fuso ?? "").replace("_", " ")}</span> {t("— ninguém escolheu ainda. O agente oferece horário usando ele.")}
+            {t("We're assuming the time zone")} <span className="font-mono">{(fuso ?? "").replace("_", " ")}</span> {t("— no one has chosen one yet. The agent offers times using it.")}
           </p>
         )}
 
@@ -1119,10 +1119,10 @@ export function PainelDeMarcacao({
                 // e é por isso que o motivo também está em texto no bloco acima.
                 aria-label={
                   disponivel
-                    ? `${format(d, t("d 'de' MMMM"), { locale: localeDaData })} — ${livres.length} ${t("horários")}`
+                    ? `${format(d, t("MMMM d"), { locale: localeDaData })} — ${livres.length} ${t("time slots")}`
                     : soEncaixe
-                      ? `${format(d, t("d 'de' MMMM"), { locale: localeDaData })} — ${t("nenhum horário publicado neste dia")}`
-                      : `${format(d, t("d 'de' MMMM"), { locale: localeDaData })} — ${razaoDoDia(isSameMonth(d, mes))}`
+                      ? `${format(d, t("MMMM d"), { locale: localeDaData })} — ${t("no published time slots on this day")}`
+                      : `${format(d, t("MMMM d"), { locale: localeDaData })} — ${razaoDoDia(isSameMonth(d, mes))}`
                 }
                 title={clicavel ? undefined : razaoDoDia(isSameMonth(d, mes))}
                 onClick={() => { setDia(d); setHorario(null); }}
@@ -1146,9 +1146,9 @@ export function PainelDeMarcacao({
         {tempo === "confirmando" && horario && (
           <div ref={confirmacaoRef} className="mt-4 border-t border-border pt-4" data-testid="confirmacao">
             <p className="text-sm">
-              <span className="text-text-muted">{t("Confirmar")} </span>
+              <span className="text-text-muted">{t("Confirm")} </span>
               <span className="font-semibold">
-                {format(parede(horario.instante), t("EEEE, d 'de' MMMM 'às' HH:mm"), { locale: localeDaData })}
+                {format(parede(horario.instante), t("EEEE, MMMM d, HH:mm"), { locale: localeDaData })}
               </span>
             </p>
 
@@ -1184,14 +1184,14 @@ export function PainelDeMarcacao({
               >
                 <Warning size={16} weight="fill" className="mt-0.5 shrink-0 text-warning" aria-hidden />
                 <p className="text-xs leading-4 text-text">
-                  <span className="font-semibold">{quemSeraAtendido.nome} {t("pediu para não receber mensagens.")}</span>{" "}
-                  {t("O lembrete não será enviado — combine por telefone.")}
+                  <span className="font-semibold">{quemSeraAtendido.nome} {t("asked not to receive messages.")}</span>{" "}
+                  {t("The reminder won't be sent — arrange by phone.")}
                 </p>
               </div>
             )}
             <div className="mt-3 flex items-center justify-end gap-2">
               <Button variant="ghost" size="sm" onClick={() => setHorario(null)}>
-                {t("Voltar")}
+                {t("Back")}
               </Button>
               <Button
                 size="sm"
@@ -1225,12 +1225,12 @@ export function PainelDeMarcacao({
                       mensagem:
                         err instanceof ApiError && err.status >= 400 && err.status < 500
                           ? err.message
-                          : t("Não foi marcado. Tente de novo."),
+                          : t("The appointment wasn't booked. Try again."),
                     });
                   }
                 }}
               >
-                {t("Confirmar")}
+                {t("Confirm")}
               </Button>
             </div>
           </div>
@@ -1255,7 +1255,7 @@ export function PainelDeMarcacao({
             caber: o conteúdo segurava 240px mesmo quando o pai não os tinha. */}
         <div className="flex h-full w-full flex-col p-3 lg:w-[280px]">
           <p className="mb-2 shrink-0 text-xs font-semibold text-text-muted first-letter:uppercase">
-            {dia ? format(dia, t("EEEE, d 'de' MMM"), { locale: localeDaData }) : ""}
+            {dia ? format(dia, t("EEEE, MMM d"), { locale: localeDaData }) : ""}
           </p>
           {doDia.length === 0 && blocoDoEncaixe}
           {/*

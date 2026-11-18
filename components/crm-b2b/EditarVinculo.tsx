@@ -57,7 +57,7 @@ export function EditarVinculo({
         is_decision_maker: valor.is_decision_maker,
       }),
     });
-    const falha = await mensagemDeErro(res, t("Não foi possível salvar."));
+    const falha = await mensagemDeErro(res, t("Couldn't save."));
     setSalvando(false);
     if (falha) {
       setErro(falha);
@@ -72,7 +72,7 @@ export function EditarVinculo({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
-            {t("Editar vínculo")}
+            {t("Edit link")}
             {vinculo ? `: ${vinculo.nome}` : ""}
           </DialogTitle>
         </DialogHeader>
@@ -86,10 +86,10 @@ export function EditarVinculo({
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onFechar}>
-            {t("Cancelar")}
+            {t("Cancel")}
           </Button>
           <Button disabled={salvando} onClick={() => void salvar()}>
-            {salvando ? t("Salvando…") : t("Salvar")}
+            {salvando ? t("Saving…") : t("Save")}
           </Button>
         </DialogFooter>
       </DialogContent>

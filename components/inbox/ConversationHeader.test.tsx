@@ -166,7 +166,7 @@ describe("ConversationHeader — 'IA com o dono' (#3967)", () => {
     (atual as { metadata: unknown }).metadata = { ai_com_dono: true };
     render(<ConversationHeader conversation={atual} />);
     // O selo ANTES de abrir: é ele que diz o estado com o menu fechado.
-    expect(screen.getByTestId("badge-ia-com-o-dono")).toHaveTextContent("IA com o dono");
+    expect(screen.getByTestId("badge-ia-com-o-dono")).toHaveTextContent("AI with the owner");
     await abrirOMenu();
 
     const item = screen.getByTestId("ia-com-o-dono");
@@ -211,7 +211,7 @@ describe("ConversationHeader — 'Assumir' é a saída da trava (#3012)", () => 
     const user = userEvent.setup();
     render(<ConversationHeader conversation={conversa("open")} />);
 
-    const botao = screen.getByRole("button", { name: "Assumir" });
+    const botao = screen.getByRole("button", { name: "Take over" });
     await user.click(botao);
 
     expect(claimMutate).toHaveBeenCalledWith({
@@ -225,7 +225,7 @@ describe("ConversationHeader — 'Assumir' é a saída da trava (#3012)", () => 
     atual.assigned_to_user_id = "u2";
     render(<ConversationHeader conversation={atual} />);
 
-    expect(screen.getByRole("button", { name: "Assumir" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Take over" })).toBeInTheDocument();
   });
 });
 
@@ -255,8 +255,8 @@ describe("ConversationHeader — chamada de voz na Inbox", () => {
     atual.is_group = true;
     atual.contacts = {
       id: "contato-1",
-      display_name: "Grupo",
-      name: "Grupo",
+      display_name: "Group",
+      name: "Group",
       phone_number: "+5511999999999",
       tags: [],
       is_blocked: false,
@@ -275,19 +275,19 @@ describe("ConversationHeader — Fechar e Arquivar por AlertDialog", () => {
     const user = userEvent.setup();
     render(<ConversationHeader conversation={conversa("open")} />);
 
-    await user.click(screen.getByRole("button", { name: "Fechar" }));
+    await user.click(screen.getByRole("button", { name: "Close" }));
 
     const dialogo = await screen.findByRole("alertdialog");
-    expect(within(dialogo).getByText("Fechar esta conversa?")).toBeTruthy();
+    expect(within(dialogo).getByText("Close this conversation?")).toBeTruthy();
     expect(closeMutate).not.toHaveBeenCalled();
 
-    await user.click(within(dialogo).getByRole("button", { name: "Cancelar" }));
+    await user.click(within(dialogo).getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(closeMutate).not.toHaveBeenCalled();
 
-    await user.click(screen.getByRole("button", { name: "Fechar" }));
+    await user.click(screen.getByRole("button", { name: "Close" }));
     const dialogo2 = await screen.findByRole("alertdialog");
-    await user.click(within(dialogo2).getByRole("button", { name: "Fechar" }));
+    await user.click(within(dialogo2).getByRole("button", { name: "Close" }));
 
     await waitFor(() => expect(closeMutate).toHaveBeenCalledTimes(1));
     expect(closeMutate).toHaveBeenCalledWith({
@@ -304,15 +304,15 @@ describe("ConversationHeader — Fechar e Arquivar por AlertDialog", () => {
     await user.click(screen.getByTestId("acao-arquivar"));
 
     const dialogo = await screen.findByRole("alertdialog");
-    expect(within(dialogo).getByText("Arquivar esta conversa?")).toBeTruthy();
+    expect(within(dialogo).getByText("Archive this conversation?")).toBeTruthy();
     expect(
       within(dialogo).getByText(
-        "Arquivar encerra este atendimento e guarda a conversa no histórico. Se o cliente escrever de novo, ela volta.",
+        "Archiving closes this support session and stores the conversation in the history. If the client writes again, it comes back.",
       ),
     ).toBeTruthy();
     expect(arquivarMutate).not.toHaveBeenCalled();
 
-    await user.click(within(dialogo).getByRole("button", { name: "Arquivar" }));
+    await user.click(within(dialogo).getByRole("button", { name: "Archive" }));
     await waitFor(() => expect(arquivarMutate).toHaveBeenCalledTimes(1));
     expect(arquivarMutate).toHaveBeenCalledWith({
       conversation_id: "conv-1",
@@ -328,10 +328,10 @@ describe("ConversationHeader — Fechar e Arquivar por AlertDialog", () => {
     await user.click(screen.getByTestId("acao-arquivar"));
 
     const dialogo = await screen.findByRole("alertdialog");
-    expect(within(dialogo).getByText("Arquivar esta conversa?")).toBeTruthy();
+    expect(within(dialogo).getByText("Archive this conversation?")).toBeTruthy();
     expect(
       screen.queryByText(
-        "Arquivar encerra este atendimento e guarda a conversa no histórico. Se o cliente escrever de novo, ela volta.",
+        "Archiving closes this support session and stores the conversation in the history. If the client writes again, it comes back.",
       ),
     ).toBeNull();
   });
@@ -341,13 +341,13 @@ describe("ConversationHeader — busca dentro da conversa (#1793)", () => {
   it("o botão só existe com quem o atenda, e só abre a busca — nenhuma ação de atendimento", async () => {
     const user = userEvent.setup();
     const { rerender } = render(<ConversationHeader conversation={conversa("open")} />);
-    expect(screen.queryByRole("button", { name: "Buscar nesta conversa" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Search this conversation" })).toBeNull();
 
     const buscar = vi.fn();
     rerender(
       <ConversationHeader conversation={conversa("open")} onBuscar={buscar} buscaAberta={false} />,
     );
-    const botao = screen.getByRole("button", { name: "Buscar nesta conversa" });
+    const botao = screen.getByRole("button", { name: "Search this conversation" });
     expect(botao).toHaveAttribute("aria-expanded", "false");
     await user.click(botao);
     expect(buscar).toHaveBeenCalledOnce();
@@ -392,14 +392,14 @@ describe("ConversationHeader — fechar conversa de contato com a equipe (#3313)
     const user = userEvent.setup();
     render(<ConversationHeader conversation={comTrava(true)} />);
 
-    await user.click(screen.getByRole("button", { name: "Fechar" }));
+    await user.click(screen.getByRole("button", { name: "Close" }));
     const dialogo = await screen.findByRole("alertdialog");
 
     expect(within(dialogo).getByTestId("escolha-ao-fechar")).toBeTruthy();
     expect(within(dialogo).getByTestId("fechar-devolver-ao-automatico")).toBeChecked();
     expect(within(dialogo).getByTestId("fechar-manter-com-a-equipe")).not.toBeChecked();
 
-    await user.click(within(dialogo).getByRole("button", { name: "Fechar" }));
+    await user.click(within(dialogo).getByRole("button", { name: "Close" }));
     await waitFor(() => expect(closeMutate).toHaveBeenCalledTimes(1));
     expect(closeMutate).toHaveBeenCalledWith({
       conversation_id: "conv-1",
@@ -412,14 +412,14 @@ describe("ConversationHeader — fechar conversa de contato com a equipe (#3313)
     const user = userEvent.setup();
     render(<ConversationHeader conversation={comTrava(true)} />);
 
-    await user.click(screen.getByRole("button", { name: "Fechar" }));
+    await user.click(screen.getByRole("button", { name: "Close" }));
     const dialogo = await screen.findByRole("alertdialog");
 
     await user.click(within(dialogo).getByTestId("fechar-manter-com-a-equipe"));
     expect(within(dialogo).getByTestId("fechar-manter-com-a-equipe")).toBeChecked();
     expect(within(dialogo).getByTestId("fechar-devolver-ao-automatico")).not.toBeChecked();
 
-    await user.click(within(dialogo).getByRole("button", { name: "Fechar" }));
+    await user.click(within(dialogo).getByRole("button", { name: "Close" }));
     await waitFor(() => expect(closeMutate).toHaveBeenCalledTimes(1));
     expect(closeMutate).toHaveBeenCalledWith({
       conversation_id: "conv-1",
@@ -432,13 +432,13 @@ describe("ConversationHeader — fechar conversa de contato com a equipe (#3313)
     const user = userEvent.setup();
     render(<ConversationHeader conversation={comTrava(true)} />);
 
-    await user.click(screen.getByRole("button", { name: "Fechar" }));
+    await user.click(screen.getByRole("button", { name: "Close" }));
     const dialogo = await screen.findByRole("alertdialog");
     await user.click(within(dialogo).getByTestId("fechar-manter-com-a-equipe"));
-    await user.click(within(dialogo).getByRole("button", { name: "Cancelar" }));
+    await user.click(within(dialogo).getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
 
-    await user.click(screen.getByRole("button", { name: "Fechar" }));
+    await user.click(screen.getByRole("button", { name: "Close" }));
     const dialogo2 = await screen.findByRole("alertdialog");
     expect(within(dialogo2).getByTestId("fechar-devolver-ao-automatico")).toBeChecked();
     expect(closeMutate).not.toHaveBeenCalled();
@@ -448,12 +448,12 @@ describe("ConversationHeader — fechar conversa de contato com a equipe (#3313)
     const user = userEvent.setup();
     render(<ConversationHeader conversation={comTrava(false)} />);
 
-    await user.click(screen.getByRole("button", { name: "Fechar" }));
+    await user.click(screen.getByRole("button", { name: "Close" }));
     const dialogo = await screen.findByRole("alertdialog");
 
     expect(within(dialogo).queryByTestId("escolha-ao-fechar")).toBeNull();
 
-    await user.click(within(dialogo).getByRole("button", { name: "Fechar" }));
+    await user.click(within(dialogo).getByRole("button", { name: "Close" }));
     await waitFor(() => expect(closeMutate).toHaveBeenCalledTimes(1));
     expect(closeMutate).toHaveBeenCalledWith({
       conversation_id: "conv-1",

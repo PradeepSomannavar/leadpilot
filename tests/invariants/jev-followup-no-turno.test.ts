@@ -65,12 +65,12 @@ const LIGADO = { jev: { ligado: true, aceite: { em: "2026-09-01T12:00:00.000Z", 
 const P = { x: 0, y: 0 };
 const GRAFO: FlowGraph = {
   nodes: [
-    { id: "t1", type: "trigger", label: "Início", position: P, config: {} },
+    { id: "t1", type: "trigger", label: "Start", position: P, config: {} },
     { id: "a1", type: "action", label: "Oferta", position: P, config: { mode: "text", body: ENVIO } },
     {
       id: "c1",
       type: "ai_classify",
-      label: "Classificar resposta",
+      label: "Classify reply",
       position: P,
       config: {
         classes: ["quer", "não quer"],
@@ -81,7 +81,7 @@ const GRAFO: FlowGraph = {
     },
     { id: "e_quer", type: "end", label: "Quer", position: P, config: { outcome: "converted" } },
     { id: "e_nao", type: "end", label: "Não quer", position: P, config: { outcome: "exhausted" } },
-    { id: "e_sem", type: "end", label: "Sem resposta", position: P, config: { outcome: "exhausted" } },
+    { id: "e_sem", type: "end", label: "No response", position: P, config: { outcome: "exhausted" } },
     { id: "e_outros", type: "end", label: "Outros", position: P, config: { outcome: "exhausted" } },
   ],
   edges: [

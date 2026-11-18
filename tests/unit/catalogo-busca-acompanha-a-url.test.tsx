@@ -20,7 +20,7 @@ vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 
 import { ProdutosClient } from "@/app/app/products/_client";
 
-const TEXTOS = { titulo: "Produtos", subtitulo: "", vazio: "", vazioDica: "" };
+const TEXTOS = { titulo: "Products", subtitulo: "", vazio: "", vazioDica: "" };
 
 function tela(buscaInicial: string) {
   return (

@@ -86,7 +86,7 @@ const SITIOS: Sitio[] = [
   {
     // A leitura que alimenta este memo NÃO mora no próprio arquivo: é o `lerLinha`
     // de `lib/instalacao/config.ts` (via `valorDaInstalacao`).
-    chave: "CSS personalizado",
+    chave: "Custom CSS",
     arquivoDaLeitura: "lib/instalacao/config.ts",
     tabela: "platform_config",
     arquivoDoMemo: "lib/branding/css-personalizado.ts",

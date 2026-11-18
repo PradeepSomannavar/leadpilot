@@ -33,15 +33,15 @@ import { LIMITES_DO_MODELO, numerosDoCorpo } from "./limites-do-modelo";
  * lista que não termina.
  */
 export const IDIOMAS_DA_DEFINICAO: { codigo: string; rotulo: string }[] = [
-  { codigo: "es", rotulo: "Espanhol" },
-  { codigo: "es_AR", rotulo: "Espanhol (Argentina)" },
-  { codigo: "es_MX", rotulo: "Espanhol (México)" },
-  { codigo: "es_ES", rotulo: "Espanhol (Espanha)" },
-  { codigo: "pt_BR", rotulo: "Português (Brasil)" },
-  { codigo: "pt_PT", rotulo: "Português (Portugal)" },
-  { codigo: "en", rotulo: "Inglês" },
-  { codigo: "en_US", rotulo: "Inglês (EUA)" },
-  { codigo: "en_GB", rotulo: "Inglês (Reino Unido)" },
+  { codigo: "es", rotulo: "Spanish" },
+  { codigo: "es_AR", rotulo: "Spanish (Argentina)" },
+  { codigo: "es_MX", rotulo: "Spanish (Mexico)" },
+  { codigo: "es_ES", rotulo: "Spanish (Spain)" },
+  { codigo: "pt_BR", rotulo: "Portuguese (Brazil)" },
+  { codigo: "pt_PT", rotulo: "Portuguese (Portugal)" },
+  { codigo: "en", rotulo: "English" },
+  { codigo: "en_US", rotulo: "English (US)" },
+  { codigo: "en_GB", rotulo: "English (UK)" },
 ];
 
 /**

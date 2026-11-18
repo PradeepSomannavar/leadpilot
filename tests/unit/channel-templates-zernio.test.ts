@@ -164,7 +164,7 @@ describe("create — a assimetria maiúscula/minúscula", () => {
             type: "BUTTONS",
             buttons: [
               { type: "QUICK_REPLY", text: "Sí, confirmo" },
-              { type: "URL", text: "Ver", url: "https://x" },
+              { type: "URL", text: "View", url: "https://x" },
             ],
           },
         ],
@@ -174,7 +174,7 @@ describe("create — a assimetria maiúscula/minúscula", () => {
       type: "buttons",
       buttons: [
         { type: "quick_reply", text: "Sí, confirmo" },
-        { type: "url", text: "Ver", url: "https://x" },
+        { type: "url", text: "View", url: "https://x" },
       ],
     });
   });

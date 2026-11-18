@@ -52,7 +52,7 @@ const LINHAS = [
 ];
 
 function seletor(): HTMLSelectElement {
-  return screen.getByLabelText("Ordenar por") as HTMLSelectElement;
+  return screen.getByLabelText("Sort by") as HTMLSelectElement;
 }
 
 beforeEach(() => {

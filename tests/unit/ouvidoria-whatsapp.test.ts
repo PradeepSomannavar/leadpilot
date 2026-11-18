@@ -409,7 +409,7 @@ describe("conversa da Ouvidoria no WhatsApp", () => {
     // …e a pessoa NÃO recebeu protocolo em texto nenhum.
     const tudo = registroPortas.map((r) => r.texto).join("\n");
     expect(tudo).not.toMatch(/OUV-\d{8}-/);
-    expect(tudo).not.toContain("Protocolo");
+    expect(tudo).not.toContain("Protocol");
     expect(ultimoTextoDe(registroPortas)).toContain("nada foi gravado");
 
     // O rascunho continua de pé: dá para tentar de novo sem reescrever o relato.
@@ -560,7 +560,7 @@ describe("desvio na ingestão (#3611, fatia 2)", () => {
     // Nem o turno do agente é pedido — não se vende para quem está reclamando.
     expect(registro.rpcs.filter((r) => r.nome === "emit_event")).toHaveLength(0);
     // E o relato foi acolhido pelo canal da Ouvidoria.
-    expect(enviados.at(-1)?.body).toContain("Ouvidoria");
+    expect(enviados.at(-1)?.body).toContain("Ombudsman");
   });
 
   it("⭐ Ouvidoria desligada mantém o comportamento de hoje (card no funil)", async () => {

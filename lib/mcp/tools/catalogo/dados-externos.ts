@@ -19,10 +19,10 @@ export const TOOLS_DADOS_EXTERNOS = declararTools([
   {
     name: "crm_describe_external_data",
     category: "read",
-    rotulo: "Ver as tabelas do banco conectado",
+    rotulo: "View the connected database's tables",
     explicacao:
-      "Mostra quais tabelas e campos existem no banco de dados que você conectou, para o assistente saber onde procurar o dado antes de responder.",
-    oQueToca: "Banco de dados conectado",
+      "Shows which tables and fields exist in the database you connected, so the assistant knows where to look for the data before replying.",
+    oQueToca: "Connected database",
     risco: "seguro",
     // Em "Organizar a operação", e não em "Atender"/"Vender": estas são
     // capacidades de FONTE DE DADOS, configuradas junto das demais integrações
@@ -36,10 +36,10 @@ export const TOOLS_DADOS_EXTERNOS = declararTools([
   {
     name: "crm_query_external_data",
     category: "read",
-    rotulo: "Buscar dados no banco conectado",
+    rotulo: "Look up data in the connected database",
     explicacao:
-      "Lê o conteúdo de uma tabela do banco que você conectou, com filtros, para o assistente responder ao cliente com o dado real em vez de estimar.",
-    oQueToca: "Banco de dados conectado",
+      "Reads the contents of a table in the database you connected, with filters, so the assistant can answer the client with the real data instead of guessing.",
+    oQueToca: "Connected database",
     risco: "seguro",
     pacotes: ["organizar"],
     modulo: "banco_externo",

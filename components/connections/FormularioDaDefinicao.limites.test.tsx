@@ -31,15 +31,15 @@ function montar() {
   const enviados: CorpoDoModelo[] = [];
   const { container } = render(<FormularioDaDefinicao onEnviar={(c) => enviados.push(c)} />);
   // Sem nome o botão já nasce desabilitado — o nome não é o que este arquivo mede.
-  fireEvent.change(screen.getByLabelText("Nome do modelo"), { target: { value: "boas_vindas" } });
-  return { container, enviados, corpo: screen.getByLabelText("Conteúdo") };
+  fireEvent.change(screen.getByLabelText("Template name"), { target: { value: "boas_vindas" } });
+  return { container, enviados, corpo: screen.getByLabelText("Content") };
 }
 
 const contador = (container: HTMLElement, campo: string) =>
   container.querySelector<HTMLElement>(`[data-contador="${campo}"]`);
 const erro = (container: HTMLElement, campo: string) =>
   container.querySelector<HTMLElement>(`[data-erro-do-campo="${campo}"]`);
-const enviar = () => screen.getByRole("button", { name: "Enviar para revisão" });
+const enviar = () => screen.getByRole("button", { name: "Submit for review" });
 
 describe("o contador do corpo", () => {
   it("mostra `1024/1024` no limite e deixa enviar", () => {
@@ -94,8 +94,8 @@ describe("os outros campos também contam", () => {
   it("rodapé e cabeçalho mostram o próprio limite e o próprio erro", () => {
     const { container } = montar();
 
-    fireEvent.change(screen.getByLabelText("Rodapé"), { target: { value: "b".repeat(61) } });
-    fireEvent.change(screen.getByLabelText("Cabeçalho de texto"), {
+    fireEvent.change(screen.getByLabelText("Footer"), { target: { value: "b".repeat(61) } });
+    fireEvent.change(screen.getByLabelText("Text header"), {
       target: { value: "c".repeat(61) },
     });
 

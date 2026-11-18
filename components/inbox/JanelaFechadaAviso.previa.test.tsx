@@ -56,7 +56,7 @@ const COMPONENTES_AVISO = [
   { type: "HEADER", format: "IMAGE" },
   { type: "BODY", text: "Aviso automático." },
   { type: "FOOTER", text: "Equipe comercial" },
-  { type: "BUTTONS", buttons: [{ type: "QUICK_REPLY", text: "Entendi" }] },
+  { type: "BUTTONS", buttons: [{ type: "QUICK_REPLY", text: "Got it" }] },
 ];
 
 const MODELOS = [

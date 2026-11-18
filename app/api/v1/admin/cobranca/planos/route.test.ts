@@ -87,7 +87,7 @@ describe("POST /api/v1/admin/cobranca/planos", () => {
   });
 
   it("support_readonly → 403 forbidden_scope, nada gravado", async () => {
-    h.escrita.mockRejectedValueOnce(new EscritaDePlatformAdminNegada("forbidden_scope", "somente leitura"));
+    h.escrita.mockRejectedValueOnce(new EscritaDePlatformAdminNegada("forbidden_scope", "read-only"));
     const res = await POST(pedido(CORPO));
     expect(res.status).toBe(403);
     expect((await res.json()).error.code).toBe("forbidden_scope");

@@ -168,30 +168,30 @@ export const TOOLS_AGENDAMENTO = declararTools([
     // o agente chutava o nome e ouvia "não existe atendimento chamado assim".
     name: "crm_list_event_types",
     category: "read",
-    rotulo: "Ver o que a empresa atende",
+    rotulo: "View what the company offers",
     explicacao:
-      "Mostra os tipos de atendimento que dá para marcar, quanto cada um dura e como é feito, para o atendente de IA falar do que existe de verdade.",
-    oQueToca: "Agenda da equipe",
+      "Shows the appointment types that can be booked, how long each one takes and how it's done, so the AI agent talks about what really exists.",
+    oQueToca: "Team calendar",
     risco: "seguro",
     pacotes: ["vender"],
   },
   {
     name: "crm_find_free_slots",
     category: "read",
-    rotulo: "Ver horários livres na agenda",
+    rotulo: "View free time slots on the calendar",
     explicacao:
-      "Mostra os horários em que um atendente pode receber, já descontando as folgas dele, o que ele tem marcado e os compromissos da agenda pessoal.",
-    oQueToca: "Agenda da equipe",
+      "Shows the time slots when an agent is available, already subtracting their days off, what they already have booked, and their personal calendar commitments.",
+    oQueToca: "Team calendar",
     risco: "seguro",
     pacotes: ["vender"],
   },
   {
     name: "crm_list_appointments",
     category: "read",
-    rotulo: "Ver os compromissos marcados",
+    rotulo: "View scheduled appointments",
     explicacao:
-      "Lista os compromissos com hora marcada de um cliente, de um dia ou de um período de até 62 dias, com a situação de cada um: marcado, realizado ou desmarcado.",
-    oQueToca: "Agenda da equipe",
+      "Lists a client's scheduled appointments, for a day or a period of up to 62 days, with the status of each one: scheduled, completed, or canceled.",
+    oQueToca: "Team calendar",
     risco: "seguro",
     pacotes: ["vender"],
   },
@@ -201,7 +201,7 @@ export const TOOLS_AGENDAMENTO = declararTools([
     rotulo: "Ver se o horário está livre e já marcar",
     explicacao:
       "Confere o horário que o cliente pediu e, se estiver livre, já reserva na mesma conversa — em vez de só consultar e depender de uma segunda decisão para marcar.",
-    oQueToca: "Agenda da equipe",
+    oQueToca: "Team calendar",
     // `atencao`, igual a `crm_book_appointment`: o que ela faz a mais é a
     // consulta, e o efeito que persiste é o mesmo marcar — que se desfaz.
     risco: "atencao",
@@ -210,10 +210,10 @@ export const TOOLS_AGENDAMENTO = declararTools([
   {
     name: "crm_book_appointment",
     category: "write",
-    rotulo: "Marcar consulta ou sessão",
+    rotulo: "Schedule an appointment or session",
     explicacao:
-      "Reserva um horário do atendente para receber o cliente. A pessoa passa a contar com esse horário, então não é um registro interno.",
-    oQueToca: "Agenda da equipe",
+      "Reserves an agent's time slot to see the client. The person now counts on that time slot, so it isn't just an internal record.",
+    oQueToca: "Team calendar",
     // `atencao` e não `critico`: marcar errado se desfaz — remarca ou desmarca.
     risco: "atencao",
     pacotes: ["vender"],
@@ -221,20 +221,20 @@ export const TOOLS_AGENDAMENTO = declararTools([
   {
     name: "crm_reschedule_appointment",
     category: "write",
-    rotulo: "Remarcar um compromisso",
+    rotulo: "Reschedule an appointment",
     explicacao:
-      "Move um compromisso já marcado para outro horário, mantendo o mesmo cliente e o mesmo tipo de atendimento.",
-    oQueToca: "Agenda da equipe",
+      "Moves an already scheduled appointment to another time, keeping the same client and the same appointment type.",
+    oQueToca: "Team calendar",
     risco: "atencao",
     pacotes: ["vender"],
   },
   {
     name: "crm_confirm_appointment",
     category: "write",
-    rotulo: "Confirmar um horário combinado",
+    rotulo: "Confirm a scheduled appointment",
     explicacao:
-      "Confirma o horário que estava esperando a resposta da pessoa, para a equipe saber que ela vem mesmo.",
-    oQueToca: "Agenda da equipe",
+      "Confirms a time slot that was waiting on the person's response, so the team knows they're really coming.",
+    oQueToca: "Team calendar",
     // `atencao` e não `critico`: confirmar errado se desfaz — remarca ou desmarca.
     risco: "atencao",
     pacotes: ["vender"],
@@ -242,10 +242,10 @@ export const TOOLS_AGENDAMENTO = declararTools([
   {
     name: "crm_set_appointment_outcome",
     category: "write",
-    rotulo: "Registrar se a pessoa veio ou faltou",
+    rotulo: "Record whether the person showed up or missed it",
     explicacao:
-      "Anota o que aconteceu num horário que já passou: a pessoa foi atendida, ou não apareceu.",
-    oQueToca: "Agenda da equipe",
+      "Records what happened at a time slot that's already passed: whether the person was seen, or didn't show up.",
+    oQueToca: "Team calendar",
     // `atencao`: registrar falta devolve o horário para outra pessoa, mas o
     // sistema recusa fazer isso antes da hora — a guarda mora no handler.
     risco: "atencao",
@@ -254,10 +254,10 @@ export const TOOLS_AGENDAMENTO = declararTools([
   {
     name: "crm_cancel_appointment",
     category: "write",
-    rotulo: "Desmarcar um compromisso",
+    rotulo: "Cancel an appointment",
     explicacao:
-      "Desmarca um horário combinado e devolve esse horário para outra pessoa poder pegar, o que não dá para desfazer.",
-    oQueToca: "Agenda da equipe",
+      "Cancels a scheduled appointment and frees up that time slot for someone else to take, which can't be undone.",
+    oQueToca: "Team calendar",
     // ⚠️ `critico` INVERTE a intuição, e a régua do repo decide sozinha: crítico é
     // "efeito que não dá para desfazer". Marcar errado se desfaz; CANCELAR não —
     // o horário volta ao pool e some em segundos. Consequência deliberada: crítico

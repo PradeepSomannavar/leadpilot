@@ -20,7 +20,7 @@ vi.mock("next/navigation", () => ({
 const LINHA_DO_JEV = {
   id: "r1",
   purpose: "sentiment_classify",
-  pontoRotulo: "Medir o clima da conversa",
+  pontoRotulo: "Measure the conversation's mood",
   provider: "typesafe",
   provedorRotulo: "Jev (TypeSafe AI)",
   model: "typesafe/jev-1.13.0",

@@ -59,7 +59,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return fail("validation_failed", t("Corpo inválido."), 422, {
+    return fail("validation_failed", t("Invalid body."), 422, {
       requestId,
       details: { issues: parsed.error.issues },
     });
@@ -73,7 +73,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .eq("id", leadId)
     .maybeSingle();
   if (leadErr) return fail("internal_error", leadErr.message, 500, { requestId });
-  if (!lead) return fail("not_found", t("Lead não encontrado."), 404, { requestId });
+  if (!lead) return fail("not_found", t("Lead not found."), 404, { requestId });
 
   const row = lead as {
     id: string;
@@ -84,7 +84,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   if (!row.contact_id) {
     return fail(
       "next_action_absent",
-      t("Este negócio não tem contato, então não há proposta do agente."),
+      t("This deal has no contact, so there's no proposal from the agent."),
       409,
       { requestId },
     );
@@ -101,7 +101,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const linha = estado as { next_action: string | null; next_action_seq: number } | null;
   const atual = linha?.next_action?.trim() ?? null;
   if (!atual) {
-    return fail("next_action_absent", t("Não há proposta pendente para este negócio."), 409, {
+    return fail("next_action_absent", t("There's no pending proposal for this deal."), 409, {
       requestId,
     });
   }
@@ -111,7 +111,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     // identidade e não texto é o que pega a reescrita com as mesmas palavras.
     return fail(
       "next_action_changed",
-      t("A proposta mudou desde que você a leu. Confira a nova antes de decidir."),
+      t("The proposal changed since you read it. Check the new one before deciding."),
       409,
       { requestId, details: { current_text: atual, current_seq: linha!.next_action_seq } },
     );

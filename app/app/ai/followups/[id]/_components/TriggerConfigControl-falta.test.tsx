@@ -90,7 +90,7 @@ describe("gatilho de falta · o interruptor não pode mentir", () => {
     montar();
     await abrirPainel(user);
 
-    const interruptor = screen.getByLabelText("Cancelar se o lead responder");
+    const interruptor = screen.getByLabelText("Cancel if the lead replies");
     expect(interruptor).toHaveAttribute("data-state", "checked");
     expect(interruptor).toBeDisabled();
   });

@@ -195,7 +195,7 @@ export function ProposalEditorClient({ id, podeEditar, podeRevisar = false }: { 
     return () => controller.abort();
   }, [buscaProdutos]);
 
-  if (!proposta) return <div className="p-6">{t("Carregando…")}</div>;
+  if (!proposta) return <div className="p-6">{t("Loading…")}</div>;
 
   const total = proposta.itens.reduce((acc, it) => {
     if (it.preco_unitario_cents === null) return acc;
@@ -273,7 +273,7 @@ export function ProposalEditorClient({ id, podeEditar, podeRevisar = false }: { 
     const itens = linhasParaGravar(proposta.itens);
     const semDescricao = itens.findIndex((it) => it.descricao.trim().length === 0);
     if (semDescricao >= 0) {
-      setErro(t("Preencha a descrição do item {n}.").replace("{n}", String(semDescricao + 1)));
+      setErro(t("Fill in the description for item {n}.").replace("{n}", String(semDescricao + 1)));
       return false;
     }
     setSalvando(true);
@@ -324,21 +324,21 @@ export function ProposalEditorClient({ id, podeEditar, podeRevisar = false }: { 
     if (e instanceof ApiError) {
       const campos = camposRecusados(e.details);
       if (campos.length > 0) {
-        return t("O servidor recusou estes campos: {campos}.").replace("{campos}", campos.join("; "));
+        return t("The server rejected these fields: {campos}.").replace("{campos}", campos.join("; "));
       }
     }
-    return t("A proposta mudou desde que você abriu. Recarregue antes de editar.");
+    return t("The proposal changed since you opened it. Reload before editing.");
   }
 
   async function descartar() {
-    if (!window.confirm(t("Descartar este rascunho? A proposta anterior (se houver) não é afetada."))) return;
+    if (!window.confirm(t("Discard this draft? The previous proposal (if any) isn't affected."))) return;
     setSalvando(true);
     setErro(null);
     try {
       await apiClient.delete(`/api/v1/proposals/${id}`);
       window.location.href = "/app/proposals";
     } catch (e) {
-      setErro(t("Não foi possível descartar. Confira se você tem papel de gestor."));
+      setErro(t("Could not discard. Check that you have the manager role."));
       showApiError(e);
     } finally {
       setSalvando(false);
@@ -374,7 +374,7 @@ export function ProposalEditorClient({ id, podeEditar, podeRevisar = false }: { 
       ultimaGravacao.current = assinaturaDoRascunho(res.data);
       setProposta(res.data);
     } catch (e) {
-      setErro(t("Não foi possível enviar. Confira se você tem papel de gestor."));
+      setErro(t("Could not send. Check that you have the manager role."));
       showApiError(e);
     } finally {
       setSalvando(false);
@@ -401,9 +401,9 @@ export function ProposalEditorClient({ id, podeEditar, podeRevisar = false }: { 
       // O corpo da recusa é o mesmo envelope de erro das outras rotas; quando
       // não é JSON (proxy no meio, 502), a frase genérica é o que a tela mostra.
       const corpo = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
-      setErro(corpo?.error?.message ?? t("Não foi possível gerar a prévia agora."));
+      setErro(corpo?.error?.message ?? t("Could not generate the preview right now."));
     } catch {
-      setErro(t("Não foi possível gerar a prévia agora."));
+      setErro(t("Could not generate the preview right now."));
     } finally {
       setGerandoPrevia(false);
     }
@@ -430,7 +430,7 @@ export function ProposalEditorClient({ id, podeEditar, podeRevisar = false }: { 
           value={proposta.titulo}
           disabled={!editavel}
           onChange={(e) => setProposta((p) => p && { ...p, titulo: e.target.value })}
-          placeholder={t("Título da proposta")}
+          placeholder={t("Proposal title")}
         />
       </header>
 
@@ -449,19 +449,19 @@ export function ProposalEditorClient({ id, podeEditar, podeRevisar = false }: { 
       />
 
       <div className="space-y-2">
-        <label className="block text-sm font-medium">{t("Condições")}</label>
+        <label className="block text-sm font-medium">{t("Terms")}</label>
         <textarea
           className="w-full rounded-md border p-2 text-sm disabled:bg-muted"
           value={proposta.condicoes ?? ""}
           disabled={!editavel}
           onChange={(e) => setProposta((p) => p && { ...p, condicoes: e.target.value || null })}
-          placeholder={t("Ex: Prazo de 30 dias, 50% adiantado")}
+          placeholder={t("E.g.: 30-day term, 50% upfront")}
           rows={3}
         />
       </div>
 
       <div className="space-y-2">
-        <label className="block text-sm font-medium">{t("Válido até")}</label>
+        <label className="block text-sm font-medium">{t("Valid until")}</label>
         <input
           type="date"
           className="w-full rounded-md border p-2 text-sm disabled:bg-muted"
@@ -473,7 +473,7 @@ export function ProposalEditorClient({ id, podeEditar, podeRevisar = false }: { 
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-2">
-          <label htmlFor="prazo-dias-uteis" className="block text-sm font-medium">{t("Prazo (dias úteis)")}</label>
+          <label htmlFor="prazo-dias-uteis" className="block text-sm font-medium">{t("Deadline (business days)")}</label>
           <input
             id="prazo-dias-uteis"
             type="number"
@@ -489,7 +489,7 @@ export function ProposalEditorClient({ id, podeEditar, podeRevisar = false }: { 
           />
         </div>
         <div className="space-y-2">
-          <label htmlFor="forma-de-pagamento" className="block text-sm font-medium">{t("Forma de pagamento")}</label>
+          <label htmlFor="forma-de-pagamento" className="block text-sm font-medium">{t("Payment method")}</label>
           <input
             id="forma-de-pagamento"
             type="text"
@@ -498,7 +498,7 @@ export function ProposalEditorClient({ id, podeEditar, podeRevisar = false }: { 
             value={proposta.pagamento ?? ""}
             disabled={!editavel}
             onChange={(e) => setProposta((p) => p && { ...p, pagamento: e.target.value || null })}
-            placeholder={t("Ex: 50% no aceite e 50% na entrega")}
+            placeholder={t("E.g.: 50% on acceptance and 50% on delivery")}
           />
         </div>
       </div>
@@ -508,8 +508,8 @@ export function ProposalEditorClient({ id, podeEditar, podeRevisar = false }: { 
           <p>
             {itensComDrift.length}{" "}
             {itensComDrift.length === 1
-              ? t("item mudou de preço no catálogo")
-              : t("itens mudaram de preço no catálogo")}
+              ? t("item changed price in the catalog")
+              : t("items changed price in the catalog")}
           </p>
           {/*
             Achado Importante da revisão final da C3b+E1: o botão "Manter" só
@@ -522,7 +522,7 @@ export function ProposalEditorClient({ id, podeEditar, podeRevisar = false }: { 
             então a cópia fica honesta em vez de fingir uma trava que não há.
           */}
           <p className="mt-1 text-xs text-warning-fg">
-            {t("Ao salvar, o preço do catálogo será aplicado de qualquer forma.")}
+            {t("When saving, the catalog price will be applied either way.")}
           </p>
           <div className="mt-2 flex gap-2">
             <Button
@@ -542,10 +542,10 @@ export function ProposalEditorClient({ id, podeEditar, podeRevisar = false }: { 
                 );
               }}
             >
-              {t("Atualizar preços")}
+              {t("Update prices")}
             </Button>
             <Button size="sm" variant="ghost" onClick={() => setDriftIgnorado(true)}>
-              {t("Ignorar aviso")}
+              {t("Ignore warning")}
             </Button>
           </div>
         </div>
@@ -555,10 +555,10 @@ export function ProposalEditorClient({ id, podeEditar, podeRevisar = false }: { 
         <table className="w-full text-sm">
           <thead className="bg-muted">
             <tr className="border-b">
-              <th scope="col" className="p-3 text-left">{t("Descrição")}</th>
-              <th scope="col" className="p-3 text-right">{t("Qtd")}</th>
-              <th scope="col" className="p-3 text-right">{t("Preço unit.")}</th>
-              <th scope="col" className="p-3 text-right">{t("Desconto")}</th>
+              <th scope="col" className="p-3 text-left">{t("Description")}</th>
+              <th scope="col" className="p-3 text-right">{t("Qty")}</th>
+              <th scope="col" className="p-3 text-right">{t("Unit price")}</th>
+              <th scope="col" className="p-3 text-right">{t("Discount")}</th>
               <th scope="col" className="p-3 text-right">{t("Subtotal")}</th>
             </tr>
           </thead>
@@ -575,7 +575,7 @@ export function ProposalEditorClient({ id, podeEditar, podeRevisar = false }: { 
                       value={it.descricao}
                       disabled={!editavel}
                       onChange={(e) => atualizarItem(idx, { descricao: e.target.value })}
-                      placeholder={t("Descrição")}
+                      placeholder={t("Description")}
                     />
                   </td>
                   <td className="p-3">
@@ -594,7 +594,7 @@ export function ProposalEditorClient({ id, podeEditar, podeRevisar = false }: { 
                       type="number"
                       className="w-full border rounded-md px-2 py-1 text-sm text-right disabled:bg-muted"
                       value={it.preco_unitario_cents === null ? "" : it.preco_unitario_cents / 100}
-                      placeholder={t("A definir")}
+                      placeholder={t("To be defined")}
                       disabled={!editavel || it.product_id !== null}
                       onChange={(e) => {
                         const texto = e.target.value;
@@ -620,7 +620,7 @@ export function ProposalEditorClient({ id, podeEditar, podeRevisar = false }: { 
                     />
                   </td>
                   <td className="p-3 text-right font-medium tabular-nums">
-                    {subtotal === null ? t("A definir") : formatCents(Math.max(0, subtotal), proposta.moeda)}
+                    {subtotal === null ? t("To be defined") : formatCents(Math.max(0, subtotal), proposta.moeda)}
                   </td>
                 </tr>
               );
@@ -649,13 +649,13 @@ export function ProposalEditorClient({ id, podeEditar, podeRevisar = false }: { 
       {editavel && (
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={adicionarItemManual}>
-            {t("+ Item à mão")}
+            {t("+ Manual item")}
           </Button>
           <div className="flex-1">
             <input
               type="text"
               className="w-full rounded-md border px-3 py-2 text-sm"
-              placeholder={t("Buscar produto no catálogo…")}
+              placeholder={t("Search product in the catalog…")}
               value={buscaProdutos}
               onChange={(e) => {
                 setBuscaProdutos(e.target.value);
@@ -673,7 +673,7 @@ export function ProposalEditorClient({ id, podeEditar, podeRevisar = false }: { 
                   >
                     <div className="font-medium">{produto.nome}</div>
                     <div className="text-xs text-muted-foreground">
-                      {t("Código")}: {produto.codigo} • {formatCents(produto.preco_cents, produto.moeda)}
+                      {t("Code")}: {produto.codigo} • {formatCents(produto.preco_cents, produto.moeda)}
                     </div>
                   </button>
                 ))}
@@ -690,27 +690,27 @@ export function ProposalEditorClient({ id, podeEditar, podeRevisar = false }: { 
 
       {proposta.status === "rascunho" && proposta.ultima_falha_envio && (
         <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
-          {t("O último envio falhou")}: {proposta.ultima_falha_envio}
+          {t("The last send failed")}: {proposta.ultima_falha_envio}
         </div>
       )}
       {proposta.status === "enviando" && (
         <div className="rounded-lg border border-warning/40 bg-warning-bg p-3 text-sm text-warning-fg">
-          {t("Na fila do WhatsApp — sai assim que o canal conectar.")}
+          {t("In the WhatsApp queue — goes out as soon as the channel connects.")}
         </div>
       )}
       {/* C1 — o envio exige modelo confirmado: o botão desliga com o motivo
           escrito ao lado, em vez de devolver 422 depois de a pessoa ter
           preenchido a proposta inteira. */}
       {proposta.status === "rascunho" && !proposta.template_slug && (
-        <p className="text-sm text-warning-fg">{t("Escolha e confirme o modelo da proposta antes de enviar.")}</p>
+        <p className="text-sm text-warning-fg">{t("Choose and confirm the proposal's template before sending.")}</p>
       )}
       {proposta.status === "rascunho" && (
         <div className="flex flex-wrap gap-2">
           <Button onClick={enviar} disabled={salvando || !proposta.template_slug} className="flex-1">
-            {t("Enviar ao cliente")}
+            {t("Send to client")}
           </Button>
           <Button onClick={descartar} disabled={salvando} variant="outline">
-            {t("Descartar rascunho")}
+            {t("Discard draft")}
           </Button>
         </div>
       )}
@@ -718,22 +718,22 @@ export function ProposalEditorClient({ id, podeEditar, podeRevisar = false }: { 
           MESMA função que monta o do envio. */}
       <div className="flex justify-end">
         <Button onClick={verPrevia} disabled={gerandoPrevia} variant="outline">
-          {t("Ver como o cliente recebe")}
+          {t("See how the client receives it")}
         </Button>
       </div>
       {proposta.status === "enviada" && (
         <div className="flex flex-wrap gap-2">
           <Button onClick={() => decidir("aceita")}>
-            {t("Marcar como aceita")}
+            {t("Mark as accepted")}
           </Button>
           <Button
             variant="outline"
             onClick={() => {
-              const motivo = prompt(t("Motivo da recusa (opcional):")) ?? undefined;
+              const motivo = prompt(t("Reason for declining (optional):")) ?? undefined;
               void decidir("recusada", motivo);
             }}
           >
-            {t("Marcar como recusada")}
+            {t("Mark as declined")}
           </Button>
           <Button
             variant="outline"
@@ -746,13 +746,13 @@ export function ProposalEditorClient({ id, podeEditar, podeRevisar = false }: { 
               }
             }}
           >
-            {t("Revisar esta proposta")}
+            {t("Review this proposal")}
           </Button>
         </div>
       )}
       {editavel && (
         <Button onClick={salvar} disabled={salvando} className="w-full">
-          {salvando ? t("Salvando…") : t("Salvar")}
+          {salvando ? t("Saving…") : t("Save")}
         </Button>
       )}
     </div>

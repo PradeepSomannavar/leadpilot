@@ -39,7 +39,7 @@ const criarSchema = z.object({
   // no extrato.
   amount_cents: z.number().int().min(1).max(1_000_000_000),
   description: z.string().min(1).max(300),
-  entry_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida."),
+  entry_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid date."),
   status: z.enum(["pending", "paid"]).default("pending"),
 });
 
@@ -82,7 +82,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const lido = criarSchema.safeParse(await req.json().catch(() => ({})));
   if (!lido.success) {
-    return fail("validation_failed", lido.error.issues[0]?.message ?? "corpo inválido", 422, {
+    return fail("validation_failed", lido.error.issues[0]?.message ?? "invalid body", 422, {
       requestId,
     });
   }

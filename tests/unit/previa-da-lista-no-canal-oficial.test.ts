@@ -133,7 +133,7 @@ function eventoRecebido(tipo: string, text: string | null): InboundMessageEvent 
     phoneNumberId: "phone-1",
     externalId: `wamid.IN.${tipo}`,
     from: "5519999999999",
-    profileName: "Cliente",
+    profileName: "Client",
     sentAt: new Date("2026-09-15T12:00:00.000Z"),
     type: tipo,
     text,

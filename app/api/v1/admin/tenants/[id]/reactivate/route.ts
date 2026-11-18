@@ -74,7 +74,7 @@ export async function POST(
   if (org.status === "suspended" && org.suspended_kind === KIND_DE_COBRANCA) {
     return fail(
       "suspensao_de_cobranca",
-      "Esta suspensão é por falta de pagamento. Use Dar prazo ou Tornar isenta.",
+      "This suspension is for non-payment. Use Grant extension or Make exempt.",
       409,
       { requestId },
     );

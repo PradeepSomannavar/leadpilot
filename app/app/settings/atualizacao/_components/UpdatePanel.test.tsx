@@ -57,8 +57,8 @@ describe("tela de atualização — o botão não fica atrás do changelog", () 
   it("'Atualizar agora' aparece ANTES de 'O que muda', mesmo com changelog extenso", () => {
     renderTela(CHANGELOG_LONGO);
 
-    const botao = screen.getByRole("button", { name: "Atualizar agora" });
-    const changelog = screen.getByText("O que muda");
+    const botao = screen.getByRole("button", { name: "Update now" });
+    const changelog = screen.getByText("What changes");
 
     expect(
       Boolean(botao.compareDocumentPosition(changelog) & Node.DOCUMENT_POSITION_FOLLOWING),
@@ -74,8 +74,8 @@ describe("tela de atualização — o botão não fica atrás do changelog", () 
       },
     });
 
-    const aviso = screen.getByText("Requer atenção", { exact: false });
-    const botao = screen.getByRole("button", { name: "Atualizar agora" });
+    const aviso = screen.getByText("Requires attention", { exact: false });
+    const botao = screen.getByRole("button", { name: "Update now" });
 
     expect(Boolean(aviso.compareDocumentPosition(botao) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(
       true,
@@ -88,8 +88,8 @@ describe("tela de atualização — o botão não fica atrás do changelog", () 
       notes: { ...CHANGELOG_LONGO.notes!, complete: false },
     });
 
-    const aviso = screen.getByText("Este histórico começa na versão", { exact: false });
-    const botao = screen.getByRole("button", { name: "Atualizar agora" });
+    const aviso = screen.getByText("This history starts at version", { exact: false });
+    const botao = screen.getByRole("button", { name: "Update now" });
 
     expect(Boolean(aviso.compareDocumentPosition(botao) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(
       true,
@@ -127,7 +127,7 @@ describe("tela de atualização — o aviso de 'sem SMTP'", () => {
     renderTela(SEM_SMTP);
 
     expect(screen.getByTestId("aviso-sem-smtp")).toBeInTheDocument();
-    expect(screen.getByText("Sem SMTP configurado", { exact: false })).toBeInTheDocument();
+    expect(screen.getByText("No SMTP configured", { exact: false })).toBeInTheDocument();
     expect(
       screen.getByText(/Configure o servidor de e-mail em \/admin\/email/),
     ).toBeInTheDocument();
@@ -143,7 +143,7 @@ describe("tela de atualização — o aviso de 'sem SMTP'", () => {
     renderTela(SEM_SMTP);
 
     const aviso = screen.getByTestId("aviso-sem-smtp");
-    const conteudo = screen.getByText("É a mais recente. Não há nada a fazer.");
+    const conteudo = screen.getByText("It's the latest. There's nothing to do.");
 
     expect(
       Boolean(aviso.compareDocumentPosition(conteudo) & Node.DOCUMENT_POSITION_FOLLOWING),
@@ -166,7 +166,7 @@ describe("tela de atualização — o aviso de 'sem SMTP'", () => {
       },
     });
 
-    expect(screen.getByText("Pedido enviado — esperando o servidor pegar")).toBeInTheDocument();
+    expect(screen.getByText("Request sent — waiting for the server to pick it up")).toBeInTheDocument();
     expect(screen.getByTestId("aviso-sem-smtp")).toBeInTheDocument();
   });
 
@@ -341,7 +341,7 @@ describe("tela de atualização — o aviso da volta automática (#2757)", () =>
 
     expect(screen.queryByTestId("volta-automatica")).toBeNull();
     expect(
-      screen.getByText("Voltei o sistema para a versão", { exact: false }),
+      screen.getByText("I rolled the system back to version", { exact: false }),
     ).toBeInTheDocument();
   });
 
@@ -354,7 +354,7 @@ describe("tela de atualização — o aviso da volta automática (#2757)", () =>
     // abaixo.
     renderTela(volta());
 
-    expect(screen.queryByRole("button", { name: "Voltar para a versão anterior" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Go back to the previous version" })).toBeNull();
     expect(screen.getByText(/que é a que está no ar agora/)).toBeInTheDocument();
   });
 
@@ -369,7 +369,7 @@ describe("tela de atualização — o aviso da volta automática (#2757)", () =>
     renderTela(volta({ status: "failed" }));
 
     expect(
-      screen.getByRole("button", { name: "Voltar para a versão anterior" }),
+      screen.getByRole("button", { name: "Go back to the previous version" }),
     ).toBeInTheDocument();
     expect(screen.queryByText(/que é a que está no ar agora/)).toBeNull();
     expect(screen.getByText(/o sistema pode estar rodando a versão/)).toBeInTheDocument();
@@ -418,10 +418,10 @@ describe("tela de atualização — retrato velho do host (#3488)", () => {
   it("⭐ (a) retrato velho NÃO diz 'é a mais recente' — diz que não sabe", () => {
     renderTela(RETRATO_VELHO);
 
-    expect(screen.queryByText("É a mais recente. Não há nada a fazer.")).toBeNull();
+    expect(screen.queryByText("It's the latest. There's nothing to do.")).toBeNull();
     expect(screen.queryByText(/Você está na versão/)).toBeNull();
 
-    expect(screen.getByText("Não sei se há versão nova")).toBeInTheDocument();
+    expect(screen.getByText("I don't know if there's a new version")).toBeInTheDocument();
     expect(screen.getByText(/não posso afirmar que esta é a mais recente/)).toBeInTheDocument();
     // A idade da informação é dita, não escondida: a hora é a da última batida
     // que o retrato registrou (renderizada no fuso de quem lê).
@@ -436,16 +436,16 @@ describe("tela de atualização — retrato velho do host (#3488)", () => {
   it("agente offline preserva o caminho manual, mesmo com retrato velho", () => {
     renderTela({ ...RETRATO_VELHO, agent_online: false });
 
-    expect(screen.getByText("Atualização automática indisponível")).toBeInTheDocument();
+    expect(screen.getByText("Automatic update unavailable")).toBeInTheDocument();
     expect(screen.getByText(/hostgator-setup-kit\/update\.sh/)).toBeInTheDocument();
-    expect(screen.queryByText("Não sei se há versão nova")).toBeNull();
+    expect(screen.queryByText("I don't know if there's a new version")).toBeNull();
   });
 
   it("⭐ (b) CONTROLE — retrato fresco PODE dizer 'é a mais recente'", () => {
     renderTela({ ...RETRATO_VELHO, agent_stale: false });
 
-    expect(screen.getByText("É a mais recente. Não há nada a fazer.")).toBeInTheDocument();
-    expect(screen.queryByText("Não sei se há versão nova")).toBeNull();
+    expect(screen.getByText("It's the latest. There's nothing to do.")).toBeInTheDocument();
+    expect(screen.queryByText("I don't know if there's a new version")).toBeNull();
   });
 
   it("(c) CONTROLE — retrato velho com versão nova anunciada mantém o botão", () => {
@@ -458,8 +458,8 @@ describe("tela de atualização — retrato velho do host (#3488)", () => {
       update_available: true,
     });
 
-    expect(screen.getByRole("button", { name: "Atualizar agora" })).toBeInTheDocument();
-    expect(screen.queryByText("Não sei se há versão nova")).toBeNull();
+    expect(screen.getByRole("button", { name: "Update now" })).toBeInTheDocument();
+    expect(screen.queryByText("I don't know if there's a new version")).toBeNull();
   });
 
   it("retrato velho ainda diz qual é a versão instalada — só não afirma que ela é a última", () => {
@@ -506,7 +506,7 @@ describe("tela de atualização — recusa por falta do código leva ao desafio"
   it("⭐ 'Atualizar agora' recusado por mfa_required leva ao código", async () => {
     recusar(SEM_CODIGO);
     renderTela(CHANGELOG_LONGO);
-    fireEvent.click(screen.getByRole("button", { name: "Atualizar agora" }));
+    fireEvent.click(screen.getByRole("button", { name: "Update now" }));
 
     await waitFor(() => expect(irAoDesafioDeMfa).toHaveBeenCalledTimes(1));
     expect(screen.queryByText("Não consegui iniciar a atualização", { exact: false })).toBeNull();
@@ -515,7 +515,7 @@ describe("tela de atualização — recusa por falta do código leva ao desafio"
   it("⭐ 'Voltar para a versão anterior' recusado por mfa_required leva ao código", async () => {
     recusar(SEM_CODIGO);
     renderTela(FALHOU);
-    fireEvent.click(screen.getByRole("button", { name: "Voltar para a versão anterior" }));
+    fireEvent.click(screen.getByRole("button", { name: "Go back to the previous version" }));
 
     await waitFor(() => expect(irAoDesafioDeMfa).toHaveBeenCalledTimes(1));
     expect(screen.queryByText("Não consegui pedir a volta", { exact: false })).toBeNull();
@@ -524,7 +524,7 @@ describe("tela de atualização — recusa por falta do código leva ao desafio"
   it("CONTROLE: outra falha mostra a frase e fica na tela", async () => {
     recusar(new ApiError(500, "internal_error", undefined, "req-2", "boom"));
     renderTela(CHANGELOG_LONGO);
-    fireEvent.click(screen.getByRole("button", { name: "Atualizar agora" }));
+    fireEvent.click(screen.getByRole("button", { name: "Update now" }));
 
     await screen.findByText("Não consegui iniciar a atualização", { exact: false });
     expect(irAoDesafioDeMfa).not.toHaveBeenCalled();
@@ -586,7 +586,7 @@ describe("tela de atualização — o botão de força (#2756)", () => {
   it("⭐ estado de falha: 'Forçar atualização' fica JUNTO do comando de copia", () => {
     renderTela(falha());
 
-    const botao = screen.getByRole("button", { name: "Forçar atualização" });
+    const botao = screen.getByRole("button", { name: "Force update" });
     const comando = screen.getByText("bash hostgator-setup-kit/update.sh --to v1.4.2 --force");
 
     // "Junto": o botão vem ANTES do `<code>` no mesmo bloco — é o clique daquela
@@ -596,7 +596,7 @@ describe("tela de atualização — o botão de força (#2756)", () => {
     );
     // E o botão de ATUALIZAR continua DESLIGADO aqui: sem força ele é o falso
     // sucesso descrito no doc de `Saida`.
-    expect(screen.queryByRole("button", { name: "Atualizar agora" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Update now" })).toBeNull();
   });
 
   it("⭐ o clique manda SÓ { force: true } — nenhum caminho vem do cliente", async () => {
@@ -604,7 +604,7 @@ describe("tela de atualização — o botão de força (#2756)", () => {
     vi.mocked(apiClient.post).mockResolvedValue({});
     renderTela(falha());
 
-    fireEvent.click(screen.getByRole("button", { name: "Forçar atualização" }));
+    fireEvent.click(screen.getByRole("button", { name: "Force update" }));
 
     await waitFor(() =>
       expect(apiClient.post).toHaveBeenCalledWith("/api/v1/system/update", { force: true }),
@@ -619,9 +619,9 @@ describe("tela de atualização — o botão de força (#2756)", () => {
     // de saída, executando o `--force` sem `--to` que a tela mostra.
     renderTela(falha({ from_version: "dev-abc1234" }));
 
-    expect(screen.getByRole("button", { name: "Forçar atualização" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Force update" })).toBeInTheDocument();
     expect(screen.getByText("bash hostgator-setup-kit/update.sh --force")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Voltar para a versão anterior" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Go back to the previous version" })).toBeNull();
   });
 
   it("a volta que TERMINOU também ganha o força — ali o comando é a saída clicável", () => {
@@ -630,15 +630,15 @@ describe("tela de atualização — o botão de força (#2756)", () => {
     // daquela linha; o "Voltar" segue fora.
     renderTela(falha({ status: "failed_rolled_back", volta_automatica: true }));
 
-    expect(screen.getByRole("button", { name: "Forçar atualização" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Voltar para a versão anterior" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Force update" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Go back to the previous version" })).toBeNull();
   });
 
   it("CONTROLE — estado normal: nenhum 'Forçar', o 'Atualizar agora' de sempre", () => {
     renderTela(CHANGELOG_LONGO);
 
-    expect(screen.queryByRole("button", { name: "Forçar atualização" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Atualizar agora" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Force update" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Update now" })).toBeInTheDocument();
     expect(screen.queryByText("bash hostgator-setup-kit/update.sh --force")).toBeNull();
   });
 
@@ -649,7 +649,7 @@ describe("tela de atualização — o botão de força (#2756)", () => {
     );
     renderTela(falha());
 
-    fireEvent.click(screen.getByRole("button", { name: "Forçar atualização" }));
+    fireEvent.click(screen.getByRole("button", { name: "Force update" }));
 
     await waitFor(() => expect(irAoDesafioDeMfa).toHaveBeenCalledTimes(1));
     expect(screen.queryByText("Não consegui iniciar a atualização", { exact: false })).toBeNull();
@@ -662,7 +662,7 @@ describe("tela de atualização — o botão de força (#2756)", () => {
     );
     renderTela(falha());
 
-    fireEvent.click(screen.getByRole("button", { name: "Forçar atualização" }));
+    fireEvent.click(screen.getByRole("button", { name: "Force update" }));
 
     await screen.findByText("Não consegui iniciar a atualização", { exact: false });
     expect(
@@ -672,7 +672,7 @@ describe("tela de atualização — o botão de força (#2756)", () => {
   });
   it("agente legado não recebe promessa de força pela tela", () => {
     renderTela({ ...falha(), identity: undefined, force_update_supported: undefined });
-    expect(screen.queryByRole("button", { name: "Forçar atualização" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Force update" })).toBeNull();
     expect(
       screen.getByText("bash hostgator-setup-kit/update.sh --to v1.4.2 --force"),
     ).toBeInTheDocument();
@@ -680,7 +680,7 @@ describe("tela de atualização — o botão de força (#2756)", () => {
 
   it("sem anúncio do host confirmado não oferece força", () => {
     renderTela({ ...falha(), force_update_supported: false });
-    expect(screen.queryByRole("button", { name: "Forçar atualização" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Force update" })).toBeNull();
   });
 
   it("personalização não ganha força mesmo com capacidade anunciada", () => {
@@ -690,13 +690,13 @@ describe("tela de atualização — o botão de força (#2756)", () => {
       identity: { ...dados.identity!, customized: true },
       manual_reconciliation_required: true,
     });
-    expect(screen.queryByRole("button", { name: "Forçar atualização" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Voltar para a versão anterior" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Force update" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Go back to the previous version" })).toBeNull();
   });
   it("origem com sufixo usa o comando sem tag e não oferece volta para uma imagem inexistente", () => {
     renderTela(falha({ from_version: "1.4.2-dev" }));
     expect(screen.getByText("bash hostgator-setup-kit/update.sh --force")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Voltar para a versão anterior" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Go back to the previous version" })).toBeNull();
   });
 
   it("identidade moderna preserva o destino, a hora e o motivo da volta automática", () => {

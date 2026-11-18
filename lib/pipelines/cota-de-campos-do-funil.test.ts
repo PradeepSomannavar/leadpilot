@@ -101,13 +101,13 @@ describe("captação de campo do funil (#3111)", () => {
     // 20 do negócio + 30 do contato = 50 no array: a captação acrescenta um campo
     // do NEGÓCIO e isto passa (antes do conserto era recusado como "limite").
     const misto = [...doNegocio(20), ...doContato(30)];
-    const r = comNovoCampo(misto, "novo", "Novo", "text");
+    const r = comNovoCampo(misto, "novo", "New", "text");
     expect(r.ok).toBe(true);
   });
 
   it("a captação segue recusando quando os 50 campos do NEGÓCIO estão cheios", () => {
     const cheio = [...doNegocio(MAX_CAMPOS_DO_FUNIL), ...doContato(10)];
-    expect(comNovoCampo(cheio, "novo", "Novo", "text")).toEqual({
+    expect(comNovoCampo(cheio, "novo", "New", "text")).toEqual({
       ok: false,
       motivo: "limite",
     });

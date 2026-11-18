@@ -42,7 +42,7 @@ export function BlocoDoPapel({
           id="ajuda-do-papel-titulo"
           className="text-sm font-semibold uppercase tracking-wide text-muted-foreground"
         >
-          {t("O que o seu papel pode fazer")}
+          {t("What your role can do")}
         </h2>
         <p className="mt-1 text-sm">{t(ajuda.resumo)}</p>
       </div>
@@ -64,7 +64,7 @@ export function BlocoDoPapel({
       {ajuda.limites.length > 0 && (
         <div>
           <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            {t("O que este papel não abre")}
+            {t("What this role doesn't open")}
           </h3>
           <ul className="mt-1 flex flex-col gap-1">
             {ajuda.limites.map((item) => (

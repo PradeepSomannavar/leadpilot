@@ -74,7 +74,7 @@ describe("Sidebar — controle de recolher no alto (#2722)", () => {
   it("aberta: o botão vive na linha da logo, e o rodapé não o contém", () => {
     comoPapel("admin");
     render(<Sidebar collapsed={false} />);
-    const botao = screen.getByRole("button", { name: "Recolher sidebar" });
+    const botao = screen.getByRole("button", { name: "Collapse sidebar" });
     expect(linhaDaLogo()?.contains(botao)).toBe(true);
     expect(rodape()?.contains(botao)).toBe(false);
   });
@@ -83,14 +83,14 @@ describe("Sidebar — controle de recolher no alto (#2722)", () => {
     comoPapel("admin");
     const user = userEvent.setup();
     render(<Sidebar collapsed={false} />);
-    await user.click(screen.getByRole("button", { name: "Recolher sidebar" }));
+    await user.click(screen.getByRole("button", { name: "Collapse sidebar" }));
     expect(vi.mocked(toggleSidebar)).toHaveBeenCalledWith(false);
   });
 
   it("recolhida: o «» existe fora da linha da logo, antes do menu", () => {
     comoPapel("admin");
     render(<Sidebar collapsed={true} />);
-    const botao = screen.getByRole("button", { name: "Expandir sidebar" });
+    const botao = screen.getByRole("button", { name: "Expand sidebar" });
     expect(linhaDaLogo()?.contains(botao)).toBe(false);
     expect(rodape()?.contains(botao)).toBe(false);
     // Antes do menu, não depois: o controle é o primeiro thing do alto.
@@ -114,13 +114,13 @@ describe("Sidebar — a marca não disputa a barra com o botão (#2722 / review 
   it("aberta: o botão é só o ícone, mas mantém aria-label e ganha title", () => {
     comoPapel("admin");
     render(<Sidebar collapsed={false} />);
-    const botao = screen.getByRole("button", { name: "Recolher sidebar" });
+    const botao = screen.getByRole("button", { name: "Collapse sidebar" });
     // O rótulo deixa de ser texto visível: no review ele custava ~54px de uma
     // linha com ~207px úteis, e uma logo-palavra 5:1 (140px) já estourava.
-    expect(screen.queryByText("Recolher")).toBeNull();
+    expect(screen.queryByText("Collapse")).toBeNull();
     // Acessibilidade intacta: mesmo nome para leitor de tela, tooltip no hover.
-    expect(botao.getAttribute("aria-label")).toBe("Recolher sidebar");
-    expect(botao).toHaveAttribute("title", "Recolher sidebar");
+    expect(botao.getAttribute("aria-label")).toBe("Collapse sidebar");
+    expect(botao).toHaveAttribute("title", "Collapse sidebar");
   });
 
   it("recolhida: o tooltip diz o que o clique faz — Expandir, não Recolher", () => {
@@ -129,14 +129,14 @@ describe("Sidebar — a marca não disputa a barra com o botão (#2722 / review 
     // que o botão faz.
     comoPapel("admin");
     render(<Sidebar collapsed={true} />);
-    const botao = screen.getByRole("button", { name: "Expandir sidebar" });
-    expect(botao).toHaveAttribute("title", "Expandir sidebar");
+    const botao = screen.getByRole("button", { name: "Expand sidebar" });
+    expect(botao).toHaveAttribute("title", "Expand sidebar");
   });
 
   it("aberta: o wrapper do botão é shrink-0, para não ser o primeiro espremido", () => {
     comoPapel("admin");
     render(<Sidebar collapsed={false} />);
-    const botao = screen.getByRole("button", { name: "Recolher sidebar" });
+    const botao = screen.getByRole("button", { name: "Collapse sidebar" });
     // O botão é o CONTROLE — se ele encolher, some o que o usuário clica.
     expect(botao.parentElement?.className).toContain("shrink-0");
   });

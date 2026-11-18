@@ -152,12 +152,12 @@ function CorpoDoPainel({
       <div className="space-y-4">
         {/* ── Passo 1: para quem ─────────────────────────────────────────── */}
         <div className="space-y-1.5">
-          <Label htmlFor="iniciar-conversa-para-quem">{t("Para quem")}</Label>
+          <Label htmlFor="iniciar-conversa-para-quem">{t("For whom")}</Label>
           <Input
             id="iniciar-conversa-para-quem"
             value={termo}
             autoComplete="off"
-            placeholder={t("Telefone ou nome do contato")}
+            placeholder={t("Phone or contact name")}
             onChange={(evento) => {
               setTermo(evento.target.value);
               setContatoEscolhido(null);
@@ -173,14 +173,14 @@ function CorpoDoPainel({
             >
               <UserCircle size={16} weight="regular" aria-hidden className="shrink-0" />
               <span className="min-w-0 flex-1 truncate">
-                {t("Contato existente")}: {rotuloParaAEquipe(alvoContato, t)}
+                {t("Existing contact")}: {rotuloParaAEquipe(alvoContato, t)}
               </span>
             </div>
           ) : telefone ? (
             <div className="flex items-center gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm">
               <UserCircle size={16} weight="regular" aria-hidden className="shrink-0" />
               <span className="min-w-0 flex-1 truncate">
-                {t("Novo contato")}: {phoneForDisplay(telefone)}
+                {t("New contact")}: {phoneForDisplay(telefone)}
               </span>
             </div>
           ) : null}
@@ -210,19 +210,19 @@ function CorpoDoPainel({
           )}
 
           {termoBuscado.length >= 2 && !busca.isFetching && outros.length === 0 && !alvoContato && (
-            <p className="text-xs text-muted-foreground">{t("Nenhum contato encontrado")}</p>
+            <p className="text-xs text-muted-foreground">{t("No contact found")}</p>
           )}
         </div>
 
         {/* ── Passo 3: nome do contato novo e primeira mensagem ───────────── */}
         {!alvoContato && (
           <div className="space-y-1.5">
-            <Label htmlFor="iniciar-conversa-nome">{t("Nome (opcional)")}</Label>
+            <Label htmlFor="iniciar-conversa-nome">{t("Name (optional)")}</Label>
             <Input
               id="iniciar-conversa-nome"
               value={nome}
               autoComplete="off"
-              placeholder={t("Como o contato aparece no CRM")}
+              placeholder={t("How the contact appears in the CRM")}
               onChange={(evento) => setNome(evento.target.value)}
             />
           </div>
@@ -230,7 +230,7 @@ function CorpoDoPainel({
 
         <div className="space-y-1.5">
           <div className="flex items-center justify-between gap-2">
-            <Label htmlFor="iniciar-conversa-mensagem">{t("Primeira mensagem")}</Label>
+            <Label htmlFor="iniciar-conversa-mensagem">{t("First message")}</Label>
             {listaDeModelos.length > 0 && (
               <Select
                 value={modelo}
@@ -242,9 +242,9 @@ function CorpoDoPainel({
               >
                 <SelectTrigger
                   className="h-7 w-auto gap-1 text-xs"
-                  aria-label={t("Usar modelo de mensagem")}
+                  aria-label={t("Use a message template")}
                 >
-                  <SelectValue placeholder={t("Usar modelo de mensagem")} />
+                  <SelectValue placeholder={t("Use a message template")} />
                 </SelectTrigger>
                 <SelectContent>
                   {listaDeModelos.map((m) => (
@@ -260,18 +260,18 @@ function CorpoDoPainel({
             id="iniciar-conversa-mensagem"
             value={mensagem}
             rows={3}
-            placeholder={t("O que dizer ao contato (opcional)")}
+            placeholder={t("What to tell the contact (optional)")}
             onChange={(evento) => setMensagem(evento.target.value)}
           />
           <p className="text-xs text-muted-foreground">
-            {t("A conversa abre atribuída a você: a IA não assume este atendimento.")}
+            {t("The conversation opens assigned to you: the AI does not take over this service.")}
           </p>
         </div>
       </div>
 
       <DialogFooter>
         <Button type="button" variant="outline" disabled={abrindo} onClick={aoCancelar}>
-          {t("Cancelar")}
+          {t("Cancel")}
         </Button>
         <Button
           type="button"
@@ -281,7 +281,7 @@ function CorpoDoPainel({
             if (alvo) aoConfirmar({ alvo, mensagem: mensagem.trim() });
           }}
         >
-          {abrindo ? t("Abrindo…") : t("Criar conversa")}
+          {abrindo ? t("Opening…") : t("Create conversation")}
         </Button>
       </DialogFooter>
     </>
@@ -328,7 +328,7 @@ export function IniciarConversaDialog({
         } catch {
           // A conversa existe: perder a primeira frase é ruim, perder a tela é
           // pior. O erro é dito, e o atendente continua onde precisa estar.
-          toast.error(t("A conversa abriu, mas a primeira mensagem não pôde ser enviada."));
+          toast.error(t("The conversation opened, but the first message could not be sent."));
         }
       }
 
@@ -343,10 +343,10 @@ export function IniciarConversaDialog({
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
-            <DialogTitle>{t("Nova conversa")}</DialogTitle>
+            <DialogTitle>{t("New conversation")}</DialogTitle>
             <DialogDescription>
               {t(
-                "Diga para quem e o que dizer. O canal de saída é você quem escolhe quando há mais de um número.",
+                "Say who it is for and what to say. You choose the outgoing channel when there is more than one number.",
               )}
             </DialogDescription>
           </DialogHeader>
@@ -392,7 +392,7 @@ export function BotaoIniciarConversa() {
           onClick={() => setAberto(true)}
         >
           <ChatCircle size={16} weight="regular" aria-hidden />
-          {t("Iniciar conversa")}
+          {t("Start conversation")}
         </Button>
       </div>
       <IniciarConversaDialog open={aberto} onOpenChange={setAberto} />

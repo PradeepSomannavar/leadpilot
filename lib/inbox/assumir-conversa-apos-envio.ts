@@ -99,7 +99,7 @@ export async function assumirConversaAposEnvio(
       contactId: (claimed[0] as { contact_id: string | null }).contact_id,
       tipo: "conversation_claimed",
       actor: p.actor,
-      motivo: "Assumiu o atendimento desta conversa",
+      motivo: "Took over support for this conversation",
     });
     // O mesmo evento que o botão Assumir emite.
     const { error: emitErr } = await p.supabase.rpc("emit_event", {

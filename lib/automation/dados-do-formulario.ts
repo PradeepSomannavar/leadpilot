@@ -50,10 +50,10 @@ export interface DadosParaAbordagem {
  * horário de `created_at` ou a palavra "webhook" ao cliente.
  */
 const CAMPOS_DO_CONTATO: Record<string, string> = {
-  name: "Nome",
-  display_name: "Nome",
-  phone_number: "Telefone",
-  email: "E-mail",
+  name: "Name",
+  display_name: "Name",
+  phone_number: "Phone",
+  email: "Email",
 };
 
 function texto(valor: unknown): string | null {

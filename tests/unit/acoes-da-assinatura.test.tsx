@@ -19,7 +19,7 @@ import { PainelDaAssinatura } from "@/components/cobranca/PainelDaAssinatura";
 import type { DadosDoPainel } from "@/lib/cobranca/painel";
 
 const PLANO = { id: "plano-a", nome: "Essencial", preco_cents: 4990, moeda: "BRL", intervalo: "mes", max_assentos: null, max_canais: null, teto_ia_usd_cents: null };
-const PRO = { id: "plano-b", nome: "Profissional", preco_cents: 9990, moeda: "BRL", intervalo: "mes", max_assentos: 3, max_canais: 5, teto_ia_usd_cents: 1000 };
+const PRO = { id: "plano-b", nome: "Professional", preco_cents: 9990, moeda: "BRL", intervalo: "mes", max_assentos: 3, max_canais: 5, teto_ia_usd_cents: 1000 };
 const BASE: NonNullable<DadosDoPainel["assinatura"]> = {
   estado: "ativa", trial_ate: null, prazo_extra_ate: null, proximo_vencimento: "2026-11-01T12:00:00Z", vencida_desde: null,
   cancela_no_fim: false, modo: "teste", provedor: "stripe", link_de_pagamento: null, assinaturas_vivas: 1, plano_agendado: null,
@@ -46,12 +46,12 @@ describe("as situações, em frases", () => {
     [{ estado: "em_atraso" as const, vencida_desde: "2026-10-05T12:00:00Z" }, /^Em atraso desde \d{2}\/\d{2}\/\d{4}$/],
     [{ cancela_no_fim: true }, /^Cancelada, acesso até \d{2}\/\d{2}\/\d{4}$/],
   ])("%j", (a, frase) => {
-    render(<PainelDaAssinatura dados={painel(a)} idioma="pt-BR" />);
+    render(<PainelDaAssinatura dados={painel(a)} idioma="en" />);
     expect(screen.getByText(frase)).toBeTruthy();
   });
 
   it("o plano agendado aparece com a data em que vale", () => {
-    render(<PainelDaAssinatura dados={painel({ plano_agendado: { id: "plano-b", nome: "Profissional" } })} idioma="pt-BR" />);
+    render(<PainelDaAssinatura dados={painel({ plano_agendado: { id: "plano-b", nome: "Professional" } })} idioma="en" />);
     expect(screen.getByText(/Novo plano a partir de \d{2}\/\d{2}\/\d{4}: Profissional/)).toBeTruthy();
   });
 });
@@ -59,27 +59,27 @@ describe("as situações, em frases", () => {
 describe("AcoesDaAssinatura", () => {
   it("upgrade proporcional pendente mostra o link e deixa escolher outro plano (que cancela o ajuste)", () => {
     render(<AcoesDaAssinatura {...acoes({ trocaStatus: "aguardando_pagamento", trocaPagamentoUrl: "https://pay.example/upgrade" })} />);
-    expect(screen.getByRole("link", { name: "Pagar ajuste do upgrade" }).getAttribute("href")).toBe("https://pay.example/upgrade");
+    expect(screen.getByRole("link", { name: "Pay the upgrade adjustment" }).getAttribute("href")).toBe("https://pay.example/upgrade");
     expect(screen.getByText(/Escolher outro plano cancela esse ajuste/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Trocar de plano" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Change plan" })).toBeTruthy();
   });
 
   it("ajuste ainda sendo criado: não há troca a oferecer", () => {
     render(<AcoesDaAssinatura {...acoes({ trocaStatus: "criando" })} />);
-    expect(screen.queryByRole("button", { name: "Trocar de plano" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Change plan" })).toBeNull();
   });
 
   it("ajuste abaixo do mínimo do provedor: a tela diz 'na próxima renovação', como o servidor faz", async () => {
     // A 6 h do fim do período, R$ 50,00 de diferença dá ~R$ 0,40 — abaixo de R$ 5,00.
     render(<AcoesDaAssinatura {...acoes({ instanteCalculo: "2026-11-01T06:00:00Z" })} />);
-    await userEvent.setup().click(screen.getByRole("button", { name: "Trocar de plano" }));
+    await userEvent.setup().click(screen.getByRole("button", { name: "Change plan" }));
     expect(screen.getByText(/o novo plano entra na próxima renovação/)).toBeTruthy();
   });
 
   it("⭐ Assinar abre o checkout do provedor", async () => {
     h.post.mockResolvedValue({ data: { url: "https://checkout.stripe.com/c/pay/cs_1" } });
     render(<AcoesDaAssinatura {...acoes({ estado: "trial", temProvedor: false, assinaturasVivas: 0 })} />);
-    await userEvent.setup().click(screen.getByRole("button", { name: "Assinar" }));
+    await userEvent.setup().click(screen.getByRole("button", { name: "Subscribe" }));
     await waitFor(() => expect(h.abrir).toHaveBeenCalledWith("https://checkout.stripe.com/c/pay/cs_1"));
     expect(h.post).toHaveBeenCalledWith("/api/v1/cobranca/assinatura/checkout", {});
   });
@@ -87,43 +87,43 @@ describe("AcoesDaAssinatura", () => {
   it("⭐ em atraso: Pagar agora é o link da fatura, e Já paguei diz quando ainda não identificou", async () => {
     h.post.mockResolvedValue({ data: { estado: "em_atraso", assinaturas_vivas: 1, org_operante: true } });
     render(<AcoesDaAssinatura {...acoes({ estado: "em_atraso", linkDePagamento: "https://invoice.stripe.com/i/x" })} />);
-    expect(screen.getByRole("link", { name: "Pagar agora" }).getAttribute("href")).toBe("https://invoice.stripe.com/i/x");
-    await userEvent.setup().click(screen.getByRole("button", { name: "Já paguei" }));
+    expect(screen.getByRole("link", { name: "Pay now" }).getAttribute("href")).toBe("https://invoice.stripe.com/i/x");
+    await userEvent.setup().click(screen.getByRole("button", { name: "I've paid" }));
     expect((await screen.findByRole("status")).textContent).toContain("Ainda não identificamos o pagamento");
   });
 
   it("no hub, o Já paguei que reativou a empresa leva de volta ao sistema", async () => {
     h.post.mockResolvedValue({ data: { estado: "ativa", assinaturas_vivas: 1, org_operante: true } });
     render(<AcoesDaAssinatura {...acoes({ estado: "em_atraso", noHub: true })} />);
-    await userEvent.setup().click(screen.getByRole("button", { name: "Já paguei" }));
+    await userEvent.setup().click(screen.getByRole("button", { name: "I've paid" }));
     await waitFor(() => expect(h.push).toHaveBeenCalledWith("/app"));
   });
 
   it("⭐ em atraso SEM fatura pagável (pausada / incobrável sem link): Gerenciar pagamento vira o botão principal, com o que fazer", () => {
     render(<AcoesDaAssinatura {...acoes({ estado: "em_atraso", linkDePagamento: null, assinaturasVivas: 1 })} />);
-    expect(screen.queryByRole("link", { name: "Pagar agora" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Assinar" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Pay now" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Subscribe" })).toBeNull();
     expect(screen.getByText(/Atualize o cartão em Gerenciar pagamento/)).toBeTruthy();
     const botoes = screen.getAllByRole("button").map((b) => b.textContent);
-    expect(botoes[0]).toBe("Gerenciar pagamento");
+    expect(botoes[0]).toBe("Manage payment");
   });
 
   it("⭐ link que não é https não vira href: sem 'Pagar agora' e o portal assume", () => {
     render(<AcoesDaAssinatura {...acoes({ estado: "em_atraso", linkDePagamento: "javascript:alert(1)", assinaturasVivas: 1 })} />);
-    expect(screen.queryByRole("link", { name: "Pagar agora" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Gerenciar pagamento" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Pay now" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Manage payment" })).toBeTruthy();
   });
 
   it("teste grátis que acabou sem assinatura (sem provedor): não há 'Já paguei' — o botão é Assinar", () => {
     render(<AcoesDaAssinatura {...acoes({ estado: "em_atraso", temProvedor: false, assinaturasVivas: 0 })} />);
-    expect(screen.queryByRole("button", { name: "Já paguei" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Assinar" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "I've paid" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Subscribe" })).toBeTruthy();
   });
 
   it("⭐ no hub, Assinar pede a volta pelo hub, e a volta do checkout relê e leva ao sistema quando a empresa voltou", async () => {
     h.post.mockResolvedValue({ data: { url: "https://checkout.stripe.com/c/pay/cs_2" } });
     const { unmount } = render(<AcoesDaAssinatura {...acoes({ estado: "em_atraso", temProvedor: false, assinaturasVivas: 0, noHub: true })} />);
-    await userEvent.setup().click(screen.getByRole("button", { name: "Assinar" }));
+    await userEvent.setup().click(screen.getByRole("button", { name: "Subscribe" }));
     await waitFor(() => expect(h.post).toHaveBeenCalledWith("/api/v1/cobranca/assinatura/checkout", { volta: "hub" }));
     unmount();
     h.post.mockResolvedValue({ data: { estado: "ativa", assinaturas_vivas: 1, org_operante: true } });
@@ -136,9 +136,9 @@ describe("AcoesDaAssinatura", () => {
     const u = userEvent.setup();
     h.post.mockResolvedValue({ data: { changed: true, quando: "agendado", plano_id: "plano-a", plano_agendado_id: "plano-b", vale_a_partir_de: "2026-11-01T12:00:00Z" } });
     render(<AcoesDaAssinatura {...acoes()} />);
-    await u.click(screen.getByRole("button", { name: "Trocar de plano" }));
-    await u.selectOptions(screen.getByLabelText("Novo plano"), "plano-b");
-    await u.click(screen.getByRole("button", { name: "Confirmar troca" }));
+    await u.click(screen.getByRole("button", { name: "Change plan" }));
+    await u.selectOptions(screen.getByLabelText("New plan"), "plano-b");
+    await u.click(screen.getByRole("button", { name: "Confirm change" }));
     expect((await screen.findByRole("status")).textContent).toMatch(/O novo plano vale a partir de \d{2}\/\d{2}/);
     expect(h.post).toHaveBeenCalledWith("/api/v1/cobranca/assinatura/plano", { plano_id: "plano-b" });
   });
@@ -147,9 +147,9 @@ describe("AcoesDaAssinatura", () => {
     const u = userEvent.setup();
     h.post.mockResolvedValue({ data: { changed: true, acesso_ate: "2026-11-01T12:00:00Z" } });
     render(<AcoesDaAssinatura {...acoes()} />);
-    await u.click(screen.getByRole("button", { name: "Cancelar assinatura" }));
+    await u.click(screen.getByRole("button", { name: "Cancel subscription" }));
     expect(h.post).not.toHaveBeenCalled();
-    await u.click(screen.getByRole("button", { name: "Confirmar cancelamento" }));
+    await u.click(screen.getByRole("button", { name: "Confirm cancellation" }));
     expect((await screen.findByRole("status")).textContent).toMatch(/Você mantém o acesso até \d{2}\/\d{2}/);
   });
 
@@ -158,7 +158,7 @@ describe("AcoesDaAssinatura", () => {
     render(<AcoesDaAssinatura {...acoes({ estado: "trial", voltouDoCheckout: true })} />);
     const recado = await screen.findByRole("status");
     expect(recado.textContent).toContain("primeira cobrança sai no fim do teste grátis");
-    expect(recado.textContent).not.toContain("1ª cobrança agendada");
+    expect(recado.textContent).not.toContain("1st charge scheduled");
     expect(h.post).toHaveBeenCalledTimes(1);
     expect(h.replace).toHaveBeenCalledWith("/app/settings/billing");
   });
@@ -185,14 +185,14 @@ describe("AcoesDaAssinatura", () => {
     const user = userEvent.setup();
     h.post.mockRejectedValueOnce(new ApiError(429, "rate_limited", undefined, "req-1", "mensagem crua do servidor"));
     const { unmount } = render(<AcoesDaAssinatura {...acoes({ estado: "trial", temProvedor: false, assinaturasVivas: 0 })} />);
-    await user.click(screen.getByRole("button", { name: "Assinar" }));
-    expect((await screen.findByRole("status")).textContent).toBe("Muitas tentativas seguidas. Aguarde um minuto e tente de novo.");
+    await user.click(screen.getByRole("button", { name: "Subscribe" }));
+    expect((await screen.findByRole("status")).textContent).toBe("Too many attempts in a row. Wait a minute and try again.");
     unmount();
     h.post.mockRejectedValueOnce(new ApiError(500, "codigo_que_ninguem_mapeou", undefined, "req-2", "stack interna vazando"));
     render(<AcoesDaAssinatura {...acoes({ estado: "trial", temProvedor: false, assinaturasVivas: 0 })} />);
-    await user.click(screen.getByRole("button", { name: "Assinar" }));
+    await user.click(screen.getByRole("button", { name: "Subscribe" }));
     const recado = (await screen.findByRole("status")).textContent;
-    expect(recado).toBe("Não foi possível concluir agora. Tente de novo.");
+    expect(recado).toBe("Couldn't complete this right now. Try again.");
     expect(recado).not.toContain("stack interna");
   });
 });
@@ -207,89 +207,89 @@ describe("Asaas no Plano e cobrança (PR 3b)", () => {
     h.post.mockResolvedValue({ data: { url: "https://pagamento.example.com/i/abc" } });
     const u = userEvent.setup();
     render(<AcoesDaAssinatura {...asaasSemCliente()} />);
-    const campo = screen.getByLabelText("CPF ou CNPJ de quem paga") as HTMLInputElement;
+    const campo = screen.getByLabelText("Payer's tax ID (CPF or CNPJ)") as HTMLInputElement;
     expect(campo.value).toBe(CNPJ);
     await u.clear(campo);
     await u.type(campo, "529.982.247-25");
-    await u.click(screen.getByRole("button", { name: "Assinar" }));
+    await u.click(screen.getByRole("button", { name: "Subscribe" }));
     await waitFor(() => expect(h.post).toHaveBeenCalledWith("/api/v1/cobranca/assinatura/checkout", { documento: CPF }));
   });
 
   it("⭐ no Asaas a fatura abre numa NOVA aba e o sistema fica: link 'Abrir a fatura', o recado de voltar e o 'Já paguei'", async () => {
     h.post.mockResolvedValue({ data: { url: "https://pagamento.example.com/i/abc" } });
     render(<AcoesDaAssinatura {...asaasSemCliente()} />);
-    await userEvent.setup().click(screen.getByRole("button", { name: "Assinar" }));
-    const fatura = await screen.findByRole("link", { name: "Abrir a fatura" });
+    await userEvent.setup().click(screen.getByRole("button", { name: "Subscribe" }));
+    const fatura = await screen.findByRole("link", { name: "Open the invoice" });
     expect(fatura.getAttribute("href")).toBe("https://pagamento.example.com/i/abc");
     expect(fatura.getAttribute("target")).toBe("_blank");
     expect(fatura.getAttribute("rel")).toContain("noopener");
     expect(h.abrir).not.toHaveBeenCalled();
     expect(screen.getByText(/volte aqui e clique em Já paguei/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Já paguei" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "I've paid" })).toBeTruthy();
   });
 
   it("⭐ dígito verificador errado: o botão não envia e a tela diz o que conferir", async () => {
     const u = userEvent.setup();
     render(<AcoesDaAssinatura {...asaasSemCliente({ documentoDoCadastro: null })} />);
-    await u.type(screen.getByLabelText("CPF ou CNPJ de quem paga"), CPF.slice(0, 10) + "6");
-    expect(screen.getByText("Confira o CPF ou CNPJ: os dígitos não batem.")).toBeTruthy();
-    expect((screen.getByRole("button", { name: "Assinar" }) as HTMLButtonElement).disabled).toBe(true);
+    await u.type(screen.getByLabelText("Payer's tax ID (CPF or CNPJ)"), CPF.slice(0, 10) + "6");
+    expect(screen.getByText("Check the tax ID (CPF or CNPJ): the digits don't match.")).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Subscribe" }) as HTMLButtonElement).disabled).toBe(true);
     expect(h.post).not.toHaveBeenCalled();
   });
 
   it("no hub, o documento vai junto com a volta pelo hub", async () => {
     h.post.mockResolvedValue({ data: { url: "https://pagamento.example.com/i/abc" } });
     render(<AcoesDaAssinatura {...asaasSemCliente({ estado: "em_atraso", noHub: true })} />);
-    await userEvent.setup().click(screen.getByRole("button", { name: "Assinar" }));
+    await userEvent.setup().click(screen.getByRole("button", { name: "Subscribe" }));
     await waitFor(() => expect(h.post).toHaveBeenCalledWith("/api/v1/cobranca/assinatura/checkout", { volta: "hub", documento: CNPJ }));
   });
 
   it("quem já é cliente no Asaas (reassinar) e quem paga pela Stripe não veem o campo", () => {
     const { unmount } = render(<AcoesDaAssinatura {...acoes({ estado: "cancelada", temProvedor: true, assinaturasVivas: 0, provedor: "asaas" })} />);
-    expect(screen.queryByLabelText("CPF ou CNPJ de quem paga")).toBeNull();
+    expect(screen.queryByLabelText("Payer's tax ID (CPF or CNPJ)")).toBeNull();
     unmount();
     render(<AcoesDaAssinatura {...acoes({ estado: "trial", temProvedor: false, assinaturasVivas: 0 })} />);
-    expect(screen.queryByLabelText("CPF ou CNPJ de quem paga")).toBeNull();
+    expect(screen.queryByLabelText("Payer's tax ID (CPF or CNPJ)")).toBeNull();
   });
 
   it("⭐ o Asaas não tem portal: em atraso, 'Pagar agora' e nada de 'Gerenciar pagamento' (o link da cobrança já é o pagamento)", () => {
     render(<AcoesDaAssinatura {...acoes({ estado: "em_atraso", provedor: "asaas", linkDePagamento: "https://pagamento.example.com/i/x" })} />);
-    expect(screen.getByRole("link", { name: "Pagar agora" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Gerenciar pagamento" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Pay now" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Manage payment" })).toBeNull();
   });
 
   it("⭐ em dia no Asaas, o link da cobrança seguinte (gerada 40 dias antes) é 'Adiantar a próxima mensalidade', nunca 'Pagar agora'", () => {
     render(<AcoesDaAssinatura {...acoes({ estado: "ativa", provedor: "asaas", linkDePagamento: "https://pagamento.example.com/i/x" })} />);
-    expect(screen.getByRole("link", { name: "Adiantar a próxima mensalidade" })).toBeTruthy();
-    expect(screen.queryByRole("link", { name: "Pagar agora" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Pay the next monthly fee early" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Pay now" })).toBeNull();
   });
 
   it("⭐ teste grátis no Asaas com a assinatura criada: 'Já paguei' relê (quem pagou o Pix não espera o cron); na Stripe, não", () => {
     const { unmount } = render(<AcoesDaAssinatura {...acoes({ estado: "trial", provedor: "asaas", temProvedor: true, assinaturasVivas: 1 })} />);
-    expect(screen.getByRole("button", { name: "Já paguei" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "I've paid" })).toBeTruthy();
     unmount();
     render(<AcoesDaAssinatura {...acoes({ estado: "trial", provedor: "stripe", temProvedor: true, assinaturasVivas: 1 })} />);
-    expect(screen.queryByRole("button", { name: "Já paguei" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "I've paid" })).toBeNull();
   });
 
   it("⭐ trocar de plano com o período em uso ainda pendente: a frase diz o que fazer (pagar), não 'aguarde'", async () => {
     const u = userEvent.setup();
     h.post.mockRejectedValue(new ApiError(409, "pagamento_do_periodo_pendente", undefined, "r", "x"));
     render(<AcoesDaAssinatura {...acoes({ provedor: "asaas" })} />);
-    await u.click(screen.getByRole("button", { name: "Trocar de plano" }));
-    await u.selectOptions(screen.getByLabelText("Novo plano"), "plano-b");
-    await u.click(screen.getByRole("button", { name: "Confirmar troca" }));
+    await u.click(screen.getByRole("button", { name: "Change plan" }));
+    await u.selectOptions(screen.getByLabelText("New plan"), "plano-b");
+    await u.click(screen.getByRole("button", { name: "Confirm change" }));
     expect((await screen.findByRole("status")).textContent).toBe(
-      'A mensalidade de agora ainda não foi paga. Pague em "Pagar agora" e troque de plano depois que o pagamento for confirmado (Pix: minutos; boleto: até 1 dia útil).',
+      'The current monthly fee hasn\'t been paid yet. Pay in "Pay now" and change plans after the payment is confirmed (Pix: minutes; bank slip: up to 1 business day).',
     );
   });
 
   it("⭐ o Asaas recusou um documento de dígitos certos: a tela diz que foi o documento", async () => {
     h.post.mockRejectedValue(new ApiError(422, "documento_recusado", undefined, "r", "x"));
     render(<AcoesDaAssinatura {...asaasSemCliente()} />);
-    await userEvent.setup().click(screen.getByRole("button", { name: "Assinar" }));
+    await userEvent.setup().click(screen.getByRole("button", { name: "Subscribe" }));
     expect((await screen.findByRole("status")).textContent).toBe(
-      "O provedor de pagamento não aceitou este CPF ou CNPJ. Confira o número ou informe outro documento.",
+      "The payment provider didn't accept this tax ID (CPF or CNPJ). Check the number or enter another document.",
     );
   });
 });

@@ -14,7 +14,7 @@ vi.mock("@/components/ui/sheet", () => ({
 }));
 const initial = {
   id: "appointment",
-  title: "Consulta",
+  title: "Consultation",
   starts_at: "2020-01-01T12:00:00Z",
   ends_at: "2020-01-01T13:00:00Z",
   time_zone: "America/Sao_Paulo",
@@ -49,7 +49,7 @@ function open(locale = "pt-BR") {
     </IdiomaProvider>,
   );
   return screen.findByLabelText(
-    locale === "es" ? "Motivo de cancelación" : "Motivo do cancelamento",
+    locale === "es" ? "Motivo de cancelación" : "Cancellation reason",
   );
 }
 it.each([
@@ -98,11 +98,11 @@ it("polling atualiza dados mas bloqueia rascunho iniciado na revisão anterior",
   fireEvent.change(reason, { target: { value: "Não poderei atender" } });
   act(() => client.setQueryData(["agenda", "detalhe", "appointment"], { ...initial, revision: 2 }));
   expect((await screen.findByRole("alert")).textContent).toContain("O compromisso mudou");
-  const cancel = screen.getByRole("button", { name: "Cancelar agendamento" }) as HTMLButtonElement;
+  const cancel = screen.getByRole("button", { name: "Cancel appointment" }) as HTMLButtonElement;
   expect(cancel.disabled).toBe(true);
   fireEvent.click(cancel);
   expect(api.delete).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button", { name: "Descartar rascunho e revisar" }));
+  fireEvent.click(screen.getByRole("button", { name: "Discard draft and review" }));
   expect((reason as HTMLInputElement).value).toBe("");
   fireEvent.change(reason, { target: { value: "Revisei os novos dados" } });
   fireEvent.click(cancel);
@@ -119,7 +119,7 @@ it("CAS recusado mantém decisão bloqueada após refetch até revisão explíci
   fireEvent.change(reason, { target: { value: "Rascunho antigo" } });
   api.get.mockResolvedValue({ data: { ...initial, revision: 2 } });
   api.delete.mockRejectedValueOnce(new Error("revision_conflict"));
-  fireEvent.click(screen.getByRole("button", { name: "Cancelar agendamento" }));
+  fireEvent.click(screen.getByRole("button", { name: "Cancel appointment" }));
   await screen.findByRole("alert");
   await waitFor(() =>
     expect(client.getQueryData(["agenda", "detalhe", "appointment"])).toMatchObject({
@@ -128,7 +128,7 @@ it("CAS recusado mantém decisão bloqueada após refetch até revisão explíci
   );
   expect((reason as HTMLInputElement).value).toBe("Rascunho antigo");
   expect(
-    (screen.getByRole("button", { name: "Cancelar agendamento" }) as HTMLButtonElement).disabled,
+    (screen.getByRole("button", { name: "Cancel appointment" }) as HTMLButtonElement).disabled,
   ).toBe(true);
   expect(api.delete).toHaveBeenCalledOnce();
   expect(api.delete.mock.calls[0]?.[1]).toMatchObject({ revision: 1 });
@@ -149,7 +149,7 @@ it("resultado assíncrono sem mudança de revisão conserva intenção válida",
     }),
   );
   expect(screen.queryByRole("alert")).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Cancelar agendamento" }));
+  fireEvent.click(screen.getByRole("button", { name: "Cancel appointment" }));
   await waitFor(() =>
     expect(api.delete.mock.calls[0]?.[1]).toMatchObject({ revision: 1, reason: "Decisão atual" }),
   );

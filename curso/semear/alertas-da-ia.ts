@@ -44,7 +44,7 @@ const AVISOS: Aviso[] = [
   },
   {
     n: 2, kind: "handoff", severity: "critical", conversa: 1, em: ha(38),
-    title: "Atendimento automático parou — assumir a conversa",
+    title: "Automatic support stopped — take over the conversation",
     body: "A Mariana Souza pediu para falar com uma pessoa sobre o plano alimentar. A Bia avisou que alguém da equipe vai responder.",
   },
   {
@@ -64,7 +64,7 @@ const AVISOS: Aviso[] = [
   },
   {
     n: 6, kind: "handoff", severity: "critical", conversa: 11, em: ha(2 * 24 * 60), resolvidoEm: ha(2 * 24 * 60 - 90),
-    title: "Atendimento automático parou — assumir a conversa",
+    title: "Automatic support stopped — take over the conversation",
     body: "O Osvaldo Pires pediu o resultado do exame, que a Bia não pode informar pelo WhatsApp.",
   },
 ];

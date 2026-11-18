@@ -115,7 +115,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const auth = await resolveContactsAuth(req, requestId);
   if (!auth.ok) return auth.response;
   const { organizationId, actor, supabase, idioma } = auth;
-  const t = (texto: string) => traduzir(texto, idioma ?? "pt-BR");
+  const t = (texto: string) => traduzir(texto, idioma ?? "en");
 
   const url = new URL(req.url);
   const qsParsed = contactListQuerySchema.safeParse({
@@ -133,7 +133,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     order_dir: url.searchParams.get("order_dir") ?? undefined,
   });
   if (!qsParsed.success) {
-    return fail("validation_failed", t("Query inválida."), 422, {
+    return fail("validation_failed", t("Invalid query."), 422, {
       details: qsParsed.error.flatten().fieldErrors as Record<string, unknown>,
       requestId,
     });

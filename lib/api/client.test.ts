@@ -383,7 +383,7 @@ describe("apiClient — quando a empresa é suspensa com a tela aberta", () => {
 
   const suspensa = () =>
     jsonResponse(403, {
-      error: { code: "org_suspended", message: "A conta desta empresa está suspensa." },
+      error: { code: "org_suspended", message: "This company's account is suspended." },
     });
 
   beforeEach(() => {
@@ -408,7 +408,7 @@ describe("apiClient — quando a empresa é suspensa com a tela aberta", () => {
     const { apiClient: cliente } = await import("@/lib/api/client");
 
     await expect(cliente.get("/api/v1/conversations")).rejects.toThrow(
-      "A conta desta empresa está suspensa.",
+      "This company's account is suspended.",
     );
     expect(assign).toHaveBeenCalledWith("/account-suspended");
     expect(reload).not.toHaveBeenCalled();

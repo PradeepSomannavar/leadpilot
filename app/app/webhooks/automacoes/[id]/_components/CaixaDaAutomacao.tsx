@@ -44,7 +44,7 @@ function DescricaoDoMover({ config }: { config: Record<string, unknown> }) {
   const { data: quadro } = usePipelineStages(cfg(config, "pipeline_id") || null);
   const funil = funis?.data?.find((p) => p.id === config.pipeline_id);
   const etapa = quadro?.data?.stages.find((s) => s.id === config.stage_id);
-  if (!funil || !etapa) return <>{t("Escolha o funil e a etapa")}</>;
+  if (!funil || !etapa) return <>{t("Choose the pipeline and stage")}</>;
   return <>{`${funil.name} › ${etapa.name}`}</>;
 }
 
@@ -61,27 +61,27 @@ export function DescricaoDoAtendente({ config }: { config: Record<string, unknow
   if (config.modo === "rodizio") {
     const fila = Array.isArray(config.fila) ? (config.fila as Array<{ user_id?: unknown }>) : [];
     const nomes = fila.map((p) => nomeDe(p.user_id)).filter((n): n is string => n !== null);
-    return <>{nomes.length ? `${t("Rodízio")}: ${nomes.join(", ")}` : t("Escolha quem entra no rodízio")}</>;
+    return <>{nomes.length ? `${t("Rotation")}: ${nomes.join(", ")}` : t("Choose who joins the rotation")}</>;
   }
   // #3804 — no destino dinâmico a pessoa só é conhecida no disparo: a caixa diz
   // QUEM decide e com quem a regra conta se ninguém do negócio puder receber.
   if (config.modo === "destino") {
     const destinos = Array.isArray(config.destinos) ? (config.destinos as unknown[]) : [];
     const nomes = destinos
-      .map((d) => (d === "responsavel_do_negocio" ? t("Responsável do negócio") : d === "dono_da_carteira" ? t("Dono da carteira do contato") : null))
+      .map((d) => (d === "responsavel_do_negocio" ? t("Deal owner") : d === "dono_da_carteira" ? t("Contact's portfolio owner") : null))
       .filter((n): n is string => n !== null);
     const fallback = config.fallback as { modo?: unknown; user_id?: unknown; fila?: unknown } | undefined;
     const quemDoFallback =
       fallback?.modo === "rodizio"
-        ? t("Rodízio")
-        : (nomeDe(fallback?.user_id) ?? t("Escolha o atendente"));
+        ? t("Rotation")
+        : (nomeDe(fallback?.user_id) ?? t("Choose the agent"));
     return (
       <>
-        {`${nomes.length ? nomes.join(" · ") : t("Escolha pelo menos um destino")} — ${t("fallback")}: ${quemDoFallback}`}
+        {`${nomes.length ? nomes.join(" · ") : t("Choose at least one destination")} — ${t("fallback")}: ${quemDoFallback}`}
       </>
     );
   }
-  return <>{nomeDe(config.user_id) ?? t("Escolha o atendente")}</>;
+  return <>{nomeDe(config.user_id) ?? t("Choose the agent")}</>;
 }
 
 function DescricaoDaMensagemPelaIa({ config }: { config: Record<string, unknown> }) {
@@ -89,7 +89,7 @@ function DescricaoDaMensagemPelaIa({ config }: { config: Record<string, unknown>
   const { data: agentes } = useAgentsList();
   const agente = agentes?.find((a) => a.id === config.agent_id);
   const instrucao = cfg(config, "instruction").trim();
-  return <>{`${agente ? agente.name : t("Escolha o agente")}${instrucao ? ` · ${instrucao}` : ""}`}</>;
+  return <>{`${agente ? agente.name : t("Choose the agent")}${instrucao ? ` · ${instrucao}` : ""}`}</>;
 }
 
 /** Mesma chave e mesma busca do seletor de fluxo do editor: o cache é um só. */
@@ -103,7 +103,7 @@ function DescricaoDoFluxo({ config }: { config: Record<string, unknown> }) {
     },
   });
   const fluxo = (data ?? []).find((f) => f.id === config.flow_pointer_id);
-  return <>{fluxo ? fluxo.name : t("Escolha o fluxo de follow-up")}</>;
+  return <>{fluxo ? fluxo.name : t("Choose the follow-up flow")}</>;
 }
 
 /** Mesma chave e mesma busca do seletor de plano do editor. */
@@ -115,7 +115,7 @@ function DescricaoDoPlano({ config }: { config: Record<string, unknown> }) {
       (await apiClient.get<{ data: { planos: PlanoDeTarefas[] } }>("/api/v1/settings/task-plans")).data,
   });
   const plano = data?.planos.find((p) => p.id === config.plano_id);
-  return <>{plano ? plano.nome : t("Escolha o plano de tarefas")}</>;
+  return <>{plano ? plano.nome : t("Choose the task plan")}</>;
 }
 
 /** #3727 — a data do comparecimento no campo escolhido: o RÓTULO, não a chave. */
@@ -126,8 +126,8 @@ function DescricaoDaDataDoAtendimento({ config }: { config: Record<string, unkno
   const campo = funil
     ? camposDoFunil(funil.settings ?? null).find((c) => c.key === cfg(config, "campo"))
     : undefined;
-  if (!funil) return <>{t("Escolha o funil e o campo de data")}</>;
-  if (!campo) return <>{t("Escolha o campo de data")}</>;
+  if (!funil) return <>{t("Choose the pipeline and the date field")}</>;
+  if (!campo) return <>{t("Choose the date field")}</>;
   return <>{`${funil.name} › ${campo.label}`}</>;
 }
 
@@ -140,7 +140,7 @@ function DescricaoDoSetor({ config }: { config: Record<string, unknown> }) {
   const t = useT();
   const { data } = useSectors();
   const setor = data?.data.find((s) => s.id === config.sector_id);
-  return <>{setor ? setor.name : t("Escolha o setor")}</>;
+  return <>{setor ? setor.name : t("Choose the department")}</>;
 }
 
 /** A configuração automática também fica legível na caixa da ação salva. */
@@ -152,7 +152,7 @@ export function DescricaoDasEtiquetas({ tipo, config }: { tipo: string; config: 
     : [];
   const partes = [...tags];
   if (campos.length) partes.push(`Google Ads: ${campos.map((campo) => t(ROTULOS_DE_ETIQUETA_GOOGLE_ADS[campo])).join(", ")}`);
-  return <>{partes.length ? partes.join(", ") : t("Escreva pelo menos uma tag")}</>;
+  return <>{partes.length ? partes.join(", ") : t("Write at least one tag")}</>;
 }
 
 function DescricaoDaAcao({ tipo, config }: { tipo: string; config: Record<string, unknown> }) {
@@ -170,25 +170,25 @@ function DescricaoDaAcao({ tipo, config }: { tipo: string; config: Record<string
       return <DescricaoDoPlano config={config} />;
     case "send_whatsapp_message": {
       const texto = cfg(config, "template").trim();
-      return <>{texto ? `“${texto}”` : t("Escreva a mensagem")}</>;
+      return <>{texto ? `“${texto}”` : t("Write the message")}</>;
     }
     // O e-mail de saída não tinha caso: o cartão caía no `tipo` cru e dizia « send_email » em todo idioma.
     case "send_email": {
       const assunto = cfg(config, "assunto").trim();
-      return <>{assunto ? `“${assunto}”` : t("Escreva o e-mail")}</>;
+      return <>{assunto ? `“${assunto}”` : t("Write the email")}</>;
     }
     // #2642 — mesmo defeito do e-mail: sem caso, o cartão dizia « notify_team » cru.
     case "notify_team":
-      return <>{t("WhatsApp da equipe")}</>;
+      return <>{t("Team WhatsApp")}</>;
     case "add_tag":
     case "remove_tag":
       return <DescricaoDasEtiquetas tipo={tipo} config={config} />;
     case "call_webhook":
-      return <>{cfg(config, "url").trim() || t("Informe o endereço")}</>;
+      return <>{cfg(config, "url").trim() || t("Enter the address")}</>;
     case "create_task": {
-      const titulo = cfg(config, "titulo").trim() || t("Sem título");
+      const titulo = cfg(config, "titulo").trim() || t("Untitled");
       const dias = typeof config.vence_em_dias === "number" ? config.vence_em_dias : 0;
-      return <>{`${titulo} · ${dias ? `${t("vence em")} ${dias} ${dias === 1 ? t("dia") : t("dias")}` : t("vence hoje")}`}</>;
+      return <>{`${titulo} · ${dias ? `${t("due on")} ${dias} ${dias === 1 ? t("day") : t("days")}` : t("due today")}`}</>;
     }
     // #3727 — sem caso, a caixa cairia no `tipo` cru (« set_lead_date_field »).
     case "set_lead_date_field":
@@ -205,16 +205,16 @@ function DescricaoDoGatilho({ dados }: { dados: Extract<DadosDaCaixa, { kind: "g
   const { data: fontes } = useWebhookSources();
   const { data: funis } = usePipelines();
   const evento = dados.evento as TriggerEvent | "";
-  if (!evento) return <>{t("Escolha o que dispara a automação")}</>;
+  if (!evento) return <>{t("Choose what triggers the automation")}</>;
   const rotulo = t(TRIGGER_LABELS[evento] ?? evento);
   let detalhe = "";
   if (evento === "lead.created") {
     const fonte = fontes?.data?.find((f) => f.id === dados.tela.fonte);
-    detalhe = dados.tela.fonte ? (fonte ? fonte.name : t("Fonte removida")) : t("Qualquer fonte");
+    detalhe = dados.tela.fonte ? (fonte ? fonte.name : t("Source removed")) : t("Any source");
   } else if (evento === GATILHO_DE_DATA_DO_FUNIL) {
     const funil = funis?.data?.find((p) => p.id === dados.tela.data.pipeline_id);
     const campo = funil ? camposDoFunil(funil.settings ?? null).find((c) => c.key === dados.tela.data.campo) : undefined;
-    detalhe = campo ? `${campo.label} · N = ${dados.tela.data.dias}` : t("Escolha o funil e o campo de data");
+    detalhe = campo ? `${campo.label} · N = ${dados.tela.data.dias}` : t("Choose the pipeline and the date field");
   } else if (evento === GATILHO_SILENCIO || evento === GATILHO_ETAPA_PARADA) {
     detalhe = `N = ${dados.tela.tempo.dias}`;
   }
@@ -232,8 +232,8 @@ function DescricaoDasCondicoes({ dados, evento }: { dados: Extract<DadosDaCaixa,
   // quando o campo está vazio (#2727).
   const completas = dados.linhas.filter((l) => l.field.trim() && (OPERADORES_SEM_VALOR.has(l.op) || l.value.trim()));
   // O grupo do topo não é desenhável: a caixa diz o que é, em vez de mentir.
-  if (dados.grupoPreservado) return <>{t("Grupo de condições que este desenho não edita")}</>;
-  if (completas.length === 0) return <>{t("Nenhuma condição completa: roda em todo evento")}</>;
+  if (dados.grupoPreservado) return <>{t("Group of conditions that this canvas does not edit")}</>;
+  if (completas.length === 0) return <>{t("No complete condition: runs on every event")}</>;
   // As condições do contato (#3814) valem em qualquer gatilho: o rótulo delas
   // não está na tabela por evento, e sem esta linha o cartão mostraria o
   // caminho técnico (`contato.followup_vivo`) para o operador.
@@ -243,7 +243,7 @@ function DescricaoDasCondicoes({ dados, evento }: { dados: Extract<DadosDaCaixa,
   ];
   const primeira = completas[0]!;
   const campo = campos.find((c) => c.value === primeira.field);
-  const op = t(campo?.lista && primeira.op === "contains" ? "tem a tag" : OP_LABELS[primeira.op as Op]);
+  const op = t(campo?.lista && primeira.op === "contains" ? "has the tag" : OP_LABELS[primeira.op as Op]);
   const valor =
     campo?.kind === "stage"
       ? (quadro?.data?.stages.find((s) => s.id === primeira.value)?.name ?? primeira.value)
@@ -276,11 +276,11 @@ export function CaixaDaAutomacao({ id, data, selected }: NodeProps<NoDaAutomacao
   const Icone = visual.icon;
   const titulo =
     data.kind === "gatilho"
-      ? t("Gatilho")
+      ? t("Trigger")
       : data.kind === "condicoes"
-        ? t("Condições")
+        ? t("Terms")
         : data.acao.type === "ai_decide"
-          ? t("A IA decide")
+          ? t("The AI decides")
           : t(ACTION_LABELS[data.acao.type as ActionType] ?? data.acao.type);
   const opcoes =
     data.kind === "acao" && data.acao.type === "ai_decide" && Array.isArray(data.acao.config.opcoes)
@@ -314,7 +314,7 @@ export function CaixaDaAutomacao({ id, data, selected }: NodeProps<NoDaAutomacao
             ) : data.kind === "condicoes" ? (
               <DescricaoDasCondicoes dados={data} evento={data.eventoDaRegra ?? ""} />
             ) : data.acao.type === "ai_decide" ? (
-              t("Hoje este passo só se edita pela API")
+              t("Today this step can only be edited through the API")
             ) : (
               <DescricaoDaAcao tipo={data.acao.type} config={data.acao.config} />
             )}
@@ -323,7 +323,7 @@ export function CaixaDaAutomacao({ id, data, selected }: NodeProps<NoDaAutomacao
       </div>
       {data.kind === "condicoes" && (
         <p className="border-t border-border/60 px-3 py-1.5 text-xs italic text-text-muted">
-          {t("Se não atender, nada acontece.")}
+          {t("If it doesn't match, nothing happens.")}
         </p>
       )}
       {opcoes && (

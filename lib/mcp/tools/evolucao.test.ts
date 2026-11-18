@@ -60,7 +60,7 @@ function mundoDaMemoria(opts: { timezone?: string | null; linhas?: unknown[] } =
         },
         single() {
           return Promise.resolve({
-            data: { id: "e1", title: "Programação", status: "active", created_at: "2026-10-26T10:00:00Z", valid_until: "2026-11-01" },
+            data: { id: "e1", title: "Schedule", status: "active", created_at: "2026-10-26T10:00:00Z", valid_until: "2026-11-01" },
             error: null,
           });
         },

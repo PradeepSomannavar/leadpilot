@@ -21,7 +21,7 @@ import * as ts from "typescript";
 import { describe, expect, it } from "vitest";
 
 import { enumsDoFollowup } from "@/tests/support/enums-do-grafo";
-import { DICIONARIO, traduzir } from "@/lib/i18n/dicionario";
+import { traduzir } from "@/lib/i18n/dicionario";
 
 import { triggerConfigSchema } from "./api-schemas";
 import { conditionLabel } from "./edge-condition-options";
@@ -310,7 +310,7 @@ describe("a tradução não é o valor cru disfarçado", () => {
     // quebrado devolveria pouca coisa e as varreduras abaixo passariam por
     // omissão — que é exatamente como a lista à mão falhava.
     expect(rotulosPorValor.length).toBeGreaterThan(30);
-    for (const esperado of ["Parou por falha", "Uma saída para cada regra", "Convertido", "Etiqueta do contato"]) {
+    for (const esperado of ["Parou por falha", "Uma saída para cada regra", "Converted", "Contact tag"]) {
       expect(
         rotulosPorValor.map(([, r]) => r),
         `'${esperado}' não foi colhido — algum mapa ficou fora da varredura`,
@@ -385,8 +385,8 @@ describe("etiqueta é pertinência, não igualdade", () => {
   it("tag + eq lê 'tem a etiqueta'; tag + neq, 'não tem a etiqueta'", () => {
     // `evaluateCheck` em node-handlers.ts trata `tag` como lista: `eq` testa
     // pertinência. "é igual a" prometeria outra coisa.
-    expect(comparador("tag", "eq").rotulo).toBe("tem a etiqueta");
-    expect(comparador("tag", "neq").rotulo).toBe("não tem a etiqueta");
+    expect(comparador("tag", "eq").rotulo).toBe("has the tag");
+    expect(comparador("tag", "neq").rotulo).toBe("doesn't have the tag");
     expect(fraseDaCondicao("tag", "eq", "vip")).toBe("O contato tem a etiqueta “vip”");
     expect(comparador("tag", "eq").rotulo).not.toMatch(/igual/i);
   });
@@ -507,49 +507,24 @@ describe("o antigo 'Grace' virou uma pergunta com consequência", () => {
     expect(ESPERA_PELA_RESPOSTA.ajuda()).toContain(String(ESPERA_PELA_RESPOSTA.minimoMinutos));
   });
 
-  it("em espanhol, a ajuda traduz o texto fixo E o rótulo da aresta interpolado", () => {
-    // `ajuda` compõe fragmentos com `t()` em vez de ser uma string pronta —
-    // sem isto, a versão em espanhol mostraria a frase inteira em português
-    // (o padrão de degradação) mesmo com o rótulo da aresta traduzido, ou
-    // vice-versa: os dois lados precisam passar pelo MESMO `t`.
-    const t = (texto: string) => traduzir(texto, "es");
-    const emEspanhol = ESPERA_PELA_RESPOSTA.ajuda(t);
-    expect(emEspanhol).toContain("Sin respuesta");
-    expect(emEspanhol).toContain(String(ESPERA_PELA_RESPOSTA.minimoMinutos));
-    expect(emEspanhol).not.toMatch(/responder|caminho|segue/i);
-  });
 });
 
 describe("rótulos sob contrato de e2e", () => {
   it("o nó final continua dizendo Convertido/Esgotado", () => {
     // tests/e2e/followup-journey.spec.ts escolhe a opção pelo nome e confere o
     // texto no card. Trocar a palavra sem trocar o spec quebra o e2e.
-    expect(RESULTADOS_DO_FIM.converted).toBe("Convertido");
-    expect(RESULTADOS_DO_FIM.exhausted).toBe("Esgotado");
+    expect(RESULTADOS_DO_FIM.converted).toBe("Converted");
+    expect(RESULTADOS_DO_FIM.exhausted).toBe("Exhausted");
   });
 
   it("o gatilho continua dizendo Manual/Silêncio", () => {
     // tests/e2e/followup-builder.spec.ts seleciona as duas opções pelo nome exato.
     expect(GATILHOS.manual).toBe("Manual");
-    expect(GATILHOS.silence).toBe("Silêncio");
+    expect(GATILHOS.silence).toBe("Silence");
   });
 });
 
 describe("o desfecho fala a língua de quem opera o dossiê (#2014)", () => {
-  it("todo valor do CHECK de outcome tem rótulo e tradução em espanhol", () => {
-    // Os valores vêm do mesmo lugar que o banco: `EnrollmentOutcome` é o vocabulário
-    // que o CHECK `outcome in ('converted','replied',...)` aceita (migration 0054).
-    // Cada um precisa de um rótulo em português (o dossiê mostra `t(DESFECHOS[...])`)
-    // e esse rótulo tem de ter espanhol — senão quem escolheu espanhol lê o wire cru.
-    for (const valor of DESFECHOS_NO_TIPO) {
-      const rotulo = DESFECHOS[valor as keyof typeof DESFECHOS];
-      expect(rotulo, `'${valor}' sem rótulo em DESFECHOS`).toBeTruthy();
-      expect(DICIONARIO[rotulo]?.es, `rótulo '${rotulo}' (de '${valor}') sem espanhol`).toBeTruthy();
-      // O rótulo não pode ser o identificador de wire — ex.: `exhausted` não vira
-      // "exhausted" na tela, vira frase.
-      expect(rotulo).not.toBe(valor);
-    }
-  });
 
   it("o desfecho esgotado lê 'Encerrado sem conversão', e o nó final segue 'Esgotado'", () => {
     // A issue nomeia as duas palavras de propósito: a que o OPERADOR vê no fim do
@@ -557,17 +532,17 @@ describe("o desfecho fala a língua de quem opera o dossiê (#2014)", () => {
     // (RESULTADOS_DO_FIM) é contrato do e2e e não muda aqui.
     // "sem conversão", não "sem resposta": o nó Fim nasce com `exhausted`, então
     // o dado não garante que o contato ficou calado (ver o comentário de DESFECHOS).
-    expect(DESFECHOS.exhausted).toBe("Encerrado sem conversão");
-    expect(RESULTADOS_DO_FIM.exhausted).toBe("Esgotado");
+    expect(DESFECHOS.exhausted).toBe("Ended without conversion");
+    expect(RESULTADOS_DO_FIM.exhausted).toBe("Exhausted");
   });
 });
 
 describe("opcoes()", () => {
   it("preserva a ordem de declaração do mapa", () => {
     expect(opcoes(RESULTADOS_DO_FIM)).toEqual([
-      { valor: "converted", rotulo: "Convertido" },
-      { valor: "exhausted", rotulo: "Esgotado" },
-      { valor: "custom", rotulo: "Personalizado" },
+      { valor: "converted", rotulo: "Converted" },
+      { valor: "exhausted", rotulo: "Exhausted" },
+      { valor: "custom", rotulo: "Custom" },
     ]);
   });
 });

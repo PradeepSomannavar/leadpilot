@@ -3,7 +3,7 @@ import { problemasParaAtivar } from "./ativacao";
 import { configuracaoPadrao } from "./exemplos";
 import { editarCadenciaSchema } from "./schemas";
 import type { Passo } from "./tipos";
-const email: Passo = { id: "email", tipo: "email", assunto: "Assunto", corpo: "Corpo", mesmaConversa: false };
+const email: Passo = { id: "email", tipo: "email", assunto: "Subject", corpo: "Corpo", mesmaConversa: false };
 describe("ativação só de consumidores reais", () => {
   it("aceita e-mail e recusa WhatsApp, clique e janela impossível", () => {
     const configuracao = configuracaoPadrao();

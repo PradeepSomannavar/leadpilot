@@ -56,9 +56,9 @@ export function EditTenantDialog({ open, onClose, organization }: EditTenantDial
     >
       <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{t("Editar dados do tenant")}</DialogTitle>
+          <DialogTitle>{t("Edit tenant details")}</DialogTitle>
           <DialogDescription>
-            {t("Os mesmos dados que o administrador da empresa vê em Configurações › Empresa.")}
+            {t("The same details the company administrator sees in Settings › Company.")}
           </DialogDescription>
         </DialogHeader>
         {open && (

@@ -66,10 +66,10 @@ export function AgentInboxList({ canResolve, podeDisparar = false }: { canResolv
     return (
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 py-16 text-center">
         <Bell size={28} className="text-muted-foreground" aria-hidden />
-        <p className="text-sm font-medium">{t("A Central de avisos é para quem atende")}</p>
+        <p className="text-sm font-medium">{t("The notification center is for the people who handle conversations")}</p>
         <p className="text-xs text-muted-foreground">
           {t(
-            "Os avisos são pedidos do assistente para as pessoas que atendem. Se precisar deles, peça a quem administra para revisar seu acesso.",
+            "Notifications are the assistant's requests for the people who handle conversations. If you need them, ask whoever administers the workspace to review your access.",
           )}
         </p>
       </div>
@@ -82,9 +82,9 @@ export function AgentInboxList({ canResolve, podeDisparar = false }: { canResolv
         <Tabs value={tab} onValueChange={(v) => setTab(v as "open" | "resolved")}>
           <TabsList>
             <TabsTrigger value="open">
-              {t("Abertos")}{data ? ` (${data.open_count})` : ""}
+              {t("Open")}{data ? ` (${data.open_count})` : ""}
             </TabsTrigger>
-            <TabsTrigger value="resolved">{t("Resolvidos")}</TabsTrigger>
+            <TabsTrigger value="resolved">{t("Resolved")}</TabsTrigger>
           </TabsList>
         </Tabs>
         {canResolve && tab === "open" && data && data.items.length > 0 ? (
@@ -95,23 +95,23 @@ export function AgentInboxList({ canResolve, podeDisparar = false }: { canResolv
             onClick={() => resolveAll.mutate()}
           >
             <Check size={14} aria-hidden />
-            {t("Marcar todos resolvidos")}
+            {t("Mark all resolved")}
           </Button>
         ) : null}
       </div>
 
       {isError ? (
         <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg border border-border p-4 text-sm">
-          <p className="min-w-0 flex-1">{t(acessoNegado ? "Seu acesso aos avisos não está disponível. Confira sua sessão e tente novamente." : data ? "Não foi possível atualizar os avisos. A lista abaixo pode estar desatualizada." : "Não foi possível carregar os avisos. Tente novamente.")}</p>
-          <Button variant="outline" size="sm" disabled={isFetching} onClick={() => void refetch()}>{t("Tentar novamente")}</Button>
+          <p className="min-w-0 flex-1">{t(acessoNegado ? "Your access to notifications isn't available. Check your session and try again." : data ? "We couldn't update the notifications. The list below may be outdated." : "We couldn't load the notifications. Try again.")}</p>
+          <Button variant="outline" size="sm" disabled={isFetching} onClick={() => void refetch()}>{t("Try again")}</Button>
         </div>
       ) : null}
-      {update.isError ? <p role="alert" className="text-sm text-destructive">{t("Não foi possível atualizar este aviso. Tente novamente.")}</p> : null}
-      {disparar.isError ? <p role="alert" className="text-sm text-destructive">{t("Não foi possível disparar. O aviso continua aberto se nada saiu; leia o motivo na atividade das automações.")}</p> : null}
+      {update.isError ? <p role="alert" className="text-sm text-destructive">{t("We couldn't update this notification. Try again.")}</p> : null}
+      {disparar.isError ? <p role="alert" className="text-sm text-destructive">{t("Could not send. The notice stays open if nothing went out; read the reason in the automations activity.")}</p> : null}
       {/* O lote pode falhar depois de resolver PARTE dos avisos: a mensagem manda
           conferir a lista em vez de afirmar que nada mudou. Sem isto o clique em
           "Marcar todos resolvidos" não deixaria rastro nenhum quando errasse. */}
-      {resolveAll.isError ? <p role="alert" className="text-sm text-destructive">{t("Não foi possível resolver todos os avisos. Confira a lista e tente novamente.")}</p> : null}
+      {resolveAll.isError ? <p role="alert" className="text-sm text-destructive">{t("Couldn't resolve all notifications. Check the list and try again.")}</p> : null}
 
       {isLoading ? (
         <div className="space-y-2">
@@ -122,19 +122,19 @@ export function AgentInboxList({ canResolve, podeDisparar = false }: { canResolv
         <div className="flex flex-1 flex-col items-center justify-center gap-2 py-16 text-center">
           <Bell size={28} className="text-muted-foreground" aria-hidden />
           <p className="text-sm font-medium">
-            {tab === "open" ? t("Nenhum aviso em aberto") : t("Nenhum aviso resolvido")}
+            {tab === "open" ? t("No open notifications") : t("No resolved notifications")}
           </p>
           <p className="text-xs text-muted-foreground">
             {tab === "open"
-              ? t("Quando o assistente precisar de você, o aviso aparece aqui.")
-              : t("Avisos que você marcar como resolvidos ficam aqui.")}
+              ? t("When the assistant needs you, the notification appears here.")
+              : t("Notifications you mark as resolved stay here.")}
           </p>
         </div>
       ) : (
         <>
         {tab === "open" ? (
           <p className="-mb-2 text-xs text-muted-foreground">
-            {t("Os mais graves primeiro; entre iguais, os mais recentes.")}
+            {t("Most severe first; ties broken by most recent.")}
           </p>
         ) : null}
         <ul className="divide-y divide-border rounded-lg border border-border">
@@ -210,13 +210,13 @@ function InboxRow({
         ) : null}
         {onDisparar ? (
           <Button size="sm" className="ml-3 mt-1" disabled={disparando} onClick={onDisparar}>
-            {t("Disparar agora")}
+            {t("Send now")}
           </Button>
         ) : null}
         {linkDePagamentoSeguro(item.link_de_pagamento) ? (
           <Button asChild size="sm" className="ml-3 mt-1">
             <a href={linkDePagamentoSeguro(item.link_de_pagamento) ?? undefined} target="_blank" rel="noopener noreferrer">
-              {t("Pagar agora")}
+              {t("Pay now")}
             </a>
           </Button>
         ) : null}
@@ -224,12 +224,12 @@ function InboxRow({
       {canResolve ? (
         item.status === "resolved" ? (
           <Button size="sm" variant="ghost" disabled={pending} onClick={() => onToggle("open")}>
-            {t("Reabrir")}
+            {t("Reopen")}
           </Button>
         ) : (
           <Button size="sm" variant="outline" disabled={pending} onClick={() => onToggle("resolved")}>
             <Check size={14} aria-hidden />
-            {t("Marcar resolvido")}
+            {t("Mark resolved")}
           </Button>
         )
       ) : null}

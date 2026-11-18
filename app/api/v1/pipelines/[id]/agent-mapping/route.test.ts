@@ -75,7 +75,7 @@ function makeDb(opts: DbOpts = {}) {
 
   const tables: Record<string, Array<Record<string, unknown>>> = {
     crm_pipelines: [
-      { id: PIPE, name: "Pedidos", organization_id: opts.pipelineOrg ?? ORG_ID },
+      { id: PIPE, name: "Orders", organization_id: opts.pipelineOrg ?? ORG_ID },
     ],
     crm_stages: (opts.stages ?? []) as unknown as Array<Record<string, unknown>>,
     followup_flow_pointers: (opts.pointers ?? []) as Array<Record<string, unknown>>,
@@ -160,7 +160,7 @@ function authOk(role: "manager" | "admin" = "manager") {
     full_name: null,
     avatar_url: null,
     is_platform_admin: false,
-    idioma: "pt-BR" as const,
+    idioma: "en" as const,
     organizations: [{ organization_id: ORG_ID, organization_name: "Org", role }],
   };
   vi.mocked(requireRole).mockResolvedValue({
@@ -206,10 +206,10 @@ function mapa(over: Record<string, string | null> = {}): Record<string, string |
  */
 function funil(): StageRow[] {
   return [
-    etapa({ id: "e3", name: "Fechado", position: 3, is_won: true, agent_stage_hint: "won" }),
-    etapa({ id: "e1", name: "Novo", position: 1 }),
-    etapa({ id: "e4", name: "Perdido", position: 4, is_lost: true, agent_stage_hint: "lost" }),
-    etapa({ id: "e2", name: "Proposta", position: 2, agent_stage_hint: "negotiating" }),
+    etapa({ id: "e3", name: "Closed", position: 3, is_won: true, agent_stage_hint: "won" }),
+    etapa({ id: "e1", name: "New", position: 1 }),
+    etapa({ id: "e4", name: "Lost", position: 4, is_lost: true, agent_stage_hint: "lost" }),
+    etapa({ id: "e2", name: "Proposal", position: 2, agent_stage_hint: "negotiating" }),
   ];
 }
 
@@ -248,7 +248,7 @@ describe("GET /api/v1/pipelines/[id]/agent-mapping", () => {
     makeDb({
       stages: [
         ...funil().map((e) => (e.id === "e2" ? { ...e, win_probability: 40 } : e)),
-        etapa({ id: "e9", name: "Arquivada", position: 9, is_archived: true, agent_stage_hint: "qualifying" }),
+        etapa({ id: "e9", name: "Archived", position: 9, is_archived: true, agent_stage_hint: "qualifying" }),
       ],
     });
     const { GET } = await import("./route");
@@ -272,7 +272,7 @@ describe("GET /api/v1/pipelines/[id]/agent-mapping", () => {
     // propósito: é o que impede a projeção de crescer sem ninguém decidir.
     expect(body.data.etapas[0]).toEqual({
       id: "e1",
-      name: "Novo",
+      name: "New",
       is_won: false,
       is_lost: false,
       // #2999: a chance de fechamento viaja na mesma leitura — a tela de etapas
@@ -316,7 +316,7 @@ describe("GET /api/v1/pipelines/[id]/agent-mapping", () => {
     const ETAPA_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
     makeDb({
       stages: [
-        etapa({ id: ETAPA_A, name: "Proposta", position: 1 }),
+        etapa({ id: ETAPA_A, name: "Proposal", position: 1 }),
         etapa({ id: ETAPA_B, name: "Pago", position: 2, is_won: true }),
       ],
       pointers: [
@@ -361,7 +361,7 @@ describe("PUT /api/v1/pipelines/[id]/agent-mapping", () => {
   it("papel abaixo de manager → 403 e nenhum UPDATE", async () => {
     vi.mocked(requireRole).mockResolvedValue({
       ok: false,
-      response: fail("forbidden_role", "Permissão insuficiente. Requer role >= manager.", 403, {}),
+      response: fail("forbidden_role", "Insufficient permission. Requires role >= manager.", 403, {}),
     });
     const db = makeDb({ stages: funil() });
     const { PUT } = await import("./route");
@@ -466,7 +466,7 @@ describe("PUT /api/v1/pipelines/[id]/agent-mapping", () => {
     authOk();
     const ETAPA_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
     makeDb({
-      stages: [etapa({ id: ETAPA_A, name: "Proposta", position: 1 })],
+      stages: [etapa({ id: ETAPA_A, name: "Proposal", position: 1 })],
       pointers: [
         {
           id: "11111111-aaaa-4aaa-8aaa-111111111111",
@@ -548,7 +548,7 @@ describe("PUT /api/v1/pipelines/[id]/agent-mapping", () => {
     expect(res.status).toBe(409);
     const body = (await res.json()) as { error: { code: string; message: string } };
     expect(body.error.code).toBe("state_conflict");
-    expect(body.error.message).toContain("Novo");
+    expect(body.error.message).toContain("New");
     expect(body.error.message).not.toContain("e1");
   });
 
@@ -576,7 +576,7 @@ describe("PUT /api/v1/pipelines/[id]/agent-mapping", () => {
     expect(res.status).toBe(409);
     const body = (await res.json()) as { error: { code: string; message: string } };
     expect(body.error.code).toBe("state_conflict");
-    expect(body.error.message).toContain("Proposta");
+    expect(body.error.message).toContain("Proposal");
     expect(body.error.message).toContain("Recarregue a página");
     expect(body.error.message).not.toContain("check constraint");
   });

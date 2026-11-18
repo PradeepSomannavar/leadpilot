@@ -23,7 +23,7 @@ describe("resolverModelo — cópia da organização vence; sem cópia, cai no c
     const db = dbFalso({
       slug: "institucional",
       version: 3,
-      sections: [{ id: "s1", title: "Resumo", title_es: null, body: "...", body_es: null, required: true, conditional: false }],
+      sections: [{ id: "s1", title: "Summary", title_es: null, body: "...", body_es: null, required: true, conditional: false }],
       section_order: ["s1"],
     });
     const modelo = await resolverModelo(db, "org-1", "institucional");

@@ -88,19 +88,19 @@ export function QuadroClient({
       {sugestao.origem === "ia" ? (
         <p className="rounded-md border border-emerald-500/30 bg-emerald-500/5 p-3 text-sm">
           {t(
-            "Seu funcionário montou este quadro olhando o que você me contou sobre o negócio. Ajuste o que quiser.",
+            "Your employee built this board based on what you told me about the business. Adjust whatever you want.",
           )}
         </p>
       ) : (
         <div className="space-y-2 rounded-md border border-amber-500/30 bg-amber-500/5 p-3 text-sm">
           <p>
-            {t("Não consegui pedir uma sugestão para o seu funcionário agora")}
-            {sugestao.porque ? <> — {t(sugestao.porque)}</> : null}. {t("Comecei por um quadro pronto de")}{" "}
+            {t("Couldn't ask your employee for a suggestion right now")}
+            {sugestao.porque ? <> — {t(sugestao.porque)}</> : null}. {t("I started from a ready-made board for")}{" "}
             <strong>{t(sugestao.pacote.comoSeApresenta)}</strong>.
           </p>
           <p className="text-xs text-muted-foreground">
             {t(
-              "Isso não trava nada: escolha outro modelo abaixo ou ajuste as colunas na mão. Dá para mudar tudo depois, quando quiser.",
+              "This doesn't lock anything in: choose another template below or adjust the columns by hand. You can change everything later, whenever you want.",
             )}
           </p>
         </div>
@@ -109,7 +109,7 @@ export function QuadroClient({
       <div className="space-y-3 rounded-lg border bg-background p-6">
         <div className="space-y-2">
           <label className="block text-sm font-medium" htmlFor="nome_do_quadro">
-            {t("Nome do quadro")}
+            {t("Board name")}
           </label>
           <Input
             id="nome_do_quadro"
@@ -132,15 +132,15 @@ export function QuadroClient({
                 </span>
                 <div className="min-w-0 flex-1 space-y-1">
                   <Input
-                    aria-label={`${t("Nome da coluna")} ${i + 1}`}
+                    aria-label={`${t("Column name")} ${i + 1}`}
                     value={etapa.nome}
                     onChange={(e) => renomear(i, e.target.value)}
                     maxLength={60}
                   />
                   <p className="text-xs text-muted-foreground">
                     {explicacao
-                      ? `${t("Ele move o cliente para cá quando")} ${t(explicacao)}.`
-                      : t("Coluna que só vocês movem — ele não mexe nesta.")}
+                      ? `${t("It moves the client here when")} ${t(explicacao)}.`
+                      : t("A column only you move — it doesn't touch this one.")}
                   </p>
                 </div>
                 {/*
@@ -149,7 +149,7 @@ export function QuadroClient({
                   salvar seria pior do que não oferecer o botão.
                 */}
                 {etapa.passo === "won" || etapa.passo === "lost" ? (
-                  <span className="mt-2 shrink-0 text-xs text-muted-foreground">{t("obrigatória")}</span>
+                  <span className="mt-2 shrink-0 text-xs text-muted-foreground">{t("required")}</span>
                 ) : (
                   <Button
                     type="button"
@@ -159,7 +159,7 @@ export function QuadroClient({
                     onClick={() => remover(i)}
                     disabled={quadro.etapas.length <= MIN_ETAPAS}
                   >
-                    {t("Remover")}
+                    {t("Remove")}
                   </Button>
                 )}
               </li>
@@ -175,11 +175,11 @@ export function QuadroClient({
             onClick={adicionar}
             disabled={quadro.etapas.length >= MAX_ETAPAS}
           >
-            {t("Adicionar coluna")}
+            {t("Add column")}
           </Button>
           {quadro.etapas.length >= MAX_ETAPAS ? (
             <span className="text-xs text-muted-foreground">
-              {MAX_ETAPAS} {t("colunas é o máximo — mais que isso não cabe na tela do celular.")}
+              {MAX_ETAPAS} {t("columns is the max — any more won't fit on a phone screen.")}
             </span>
           ) : null}
         </div>
@@ -189,13 +189,13 @@ export function QuadroClient({
       {atual && atual.colunas.length > 0 ? (
         <details className="rounded-md border p-3 text-sm">
           <summary className="cursor-pointer text-muted-foreground">
-            {t("O que veio na instalação")} ({atual.nome})
+            {t("What came with the installation")} ({atual.nome})
           </summary>
           <p className="mt-2 text-xs text-muted-foreground">
             {atual.colunas.join(" → ")}
           </p>
           <p className="mt-2 text-xs text-muted-foreground">
-            {t("Este é o quadro padrão, feito para loja online. Ao continuar, ele é substituído pelo de cima.")}
+            {t("This is the default board, made for online stores. If you continue, it'll be replaced by the one above.")}
           </p>
         </details>
       ) : null}
@@ -223,7 +223,7 @@ export function QuadroClient({
             onClick={() => setTrocando(true)}
             className="text-sm text-muted-foreground underline underline-offset-2"
           >
-            {t("Prefiro começar de um modelo pronto")}
+            {t("I'd rather start from a ready-made template")}
           </button>
         )}
       </div>
@@ -238,13 +238,13 @@ export function QuadroClient({
           disabled={pending}
           onClick={() => startTransition(async () => void (await pularQuadro()))}
         >
-          {t("Pular por enquanto")}
+          {t("Skip for now")}
         </Button>
 
         <div className="flex flex-wrap items-center gap-3">
           {semNome ? (
             <span className="text-xs text-amber-700 dark:text-amber-500">
-              {t("Dê um nome à coluna em branco.")}
+              {t("Give the blank column a name.")}
             </span>
           ) : null}
         <Button
@@ -261,7 +261,7 @@ export function QuadroClient({
             })
           }
         >
-          {pending ? t("Salvando...") : t("Usar este quadro")}
+          {pending ? t("Saving...") : t("Use this board")}
         </Button>
         </div>
       </div>

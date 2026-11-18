@@ -36,25 +36,25 @@ const FRASE_DA_LANDING = "atendimento e vendas por WhatsApp com agentes de IA";
 const TELAS: ReadonlyArray<readonly [string, string]> = [
   ["/app/inbox", "Inbox"],
   ["/app/crm", "CRM"],
-  ["/app/contacts", "Contatos"],
-  ["/app/kanban", "Funis"],
-  ["/app/team", "Equipe"],
-  ["/app/tasks", "Tarefas"],
-  ["/app/activities", "Atividades"],
-  ["/app/settings", "Configurações"],
-  ["/app/templates", "Respostas rápidas"],
+  ["/app/contacts", "Contacts"],
+  ["/app/kanban", "Pipelines"],
+  ["/app/team", "Team"],
+  ["/app/tasks", "Tasks"],
+  ["/app/activities", "Activities"],
+  ["/app/settings", "Settings"],
+  ["/app/templates", "Quick replies"],
   ["/app/webhooks", "Webhooks"],
-  ["/app/metrics", "Desempenho"],
+  ["/app/metrics", "Performance"],
   ["/app/radar", "Radar"],
   ["/app/audit", "Audit Log"],
-  ["/app/ai", "Agente de IA"],
-  ["/app/analise", "Análise"],
-  ["/app/products", "Produtos"],
-  ["/app/connections", "Conexões"],
+  ["/app/ai", "AI agent"],
+  ["/app/analise", "Analytics"],
+  ["/app/products", "Products"],
+  ["/app/connections", "Connections"],
   // A tela do aviso de caso (onda 8). Entra aqui porque a lista é FIXA: rota
   // fora dela nunca é medida, e uma tela sem `metadata.title` herda o título
   // default do layout, que é a frase de venda inteira da landing.
-  ["/app/ai/cases/avisos", "Aviso no WhatsApp"],
+  ["/app/ai/cases/avisos", "WhatsApp alert"],
 ];
 
 test("as telas do app dizem o próprio nome na aba, e nenhuma cai no título da landing", async ({

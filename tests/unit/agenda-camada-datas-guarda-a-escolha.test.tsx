@@ -58,13 +58,13 @@ const FUNIS: FunilComDatas[] = [
     nome: "Viagens",
     campos: [
       { key: "data_inicio", label: "Embarque" },
-      { key: "data_fim", label: "Retorno" },
+      { key: "data_fim", label: "Follow-up" },
     ],
   },
   {
     id: "p-frota",
     nome: "Frota",
-    campos: [{ key: "revisao", label: "Revisão" }],
+    campos: [{ key: "revisao", label: "Review" }],
   },
 ];
 
@@ -118,10 +118,10 @@ describe("Camada 'Datas dos negócios' — a escolha volta na visita seguinte", 
     expect(screen.getByTestId("camada-datas-itens")).toBeTruthy();
     // Os dois seletores mostram a escolha gravada, e não "Escolha o campo".
     expect(
-      screen.getByRole("combobox", { name: "Campo de data do negócio" }).textContent,
+      screen.getByRole("combobox", { name: "Deal date field" }).textContent,
     ).toContain("Embarque");
-    expect(screen.getByRole("combobox", { name: "Segundo campo de data" }).textContent).toContain(
-      "Retorno",
+    expect(screen.getByRole("combobox", { name: "Second date field" }).textContent).toContain(
+      "Follow-up",
     );
     expect(screen.queryByTestId("camada-datas-aviso")).toBeNull();
 
@@ -157,7 +157,7 @@ describe("Camada 'Datas dos negócios' — a escolha volta na visita seguinte", 
       campoFim: null,
     });
 
-    await userEvent.click(screen.getByRole("combobox", { name: "Campo de data do negócio" }));
+    await userEvent.click(screen.getByRole("combobox", { name: "Deal date field" }));
     await userEvent.click(await screen.findByRole("option", { name: "Embarque" }));
     expect(gravadas.at(-1)).toEqual({
       ligada: true,
@@ -166,8 +166,8 @@ describe("Camada 'Datas dos negócios' — a escolha volta na visita seguinte", 
       campoFim: null,
     });
 
-    await userEvent.click(screen.getByRole("combobox", { name: "Segundo campo de data" }));
-    await userEvent.click(await screen.findByRole("option", { name: "Retorno" }));
+    await userEvent.click(screen.getByRole("combobox", { name: "Second date field" }));
+    await userEvent.click(await screen.findByRole("option", { name: "Follow-up" }));
     expect(gravadas.at(-1)).toEqual({
       ligada: true,
       funilId: "p-viagens",
@@ -177,7 +177,7 @@ describe("Camada 'Datas dos negócios' — a escolha volta na visita seguinte", 
 
     // Funil novo, campos novos: o campo do funil anterior NÃO pode ficar na
     // escolha gravada — no outro funil ele não existe.
-    await userEvent.click(screen.getByRole("combobox", { name: "Funil das datas" }));
+    await userEvent.click(screen.getByRole("combobox", { name: "Dates pipeline" }));
     await userEvent.click(await screen.findByRole("option", { name: "Frota" }));
     expect(gravadas.at(-1)).toEqual({
       ligada: true,
@@ -223,7 +223,7 @@ describe("Camada 'Datas dos negócios' — a escolha volta na visita seguinte", 
 
     await userEvent.click(screen.getByTestId("camada-datas-alternar"));
     expect(
-      screen.getByRole("combobox", { name: "Campo de data do negócio" }).textContent,
+      screen.getByRole("combobox", { name: "Deal date field" }).textContent,
     ).toContain("Embarque");
   });
 });

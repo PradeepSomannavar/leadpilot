@@ -174,7 +174,7 @@ describe("o card do funil mostra o que importa (#3945, fatia 1)", () => {
 
     const cartao = container.querySelector('[data-densidade="confortavel"]') as HTMLElement;
     expect(within(cartao).getByText(/Marcos/)).toBeInTheDocument();
-    expect(within(cartao).queryByText("Sem responsável")).toBeNull();
+    expect(within(cartao).queryByText("No owner")).toBeNull();
   });
 
   it("⭐ QUEM TOCA (IA) — o agente aparece com nome e versão", () => {

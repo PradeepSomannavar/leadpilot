@@ -174,7 +174,7 @@ describe("POST /api/v1/ai/knowledge/sources — tipo pedido é o tipo gravado", 
     const { escritas } = dublarBanco();
     const { POST } = await import("@/app/api/v1/ai/knowledge/sources/route");
     const res = await POST(
-      req({ agent_id: AGENT_ID, source_type: "conversations", name: "Conversas" }),
+      req({ agent_id: AGENT_ID, source_type: "conversations", name: "Conversations" }),
     );
 
     expect(res.status).toBe(201);
@@ -200,7 +200,7 @@ describe("POST /api/v1/ai/knowledge/sources — tipo pedido é o tipo gravado", 
     const { escritas } = dublarBanco();
     const { POST } = await import("@/app/api/v1/ai/knowledge/sources/route");
     const res = await POST(
-      req({ agent_id: AGENT_ID, source_type: "catalog", name: "Catálogo", markdown_blob: MARKDOWN }),
+      req({ agent_id: AGENT_ID, source_type: "catalog", name: "Catalog", markdown_blob: MARKDOWN }),
     );
 
     expect(res.status).toBe(422);
@@ -215,7 +215,7 @@ describe("POST /api/v1/ai/knowledge/sources — tipo pedido é o tipo gravado", 
     sessaoOk();
     const { escritas } = dublarBanco();
     const { POST } = await import("@/app/api/v1/ai/knowledge/sources/route");
-    const res = await POST(req({ agent_id: AGENT_ID, source_type: "catalog", name: "Catálogo" }));
+    const res = await POST(req({ agent_id: AGENT_ID, source_type: "catalog", name: "Catalog" }));
 
     expect(res.status).toBe(201);
     expect(escritas[0]).toMatchObject({ linhas: { source_type: "catalogo" } });

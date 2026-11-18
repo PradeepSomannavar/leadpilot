@@ -69,14 +69,14 @@ vi.mock("@/hooks/channels/useChannelSessions", async (original) => {
 
 import { ConnectionsClient } from "@/components/connections/ConnectionsClient";
 
-const ETIQUETA = "API oficial";
+const ETIQUETA = "Official API";
 
 function canal(over: Partial<ChannelSession> = {}): ChannelSession {
   return {
     id: "canal-1",
     provider: CHANNEL_PROVIDER_WAHA,
     waha_session_name: "org_1111_aaa",
-    display_name: "Vendas",
+    display_name: "Sales",
     phone_number: "5511999999999",
     status: "WORKING",
     status_reason: null,
@@ -97,7 +97,7 @@ const oficial = canal({
   display_name: "Atendimento oficial",
 });
 
-const porQr = canal({ id: "qr-1", display_name: "Vendas" });
+const porQr = canal({ id: "qr-1", display_name: "Sales" });
 
 function wrap(ui: React.ReactNode) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -130,7 +130,7 @@ describe("o canal oficial na lista de números", () => {
     render(wrap(<ConnectionsClient wahaConfigured />));
 
     expect(screen.getByText(ETIQUETA)).toBeInTheDocument();
-    expect(screen.getByText("Conectado")).toBeInTheDocument();
+    expect(screen.getByText("Connected")).toBeInTheDocument();
   });
 
   it("o canal de QR não recebe a etiqueta", () => {
@@ -138,7 +138,7 @@ describe("o canal oficial na lista de números", () => {
 
     render(wrap(<ConnectionsClient wahaConfigured />));
 
-    expect(screen.getByText("Vendas")).toBeInTheDocument();
+    expect(screen.getByText("Sales")).toBeInTheDocument();
     expect(screen.queryByText(ETIQUETA)).not.toBeInTheDocument();
   });
 
@@ -160,7 +160,7 @@ describe("o canal oficial na lista de números", () => {
 
     render(wrap(<ConnectionsClient wahaConfigured />));
 
-    expect(screen.getByText("Número sem nome")).toBeInTheDocument();
+    expect(screen.getByText("Unnamed number")).toBeInTheDocument();
     expect(screen.queryByText(ETIQUETA)).not.toBeInTheDocument();
   });
 });
@@ -172,7 +172,7 @@ describe("a lista não esconde canal nenhum", () => {
     render(wrap(<ConnectionsClient wahaConfigured />));
 
     expect(screen.getByText("Atendimento oficial")).toBeInTheDocument();
-    expect(screen.getByText("Vendas")).toBeInTheDocument();
+    expect(screen.getByText("Sales")).toBeInTheDocument();
     expect(screen.getAllByText(ETIQUETA)).toHaveLength(1);
   });
 

@@ -70,11 +70,11 @@ function publicUrl(pathToken: string): string {
 
 function formSnippet(url: string, fields: readonly WebhookFormField[], t: (texto: string) => string): string {
   return gerarHtmlDoFormulario(url, fields, {
-    nome: t("Seu nome"),
-    telefone: t("Seu WhatsApp"),
-    email: t("Seu e-mail"),
-    enviar: t("Quero receber contato"),
-    selecione: t("Selecione uma opção"),
+    nome: t("Your name"),
+    telefone: t("Your WhatsApp"),
+    email: t("Your email"),
+    enviar: t("I want to be contacted"),
+    selecione: t("Select an option"),
   });
 }
 
@@ -85,7 +85,7 @@ function formSnippet(url: string, fields: readonly WebhookFormField[], t: (texto
  */
 function curlSnippet(url: string, comAssinatura: boolean, t: (texto: string) => string): string {
   const assinatura = comAssinatura
-    ? `\\\n  -H '${HEADER_ASSINATURA_DE_ENTRADA}: ${t("<HMAC-SHA256 do corpo, em hex, com o seu segredo>")}' `
+    ? `\\\n  -H '${HEADER_ASSINATURA_DE_ENTRADA}: ${t("<HMAC-SHA256 of the body, in hex, with your secret>")}' `
     : "";
   return `curl -X POST ${url} \\\n  -H 'Content-Type: application/json' ${assinatura}\\\n  -d '{"nome":"...","telefone":"..."}'`;
 }
@@ -93,7 +93,7 @@ function curlSnippet(url: string, comAssinatura: boolean, t: (texto: string) => 
 async function copy(text: string, label: string, t: (texto: string) => string): Promise<void> {
   const ok = await copyToClipboard(text);
   if (ok) toast.success(label);
-  else toast.error(t("Não foi possível copiar — selecione e copie manualmente."));
+  else toast.error(t("Couldn't copy — select and copy manually."));
 }
 
 function relativeReceivedAt(iso: string, locale: Locale): string {
@@ -209,7 +209,7 @@ export function SourceDetail({ source, open, onOpenChange }: Props) {
   const salvarNomeFonte = async () => {
     const nome = nomeFonteRascunho.trim();
     if (!nome) {
-      toast.error(t("Informe um nome para a fonte."));
+      toast.error(t("Enter a name for the source."));
       return;
     }
     try {
@@ -217,7 +217,7 @@ export function SourceDetail({ source, open, onOpenChange }: Props) {
       setNomeFonteSalvo(res.data.name);
       setNomeFonteRascunho(res.data.name);
       setEditandoNome(false);
-      toast.success(t("Nome da fonte atualizado."));
+      toast.success(t("Source name updated."));
     } catch {
       /* erro já mostrado pelo showApiError */
     }
@@ -232,7 +232,7 @@ export function SourceDetail({ source, open, onOpenChange }: Props) {
     }));
     const parsed = webhookFormFieldsSchema.safeParse(normalizados);
     if (!parsed.success) {
-      toast.error(t(parsed.error.issues[0]?.message ?? "Revise os campos do formulário."));
+      toast.error(t(parsed.error.issues[0]?.message ?? "Review the form fields."));
       return;
     }
     try {
@@ -240,7 +240,7 @@ export function SourceDetail({ source, open, onOpenChange }: Props) {
       const fields = res.data.form_fields ?? parsed.data;
       setFormFields(fields);
       setSavedFormFields(fields);
-      toast.success(t("Perguntas do formulário salvas."));
+      toast.success(t("Form questions saved."));
     } catch {
       /* erro já mostrado pelo showApiError */
     }
@@ -267,16 +267,16 @@ export function SourceDetail({ source, open, onOpenChange }: Props) {
         toast.error(
           t(
             body?.error?.message ??
-              "Não funcionou. Confira se a fonte está ativa e se o funil/estágio ainda existem.",
+              "It didn't work. Check that the source is active and that the pipeline/stage still exist.",
           ),
         );
         return;
       }
-      toast.success(t("Funcionou! Um lead de teste entrou no seu funil."));
+      toast.success(t("It worked! A test lead entered your pipeline."));
       setTestOk(true);
       void refetchEvents();
     } catch {
-      toast.error(t("Não conseguimos falar com o endereço. Confira sua internet e tente de novo."));
+      toast.error(t("We couldn't reach the address. Check your internet connection and try again."));
     } finally {
       setTesting(false);
     }
@@ -300,7 +300,7 @@ export function SourceDetail({ source, open, onOpenChange }: Props) {
                 <SheetTitle className="sr-only">{nomeFonteSalvo}</SheetTitle>
                 <div className="flex min-w-0 flex-1 items-center gap-2">
                   <Input
-                    aria-label={t("Nome da fonte")}
+                    aria-label={t("Source name")}
                     autoFocus
                     value={nomeFonteRascunho}
                     maxLength={120}
@@ -320,7 +320,7 @@ export function SourceDetail({ source, open, onOpenChange }: Props) {
                     type="button"
                     size="icon"
                     variant="secondary"
-                    aria-label={t("Salvar nome")}
+                    aria-label={t("Save name")}
                     disabled={update.isPending || !nomeFonteRascunho.trim()}
                     onClick={() => void salvarNomeFonte()}
                   >
@@ -330,7 +330,7 @@ export function SourceDetail({ source, open, onOpenChange }: Props) {
                     type="button"
                     size="icon"
                     variant="ghost"
-                    aria-label={t("Cancelar edição do nome")}
+                    aria-label={t("Cancel name editing")}
                     disabled={update.isPending}
                     onClick={() => {
                       setNomeFonteRascunho(nomeFonteSalvo);
@@ -348,7 +348,7 @@ export function SourceDetail({ source, open, onOpenChange }: Props) {
                   type="button"
                   size="icon"
                   variant="ghost"
-                  aria-label={t("Editar nome da fonte")}
+                  aria-label={t("Edit source name")}
                   disabled={!podeGerirWebhooks || update.isPending}
                   onClick={() => {
                     setNomeFonteRascunho(nomeFonteSalvo);
@@ -360,17 +360,17 @@ export function SourceDetail({ source, open, onOpenChange }: Props) {
               </div>
             )}
             <Badge variant={source.is_active ? "success" : "neutral"}>
-              {source.is_active ? t("Ativa") : t("Pausada")}
+              {source.is_active ? t("Active") : t("Paused")}
             </Badge>
           </div>
           <SheetDescription>
-            {t("Cada envio para o endereço abaixo vira um lead no seu funil, automaticamente.")}
+            {t("Every submission to the address below automatically becomes a lead in your pipeline.")}
           </SheetDescription>
         </SheetHeader>
 
         <div className="mt-6 space-y-6">
           <section className="space-y-2">
-            <p className="text-sm font-medium text-text">{t("Endereço da fonte")}</p>
+            <p className="text-sm font-medium text-text">{t("Source address")}</p>
             <div className="flex items-center gap-2">
               <code className="flex-1 truncate rounded-sm border border-border bg-muted px-3 py-2 text-xs">
                 {url}
@@ -379,8 +379,8 @@ export function SourceDetail({ source, open, onOpenChange }: Props) {
                 type="button"
                 variant="secondary"
                 size="icon"
-                aria-label={t("Copiar endereço")}
-                onClick={() => copy(url, t("Endereço copiado."), t)}
+                aria-label={t("Copy address")}
+                onClick={() => copy(url, t("Address copied."), t)}
               >
                 <Copy aria-hidden />
               </Button>
@@ -390,7 +390,7 @@ export function SourceDetail({ source, open, onOpenChange }: Props) {
           <section className="space-y-2 rounded-sm border border-border p-3">
             <div className="flex items-center justify-between gap-3">
               <label htmlFor="authorize-ai-on-capture" className="block text-sm font-medium text-text">
-                {t("Autorizar IA para leads deste formulário")}
+                {t("Authorize AI for leads from this form")}
               </label>
               <Switch id="authorize-ai-on-capture" checked={Boolean(autorizaIA)}
                 disabled={!podeGerirWebhooks || update.isPending || (!temAssinatura && !autorizaIA)}
@@ -400,20 +400,20 @@ export function SourceDetail({ source, open, onOpenChange }: Props) {
                 )} />
             </div>
             <p className="text-sm text-muted-foreground">
-              {t("Autoriza somente novos envios completos com consentimento explícito para atendimento automatizado. Não retoma contatos bloqueados ou em atendimento humano. O agente e o canal precisam estar configurados para atender.")}
+              {t("Only authorizes new completed submissions with explicit consent for automated support. Does not resume blocked contacts or human support. The agent and channel must be configured for support.")}
             </p>
             {!temAssinatura && <p className="text-sm text-muted-foreground">
-              {t("Configure a assinatura da fonte antes de autorizar IA. Para remover a assinatura, desligue primeiro a autorização de IA.")}
+              {t("Configure the source signature before authorizing AI. To remove the signature, first turn off AI authorization.")}
             </p>}
             <p className="text-sm text-muted-foreground">
-              {t("O integrador deve enviar external_id, ai_service_consent: true, submission_status: completed e ai_service_consent_version com a versão do aviso aceito. Aceitar apenas a política de privacidade não autoriza a IA. Sem external_id, o envio não concede nem renova a autorização; reenviar com o mesmo external_id não libera de novo. Uma recusa (false) num envio completo e válido revoga, mesmo sem external_id.")}
+              {t("The integration must send external_id, ai_service_consent: true, submission_status: completed, and ai_service_consent_version with the accepted notice version. Accepting only the privacy policy does not authorize AI. Without external_id, the submission neither grants nor renews authorization; resending with the same external_id does not authorize again. A refusal (false) in a complete, valid submission revokes, even without external_id.")}
             </p>
           </section>
 
           <section className="space-y-2 rounded-sm border border-border p-3">
             <div className="flex items-center justify-between gap-3">
               <label htmlFor="update-existing-lead-on-capture" className="block text-sm font-medium text-text">
-                {t("Atualizar o card quando o envio repete o mesmo cadastro")}
+                {t("Update the card when a submission repeats the same record")}
               </label>
               <Switch id="update-existing-lead-on-capture" checked={Boolean(atualizaCard)}
                 disabled={!podeGerirWebhooks || update.isPending || (!temAssinatura && !atualizaCard)}
@@ -423,17 +423,17 @@ export function SourceDetail({ source, open, onOpenChange }: Props) {
                 )} />
             </div>
             <p className="text-sm text-muted-foreground">
-              {t("Só para integrações entre sistemas: ligado, um envio com o mesmo external_id que traga dado novo atualiza o card desta fonte — os campos, o título e a etapa pedida em stage, sempre para a frente. Desligado, o padrão, o envio repetido continua sendo reenvio e nada no card muda, nem o que a equipe corrigiu à mão.")}
+              {t("Only for system-to-system integrations: when on, a submission with the same external_id that brings new data updates this source's card — the fields, the title and the stage requested in stage, always forward. When off, the default, a repeated submission is still treated as a resend and nothing on the card changes, not even what the team fixed by hand.")}
             </p>
             {!temAssinatura && <p className="text-sm text-muted-foreground">
-              {t("Configure a assinatura da fonte antes de deixar a integração atualizar o card. Para remover a assinatura, desligue primeiro a atualização pelo external_id.")}
+              {t("Set up the source signature before letting the integration update the card. To remove the signature, first turn off updating by external_id.")}
             </p>}
           </section>
 
           <section className="space-y-2 rounded-sm border border-border p-3">
             <div className="flex items-center justify-between gap-3">
               <label htmlFor="reuse-open-lead-on-capture" className="block text-sm font-medium text-text">
-                {t("Reaproveitar o card aberto do contato")}
+                {t("Reuse the contact's open card")}
               </label>
               <Switch id="reuse-open-lead-on-capture" checked={Boolean(reusaCardAberto)}
                 disabled={!podeGerirWebhooks || update.isPending || (!temAssinatura && !reusaCardAberto)}
@@ -443,19 +443,19 @@ export function SourceDetail({ source, open, onOpenChange }: Props) {
                 )} />
             </div>
             <p className="text-sm text-muted-foreground">
-              {t("Só para fontes com assinatura: ligado, um envio de quem já tem card aberto neste funil atualiza esse card — os campos novos e a etapa da fonte, sempre para a frente — em vez de abrir um segundo card. Desligado, o padrão, cada envio continua virando um card novo.")}
+              {t("Only for sources with a signature: when on, a submission from someone who already has an open card in this pipeline updates that card — the new fields and the source's stage, always forward — instead of opening a second card. When off, the default, each submission still becomes a new card.")}
             </p>
             {!temAssinatura && <p className="text-sm text-muted-foreground">
-              {t("Configure a assinatura da fonte antes de reaproveitar o card aberto do contato. Para remover a assinatura, desligue primeiro o reaproveitamento do card aberto.")}
+              {t("Set up the source signature before reusing the contact's open card. To remove the signature, first turn off reusing the open card.")}
             </p>}
           </section>
 
           <LeadAdsDaMeta source={source} />
 
           <section className="space-y-2">
-            <p className="text-sm font-medium text-text">{t("Personalizar perguntas do formulário")}</p>
+            <p className="text-sm font-medium text-text">{t("Customize form questions")}</p>
             <p className="text-xs text-muted-foreground">
-              {t("As respostas extras ficam nos campos personalizados do lead e no histórico desta captação. O checkbox envia sim ou não; a lista permite escolher uma opção.")}
+              {t("Additional answers are saved in the lead's custom fields and this capture's history. The checkbox sends yes or no; the list lets the person choose one option.")}
             </p>
             <WebhookFormFieldsEditor fields={formFields} onChange={setFormFields} />
             <Button
@@ -464,27 +464,27 @@ export function SourceDetail({ source, open, onOpenChange }: Props) {
               disabled={!formFieldsDirty || update.isPending}
               onClick={() => void salvarCamposDoFormulario()}
             >
-              {update.isPending ? t("Salvando…") : t("Salvar perguntas")}
+              {update.isPending ? t("Saving…") : t("Save questions")}
             </Button>
           </section>
           <section className="space-y-2">
             <p className="text-sm font-medium text-text">
-              {t("Formulário pronto para colar no seu site")}
+              {t("Form ready to paste into your site")}
             </p>
             <Textarea readOnly rows={Math.min(24, 8 + formFields.length * 3)} value={formSnippet(url, formFields, t)} className="font-mono text-xs" />
             <Button
               type="button"
               variant="secondary"
-              onClick={() => copy(formSnippet(url, formFields, t), t("Formulário copiado."), t)}
+              onClick={() => copy(formSnippet(url, formFields, t), t("Form copied."), t)}
             >
-              <Copy /> {t("Copiar formulário")}
+              <Copy /> {t("Copy form")}
             </Button>
           </section>
 
           <section className="space-y-2 rounded-sm border border-border">
             <details className="group p-3">
               <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-medium text-text">
-                {t("Como conectar no seu caso")}
+                {t("How to connect it in your case")}
                 <CaretDown className="transition-transform group-open:rotate-180" />
               </summary>
               <div className="mt-3 space-y-4 text-sm text-muted-foreground">
@@ -492,31 +492,31 @@ export function SourceDetail({ source, open, onOpenChange }: Props) {
                   <p className="font-medium text-text">Elementor Pro</p>
                   <p>
                     {t(
-                      'Em "Ações após o envio", adicione "Webhook" e cole o endereço acima em "URL do Webhook".',
+                      'Under "Actions after submission", add "Webhook" and paste the address above into "Webhook URL".',
                     )}
                   </p>
                 </div>
                 <div>
                   <p className="font-medium text-text">JetFormBuilder</p>
                   <p>
-                    {t('Adicione a ação "Call Webhook" ao formulário e cole o endereço acima.')}
+                    {t('Add the "Call Webhook" action to the form and paste the address above.')}
                   </p>
                 </div>
                 <div>
                   <p className="font-medium text-text">WordPress</p>
                   <p>
                     {t(
-                      'Cole o endereço acima no campo "Action" (ou "URL de envio") do seu formulário.',
+                      'Paste the address above into the "Action" field (or "Submit URL") of your form.',
                     )}
                   </p>
                 </div>
                 <div>
                   <p className="font-medium text-text">Zapier / n8n</p>
-                  <p>{t('Use a ação "Webhooks" → POST, apontando para o endereço acima.')}</p>
+                  <p>{t('Use the "Webhooks" action → POST, pointing to the address above.')}</p>
                 </div>
                 <div>
-                  <p className="font-medium text-text">{t("Formulário próprio")}</p>
-                  <p>{t("Use o HTML pronto logo acima — já aponta para o endereço certo.")}</p>
+                  <p className="font-medium text-text">{t("Your own form")}</p>
+                  <p>{t("Use the ready-made HTML above — it already points to the right address.")}</p>
                 </div>
               </div>
             </details>
@@ -524,7 +524,7 @@ export function SourceDetail({ source, open, onOpenChange }: Props) {
 
           <details className="rounded-sm border border-border p-3">
             <summary className="cursor-pointer list-none text-sm font-medium text-text">
-              {t("Para desenvolvedores")}
+              {t("For developers")}
             </summary>
             <pre className="mt-3 overflow-x-auto rounded-sm bg-muted p-3 text-xs">
               <code>{curlSnippet(url, temAssinatura, t)}</code>
@@ -533,19 +533,19 @@ export function SourceDetail({ source, open, onOpenChange }: Props) {
 
           <section className="space-y-3">
             <Button type="button" onClick={sendTestLead} disabled={testing || temAssinatura}>
-              {testing ? t("Enviando…") : t("Enviar lead de teste")}
+              {testing ? t("Sending…") : t("Send test lead")}
             </Button>
             {temAssinatura ? (
               // O navegador não tem o secret — e não deve ter. Um teste daqui
               // levaria 401 e leria como "a fonte está quebrada".
               <p className="text-xs text-muted-foreground">
-                {t("Com assinatura ativa, teste a partir do sistema que envia os dados.")}
+                {t("With the signature on, test from the system that sends the data.")}
               </p>
             ) : null}
             {testOk ? (
               <p className="text-sm">
                 <Link href="/app/kanban" className="text-accent underline underline-offset-4">
-                  {t("Ver no Kanban")}
+                  {t("View in Kanban")}
                 </Link>
               </p>
             ) : null}
@@ -553,17 +553,17 @@ export function SourceDetail({ source, open, onOpenChange }: Props) {
 
           <section className="space-y-3 rounded-sm border border-border p-3">
             <div className="flex items-center gap-2">
-              <p className="text-sm font-medium text-text">{t("Assinatura (HMAC)")}</p>
+              <p className="text-sm font-medium text-text">{t("Signature (HMAC)")}</p>
               {/* "Ligada", e não "Ativa": o cabeçalho do painel já tem uma badge
                   "Ativa/Pausada" para a FONTE, e duas badges com a mesma palavra
                   no mesmo painel falam de duas coisas diferentes. */}
               <Badge variant={temAssinatura ? "success" : "neutral"}>
-                {temAssinatura ? t("Ligada") : t("Desligada")}
+                {temAssinatura ? t("On") : t("Off")}
               </Badge>
             </div>
             <p className="text-xs text-muted-foreground">
               {t(
-                "Sem assinatura, quem descobrir o endereço consegue criar leads. Com ela, quem envia assina o corpo cru da requisição com HMAC-SHA256 e manda o resultado em hexadecimal — hex puro, sem prefixo — neste cabeçalho:",
+                "Without a signature, anyone who finds the address can create leads. With it, the sender signs the raw request body with HMAC-SHA256 and sends the result in hexadecimal — plain hex, no prefix — in this header:",
               )}{" "}
               {/* O nome sai da constante, e não de uma string aqui: ele é
                   contrato de fio (lib/webhooks/assinatura.ts), e a mesma
@@ -586,14 +586,14 @@ export function SourceDetail({ source, open, onOpenChange }: Props) {
                     type="button"
                     variant="secondary"
                     size="icon"
-                    aria-label={t("Copiar segredo")}
-                    onClick={() => copy(secretRevelado, t("Segredo copiado."), t)}
+                    aria-label={t("Copy secret")}
+                    onClick={() => copy(secretRevelado, t("Secret copied."), t)}
                   >
                     <Copy aria-hidden />
                   </Button>
                 </div>
                 <p className="text-xs text-error">
-                  {t("Guarde agora. Ele não será mostrado de novo.")}
+                  {t("Save it now. It won't be shown again.")}
                 </p>
               </div>
             ) : null}
@@ -605,25 +605,25 @@ export function SourceDetail({ source, open, onOpenChange }: Props) {
                     <AlertDialog>
                       <AlertDialogTrigger asChild>
                         <Button type="button" variant="secondary" disabled={update.isPending}>
-                          {t("Trocar segredo")}
+                          {t("Change secret")}
                         </Button>
                       </AlertDialogTrigger>
                       <AlertDialogContent>
                         <AlertDialogHeader>
-                          <AlertDialogTitle>{t("Trocar o segredo desta fonte?")}</AlertDialogTitle>
+                          <AlertDialogTitle>{t("Change this source's secret?")}</AlertDialogTitle>
                           <AlertDialogDescription>
                             {t(
-                              "Integrações que usam o segredo atual vão parar de funcionar até serem atualizadas.",
+                              "Integrations that use the current secret will stop working until they are updated.",
                             )}
                           </AlertDialogDescription>
                         </AlertDialogHeader>
                         <AlertDialogFooter>
-                          <AlertDialogCancel>{t("Cancelar")}</AlertDialogCancel>
+                          <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
                           <AlertDialogAction
                             disabled={update.isPending}
-                            onClick={() => aplicarSecret(gerarSecretHex(), t("Segredo trocado."))}
+                            onClick={() => aplicarSecret(gerarSecretHex(), t("Secret changed."))}
                           >
-                            {t("Trocar")}
+                            {t("Switch")}
                           </AlertDialogAction>
                         </AlertDialogFooter>
                       </AlertDialogContent>
@@ -632,27 +632,27 @@ export function SourceDetail({ source, open, onOpenChange }: Props) {
                     <AlertDialog>
                       <AlertDialogTrigger asChild>
                         <Button type="button" variant="secondary" disabled={update.isPending}>
-                          {t("Remover segredo")}
+                          {t("Remove secret")}
                         </Button>
                       </AlertDialogTrigger>
                       <AlertDialogContent>
                         <AlertDialogHeader>
                           <AlertDialogTitle>
-                            {t("Remover a assinatura desta fonte?")}
+                            {t("Remove this source's signature?")}
                           </AlertDialogTitle>
                           <AlertDialogDescription>
                             {t(
-                              "O endereço volta a aceitar envios sem assinatura — só o endereço secreto passa a protegê-lo.",
+                              "The address goes back to accepting unsigned submissions — only the secret address protects it.",
                             )}
                           </AlertDialogDescription>
                         </AlertDialogHeader>
                         <AlertDialogFooter>
-                          <AlertDialogCancel>{t("Cancelar")}</AlertDialogCancel>
+                          <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
                           <AlertDialogAction
                             disabled={update.isPending}
-                            onClick={() => aplicarSecret(null, t("Assinatura removida."))}
+                            onClick={() => aplicarSecret(null, t("Signature removed."))}
                           >
-                            {t("Remover")}
+                            {t("Remove")}
                           </AlertDialogAction>
                         </AlertDialogFooter>
                       </AlertDialogContent>
@@ -662,9 +662,9 @@ export function SourceDetail({ source, open, onOpenChange }: Props) {
                   <Button
                     type="button"
                     disabled={update.isPending}
-                    onClick={() => aplicarSecret(gerarSecretHex(), t("Assinatura ligada."))}
+                    onClick={() => aplicarSecret(gerarSecretHex(), t("Signature turned on."))}
                   >
-                    {t("Gerar segredo")}
+                    {t("Generate secret")}
                   </Button>
                 )}
               </div>
@@ -672,10 +672,10 @@ export function SourceDetail({ source, open, onOpenChange }: Props) {
           </section>
 
           <section className="space-y-2">
-            <p className="text-sm font-medium text-text">{t("Últimos recebimentos")}</p>
+            <p className="text-sm font-medium text-text">{t("Latest received")}</p>
             {events.length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                {t("Ainda não chegou nada por aqui.")}
+                {t("Nothing has arrived here yet.")}
               </p>
             ) : (
               <ul className="space-y-1">
@@ -691,7 +691,7 @@ export function SourceDetail({ source, open, onOpenChange }: Props) {
                       {relativeReceivedAt(ev.created_at, localeDaData)}
                     </span>
                     {ev.valid_signature === false ? (
-                      <span className="text-xs text-error">{t("assinatura inválida")}</span>
+                      <span className="text-xs text-error">{t("invalid signature")}</span>
                     ) : null}
                   </li>
                 ))}
@@ -701,9 +701,9 @@ export function SourceDetail({ source, open, onOpenChange }: Props) {
 
           <section className="flex items-center justify-between rounded-sm border border-border p-3">
             <div>
-              <p className="text-sm font-medium text-text">{t("Fonte ativa")}</p>
+              <p className="text-sm font-medium text-text">{t("Active source")}</p>
               <p className="text-xs text-muted-foreground">
-                {t("Pausada, ela para de aceitar novos envios.")}
+                {t("Paused, it stops accepting new submissions.")}
               </p>
             </div>
             <Switch
@@ -714,7 +714,7 @@ export function SourceDetail({ source, open, onOpenChange }: Props) {
                   { id: source.id, is_active: checked },
                   {
                     onSuccess: () =>
-                      toast.success(checked ? t("Fonte ativada.") : t("Fonte pausada.")),
+                      toast.success(checked ? t("Source activated.") : t("Source paused.")),
                   },
                 )
               }
@@ -724,28 +724,28 @@ export function SourceDetail({ source, open, onOpenChange }: Props) {
           <AlertDialog>
             <AlertDialogTrigger asChild>
               <Button type="button" variant="destructive">
-                <Trash /> {t("Excluir fonte")}
+                <Trash /> {t("Delete source")}
               </Button>
             </AlertDialogTrigger>
             <AlertDialogContent>
               <AlertDialogHeader>
-                <AlertDialogTitle>{t("Excluir esta fonte?")}</AlertDialogTitle>
+                <AlertDialogTitle>{t("Delete this source?")}</AlertDialogTitle>
                 <AlertDialogDescription>
                   {t(
-                    "O endereço para de funcionar imediatamente. Leads já recebidos continuam no seu funil — só a captação futura é interrompida. Essa ação não pode ser desfeita.",
+                    "The address stops working immediately. Leads already received stay in your pipeline — only future capture is stopped. This action can't be undone.",
                   )}
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
-                <AlertDialogCancel>{t("Cancelar")}</AlertDialogCancel>
+                <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
                 <AlertDialogAction
                   onClick={async () => {
                     await del.mutateAsync(source.id);
-                    toast.success(t("Fonte excluída."));
+                    toast.success(t("Source deleted."));
                     onOpenChange(false);
                   }}
                 >
-                  {t("Excluir")}
+                  {t("Delete")}
                 </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>

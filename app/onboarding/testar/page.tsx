@@ -36,10 +36,10 @@ export default async function TestarPage() {
   return (
     <div className="space-y-6">
       <header>
-        <h2 className="text-2xl font-semibold tracking-tight">{traduzir("Veja ele atender", idioma)}</h2>
+        <h2 className="text-2xl font-semibold tracking-tight">{traduzir("Watch it handle a chat", idioma)}</h2>
         <p className="text-sm text-muted-foreground">
           {traduzir(
-            "Escreva como se fosse um cliente. Nada é enviado pelo WhatsApp — é só um ensaio, entre você e ele.",
+            "Write as if you were a client. Nothing is sent through WhatsApp — it's just a rehearsal, between you and it.",
             idioma,
           )}
         </p>

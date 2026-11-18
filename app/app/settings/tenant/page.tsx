@@ -74,9 +74,9 @@ export default async function TenantSettingsPage() {
 
   return (
     <div className="flex h-full flex-col gap-6 p-6">
-      <CabecalhoDaSubTela titulo={traduzir("Organização", idioma)} idioma={idioma}>
+      <CabecalhoDaSubTela titulo={traduzir("Organization", idioma)} idioma={idioma}>
         <p className="text-sm text-muted-foreground">
-          {traduzir("Dados da empresa, retenção de mídia, DPO. Admin only.", idioma)}
+          {traduzir("Company data, media retention, DPO. Admin only.", idioma)}
         </p>
       </CabecalhoDaSubTela>
       {row && (

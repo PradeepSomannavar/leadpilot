@@ -44,7 +44,7 @@ import type { Produto } from "@/lib/schemas/produtos";
  * `tests/e2e/contatos-em-cartao-no-celular.spec.ts`. Aqui não há navegador.
  */
 
-const TEXTOS = { titulo: "Produtos", subtitulo: "", vazio: "vazio", vazioDica: "" };
+const TEXTOS = { titulo: "Products", subtitulo: "", vazio: "vazio", vazioDica: "" };
 
 function produto(over: Partial<Produto> = {}): Produto {
   return {
@@ -136,7 +136,7 @@ describe("a linha do produto quebra em vez de transbordar no celular", () => {
     );
 
     // As três ações continuam lá, dentro do grupo.
-    for (const rotulo of ["Editar", "Fotos (0)", "Desativar"]) {
+    for (const rotulo of ["Edit", "Fotos (0)", "Disable"]) {
       expect(screen.getByRole("button", { name: rotulo })).toBeInTheDocument();
       expect(grupo.contains(screen.getByRole("button", { name: rotulo }))).toBe(true);
     }
@@ -183,7 +183,7 @@ describe("a linha do produto quebra em vez de transbordar no celular", () => {
   it("sem permissão de edição a linha não ganha grupo de ações — mas continua quebrando", () => {
     tela(produto(), false);
 
-    expect(screen.queryByRole("button", { name: "Desativar" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Disable" })).toBeNull();
     // O 0 px do nome não era culpa do botão: com ou sem ações, a linha quebra.
     expect(classes(linha())).toContain("max-md:flex-wrap");
     // Sem ações, a linha tem só dois filhos: a coluna do nome e o preço.

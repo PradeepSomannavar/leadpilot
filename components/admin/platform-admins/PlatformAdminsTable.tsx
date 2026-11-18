@@ -54,7 +54,7 @@ export function PlatformAdminsTableSkeleton() {
       <Table>
         <TableHeader>
           <TableRow>
-            {[t("Usuário"), t("Concedido em"), t("Concedido por"), "Scope", "MFA", t("Status"), t("Motivo")].map(
+            {[t("User"), t("Granted on"), t("Granted by"), "Scope", "MFA", t("Status"), t("Reason")].map(
               (h) => (
                 <TableHead key={h}>{h}</TableHead>
               ),
@@ -86,10 +86,10 @@ function EmptyState() {
   return (
     <div className="flex flex-col items-center justify-center rounded-lg border border-dashed py-16 text-center">
       <p className="text-sm font-medium text-muted-foreground">
-        {t("Nenhum platform admin encontrado")}
+        {t("No platform admin found")}
       </p>
       <p className="mt-1 text-xs text-muted-foreground">
-        {t("Platform admins são configurados exclusivamente via DBA.")}
+        {t("Platform admins are configured exclusively via the DBA.")}
       </p>
     </div>
   );
@@ -137,13 +137,13 @@ export function PlatformAdminsTable({ data }: PlatformAdminsTableProps) {
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead className="min-w-[200px]">{t("Usuário")}</TableHead>
-            <TableHead className="w-[140px]">{t("Concedido em")}</TableHead>
-            <TableHead className="w-[160px]">{t("Concedido por")}</TableHead>
+            <TableHead className="min-w-[200px]">{t("User")}</TableHead>
+            <TableHead className="w-[140px]">{t("Granted on")}</TableHead>
+            <TableHead className="w-[160px]">{t("Granted by")}</TableHead>
             <TableHead className="w-[120px]">Scope</TableHead>
             <TableHead className="w-[60px]">MFA</TableHead>
             <TableHead className="w-[90px]">{t("Status")}</TableHead>
-            <TableHead>{t("Motivo")}</TableHead>
+            <TableHead>{t("Reason")}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -188,11 +188,11 @@ export function PlatformAdminsTable({ data }: PlatformAdminsTableProps) {
                 <TableCell>
                   {row.mfa_required ? (
                     <Badge variant="default" className="text-[10px]">
-                      {t("Sim")}
+                      {t("Yes")}
                     </Badge>
                   ) : (
                     <Badge variant="secondary" className="text-[10px]">
-                      {t("Não")}
+                      {t("No")}
                     </Badge>
                   )}
                 </TableCell>
@@ -201,14 +201,14 @@ export function PlatformAdminsTable({ data }: PlatformAdminsTableProps) {
                 <TableCell>
                   {isRevoked ? (
                     <Badge variant="destructive" className="text-[10px]">
-                      {t("Revogado")}
+                      {t("Revoked")}
                     </Badge>
                   ) : (
                     <Badge
                       variant="outline"
                       className="border-green-500 text-[10px] text-green-700"
                     >
-                      {t("Ativo")}
+                      {t("Active")}
                     </Badge>
                   )}
                 </TableCell>

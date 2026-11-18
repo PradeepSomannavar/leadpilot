@@ -59,7 +59,7 @@ function ultimaRegra(onChange: ReturnType<typeof vi.fn>): Check {
 
 /** Troca o campo da primeira regra para a opção de nome `rotulo`. */
 async function escolherCampo(user: ReturnType<typeof userEvent.setup>, rotulo: string) {
-  await user.click(screen.getByLabelText("Campo"));
+  await user.click(screen.getByLabelText("Field"));
   await user.click(await screen.findByRole("option", { name: rotulo }));
 }
 
@@ -73,10 +73,10 @@ describe("a regra de data aparece no seletor de campo", () => {
     const user = userEvent.setup();
     montar();
 
-    await user.click(screen.getByLabelText("Campo"));
+    await user.click(screen.getByLabelText("Field"));
 
     expect(
-      await screen.findByRole("option", { name: "Data de um campo do negócio" }),
+      await screen.findByRole("option", { name: "Date from a deal field" }),
     ).toBeInTheDocument();
   });
 
@@ -84,32 +84,32 @@ describe("a regra de data aparece no seletor de campo", () => {
     const user = userEvent.setup();
     montar();
 
-    await escolherCampo(user, "Data de um campo do negócio");
+    await escolherCampo(user, "Date from a deal field");
 
-    expect(screen.getByLabelText("Campo do negócio com a data")).toBeInTheDocument();
-    expect(screen.getByLabelText("Prazo em dias")).toBeInTheDocument();
+    expect(screen.getByLabelText("Deal field with the date")).toBeInTheDocument();
+    expect(screen.getByLabelText("Deadline in days")).toBeInTheDocument();
   });
 
   it("o prazo nasce em 0, e a tela diz que 0 inclui hoje", async () => {
     const user = userEvent.setup();
     montar();
 
-    await escolherCampo(user, "Data de um campo do negócio");
+    await escolherCampo(user, "Date from a deal field");
 
-    expect(screen.getByLabelText("Prazo em dias")).toHaveValue(0);
-    expect(screen.getByPlaceholderText("0 = inclui hoje")).toBeInTheDocument();
+    expect(screen.getByLabelText("Deadline in days")).toHaveValue(0);
+    expect(screen.getByPlaceholderText("0 = includes today")).toBeInTheDocument();
   });
 
   it("o operador oferecido é o de data, não «é igual a»", async () => {
     const user = userEvent.setup();
     montar();
-    await escolherCampo(user, "Data de um campo do negócio");
+    await escolherCampo(user, "Date from a deal field");
 
-    await user.click(screen.getByLabelText("Operador"));
+    await user.click(screen.getByLabelText("Operator"));
 
-    expect(await screen.findByRole("option", { name: "já passou há" })).toBeInTheDocument();
+    expect(await screen.findByRole("option", { name: "passed" })).toBeInTheDocument();
     expect(screen.getByRole("option", { name: "falta" })).toBeInTheDocument();
-    expect(screen.queryByRole("option", { name: "é igual a" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "is equal to" })).not.toBeInTheDocument();
   });
 
   it("o texto de ajuda explica o fuso e o zero", async () => {
@@ -131,9 +131,9 @@ describe("o que o painel GRAVA no grafo", () => {
   it("campo «fim_teste» com prazo 0 é o caso do período de teste", async () => {
     const user = userEvent.setup();
     const { onChange } = montar();
-    await escolherCampo(user, "Data de um campo do negócio");
+    await escolherCampo(user, "Date from a deal field");
 
-    await user.type(screen.getByLabelText("Campo do negócio com a data"), "fim_teste");
+    await user.type(screen.getByLabelText("Deal field with the date"), "fim_teste");
 
     await waitFor(() => expect(ultimaRegra(onChange).key).toBe("fim_teste"));
     const regra = ultimaRegra(onChange);
@@ -145,10 +145,10 @@ describe("o que o painel GRAVA no grafo", () => {
   it("prazo digitado vira NÚMERO, não texto (texto nunca compararia)", async () => {
     const user = userEvent.setup();
     const { onChange } = montar();
-    await escolherCampo(user, "Data de um campo do negócio");
+    await escolherCampo(user, "Date from a deal field");
 
-    await user.type(screen.getByLabelText("Campo do negócio com a data"), "fim_teste");
-    const prazo = screen.getByLabelText("Prazo em dias");
+    await user.type(screen.getByLabelText("Deal field with the date"), "fim_teste");
+    const prazo = screen.getByLabelText("Deadline in days");
     await user.clear(prazo);
     await user.type(prazo, "7");
 
@@ -159,9 +159,9 @@ describe("o que o painel GRAVA no grafo", () => {
   it("o nome do campo é gravado sem espaços nas pontas", async () => {
     const user = userEvent.setup();
     const { onChange } = montar();
-    await escolherCampo(user, "Data de um campo do negócio");
+    await escolherCampo(user, "Date from a deal field");
 
-    await user.type(screen.getByLabelText("Campo do negócio com a data"), "  fim_teste  ");
+    await user.type(screen.getByLabelText("Deal field with the date"), "  fim_teste  ");
 
     await waitFor(() => expect(ultimaRegra(onChange).key).toBe("fim_teste"));
   });
@@ -177,7 +177,7 @@ describe("o que o painel GRAVA no grafo", () => {
       { field: "lead_date", op: "passou_ha", value: 0, key: "fim_teste" },
     ]);
 
-    await user.clear(screen.getByLabelText("Campo do negócio com a data"));
+    await user.clear(screen.getByLabelText("Deal field with the date"));
 
     await waitFor(() => expect(ultimaRegra(onChange).key).toBe(""));
     expect(screen.queryByText(/too small/i)).not.toBeInTheDocument();
@@ -189,7 +189,7 @@ describe("o que o painel GRAVA no grafo", () => {
       { field: "lead_date", op: "passou_ha", value: 0, key: "fim_teste" },
     ]);
 
-    await escolherCampo(user, "Etiqueta do contato");
+    await escolherCampo(user, "Contact tag");
 
     await waitFor(() => expect(ultimaRegra(onChange).field).toBe("tag"));
     expect(ultimaRegra(onChange)).not.toHaveProperty("key");
@@ -199,7 +199,7 @@ describe("o que o painel GRAVA no grafo", () => {
     const user = userEvent.setup();
     const { onChange } = montar([{ field: "tag", op: "eq", value: "vip" }]);
 
-    await escolherCampo(user, "Data de um campo do negócio");
+    await escolherCampo(user, "Date from a deal field");
 
     await waitFor(() => expect(ultimaRegra(onChange).field).toBe("lead_date"));
     expect(ultimaRegra(onChange).value).toBe(0);

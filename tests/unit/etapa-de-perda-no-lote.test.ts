@@ -92,7 +92,7 @@ function clienteStub(estado: Estado) {
         maybeSingle() {
           // A etapa de destino do lote.
           return Promise.resolve({
-            data: { id: PERDIDO_ID, name: "Perdido", is_lost: estado.isLostDaEtapa },
+            data: { id: PERDIDO_ID, name: "Lost", is_lost: estado.isLostDaEtapa },
             error: null,
           });
         },
@@ -152,7 +152,7 @@ function sessao(estado: Estado) {
     full_name: null,
     avatar_url: null,
     is_platform_admin: false,
-    idioma: "pt-BR" as const,
+    idioma: "en" as const,
     organizations: [{ organization_id: ORG_ID, organization_name: "Org", role: "manager" as Role }],
   };
   vi.mocked(requireRole).mockImplementation(async (min: Role) => {

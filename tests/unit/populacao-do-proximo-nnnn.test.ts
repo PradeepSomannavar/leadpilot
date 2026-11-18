@@ -70,9 +70,9 @@ function git(dir: string, ...args: string[]): string {
       ...process.env,
       GIT_CONFIG_GLOBAL: "/dev/null",
       GIT_CONFIG_SYSTEM: "/dev/null",
-      GIT_AUTHOR_NAME: "Teste",
+      GIT_AUTHOR_NAME: "Test",
       GIT_AUTHOR_EMAIL: "teste@exemplo.invalid",
-      GIT_COMMITTER_NAME: "Teste",
+      GIT_COMMITTER_NAME: "Test",
       GIT_COMMITTER_EMAIL: "teste@exemplo.invalid",
     },
   });

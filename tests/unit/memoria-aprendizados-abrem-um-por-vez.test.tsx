@@ -147,7 +147,7 @@ describe("Aprendizados recolhidos", () => {
     await user.click(cabecalho(/Cardápio muda às sextas/));
     await user.click(screen.getByRole("button", { name: /Arquivar/ }));
     expect(h.arquivar).toHaveBeenCalledWith({ id: "a2", status: "archived" });
-    expect(h.toast).toHaveBeenCalledWith("Aprendizado arquivado.");
+    expect(h.toast).toHaveBeenCalledWith("Learning archived.");
   });
 
   // Decisão fixada aqui: o aprendizado recém-criado NÃO abre sozinho. Abrir o
@@ -157,7 +157,7 @@ describe("Aprendizados recolhidos", () => {
     const user = userEvent.setup();
     montar();
     await user.click(screen.getByRole("button", { name: /Novo aprendizado/ }));
-    expect(screen.getByLabelText("Título")).toBeTruthy();
+    expect(screen.getByLabelText("Title")).toBeTruthy();
     for (const titulo of [
       /Não prometer frete grátis/,
       /Cardápio muda às sextas/,

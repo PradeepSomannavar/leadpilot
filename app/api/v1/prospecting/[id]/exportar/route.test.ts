@@ -282,7 +282,7 @@ describe("a lista inteira da campanha concluída", () => {
     expect(linhas).toHaveLength(2);
     expect(linhas[0]).toMatch(/^Sem Resposta;\+5511911110001;.*;abordada$/);
     expect(linhas[1]).toMatch(/^Respondeu Sim;\+5511911110002;.*;respondeu$/);
-    for (const vetado of ["Pediu Parar", "Contato Pessoal", "Recusou Marketing", "Anonimizado"])
+    for (const vetado of ["Pediu Parar", "Contato Pessoal", "Recusou Marketing", "Anonymized"])
       expect(csv).not.toContain(vetado);
   });
 

@@ -28,7 +28,7 @@ function moduloNaoInstalado(error: { code?: string } | null): boolean {
 
 const criarSchema = z.object({
   numero: z.number().int().min(1),
-  vencimento: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida."),
+  vencimento: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid date."),
   valor_cents: z.number().int().min(1),
 });
 
@@ -68,7 +68,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const lido = criarSchema.safeParse(await req.json().catch(() => ({})));
   if (!lido.success) {
-    return fail("validation_failed", lido.error.issues[0]?.message ?? "corpo inválido", 422, {
+    return fail("validation_failed", lido.error.issues[0]?.message ?? "invalid body", 422, {
       requestId,
     });
   }

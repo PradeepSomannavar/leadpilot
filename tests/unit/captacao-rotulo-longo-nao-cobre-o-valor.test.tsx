@@ -86,7 +86,7 @@ function captura(fields: Record<string, unknown>): LeadCaptureRow {
   return {
     id: "c1",
     received_at: "2026-09-30T20:00:00Z",
-    source_name: "Site",
+    source_name: "Website",
     webhook_source_id: "00000000-0000-4000-8000-0000000000f1",
     lead_id: null,
     contact_id: null,
@@ -155,7 +155,7 @@ describe("detalhe da captação — rótulo longo não cobre o valor (#3014)", (
     abrir({ [ROTULO_LONGO]: "sim" });
 
     const dtLongo = dtDoRotulo(ROTULO_LONGO);
-    const dtCurto = dtDoRotulo("Nome");
+    const dtCurto = dtDoRotulo("Name");
 
     // Estática, não "depende do tamanho": o rótulo curto recebe EXATAMENTE a
     // mesma classe. Se alguém tornar a quebra condicional ao comprimento, o

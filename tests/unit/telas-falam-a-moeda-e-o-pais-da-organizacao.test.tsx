@@ -68,7 +68,7 @@ const XISTAO: PerfilDoPais = {
 
 const NEGOCIO = {
   id: "11111111-1111-4111-8111-111111111111",
-  title: "Negócio",
+  title: "Deal",
   description: null,
   value_cents: 24990,
   currency: "EUR",
@@ -141,7 +141,7 @@ describe("o valor do negócio usa a moeda certa — e o eco embaixo do campo tam
         open
         onOpenChange={() => {}}
         pipelineId={FUNIL}
-        stages={[{ id: "44444444-4444-4444-8444-444444444444", name: "Novo" } as never]}
+        stages={[{ id: "44444444-4444-4444-8444-444444444444", name: "New" } as never]}
       />,
     );
     expect(screen.getByText(/Valor \(€\)/)).toBeTruthy();

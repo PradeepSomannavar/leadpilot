@@ -106,20 +106,20 @@ vi.mock("@/components/inbox/SnoozeButton", () => ({
  * caso "a união cobre o inventário" reprova nos dois lados).
  */
 const INVENTARIO = [
-  "Buscar nesta conversa",
-  "Assumir",
-  "Liberar",
-  "Devolver ao automático",
-  "Pausar o automático",
-  "Transferir",
-  "Lembrar",
-  "Fechar",
-  "Reabrir",
-  "Arquivar",
-  "Marcar como pessoal",
-  "Desmarcar pessoal",
-  "Ver contato",
-  "Exportar conversa",
+  "Search this conversation",
+  "Take over",
+  "Release",
+  "Return to automatic",
+  "Pause automatic",
+  "Transfer",
+  "Remind",
+  "Close",
+  "Reopen",
+  "Archive",
+  "Mark as personal",
+  "Unmark personal",
+  "View contact",
+  "Export conversation",
 ] as const;
 
 /**
@@ -128,7 +128,7 @@ const INVENTARIO = [
  * um, de propósito: a lista é curta e qualquer botão NOVO que este arquivo
  * desenhe cai fora dela e é cobrado.
  */
-const GUIAS_DE_OUTROS_COMPONENTES = ["Lembrar"];
+const GUIAS_DE_OUTROS_COMPONENTES = ["Remind"];
 
 const CONTATO = {
   id: "contato-1",
@@ -170,15 +170,15 @@ const CENARIO_MAIS_COMPLETO: Cenario = {
   esperadas: [
     // Sem "Assumir": desde o #3003 o cabeçalho não oferece assumir a conversa
     // que já é sua — era um no-op ao lado de "Liberar" (dois botões, um slot).
-    "Liberar",
-    "Devolver ao automático",
-    "Transferir",
-    "Lembrar",
-    "Fechar",
-    "Arquivar",
-    "Marcar como pessoal",
-    "Ver contato",
-    "Exportar conversa",
+    "Release",
+    "Return to automatic",
+    "Transfer",
+    "Remind",
+    "Close",
+    "Archive",
+    "Mark as personal",
+    "View contact",
+    "Export conversation",
   ],
 };
 
@@ -187,15 +187,15 @@ const CENARIOS: Cenario[] = [
     nome: "aberta e sem dono — a fila",
     comBusca: true,
     esperadas: [
-      "Buscar nesta conversa",
-      "Assumir",
-      "Transferir",
-      "Lembrar",
-      "Fechar",
-      "Arquivar",
-      "Marcar como pessoal",
-      "Ver contato",
-      "Exportar conversa",
+      "Search this conversation",
+      "Take over",
+      "Transfer",
+      "Remind",
+      "Close",
+      "Archive",
+      "Mark as personal",
+      "View contact",
+      "Export conversation",
     ],
   },
   CENARIO_MAIS_COMPLETO,
@@ -203,40 +203,40 @@ const CENARIOS: Cenario[] = [
     nome: "com dono e o automático de pé — pausar é gesto PRÓPRIO aqui",
     conversa: { assigned_to_user_id: "u2", assignee_kind: "user" },
     esperadas: [
-      "Assumir",
-      "Pausar o automático",
-      "Transferir",
-      "Lembrar",
-      "Fechar",
-      "Arquivar",
-      "Marcar como pessoal",
-      "Ver contato",
-      "Exportar conversa",
+      "Take over",
+      "Pause automatic",
+      "Transfer",
+      "Remind",
+      "Close",
+      "Archive",
+      "Mark as personal",
+      "View contact",
+      "Export conversation",
     ],
   },
   {
     nome: "encerrada — o par Fechar/Reabrir vira Reabrir",
     conversa: { status: "closed" },
-    esperadas: ["Assumir", "Reabrir", "Arquivar", "Marcar como pessoal", "Ver contato", "Exportar conversa"],
+    esperadas: ["Take over", "Reopen", "Archive", "Mark as personal", "View contact", "Export conversation"],
   },
   {
     nome: "arquivada — arquivar de novo não é gesto que exista",
     conversa: { status: "archived" },
-    esperadas: ["Assumir", "Reabrir", "Marcar como pessoal", "Ver contato", "Exportar conversa"],
+    esperadas: ["Take over", "Reopen", "Mark as personal", "View contact", "Export conversation"],
   },
   {
     nome: "contato marcado como pessoal — o par inverte",
     contato: { is_personal: true },
     auth: { user: { id: "u1", support: null, is_platform_admin: true } },
     esperadas: [
-      "Assumir",
-      "Transferir",
-      "Lembrar",
-      "Fechar",
-      "Arquivar",
-      "Desmarcar pessoal",
-      "Ver contato",
-      "Exportar conversa",
+      "Take over",
+      "Transfer",
+      "Remind",
+      "Close",
+      "Archive",
+      "Unmark personal",
+      "View contact",
+      "Export conversation",
     ],
   },
 ];
@@ -389,7 +389,7 @@ describe("#3003 — guia curta: todo botão da barra diz o que faz", () => {
     // "Assumir" saiu desta lista porque ele deixou de ser oferecido a quem já é
     // o dono (#3003): neste cenário a conversa é MINHA, e o botão era um no-op.
     // O rótulo dele continua vigiado no cenário "aberta e sem dono", acima.
-    for (const rotulo of ["Liberar", "Devolver ao automático", "Transferir", "Fechar"]) {
+    for (const rotulo of ["Release", "Return to automatic", "Transfer", "Close"]) {
       const botao = within(barra).getByRole("button", { name: rotulo });
       expect(botao.textContent?.trim()).toBe(rotulo);
     }
@@ -405,8 +405,8 @@ describe("#3003 — guia curta: todo botão da barra diz o que faz", () => {
  * automático assume de novo" mentiria em todos esses estados.
  */
 describe("#3003 — a guia de Liberar não promete o automático quando ele não volta", () => {
-  const VOLTA = "Solta esta conversa: ela fica sem dono e o atendimento automático volta a responder.";
-  const FILA = "Solta esta conversa: ela fica sem dono e volta para a fila, esperando um atendente.";
+  const VOLTA = "Releases this conversation: it's left without an owner and automatic support replies again.";
+  const FILA = "Releases this conversation: it's left without an owner and goes back to the queue, waiting for an agent.";
   const minha = { assigned_to_user_id: "u1", assignee_kind: "user", bot_silenced_until: "infinity" };
 
   const casos: Array<{ nome: string; cenario: Partial<Cenario>; guia: string }> = [
@@ -427,7 +427,7 @@ describe("#3003 — a guia de Liberar não promete o automático quando ele não
   for (const caso of casos) {
     it(caso.nome, () => {
       montar({ nome: caso.nome, esperadas: [], ...caso.cenario });
-      expect(screen.getByRole("button", { name: "Liberar" }).getAttribute("title")).toBe(caso.guia);
+      expect(screen.getByRole("button", { name: "Release" }).getAttribute("title")).toBe(caso.guia);
     });
   }
 });

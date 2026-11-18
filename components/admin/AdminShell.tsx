@@ -95,7 +95,7 @@ export function AdminShell({
           <AdminSidebar userEmail={userEmail} modulosLigados={modulosLigados} />
           <Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
             <SheetContent side="left" className="w-72 max-w-[85vw] gap-0 p-0 lg:hidden">
-              <SheetTitle className="sr-only">{t("Menu de navegação")}</SheetTitle>
+              <SheetTitle className="sr-only">{t("Navigation menu")}</SheetTitle>
               <AdminSidebar userEmail={userEmail} variant="mobile" modulosLigados={modulosLigados} />
             </SheetContent>
           </Sheet>
@@ -112,12 +112,12 @@ export function AdminShell({
                 size="icon"
                 className="shrink-0 lg:hidden"
                 onClick={() => setMobileNavOpen(true)}
-                aria-label={t("Abrir menu de navegação")}
+                aria-label={t("Open navigation menu")}
               >
                 <List size={20} aria-hidden />
               </Button>
               <span className="text-sm font-semibold tracking-tight lg:hidden">
-                {t("Admin Plataforma")}
+                {t("Platform Admin")}
               </span>
               <div className="ml-auto">
                 <BuscaDoAdmin modulosLigados={modulosLigados} />

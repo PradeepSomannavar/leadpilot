@@ -115,7 +115,7 @@ describe("avaliarModeloDoAviso — qual modelo serve", () => {
         "uma no corpo e uma no botão",
         [
           { type: "BODY", text: "Detalhe: {{1}}." },
-          { type: "BUTTONS", buttons: [{ type: "URL", text: "Abrir", url: "https://crm.exemplo.com.br/{{1}}" }] },
+          { type: "BUTTONS", buttons: [{ type: "URL", text: "Open", url: "https://crm.exemplo.com.br/{{1}}" }] },
         ],
       ],
     ];

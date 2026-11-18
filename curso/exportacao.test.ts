@@ -39,7 +39,7 @@ function fixture(anterior = false) {
     fs.mkdirSync(path.dirname(arquivo), { recursive: true }); fs.writeFileSync(arquivo, bytes);
   };
   const modulo = {
-    id: "agenda", tela: "/app/agenda", titulo: "Agenda", resumo: "Os compromissos da clínica.",
+    id: "agenda", tela: "/app/agenda", titulo: "Calendar", resumo: "Os compromissos da clínica.",
     licoes: [{ id: "ver", titulo: "Ver a agenda", objetivo: "Reconhecer os compromissos.", papel: "admin", busca: [],
       passos: ["p1", "p2"].map((id) => ({ id, titulo: "Abrir agenda", texto: "Veja o compromisso.", rota: "/app/agenda", antes: [], destaques: [] })) }],
   };

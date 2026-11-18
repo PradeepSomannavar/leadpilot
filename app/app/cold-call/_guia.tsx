@@ -26,17 +26,17 @@ function marcarGuiaComoVisto(): void {
 
 const PASSOS: readonly { titulo: string; texto: string; link?: { href: string; rotulo: string } }[] = [
   {
-    titulo: "Conecte o canal de voz",
-    texto: "Em Conexões, na aba de voz, leia o QR Code com o WhatsApp do número que vai ligar. Sem isso, o botão Ligar abre o discador do seu aparelho.",
-    link: { href: "/app/connections", rotulo: "Abrir Conexões" },
+    titulo: "Connect the voice channel",
+    texto: "In Connections, on the voice tab, scan the QR code with the WhatsApp of the number that will make calls. Without this, the Call button opens your device's dialer.",
+    link: { href: "/app/connections", rotulo: "Open Connections" },
   },
   {
-    titulo: "Libere o microfone",
-    texto: "Na primeira ligação pelo CRM, o navegador pergunta se pode usar o microfone. Clique em Permitir.",
+    titulo: "Allow the microphone",
+    texto: "On the first call from the CRM, the browser asks whether it can use the microphone. Click Allow.",
   },
   {
-    titulo: "Importe a lista e comece",
-    texto: "Em Importar planilha, suba os leads. Depois clique em Vamos começar, ligue, marque o resultado e vá para o próximo.",
+    titulo: "Import the list and start",
+    texto: "In Import spreadsheet, upload the leads. Then click Let's start, call, mark the outcome and move on to the next one.",
   },
 ];
 
@@ -54,9 +54,9 @@ export function GuiaDoColdCall({ aoFechar }: { aoFechar: () => void }) {
     <Dialog open onOpenChange={(aberto) => !aberto && fechar()}>
       <DialogContent className="max-h-[90dvh] max-w-xl overflow-y-auto" data-testid="guia-do-cold-call">
         <DialogHeader>
-          <DialogTitle>{t("Como deixar o Cold Call funcionando")}</DialogTitle>
+          <DialogTitle>{t("How to get Cold Call working")}</DialogTitle>
         </DialogHeader>
-        <p className="text-sm text-text-muted">{t("São poucos passos, e você só faz uma vez em cada aparelho.")}</p>
+        <p className="text-sm text-text-muted">{t("It only takes a few steps, and you do it once on each device.")}</p>
 
         <ol className="flex flex-col gap-3">
           {PASSOS.map((passo, i) => (
@@ -84,19 +84,19 @@ export function GuiaDoColdCall({ aoFechar }: { aoFechar: () => void }) {
           className="rounded-xl border border-border/70 bg-surface px-3 py-2 text-sm text-text"
           data-testid="status-do-canal-de-voz"
         >
-          {t("Canal de voz")}:{" "}
+          {t("Voice channel")}:{" "}
           <strong className={conectado ? "text-accent" : "text-warning"}>
-            {conectado ? t("conectado") : t("aguardando o número ser conectado")}
+            {conectado ? t("connected") : t("waiting for the number to be connected")}
           </strong>
         </p>
 
         <p className="text-xs leading-relaxed text-text-muted">
-          {t("Todos ligam pelo mesmo número, então conte com uma ligação por vez.")}
+          {t("Everyone calls from the same number, so expect one call at a time.")}
         </p>
 
         <div className="flex justify-end">
           <Button onClick={fechar} data-testid="guia-entendi">
-            {t("Entendi")}
+            {t("Got it")}
           </Button>
         </div>
       </DialogContent>

@@ -17,11 +17,6 @@ import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
 afterEach(cleanup);
 
 describe("recuperação de senha", () => {
-  it("em espanhol: o rótulo do e-mail traduzido", () => {
-    render(<IdiomaProvider locale="es"><ForgotPasswordForm /></IdiomaProvider>);
-    expect(traduzir("Email", "es")).not.toBe("Email");
-    expect(screen.getByLabelText(traduzir("Email", "es"))).toBeTruthy();
-  });
 
   it("em português, como antes: « Email »", () => {
     render(<IdiomaProvider locale="pt-BR"><ForgotPasswordForm /></IdiomaProvider>);

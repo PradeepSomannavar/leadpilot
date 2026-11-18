@@ -31,9 +31,9 @@ import {
 
 /** As três antecedências que a tela oferece, na ordem em que se leem. */
 const ANTCEDENCIAS: ReadonlyArray<{ min: 15 | 60 | 1440; rotulo: string }> = [
-  { min: 15, rotulo: "15 minutos" },
-  { min: 60, rotulo: "1 hora" },
-  { min: 1440, rotulo: "1 dia" },
+  { min: 15, rotulo: "15 minutes" },
+  { min: 60, rotulo: "1 hour" },
+  { min: 1440, rotulo: "1 day" },
 ];
 
 export function TaskReminderPrefs() {
@@ -71,16 +71,16 @@ export function TaskReminderPrefs() {
 
   return (
     <Card className="p-6">
-      <h2 className="text-base font-semibold">{t("Lembretes de tarefa")}</h2>
+      <h2 className="text-base font-semibold">{t("Task reminders")}</h2>
       <p className="mt-1 text-sm text-muted-foreground">
         {t(
-          "O aviso fica na Central do responsável quando o prazo chega perto ou vence, mesmo que ninguém esteja com o site aberto. Se ele ligou o Push e esta instalação tem as chaves do Push (veja o aviso no topo da página), o aviso chega também no aparelho dele.",
+          "The notice stays in the responsible person's Notification center when the deadline nears or passes, even if nobody has the site open. If they turned on Push and this installation has the Push keys (see the notice at the top of the page), it also reaches their device.",
         )}
       </p>
 
       <div className="mt-4 flex items-center justify-between gap-4">
         <Label htmlFor="lembrete-task-due" className="font-normal">
-          {t("Avisar quando a tarefa está perto do vencimento")}
+          {t("Notify when a task is near its deadline")}
         </Label>
         <Switch
           id="lembrete-task-due"
@@ -94,7 +94,7 @@ export function TaskReminderPrefs() {
       {pref.task_due ? (
         <div className="mt-3 flex items-center justify-between gap-4 pl-1">
           <Label htmlFor="lembrete-antecedencia" className="text-sm font-normal text-muted-foreground">
-            {t("Antecedência do aviso")}
+            {t("Notice lead time")}
           </Label>
           <select
             id="lembrete-antecedencia"
@@ -121,7 +121,7 @@ export function TaskReminderPrefs() {
 
       <div className="mt-4 flex items-center justify-between gap-4">
         <Label htmlFor="lembrete-task-overdue" className="font-normal">
-          {t("Avisar quando a tarefa vence sem conclusão")}
+          {t("Notify when a task passes its deadline unfinished")}
         </Label>
         <Switch
           id="lembrete-task-overdue"
@@ -133,13 +133,13 @@ export function TaskReminderPrefs() {
       </div>
       {pref.task_overdue ? (
         <p className="mt-1 pl-1 text-xs text-muted-foreground">
-          {t("O aviso de vencimento sai uma vez por tarefa; não se repete a cada rodada.")}
+          {t("The overdue notice goes out once per task; it does not repeat every run.")}
         </p>
       ) : null}
 
       <div className="mt-4 flex items-center justify-between gap-4">
         <Label htmlFor="lembrete-whatsapp" className="font-normal">
-          {t("Receber também no WhatsApp")}
+          {t("Also receive it on WhatsApp")}
         </Label>
         <Switch
           id="lembrete-whatsapp"
@@ -152,7 +152,7 @@ export function TaskReminderPrefs() {
       {pref.whatsapp ? (
         <div className="mt-3 flex items-center justify-between gap-4 pl-1">
           <Label htmlFor="lembrete-whatsapp-numero" className="text-sm font-normal text-muted-foreground">
-            {t("Número com DDD, só dígitos")}
+            {t("Phone number with area code, digits only")}
           </Label>
           <Input
             id="lembrete-whatsapp-numero"
@@ -172,17 +172,17 @@ export function TaskReminderPrefs() {
 
       {erro ? (
         <p className="mt-3 text-sm text-destructive" data-testid="lembrete-erro">
-          {t("Não foi possível salvar. Tente de novo.")}
+          {t("Couldn't save. Try again.")}
         </p>
       ) : null}
 
       <p className="mt-4 text-xs text-muted-foreground">
         {t(
-          "O WhatsApp sai pelo número da empresa, e só quando ele estiver conectado. O aviso vai para o seu contato cadastrado no CRM.",
+          "The WhatsApp goes out from the company number, and only while it is connected. The notice goes to your contact registered in the CRM.",
         )}
       </p>
       <div className="sr-only" aria-live="polite">
-        {salvando ? t("Salvando…") : ""}
+        {salvando ? t("Saving…") : ""}
       </div>
     </Card>
   );

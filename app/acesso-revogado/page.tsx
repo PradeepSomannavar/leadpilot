@@ -6,7 +6,7 @@ import { normalizarIdioma } from "@/lib/i18n/idiomas";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { signOut } from "@/app/actions/auth/signOut";
 
-export const metadata = { title: "Acesso revogado" };
+export const metadata = { title: "Access revoked" };
 
 /**
  * Tela terminal de quem TINHA acesso e não tem mais.
@@ -39,10 +39,10 @@ export default async function AcessoRevogadoPage() {
     <IdiomaProvider locale={idioma}>
       <main className="flex min-h-screen items-center justify-center p-8">
         <Card className="w-full max-w-md space-y-4 p-8 text-center">
-          <h1 className="text-2xl font-semibold">{traduzir("Acesso revogado", idioma)}</h1>
+          <h1 className="text-2xl font-semibold">{traduzir("Access revoked", idioma)}</h1>
           <p className="text-sm text-muted-foreground">
             {traduzir(
-              "Seu acesso a esta organização foi retirado. Se você acredita que isso é um engano, fale com quem administra a empresa — só ela pode devolvê-lo.",
+              "Your access to this organization has been removed. If you believe this is a mistake, talk to whoever administers the company — only they can restore it.",
               idioma,
             )}
           </p>
@@ -58,13 +58,13 @@ export default async function AcessoRevogadoPage() {
           */}
           <p className="rounded-md border border-amber-300/60 bg-amber-50 px-4 py-3 text-sm dark:border-amber-500/30 dark:bg-amber-950/20">
             {traduzir(
-              "Recebeu um convite novo? Abra o link que chegou no seu e-mail — ele funciona mesmo com esta tela aberta, e devolve o seu acesso.",
+              "Got a new invite? Open the link that arrived in your email — it works even with this screen open, and it restores your access.",
               idioma,
             )}
           </p>
           <form action={signOut}>
             <Button type="submit" className="w-full">
-              {traduzir("Sair", idioma)}
+              {traduzir("Log out", idioma)}
             </Button>
           </form>
         </Card>

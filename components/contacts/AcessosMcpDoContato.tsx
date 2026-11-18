@@ -41,13 +41,13 @@ export function AcessosMcpDoContato({ contactId }: { contactId: string }) {
     try {
       const r = await revogarAcessoMcpDoContato(contactId, id);
       if (!r.ok) {
-        toast.error(t("Não foi possível revogar o acesso."));
+        toast.error(t("Could not revoke the access."));
         return;
       }
       toast.success(
         r.data.revogadaNoTerceiro
-          ? t("Acesso revogado no sistema externo e apagado daqui.")
-          : t("Acesso apagado daqui. O sistema externo não confirmou a revogação."),
+          ? t("Access revoked in the external system and deleted here.")
+          : t("Access deleted here. The external system did not confirm the revocation."),
       );
       await carregar();
     } finally {
@@ -59,15 +59,15 @@ export function AcessosMcpDoContato({ contactId }: { contactId: string }) {
   return (
     <Card className="space-y-3 p-4" data-testid="acessos-mcp-do-contato">
       <div>
-        <h2 className="text-lg font-semibold">{t("Acessos a sistemas externos")}</h2>
+        <h2 className="text-lg font-semibold">{t("Access to external systems")}</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          {t("Contas de outros sistemas que este cliente autorizou o agente a acessar pela conversa.")}
+          {t("Accounts in other systems that this customer authorized the agent to access through the conversation.")}
         </p>
       </div>
-      {acessos === null ? <p className="text-sm text-muted-foreground">{t("Carregando…")}</p> : null}
+      {acessos === null ? <p className="text-sm text-muted-foreground">{t("Loading…")}</p> : null}
       {acessos !== null && acessos.length === 0 ? (
         <p className="text-sm text-muted-foreground" data-testid="sem-acessos-mcp">
-          {t("Nenhum acesso ativo.")}
+          {t("No active access.")}
         </p>
       ) : null}
       {acessos && acessos.length > 0 ? (
@@ -77,18 +77,18 @@ export function AcessosMcpDoContato({ contactId }: { contactId: string }) {
               <div className="space-y-0.5 text-sm">
                 <p className="font-medium">{a.servidorNome}</p>
                 <p className="text-xs text-muted-foreground">
-                  {t("Desde")} {format(new Date(a.desde), "dd/MM/yyyy HH:mm")}
-                  {a.ultimoUso ? ` · ${t("último uso")} ${format(new Date(a.ultimoUso), "dd/MM/yyyy HH:mm")}` : ""}
-                  {a.revogarApos ? ` · ${t("revogação agendada")} ${format(new Date(a.revogarApos), "dd/MM/yyyy HH:mm")}` : ""}
+                  {t("Since")} {format(new Date(a.desde), "dd/MM/yyyy HH:mm")}
+                  {a.ultimoUso ? ` · ${t("last used")} ${format(new Date(a.ultimoUso), "dd/MM/yyyy HH:mm")}` : ""}
+                  {a.revogarApos ? ` · ${t("revocation scheduled")} ${format(new Date(a.revogarApos), "dd/MM/yyyy HH:mm")}` : ""}
                 </p>
                 {a.escopos.length > 0 ? (
                   <p className="text-xs text-muted-foreground">
-                    {t("Escopos")}: <code>{a.escopos.join(" ")}</code>
+                    {t("Scopes")}: <code>{a.escopos.join(" ")}</code>
                   </p>
                 ) : null}
               </div>
               <Button size="sm" variant="destructive" disabled={revogando !== null} onClick={() => void revogar(a.id)} data-testid={`revogar-acesso-${a.id}`}>
-                {revogando === a.id ? t("Revogando…") : t("Revogar")}
+                {revogando === a.id ? t("Revoking…") : t("Revoke")}
               </Button>
             </li>
           ))}

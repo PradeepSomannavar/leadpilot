@@ -308,7 +308,7 @@ export async function casarOrigemPorHorario(
  * (`ROTULO_DE_ANUNCIO.site` em `nascimento-do-lead.ts`, que não é importado
  * aqui para este arquivo não puxar o nascimento do card inteiro).
  */
-const ETIQUETA_DO_SITE = "Site";
+const ETIQUETA_DO_SITE = "Website";
 
 /** O que a estampa do site grava, e que a dedução desfeita tem de tirar. */
 const CHAVES_DA_ORIGEM_DO_SITE = new Set([

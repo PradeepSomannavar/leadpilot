@@ -70,22 +70,22 @@ describe("normalizePersonName", () => {
 
 describe("suggestColumnMapping", () => {
   it("reconhece cabeçalhos pt-BR", () => {
-    const m = suggestColumnMapping(["Empresa", "CNPJ", "Pessoa", "Telefone", "Cargo"]);
-    expect(m.company_name).toBe("Empresa");
+    const m = suggestColumnMapping(["Business", "CNPJ", "Person", "Phone", "Job title"]);
+    expect(m.company_name).toBe("Business");
     expect(m.cnpj).toBe("CNPJ");
-    expect(m.person_name).toBe("Pessoa");
-    expect(m.phone).toBe("Telefone");
-    expect(m.job_title).toBe("Cargo");
+    expect(m.person_name).toBe("Person");
+    expect(m.phone).toBe("Phone");
+    expect(m.job_title).toBe("Job title");
   });
 });
 
 describe("applyMapping", () => {
   it("extrai campos pela coluna mapeada", () => {
-    const headers = ["Razão", "CNPJ", "Nome", "Fone"];
+    const headers = ["Razão", "CNPJ", "Name", "Fone"];
     const mapping = {
       legal_name: "Razão",
       cnpj: "CNPJ",
-      person_name: "Nome",
+      person_name: "Name",
       phone: "Fone",
     };
     const row = applyMapping(headers, ["Globo", "11222333000181", "José", "85999991111"], mapping);

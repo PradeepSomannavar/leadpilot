@@ -41,7 +41,7 @@ describe("montarMensagemDoValidador", () => {
 
   it("select lista as opções", () => {
     const msg = montarMensagemDoValidador(
-      [{ key: "cor", label: "Cor", type: "select", options: ["Azul", "Vermelha"] }],
+      [{ key: "cor", label: "Color", type: "select", options: ["Blue", "Vermelha"] }],
       [],
       [],
     );
@@ -260,11 +260,11 @@ describe("validarRespostaDoFluxo", () => {
       runModelCallMock.mockResolvedValue({ result: { text: JSON.stringify(json) } } as never);
 
     it('"moto de uns 15 mil" não vira a opção "Outra"', async () => {
-      respostaDoModelo({ respostas: [{ campo: "modelo_interesse", valor: "Outra" }] });
+      respostaDoModelo({ respostas: [{ campo: "modelo_interesse", valor: "Other" }] });
       const r = await validarRespostaDoFluxo(db, cfg, { tenantId: "o", leadId: "l", jobId: "j" }, {
         perguntas: [
           { key: "cpf", label: "CPF", type: "cpf" },
-          { key: "modelo_interesse", label: "Modelo de interesse", type: "select", options: ["CG 160", "Fazer 250", "XRE 300", "Outra"] },
+          { key: "modelo_interesse", label: "Modelo de interesse", type: "select", options: ["CG 160", "Fazer 250", "XRE 300", "Other"] },
         ],
         preenchidos: [],
         mensagens: [],
@@ -330,7 +330,7 @@ describe("validarRespostaDoFluxo", () => {
       modelo({ respostas: [{ campo: "tem_cnh", valor: "true" }, { campo: "nome_completo", valor: "Lia Mendes" }] });
       const perguntas = [
         { key: "tem_cnh", label: "Tem CNH", type: "boolean" as const },
-        { key: "nome_completo", label: "Nome completo", type: "text" as const },
+        { key: "nome_completo", label: "Full name", type: "text" as const },
       ];
       expect(
         await validarRespostaDoFluxo(db, cfg, ids, { perguntas, preenchidos: [], mensagens: [], textoAtual: "sim, quero financiar", perguntaAtual: null }, { log: logger }),
@@ -351,7 +351,7 @@ describe("validarRespostaDoFluxo", () => {
     });
 
     it('data: "nasci em 12/03/1990" não sustenta 1985-07-20; a data escrita entra', async () => {
-      const perguntas = [{ key: "nascimento", label: "Data de nascimento", type: "date" as const }];
+      const perguntas = [{ key: "nascimento", label: "Date of birth", type: "date" as const }];
       modelo({ respostas: [{ campo: "nascimento", valor: "1985-07-20" }] });
       expect(
         await validarRespostaDoFluxo(db, cfg, ids, { perguntas, preenchidos: [], mensagens: [], textoAtual: "nasci em 12/03/1990", perguntaAtual: "nascimento" }, { log: logger }),

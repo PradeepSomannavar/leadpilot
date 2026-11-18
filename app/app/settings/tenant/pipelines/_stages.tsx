@@ -72,9 +72,9 @@ export type Papel = "nenhum" | "won" | "lost";
  * perguntar "das duas o quê?". Se o cabeçalho sair, estes textos saem junto.
  */
 const ROTULO_DO_PAPEL: Readonly<Record<Papel, string>> = {
-  nenhum: "Nada especial",
-  won: "Aqui o cliente fecha",
-  lost: "Aqui o cliente desiste",
+  nenhum: "Nothing special",
+  won: "This is where the client closes",
+  lost: "This is where the client gives up",
 };
 
 export function papelDaEtapa(etapa: EtapaDoFunil): Papel {
@@ -145,7 +145,7 @@ export function contagemDeNegocios(
   n: number,
   t: (texto: string) => string = (texto) => texto,
 ): string {
-  return `${n} ${n === 1 ? t("negócio") : t("negócios")}`;
+  return `${n} ${n === 1 ? t("deal") : t("deals")}`;
 }
 
 /**
@@ -200,10 +200,10 @@ const LARGURA = {
  * antigo, que é exatamente o defeito que estes rótulos existem para consertar.
  */
 export const ROTULO = {
-  nome: "Nome da coluna (clique para renomear)",
-  chance: "Chance de fechamento (0 a 100)",
-  ordem: "Ordem",
-  papel: "O que acontece nesta coluna",
+  nome: "Column name (click to rename)",
+  chance: "Chance of closing (0 to 100)",
+  ordem: "Order",
+  papel: "What happens in this column",
 } as const;
 
 /**
@@ -226,17 +226,17 @@ export function fraseDaTaxa(
   t: (texto: string) => string = (texto) => texto,
 ): string {
   if (taxa.total === 0 || taxa.percentual === null) {
-    return t("Sem dados no período — nenhum negócio encerrado passou por esta etapa.");
+    return t("No data in the period — no closed deal went through this stage.");
   }
   const passaram = `${contagemDeNegocios(taxa.total, t)} ${
     taxa.total === 1
-      ? t("encerrado passou por esta etapa")
-      : t("encerrados passaram por esta etapa")
+      ? t("closed went through this stage")
+      : t("closed went through this stage")
   }`;
   const fechamento = `${taxa.ganhos} ${
-    taxa.ganhos === 1 ? t("foi ganho") : t("foram ganhos")
+    taxa.ganhos === 1 ? t("was won") : t("were won")
   } (${taxa.percentual}%)`;
-  const veredito = taxa.sugestao === null ? ` ${t("Poucos casos para sugerir.")}` : "";
+  const veredito = taxa.sugestao === null ? ` ${t("Too few cases to suggest.")}` : "";
   return `${passaram}; ${fechamento}.${veredito}`;
 }
 
@@ -250,7 +250,7 @@ export function periodoDaTaxa(
   fim: string,
   t: (texto: string) => string = (texto) => texto,
 ): string {
-  return t("Período: de {inicio} a {fim}")
+  return t("Period: from {inicio} to {fim}")
     .replace("{inicio}", format(new Date(inicio), "dd/MM/yyyy"))
     .replace("{fim}", format(new Date(fim), "dd/MM/yyyy"));
 }
@@ -274,11 +274,11 @@ export function fraseDeTempoNaEtapa(
   t: (texto: string) => string = (texto) => texto,
 ): string | null {
   if (linha.quantidade === 0 || linha.horas_mediana === null) return null;
-  const mediana = t("mediana de {horas} h desde a entrada (stage_changed_at)").replace(
+  const mediana = t("median of {horas} h since entering (stage_changed_at)").replace(
     "{horas}",
     String(linha.horas_mediana),
   );
-  return `${contagemDeNegocios(linha.quantidade, t)} ${t("nesta etapa agora")} — ${mediana}.`;
+  return `${contagemDeNegocios(linha.quantidade, t)} ${t("in this stage now")} — ${mediana}.`;
 }
 
 /**
@@ -302,12 +302,12 @@ export function fraseDosFluxosDaEtapa(
   t: (texto: string) => string = (texto) => texto,
 ): string | null {
   if (!Array.isArray(etapa.fluxos)) return null;
-  if (etapa.fluxos.length === 0) return t("Nenhum fluxo de follow-up armado nesta etapa.");
+  if (etapa.fluxos.length === 0) return t("No follow-up flow armed on this stage.");
   // O fluxo que o motor barra por falta de agente aparece, mas marcado: ele
   // existe e está parado, e é esse o conserto que quem lê precisa fazer.
-  const aviso = t("não dispara: nenhum agente com follow-up ligado arma este fluxo");
+  const aviso = t("won't fire: no agent with follow-up turned on arms this flow");
   const nomes = etapa.fluxos.map((f) => (f.sem_agente ? `${f.name} (${aviso})` : f.name)).join(", ");
-  return `${t("Fluxos de follow-up armados nesta etapa:")} ${nomes}.`;
+  return `${t("Follow-up flows armed on this stage:")} ${nomes}.`;
 }
 
 /**
@@ -341,7 +341,7 @@ function SugestaoDeTaxa({
     <div className="space-y-1">
       <p className="text-xs leading-snug text-text-muted" data-testid={`taxa-${taxa.etapa_id}`}>
         {fraseDaTaxa(taxa, t)} {periodoDaTaxa(inicio, fim, t)}
-        {truncado ? ` ${t("Amostra limitada: este número cobre só parte do período.")}` : ""}
+        {truncado ? ` ${t("Limited sample: this number covers only part of the period.")}` : ""}
       </p>
       {sugestao !== null ? (
         <Button
@@ -351,7 +351,7 @@ function SugestaoDeTaxa({
           data-testid={`usar-taxa-${taxa.etapa_id}`}
           onClick={() => aoAceitar(sugestao)}
         >
-          {t("Usar {chance}%?").replace("{chance}", String(sugestao))}
+          {t("Use {chance}%?").replace("{chance}", String(sugestao))}
         </Button>
       ) : null}
     </div>
@@ -387,14 +387,14 @@ export function StagesSection({
   if (consulta.isError) {
     return (
       <p className="text-sm text-text-muted" data-testid="etapas-erro-leitura">
-        {t("Não foi possível carregar as etapas deste funil agora. Recarregue a página.")}
+        {t("Couldn't load this pipeline's stages right now. Reload the page.")}
       </p>
     );
   }
   if (!consulta.data) {
     return (
       <p className="text-sm text-text-muted" data-testid="etapas-carregando">
-        {t("Carregando as etapas deste funil…")}
+        {t("Loading this pipeline's stages…")}
       </p>
     );
   }
@@ -416,7 +416,7 @@ export function StagesSection({
     editar.mutate(
       { stageId: etapaId, patch },
       {
-        onSuccess: () => toast.success(t("Etapa atualizada.")),
+        onSuccess: () => toast.success(t("Stage updated.")),
         onError: (e) => {
           const texto = mensagemDeErro(e, t);
           setErro({ etapaId, texto, sobrePapel });
@@ -443,8 +443,8 @@ export function StagesSection({
         papel,
         texto:
           papel === "won"
-            ? `${t("Só uma etapa pode ser a de fechamento. Marcar esta desmarca")} «${atual.name}».`
-            : `${t("Só uma etapa pode ser a de perda. Marcar esta desmarca")} «${atual.name}».`,
+            ? `${t("Only one stage can be the closing one. Marking this one unmarks")} «${atual.name}».`
+            : `${t("Only one stage can be the lost one. Marking this one unmarks")} «${atual.name}».`,
       });
       return;
     }
@@ -458,7 +458,7 @@ export function StagesSection({
       {
         onSuccess: () => {
           setArquivamento(null);
-          toast.success(`«${etapa.name}» ${t("saiu do quadro.")}`);
+          toast.success(`«${etapa.name}» ${t("left the board.")}`);
         },
         onError: (e) => {
           // Negócios parados na etapa não é recusa final: é a pergunta "para
@@ -483,7 +483,7 @@ export function StagesSection({
     criar.mutate(nome, {
       onSuccess: () => {
         setNova(null);
-        toast.success(`«${nome}» ${t("entrou no fim do funil.")}`);
+        toast.success(`«${nome}» ${t("entered at the end of the pipeline.")}`);
       },
       onError: (e) => setErro({ etapaId: null, texto: mensagemDeErro(e, t) }),
     });
@@ -492,17 +492,17 @@ export function StagesSection({
   return (
     <div className="scroll-mt-20 space-y-4" id={ancoraDasEtapas(pipelineId)} data-testid={`etapas-${pipelineId}`}>
       <div className="space-y-1">
-        <h3 className="text-sm font-semibold">{t("Etapas deste funil")}</h3>
+        <h3 className="text-sm font-semibold">{t("Stages of this pipeline")}</h3>
         <p className="max-w-3xl text-sm leading-relaxed text-text-muted">
           {t(
-            "Estas são as colunas do seu quadro, na ordem em que o cliente avança. Você pode renomear, criar, reordenar e arquivar.",
+            "These are your board's columns, in the order the client moves through them. You can rename, create, reorder, and archive.",
           )}
         </p>
         <p className="max-w-3xl text-sm leading-relaxed text-text-muted">
-          {t("Duas colunas têm papel especial: a")} <strong>{t("de fechamento")}</strong>{" "}
-          {t("é onde o negócio vira venda, e a")} <strong>{t("de perda")}</strong>{" "}
+          {t("Two columns have a special role: the")} <strong>{t("closing stage")}</strong>{" "}
+          {t("is where the deal turns into a sale, and the")} <strong>{t("lost stage")}</strong>{" "}
           {t(
-            "é onde ele se perde. Cada funil precisa de uma de cada — por isso a marcação se muda de lugar, não se apaga.",
+            "is where it's lost. Every pipeline needs one of each — that's why the mark moves to another column instead of being removed.",
           )}
         </p>
       </div>
@@ -607,7 +607,7 @@ export function StagesSection({
                       {/* Este bloco não tem período: o corte é na leitura dos
                           negócios abertos, e a frase diz isso — não a da taxa. */}
                       {corpoDasTaxas?.tempo_na_etapa?.truncado
-                        ? ` ${t("Amostra limitada: este número cobre só parte dos negócios abertos do funil.")}`
+                        ? ` ${t("Limited sample: this figure covers only part of the pipeline's open deals.")}`
                         : ""}
                     </p>
                   ) : null}
@@ -627,7 +627,7 @@ export function StagesSection({
                   <Button
                     variant="ghost"
                     size="icon"
-                    aria-label={`${t("Mover")} «${etapa.name}» ${t("uma coluna para trás")}`}
+                    aria-label={`${t("Move")} «${etapa.name}» ${t("one column back")}`}
                     data-testid={`subir-${etapa.id}`}
                     disabled={i === 0 || ocupado}
                     onClick={() =>
@@ -639,7 +639,7 @@ export function StagesSection({
                   <Button
                     variant="ghost"
                     size="icon"
-                    aria-label={`${t("Mover")} «${etapa.name}» ${t("uma coluna para frente")}`}
+                    aria-label={`${t("Move")} «${etapa.name}» ${t("one column forward")}`}
                     data-testid={`descer-${etapa.id}`}
                     disabled={i === etapas.length - 1 || ocupado}
                     onClick={() =>
@@ -661,7 +661,7 @@ export function StagesSection({
                     disabled={ocupado}
                   >
                     <SelectTrigger
-                      aria-label={`${t("Papel de")} «${etapa.name}» ${t("no funil")}`}
+                      aria-label={`${t("Role of")} «${etapa.name}» ${t("in the pipeline")}`}
                       data-testid={`papel-${etapa.id}`}
                     >
                       <SelectValue />
@@ -688,7 +688,7 @@ export function StagesSection({
                   }}
                 >
                   <Archive size={16} className="mr-1" aria-hidden />
-                  {t("Arquivar")}
+                  {t("Archive")}
                 </Button>
               </div>
 
@@ -699,7 +699,7 @@ export function StagesSection({
                   carrega nome, chance, ordem, papel e arquivar. */}
               <div className="flex flex-wrap items-center gap-2 text-xs text-text-muted">
                 <span className="font-medium">
-                  {t("Janela de esfriando (vazio = 24 h de padrão)")}
+                  {t("Going-cold window (empty = 24 h default)")}
                 </span>
                 <JanelaDaEtapa
                   key={`janela-${etapa.id}-${etapa.expected_duration_hours ?? "padrao"}`}
@@ -740,17 +740,17 @@ export function StagesSection({
                   checked={etapa.avisar_na_central === true}
                   onCheckedChange={(v) => aplicar(etapa.id, { avisar_na_central: v })}
                   disabled={ocupado}
-                  aria-label={`${t("Avisar a equipe na Central quando um negócio entrar em")} «${etapa.name}»`}
+                  aria-label={`${t("Notify the team in the Notification center when a deal enters")} «${etapa.name}»`}
                   data-testid={`avisar-${etapa.id}`}
                 />
-                {t("Avisar a equipe na Central quando um negócio entrar aqui")}
+                {t("Notify the team in the Notification center when a deal enters here")}
               </label>
 
               {passo && (
                 <p className="text-xs text-text-muted" data-testid={`passo-de-${etapa.id}`}>
-                  {t("O assistente usa esta etapa para")} «{t(ROTULO_DO_PASSO[passo])}».{" "}
+                  {t("The assistant uses this stage to")} «{t(ROTULO_DO_PASSO[passo])}».{" "}
                   <a className="underline underline-offset-2" href={`#${ancoraMapeamento}`}>
-                    {t("Mudar isso")}
+                    {t("Change this")}
                   </a>
                 </p>
               )}
@@ -767,10 +767,10 @@ export function StagesSection({
                       data-testid={`confirmar-papel-sim-${etapa.id}`}
                       onClick={() => aplicar(etapa.id, patchDePapel(etapa, confirmandoAqui.papel))}
                     >
-                      {t("Marcar mesmo assim")}
+                      {t("Mark anyway")}
                     </Button>
                     <Button size="sm" variant="ghost" onClick={() => setConfirmacao(null)}>
-                      {t("Cancelar")}
+                      {t("Cancel")}
                     </Button>
                   </div>
                 </Card>
@@ -787,11 +787,11 @@ export function StagesSection({
                     </p>
                   ) : arquivandoAqui.negocios === null ? (
                     <p className="text-sm leading-relaxed">
-                      {t("Arquivar")} «{etapa.name}»?{" "}
+                      {t("Archive")} «{etapa.name}»?{" "}
                       {t(
-                        "A coluna sai do quadro e para de receber negócios novos. Nada é apagado — o histórico de quem passou por ela continua guardado —, mas",
+                        "The column leaves the board and stops receiving new deals. Nothing is deleted — the history of everyone who passed through it stays stored —, but",
                       )}{" "}
-                      <strong>{t("não dá para trazer a coluna de volta por aqui")}</strong>.
+                      <strong>{t("there's no way to bring the column back from here")}</strong>.
                     </p>
                   ) : destinos.length === 0 ? (
                     // Sem destino possível não há pergunta a fazer — e mandar
@@ -799,19 +799,19 @@ export function StagesSection({
                     <p className="text-sm leading-relaxed" data-testid={`arquivar-sem-destino-${etapa.id}`}>
                       {contagemDeNegocios(arquivandoAqui.negocios, t)}{" "}
                       {arquivandoAqui.negocios === 1
-                        ? t("está nesta etapa e não há outra coluna em aberto para recebê-lo.")
+                        ? t("is at this stage and there's no other open column to receive it.")
                         : t(
-                            "estão nesta etapa e não há outra coluna em aberto para recebê-los.",
+                            "are at this stage and there's no other open column to receive them.",
                           )}{" "}
-                      {t("Crie uma etapa antes de arquivar")} «{etapa.name}».
+                      {t("Create a stage before archiving")} «{etapa.name}».
                     </p>
                   ) : (
                     <>
                       <p className="text-sm leading-relaxed" data-testid={`arquivar-pergunta-${etapa.id}`}>
                         {contagemDeNegocios(arquivandoAqui.negocios, t)}{" "}
                         {arquivandoAqui.negocios === 1
-                          ? t("está nesta etapa. Para onde ele vai?")
-                          : t("estão nesta etapa. Para onde eles vão?")}
+                          ? t("is at this stage. Where does it go?")
+                          : t("are at this stage. Where do they go?")}
                       </p>
                       <div className="sm:w-72">
                         <Select
@@ -821,10 +821,10 @@ export function StagesSection({
                           }
                         >
                           <SelectTrigger
-                            aria-label={`${t("Para onde vão os negócios de")} «${etapa.name}»`}
+                            aria-label={`${t("Where the deals from")} «${etapa.name}»`}
                             data-testid={`destino-${etapa.id}`}
                           >
-                            <SelectValue placeholder={t("Escolha a etapa")} />
+                            <SelectValue placeholder={t("Choose the stage")} />
                           </SelectTrigger>
                           <SelectContent>
                             {destinos.map((d) => (
@@ -852,12 +852,12 @@ export function StagesSection({
                       className="text-sm leading-relaxed text-warning-fg"
                       data-testid={`arquivar-perde-passo-${etapa.id}`}
                     >
-                      {t("Esta etapa é a que o assistente usa para")} «{t(ROTULO_DO_PASSO[passo])}».{" "}
+                      {t("This is the stage the assistant uses to")} «{t(ROTULO_DO_PASSO[passo])}».{" "}
                       {t(
-                        "Arquivando, ele para de mover o card nesse passo até você escolher outra etapa em",
+                        "By archiving it, it stops moving the card at that step until you choose another stage in",
                       )}{" "}
                       <a className="underline underline-offset-2" href={`#${ancoraMapeamento}`}>
-                        «{t("Para onde o card vai em cada passo")}»
+                        «{t("Where the card goes at each step")}»
                       </a>
                       .
                     </p>
@@ -878,12 +878,12 @@ export function StagesSection({
                         onClick={() => pedirArquivamento(etapa, arquivandoAqui.destino)}
                       >
                         {arquivandoAqui.negocios === null
-                          ? t("Arquivar")
-                          : t("Mover os negócios e arquivar")}
+                          ? t("Archive")
+                          : t("Move the deals and archive")}
                       </Button>
                     )}
                     <Button size="sm" variant="ghost" onClick={() => setArquivamento(null)}>
-                      {arquivandoAqui.erro ? t("Fechar") : t("Cancelar")}
+                      {arquivandoAqui.erro ? t("Close") : t("Cancel")}
                     </Button>
                   </div>
                 </Card>
@@ -901,7 +901,7 @@ export function StagesSection({
                       <>
                         {" "}
                         <a className="underline underline-offset-2" href={`#${ancoraMapeamento}`}>
-                          {t("Ir para o mapeamento do assistente")}
+                          {t("Go to the assistant mapping")}
                         </a>
                         .
                       </>
@@ -917,7 +917,7 @@ export function StagesSection({
       {nova === null ? (
         <Button variant="ghost" size="sm" data-testid="nova-etapa" onClick={() => setNova("")}>
           <Plus size={16} className="mr-1" aria-hidden />
-          {t("Acrescentar etapa ao fim")}
+          {t("Add stage to the end")}
         </Button>
       ) : (
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -925,8 +925,8 @@ export function StagesSection({
             autoFocus
             value={nova}
             maxLength={80}
-            placeholder={t("Nome da nova coluna")}
-            aria-label={t("Nome da nova etapa")}
+            placeholder={t("New column name")}
+            aria-label={t("New stage name")}
             data-testid="nova-etapa-nome"
             onChange={(e) => setNova(e.target.value)}
             onKeyDown={(e) => {
@@ -941,10 +941,10 @@ export function StagesSection({
             disabled={ocupado || nova.trim().length === 0}
             onClick={criarEtapa}
           >
-            {t("Criar")}
+            {t("Create")}
           </Button>
           <Button size="sm" variant="ghost" onClick={() => setNova(null)}>
-            {t("Cancelar")}
+            {t("Cancel")}
           </Button>
         </div>
       )}
@@ -1025,7 +1025,7 @@ function JanelaDaEtapa({
     const total = d * 24 + h;
     if (!Number.isInteger(d) || !Number.isInteger(h) || d < 0 || h < 0 || total < 1 || total > 8760) {
       restaurar();
-      toast.error(t("A janela de esfriando vai de 1 hora a 8760 horas (365 dias)."));
+      toast.error(t("The going-cold window ranges from 1 hour to 8760 hours (365 days)."));
       return;
     }
     if (total === gravada) return;
@@ -1042,7 +1042,7 @@ function JanelaDaEtapa({
     }
   }
 
-  const rotulo = t("Janela de esfriando");
+  const rotulo = t("Going-cold window");
   return (
     <span className="inline-flex items-center gap-1">
       <Input
@@ -1054,7 +1054,7 @@ function JanelaDaEtapa({
         value={dias}
         disabled={desabilitado}
         placeholder="0"
-        aria-label={`${rotulo} — ${t("dias")} — «${etapa.name}»`}
+        aria-label={`${rotulo} — ${t("days")} — «${etapa.name}»`}
         data-testid={`janela-dias-${etapa.id}`}
         onChange={(e) => setDias(e.target.value)}
         onBlur={(e) => {
@@ -1064,7 +1064,7 @@ function JanelaDaEtapa({
         onKeyDown={aoTeclar}
         className="w-[76px]"
       />
-      <span aria-hidden>{t("dias")}</span>
+      <span aria-hidden>{t("days")}</span>
       <Input
         ref={horaRef}
         type="number"
@@ -1074,7 +1074,7 @@ function JanelaDaEtapa({
         value={hora}
         disabled={desabilitado}
         placeholder="0"
-        aria-label={`${rotulo} — ${t("horas")} — «${etapa.name}»`}
+        aria-label={`${rotulo} — ${t("hours")} — «${etapa.name}»`}
         data-testid={`janela-horas-${etapa.id}`}
         onChange={(e) => setHora(e.target.value)}
         onBlur={(e) => {
@@ -1084,7 +1084,7 @@ function JanelaDaEtapa({
         onKeyDown={aoTeclar}
         className="w-[64px]"
       />
-      <span aria-hidden>{t("horas")}</span>
+      <span aria-hidden>{t("hours")}</span>
     </span>
   );
 }
@@ -1135,7 +1135,7 @@ function ProbabilidadeDaEtapa({
     const numero = Number(bruto);
     if (!Number.isInteger(numero) || numero < 0 || numero > 100) {
       setRascunho(etapa.win_probability == null ? "" : String(etapa.win_probability));
-      toast.error(t("A chance de fechamento vai de 0 a 100."));
+      toast.error(t("The chance of closing ranges from 0 to 100."));
       return;
     }
     if (numero === etapa.win_probability) return;
@@ -1154,7 +1154,7 @@ function ProbabilidadeDaEtapa({
       placeholder={fixa ? (etapa.is_won ? "100" : "0") : "—"}
       title={
         fixa
-          ? t("Etapa de fechamento ou de perda: a chance vale 100 e 0 na regra, sem calibração.")
+          ? t("Closing or lost stage: the chance is 100 and 0 by rule, with no calibration.")
           : t(ROTULO.chance)
       }
       aria-label={`${t(ROTULO.chance)} «${etapa.name}»`}
@@ -1218,7 +1218,7 @@ function NomeDaEtapa({
       value={rascunho}
       maxLength={80}
       disabled={desabilitado}
-      aria-label={`${t("Nome da etapa")} «${etapa.name}»`}
+      aria-label={`${t("Stage name")} «${etapa.name}»`}
       data-testid={`nome-${etapa.id}`}
       onChange={(e) => setRascunho(e.target.value)}
       onBlur={confirmar}

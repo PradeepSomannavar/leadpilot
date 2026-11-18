@@ -121,16 +121,16 @@ export const CANONICAL_LOST_REASONS = [
  * relatório "Perdas" (#1537) mostrarem o MESMO texto — e nunca a chave crua.
  */
 export const ROTULO_DO_MOTIVO_CANONICO: Record<(typeof CANONICAL_LOST_REASONS)[number], string> = {
-  requested_by_customer: "Cliente solicitou cancelamento",
-  price: "Preço",
-  no_response: "Sem resposta do cliente",
-  product_unavailable: "Produto indisponível",
-  cancelled_by_store: "Cancelado pela loja",
-  cancelled_by_customer: "Cancelado pelo cliente",
-  payment_failed: "Falha no pagamento",
-  other: "Outro motivo",
-  moved_to_another_pipeline: "Levado para outro funil",
-  opted_out_of_messages: "Pediu para não receber mensagens",
+  requested_by_customer: "Customer requested cancellation",
+  price: "Price",
+  no_response: "No response from customer",
+  product_unavailable: "Product unavailable",
+  cancelled_by_store: "Canceled by store",
+  cancelled_by_customer: "Canceled by customer",
+  payment_failed: "Payment failed",
+  other: "Other reason",
+  moved_to_another_pipeline: "Moved to another pipeline",
+  opted_out_of_messages: "Asked not to receive messages",
 };
 
 /** O rótulo pt-BR do motivo: o do canônico, ou o próprio texto do motivo do funil. */
@@ -149,7 +149,7 @@ export type CanonicalLostReason = (typeof CANONICAL_LOST_REASONS)[number];
  * de `fn_attendant_metrics`; categoriá-lo seria abrir a porta de contar
  * transferência como perda comercial.
  */
-export const CATEGORIAS_DE_PERDA = ["Cliente", "Concorrência", "Mérito", "Nós", "Ausência"] as const;
+export const CATEGORIAS_DE_PERDA = ["Client", "Concorrência", "Mérito", "Nós", "Ausência"] as const;
 export type CategoriaDePerda = (typeof CATEGORIAS_DE_PERDA)[number];
 
 /**
@@ -183,10 +183,10 @@ export const MAX_CATEGORIAS_DE_PERDA = 30;
  * e `requested_by_customer` são o cliente.
  */
 export const CATEGORIA_PADRAO_DO_MOTIVO: Partial<Record<CanonicalLostReason, CategoriaDePerda>> = {
-  requested_by_customer: "Cliente",
-  opted_out_of_messages: "Cliente",
-  cancelled_by_customer: "Cliente",
-  payment_failed: "Cliente",
+  requested_by_customer: "Client",
+  opted_out_of_messages: "Client",
+  cancelled_by_customer: "Client",
+  payment_failed: "Client",
   price: "Nós",
   product_unavailable: "Nós",
   cancelled_by_store: "Nós",

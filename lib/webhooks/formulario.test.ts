@@ -12,8 +12,8 @@ describe("campos numéricos de formulário webhook", () => {
   it("aceita os tipos número e moeda no schema", () => {
     expect(
       webhookFormFieldsSchema.safeParse([
-        { key: "quantidade", label: "Quantidade", type: "number", required: false },
-        { key: "faturamento", label: "Faturamento", type: "currency", required: false },
+        { key: "quantidade", label: "Quantity", type: "number", required: false },
+        { key: "faturamento", label: "Revenue", type: "currency", required: false },
       ]).success,
     ).toBe(true);
   });
@@ -22,10 +22,10 @@ describe("campos numéricos de formulário webhook", () => {
     const html = gerarHtmlDoFormulario(
       "https://crm.example/api/v1/webhooks/in/token",
       [
-        { key: "quantidade", label: "Quantidade", type: "number", required: true },
-        { key: "faturamento", label: "Faturamento", type: "currency", required: false },
+        { key: "quantidade", label: "Quantity", type: "number", required: true },
+        { key: "faturamento", label: "Revenue", type: "currency", required: false },
       ],
-      { nome: "Nome", telefone: "Telefone", email: "E-mail", enviar: "Enviar", selecione: "Selecione" },
+      { nome: "Name", telefone: "Phone", email: "Email", enviar: "Send", selecione: "Selecione" },
     );
     expect(html).toContain('name="quantidade" type="text" inputmode="decimal" pattern="[0-9]+([.][0-9]+)?"');
     expect(html).toContain('data-form-number="true" required');
@@ -42,8 +42,8 @@ describe("campos numéricos de formulário webhook", () => {
     // antes ele apagava a vírgula, e quem digitava "1,5" enviava 15 sem aviso nenhum.
     const html = gerarHtmlDoFormulario(
       "https://crm.example/api/v1/webhooks/in/token",
-      [{ key: "quantidade", label: "Quantidade", type: "number", required: false }],
-      { nome: "Nome", telefone: "Telefone", email: "E-mail", enviar: "Enviar", selecione: "Selecione" },
+      [{ key: "quantidade", label: "Quantity", type: "number", required: false }],
+      { nome: "Name", telefone: "Phone", email: "Email", enviar: "Send", selecione: "Selecione" },
     );
     const filtro = /numbers\.forEach\(\(input\) => input\.addEventListener\('input', \(\) => \{ (.*?) \}\)\);/.exec(html)?.[1];
     expect(filtro, "o HTML gerado não instala filtro no campo número").toBeTruthy();
@@ -72,8 +72,8 @@ describe("campos numéricos de formulário webhook", () => {
 
   it("normaliza campos tipados por chave e rejeita letras", () => {
     const fields = [
-      { key: "quantidade", label: "Quantidade", type: "number" as const, required: false },
-      { key: "faturamento", label: "Faturamento", type: "currency" as const, required: false },
+      { key: "quantidade", label: "Quantity", type: "number" as const, required: false },
+      { key: "faturamento", label: "Revenue", type: "currency" as const, required: false },
     ];
     expect(normalizarCamposNumericos({ quantidade: "12", faturamento: "R$ 1.250,00" }, fields)).toEqual({
       values: { quantidade: 12, faturamento: 1250 },

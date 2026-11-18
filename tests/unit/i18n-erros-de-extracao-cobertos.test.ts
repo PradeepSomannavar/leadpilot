@@ -4,7 +4,6 @@ import { join, relative, sep } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-import { DICIONARIO } from "@/lib/i18n/dicionario";
 
 const RAIZ = process.cwd();
 const DOCUMENTO = join(RAIZ, "lib/ai/rag/ingest/documento.ts");
@@ -75,17 +74,6 @@ describe("erros de extração que chegam à tela", () => {
     ).toEqual([]);
   });
 
-  it("toda chave de ErroDeExtracao tem espanhol", () => {
-    const { chaves } = mensagensDeErroDeExtracao(DOCUMENTO);
-    const semEspanhol = chaves
-      .filter(({ chave }) => !DICIONARIO[chave]?.es)
-      .map(({ chave, local }) => `${local} → ${JSON.stringify(chave)}`);
-
-    expect(
-      semEspanhol,
-      "ErroDeExtracao sem espanhol chega à tela em português porque a rota traduz err.message",
-    ).toEqual([]);
-  });
 
   it("a rota de upload traduz a mensagem de ErroDeExtracao antes de responder", () => {
     const rota = readFileSync(ROTA_UPLOAD, "utf8");

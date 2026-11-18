@@ -36,7 +36,7 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: h.limit }));
 vi.mock("@/lib/branding/saida", () => ({
-  marcaDaSaida: async () => ({ nome: "Marca", accent: "#206ce8" }),
+  marcaDaSaida: async () => ({ nome: "Branding", accent: "#206ce8" }),
 }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/channels/conexao-um-clique", async (original) => ({
@@ -61,7 +61,7 @@ const chamar = (corpo: unknown, cabecalhos: Record<string, string> = {}) =>
 const concluida = {
   channelSessionId: "sessao-1",
   phoneNumber: "+5511987650000",
-  displayName: "Loja",
+  displayName: "Store",
   webhookRegistrado: true,
 };
 
@@ -71,7 +71,7 @@ beforeEach(() => {
   h.provedor = "https://provedor.exemplo.com/api";
   h.role.mockResolvedValue({
     ok: true,
-    org: { orgId: "org-1", name: "Loja" },
+    org: { orgId: "org-1", name: "Store" },
     user: { id: "admin-1", idioma: "es" },
   });
   h.mfa.mockResolvedValue(false);
@@ -119,11 +119,11 @@ it("iniciar devolve a página e passa a organização da SESSÃO, nunca do corpo
   const [, ctx, opcoes] = h.iniciar.mock.calls[0] ?? [];
   expect(ctx).toMatchObject({
     organizationId: "org-1",
-    organizationNome: "Loja",
+    organizationNome: "Store",
     userId: "admin-1",
     idioma: "es",
   });
-  expect(opcoes).toEqual({ coexistencia: false, marca: "Marca", cor: "#206ce8" });
+  expect(opcoes).toEqual({ coexistencia: false, marca: "Branding", cor: "#206ce8" });
   expect(h.audit).not.toHaveBeenCalled();
 });
 
@@ -152,7 +152,7 @@ it("concluir grava e audita a conexão", async () => {
 
 it("recusa do fluxo sai com o status e a frase traduzida", async () => {
   h.concluir.mockRejectedValue(
-    new ErroDaConexaoUmClique("A conexão foi cancelada na janela da Meta.", 422),
+    new ErroDaConexaoUmClique("The connection was canceled in the Meta window.", 422),
   );
   const r = await chamar({
     acao: "concluir",

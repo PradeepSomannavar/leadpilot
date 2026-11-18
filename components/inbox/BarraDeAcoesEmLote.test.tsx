@@ -73,7 +73,7 @@ describe("BarraDeAcoesEmLote", () => {
 
   it("com 1 selecionada, o texto é singular", () => {
     render(<BarraDeAcoesEmLote quantidade={1} pendente={false} {...mao()} />);
-    expect(screen.getByText("1 conversa selecionada")).toBeInTheDocument();
+    expect(screen.getByText("1 conversation selected")).toBeInTheDocument();
   });
 
   it("a contagem passa 4.5:1 sobre o fundo da barra nos dois temas", () => {
@@ -96,15 +96,15 @@ describe("BarraDeAcoesEmLote", () => {
     const h = mao();
     render(<BarraDeAcoesEmLote quantidade={2} pendente={false} {...h} />);
 
-    await user.click(screen.getByRole("button", { name: "Mais ações" }));
+    await user.click(screen.getByRole("button", { name: "More actions" }));
     await user.click(screen.getByTestId("lote-arquivar"));
     expect(h.onArquivar).toHaveBeenCalledTimes(1);
 
-    await user.click(screen.getByRole("button", { name: "Mais ações" }));
+    await user.click(screen.getByRole("button", { name: "More actions" }));
     await user.click(screen.getByTestId("lote-pausar-ia"));
     expect(h.onPausarIa).toHaveBeenCalledTimes(1);
 
-    await user.click(screen.getByRole("button", { name: "Mais ações" }));
+    await user.click(screen.getByRole("button", { name: "More actions" }));
     await user.click(screen.getByTestId("lote-devolver-ao-automatico"));
     expect(h.onDevolverAoAutomatico).toHaveBeenCalledTimes(1);
   });
@@ -114,7 +114,7 @@ describe("BarraDeAcoesEmLote", () => {
     const h = mao();
     render(<BarraDeAcoesEmLote quantidade={2} pendente={false} {...h} />);
 
-    await user.click(screen.getByRole("button", { name: "Mais ações" }));
+    await user.click(screen.getByRole("button", { name: "More actions" }));
     await user.click(screen.getByTestId("lote-transferir"));
 
     // Sem destino, o confirmar fica desligado: transferir "para ninguém" não
@@ -130,7 +130,7 @@ describe("BarraDeAcoesEmLote", () => {
     fireEvent.click(screen.getByRole("option", { name: "Bruno" }));
     expect(confirmar).toBeEnabled();
 
-    await user.type(screen.getByLabelText("Motivo (opcional)"), "plantão");
+    await user.type(screen.getByLabelText("Reason (optional)"), "plantão");
     await user.click(confirmar);
 
     expect(h.onTransferir).toHaveBeenCalledWith(DESTINO, "plantão");

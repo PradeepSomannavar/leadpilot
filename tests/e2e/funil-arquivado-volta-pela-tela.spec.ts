@@ -95,11 +95,11 @@ async function login(page: Page, email: string, senha: string): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(senha);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app/, { timeout: 60_000 });
 }
 
-const sidebar = (page: Page) => page.getByRole("navigation", { name: "Navegação principal" });
+const sidebar = (page: Page) => page.getByRole("navigation", { name: "Main navigation" });
 
 /**
  * O caminho do leigo até a tela: o item do menu, não a URL digitada.
@@ -110,9 +110,9 @@ const sidebar = (page: Page) => page.getByRole("navigation", { name: "Navegaçã
  * mesmo gesto, e não só por quem já sabe o endereço.
  */
 async function irParaFunis(page: Page): Promise<void> {
-  await sidebar(page).getByRole("link", { name: "Funis", exact: true }).click();
+  await sidebar(page).getByRole("link", { name: "Pipelines", exact: true }).click();
   await page.waitForURL(/\/app\/kanban/);
-  await expect(page.getByRole("heading", { name: "Funis", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Pipelines", level: 1 })).toBeVisible();
 }
 
 /** A linha do funil VIVO, pelo nome — o mesmo locator de `pipelines-gestao`. */
@@ -165,9 +165,9 @@ async function aparecerDeVerdade(alvo: Locator, contexto: string): Promise<void>
 /** Os nomes que o seletor de destino da importação oferece AGORA. */
 async function destinosOferecidos(page: Page): Promise<string[]> {
   await page.getByTestId("abrir-importar-leads").click();
-  const dialogo = page.getByRole("dialog", { name: "Importar leads de uma planilha" });
+  const dialogo = page.getByRole("dialog", { name: "Import leads from a spreadsheet" });
   await expect(dialogo).toBeVisible();
-  await dialogo.getByLabel("Funil de destino").click();
+  await dialogo.getByLabel("Destination pipeline").click();
   // ⚠️ ESPERAR A PRIMEIRA OPÇÃO ANTES DE LER. `allInnerTexts()` não espera nada:
   // chamado no instante do clique ele devolve `[]`, e lista vazia lê como "o
   // arquivado não está no seletor" — a sonda aprovaria o vazamento que ela
@@ -187,7 +187,7 @@ async function destinosOferecidos(page: Page): Promise<string[]> {
   // põe `aria-hidden` no diálogo, `getByRole` deixa de achá-lo e `toBeHidden()`
   // passa VAZIO com o diálogo ainda aberto na tela.
   await expect(
-    page.getByRole("dialog", { name: "Importar leads de uma planilha", includeHidden: true }),
+    page.getByRole("dialog", { name: "Import leads from a spreadsheet", includeHidden: true }),
   ).toHaveCount(0);
   return nomes.map((n) => n.trim());
 }

@@ -56,7 +56,7 @@ export function MoveLeadForm({
 
   return (
     <div className="space-y-2">
-      <Label htmlFor="move-lead-etapa">{t("Etapa de destino")}</Label>
+      <Label htmlFor="move-lead-etapa">{t("Destination stage")}</Label>
       <Select
         value={conhecida ? valor : ""}
         onValueChange={(stageId) => {
@@ -74,8 +74,8 @@ export function MoveLeadForm({
         }}
         disabled={carregando || falhou}
       >
-        <SelectTrigger id="move-lead-etapa" aria-label={t("Etapa de destino")}>
-          <SelectValue placeholder={carregando ? t("Carregando etapas…") : t("Escolha a etapa")} />
+        <SelectTrigger id="move-lead-etapa" aria-label={t("Destination stage")}>
+          <SelectValue placeholder={carregando ? t("Loading stages…") : t("Choose the stage")} />
         </SelectTrigger>
         <SelectContent>
           {funis.map((funil) => (
@@ -92,7 +92,7 @@ export function MoveLeadForm({
       </Select>
       {ehPerda && (
         <div className="space-y-2">
-          <Label htmlFor="move-lead-motivo">{t("Motivo da perda")}</Label>
+          <Label htmlFor="move-lead-motivo">{t("Loss reason")}</Label>
           <Select
             value={motivoNaLista ? motivoAtual : ""}
             onValueChange={(motivo) => {
@@ -103,8 +103,8 @@ export function MoveLeadForm({
             }}
             disabled={carregando || falhou}
           >
-            <SelectTrigger id="move-lead-motivo" aria-label={t("Motivo da perda")}>
-              <SelectValue placeholder={t("Escolha o motivo")} />
+            <SelectTrigger id="move-lead-motivo" aria-label={t("Loss reason")}>
+              <SelectValue placeholder={t("Choose the reason")} />
             </SelectTrigger>
             <SelectContent>
               {opcoes.map((opcao) => (
@@ -116,7 +116,7 @@ export function MoveLeadForm({
           </Select>
           {ehPerda && !motivoNaLista && (
             <p role="alert" className="text-xs text-destructive">
-              {t("Escolha o motivo da perda.")}
+              {t("Choose the loss reason.")}
             </p>
           )}
         </div>
@@ -124,12 +124,12 @@ export function MoveLeadForm({
       {falhou && (
         <p className="text-xs text-warning-fg">
           {t(
-            "Não consegui carregar as etapas agora. O que estava escolhido continua salvo — recarregue a página para escolher outra.",
+            "I couldn't load the stages right now. What was chosen is still saved — reload the page to choose another one.",
           )}
         </p>
       )}
       <p className="text-xs text-text-muted">
-        {t("O card vai para esta etapa do mesmo funil — trocar de funil é recusado, como no quadro.")}
+        {t("The card moves to this stage of the same pipeline — switching pipelines is rejected, as on the board.")}
       </p>
     </div>
   );

@@ -210,7 +210,7 @@ async function processOneRow(
 
   // Telefone inválido quando informado
   if (mapped.phone.trim() && !phoneE164) {
-    return { status: "failed", error: "Telefone inválido.", phoneE164: null, normalizedCnpj };
+    return { status: "failed", error: "Invalid phone number.", phoneE164: null, normalizedCnpj };
   }
 
   // --- Company ---

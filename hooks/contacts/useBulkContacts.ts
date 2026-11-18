@@ -70,15 +70,15 @@ export function useBulkContacts() {
         // Texto próprio dos contatos: "atualizadas"/"recusadas" são as chaves
         // das conversas (F1) e davam "2 contatos atualizadas".
         toast.success(
-          r.feitos === 1 ? t("1 contato atualizado.") : `${r.feitos} ${t("contatos atualizados")}.`,
+          r.feitos === 1 ? t("1 contact updated.") : `${r.feitos} ${t("contacts updated")}.`,
         );
         return;
       }
       // Número e palavra concordam: "1 atualizados, 1 recusados." foi medido na tela (#2913).
-      const feitos = `${r.feitos} ${r.feitos === 1 ? t("atualizado") : t("atualizados")}`;
-      const recusas = `${recusados.length} ${recusados.length === 1 ? t("recusado") : t("recusados")}`;
+      const feitos = `${r.feitos} ${r.feitos === 1 ? t("updated") : t("updated")}`;
+      const recusas = `${recusados.length} ${recusados.length === 1 ? t("rejected") : t("rejected")}`;
       toast.warning(`${feitos}, ${recusas}.`, {
-        description: recusados.map((x) => x.motivo ?? x.codigo ?? t("Recusado.")).join(" · "),
+        description: recusados.map((x) => x.motivo ?? x.codigo ?? t("Rejected.")).join(" · "),
       });
     },
   });

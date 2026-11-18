@@ -46,7 +46,7 @@ export async function GET(
   const activeOrg = authz.org;
 
   if (!ehProvedorSuportado(provider)) {
-    return fail("not_found", "Provider desconhecido.", 404, { requestId });
+    return fail("not_found", "Unknown provider.", 404, { requestId });
   }
 
   // O catálogo da assinatura é por CONTA, não global como `ai_models`.
@@ -89,7 +89,7 @@ export async function GET(
     .order("input_price_per_million_cents", { ascending: true });
 
   if (error) {
-    return fail("internal_error", "Erro ao listar modelos.", 500, { requestId });
+    return fail("internal_error", "Error listing models.", 500, { requestId });
   }
 
   // UM MODELO DE BUSCA NÃO É UM ATENDENTE.

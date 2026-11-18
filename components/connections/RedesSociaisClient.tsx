@@ -92,10 +92,10 @@ export function RedesSociaisClient() {
       await apiClient.patch(`/api/v1/channel-sessions/${account.channel.id}/disabled`, {
         disabled: desligar,
       });
-      toast.success(t(desligar ? "Canal pausado." : "Canal reativado."));
+      toast.success(t(desligar ? "Channel paused." : "Channel resumed."));
       await load();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Não foi possível mudar o estado do canal.");
+      setError(e instanceof Error ? e.message : "We couldn't change the channel's state.");
     } finally {
       setBusy(null);
     }
@@ -112,7 +112,7 @@ export function RedesSociaisClient() {
         account_id: orfao.account_id,
         remove_account: false,
       });
-      toast.success(t("Canal excluído. A lista atualiza sem a linha órfã."));
+      toast.success(t("Channel deleted. The list refreshes without the orphaned row."));
       setExcluding(null);
       await load();
     } catch (e) {
@@ -126,7 +126,7 @@ export function RedesSociaisClient() {
     setError(null);
     try {
       await apiClient.post("/api/v1/channels/social", { action: "unlink" });
-      toast.success(t("Perfil desvinculado. Dá para vincular outro perfil."));
+      toast.success(t("Profile unlinked. You can link another profile."));
       setConfirmandoDesvincular(false);
       await load();
     } catch (e) {
@@ -161,20 +161,20 @@ export function RedesSociaisClient() {
         toast.success(
           t(
             result.data.resynced
-              ? "Webhook ressincronizado com o endereço atual."
-              : "O webhook já apontava para este endereço.",
+              ? "Webhook resynced with the current address."
+              : "The webhook already pointed to this address.",
           ),
         );
         await load();
       } else if (body.action === "disconnect") {
         toast.success(
-          t(body.remove_account ? "Conta desconectada." : "Conta removida do atendimento."),
+          t(body.remove_account ? "Account disconnected." : "Account removed from support."),
         );
         await load();
       } else {
         setKey("");
         setEditing(false);
-        toast.success(t("Configuração salva."));
+        toast.success(t("Configuration saved."));
         await load();
       }
     } catch (e) {
@@ -187,26 +187,26 @@ export function RedesSociaisClient() {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold">{t("Redes sociais")}</h2>
+          <h2 className="text-lg font-semibold">{t("Social media")}</h2>
           <p className="text-sm text-muted-foreground">
-            {t("Conecte suas contas e receba mensagens no atendimento.")} {state?.label}
+            {t("Connect your accounts and receive messages in support.")} {state?.label}
           </p>
         </div>
         <Button variant="outline" onClick={() => void load()} disabled={!!busy}>
-          {t("Atualizar")}
+          {t("Refresh")}
         </Button>
       </div>
       {params.get("error") && (
         <p role="alert" className="rounded-md border p-3 text-sm">
           {t(
-            "A autorização não foi concluída. Tente conectar novamente e aceite as permissões necessárias.",
+            "The authorization wasn't completed. Try connecting again and accept the required permissions.",
           )}
         </p>
       )}
       {params.get("connected") && (
         <p role="status" className="rounded-md border p-3 text-sm">
           {t(
-            "Autorização concluída. Confira a conta na lista e ative o atendimento, quando disponível.",
+            "Authorization completed. Check the account in the list and turn on support, when available.",
           )}
         </p>
       )}
@@ -215,20 +215,20 @@ export function RedesSociaisClient() {
           role="alert"
           className="rounded-md border border-destructive p-3 text-sm text-destructive"
         >
-          {t(error ?? query.error?.message ?? "Não foi possível carregar as redes sociais.")}
+          {t(error ?? query.error?.message ?? "Couldn't load social media.")}
         </p>
       )}
-      {!state && !error && <p role="status">{t("Carregando…")}</p>}
+      {!state && !error && <p role="status">{t("Loading…")}</p>}
       {(error || query.error) && (
         <Button variant="outline" onClick={() => setEditing(true)}>
-          {t("Reconfigurar integração")}
+          {t("Reconfigure integration")}
         </Button>
       )}
       {((state && !state.configured) || editing) && (
         <Card className="space-y-4 p-4">
-          <h3 className="font-semibold">{t("Vincular o provedor")}</h3>
+          <h3 className="font-semibold">{t("Link the provider")}</h3>
           <div className="space-y-2">
-            <Label htmlFor="social-api-key">{t("Chave de API")}</Label>
+            <Label htmlFor="social-api-key">{t("API key")}</Label>
             <Input
               id="social-api-key"
               type="password"
@@ -240,11 +240,11 @@ export function RedesSociaisClient() {
               }}
             />
             <p className="text-xs text-muted-foreground">
-              {t("A chave fica cifrada no servidor e não é exibida novamente.")}
+              {t("The key is encrypted on the server and won't be shown again.")}
             </p>
             <p className="text-xs text-muted-foreground">
               {t(
-                "Salvar atualiza a chave em todos os canais deste perfil, inclusive os arquivados.",
+                "Saving updates the key on every channel in this profile, including archived ones.",
               )}
             </p>
           </div>
@@ -252,12 +252,12 @@ export function RedesSociaisClient() {
             disabled={!!busy || key.trim().length < 8}
             onClick={() => void perform("profiles", { action: "profiles", api_key: key.trim() })}
           >
-            {t("Buscar perfis")}
+            {t("Search profiles")}
           </Button>
           {profiles.length > 0 && (
             <>
               <div className="space-y-2">
-                <Label htmlFor="social-profile">{t("Perfil da empresa")}</Label>
+                <Label htmlFor="social-profile">{t("Company profile")}</Label>
                 <select
                   id="social-profile"
                   className="w-full rounded-md border bg-background p-2"
@@ -281,7 +281,7 @@ export function RedesSociaisClient() {
                   })
                 }
               >
-                {t("Salvar conexão")}
+                {t("Save connection")}
               </Button>
             </>
           )}
@@ -291,7 +291,7 @@ export function RedesSociaisClient() {
         <>
           <Card className="flex flex-wrap items-end gap-3 p-4">
             <div className="min-w-48 flex-1 space-y-2">
-              <Label htmlFor="social-network">{t("Conectar uma rede")}</Label>
+              <Label htmlFor="social-network">{t("Connect a network")}</Label>
               <select
                 id="social-network"
                 className="w-full rounded-md border bg-background p-2"
@@ -309,11 +309,11 @@ export function RedesSociaisClient() {
               disabled={!!busy}
               onClick={() => void perform("authorize", { action: "authorize", platform })}
             >
-              {busy === "authorize" ? t("Abrindo…") : t("Autorizar conta")}
+              {busy === "authorize" ? t("Opening…") : t("Authorize account")}
             </Button>
             <p className="w-full text-xs text-muted-foreground">
               {t(
-                "Você autoriza na própria rede e retorna ao CRM. Cada perfil comporta uma conta por rede; use a mesma conta ao reconectar.",
+                "You authorize directly on the network and return to the CRM. Each profile supports one account per network; use the same account when reconnecting.",
               )}
             </p>
           </Card>
@@ -332,10 +332,10 @@ export function RedesSociaisClient() {
                     )}
                   </div>
                   <Badge variant={account.active ? "secondary" : "outline"}>
-                    {account.active ? t("Vinculada") : t("Reconectar")}
+                    {account.active ? t("Linked") : t("Reconnect")}
                   </Badge>
                   {account.channel && canalDesativado(account.channel.metadata) && (
-                    <Badge variant="neutral">{t("Pausado")}</Badge>
+                    <Badge variant="neutral">{t("Paused")}</Badge>
                   )}
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -353,7 +353,7 @@ export function RedesSociaisClient() {
                       void perform(account.id, { action: "health", account_id: account.id })
                     }
                   >
-                    {t("Verificar conexão")}
+                    {t("Check connection")}
                   </Button>
                   {account.channel && (
                     <Button
@@ -361,7 +361,7 @@ export function RedesSociaisClient() {
                       disabled={!!busy}
                       onClick={() => void togglePausado(account)}
                     >
-                      {canalDesativado(account.channel.metadata) ? t("Retomar") : t("Pausar")}
+                      {canalDesativado(account.channel.metadata) ? t("Resume") : t("Pause")}
                     </Button>
                   )}
                   {account.inbox_supported &&
@@ -372,12 +372,12 @@ export function RedesSociaisClient() {
                           void perform(account.id, { action: "inbox", account_id: account.id })
                         }
                       >
-                        {t("Receber no atendimento")}
+                        {t("Receive in support")}
                       </Button>
                     )}
                   {account.channel && (
                     <Button asChild variant="outline">
-                      <Link href="/app/inbox">{t("Abrir atendimento")}</Link>
+                      <Link href="/app/inbox">{t("Open conversation")}</Link>
                     </Button>
                   )}
                   {account.channel && (
@@ -388,7 +388,7 @@ export function RedesSociaisClient() {
                         void perform(account.id, { action: "resync", account_id: account.id })
                       }
                     >
-                      {t("Ressincronizar webhook")}
+                      {t("Resync webhook")}
                     </Button>
                   )}
                   {account.channel && (
@@ -397,7 +397,7 @@ export function RedesSociaisClient() {
                       disabled={!!busy}
                       onClick={() => setRemoving({ account, removeAccount: false })}
                     >
-                      {t("Remover do atendimento")}
+                      {t("Remove from support")}
                     </Button>
                   )}
                   <Button
@@ -405,7 +405,7 @@ export function RedesSociaisClient() {
                     disabled={!!busy}
                     onClick={() => setRemoving({ account, removeAccount: true })}
                   >
-                    {t("Desconectar conta")}
+                    {t("Disconnect account")}
                   </Button>
                 </div>
                 {health[account.id] && (
@@ -417,9 +417,9 @@ export function RedesSociaisClient() {
                   <>
                     <p className="text-sm">
                       {account.channel.status === "WORKING"
-                        ? t("Recebimento configurado. Novas mensagens entram na caixa de entrada.")
+                        ? t("Receiving configured. New messages arrive in the inbox.")
                         : t(
-                            "O recebimento precisa de atenção. Confira a conexão antes de atender.",
+                            "Receiving needs attention. Check the connection before responding.",
                           )}
                     </p>
                     <ChannelAiAccess channelId={account.channel.id} phoneTesting={false} />
@@ -428,10 +428,10 @@ export function RedesSociaisClient() {
                   <p className="text-xs text-muted-foreground">
                     {account.inbox_supported
                       ? t(
-                          "Ative para receber novas conversas. A IA começa pausada para evitar respostas duplicadas com outras automações.",
+                          "Turn on to receive new conversations. AI starts paused to avoid duplicate replies with other automations.",
                         )
                       : t(
-                          "Conta disponível no provedor. O atendimento por mensagens desta rede ainda não está integrado ao CRM.",
+                          "Account available on the provider. Message support for this network isn't integrated into the CRM yet.",
                         )}
                   </p>
                 )}
@@ -439,14 +439,14 @@ export function RedesSociaisClient() {
             ))}
           </div>
           {state.accounts.length === 0 && (
-            <p>{t("Nenhuma conta conectada neste perfil. Autorize uma rede para começar.")}</p>
+            <p>{t("No account connected in this profile. Authorize a network to get started.")}</p>
           )}
           {(state.orphaned_channels ?? []).length > 0 && (
             <Card className="space-y-3 border-destructive p-4">
-              <h3 className="font-semibold">{t("Canais sem conta no perfil")}</h3>
+              <h3 className="font-semibold">{t("Channels without an account in the profile")}</h3>
               <p className="text-sm text-muted-foreground">
                 {t(
-                  "Estas conexões apontam para contas que saíram do perfil no provedor (por exemplo, conta removida e recriada por lá). Exclua a linha órfã para fechar o aviso.",
+                  "These connections point to accounts that left the profile at the provider (for example, an account removed and recreated there). Delete the orphaned row to close the alert.",
                 )}
               </p>
               {(state.orphaned_channels ?? []).map((orfao) => (
@@ -463,7 +463,7 @@ export function RedesSociaisClient() {
                     disabled={!!busy}
                     onClick={() => setExcluding(orfao)}
                   >
-                    {t("Excluir")}
+                    {t("Delete")}
                   </Button>
                 </div>
               ))}
@@ -472,47 +472,47 @@ export function RedesSociaisClient() {
           <AlertDialog open={!!excluding} onOpenChange={(open) => !open && setExcluding(null)}>
             <AlertDialogContent>
               <AlertDialogHeader>
-                <AlertDialogTitle>{t("Excluir o canal órfão?")}</AlertDialogTitle>
+                <AlertDialogTitle>{t("Delete the orphaned channel?")}</AlertDialogTitle>
                 <AlertDialogDescription>
                   {t(
-                    "A linha sai da lista e os avisos dela são fechados. As conversas já recebidas continuam no CRM.",
+                    "The row leaves the list and its alerts are closed. Conversations already received stay in the CRM.",
                   )}
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
-                <AlertDialogCancel>{t("Cancelar")}</AlertDialogCancel>
+                <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
                 <AlertDialogAction onClick={() => excluding && void excluirOrfao(excluding)}>
-                  {t("Excluir canal")}
+                  {t("Delete channel")}
                 </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>
           </AlertDialog>
           <div className="flex flex-wrap gap-2 self-start">
             <Button variant="ghost" onClick={() => setEditing(!editing)}>
-              {t("Alterar credencial")}
+              {t("Change credential")}
             </Button>
             <Button
               variant="outline"
               disabled={!!busy}
               onClick={() => setConfirmandoDesvincular(true)}
             >
-              {t("Desvincular perfil")}
+              {t("Unlink profile")}
             </Button>
           </div>
           <AlertDialog open={confirmandoDesvincular} onOpenChange={(open) => !open && setConfirmandoDesvincular(false)}>
             <AlertDialogContent>
               <AlertDialogHeader>
-                <AlertDialogTitle>{t("Desvincular o perfil?")}</AlertDialogTitle>
+                <AlertDialogTitle>{t("Unlink the profile?")}</AlertDialogTitle>
                 <AlertDialogDescription>
                   {t(
-                    "O perfil sai do CRM. Só funciona sem canais sociais ativos: arquive ou exclua os canais antes. Dá para vincular outro perfil depois.",
+                    "The profile leaves the CRM. It only works with no active social channels: archive or delete the channels first. You can link another profile afterwards.",
                   )}
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
-                <AlertDialogCancel>{t("Cancelar")}</AlertDialogCancel>
+                <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
                 <AlertDialogAction onClick={() => void desvincularPerfil()}>
-                  {t("Desvincular")}
+                  {t("Unlink")}
                 </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>
@@ -522,21 +522,21 @@ export function RedesSociaisClient() {
               <AlertDialogHeader>
                 <AlertDialogTitle>
                   {removing?.removeAccount
-                    ? t("Desconectar esta conta?")
-                    : t("Remover do atendimento?")}
+                    ? t("Disconnect this account?")
+                    : t("Remove from support?")}
                 </AlertDialogTitle>
                 <AlertDialogDescription>
                   {removing?.removeAccount
                     ? t(
-                        "As mensagens param de chegar e a conta sai do provedor. Para usar de novo, será preciso autorizar a conta outra vez. As conversas já recebidas continuam no CRM.",
+                        "Messages stop arriving and the account is removed from the provider. To use it again, you will need to authorize the account again. Conversations already received stay in the CRM.",
                       )
                     : t(
-                        "As mensagens desta conta param de chegar no atendimento. A conta continua vinculada e pode voltar a receber depois. As conversas já recebidas continuam no CRM.",
+                        "Messages from this account stop arriving in support. The account stays linked and can receive again later. Conversations already received stay in the CRM.",
                       )}
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
-                <AlertDialogCancel>{t("Cancelar")}</AlertDialogCancel>
+                <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
                 <AlertDialogAction
                   onClick={() =>
                     removing &&
@@ -547,7 +547,7 @@ export function RedesSociaisClient() {
                     })
                   }
                 >
-                  {removing?.removeAccount ? t("Desconectar") : t("Remover")}
+                  {removing?.removeAccount ? t("Disconnect") : t("Remove")}
                 </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>

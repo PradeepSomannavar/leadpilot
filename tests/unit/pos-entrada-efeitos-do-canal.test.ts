@@ -238,7 +238,7 @@ const ENTRADA: EntradaDeMensagem = {
   messageId: "msg-1",
   channelSessionId: "sessao-1",
   texto: "oi, tudo bem?",
-  nomeDoContato: "Cliente",
+  nomeDoContato: "Client",
   requestId: "req-1",
   origem: "canal_de_teste",
 };
@@ -693,7 +693,7 @@ describe("nascimento do lead", () => {
       expect.objectContaining({
         origem: expect.objectContaining({
           source: "instagram",
-          motivo: "primeira mensagem recebida no Instagram",
+          motivo: "first message received on Instagram",
         }),
       }),
     );
@@ -1019,13 +1019,13 @@ describe("o clique Google é tratado pelo caminho comum dos canais", () => {
     async (origem) => {
       historicoDoContato = { id: "mensagem-antiga", count: 10 };
       refGoogleCasado = { gclid: "clique", query_raw: {
-        utm_campaign: "Campanha atual", utm_adset: "Grupo", campaignid: "123", adgroupid: "456",
+        utm_campaign: "Campanha atual", utm_adset: "Group", campaignid: "123", adgroupid: "456",
       } };
       garantirLeadDaConversa.mockImplementationOnce(async (...args: unknown[]) => {
         expect(sequencia).toContain("rpc:fn_estampar_atribuicao_de_anuncio");
         expect(args[1]).toMatchObject({ atribuicaoDaMensagem: {
           plataforma: "google_ads", metadadosDaCampanha: {
-            utm_campaign: "Campanha atual", utm_adset: "Grupo", google_campaign_id: "123", google_adgroup_id: "456",
+            utm_campaign: "Campanha atual", utm_adset: "Group", google_campaign_id: "123", google_adgroup_id: "456",
           },
         } });
         return { criado: true, leadId: "lead-1" } as never;

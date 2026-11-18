@@ -56,10 +56,10 @@ export function CanalBotClient() {
       await apiClient.post(ROTA, { token });
       // O token sai da memória da tela assim que é gravado: ele não volta num GET.
       setToken("");
-      toast.success(t("Robô conectado. As conversas privadas com ele chegam ao Inbox."));
+      toast.success(t("Bot connected. Private conversations with it arrive in the Inbox."));
       await carregar();
     } catch (e) {
-      toast.error(e instanceof Error ? t(e.message) : t("Não foi possível conectar."));
+      toast.error(e instanceof Error ? t(e.message) : t("Couldn't connect."));
     } finally {
       setOcupado(null);
     }
@@ -70,10 +70,10 @@ export function CanalBotClient() {
     setOcupado("desconectar");
     try {
       await apiClient.delete(`/api/v1/channel-sessions/${estado.channel_session_id}`);
-      toast.success(t("Robô desconectado."));
+      toast.success(t("Bot disconnected."));
       await carregar();
     } catch (e) {
-      toast.error(e instanceof Error ? t(e.message) : t("Não foi possível desconectar."));
+      toast.error(e instanceof Error ? t(e.message) : t("We couldn't disconnect."));
     } finally {
       setOcupado(null);
     }
@@ -85,18 +85,18 @@ export function CanalBotClient() {
         <div className="flex items-start justify-between gap-3">
           <div>
             <h3 className="text-sm font-semibold">
-              {t("Conectar um robô")} {estado?.label ? `(${estado.label})` : ""}
+              {t("Connect a bot")} {estado?.label ? `(${estado.label})` : ""}
             </h3>
             <p className="text-xs text-muted-foreground">
               {t(
-                "Crie o robô no @BotFather e cole aqui o token que ele mostrar. As conversas privadas com o robô chegam ao Inbox, e a resposta sai pelo mesmo robô. Grupos e campanhas não passam por ele.",
+                "Create the bot with @BotFather and paste here the token it shows. Private conversations with the bot arrive in the Inbox, and replies go out through the same bot. Groups and campaigns don't go through it.",
               )}
             </p>
           </div>
           {conectado ? (
-            <Badge variant="secondary">{t("Conectado")}</Badge>
+            <Badge variant="secondary">{t("Connected")}</Badge>
           ) : (
-            <Badge variant="outline">{t("Não conectado")}</Badge>
+            <Badge variant="outline">{t("Not connected")}</Badge>
           )}
         </div>
 
@@ -109,7 +109,7 @@ export function CanalBotClient() {
               <p className="text-xs text-muted-foreground">{estado?.status ?? "—"}</p>
             </div>
             <Button variant="outline" size="sm" onClick={desconectar} disabled={ocupado !== null}>
-              {ocupado === "desconectar" ? t("Desconectando…") : t("Desconectar")}
+              {ocupado === "desconectar" ? t("Disconnecting…") : t("Disconnect")}
             </Button>
           </div>
         )}
@@ -117,26 +117,26 @@ export function CanalBotClient() {
         {estado?.channel_session_id && conectado && <ChannelAiAccess channelId={estado.channel_session_id} phoneTesting={false} />}
 
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="canal-bot-token">{t("Token do robô")}</Label>
+          <Label htmlFor="canal-bot-token">{t("Bot token")}</Label>
           <Input
             id="canal-bot-token"
             type="password"
             value={token}
             onChange={(e) => setToken(e.target.value)}
-            placeholder={estado?.has_token ? t("gravada — preencha para trocar") : "123456789:AA…"}
+            placeholder={estado?.has_token ? t("saved — fill in to replace it") : "123456789:AA…"}
             autoComplete="off"
           />
           <p className="text-xs text-muted-foreground">
-            {t("Guardada cifrada. Depois de gravar ela não é mostrada de novo — para trocar, cole a nova.")}
+            {t("Saved encrypted. Once saved it isn't shown again — to change it, paste the new one.")}
           </p>
         </div>
 
         <div>
           <Button onClick={conectar} disabled={ocupado !== null || token.trim().length < 20}>
-            {ocupado === "conectar" ? t("Verificando…") : conectado ? t("Reconectar") : t("Conectar")}
+            {ocupado === "conectar" ? t("Verifying…") : conectado ? t("Reconnect") : t("Connect")}
           </Button>
           <p className="mt-1.5 text-xs text-muted-foreground">
-            {t("O token é testado contra o serviço antes de ser gravado, e a entrega das mensagens é registrada no mesmo passo.")}
+            {t("The token is tested against the service before being saved, and message delivery is registered in the same step.")}
           </p>
         </div>
       </Card>

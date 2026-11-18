@@ -187,7 +187,7 @@ describe("ida e volta: abrir no designer e salvar sem mexer não muda a regra", 
   it("automação nova: só o gatilho, sem evento", () => {
     const desenho = desenhoDaRegra(null);
     expect(desenho.caixas.map((c) => c.id)).toEqual([ID_DO_GATILHO]);
-    const r = validarDesenho({ nome: "Nova", desenho, regraGravada: null });
+    const r = validarDesenho({ nome: "New", desenho, regraGravada: null });
     expect(r.ok).toBe(false);
     expect(r.problemas).toContainEqual({ caixa: ID_DO_GATILHO, mensagem: PROBLEMAS.semAcao });
     expect(r.problemas).toContainEqual({ caixa: ID_DO_GATILHO, mensagem: PROBLEMAS.semEvento });
@@ -199,7 +199,7 @@ describe("a volta pela tela: o que só a tela usa não apaga a regra", () => {
   const naTela = (d: Desenho, evento: string) =>
     d.caixas.map((c) => ({
       ...c,
-      data: { ...c.data, etapa: "Quando", eventoDaRegra: evento, problemas: [{ caixa: c.id, mensagem: "da gravação anterior" }] },
+      data: { ...c.data, etapa: "When", eventoDaRegra: evento, problemas: [{ caixa: c.id, mensagem: "da gravação anterior" }] },
     }));
 
   it.each(REGRAS)("%s", (nome, regra) => {
@@ -312,7 +312,7 @@ describe("cada problema aparece na caixa que o causou", () => {
 
   it("o rodízio escondido numa opção da IA diz por que, no passo da IA (#2041)", () => {
     const rodizio = { type: "assign_owner", config: { modo: "rodizio", fila: [{ user_id: PESSOA, pausado: false }] } };
-    const passo = { ...PASSO_DA_IA, config: { ...PASSO_DA_IA.config, opcoes: [...PASSO_DA_IA.config.opcoes, { id: "r", rotulo: "Rodízio", acao: rodizio }] } };
+    const passo = { ...PASSO_DA_IA, config: { ...PASSO_DA_IA.config, opcoes: [...PASSO_DA_IA.config.opcoes, { id: "r", rotulo: "Rotation", acao: rodizio }] } };
     const desenho = desenhoDaRegra({ ...regra, actions: [passo] });
     const r = validarDesenho({ nome: "x", desenho, regraGravada: null });
     expect(r.problemas).toEqual([{ caixa: "acao-1", mensagem: MENSAGEM_DO_RODIZIO_FORA_DO_LUGAR }]);
@@ -413,7 +413,7 @@ describe("o desenho não destrói a regra que não representa (#2727)", () => {
       conditions: [{ field: "contact.name", op: "is_empty", value: "" }],
       actions: [ACOES_FIXAS[2]!],
     };
-    const corpo = corpoDoDesenho({ nome: "Sem nome", desenho: desenhoDaRegra(regra), regraGravada: regra });
+    const corpo = corpoDoDesenho({ nome: "No name", desenho: desenhoDaRegra(regra), regraGravada: regra });
     expect(corpo.conditions).toEqual([{ field: "contact.name", op: "is_empty", value: "" }]);
   });
 

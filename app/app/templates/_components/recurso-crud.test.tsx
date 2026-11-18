@@ -350,7 +350,7 @@ const abrirNovo = () =>
   fireEvent.click(screen.getByRole("button", { name: /nova resposta rápida/i }));
 
 const enviarFormulario = () =>
-  fireEvent.submit(screen.getByLabelText("Título").closest("form")!);
+  fireEvent.submit(screen.getByLabelText("Title").closest("form")!);
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -369,12 +369,12 @@ beforeEach(() => {
 describe("criar o recurso pela tela (#2833)", () => {
   it("(1) recurso de TEXTO: nasce na lista e o botão com o TÍTULO aparece na barra do Inbox", async () => {
     montarTela();
-    await waitFor(() => expect(screen.getByText("Nenhuma resposta rápida ainda.")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("No quick replies yet.")).toBeInTheDocument());
 
     abrirNovo();
-    fireEvent.change(screen.getByLabelText("Título"), { target: { value: "BOAS VINDAS" } });
-    fireEvent.change(screen.getByLabelText("Mensagem"), {
-      target: { value: "Oi {{primeiro_nome}}, tudo bem?" },
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "BOAS VINDAS" } });
+    fireEvent.change(screen.getByLabelText("Message"), {
+      target: { value: "Hi {{primeiro_nome}}, how are you?" },
     });
     enviarFormulario();
 
@@ -382,7 +382,7 @@ describe("criar o recurso pela tela (#2833)", () => {
     expect(h.linhas[0]).toMatchObject({
       organization_id: ORG,
       title: "BOAS VINDAS",
-      body: "Oi {{primeiro_nome}}, tudo bem?",
+      body: "Hi {{primeiro_nome}}, how are you?",
       // O interruptor nasce LIGADO: criação sem tocar nele aparece na barra.
       mostrar_na_barra: true,
     });
@@ -405,11 +405,11 @@ describe("criar o recurso pela tela (#2833)", () => {
 
   it("(2) recurso de ÁUDIO: linha sem texto + mídia de áudio, e NADA é enviado", async () => {
     montarTela();
-    await waitFor(() => expect(screen.getByText("Nenhuma resposta rápida ainda.")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("No quick replies yet.")).toBeInTheDocument());
 
     abrirNovo();
     // Sem seletor de modo desde a #3009: o áudio é uma seção do formulário.
-    fireEvent.change(screen.getByLabelText("Título"), { target: { value: "Áudio boas-vindas" } });
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Áudio boas-vindas" } });
     fireEvent.change(document.getElementById("tpl-audio")!, {
       target: { files: [new File([new Uint8Array([1, 2, 3])], "voz.ogg", { type: "audio/ogg" })] },
     });
@@ -442,8 +442,8 @@ describe("editar e desativar pela tela (#2833)", () => {
     montarTela();
     await waitFor(() => expect(screen.getByText("Saudação")).toBeInTheDocument());
 
-    fireEvent.click(screen.getByRole("button", { name: "Editar resposta rápida" }));
-    fireEvent.change(screen.getByLabelText("Mensagem"), {
+    fireEvent.click(screen.getByRole("button", { name: "Edit quick reply" }));
+    fireEvent.change(screen.getByLabelText("Message"), {
       target: { value: "Olá {{nome}}, seu pedido saiu para entrega." },
     });
     fireEvent.click(screen.getByRole("button", { name: /^salvar$/i }));
@@ -467,8 +467,8 @@ describe("editar e desativar pela tela (#2833)", () => {
     // Controle: antes do interruptor, a resposta está na barra.
     expect(recursosDaBarra(await listar())).toHaveLength(1);
 
-    fireEvent.click(screen.getByRole("button", { name: "Editar resposta rápida" }));
-    fireEvent.click(screen.getByRole("switch", { name: "Mostrar na barra do Inbox" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit quick reply" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Show in the Inbox bar" }));
     fireEvent.click(screen.getByRole("button", { name: /^salvar$/i }));
 
     await waitFor(() => expect(h.linhas[0]!.mostrar_na_barra).toBe(false));
@@ -495,7 +495,7 @@ describe("recurso de OUTRA organização (#2833: isolamento)", () => {
     ];
     montarTela();
     await waitFor(() =>
-      expect(screen.getByText("Nenhuma resposta rápida ainda.")).toBeInTheDocument(),
+      expect(screen.getByText("No quick replies yet.")).toBeInTheDocument(),
     );
     expect(screen.queryByText("Compartilhada da outra org")).toBeNull();
 

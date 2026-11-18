@@ -136,7 +136,7 @@ function contar(
 function enumerar(partes: (string | null)[], t: (texto: string) => string): string {
   const uteis = partes.filter((p): p is string => p !== null);
   const ultimo = uteis.pop() ?? "";
-  return uteis.length > 0 ? `${uteis.join(", ")} ${t("e")} ${ultimo}` : ultimo;
+  return uteis.length > 0 ? `${uteis.join(", ")} ${t("and")} ${ultimo}` : ultimo;
 }
 
 /**
@@ -168,21 +168,21 @@ export function frasesDoLoteDePausa(
     resultado.alterados > 0
       ? contar(
           resultado.alterados,
-          pausar ? "canal pausado agora" : "canal reativado agora",
-          pausar ? "canais pausados agora" : "canais reativados agora",
+          pausar ? "channel paused now" : "channel resumed now",
+          pausar ? "channels paused now" : "channels resumed now",
           t,
         )
       : null,
     resultado.jaEstavam > 0
       ? contar(
           resultado.jaEstavam,
-          pausar ? "canal já estava pausado" : "canal já estava reativado",
-          pausar ? "canais já estavam pausados" : "canais já estavam reativados",
+          pausar ? "channel was already paused" : "channel was already resumed",
+          pausar ? "channels were already paused" : "channels were already resumed",
           t,
         )
       : null,
     resultado.arquivados > 0
-      ? contar(resultado.arquivados, "canal arquivado fica de fora", "canais arquivados ficam de fora", t)
+      ? contar(resultado.arquivados, "archived channel is left out", "archived channels are left out", t)
       : null,
   ];
   const mudou = enumerar(contagens, t);
@@ -192,7 +192,7 @@ export function frasesDoLoteDePausa(
     // operador a conferir canal por canal — que é justamente o trabalho que a
     // ação em lote existe para evitar.
     const falhou =
-      `${pausar ? t("Não foi possível pausar") : t("Não foi possível retomar")} ` +
+      `${pausar ? t("We couldn't pause") : t("We couldn't resume")} ` +
       `${contar(resultado.falharam.length, "canal", "canais", t)}: ${resultado.falharam.join(", ")}.`;
     return { sucesso: null, erro: mudou ? `${falhou} ${mudou}.` : falhou };
   }
@@ -201,7 +201,7 @@ export function frasesDoLoteDePausa(
   // "Nada mudou" é o desfecho HONESTO da repetição: o lote é idempotente, e
   // dizer "3 canais pausados" quando nenhum mudou seria o mesmo sucesso falso
   // que a rota evita ao separar `alterados` de `jaEstavam`.
-  const cabeca = resultado.alterados > 0 ? t("Feito:") : t("Nada mudou:");
+  const cabeca = resultado.alterados > 0 ? t("Done:") : t("Nothing changed:");
   return { sucesso: `${cabeca} ${mudou}.`, erro: null };
 }
 
@@ -281,7 +281,7 @@ export function ConnectionsClient({ wahaConfigured }: { wahaConfigured: boolean 
       );
       invalidate();
       createKey.current = null;
-      setQr({ sessionId: res.data.id, title: t("Conectar novo WhatsApp") });
+      setQr({ sessionId: res.data.id, title: t("Connect new WhatsApp") });
     } catch (err) {
       toast.error(errMsg(err, "Não foi possível iniciar a conexão.", t));
       if (err instanceof ApiError) setConnectionDetail(JSON.stringify({ code: err.code, request_id: err.requestId, ...err.details }, null, 2));
@@ -302,7 +302,7 @@ export function ConnectionsClient({ wahaConfigured }: { wahaConfigured: boolean 
       try {
         await apiClient.post(`/api/v1/channel-sessions/${c.id}/reconnect`, {});
         invalidate();
-        setQr({ sessionId: c.id, title: `${t("Reconectar")} ${channelLabel(c, t)}` });
+        setQr({ sessionId: c.id, title: `${t("Reconnect")} ${channelLabel(c, t)}` });
       } catch (err) {
         toast.error(errMsg(err, "Não foi possível reconectar.", t));
       } finally {
@@ -329,10 +329,10 @@ export function ConnectionsClient({ wahaConfigured }: { wahaConfigured: boolean 
       setBusyId(c.id);
       try {
         await apiClient.patch(`/api/v1/channel-sessions/${c.id}/disabled`, { disabled: desligar });
-        toast.success(desligar ? t("Canal pausado.") : t("Canal reativado."));
+        toast.success(desligar ? t("Channel paused.") : t("Channel resumed."));
         invalidate();
       } catch (err) {
-        toast.error(errMsg(err, "Não foi possível mudar o estado do canal.", t));
+        toast.error(errMsg(err, "We couldn't change the channel's state.", t));
       } finally {
         setBusyId(null);
       }
@@ -363,7 +363,7 @@ export function ConnectionsClient({ wahaConfigured }: { wahaConfigured: boolean 
         if (frases.erro) toast.error(frases.erro);
         else if (frases.sucesso) toast.success(frases.sucesso);
       } catch (err) {
-        toast.error(errMsg(err, "Não foi possível mudar o estado dos canais.", t));
+        toast.error(errMsg(err, "We couldn't change the channels' state.", t));
       } finally {
         setLoteOcupado(false);
         // Um só invalidate para a ação inteira: recarregar por canal seria os N
@@ -381,7 +381,7 @@ export function ConnectionsClient({ wahaConfigured }: { wahaConfigured: boolean 
   }, [invalidate]);
 
   const handleConnected = useCallback(() => {
-    toast.success(t("WhatsApp conectado!"));
+    toast.success(t("WhatsApp connected!"));
     setQr(null);
     invalidate();
   }, [invalidate, t]);
@@ -391,10 +391,10 @@ export function ConnectionsClient({ wahaConfigured }: { wahaConfigured: boolean 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-muted-foreground">
           {isError
-            ? t("Não foi possível carregar seus números.")
+            ? t("Couldn't load your numbers.")
             : list.length === 0
-              ? t("Nenhum número conectado ainda.")
-              : `${list.length} ${list.length === 1 ? t("número conectado") : t("números conectados")}.`}
+              ? t("No numbers connected yet.")
+              : `${list.length} ${list.length === 1 ? t("number connected") : t("numbers connected")}.`}
         </p>
         <div className="flex flex-wrap gap-2">
           {list.length > 0 && (
@@ -409,7 +409,7 @@ export function ConnectionsClient({ wahaConfigured }: { wahaConfigured: boolean 
                 className={checking ? "animate-spin" : undefined}
                 aria-hidden
               />
-              {t("Atualizar saúde")}
+              {t("Refresh health")}
             </Button>
           )}
           {/* Ação em lote (#2387): o "todas" que resolve a janela de manutenção
@@ -432,7 +432,7 @@ export function ConnectionsClient({ wahaConfigured }: { wahaConfigured: boolean 
               ) : (
                 <Pause size={14} aria-hidden />
               )}
-              {t("Pausar todas")} ({paraPausar.length})
+              {t("Pause all")} ({paraPausar.length})
             </Button>
           )}
           {paraRetomar.length > 0 && (
@@ -447,7 +447,7 @@ export function ConnectionsClient({ wahaConfigured }: { wahaConfigured: boolean 
               ) : (
                 <Play size={14} aria-hidden />
               )}
-              {t("Retomar todas")} ({paraRetomar.length})
+              {t("Resume all")} ({paraRetomar.length})
             </Button>
           )}
           {/* A JANELA DE MANUTENÇÃO (#2388): o "todas" com HORÁRIO e RETOMADA
@@ -461,13 +461,13 @@ export function ConnectionsClient({ wahaConfigured }: { wahaConfigured: boolean 
             ) : (
               <Plus size={14} aria-hidden />
             )}
-            {t("Conectar novo WhatsApp")}
+            {t("Connect new WhatsApp")}
           </Button>
         </div>
       </div>
 
       <p className="text-sm text-muted-foreground">
-        {t("Novos canais começam em modo de teste, sem respostas automáticas até você autorizar números ou liberar o público.")}
+        {t("New channels start in test mode, with no automatic replies until you authorize numbers or open it to the public.")}
       </p>
 
       {list.length > 0 ? (
@@ -477,44 +477,44 @@ export function ConnectionsClient({ wahaConfigured }: { wahaConfigured: boolean 
             <div className="space-y-1.5">
               <p>
                 {t(
-                  "No canal por QR a credencial é interna desta instalação e não serve para fora. Para ligar outro CRM ao mesmo número, conecte-o por uma sessão própria (novo QR).",
+                  "On the QR channel, the credential is internal to this installation and doesn't work outside it. To connect another CRM to the same number, connect it with its own session (new QR).",
                 )}
               </p>
               <p>
                 {t(
-                  "Dois dispositivos vinculados recebem as mesmas mensagens — se os dois tiverem atendimento automático, o cliente pode receber resposta dupla.",
+                  "Two linked devices receive the same messages — if both have automated support, the client may get a duplicate reply.",
                 )}
               </p>
             </div>
           }
           aviso={
             <>
-              {t("Não compartilhe esta sessão.")}{" "}
-              {t("Crie uma conexão separada por QR no outro sistema.")}
+              {t("Don't share this session.")}{" "}
+              {t("Create a separate QR connection on the other system.")}
             </>
           }
         />
       ) : null}
-      {connectionDetail && <details className="rounded-md border p-3 text-sm"><summary>{t("Detalhes para suporte")}</summary><pre className="mt-2 whitespace-pre-wrap break-words">{connectionDetail}</pre><Button variant="outline" size="sm" onClick={async () => {
-        if (await copyToClipboard(connectionDetail)) toast.success(t("Copiado!"));
-        else toast.error(t("Não foi possível copiar. Selecione e copie manualmente."));
-      }}>{t("Copiar detalhes")}</Button></details>}
-      <Link href="/app/settings/atendimento" className="text-sm underline max-md:flex max-md:min-h-11 max-md:items-center">{t("Configurar responsáveis por número")}</Link>
+      {connectionDetail && <details className="rounded-md border p-3 text-sm"><summary>{t("Details for support")}</summary><pre className="mt-2 whitespace-pre-wrap break-words">{connectionDetail}</pre><Button variant="outline" size="sm" onClick={async () => {
+        if (await copyToClipboard(connectionDetail)) toast.success(t("Copied!"));
+        else toast.error(t("Couldn't copy. Select and copy manually."));
+      }}>{t("Copy details")}</Button></details>}
+      <Link href="/app/settings/atendimento" className="text-sm underline max-md:flex max-md:min-h-11 max-md:items-center">{t("Configure owners by number")}</Link>
       {!wahaConfigured && (
         <div className="rounded-md border border-warning bg-warning-bg p-4 text-sm text-warning-fg">
-          <p className="font-medium">{t("O serviço do WhatsApp não está configurado.")}</p>
+          <p className="font-medium">{t("The WhatsApp service isn't configured.")}</p>
           <p className="mt-1">
-            {t("Faltam o endereço e a chave do serviço (")}
-            <code>WAHA_API_BASE_URL</code> {t("e")} <code>WAHA_API_KEY</code>
+            {t("The service address and key are missing (")}
+            <code>WAHA_API_BASE_URL</code> {t("and")} <code>WAHA_API_KEY</code>
             {t(
-              ") nas variáveis de ambiente desta instalação. Enquanto isso, não dá para conectar, reconectar nem excluir os números pareados por QR — excluir um número também o desconecta do aparelho, e sem o serviço isso não acontece.",
+              ") from this installation's environment variables. Until then, you can't connect, reconnect, or delete numbers paired by QR — deleting a number also disconnects it from the device, and without the service that can't happen.",
             )}
           </p>
           <p className="mt-1">
-            {t("Se você roda tudo na mesma máquina, o container sobe com")}{" "}
+            {t("If you run everything on the same machine, the container comes up with")}{" "}
             <code>docker compose up -d waha</code>
             {t(
-              ". Já apareceu aqui o caso oposto: o container no ar e o endereço configurado apontando para um lugar que não existe — subir o container de novo não conserta isso.",
+              ". We've also seen the opposite case: the container up and running with the configured address pointing to a place that doesn't exist — bringing the container up again doesn't fix that.",
             )}
           </p>
         </div>
@@ -522,17 +522,17 @@ export function ConnectionsClient({ wahaConfigured }: { wahaConfigured: boolean 
 
       {schemaOutdated && (
         <div className="rounded-md border border-warning bg-warning-bg p-4 text-sm text-warning-fg">
-          <p className="font-medium">{t("Esta instalação está com o banco atrasado.")}</p>
+          <p className="font-medium">{t("This installation's database is behind.")}</p>
           <p className="mt-1">
             {t(
-              "Falta aplicar a migration que registra canal excluído. Até lá, um número que você excluir continua aparecendo nesta lista.",
+              "The migration that records deleted channels hasn't been applied yet. Until then, a number you delete will keep showing up in this list.",
             )}
           </p>
         </div>
       )}
 
       {isLoading ? (
-        <p className="text-sm text-muted-foreground">{t("Carregando conexões…")}</p>
+        <p className="text-sm text-muted-foreground">{t("Loading connections…")}</p>
       ) : isError ? (
         // Lista vazia por falha de carregamento renderizava a tela de primeira
         // instalação ("conecte seu primeiro número") para quem já tem número no
@@ -542,12 +542,12 @@ export function ConnectionsClient({ wahaConfigured }: { wahaConfigured: boolean 
           <Warning size={28} className="text-error-fg" aria-hidden />
           <p className="text-sm text-error-fg">
             {t(
-              "Não foi possível carregar seus números — esta lista não está mostrando o que existe.",
+              "Couldn't load your numbers — this list isn't showing what actually exists.",
             )}
           </p>
           <p className="text-xs text-muted-foreground">
             {t(
-              "Não conecte um número novo por causa disto: recarregue a página. Se persistir, o servidor do sistema está fora do ar.",
+              "Don't connect a new number because of this: reload the page. If it persists, the system's server is down.",
             )}
           </p>
         </Card>
@@ -555,7 +555,7 @@ export function ConnectionsClient({ wahaConfigured }: { wahaConfigured: boolean 
         <Card className="flex flex-col items-center gap-3 p-8 text-center">
           <Phone size={28} className="text-muted-foreground" aria-hidden />
           <p className="text-sm text-muted-foreground">
-            {t("Conecte seu primeiro número de WhatsApp para começar a atender.")}
+            {t("Connect your first WhatsApp number to start handling conversations.")}
           </p>
         </Card>
       ) : (
@@ -564,7 +564,7 @@ export function ConnectionsClient({ wahaConfigured }: { wahaConfigured: boolean 
             // De pé com defeito (não recebe, envio restrito): o selo deixa de
             // dizer "Conectado", e a linha logo abaixo diz o quê.
             const info = numeroComDefeito(c.status, c.status_reason)
-              ? { label: t("Atenção"), variant: "warning" as const }
+              ? { label: t("Warning"), variant: "warning" as const }
               : statusInfo(c.status, t);
             const pausado = canalDesativado(c.metadata);
             const policy = routing.data?.data?.channels?.find((channel) => channel.id === c.id);
@@ -583,7 +583,7 @@ export function ConnectionsClient({ wahaConfigured }: { wahaConfigured: boolean 
                       <span className="truncate text-sm font-medium">{channelLabel(c, t)}</span>
                       {ehCanalOficial(c) && (
                         <Badge variant="default" className="shrink-0">
-                          {t("API oficial")}
+                          {t("Official API")}
                         </Badge>
                       )}
                     </div>
@@ -594,18 +594,18 @@ export function ConnectionsClient({ wahaConfigured }: { wahaConfigured: boolean 
                     )}
                   </div>
                   <Badge variant={info.variant}>{info.label}</Badge>
-                  {pausado && <Badge variant="neutral">{t("Pausado")}</Badge>}
+                  {pausado && <Badge variant="neutral">{t("Paused")}</Badge>}
                 </div>
                 <DefeitoDoNumero status={c.status} motivo={c.status_reason} />
                 <p className="text-[11px] text-muted-foreground">
                   {c.last_health_check_at
-                    ? `${t("Verificado")} ${new Date(c.last_health_check_at).toLocaleString(tagDoIdioma)}`
-                    : t("Ainda não verificado")}
+                    ? `${t("Verified")} ${new Date(c.last_health_check_at).toLocaleString(tagDoIdioma)}`
+                    : t("Not verified yet")}
                 </p>
                 <ChannelAiAccess channelId={c.id} />
                 {dependeDoTransporte(c) && <ChannelAcervo channelId={c.id} />}
                 {dependeDoTransporte(c) && <ChannelHistorico channelId={c.id} />}
-                <p className="text-xs text-muted-foreground">{t(!policy ? "Consulte os responsáveis em Atendimento." : policy.mode === "legacy_unconfigured" ? "Usa todos os atendentes elegíveis da organização." : policy.mode === "restricted_empty" ? "Ninguém configurado — as conversas ficarão na fila." : "Somente as pessoas selecionadas recebem este número.")}</p>
+                <p className="text-xs text-muted-foreground">{t(!policy ? "Check the owners in Support." : policy.mode === "legacy_unconfigured" ? "Uses all eligible agents in the organization." : policy.mode === "restricted_empty" ? "Nobody configured — conversations will stay in the queue." : "Only the selected people receive this number.")}</p>
                 <div className="mt-auto flex flex-wrap gap-2">
                   <RenomearConexao
                     channelId={c.id}
@@ -628,12 +628,12 @@ export function ConnectionsClient({ wahaConfigured }: { wahaConfigured: boolean 
                       ) : (
                         <ArrowsClockwise size={14} aria-hidden />
                       )}
-                      {t("Reconectar")}
+                      {t("Reconnect")}
                     </Button>
                   )}
                   <Button variant="outline" size="sm" onClick={() => setAntiBanId(c.id)}>
                     <ShieldCheck size={14} aria-hidden />
-                    {t("Proteção de envio")}
+                    {t("Send protection")}
                   </Button>
                   <Button
                     variant="outline"
@@ -641,8 +641,8 @@ export function ConnectionsClient({ wahaConfigured }: { wahaConfigured: boolean 
                     disabled={busyId === c.id}
                     aria-label={
                       pausado
-                        ? `${t("Retomar")} ${channelLabel(c, t)}`
-                        : `${t("Pausar")} ${channelLabel(c, t)}`
+                        ? `${t("Resume")} ${channelLabel(c, t)}`
+                        : `${t("Pause")} ${channelLabel(c, t)}`
                     }
                     onClick={() => void handleToggleDisabled(c)}
                   >
@@ -653,13 +653,13 @@ export function ConnectionsClient({ wahaConfigured }: { wahaConfigured: boolean 
                     ) : (
                       <Pause size={14} aria-hidden />
                     )}
-                    {pausado ? t("Retomar") : t("Pausar")}
+                    {pausado ? t("Resume") : t("Pause")}
                   </Button>
                   {capabilitiesOf((c.provider ?? DEFAULT_CHANNEL_PROVIDER) as ChannelProvider).groups !==
                     "none" && (
                     <Button variant="outline" size="sm" onClick={() => setGruposId(c.id)}>
                       <UsersThree size={14} aria-hidden />
-                      {t("Grupos")}
+                      {t("Groups")}
                     </Button>
                   )}
                   <Button
@@ -668,8 +668,8 @@ export function ConnectionsClient({ wahaConfigured }: { wahaConfigured: boolean 
                     disabled={!podeExcluir}
                     aria-label={
                       podeExcluir
-                        ? `${t("Excluir")} ${channelLabel(c, t)}`
-                        : `${t("Excluir")} ${channelLabel(c, t)} — ${t("indisponível enquanto o serviço do WhatsApp não estiver ativo")}`
+                        ? `${t("Delete")} ${channelLabel(c, t)}`
+                        : `${t("Delete")} ${channelLabel(c, t)} — ${t("unavailable while the WhatsApp service isn't active")}`
                     }
                     onClick={() => setToDelete(c)}
                   >
@@ -735,7 +735,7 @@ export function frasesDoImpacto(
   t: (texto: string) => string = (texto) => texto,
 ): string[] {
   if (impact.outcome === "delete") {
-    return [t("Este número não tem conversa, mensagem nem configuração ligada a ele.")];
+    return [t("This number has no conversations, messages, or settings linked to it.")];
   }
 
   const noInbox = enumerar(
@@ -746,18 +746,18 @@ export function frasesDoImpacto(
       // quem opera, conversa e chamada são o mesmo histórico com o cliente. A
       // contagem nem existia, e o diálogo mostrava zeros enquanto o histórico
       // de voz sumia por cascade.
-      contar(impact.history.voice_calls, "chamada de voz", "chamadas de voz", t),
+      contar(impact.history.voice_calls, "voice call", "voice calls", t),
     ],
     t,
   );
   const semNumero = enumerar(
     [
-      contar(impact.history.agent_versions, "versão de agente", "versões de agente", t),
-      contar(impact.configuration.ai_routers, "roteador de IA", "roteadores de IA", t),
+      contar(impact.history.agent_versions, "agent version", "agent versions", t),
+      contar(impact.configuration.ai_routers, "AI router", "AI routers", t),
       contar(
         impact.configuration.channel_knobs,
-        "ajuste de proteção de envio",
-        "ajustes de proteção de envio",
+        "send protection setting",
+        "send protection settings",
         t,
       ),
     ],
@@ -765,15 +765,15 @@ export function frasesDoImpacto(
   );
 
   const frases: string[] = [];
-  if (noInbox) frases.push(`${t("Continua no inbox:")} ${noInbox}.`);
+  if (noInbox) frases.push(`${t("Stays in the inbox:")} ${noInbox}.`);
   if (semNumero)
-    frases.push(`${t("Fica salvo, mas sem número — para de atender:")} ${semNumero}.`);
+    frases.push(`${t("Stays saved, but without a number — stops responding:")} ${semNumero}.`);
   // Sobra o caso em que só há registro interno (auditoria de envio): nada a
   // listar, mas o canal continua sendo arquivado, e prometer "não tem nada
   // ligado" seria falso.
   if (frases.length === 0) {
     frases.push(
-      t("Este canal tem registros internos, por isso ele é arquivado em vez de apagado."),
+      t("This channel has internal records, so it's archived instead of deleted."),
     );
   }
   return frases;
@@ -827,10 +827,10 @@ function ExcluirCanalDialog({
       const conversas = res.data.impact.history.conversations;
       toast.success(
         !res.data.archived
-          ? t("Canal excluído.")
+          ? t("Channel deleted.")
           : conversas > 0
-            ? `${t("Canal removido.")} ${contar(conversas, "conversa continua", "conversas continuam", t)} ${t("no inbox.")}`
-            : t("Canal removido. O que estava ligado a ele continua guardado."),
+            ? `${t("Channel removed.")} ${contar(conversas, "conversation continues", "conversations continue", t)} ${t("in the inbox.")}`
+            : t("Channel removed. What was linked to it stays saved."),
       );
       onDeleted();
     } catch (err) {
@@ -845,17 +845,17 @@ function ExcluirCanalDialog({
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>
-            {t("Excluir")} {channelLabel(canal, t)}?
+            {t("Delete")} {channelLabel(canal, t)}?
           </DialogTitle>
           <DialogDescription asChild>
             <div className="space-y-2">
-              <p>{t("O número será desconectado do WhatsApp e sai desta lista.")}</p>
+              <p>{t("The number will be disconnected from WhatsApp and removed from this list.")}</p>
               {isPending ? (
-                <p>{t("Verificando o que está ligado a este número…")}</p>
+                <p>{t("Checking what's linked to this number…")}</p>
               ) : isError || !impact ? (
                 <p>
                   {t(
-                    "Não foi possível verificar o que está ligado a este número. A exclusão continua possível — quem decide apagar ou arquivar é o servidor, e ele preserva o histórico quando existe.",
+                    "Couldn't check what's linked to this number. Deletion is still possible — the server decides whether to delete or archive, and it preserves the history when there is one.",
                   )}
                 </p>
               ) : (
@@ -865,13 +865,13 @@ function ExcluirCanalDialog({
                   ))}
                 </ul>
               )}
-              <p>{t("Para usar este número de novo, será preciso conectá-lo outra vez.")}</p>
+              <p>{t("To use this number again, you'll need to connect it once more.")}</p>
             </div>
           </DialogDescription>
         </DialogHeader>
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="outline" disabled={excluindo} onClick={onCancel}>
-            {t("Cancelar")}
+            {t("Cancel")}
           </Button>
           {/* Enquanto o preflight não volta, confirmar seria confirmar no escuro:
               o diálogo ainda não sabe o que vai acontecer, então não pode pedir
@@ -882,7 +882,7 @@ function ExcluirCanalDialog({
             ) : (
               <Trash size={14} aria-hidden />
             )}
-            {t("Excluir")}
+            {t("Delete")}
           </Button>
         </div>
       </DialogContent>
@@ -967,7 +967,7 @@ function QrDialog({
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>
             {t(
-              "Escolha QR Code ou código de pareamento e confirme no WhatsApp do celular.",
+              "Choose QR Code or pairing code and confirm in WhatsApp on your phone.",
             )}
           </DialogDescription>
         </DialogHeader>
@@ -980,14 +980,14 @@ function QrDialog({
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={`/api/v1/channel-sessions/${sessionId}/qr?t=${tick}`}
-              alt={t("QR Code para conectar WhatsApp")}
+              alt={t("QR code to connect WhatsApp")}
               className="h-64 w-64 rounded-md border bg-white p-2"
             />
             } />
           ) : status === "WORKING" ? (
             <div className="flex flex-col items-center gap-2 text-sm font-medium text-success-fg">
               <CheckCircle size={28} weight="fill" aria-hidden />
-              {t("Conectado!")}
+              {t("Connected!")}
             </div>
           ) : status === "FAILED" || status === "STOPPED" ? (
             // Chegar aqui quase sempre significa credencial revogada: o número
@@ -998,7 +998,7 @@ function QrDialog({
             <div className="flex flex-col items-center gap-3 text-center">
               <p className="text-sm text-error-fg">
                 {t(
-                  "Este número foi desvinculado do WhatsApp. Para usá-lo de novo é preciso parear outra vez.",
+                  "This number was unlinked from WhatsApp. To use it again you'll need to pair it once more.",
                 )}
               </p>
               <Button
@@ -1021,13 +1021,13 @@ function QrDialog({
                 ) : (
                   <ArrowsClockwise size={14} aria-hidden />
                 )}
-                {t("Gerar novo QR")}
+                {t("Generate new QR")}
               </Button>
             </div>
           ) : (
             <div className="flex flex-col items-center gap-2 text-sm text-muted-foreground">
               <CircleNotch size={28} className="animate-spin" aria-hidden />
-              {t("Preparando o código…")}
+              {t("Preparing the code…")}
             </div>
           )}
         </div>

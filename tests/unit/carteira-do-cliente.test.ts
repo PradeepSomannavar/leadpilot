@@ -121,7 +121,7 @@ describe("#2591 — fatia 2: aviso ao vendedor dono", () => {
     vi.doMock("@/lib/tarefas/criar-tarefa", () => ({ criarTarefaInterna }));
 
     const linhas: Record<string, Array<Record<string, unknown>>> = {
-      contacts: [{ id: "contato-1", organization_id: "org-1", carteira_user_id: "u-a", name: "Cliente" }],
+      contacts: [{ id: "contato-1", organization_id: "org-1", carteira_user_id: "u-a", name: "Client" }],
       conversations: [{ id: "conv-1", organization_id: "org-1", assigned_to_user_id: "u-b" }],
       crm_tasks: [],
       user_organizations: [
@@ -155,7 +155,7 @@ describe("#2591 — fatia 2: dono que saiu da equipe não recebe aviso (regra 5)
     const criarTarefaInterna = vi.fn(async () => ({ ok: true as const, tarefa_id: "t", assigned_to: "u-a" }));
     vi.doMock("@/lib/tarefas/criar-tarefa", () => ({ criarTarefaInterna }));
     const linhas: Record<string, Array<Record<string, unknown>>> = {
-      contacts: [{ id: "contato-1", organization_id: "org-1", carteira_user_id: "u-a", name: "Cliente" }],
+      contacts: [{ id: "contato-1", organization_id: "org-1", carteira_user_id: "u-a", name: "Client" }],
       conversations: [{ id: "conv-1", organization_id: "org-1", assigned_to_user_id: "u-b" }],
       crm_tasks: [],
       user_organizations: [

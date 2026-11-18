@@ -47,11 +47,11 @@ export function deriveAgentStatus(agent: AgentRow): AgentStatus {
 }
 
 const LABEL: Record<AgentStatus, string> = {
-  published: "Publicado",
-  draft: "Rascunho",
-  paused: "Pausado",
-  archived: "Arquivado",
-  invalid: "Inválido",
+  published: "Published",
+  draft: "Draft",
+  paused: "Paused",
+  archived: "Archived",
+  invalid: "Invalid",
 };
 
 const VARIANT: Record<AgentStatus, "default" | "secondary" | "outline" | "destructive"> = {

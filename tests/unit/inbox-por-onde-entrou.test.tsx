@@ -29,7 +29,7 @@ const base = {
   last_message_preview: "olá",
   unread_count_for_assignee: 0,
   created_at: new Date().toISOString(),
-  contacts: { id: "ct1", display_name: "Cliente", name: null, phone_number: "+595999", tags: [], is_blocked: false, is_anonymized: false },
+  contacts: { id: "ct1", display_name: "Client", name: null, phone_number: "+595999", tags: [], is_blocked: false, is_anonymized: false },
 } as unknown as ConversationWithContact;
 
 const comCanal = (canal: { phone_number: string | null; display_name: string | null } | null) =>
@@ -118,12 +118,12 @@ describe("NÃO mostra quando não ajuda", () => {
   it("sem canal no payload não quebra a linha", () => {
     // Conversa em cache de antes do campo existir, ou sessão apagada.
     expect(() => pintar(comCanal(null), true)).not.toThrow();
-    expect(screen.getByText("Cliente")).toBeInTheDocument();
+    expect(screen.getByText("Client")).toBeInTheDocument();
   });
 
   it("canal sem número E sem nome não vira badge vazio", () => {
     pintar(comCanal({ phone_number: null, display_name: null }), true);
-    expect(screen.getByText("Cliente")).toBeInTheDocument();
+    expect(screen.getByText("Client")).toBeInTheDocument();
     expect(screen.queryByTitle(/Entrou por/)).not.toBeInTheDocument();
   });
 });
@@ -135,11 +135,11 @@ describe("o elo que some sem barulho", () => {
     ["zernio", null, "WhatsApp"],
     ["zernio_social", "instagram", "Instagram"],
     ["zernio_social", "facebook", "Messenger"],
-    ["zernio_social", null, "Canal"],
+    ["zernio_social", null, "Channel"],
   ])("identifica %s/%s mesmo com uma conexão", (provider, social_platform, label) => {
     pintar({ ...base, channel_sessions: { provider, social_platform, phone_number: null, display_name: "Comercial" } }, false);
     expect(screen.getByRole("img", { name: label })).toBeInTheDocument();
-    expect(screen.getByText("Cliente")).toBeInTheDocument();
+    expect(screen.getByText("Client")).toBeInTheDocument();
   });
 
   it("o SELECT do listado traz a sessão — sem isso o badge nunca tem o que mostrar", () => {

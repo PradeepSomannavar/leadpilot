@@ -52,10 +52,10 @@ function ParaColar({
           variant="outline"
           onClick={async () => {
             await copyToClipboard(valor);
-            toast.success(t("Copiado."));
+            toast.success(t("Copied."));
           }}
         >
-          {t("Copiar")}
+          {t("Copy")}
         </Button>
       </div>
     </div>
@@ -74,13 +74,13 @@ export function CanalOficialClient() {
   async function enviar(e: React.FormEvent) {
     e.preventDefault();
     const r = await conectar.mutateAsync(form);
-    toast.success(`${t("Conectado:")} ${r.data.displayName} ${r.data.phoneNumber ?? ""}`.trim());
+    toast.success(`${t("Connected:")} ${r.data.displayName} ${r.data.phoneNumber ?? ""}`.trim());
     // O token some do formulário assim que grava — deixá-lo na tela seria mantê-lo
     // em memória do navegador sem motivo, e ele não volta em nenhum GET.
     setForm((f) => ({ ...f, token: "" }));
   }
 
-  if (isPending) return <p className="text-sm text-muted-foreground">{t("Carregando…")}</p>;
+  if (isPending) return <p className="text-sm text-muted-foreground">{t("Loading…")}</p>;
 
   return (
     <div className="flex flex-col gap-4" data-testid="canal-oficial-root">
@@ -96,20 +96,20 @@ export function CanalOficialClient() {
             <Badge>{estado.status ?? "—"}</Badge>
             {/* Mostra que o token EXISTE, nunca qual é. */}
             <Badge variant={estado.hasToken ? "outline" : "destructive"}>
-              {estado.hasToken ? t("credencial guardada") : t("sem credencial")}
+              {estado.hasToken ? t("credential saved") : t("no credential")}
             </Badge>
             {/* De onde a conexão nasceu (#4074) — token colado à mão vs Embedded
                 Signup. `inferida` é dito na tela: procedência anterior à coluna
                 não foi registrada por ninguém, e afirmá-la seria mentir. */}
             {estado.origem ? (
               <Badge variant="outline" data-testid="origem-da-conexao">
-                {t("conectado por")} {t(estado.origem.rotulo)}
-                {estado.origem.inferida ? ` ${t("(anterior ao registro)")}` : ""}
+                {t("connected via")} {t(estado.origem.rotulo)}
+                {estado.origem.inferida ? ` ${t("(before the record)")}` : ""}
               </Badge>
             ) : null}
           </div>
           <p className="mt-1 text-xs text-muted-foreground">
-            WABA <span className="font-mono">{estado.wabaId}</span> · {t("número")}{" "}
+            WABA <span className="font-mono">{estado.wabaId}</span> · {t("number")}{" "}
             <span className="font-mono">{estado.phoneNumberId}</span>
           </p>
         </Card>
@@ -121,20 +121,20 @@ export function CanalOficialClient() {
           <div>
             <h2 className="font-medium">
               {estado.webhookRegistro?.registrado
-                ? t("Webhook registrado pela instalação")
-                : t("Cole isto no painel da Meta")}
+                ? t("Webhook registered by the installation")
+                : t("Paste this into the Meta dashboard")}
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
               {estado.webhookRegistro?.registrado ? (
                 t(
-                  "O CRM apontou o webhook deste número para cá — não é preciso colar nada no painel da Meta. Os valores abaixo ficam para conferência.",
+                  "The CRM pointed this number's webhook here — there's no need to paste anything in the Meta panel. The values below are just for reference.",
                 )
               ) : (
                 <>
-                  {t("Em")} <strong>WhatsApp → {t("Configuração")}</strong>
-                  {t(", na seção de Webhook. Sem esse passo o canal envia, mas")}{" "}
-                  <strong>{t("não recebe")}</strong>
-                  {t(" — as respostas do cliente não chegam e a janela de 24 horas nunca abre.")}
+                  {t("In")} <strong>WhatsApp → {t("Configuration")}</strong>
+                  {t(", in the Webhook section. Without this step the channel can send, but")}{" "}
+                  <strong>{t("can't receive")}</strong>
+                  {t(" — the client's replies never arrive and the 24-hour window never opens.")}
                 </>
               )}
             </p>
@@ -151,10 +151,10 @@ export function CanalOficialClient() {
                 variant="outline"
                 className="border-amber-500/60 font-normal text-amber-700 dark:text-amber-400"
               >
-                {t("Webhook pendente")}
+                {t("Webhook pending")}
               </Badge>
               <span className="text-sm">
-                {estado.webhookRegistro.erro ?? t("o registro ainda não foi feito")}
+                {estado.webhookRegistro.erro ?? t("the registration hasn't been done yet")}
               </span>
               <Button
                 type="button"
@@ -163,14 +163,14 @@ export function CanalOficialClient() {
                 onClick={() => registrarWebhook.mutate()}
                 disabled={registrarWebhook.isPending}
               >
-                {registrarWebhook.isPending ? t("Tentando…") : t("Tentar de novo")}
+                {registrarWebhook.isPending ? t("Trying…") : t("Try again")}
               </Button>
             </div>
           ) : null}
 
-          <ParaColar rotulo={t("URL de callback")} valor={estado.webhook.callbackUrl} />
+          <ParaColar rotulo={t("Callback URL")} valor={estado.webhook.callbackUrl} />
           <ParaColar
-            rotulo={t("Token de verificação")}
+            rotulo={t("Verification token")}
             valor={estado.webhook.verifyToken}
             semValor={
               // Desde a 0257 o token vive na tela de administração da instalação
@@ -181,11 +181,11 @@ export function CanalOficialClient() {
               <span className="flex flex-col items-start gap-1">
                 {estado.webhook.verifyTokenOrigem === "instalacao" ? (
                   <span className="text-sm text-muted-foreground" data-testid="token-na-instalacao">
-                    {t("Já cadastrado na administração da instalação. Ele aparece uma vez só, quando é gerado — se não foi guardado, quem administra a instalação gera outro em Admin › API Oficial (Meta).")}
+                    {t("Already registered in the installation's administration. It appears only once, when it's generated — if it wasn't saved, whoever administers the installation can generate another one in Admin › Official API (Meta).")}
                   </span>
                 ) : (
                   <span className="text-sm text-destructive" data-testid="token-nao-configurado">
-                    {t("Ainda não configurado. Quem administra a instalação cadastra em Admin › API Oficial (Meta), e o token aparece lá pronto para copiar.")}
+                    {t("Not configured yet. Whoever administers the installation registers it in Admin › Official API (Meta), and the token appears there ready to copy.")}
                   </span>
                 )}
                 {estado.webhook.configurarEm ? (
@@ -194,7 +194,7 @@ export function CanalOficialClient() {
                     data-testid="abrir-app-da-meta"
                     className="text-sm font-medium underline underline-offset-2"
                   >
-                    {t("Abrir API Oficial (Meta) na administração")}
+                    {t("Open Official API (Meta) in administration")}
                   </Link>
                 ) : null}
               </span>
@@ -202,7 +202,7 @@ export function CanalOficialClient() {
           />
           <div className="flex flex-col gap-1">
             <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-              {t("Campos a assinar")}
+              {t("Fields to subscribe")}
             </span>
             <div className="flex flex-wrap gap-1">
               {estado.webhook.fields.map((f) => (
@@ -218,28 +218,28 @@ export function CanalOficialClient() {
       {estado?.connected ? (
         <ParaIntegrar
           campos={[
-            { rotulo: t("Endpoint da API"), valor: estado.endpoint ?? null },
-            { rotulo: t("ID do número de telefone"), valor: estado.phoneNumberId ?? null },
-            { rotulo: t("ID da conta do WhatsApp Business"), valor: estado.wabaId ?? null },
+            { rotulo: t("API endpoint"), valor: estado.endpoint ?? null },
+            { rotulo: t("Phone number ID"), valor: estado.phoneNumberId ?? null },
+            { rotulo: t("WhatsApp Business account ID"), valor: estado.wabaId ?? null },
           ]}
           ajuda={
             <div className="space-y-1.5">
               <p>
                 {t(
-                  "O token de acesso é criado no painel da Meta: Configurações do Business → Usuários do sistema → gerar token permanente.",
+                  "The access token is created in the Meta dashboard: Business Settings → System users → generate permanent token.",
                 )}
               </p>
               <p>
                 {t(
-                  "O webhook de um número aponta para um só destino. Para os dois CRMs receberem ao mesmo tempo, um deles precisa reencaminhar as mensagens ao outro.",
+                  "A number's webhook points to a single destination. For both CRMs to receive at the same time, one of them needs to forward the messages to the other.",
                 )}
               </p>
             </div>
           }
           aviso={
             <>
-              {t("Um número tem um único webhook.")}{" "}
-              {t("Para operar em dois CRMs ao mesmo tempo, configure o reencaminhamento de mensagens.")}
+              {t("A number has a single webhook.")}{" "}
+              {t("To operate in two CRMs at the same time, set up message forwarding.")}
             </>
           }
         />
@@ -247,18 +247,18 @@ export function CanalOficialClient() {
 
       <Card className="p-4">
         <h2 className="font-medium">
-          {estado?.connected ? t("Trocar credencial") : t("Conectar canal oficial")}
+          {estado?.connected ? t("Change credential") : t("Connect official channel")}
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          {t("Os três valores vêm do seu app na Meta (")}
-          <strong>WhatsApp → {t("Configuração da API")}</strong>
-          {t("). A credencial é")} <strong>{t("validada com a Meta antes de ser gravada")}</strong>
-          {t(" — se o número não responder, nada é salvo.")}
+          {t("The three values come from your app on Meta (")}
+          <strong>WhatsApp → {t("API configuration")}</strong>
+          {t("). The credential is")} <strong>{t("validated with Meta before being saved")}</strong>
+          {t(" — if the number doesn't respond, nothing is saved.")}
         </p>
 
         <form onSubmit={enviar} className="mt-4 flex flex-col gap-3">
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="pnid">{t("ID do número de telefone")}</Label>
+            <Label htmlFor="pnid">{t("Phone number ID")}</Label>
             <Input
               id="pnid"
               value={form.phone_number_id}
@@ -268,7 +268,7 @@ export function CanalOficialClient() {
             />
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="waba">{t("ID da conta do WhatsApp Business")}</Label>
+            <Label htmlFor="waba">{t("WhatsApp Business account ID")}</Label>
             <Input
               id="waba"
               value={form.waba_id}
@@ -278,23 +278,23 @@ export function CanalOficialClient() {
             />
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="tok">{t("Token de acesso")}</Label>
+            <Label htmlFor="tok">{t("Access token")}</Label>
             <Input
               id="tok"
               type="password"
               value={form.token}
               onChange={(e) => setForm((f) => ({ ...f, token: e.target.value }))}
               placeholder={
-                estado?.hasToken ? t("•••• (já guardado — preencha para trocar)") : "EAAG…"
+                estado?.hasToken ? t("•••• (already saved — fill in to replace it)") : "EAAG…"
               }
               required
             />
             <span className="text-xs text-muted-foreground">
-              {t("Guardado cifrado. Não é exibido de volta em nenhum momento.")}
+              {t("Stored encrypted. It's never shown again.")}
             </span>
           </div>
           <Button type="submit" disabled={conectar.isPending} data-testid="btn-conectar">
-            {conectar.isPending ? t("Validando com a Meta…") : t("Validar e conectar")}
+            {conectar.isPending ? t("Validating with Meta…") : t("Validate and connect")}
           </Button>
         </form>
       </Card>

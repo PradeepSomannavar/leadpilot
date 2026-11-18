@@ -438,7 +438,7 @@ export async function sendNextCandidate(
     // operação trancou. A recusa é DESTE contato: a campanha segue.
     if (authorization.autorizou === false)
       throw new ProspectingError(
-        "A IA não pode atender este contato.",
+        "The AI can't serve this contact.",
         409,
         "candidato",
       );

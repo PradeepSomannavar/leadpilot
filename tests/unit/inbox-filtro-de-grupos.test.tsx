@@ -60,7 +60,7 @@ function montar() {
 }
 
 async function clicarEmGrupos() {
-  const botao = await screen.findByRole("button", { name: "Grupos" });
+  const botao = await screen.findByRole("button", { name: "Groups" });
   fireEvent.click(botao);
 }
 

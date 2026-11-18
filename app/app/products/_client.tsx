@@ -63,9 +63,9 @@ function doRascunho(
   t: (s: string) => string,
 ): Record<string, unknown> | { erro: string } {
   const preco_cents = precoParaCentavos(r.preco);
-  if (preco_cents === null) return { erro: t("Preço inválido. Escreva assim: 5.499,00") };
+  if (preco_cents === null) return { erro: t("Invalid price. Write it like this: 5,499.00") };
   const custo_cents = r.custo.trim() === "" ? null : precoParaCentavos(r.custo);
-  if (r.custo.trim() !== "" && custo_cents === null) return { erro: t("Custo inválido.") };
+  if (r.custo.trim() !== "" && custo_cents === null) return { erro: t("Invalid cost.") };
 
   return {
     codigo: r.codigo.trim(),
@@ -103,13 +103,13 @@ function FotosDoProduto({ produto, urls }: { produto: Produto; urls: Record<stri
       const res = await fetch(`/api/v1/products/${produto.id}/fotos`, { method: "POST", body: form });
       if (!res.ok) {
         const json = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
-        toast.error(json?.error?.message ?? t("Não consegui enviar a foto."));
+        toast.error(json?.error?.message ?? t("I couldn't upload the photo."));
         return;
       }
-      toast.success(t("Foto adicionada"));
+      toast.success(t("Photo added"));
       router.refresh();
     } catch {
-      toast.error(t("Não consegui enviar a foto."));
+      toast.error(t("I couldn't upload the photo."));
     } finally {
       setOcupado(false);
       if (entradaRef.current) entradaRef.current.value = "";
@@ -132,13 +132,13 @@ function FotosDoProduto({ produto, urls }: { produto: Produto; urls: Record<stri
   function mover(i: number, delta: -1 | 1) {
     const nova = [...fotos];
     [nova[i], nova[i + delta]] = [nova[i + delta]!, nova[i]!];
-    void gravarOrdem(nova, t("Ordem das fotos salva"));
+    void gravarOrdem(nova, t("Photo order saved"));
   }
 
   return (
     <div className="border-t bg-muted/30 p-3" data-testid={`fotos-${produto.codigo}`}>
       <p className="mb-2 text-xs text-muted-foreground">
-        {t("A primeira foto é a capa. O atendente de IA manda as fotos nesta ordem quando apresenta o produto.")}
+        {t("The first photo is the cover. The AI agent sends the photos in this order when presenting the product.")}
       </p>
       <ul className="flex flex-wrap gap-3">
         {fotos.map((caminho, i) => (
@@ -148,12 +148,12 @@ function FotosDoProduto({ produto, urls }: { produto: Produto; urls: Record<stri
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={urls[caminho]}
-                alt={`${produto.nome} — ${t("foto")} ${i + 1}`}
+                alt={`${produto.nome} — ${t("photo")} ${i + 1}`}
                 className="h-28 w-28 rounded-md border object-cover"
               />
             ) : (
               <div className="flex h-28 w-28 items-center justify-center rounded-md border text-xs text-muted-foreground">
-                {t("Sem prévia")}
+                {t("No preview")}
               </div>
             )}
             <div className="mt-1 flex justify-between">
@@ -162,7 +162,7 @@ function FotosDoProduto({ produto, urls }: { produto: Produto; urls: Record<stri
                 size="sm"
                 disabled={ocupado || i === 0}
                 onClick={() => mover(i, -1)}
-                aria-label={t("Mover a foto para a esquerda")}
+                aria-label={t("Move photo left")}
               >
                 ←
               </Button>
@@ -170,8 +170,8 @@ function FotosDoProduto({ produto, urls }: { produto: Produto; urls: Record<stri
                 variant="ghost"
                 size="sm"
                 disabled={ocupado}
-                onClick={() => void gravarOrdem(fotos.filter((c) => c !== caminho), t("Foto removida"))}
-                aria-label={t("Remover a foto")}
+                onClick={() => void gravarOrdem(fotos.filter((c) => c !== caminho), t("Photo removed"))}
+                aria-label={t("Remove photo")}
                 data-testid="remover-foto"
               >
                 ✕
@@ -181,7 +181,7 @@ function FotosDoProduto({ produto, urls }: { produto: Produto; urls: Record<stri
                 size="sm"
                 disabled={ocupado || i === fotos.length - 1}
                 onClick={() => mover(i, 1)}
-                aria-label={t("Mover a foto para a direita")}
+                aria-label={t("Move photo right")}
               >
                 →
               </Button>
@@ -208,10 +208,10 @@ function FotosDoProduto({ produto, urls }: { produto: Produto; urls: Record<stri
           onClick={() => entradaRef.current?.click()}
           data-testid="adicionar-foto"
         >
-          {t(ocupado ? "Salvando…" : "Adicionar foto")}
+          {t(ocupado ? "Saving…" : "Add photo")}
         </Button>
         <span className="text-xs text-muted-foreground">
-          {t("JPG ou PNG, até 5 MB. No máximo 5 fotos.")}
+          {t("JPG or PNG, up to 5 MB. Maximum 5 photos.")}
         </span>
       </div>
     </div>
@@ -301,7 +301,7 @@ export function ProdutosClient({
     setSalvando(true);
     try {
       await apiClient.post("/api/v1/products", corpo);
-      toast.success(t("Produto cadastrado"));
+      toast.success(t("Product added"));
       setRascunho(VAZIO);
       setCriando(false);
       router.refresh();
@@ -324,7 +324,7 @@ export function ProdutosClient({
         | { error?: { message?: string } };
       if (!res.ok || !("data" in json)) {
         const msg = "error" in json ? json.error?.message : undefined;
-        toast.error(msg ?? t("Não consegui ler essa planilha."));
+        toast.error(msg ?? t("I couldn't read that spreadsheet."));
         return;
       }
       // O resumo fica NA TELA, não num toast que some em 4 segundos: quem
@@ -332,7 +332,7 @@ export function ProdutosClient({
       setResumo(json.data);
       router.refresh();
     } catch {
-      toast.error(t("Não consegui enviar o arquivo."));
+      toast.error(t("I couldn't upload the file."));
     } finally {
       setImportando(false);
       if (arquivoRef.current) arquivoRef.current.value = "";
@@ -342,7 +342,7 @@ export function ProdutosClient({
   async function alternarAtivo(p: Produto) {
     try {
       await apiClient.patch(`/api/v1/products/${p.id}`, { ativo: !p.ativo });
-      toast.success(t(p.ativo ? "Produto desativado" : "Produto reativado"));
+      toast.success(t(p.ativo ? "Product disabled" : "Product reactivated"));
       router.refresh();
     } catch (e) {
       showApiError(e);
@@ -362,14 +362,14 @@ export function ProdutosClient({
         <input
           value={busca}
           onChange={(e) => setBusca(e.target.value)}
-          placeholder={t("Buscar por nome, código ou marca")}
+          placeholder={t("Search by name, code, or brand")}
           className="h-9 w-full max-w-sm rounded-md border px-3 text-sm"
           data-testid="busca-produto"
         />
         {podeEditar ? (
           <>
             <Button onClick={() => setCriando((v) => !v)} data-testid="novo-produto">
-              {t(criando ? "Cancelar" : "Novo produto")}
+              {t(criando ? "Cancel" : "New product")}
             </Button>
             <input
               ref={arquivoRef}
@@ -388,7 +388,7 @@ export function ProdutosClient({
               onClick={() => arquivoRef.current?.click()}
               data-testid="importar-planilha"
             >
-              {t(importando ? "Importando…" : "Importar planilha")}
+              {t(importando ? "Importing…" : "Import spreadsheet")}
             </Button>
           </>
         ) : null}
@@ -405,11 +405,11 @@ export function ProdutosClient({
             className="inline-block text-xs text-muted-foreground underline"
             data-testid="modelo-planilha"
           >
-            {t("Baixar planilha modelo")}
+            {t("Download template spreadsheet")}
           </a>
           <p className="mt-1 break-words text-xs text-muted-foreground" data-testid="formato-da-foto">
             {t(
-              "Na coluna foto, cole o link da imagem (JPG ou PNG, até 5 MB). Para até 5 fotos, separe os links com | — a primeira é a capa.",
+              "In the photo column, paste the image link (JPG or PNG, up to 5 MB). For up to 5 photos, separate the links with | — the first one is the cover.",
             )}
           </p>
         </div>
@@ -418,12 +418,12 @@ export function ProdutosClient({
       {resumo ? (
         <div className="mb-6 rounded-lg border p-4 text-sm" data-testid="resumo-importacao">
           <p className="font-medium">
-            {resumo.criados} {t("novos")} · {resumo.atualizados} {t("atualizados")} ·{" "}
-            {resumo.total_linhas} {t("linhas na planilha")}
+            {resumo.criados} {t("new")} · {resumo.atualizados} {t("updated")} ·{" "}
+            {resumo.total_linhas} {t("rows in the spreadsheet")}
           </p>
           {resumo.descricoes ? (
             <p className="mt-1 text-muted-foreground" data-testid="resumo-descricoes">
-              {t("Descrição escrita pela planilha em {quantidade} produto(s).").replace(
+              {t("Description written by the spreadsheet in {quantidade} product(s).").replace(
                 "{quantidade}",
                 String(resumo.descricoes),
               )}
@@ -431,28 +431,28 @@ export function ProdutosClient({
           ) : null}
           {resumo.colunas_ignoradas.length > 0 ? (
             <p className="mt-2 text-muted-foreground">
-              {t("Não usei estas colunas:")} {resumo.colunas_ignoradas.join(", ")}.
+              {t("I didn't use these columns:")} {resumo.colunas_ignoradas.join(", ")}.
             </p>
           ) : null}
           {resumo.erros.length > 0 ? (
             <div className="mt-3">
-              <p className="font-medium">{t("Linhas que não entraram:")}</p>
+              <p className="font-medium">{t("Rows that weren't imported:")}</p>
               <ul className="mt-1 space-y-0.5 wrap-anywhere text-muted-foreground">
                 {resumo.erros.slice(0, 20).map((e) => (
                   <li key={`${e.linha}-${e.motivo}`}>
-                    {t("Linha")} {e.linha}: {e.motivo}
+                    {t("Row")} {e.linha}: {e.motivo}
                   </li>
                 ))}
               </ul>
               {resumo.erros.length > 20 ? (
                 <p className="mt-1 text-muted-foreground">
-                  {t("…e mais")} {resumo.erros.length - 20}.
+                  {t("…and more")} {resumo.erros.length - 20}.
                 </p>
               ) : null}
             </div>
           ) : null}
           <button className="mt-3 text-xs underline" onClick={() => setResumo(null)}>
-            {t("Fechar")}
+            {t("Close")}
           </button>
         </div>
       ) : null}
@@ -461,7 +461,7 @@ export function ProdutosClient({
         <div className="mb-6 rounded-lg border p-4" data-testid="form-produto">
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="text-sm">
-              {t("Código")}
+              {t("Code")}
               <input
                 value={rascunho.codigo}
                 onChange={(e) => setRascunho({ ...rascunho, codigo: e.target.value })}
@@ -470,7 +470,7 @@ export function ProdutosClient({
               />
             </label>
             <label className="text-sm">
-              {t("Nome")}
+              {t("Name")}
               <input
                 value={rascunho.nome}
                 onChange={(e) => setRascunho({ ...rascunho, nome: e.target.value })}
@@ -479,7 +479,7 @@ export function ProdutosClient({
               />
             </label>
             <label className="text-sm">
-              {t("Marca")}
+              {t("Branding")}
               <input
                 value={rascunho.marca}
                 onChange={(e) => setRascunho({ ...rascunho, marca: e.target.value })}
@@ -487,7 +487,7 @@ export function ProdutosClient({
               />
             </label>
             <label className="text-sm">
-              {t("Categoria")}
+              {t("Category")}
               <input
                 value={rascunho.categoria}
                 onChange={(e) => setRascunho({ ...rascunho, categoria: e.target.value })}
@@ -496,11 +496,11 @@ export function ProdutosClient({
             </label>
             {capacidadeLigada ? (
               <label className="text-sm">
-                {t("Capacidade")} <span className="text-muted-foreground">{t("(opcional)")}</span>
+                {t("Capacity")} <span className="text-muted-foreground">{t("(optional)")}</span>
                 <input
                   value={rascunho.capacidade}
                   onChange={(e) => setRascunho({ ...rascunho, capacidade: e.target.value })}
-                  placeholder={t("Ex.: 128GB")}
+                  placeholder={t("E.g.: 128GB")}
                   maxLength={60}
                   className="mt-1 h-9 w-full rounded-md border px-3"
                   data-testid="produto-capacidade"
@@ -508,7 +508,7 @@ export function ProdutosClient({
               </label>
             ) : null}
             <label className="text-sm">
-              {t("Preço de venda")}
+              {t("Selling price")}
               <input
                 value={rascunho.preco}
                 onChange={(e) => setRascunho({ ...rascunho, preco: e.target.value })}
@@ -518,7 +518,7 @@ export function ProdutosClient({
               />
             </label>
             <label className="text-sm">
-              {t("Custo")} <span className="text-muted-foreground">{t("(opcional)")}</span>
+              {t("Cost")} <span className="text-muted-foreground">{t("(optional)")}</span>
               <input
                 value={rascunho.custo}
                 onChange={(e) => setRascunho({ ...rascunho, custo: e.target.value })}
@@ -526,13 +526,13 @@ export function ProdutosClient({
                 className="mt-1 h-9 w-full rounded-md border px-3"
               />
               <span className="mt-1 block text-xs text-muted-foreground">
-                {t("Serve para o atendente saber até onde pode negociar. Não aparece para o cliente.")}
+                {t("Lets the agent know how far it can negotiate. Not shown to the client.")}
               </span>
             </label>
           </div>
 
           <label className="mt-3 block text-sm">
-            {t("Descrição")} <span className="text-muted-foreground">{t("(opcional)")}</span>
+            {t("Description")} <span className="text-muted-foreground">{t("(optional)")}</span>
             <textarea
               value={rascunho.descricao}
               onChange={(e) => setRascunho({ ...rascunho, descricao: e.target.value })}
@@ -542,7 +542,7 @@ export function ProdutosClient({
               data-testid="produto-descricao"
             />
             <span className="mt-1 block text-xs text-muted-foreground">
-              {t("É o que o atendente de IA conta ao cliente: para que serve, medidas, materiais, diferenciais. Ele repete o que estiver aqui — e não inventa o que faltar.")}
+              {t("It's what the AI assistant tells the customer: what it's for, sizes, materials, highlights. It repeats what's here and doesn't make up what's missing.")}
             </span>
           </label>
 
@@ -553,11 +553,11 @@ export function ProdutosClient({
               onChange={(e) => setRascunho({ ...rascunho, controla_estoque: e.target.checked })}
               data-testid="produto-controla-estoque"
             />
-            {t("Controlar estoque deste produto")}
+            {t("Track inventory for this product")}
           </label>
           {rascunho.controla_estoque ? (
             <label className="mt-2 block text-sm">
-              {t("Quantidade")}
+              {t("Quantity")}
               <input
                 value={rascunho.quantidade}
                 onChange={(e) => setRascunho({ ...rascunho, quantidade: e.target.value })}
@@ -567,14 +567,14 @@ export function ProdutosClient({
           ) : (
             <p className="mt-2 text-xs text-muted-foreground">
               {t(
-                "Sem controle de estoque, este produto sempre aparece como disponível para o atendente — é o certo para item sob encomenda ou fracionado.",
+                "Without inventory tracking, this product always shows as available to the agent — the right choice for made-to-order or bulk/fractional items.",
               )}
             </p>
           )}
 
           <div className="mt-4">
             <Button onClick={salvar} disabled={salvando} data-testid="salvar-produto">
-              {t(salvando ? "Salvando…" : "Salvar produto")}
+              {t(salvando ? "Saving…" : "Save product")}
             </Button>
           </div>
         </div>
@@ -582,7 +582,7 @@ export function ProdutosClient({
 
       {inicial.length === 0 && buscaInicial !== "" ? (
         <div className="rounded-lg border border-dashed p-8 text-center" data-testid="produtos-busca-vazia">
-          <p className="font-medium">{t("Nenhum produto encontrado para essa busca")}</p>
+          <p className="font-medium">{t("No products found for that search")}</p>
         </div>
       ) : inicial.length === 0 ? (
         <div className="rounded-lg border border-dashed p-8 text-center" data-testid="produtos-vazio">
@@ -623,10 +623,10 @@ export function ProdutosClient({
                   {p.marca ? ` · ${p.marca}` : ""}
                   {capacidadeLigada && p.capacidade ? ` · ${p.capacidade}` : ""}
                   {p.controla_estoque
-                    ? ` · ${p.quantidade} ${t("em estoque")}`
-                    : ` · ${t("sem controle de estoque")}`}
+                    ? ` · ${p.quantidade} ${t("in stock")}`
+                    : ` · ${t("no inventory tracking")}`}
                   {/* Sem descrição, o atendente de IA só sabe nome e preço: a lista diz onde falta. */}
-                  {p.descricao?.trim() ? "" : ` · ${t("sem descrição")}`}
+                  {p.descricao?.trim() ? "" : ` · ${t("no description")}`}
                 </p>
               </div>
               <span className="shrink-0 tabular-nums font-medium">
@@ -647,7 +647,7 @@ export function ProdutosClient({
                     aria-expanded={editando === p.id}
                     data-testid={`editar-${p.codigo}`}
                   >
-                    {t("Editar")}
+                    {t("Edit")}
                   </Button>
                   <Button
                     variant="ghost"
@@ -656,7 +656,7 @@ export function ProdutosClient({
                     aria-expanded={fotosAbertas === p.id}
                     data-testid={`abrir-fotos-${p.codigo}`}
                   >
-                    {t("Fotos")} ({p.fotos?.length ?? 0})
+                    {t("Photos")} ({p.fotos?.length ?? 0})
                   </Button>
                   <Button
                     variant="ghost"
@@ -664,7 +664,7 @@ export function ProdutosClient({
                     onClick={() => void alternarAtivo(p)}
                     data-testid={`alternar-${p.codigo}`}
                   >
-                    {t(p.ativo ? "Desativar" : "Reativar")}
+                    {t(p.ativo ? "Disable" : "Reactivate")}
                   </Button>
                 </div>
               ) : null}
@@ -694,7 +694,7 @@ export function ProdutosClient({
       {total > 0 ? (
         <div className="mt-3 flex items-center justify-between text-sm text-muted-foreground" data-testid="paginacao-produtos">
           <span className="tabular-nums" data-testid="contagem-produtos">
-            {primeiro}–{ultimo} {t("de")} {total}
+            {primeiro}–{ultimo} {t("of")} {total}
           </span>
           {total > porPagina ? (
             <div className="flex gap-2">
@@ -705,7 +705,7 @@ export function ProdutosClient({
                 onClick={() => irPara(busca, pagina - 1)}
                 data-testid="pagina-anterior"
               >
-                {t("Página anterior")}
+                {t("Previous page")}
               </Button>
               <Button
                 variant="outline"
@@ -714,7 +714,7 @@ export function ProdutosClient({
                 onClick={() => irPara(busca, pagina + 1)}
                 data-testid="proxima-pagina"
               >
-                {t("Próxima página")}
+                {t("Next page")}
               </Button>
             </div>
           ) : null}

@@ -39,27 +39,27 @@ export const dynamic = "force-dynamic";
  */
 const O_QUE_FAZER: Record<string, string> = {
   credencial_recusada:
-    "O provedor não aceitou a chave. Confira se ela ainda é válida em Credenciais — chaves são revogadas ou expiram.",
+    "The provider didn't accept the key. Check whether it's still valid in Credentials — keys get revoked or expire.",
   modelo_inexistente:
-    "O modelo escolhido não existe mais nesse provedor. Escolha outro no painel de Provedores.",
+    "The chosen model no longer exists with that provider. Choose another one in the Providers panel.",
   limite_ou_saldo:
-    "O provedor recusou por limite de uso ou saldo. Verifique o faturamento na conta do provedor.",
+    "The provider declined due to a usage limit or balance. Check the billing on the provider's account.",
   provedor_indisponivel:
-    "O provedor está fora do ar ou demorou demais. Costuma se resolver sozinho; se persistir, troque de provedor nesse ponto.",
+    "The provider is down or took too long. It usually resolves itself; if it persists, switch providers for this point.",
   modelo_sem_ferramentas:
-    "O modelo escolhido não sabe usar as ferramentas do CRM. Troque por um que saiba, no painel de Provedores.",
+    "The chosen model doesn't know how to use the CRM's tools. Switch to one that does, in the Providers panel.",
   // A única linha desta tabela em que o produto parou de propósito. Ela existe
   // porque o `throw` do gate de orçamento caía FORA do `try` que grava a falha:
   // a tela que nasceu para explicar o silêncio da IA nunca mostrava o único
   // caso em que o silêncio é intencional.
   orcamento_esgotado:
-    "A IA parou porque o gasto do mês atingiu o limite que você definiu. Ajuste o limite (ou desligue a parada) em Uso de IA › Orçamento.",
+    "The AI stopped because this month's spend hit the limit you set. Adjust the limit (or turn off the stop) in AI Usage › Budget.",
   // A outra recusa deliberada: o ponto aponta para um endereço escolhido pela
   // empresa, e a chave que ia junto era a da instalação (decisão 22-a).
   endereco_exige_chave_da_empresa:
-    "A chamada foi recusada porque este ponto usa um endereço próprio e a empresa não tem chave cadastrada para ele — a chave da instalação não vai para endereço escolhido pela empresa. Cadastre a chave da empresa em Agente de IA › Provedores, ou tire o endereço próprio do ponto.",
+    "The call was declined because this point uses a custom address and the company doesn't have a key registered for it — the installation's key isn't sent to an address chosen by the company. Register the company's key in AI Agent › Providers, or remove the custom address from the point.",
   erro_desconhecido:
-    "Não conseguimos classificar esta falha. A mensagem original do provedor está abaixo.",
+    "We couldn't classify this failure. The provider's original message is below.",
   // As falhas do Jev (`jev_*`), escritas junto do cliente dele.
   ...O_QUE_FAZER_DO_JEV,
 };
@@ -102,7 +102,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   // crua no corpo — resposta de servidor para um erro do cliente.
   const filtros = filtrosDaQuery.safeParse(Object.fromEntries(new URL(req.url).searchParams));
   if (!filtros.success) {
-    return fail("invalid_query", t("filtros inválidos"), 422, { details: filtros.error.issues });
+    return fail("invalid_query", t("invalid filters"), 422, { details: filtros.error.issues });
   }
   const { purpose, status, provider, limit: limite } = filtros.data;
 

@@ -59,7 +59,7 @@ export function MatchReplyForm({
     };
     const parsed = matchReplyConfigSchema.safeParse(candidate);
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? "Configuração inválida.");
+      setError(parsed.error.issues[0]?.message ?? "Invalid configuration.");
       return;
     }
     setError(null);
@@ -75,33 +75,33 @@ export function MatchReplyForm({
   return (
     <div className="space-y-3">
       <div className="space-y-2">
-        <Label>{t("Regras de texto")}</Label>
+        <Label>{t("Text rules")}</Label>
         {branches.map((branch, index) => (
           <div key={branch.id} className="space-y-2 rounded-md border border-border p-2">
             <Input
               aria-label={`Rótulo da regra ${index + 1}`}
               value={branch.label}
               onChange={(e) => atualizar(index, { label: e.target.value })}
-              placeholder={t("Rótulo")}
+              placeholder={t("Label")}
             />
             <div className="flex gap-2">
               <Select
                 value={branch.op}
                 onValueChange={(v) => atualizar(index, { op: v as MatchReplyBranch["op"] })}
               >
-                <SelectTrigger aria-label={`${t("Comparação da regra")} ${index + 1}`}>
+                <SelectTrigger aria-label={`${t("Rule comparison")} ${index + 1}`}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="contains">{t("Contém")}</SelectItem>
-                  <SelectItem value="eq">{t("É igual a")}</SelectItem>
+                  <SelectItem value="contains">{t("Contains")}</SelectItem>
+                  <SelectItem value="eq">{t("Is equal to")}</SelectItem>
                 </SelectContent>
               </Select>
               <Input
                 aria-label={`Texto da regra ${index + 1}`}
                 value={branch.pattern}
                 onChange={(e) => atualizar(index, { pattern: e.target.value })}
-                placeholder={t("texto a casar")}
+                placeholder={t("text to match")}
               />
               <Button
                 type="button"
@@ -135,7 +135,7 @@ export function MatchReplyForm({
               commit({ branches: next, graceMin, saveTo, ifExists });
             }}
           >
-            <Plus size={14} aria-hidden className="mr-1" /> {t("Adicionar regra")}
+            <Plus size={14} aria-hidden className="mr-1" /> {t("Add rule")}
           </Button>
         )}
       </div>
@@ -155,7 +155,7 @@ export function MatchReplyForm({
         <p className="text-xs text-text-muted">{ESPERA_PELA_RESPOSTA.ajuda(t)}</p>
       </div>
       <div className="space-y-2">
-        <Label htmlFor="match-reply-save">{t("Gravar a resposta em")}</Label>
+        <Label htmlFor="match-reply-save">{t("Save the reply to")}</Label>
         <Select
           value={
             saveTo?.kind === "contact_name"
@@ -177,22 +177,22 @@ export function MatchReplyForm({
           }}
         >
           <SelectTrigger id="match-reply-save">
-            <SelectValue placeholder={t("Não gravar")} />
+            <SelectValue placeholder={t("Don't save")} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="__none__">{t("Não gravar")}</SelectItem>
-            <SelectItem value="__contact_name__">{t("Nome do contato")}</SelectItem>
+            <SelectItem value="__none__">{t("Don't save")}</SelectItem>
+            <SelectItem value="__contact_name__">{t("Contact name")}</SelectItem>
             {camposUnicos.map((c) => (
               <SelectItem key={c.key} value={c.key}>
                 {c.label} ({c.key})
               </SelectItem>
             ))}
-            <SelectItem value="__livre__">{t("Chave livre (use")} {t("{{volta}}")} {t("no laço)")}</SelectItem>
+            <SelectItem value="__livre__">{t("Free-form key (use")} {t("{{volta}}")} {t("in the loop)")}</SelectItem>
           </SelectContent>
         </Select>
         {saveTo?.kind === "lead_custom" && !camposUnicos.some((c) => c.key === saveTo.key) && (
           <Input
-            aria-label={t("Chave do campo personalizado")}
+            aria-label={t("Custom field key")}
             value={saveTo.key}
             onChange={(e) => {
               const next: ReplySaveTo = { kind: "lead_custom", key: e.target.value };
@@ -225,7 +225,7 @@ export function MatchReplyForm({
           </div>
         )}
         <p className="text-xs text-text-muted">
-          {t("Crie os campos em Configurações → Funis. A resposta só grava quando o contato responde (não no timeout).")}
+          {t("Create the fields in Settings → Pipelines. The reply is only saved when the contact responds (not on timeout).")}
         </p>
       </div>
       {error && <p className="text-xs text-error-fg">{error}</p>}

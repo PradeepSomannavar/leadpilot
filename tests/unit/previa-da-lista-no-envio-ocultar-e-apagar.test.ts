@@ -100,7 +100,7 @@ beforeEach(() => {
 
 describe("envio pelo CRM grava a mesma prévia que a ingestão", () => {
   it("imagem sem legenda vira 'Imagem', não `[image]`", () => {
-    expect(previewFrom({ type: "image", media_storage_path: "org/x.jpg" })).toBe("Imagem");
+    expect(previewFrom({ type: "image", media_storage_path: "org/x.jpg" })).toBe("Image");
   });
 
   it("imagem com legenda mostra a legenda", () => {
@@ -124,16 +124,16 @@ describe("ocultar e restaurar casam a prévia que a ingestão gravou", () => {
     const r = await ocultar(pedido("POST"), params);
     expect(r.status).toBe(200);
     const w = escritas.at(-1);
-    expect(w?.payload).toEqual({ last_message_preview: "Mensagem ocultada no CRM" });
-    expect(w?.filtros).toContainEqual(["last_message_preview", "Imagem"]);
+    expect(w?.payload).toEqual({ last_message_preview: "Message hidden in the CRM" });
+    expect(w?.filtros).toContainEqual(["last_message_preview", "Image"]);
   });
 
   it("restaurar devolve 'Imagem' à lista, nunca `[image]`", async () => {
     const r = await restaurar(pedido("DELETE"), params);
     expect(r.status).toBe(200);
     const w = escritas.at(-1);
-    expect(w?.payload).toEqual({ last_message_preview: "Imagem" });
-    expect(w?.filtros).toContainEqual(["last_message_preview", "Mensagem ocultada no CRM"]);
+    expect(w?.payload).toEqual({ last_message_preview: "Image" });
+    expect(w?.filtros).toContainEqual(["last_message_preview", "Message hidden in the CRM"]);
   });
 });
 
@@ -148,10 +148,10 @@ describe("apagar casa a prévia que o envio pelo CRM gravou", () => {
     const r = await apagar(pedido("DELETE"), params);
     expect(r.status).toBe(200);
     const w = escritas.at(-1);
-    expect(w?.payload).toEqual({ last_message_preview: "Esta mensagem foi apagada" });
+    expect(w?.payload).toEqual({ last_message_preview: "This message was deleted" });
     const gravada = previewFrom({ type: "image", media_storage_path: "org/x.jpg" });
     expect(w?.filtros).toContainEqual(["last_message_preview", gravada]);
-    expect(gravada).toBe("Imagem");
+    expect(gravada).toBe("Image");
   });
 });
 
@@ -183,7 +183,7 @@ describe("em grupo, ocultar e restaurar casam a prévia gravada com o nome do me
     const r = await ocultar(pedido("POST"), params);
     expect(r.status).toBe(200);
     const w = escritas.at(-1);
-    expect(w?.payload).toEqual({ last_message_preview: "Mensagem ocultada no CRM" });
+    expect(w?.payload).toEqual({ last_message_preview: "Message hidden in the CRM" });
     expect(w?.filtros).toContainEqual(["last_message_preview", gravada]);
   });
 
@@ -192,7 +192,7 @@ describe("em grupo, ocultar e restaurar casam a prévia gravada com o nome do me
     expect(r.status).toBe(200);
     const w = escritas.at(-1);
     expect(w?.payload).toEqual({ last_message_preview: gravada });
-    expect(w?.filtros).toContainEqual(["last_message_preview", "Mensagem ocultada no CRM"]);
+    expect(w?.filtros).toContainEqual(["last_message_preview", "Message hidden in the CRM"]);
   });
 
   it("editar e apagar não alcançam conversa de grupo: 404 antes de qualquer escrita na prévia", async () => {

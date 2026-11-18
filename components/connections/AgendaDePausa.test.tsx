@@ -82,7 +82,7 @@ describe("AgendaDePausa — o que o operador lê", () => {
         </QueryClientProvider>,
       );
 
-      await user.click(screen.getByRole("button", { name: "Agendar pausa" }));
+      await user.click(screen.getByRole("button", { name: "Schedule pause" }));
 
       // 18:00 UTC de 10/10 é 03:00 de 11/10 em Tóquio — o fuso que veio do GET.
       const linha = await screen.findByText(/Loja Centro/);
@@ -90,7 +90,7 @@ describe("AgendaDePausa — o que o operador lê", () => {
 
       await user.click(screen.getByRole("combobox"));
       const opcoes = (await screen.findAllByRole("option")).map((o) => o.textContent);
-      expect(opcoes).toEqual(["Para todas as conexões", "Loja Centro", "5511888880000"]);
+      expect(opcoes).toEqual(["For all connections", "Loja Centro", "5511888880000"]);
       expect(opcoes.join(" ")).not.toContain(LOJA);
     },
   );

@@ -18,11 +18,11 @@ interface Props {
 
 const SOURCE_LABEL: Record<string, string> = {
   faq: "FAQ",
-  policy: "Política",
-  conversation: "Conversa",
-  conversations: "Conversa",
-  catalog: "Catálogo",
-  nuvemshop_catalog: "Catálogo",
+  policy: "Policy",
+  conversation: "Conversation",
+  conversations: "Conversation",
+  catalog: "Catalog",
+  nuvemshop_catalog: "Catalog",
 };
 
 export function CitationsPanel({
@@ -36,12 +36,12 @@ export function CitationsPanel({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="right" className="w-full sm:max-w-md">
         <SheetHeader>
-          <SheetTitle>{t("Citações da resposta IA")}</SheetTitle>
+          <SheetTitle>{t("AI response citations")}</SheetTitle>
         </SheetHeader>
         <div className="mt-4 space-y-4 overflow-y-auto pr-2">
           {citations.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              {t("Resposta sem RAG hits — modelo respondeu sem usar a base de conhecimento.")}
+              {t("Response without RAG hits — the model answered without using the knowledge base.")}
             </p>
           ) : (
             citations.map((c, i) => {
@@ -53,7 +53,7 @@ export function CitationsPanel({
               >
                 <div className="mb-1 flex items-center justify-between">
                   <Badge variant="secondary">
-                    {sourceLabel ? t(sourceLabel) : (c.source_type ?? t("Fonte"))}
+                    {sourceLabel ? t(sourceLabel) : (c.source_type ?? t("Source"))}
                   </Badge>
                   {typeof c.score === "number" && (
                     <span className="text-xs text-muted-foreground">

@@ -21,7 +21,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
   const { id } = await ctx.params,
     parsed = input.safeParse(await req.json().catch(() => null));
   if (!z.uuid().safeParse(id).success || !parsed.success)
-    return fail("validation_failed", "Campos inválidos.", 422, { requestId });
+    return fail("validation_failed", "Invalid fields.", 422, { requestId });
   const db = await createClient(),
     p = parsed.data;
   const { data, error } = await db.rpc("fn_reply_action", {

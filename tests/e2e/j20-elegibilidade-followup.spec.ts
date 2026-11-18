@@ -77,7 +77,7 @@ async function login(page: Page, email: string): Promise<void> {
   await page.goto(`${APP_URL}/login`);
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(creds.password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app\//);
 }
 
@@ -87,16 +87,16 @@ function grafoMinimo(): unknown {
   const pos = (y: number) => ({ x: 0, y });
   return {
     nodes: [
-      { id: "t1", type: "trigger", label: "Início", position: pos(0), config: {} },
-      { id: "w1", type: "wait", label: "Espera", position: pos(120), config: { mode: "fixed", duration_ms: 300_000 } },
+      { id: "t1", type: "trigger", label: "Start", position: pos(0), config: {} },
+      { id: "w1", type: "wait", label: "Wait", position: pos(120), config: { mode: "fixed", duration_ms: 300_000 } },
       {
         id: "a1",
         type: "action",
-        label: "Mensagem",
+        label: "Message",
         position: pos(240),
         config: { mode: "ai_message", prompt_hint: "Pergunte com simpatia se ainda há interesse." },
       },
-      { id: "end1", type: "end", label: "Fim", position: pos(360), config: { outcome: "exhausted" } },
+      { id: "end1", type: "end", label: "End", position: pos(360), config: { outcome: "exhausted" } },
     ],
     edges: [
       { id: "edge1", source: "t1", target: "w1", priority: 0, condition: { type: "always" } },

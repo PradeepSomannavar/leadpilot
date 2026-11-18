@@ -71,12 +71,12 @@ async function pickAgent(): Promise<{ id: string; name: string; version: number 
 async function openOwnerMenu(page: Page, title: string): Promise<void> {
   const { card } = await cardLocator(page, title);
   await card.hover();
-  const trigger = card.getByRole("button", { name: "Ações do negócio" });
+  const trigger = card.getByRole("button", { name: "Deal actions" });
   if ((await trigger.count()) === 0) {
     throw new Error(`[cenário] card "${title}" sem botão "Ações do negócio"`);
   }
   await trigger.click();
-  const sub = page.getByRole("menuitem", { name: "Responsável" });
+  const sub = page.getByRole("menuitem", { name: "Owner" });
   await sub.waitFor({ state: "visible", timeout: 10_000 });
   await sub.click();
 }
@@ -206,7 +206,7 @@ async function main(): Promise<void> {
       // O item agora traz o avatar junto do nome ("EA" + "E2E Admin"), então a
       // detecção casa por INCLUSÃO. "Eu" é opção meta (fica acima da lista de
       // pessoas) e não conta como humano da lista.
-      if (t === "Eu") return;
+      if (t === "Me") return;
       if (/E2E (Admin|Manager|Agent)/.test(t)) ultimoHumano = i;
       if (primeiroAgente === -1 && t.includes(nomeAgente)) primeiroAgente = i;
     });
@@ -246,7 +246,7 @@ async function main(): Promise<void> {
 
   // volta o filtro para Todos
   await page.getByRole("button", { name: /^Responsável:/ }).click();
-  await page.getByRole("menuitem", { name: "Todos" }).click();
+  await page.getByRole("menuitem", { name: "All" }).click();
   await page.waitForTimeout(800);
 
   // ---- Cenário 1b: atribuir a um agente pela UI ----------------------------
@@ -323,12 +323,12 @@ async function main(): Promise<void> {
   await gotoBoard(viewerPage);
   const { card: viewerCard } = await cardLocator(viewerPage, LEAD);
   await viewerCard.hover();
-  const viewerTrigger = viewerCard.getByRole("button", { name: "Ações do negócio" });
+  const viewerTrigger = viewerCard.getByRole("button", { name: "Deal actions" });
   let submenuVisivel = false;
   if ((await viewerTrigger.count()) > 0) {
     await viewerTrigger.click();
     submenuVisivel = await viewerPage
-      .getByRole("menuitem", { name: "Responsável" })
+      .getByRole("menuitem", { name: "Owner" })
       .isVisible()
       .catch(() => false);
   }
@@ -345,7 +345,7 @@ async function main(): Promise<void> {
 
   // ---- devolve o fixture ao estado do seed, pela própria UI ----------------
   await openOwnerMenu(page, LEAD);
-  await page.getByRole("menuitem", { name: "Sem responsável" }).click();
+  await page.getByRole("menuitem", { name: "No owner" }).click();
   await page.waitForTimeout(1500);
   const sFinal = await ownerState(page, LEAD);
   record(

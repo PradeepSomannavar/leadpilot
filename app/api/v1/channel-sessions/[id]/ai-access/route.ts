@@ -24,8 +24,8 @@ export async function GET(_req: NextRequest, { params }: Context): Promise<Respo
   const { data, error } = await createAdminClient().from("channel_sessions")
     .select("metadata").eq("organization_id", auth.org.orgId).eq("id", id)
     .is("archived_at", null).maybeSingle();
-  if (error) return fail("internal_error", "Não foi possível carregar o acesso da IA.", 500, { requestId });
-  if (!data) return fail("not_found", "Canal não encontrado.", 404, { requestId });
+  if (error) return fail("internal_error", "Couldn't load AI access.", 500, { requestId });
+  if (!data) return fail("not_found", "Channel not found.", 404, { requestId });
   return ok({ mode: lerModoDeAcessoDaIa(data.metadata), test_phone_numbers: lerNumerosDeTeste(data.metadata) }, { requestId });
 }
 
@@ -45,7 +45,7 @@ export async function PATCH(req: NextRequest, { params }: Context): Promise<Resp
     p_org: auth.org.orgId, p_canal: id, p_modo: mode, p_numeros: test_phone_numbers,
   });
   if (error) return fail("internal_error", "Não foi possível salvar o acesso da IA. Verifique se o banco está atualizado.", 500, { requestId });
-  if (data !== 1) return fail("not_found", "Canal não encontrado.", 404, { requestId });
+  if (data !== 1) return fail("not_found", "Channel not found.", 404, { requestId });
   void audit({
     action: "channel.ai_access_updated", actorUserId: auth.user.id,
     organizationId: auth.org.orgId, resourceType: "channel_session", resourceId: id, requestId,

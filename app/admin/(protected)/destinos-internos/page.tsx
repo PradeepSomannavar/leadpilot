@@ -6,7 +6,7 @@ import { traduzir } from "@/lib/i18n/dicionario";
 
 import { FormularioDeDestinosInternos } from "./_form";
 
-export const metadata = { title: "Destinos internos" };
+export const metadata = { title: "Internal destinations" };
 export const dynamic = "force-dynamic";
 
 /**
@@ -48,11 +48,11 @@ export default async function Page() {
     <div className="space-y-6">
       <div className="space-y-1">
         <h1 className="text-2xl font-semibold tracking-tight">
-          {traduzir("Destinos internos", usuario.idioma)}
+          {traduzir("Internal destinations", usuario.idioma)}
         </h1>
         <p className="text-sm text-muted-foreground">
           {traduzir(
-            "Endereços da rede deste servidor que a instalação pode alcançar.",
+            "Addresses on this server's network that the installation can reach.",
             usuario.idioma,
           )}
         </p>

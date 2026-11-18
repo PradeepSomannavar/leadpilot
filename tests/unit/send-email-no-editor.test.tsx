@@ -96,9 +96,9 @@ describe("ActionConfigForm: o formulário do e-mail", () => {
 
   it("renderiza destinatário, assunto e corpo", () => {
     montar(defaultActionConfig("send_email"));
-    expect(screen.getByText("Destinatário")).toBeInTheDocument();
-    expect(screen.getByText("Assunto")).toBeInTheDocument();
-    expect(screen.getByText("Corpo do e-mail")).toBeInTheDocument();
+    expect(screen.getByText("Recipient")).toBeInTheDocument();
+    expect(screen.getByText("Subject")).toBeInTheDocument();
+    expect(screen.getByText("Email body")).toBeInTheDocument();
     // O aviso de POR ONDE sai é o que impede a pessoa de procurar uma
     // credencial nova: o envio usa o e-mail que já está configurado.
     expect(
@@ -112,17 +112,17 @@ describe("ActionConfigForm: o formulário do e-mail", () => {
     expect(gatilho, "o seletor do destinatário não renderizou gatilho").not.toBeNull();
 
     fireEvent.click(gatilho!);
-    fireEvent.click(screen.getByText("Endereço fixo"));
+    fireEvent.click(screen.getByText("Fixed address"));
 
     expect(onChange).toHaveBeenCalledWith(
       expect.objectContaining({ type: "send_email", config: expect.objectContaining({ destinatario: "fixo" }) }),
     );
-    expect(screen.getByText("Endereço de e-mail")).toBeInTheDocument();
+    expect(screen.getByText("Email address")).toBeInTheDocument();
   });
 
   it("o que a pessoa escreve no assunto chega na regra", () => {
     const { onChange } = montar(defaultActionConfig("send_email"));
-    const assunto = screen.getByPlaceholderText("Sua viagem para {{destino}}");
+    const assunto = screen.getByPlaceholderText("Your trip to {{destino}}");
     fireEvent.change(assunto, { target: { value: "Seu voucher" } });
     expect(onChange).toHaveBeenCalledWith(
       expect.objectContaining({ config: expect.objectContaining({ assunto: "Seu voucher" }) }),
@@ -167,7 +167,7 @@ describe("o que o editor produz passa no schema da regra", () => {
     expect(r.success).toBe(false);
     const issue = r.error?.issues[0];
     expect(issue?.path).toEqual(["actions", 0, "config", "email_fixo"]);
-    expect(issue?.message).toBe("Informe o endereço de e-mail que recebe os envios desta regra.");
+    expect(issue?.message).toBe("Enter the email address that receives this rule's sends.");
   });
 
   it("endereço fixo com endereço inválido é recusado em português", () => {
@@ -175,7 +175,7 @@ describe("o que o editor produz passa no schema da regra", () => {
       regraComEmail({ destinatario: "fixo", email_fixo: "nao-e-email" }),
     );
     expect(r.success).toBe(false);
-    expect(r.error?.issues[0]?.message).toBe("E-mail inválido");
+    expect(r.error?.issues[0]?.message).toBe("Invalid email");
   });
 
   it("endereço fixo com endereço válido salva e grava o endereço", () => {

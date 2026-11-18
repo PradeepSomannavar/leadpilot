@@ -44,12 +44,12 @@ export async function updateSmtp(input: z.input<typeof schema>) {
       field === "host"
         ? MENSAGEM_DO_ENDERECO_DE_SERVIDOR
         : field === "port"
-          ? "Informe uma porta entre 1 e 65535."
+          ? "Enter a port between 1 and 65535."
           : field === "from_email"
-            ? "Informe somente o e-mail do remetente, por exemplo suporte@empresa.com."
+            ? "Enter only the sender's email, for example support@company.com."
             : field === "security"
-              ? "Selecione STARTTLS, TLS ou Sem criptografia."
-              : "Revise os dados SMTP informados.";
+              ? "Select STARTTLS, TLS, or No encryption."
+              : "Review the SMTP details you entered.";
     return { ok: false as const, error };
   }
 

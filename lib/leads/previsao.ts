@@ -420,7 +420,7 @@ export async function carregarPrevisao(
     .eq("organization_id", organizationId)
     .maybeSingle();
   if (funilErr) throw new Error(funilErr.message);
-  if (!funil) throw new ApiError(404, "not_found", undefined, requestId, "Funil não encontrado.");
+  if (!funil) throw new ApiError(404, "not_found", undefined, requestId, "Pipeline not found.");
 
   const fonte = fontePrevisao(funil.settings);
 

@@ -43,7 +43,7 @@ export function respostaDeAcesso(
     case "modulo_desligado":
       return fail("not_found", "Not found.", 404, { requestId });
     case "nao_encontrada":
-      return fail("not_found", t("Conexão não encontrada."), 404, { requestId });
+      return fail("not_found", t("Connection not found."), 404, { requestId });
     case "desativada":
       return fail(
         "external_db_desativada",

@@ -74,7 +74,7 @@ const RETOMADA_DO_NAO = "Sem problema! Nossa equipe vai te responder outro dia."
 
 const CONVERSA_DO_NAO = [
   { direction: "outbound", body: "Tem algum dia ou período melhor para o contato?" },
-  { direction: "inbound", body: "Não" },
+  { direction: "inbound", body: "No" },
 ] as const;
 
 describe("ponto 1 — `soRetornoDeHumano` é destino de follow-up nos dois lugares", () => {
@@ -186,7 +186,7 @@ describe("ponto 2 — a régua do fail-safe: uma mensagem com sinal de pessoa ba
         mensagens: [
           { direction: "inbound", body: "quero falar com um atendente de verdade" },
           { direction: "outbound", body: "Claro! Antes, me conta o que você precisa." },
-          { direction: "inbound", body: "Não" },
+          { direction: "inbound", body: "No" },
         ],
         corpo: CORPO_DE_RETOMADA,
       }),
@@ -239,7 +239,7 @@ describe("ponto 4 — o resumo abre pela ÚLTIMA fala do cliente, com o motivo",
     { direction: "outbound", body: "Oi, bom dia! Sou a assistente virtual da Acme." },
     { direction: "inbound", body: "Bom dia" },
     { direction: "outbound", body: "Tem algum dia ou período melhor para o contato?" },
-    { direction: "inbound", body: "Não" },
+    { direction: "inbound", body: "No" },
     { direction: "inbound", body: "Pode ser quinta às 10h? Preciso resolver isso essa semana." },
   ] as const;
 
@@ -251,7 +251,7 @@ describe("ponto 4 — o resumo abre pela ÚLTIMA fala do cliente, com o motivo",
 
   it("(4b) o motivo da abertura também cabe no corte", () => {
     const resumo = montarResumoDoCaso(CONVERSA, MOTIVO);
-    expect(resumo.slice(0, 160)).toContain("Motivo");
+    expect(resumo.slice(0, 160)).toContain("Reason");
     expect(resumo.slice(0, 160)).toContain("prometeu humano");
   });
 
@@ -268,7 +268,7 @@ describe("ponto 4 — o resumo abre pela ÚLTIMA fala do cliente, com o motivo",
       [{ direction: "outbound", body: "Falamos em breve." }],
       MOTIVO,
     );
-    expect(resumo.startsWith("Motivo:")).toBe(true);
+    expect(resumo.startsWith("Reason:")).toBe(true);
   });
 });
 

@@ -42,7 +42,7 @@ function membro(id: string, org_status: string | null, suspended_kind: string | 
 function usuario(organizations: UserOrgMembership[], extra: Partial<AuthUser> = {}): AuthUser {
   return {
     id: "u1", email: "a@b.c", full_name: null, avatar_url: null,
-    is_platform_admin: false, idioma: "pt-BR", organizations, ...extra,
+    is_platform_admin: false, idioma: "en", organizations, ...extra,
   };
 }
 

@@ -55,7 +55,7 @@ const AGENTE = "77777777-7777-4777-8777-777777777777";
 
 const POLITICA: MaterialDoAcervo = {
   id: "mat-politica",
-  name: "Política de troca",
+  name: "Exchange policy",
   source_type: "text",
   chunks_count: 4,
   last_index_status: "ready",

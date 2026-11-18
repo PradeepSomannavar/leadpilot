@@ -82,14 +82,14 @@ export function ModulosManager({ inicial }: { inicial: ListagemDeModulos }) {
                   <h3 className="text-base font-semibold">{t(modulo.nome)}</h3>
                   {instalado ? (
                     <Badge variant={instalado.estado === "ativo" ? "success" : "destructive"}>
-                      {instalado.estado === "ativo" ? t("Instalado") : t("Suspenso")}
+                      {instalado.estado === "ativo" ? t("Installed") : t("Suspended")}
                     </Badge>
                   ) : null}
                 </div>
                 <p className="mt-1 max-w-xl text-sm text-text-muted">{t(modulo.descricao)}</p>
                 {instalado?.motivo_suspensao ? (
                   <p className="mt-1 text-xs text-destructive">
-                    {t("Suspenso")}: {instalado.motivo_suspensao}
+                    {t("Suspended")}: {instalado.motivo_suspensao}
                   </p>
                 ) : null}
               </div>
@@ -100,7 +100,7 @@ export function ModulosManager({ inicial }: { inicial: ListagemDeModulos }) {
                   disabled={instalando === modulo.slug}
                   data-testid={`instalar-${modulo.slug}`}
                 >
-                  {instalando === modulo.slug ? t("Instalando…") : t("Instalar")}
+                  {instalando === modulo.slug ? t("Installing…") : t("Install")}
                 </Button>
               )}
             </div>

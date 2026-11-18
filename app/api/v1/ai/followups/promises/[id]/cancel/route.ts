@@ -65,9 +65,9 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
 
   if (!resultado.ok) {
     if (resultado.codigo === "nao_encontrado") {
-      return fail("not_found", t("Retorno não encontrado."), 404, { requestId });
+      return fail("not_found", t("Follow-up not found."), 404, { requestId });
     }
-    return fail("already_terminal", t("Este retorno já aconteceu ou já foi cancelado."), 409, {
+    return fail("already_terminal", t("This follow-up has already happened or was already canceled."), 409, {
       requestId,
     });
   }

@@ -167,17 +167,17 @@ test("a primeira sessão mostra o QR depois de aceitar e ligar a voz", async ({
     await page.waitForURL(/\/app(?:\/|$)/);
     await page.goto(`${url}/app/settings/security`);
     const painel = page.getByTestId("painel-voz");
-    await expect(painel.getByRole("button", { name: "Ligar chamada de voz" })).toBeDisabled();
+    await expect(painel.getByRole("button", { name: "Turn on voice calling" })).toBeDisabled();
     await painel.getByRole("checkbox").check();
-    await painel.getByRole("button", { name: "Ligar chamada de voz" }).click();
+    await painel.getByRole("button", { name: "Turn on voice calling" }).click();
     await expect(
-      painel.getByText("Ligada. Sua equipe pode ligar e receber chamadas pelo número conectado."),
+      painel.getByText("On. Your team can make and receive calls through the connected number."),
     ).toBeVisible({ timeout: 20_000 });
 
     await page.goto(`${url}/app/connections?aba=voz`);
-    await expect(page.getByText("A chamada de voz não está configurada.")).toHaveCount(0);
-    await page.getByRole("button", { name: "Parear chamada de voz" }).click();
-    const qr = page.getByAltText("QR Code para parear chamada de voz");
+    await expect(page.getByText("Voice calling isn't set up.")).toHaveCount(0);
+    await page.getByRole("button", { name: "Pair voice calling" }).click();
+    const qr = page.getByAltText("QR code to pair voice calling");
     await expect(qr).toBeVisible({ timeout: 15_000 });
     expect(await qr.evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
     expect(criadas).toBe(1);

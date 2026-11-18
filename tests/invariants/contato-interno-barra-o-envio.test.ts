@@ -68,7 +68,7 @@ const CONTATO_FORA_DA_LISTA = "dddddddd-2353-4000-8000-000000000203";
 const CONTATO_BLOQUEADO = "dddddddd-2353-4000-8000-000000000204";
 
 /** A lista da org, com espaço nas pontas de propósito (os DOIS lados normalizam). */
-const LISTA_INTERNA = [" Interno ", "Equipe"];
+const LISTA_INTERNA = [" Interno ", "Team"];
 
 beforeAll(async () => {
   await pool.query(

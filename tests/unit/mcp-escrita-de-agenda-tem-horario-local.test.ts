@@ -34,7 +34,7 @@ beforeEach(() => {
   vi.mocked(h.marcarAgendamentoHandler).mockResolvedValue({ ...r });
   vi.mocked(consulta.idDoTipoPorSlug).mockResolvedValue({
     id,
-    name: "Consulta",
+    name: "Consultation",
     slug: "consulta",
   } as never);
 });

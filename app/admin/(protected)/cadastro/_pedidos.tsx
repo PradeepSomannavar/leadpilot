@@ -11,8 +11,8 @@ import type { PedidoPendente } from "@/lib/auth/registration-requests";
 
 const ERROS: Record<string, string> = {
   ...MENSAGEM_DA_RECUSA_DE_ESCRITA,
-  not_found: "Este pedido já foi decidido.",
-  account_unavailable: "A conta deste pedido não existe mais ou ainda não confirmou o e-mail.",
+  not_found: "This request has already been decided.",
+  account_unavailable: "The account for this request no longer exists or hasn't confirmed its email yet.",
 };
 
 /**
@@ -29,21 +29,21 @@ export function PedidosPendentes({ pedidos }: { pedidos: PedidoPendente[] }) {
     setErro(null);
     startTransition(async () => {
       const r = await decideRegistrationRequest({ requestId, decision });
-      if (!r.ok) setErro(t(ERROS[r.error] ?? "Não deu para salvar. Tente de novo em instantes."));
+      if (!r.ok) setErro(t(ERROS[r.error] ?? "Couldn't save. Try again in a moment."));
     });
   }
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t("Pedidos aguardando aprovação")}</CardTitle>
+        <CardTitle>{t("Requests awaiting approval")}</CardTitle>
         <CardDescription>
-          {t("Aprovar cria a empresa e torna quem pediu administrador dela.")}
+          {t("Approving creates the company and makes the requester its administrator.")}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
         {pedidos.length === 0 && (
-          <p className="text-sm text-muted-foreground">{t("Nenhum pedido aguardando.")}</p>
+          <p className="text-sm text-muted-foreground">{t("No requests waiting.")}</p>
         )}
         {pedidos.map((pedido) => (
           <div
@@ -61,10 +61,10 @@ export function PedidosPendentes({ pedidos }: { pedidos: PedidoPendente[] }) {
                 disabled={emCurso}
                 onClick={() => decidir(pedido.id, "reject")}
               >
-                {t("Recusar")}
+                {t("Decline")}
               </Button>
               <Button size="sm" disabled={emCurso} onClick={() => decidir(pedido.id, "approve")}>
-                {t("Aprovar")}
+                {t("Approve")}
               </Button>
             </div>
           </div>

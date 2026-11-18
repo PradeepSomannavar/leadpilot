@@ -11,7 +11,7 @@ import type { AgendamentoParaGoogle } from "@/lib/agenda/google/evento";
 const a: AgendamentoParaGoogle & { guest_email: string | null } = {
   id: "a",
   organization_id: "o",
-  title: "Consulta",
+  title: "Consultation",
   starts_at: "2026-09-10T12:00:00Z",
   ends_at: "2026-09-10T13:00:00Z",
   time_zone: "America/Sao_Paulo",
@@ -22,7 +22,7 @@ const a: AgendamentoParaGoogle & { guest_email: string | null } = {
 const local = localProjection(a);
 const event = {
   id: "remote",
-  summary: "Consulta",
+  summary: "Consultation",
   start: { dateTime: a.starts_at, timeZone: a.time_zone },
   end: { dateTime: a.ends_at },
 };
@@ -30,13 +30,13 @@ const remote = remoteProjection(event, local, null);
 const base = checkpoint(null, local, remote, ["title", "description", "location", "guest"], true);
 describe("reconciliação compartilhada, sem importar títulos nem apagar convidados externos", () => {
   it("checkpoint de outbound contém hashes, não dados pessoais", () => {
-    expect(JSON.stringify(base)).not.toContain("Consulta");
+    expect(JSON.stringify(base)).not.toContain("Consultation");
     expect(base.local.title).toHaveLength(64);
   });
   it("horário local preserva título remoto alterado", () => {
     const changed = { ...a, starts_at: "2026-09-10T14:00:00Z", ends_at: "2026-09-10T15:00:00Z" };
     const l = localProjection(changed),
-      r = remoteProjection({ ...event, summary: "Retorno" }, l, base);
+      r = remoteProjection({ ...event, summary: "Follow-up" }, l, base);
     const result = compare(base, l, r);
     expect(result.kind).toBe("publish");
     expect(result.groups).toEqual([]);
@@ -59,14 +59,14 @@ describe("reconciliação compartilhada, sem importar títulos nem apagar convid
     const r = { ...remote, shared: { ...remote.shared, starts_at: "2026-09-10T14:00:00Z" } };
     expect(compare(base, l, r).kind).toBe("accept_remote");
     const next = checkpoint(base, l, r, [], true);
-    expect(next.local.title).toBe(hash("Consulta"));
+    expect(next.local.title).toBe(hash("Consultation"));
   });
   it("intenção de título local que substituiria o Google é conflito explícito", () => {
     expect(
       compare(
         base,
         { ...local, outbound: { ...local.outbound, title: hash("Avaliação") } },
-        { ...remote, outbound: { ...remote.outbound, title: hash("Retorno") } },
+        { ...remote, outbound: { ...remote.outbound, title: hash("Follow-up") } },
       ),
     ).toMatchObject({ kind: "conflict", reason: "outbound", groups: ["title"] });
   });
@@ -77,7 +77,7 @@ describe("reconciliação compartilhada, sem importar títulos nem apagar convid
   });
   it("ausência de base divergente não inventa sucesso legado", () => {
     expect(
-      compare(null, local, { ...remote, outbound: { ...remote.outbound, title: hash("Retorno") } })
+      compare(null, local, { ...remote, outbound: { ...remote.outbound, title: hash("Follow-up") } })
         .reason,
     ).toBe("legacy");
   });

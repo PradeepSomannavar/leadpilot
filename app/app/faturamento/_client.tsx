@@ -123,9 +123,9 @@ export function Faturamento({
   });
 
   const nomeDe = (id: string | null) => {
-    if (!id) return t("Sem responsável");
+    if (!id) return t("No owner");
     const p = (equipe.data ?? []).find((x) => x.user_id === id);
-    return p ? rotuloDoMembro(p, t) : t("Sem responsável");
+    return p ? rotuloDoMembro(p, t) : t("No owner");
   };
 
   // Os nomes dos clientes, pelo mesmo motivo dos da equipe: o relatório devolve
@@ -198,7 +198,7 @@ export function Faturamento({
     <div className="flex flex-col gap-4">
       <form className="flex flex-wrap items-end gap-2">
         <label className="flex flex-col gap-1 text-xs text-text-muted">
-          {t("De")}
+          {t("Of")}
           <input
             type="date"
             value={de}
@@ -208,7 +208,7 @@ export function Faturamento({
           />
         </label>
         <label className="flex flex-col gap-1 text-xs text-text-muted">
-          {t("Até")}
+          {t("Until")}
           <input
             type="date"
             value={ate}
@@ -220,12 +220,12 @@ export function Faturamento({
       </form>
 
       {relatorio.isError ? (
-        <p className="text-sm text-danger">{t("Não foi possível carregar o período.")}</p>
+        <p className="text-sm text-danger">{t("Couldn't load the period.")}</p>
       ) : null}
 
       {variasMoedas ? (
         <p className="text-sm text-text-muted">
-          {t("Moedas diferentes não se somam: cada uma tem o seu bloco.")}
+          {t("Different currencies aren't added together: each one has its own block.")}
         </p>
       ) : null}
 
@@ -302,19 +302,19 @@ function BlocoDaMoeda({
   return (
     <>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Cartao titulo={t("Entrou")} valor={formatCents(totais.entradas_cents, moeda)} destaque />
-        <Cartao titulo={t("Saiu")} valor={formatCents(totais.saidas_cents, moeda)} />
-        <Cartao titulo={t("Saldo")} valor={formatCents(totais.saldo_cents, moeda)} destaque />
-        <Cartao titulo={t("Ticket médio")} valor={formatCents(totais.ticket_medio_cents, moeda)} />
+        <Cartao titulo={t("In")} valor={formatCents(totais.entradas_cents, moeda)} destaque />
+        <Cartao titulo={t("Out")} valor={formatCents(totais.saidas_cents, moeda)} />
+        <Cartao titulo={t("Balance")} valor={formatCents(totais.saldo_cents, moeda)} destaque />
+        <Cartao titulo={t("Average ticket")} valor={formatCents(totais.ticket_medio_cents, moeda)} />
       </div>
 
       <p className="text-sm text-text-muted" data-testid="resumo-de-comandas">
-        {totais.comandas_finalizadas} {t("comanda(s) finalizada(s)")}
+        {totais.comandas_finalizadas} {t("finalized service order(s)")}
         {totais.comandas_estornadas > 0
-          ? `, ${totais.comandas_estornadas} ${t("estornada(s)")}`
+          ? `, ${totais.comandas_estornadas} ${t("reversed")}`
           : ""}
         {" · "}
-        {formatCents(totais.faturado_cents, moeda)} {t("faturado")}
+        {formatCents(totais.faturado_cents, moeda)} {t("billed")}
       </p>
 
       {/*
@@ -328,12 +328,12 @@ function BlocoDaMoeda({
       {comAviso ? (
         <p className="text-xs text-text-muted">
           {t(
-            "O faturado soma comandas; o que entrou soma lançamentos pagos. Os dois não precisam bater.",
+            "Billed totals up service orders; what came in totals up paid entries. The two don't need to match.",
           )}
         </p>
       ) : null}
 
-      <Tabela titulo={t("Por forma de pagamento")} vazio={t("Nenhuma comanda no período.")}>
+      <Tabela titulo={t("By payment method")} vazio={t("No service orders in the period.")}>
         {totais.por_forma.map((f) => (
           <tr key={f.nome} className="border-b border-border/60">
             <td className="py-1">{f.nome}</td>
@@ -348,7 +348,7 @@ function BlocoDaMoeda({
         ))}
       </Tabela>
 
-      <Tabela titulo={t("Serviços que mais faturaram")} vazio={t("Nenhum item no período.")}>
+      <Tabela titulo={t("Services that earned the most revenue")} vazio={t("No items in the period.")}>
         {totais.por_servico.map((sv) => (
           <tr key={sv.nome} className="border-b border-border/60">
             <td className="py-1">{sv.nome}</td>
@@ -360,7 +360,7 @@ function BlocoDaMoeda({
         ))}
       </Tabela>
 
-      <Tabela titulo={t("Clientes que mais gastaram")} vazio={t("Nenhum cliente no período.")}>
+      <Tabela titulo={t("Clients who spent the most")} vazio={t("No clients in the period.")}>
         {totais.por_cliente.map((c) => (
           <tr key={c.contact_id} className="border-b border-border/60">
             <td className="py-1">{nomeDoContato(c.contact_id)}</td>
@@ -372,7 +372,7 @@ function BlocoDaMoeda({
         ))}
       </Tabela>
 
-      <Tabela titulo={t("Comissão por pessoa")} vazio={t("Nenhuma comissão no período.")}>
+      <Tabela titulo={t("Commission by person")} vazio={t("No commissions in the period.")}>
         {totais.por_profissional.map((p) => (
           <tr key={p.attendant_user_id ?? "sem"} className="border-b border-border/60">
             <td className="py-1">{nomeDe(p.attendant_user_id)}</td>

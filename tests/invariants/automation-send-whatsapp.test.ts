@@ -582,7 +582,7 @@ describe("send_whatsapp_message — contato bloqueado (Task 11)", () => {
           id: CONTACT_BLOCKED_ID,
           is_blocked: true,
           phone_number: "+5511999990002",
-          name: "Bloqueado",
+          name: "Blocked",
         },
       },
     });

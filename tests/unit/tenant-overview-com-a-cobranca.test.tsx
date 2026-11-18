@@ -41,11 +41,11 @@ afterEach(cleanup);
 describe("TenantOverview — o badge Plano e a chave da cobrança", () => {
   it("desligada (padrão): o badge do rótulo antigo segue igual", () => {
     const { container } = render(<TenantOverview organization={ORG} counts={COUNTS} integrations={INTEGRACOES} />);
-    expect(within(container).getByText("Plano").nextElementSibling?.textContent).toBe("pro");
+    expect(within(container).getByText("Plan").nextElementSibling?.textContent).toBe("pro");
   });
 
   it("⭐ ligada: nenhuma linha 'Plano' no overview", () => {
     const { container } = render(<TenantOverview organization={ORG} counts={COUNTS} integrations={INTEGRACOES} cobrancaLigada />);
-    expect(within(container).queryByText("Plano")).toBeNull();
+    expect(within(container).queryByText("Plan")).toBeNull();
   });
 });

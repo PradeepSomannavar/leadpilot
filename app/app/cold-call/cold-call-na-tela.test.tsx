@@ -58,7 +58,7 @@ function lead(i: number) {
     conversa_id: null,
     responsavel_id: null,
     etapa: "na-fila",
-    etapa_nome: "Na fila",
+    etapa_nome: "In queue",
     tentativas: 0,
     ultima_tentativa_em: null,
     ultimo_resultado: null,
@@ -112,7 +112,7 @@ describe("o resultado de quem não recebe ligação", () => {
       render(<SeletorDoResultado valor={null} aoMudar={aoMudar} naoLigar={motivo} />);
       const seletor = screen.getByTestId("resultado-cold-call") as HTMLSelectElement;
       expect(seletor.disabled).toBe(true);
-      expect(screen.getByTestId("motivo-sem-resultado").textContent).toContain("Não ligar");
+      expect(screen.getByTestId("motivo-sem-resultado").textContent).toContain("Do not call");
       expect(seletor.getAttribute("aria-describedby")).toBe("resultado-cold-call-motivo");
     });
   }
@@ -138,7 +138,7 @@ describe("quem não recebe ligação chega sem telefone, e a fila segue funciona
     render(comQuery(<ColdCall />));
     expect(await screen.findByText("Lead 1")).toBeTruthy();
     expect(screen.getByTestId("nao-ligar").textContent).toBe("Não ligar · Pediu para não ser incomodado");
-    expect(screen.queryByText("Sem telefone")).toBeNull();
+    expect(screen.queryByText("No phone number")).toBeNull();
     expect(screen.getByRole("option", { name: "Fila de ligações (2)" })).toBeTruthy();
   });
 
@@ -147,7 +147,7 @@ describe("quem não recebe ligação chega sem telefone, e a fila segue funciona
     vi.mocked(apiClient.post).mockResolvedValue({});
     render(comQuery(<ColdCall />));
     fireEvent.click(await screen.findByRole("button", { name: "Tirar da fila: Lead 1" }));
-    const confirmar = screen.getAllByRole("button", { name: "Tirar da fila" }).at(-1)!;
+    const confirmar = screen.getAllByRole("button", { name: "Remove from the queue" }).at(-1)!;
     fireEvent.click(confirmar);
     await vi.waitFor(() =>
       expect(apiClient.post).toHaveBeenCalledWith("/api/v1/cold-call/resultado", { lead_id: "lead-1", resultado: "removido" }),
@@ -175,7 +175,7 @@ describe('Cold call: "sao joao" acha o lead "São João"', () => {
     render(comQuery(<ColdCall />));
     await screen.findByText("Padaria São João");
 
-    const campo = screen.getByRole("textbox", { name: "Buscar por nome ou telefone" });
+    const campo = screen.getByRole("textbox", { name: "Search by name or phone" });
     fireEvent.change(campo, { target: { value: "sao joao" } });
 
     expect(screen.getByText("Padaria São João")).toBeTruthy();
@@ -187,7 +187,7 @@ describe('Cold call: "sao joao" acha o lead "São João"', () => {
     render(comQuery(<ColdCall />));
     await screen.findByText("Padaria São João");
 
-    const campo = screen.getByRole("textbox", { name: "Buscar por nome ou telefone" });
+    const campo = screen.getByRole("textbox", { name: "Search by name or phone" });
     fireEvent.change(campo, { target: { value: "8765" } });
 
     expect(screen.getByText("Padaria São João")).toBeTruthy();

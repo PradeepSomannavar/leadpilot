@@ -88,7 +88,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
 
   const parsed = corpoDoPut.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return fail("invalid_body", t("corpo inválido"), 422, { details: parsed.error.issues });
+    return fail("invalid_body", t("invalid body"), 422, { details: parsed.error.issues });
   }
   const corpo = parsed.data;
 
@@ -111,7 +111,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
   if (!gravado) {
     // Upsert que casa zero linhas devolve sucesso no PostgREST — a tela diria
     // "salvo" sem nada ter sido gravado. Mesmo cuidado da rota de provedores.
-    return fail("save_failed", t("nada foi gravado — verifique as permissões da organização"), 500);
+    return fail("save_failed", t("nothing was saved — check the organization's permissions"), 500);
   }
 
   void audit({

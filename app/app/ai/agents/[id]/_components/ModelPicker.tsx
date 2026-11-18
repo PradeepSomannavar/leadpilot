@@ -66,17 +66,17 @@ function avisoDaFalha(
   if (!erro) return null;
   if (provider === PROVEDOR_POR_ASSINATURA && erro instanceof ApiError) {
     if (erro.status === 409) {
-      return t("Conecte a assinatura do ChatGPT em IA › Credenciais para listar os modelos.");
+      return t("Connect the ChatGPT subscription in AI › Credentials to list the models.");
     }
     if (erro.status === 502) {
       const motivo = erro.details?.motivo;
       const frase = t(
-        "Não consegui listar os modelos da assinatura do ChatGPT. A conta continua conectada; tente de novo ou reconecte-a em IA › Credenciais.",
+        "Couldn't list the ChatGPT subscription models. The account is still connected; try again or reconnect it in AI › Credentials.",
       );
       return typeof motivo === "string" ? `${frase} (${motivo})` : frase;
     }
   }
-  return t("Não consegui carregar a lista de modelos. Digite o identificador abaixo.");
+  return t("Couldn't load the model list. Enter the identifier below.");
 }
 
 /** Sem acento e sem caixa: "gpt" acha "GPT-6", "opus" acha "Ópus". */
@@ -103,19 +103,19 @@ function PrecoDoModelo({ modelo }: { modelo: ModelOption }) {
   const idioma = useIdioma();
 
   const rotulo = (centavos: number | null | undefined): string => {
-    if (centavos === 0) return t("Grátis");
-    return formatarDolaresPorMilhao(centavos, idioma) ?? t("Preço não informado");
+    if (centavos === 0) return t("Free");
+    return formatarDolaresPorMilhao(centavos, idioma) ?? t("Price not provided");
   };
   const entrada = rotulo(modelo.input_price_per_million_cents);
   const saida = rotulo(modelo.output_price_per_million_cents);
-  const titulo = t("Preço por 1 milhão de tokens");
+  const titulo = t("Price per 1 million tokens");
 
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <span
           role="img"
-          aria-label={`${titulo}: ${t("Entrada")} ${entrada}, ${t("Saída")} ${saida}`}
+          aria-label={`${titulo}: ${t("Income")} ${entrada}, ${t("Expense")} ${saida}`}
           data-testid="preco-do-modelo"
           className="inline-flex size-5 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
         >
@@ -125,10 +125,10 @@ function PrecoDoModelo({ modelo }: { modelo: ModelOption }) {
       <TooltipContent side="left">
         <p className="font-medium">{titulo}</p>
         <p>
-          {t("Entrada")}: {entrada}
+          {t("Income")}: {entrada}
         </p>
         <p>
-          {t("Saída")}: {saida}
+          {t("Expense")}: {saida}
         </p>
       </TooltipContent>
     </Tooltip>
@@ -173,7 +173,7 @@ export function ModelPicker({ provider, value, onChange, disabled, id, placehold
 
   return (
     <div className="space-y-1">
-      <Label htmlFor={id}>{t("Modelo")}</Label>
+      <Label htmlFor={id}>{t("Model")}</Label>
       {aviso ? (
         <p role="alert" className="text-sm text-destructive">
           {aviso}
@@ -181,7 +181,7 @@ export function ModelPicker({ provider, value, onChange, disabled, id, placehold
       ) : null}
       {ehVarianteEmLote(value) ? (
         <p role="alert" className="text-sm text-destructive">
-          {t("Este modelo é a variante de lote e não responde no chat. Escolha outro da lista.")}
+          {t("This model is the batch variant and doesn't reply in chat. Choose another one from the list.")}
         </p>
       ) : null}
       {models.length === 0 && !query.isLoading ? (
@@ -189,7 +189,7 @@ export function ModelPicker({ provider, value, onChange, disabled, id, placehold
           id={id}
           value={value}
           onChange={(e) => onChange(e.target.value, { contextWindow: null })}
-          placeholder={t("Digite o identificador do modelo")}
+          placeholder={t("Enter the model identifier")}
           disabled={disabled}
         />
       ) : (
@@ -213,7 +213,7 @@ export function ModelPicker({ provider, value, onChange, disabled, id, placehold
             >
               <span className="line-clamp-1 text-left">
                 {rotuloDoGatilho ??
-                  (query.isLoading ? t("Carregando…") : (placeholder ?? t("Selecione um modelo")))}
+                  (query.isLoading ? t("Loading…") : (placeholder ?? t("Select a model")))}
               </span>
               <ChevronDown className="h-4 w-4 shrink-0 opacity-50" aria-hidden="true" />
             </button>
@@ -227,8 +227,8 @@ export function ModelPicker({ provider, value, onChange, disabled, id, placehold
                 <Input
                   value={busca}
                   onChange={(e) => setBusca(e.target.value)}
-                  placeholder={t("Buscar modelo")}
-                  aria-label={t("Buscar modelo")}
+                  placeholder={t("Search model")}
+                  aria-label={t("Search model")}
                   autoComplete="off"
                   onKeyDown={(e) => {
                     if (e.key === "Enter") {
@@ -244,12 +244,12 @@ export function ModelPicker({ provider, value, onChange, disabled, id, placehold
               <div
                 ref={listaRef}
                 role="listbox"
-                aria-label={t("Modelo")}
+                aria-label={t("Model")}
                 className="max-h-64 overflow-y-auto p-1"
               >
                 {visiveis.length === 0 ? (
                   <p className="px-2 py-3 text-center text-sm text-muted-foreground">
-                    {t("Nenhum modelo encontrado")}
+                    {t("No model found")}
                   </p>
                 ) : (
                   visiveis.map((m) => {

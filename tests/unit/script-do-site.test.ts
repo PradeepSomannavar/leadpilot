@@ -97,8 +97,8 @@ describe("script público do site", () => {
     expect(new URL(next.link.href).searchParams.get("utm_adset")).toBe("grupo");
   });
   it("parâmetro genérico de conta numa página comum não troca a origem da sessão", () => {
-    const { link } = site("?customer_id=1234567890", JSON.stringify({ gclid: "clique-anterior", utm_campaign: "Anterior" }));
-    expect(Object.fromEntries(new URL(link.href).searchParams)).toEqual({ gclid: "clique-anterior", utm_campaign: "Anterior" });
+    const { link } = site("?customer_id=1234567890", JSON.stringify({ gclid: "clique-anterior", utm_campaign: "Previous" }));
+    expect(Object.fromEntries(new URL(link.href).searchParams)).toEqual({ gclid: "clique-anterior", utm_campaign: "Previous" });
   });
   it("UTM não Google mantém a truncagem anterior", () => {
     const { link } = site(`?utm_campaign=${"a".repeat(201)}`);

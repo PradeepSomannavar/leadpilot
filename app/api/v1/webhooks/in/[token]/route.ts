@@ -661,7 +661,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
       outcome: "recusado",
       rejectReason: "sem_campo_mapeavel",
     });
-    return fail("invalid_request", "Nenhum campo mapeável (nome/telefone/email).", 400, { requestId });
+    return fail("invalid_request", "No mappable field (name/phone/email).", 400, { requestId });
   }
 
   // Contato: upsert por telefone (se houver) — reusa a coluna E.164 canônica.
@@ -1416,8 +1416,8 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
       type: "note", sourceModule: "webhook", sourceId: source.id,
       actor: { type: "webhook_source", id: source.id },
       reason: autorizou
-        ? "Atendimento por IA autorizado pelo consentimento explícito deste formulário."
-        : "Este envio não concedeu nova autorização de IA. Confira o consentimento e o estado do contato antes de configurar o atendimento.",
+        ? "AI support authorized by the explicit consent in this form."
+        : "This submission did not grant a new AI authorization. Check the consent and the contact's status before configuring support.",
       payload: { webhook_source_id: source.id, request_id: requestId, ai_authorized: autorizou },
     });
     if (!atividadeIA.ok) {

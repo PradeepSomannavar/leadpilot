@@ -131,16 +131,16 @@ export async function POST(req: Request) {
   const auth = await requireRole("admin", { requestId, resource: "social_connections" });
   if (!auth.ok) return auth.response;
   if (await mfaEmDivida())
-    return fail("mfa_required", "Confirme a verificação em duas etapas.", 403, {
+    return fail("mfa_required", "Confirm two-step verification.", 403, {
       requestId,
       headers,
     });
   const parsed = inputSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success)
-    return fail("validation_error", "Confira os dados da conexão.", 400, { requestId, headers });
+    return fail("validation_error", "Check the connection details.", 400, { requestId, headers });
   const limit = await checkRateLimit(`social-connect:${auth.org.orgId}`, 20, 60);
   if (!limit.allowed)
-    return fail("rate_limited", "Aguarde um minuto antes de tentar novamente.", 429, {
+    return fail("rate_limited", "Wait a minute before trying again.", 429, {
       requestId,
       headers: { ...headers, "Retry-After": "60" },
     });
@@ -179,7 +179,7 @@ export async function POST(req: Request) {
       result = await desvincularPerfilSocial(db, auth.org.orgId);
     } else {
       const config = await readSocialIntegration(db, auth.org.orgId);
-      if (!config) throw new SocialError("Configure a integração primeiro.", 422);
+      if (!config) throw new SocialError("Set up the integration first.", 422);
       if (body.action === "health") {
         const accounts = await listSocialAccounts(config.key, config.profileId);
         if (!accounts.some((a) => a._id === body.account_id))

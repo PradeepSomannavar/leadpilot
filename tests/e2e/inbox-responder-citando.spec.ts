@@ -51,7 +51,7 @@ async function login(page: Page, email: string): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(creds.password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app\//);
 }
 
@@ -191,10 +191,10 @@ test.describe("responder citando", () => {
     const { data: recurso } = (await criada.json()) as { data: { id: string } };
     try {
       await abrirConversa(page, conversas[0]!);
-      const barra = page.getByRole("toolbar", { name: "Respostas rápidas" });
+      const barra = page.getByRole("toolbar", { name: "Quick replies" });
       const botao = barra.getByRole("button", { name: titulo, exact: true });
-      const campo = page.getByRole("textbox", { name: "Mensagem", exact: true });
-      await page.getByRole("button", { name: "Assumir", exact: true }).click();
+      const campo = page.getByRole("textbox", { name: "Message", exact: true });
+      await page.getByRole("button", { name: "Take over", exact: true }).click();
       await expect(campo).toBeEditable();
       await expect(botao).toBeEnabled();
       const rascunho = "Já confirmo o horário com a equipe";
@@ -216,7 +216,7 @@ test.describe("responder citando", () => {
       // O comando em andamento continua sendo substituível, como no menu /.
       await campo.fill("/rascunho");
       await expect(botao).toBeEnabled();
-      await page.getByRole("listbox", { name: "Templates de script" })
+      await page.getByRole("listbox", { name: "Script templates" })
         .getByRole("button", { name: new RegExp(titulo) }).click();
       await expect(campo).toHaveValue(corpo);
       // O mesmo recurso passa a ter imagem real no Storage pela rota de upload.
@@ -236,17 +236,17 @@ test.describe("responder citando", () => {
         .eq("organization_id", orgId).eq("conversation_id", conversas[0]!);
       expect(quantidadeAntes.error).toBeNull();
       await botaoComImagem.click();
-      const previa = page.getByRole("dialog", { name: "Enviar anexo", exact: true });
+      const previa = page.getByRole("dialog", { name: "Send attachment", exact: true });
       await expect(previa).toBeVisible();
       await expect(previa.getByRole("img").first()).toBeVisible();
       await expect.poll(() => previa.getByRole("img").first().evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
-      await expect(previa.getByRole("textbox", { name: "Legenda", exact: true })).toHaveValue(corpo);
+      await expect(previa.getByRole("textbox", { name: "Caption", exact: true })).toHaveValue(corpo);
       const quantidadeDepois = await db.from("messages").select("id", { count: "exact", head: true })
         .eq("organization_id", orgId).eq("conversation_id", conversas[0]!);
       expect(quantidadeDepois.error).toBeNull();
       expect(quantidadeDepois.count).toBe(quantidadeAntes.count);
       await page.screenshot({ path: "evidence/lote-bugfixes-01a178b3/resposta-com-imagem-sem-enviar.png" });
-      await previa.getByRole("button", { name: "Cancelar", exact: true }).click();
+      await previa.getByRole("button", { name: "Cancel", exact: true }).click();
       await expect(previa).not.toBeVisible();
     } finally {
       const removida = await page.request.delete(`/api/v1/message-templates/${recurso.id}`);
@@ -351,7 +351,7 @@ test("Só os seus: abrir livre assume e tentativas seguintes não repetem efeito
     expect(card.error).toBeNull();
     expect(card.data!.owner_user_id).toBe(creds.users.agent!.id);
     await page.goto(`/app/inbox?id=${id}`);
-    await expect(page.getByRole("textbox", { name: "Mensagem", exact: true })).toBeEditable();
+    await expect(page.getByRole("textbox", { name: "Message", exact: true })).toBeEditable();
     fs.mkdirSync("evidence/lote-bugfixes-01a178b3", { recursive: true });
     await page.screenshot({ path: "evidence/lote-bugfixes-01a178b3/conversa-propria-aberta.png" });
   } finally {

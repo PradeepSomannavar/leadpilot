@@ -88,7 +88,7 @@ function sessao(role: Role) {
     full_name: null,
     avatar_url: null,
     is_platform_admin: false,
-    idioma: "pt-BR" as const,
+    idioma: "en" as const,
     organizations: [{ organization_id: ORG, organization_name: "Org", role }],
   };
   vi.mocked(requireRole).mockImplementation(async (min: Role) =>
@@ -231,7 +231,7 @@ describe("o cartão de Configurações › Empresa", () => {
     fireEvent.change(screen.getByTestId("art15-finalidades"), {
       target: { value: "Fins novos" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Salvar alíneas" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save points" }));
     await waitFor(() => expect(cli.patch).toHaveBeenCalledTimes(1));
     expect(cli.patch).toHaveBeenCalledWith("/api/v1/settings/art15", {
       finalidades: "Fins novos",

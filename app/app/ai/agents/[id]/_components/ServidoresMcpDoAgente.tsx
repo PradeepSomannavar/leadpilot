@@ -50,30 +50,30 @@ interface Props {
 }
 
 const MENSAGEM_DO_ERRO: Record<ErroDaAcao, string> = {
-  unauthenticated: "Sua sessão expirou. Entre de novo para continuar.",
-  forbidden_tenant: "Não foi possível identificar a empresa ativa desta sessão.",
-  forbidden_role: "Só administradores gerenciam os servidores MCP do agente.",
-  validation_failed: "Confira os campos: algum valor não foi aceito.",
-  agente_inexistente: "Este agente não foi encontrado.",
-  servidor_inexistente: "Este servidor não existe mais.",
-  limite_de_servidores: "Este agente já tem o máximo de servidores MCP.",
-  endpoint_inseguro: "Endereço recusado: use https, sem senha, sem parâmetros e sem endereço interno.",
-  erro_ao_gravar: "Não foi possível gravar. Tente de novo.",
-  modulo_desligado: "Quem administra o servidor desligou as ferramentas externas por agente.",
-  descoberta_falhou: "O servidor não informou como autorizar (descoberta OAuth falhou).",
-  sem_s256: "O servidor de autorização não aceita PKCE S256 — o cadastro foi recusado.",
-  metadados_divergentes: "Os dados de autorização devolvidos são de outro endereço, não do servidor informado — o cadastro foi recusado.",
-  sem_cliente: "Este servidor não aceita registro automático: informe o client_id.",
-  registro_falhou: "O registro automático do cliente foi recusado pelo servidor.",
-  invalid_grant: "O servidor recusou a autorização.",
-  recusado: "O servidor recusou o pedido.",
-  rede: "Não foi possível falar com o servidor.",
+  unauthenticated: "Your session expired. Sign in again to continue.",
+  forbidden_tenant: "Could not identify the active company for this session.",
+  forbidden_role: "Only administrators manage the agent's MCP servers.",
+  validation_failed: "Check the fields: some value was not accepted.",
+  agente_inexistente: "This agent was not found.",
+  servidor_inexistente: "This server no longer exists.",
+  limite_de_servidores: "This agent already has the maximum number of MCP servers.",
+  endpoint_inseguro: "Address rejected: use https, with no password, no parameters and no internal address.",
+  erro_ao_gravar: "Could not save. Try again.",
+  modulo_desligado: "Whoever runs the server turned off external tools per agent.",
+  descoberta_falhou: "The server did not say how to authorize (OAuth discovery failed).",
+  sem_s256: "The authorization server does not accept PKCE S256 — registration was refused.",
+  metadados_divergentes: "The returned authorization data belongs to another address, not the server you entered — registration was refused.",
+  sem_cliente: "This server does not accept automatic registration: enter the client_id.",
+  registro_falhou: "The server refused automatic client registration.",
+  invalid_grant: "The server refused the authorization.",
+  recusado: "The server refused the request.",
+  rede: "Couldn't reach the server.",
 };
 
 const ROTULO_DO_MODO: Record<Modo, string> = {
-  nenhuma: "Sem autenticação",
-  chave_estatica: "Chave fixa (Bearer)",
-  oauth_por_contato: "OAuth — cada cliente autoriza com o login dele",
+  nenhuma: "No authentication",
+  chave_estatica: "Fixed key (Bearer)",
+  oauth_por_contato: "OAuth — each customer authorizes with their own login",
 };
 const MODOS: Modo[] = ["nenhuma", "chave_estatica", "oauth_por_contato"];
 
@@ -200,7 +200,7 @@ export function ServidoresMcpDoAgente({ agentId, toolIds, onChangeToolIds, disab
         setErro(t(MENSAGEM_DO_ERRO[r.error]));
         return;
       }
-      toast.success(t("Servidor MCP salvo."));
+      toast.success(t("MCP server saved."));
       setEditando(null);
       setDescoberta(null);
       await recarregar();
@@ -219,7 +219,7 @@ export function ServidoresMcpDoAgente({ agentId, toolIds, onChangeToolIds, disab
       }
       // As escolhas desse servidor saem do `tool_ids` em edição (vão no próximo salvar).
       onChangeToolIds(desmarcarServidor(toolIds, s.id));
-      toast.success(t("Servidor MCP removido. Os acessos dos clientes a ele foram revogados."));
+      toast.success(t("MCP server removed. Customer access to it has been revoked."));
       await recarregar();
     } finally {
       setOcupado(false);
@@ -236,9 +236,9 @@ export function ServidoresMcpDoAgente({ agentId, toolIds, onChangeToolIds, disab
     <Card className="space-y-3 p-4" data-testid="servidores-mcp-do-agente">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="text-sm font-medium">{t("Servidores MCP do agente")}</h3>
+          <h3 className="text-sm font-medium">{t("Agent MCP servers")}</h3>
           <p className="text-xs text-muted-foreground">
-            {t("Sistemas externos que este agente consulta. No modo OAuth, cada cliente autoriza o acesso à própria conta pelo link que o agente envia na conversa.")}
+            {t("External systems this agent queries. In OAuth mode, each customer authorizes access to their own account through the link the agent sends in the conversation.")}
           </p>
         </div>
         {!editando ? (
@@ -249,7 +249,7 @@ export function ServidoresMcpDoAgente({ agentId, toolIds, onChangeToolIds, disab
             disabled={disabled || limiteAtingido}
             data-testid="adicionar-servidor-mcp"
           >
-            {t("Adicionar servidor")}
+            {t("Add server")}
           </Button>
         ) : null}
       </div>
@@ -260,11 +260,11 @@ export function ServidoresMcpDoAgente({ agentId, toolIds, onChangeToolIds, disab
         </p>
       ) : null}
 
-      {servidores === null ? <p className="text-sm text-muted-foreground">{t("Carregando…")}</p> : null}
+      {servidores === null ? <p className="text-sm text-muted-foreground">{t("Loading…")}</p> : null}
 
       {servidores !== null && servidores.length === 0 && !editando ? (
         <p className="text-sm text-muted-foreground" data-testid="sem-servidores-mcp">
-          {t("Nenhum servidor MCP cadastrado neste agente.")}
+          {t("No MCP server registered for this agent.")}
         </p>
       ) : null}
 
@@ -289,11 +289,11 @@ export function ServidoresMcpDoAgente({ agentId, toolIds, onChangeToolIds, disab
         <div className="space-y-3 border-t border-border pt-3" data-testid="formulario-servidor-mcp">
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1">
-              <Label htmlFor="mcp-nome">{t("Nome de exibição")}</Label>
+              <Label htmlFor="mcp-nome">{t("Display name")}</Label>
               <Input id="mcp-nome" value={f.nome} maxLength={80} onChange={(e) => mudar({ nome: e.target.value })} />
             </div>
             <div className="space-y-1">
-              <Label htmlFor="mcp-modo">{t("Autenticação")}</Label>
+              <Label htmlFor="mcp-modo">{t("Authentication")}</Label>
               <select
                 id="mcp-modo"
                 data-testid="modo-servidor-mcp"
@@ -313,7 +313,7 @@ export function ServidoresMcpDoAgente({ agentId, toolIds, onChangeToolIds, disab
             </div>
           </div>
           <div className="space-y-1">
-            <Label htmlFor="mcp-endpoint">{t("Endereço do servidor (Streamable HTTP)")}</Label>
+            <Label htmlFor="mcp-endpoint">{t("Server address (Streamable HTTP)")}</Label>
             <Input
               id="mcp-endpoint"
               type="url"
@@ -328,7 +328,7 @@ export function ServidoresMcpDoAgente({ agentId, toolIds, onChangeToolIds, disab
 
           {f.modo === "chave_estatica" ? (
             <div className="space-y-1">
-              <Label htmlFor="mcp-chave">{t("Chave de acesso")}</Label>
+              <Label htmlFor="mcp-chave">{t("Access key")}</Label>
               <Input
                 id="mcp-chave"
                 type="password"
@@ -339,7 +339,7 @@ export function ServidoresMcpDoAgente({ agentId, toolIds, onChangeToolIds, disab
                 data-lpignore="true"
                 placeholder={
                   editando.id && servidores?.find((s) => s.id === editando.id)?.chaveLast4
-                    ? `•••• ${servidores.find((s) => s.id === editando.id)?.chaveLast4} — ${t("deixe em branco para manter")}`
+                    ? `•••• ${servidores.find((s) => s.id === editando.id)?.chaveLast4} — ${t("leave blank to keep")}`
                     : ""
                 }
                 value={f.chave}
@@ -352,28 +352,28 @@ export function ServidoresMcpDoAgente({ agentId, toolIds, onChangeToolIds, disab
             <div className="space-y-3 rounded-md border border-border p-3">
               <div className="flex flex-wrap items-center gap-2">
                 <Button size="sm" variant="outline" onClick={() => void testar()} disabled={ocupado || f.endpoint.trim() === ""} data-testid="testar-servidor-mcp">
-                  {ocupado ? t("Consultando…") : t("Testar conexão")}
+                  {ocupado ? t("Checking…") : t("Test connection")}
                 </Button>
                 <span className="text-xs text-muted-foreground">
-                  {t("Valida a descoberta OAuth (RFC 9728 e 8414) e se o servidor aceita PKCE S256.")}
+                  {t("Validates OAuth discovery (RFC 9728 and 8414) and whether the server accepts PKCE S256.")}
                 </span>
               </div>
               {descoberta ? (
                 <dl className="grid gap-1 text-xs" data-testid="resultado-descoberta">
                   <div>
-                    <dt className="inline font-medium">{t("Servidor de autorização")}: </dt>
+                    <dt className="inline font-medium">{t("Authorization server")}: </dt>
                     <dd className="inline"><code>{descoberta.emissor}</code></dd>
                   </div>
                   <div>
-                    <dt className="inline font-medium">{t("Registro automático do cliente")}: </dt>
-                    <dd className="inline">{descoberta.temRegistroDinamico ? t("sim") : t("não — informe o client_id")}</dd>
+                    <dt className="inline font-medium">{t("Automatic client registration")}: </dt>
+                    <dd className="inline">{descoberta.temRegistroDinamico ? t("yes") : t("no — enter the client_id")}</dd>
                   </div>
                   <div>
-                    <dt className="inline font-medium">{t("Revogação de acesso")}: </dt>
-                    <dd className="inline">{descoberta.temRevogacao ? t("sim") : t("não — o acesso é apagado só do lado de cá")}</dd>
+                    <dt className="inline font-medium">{t("Access revocation")}: </dt>
+                    <dd className="inline">{descoberta.temRevogacao ? t("yes") : t("no — access is only deleted on our side")}</dd>
                   </div>
                   <div>
-                    <dt className="inline font-medium">{t("Hosts que este servidor alcança")}: </dt>
+                    <dt className="inline font-medium">{t("Hosts this server reaches")}: </dt>
                     <dd className="inline"><code>{descoberta.hosts.join(", ")}</code></dd>
                   </div>
                 </dl>
@@ -381,7 +381,7 @@ export function ServidoresMcpDoAgente({ agentId, toolIds, onChangeToolIds, disab
 
               {escoposOferecidos.length > 0 ? (
                 <fieldset className="space-y-1">
-                  <legend className="text-xs font-medium">{t("Escopos pedidos ao cliente")}</legend>
+                  <legend className="text-xs font-medium">{t("Scopes requested from the customer")}</legend>
                   <div className="flex flex-wrap gap-2">
                     {escoposOferecidos.map((e) => (
                       <label key={e} className="flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs max-md:min-h-11">
@@ -405,7 +405,7 @@ export function ServidoresMcpDoAgente({ agentId, toolIds, onChangeToolIds, disab
               ) : null}
 
               <details className="text-xs">
-                <summary className="cursor-pointer font-medium max-md:min-h-11 max-md:py-3.5">{t("Cliente OAuth manual (opcional)")}</summary>
+                <summary className="cursor-pointer font-medium max-md:min-h-11 max-md:py-3.5">{t("Manual OAuth client (optional)")}</summary>
                 <div className="mt-2 grid gap-2 sm:grid-cols-2">
                   <div className="space-y-1">
                     <Label htmlFor="mcp-client-id">client_id</Label>
@@ -418,18 +418,18 @@ export function ServidoresMcpDoAgente({ agentId, toolIds, onChangeToolIds, disab
                   <p className="text-muted-foreground sm:col-span-2">
                     {enderecoDeRetorno ? (
                       <>
-                        {t("Endereço de retorno para cadastrar no servidor de autorização")}:{" "}
+                        {t("Redirect address to register in the authorization server")}:{" "}
                         <code data-testid="endereco-de-retorno-mcp">{enderecoDeRetorno}</code>
                       </>
                     ) : (
-                      t("Clique em Testar conexão para ver o endereço de retorno deste servidor.")
+                      t("Click Test connection to see this server's redirect address.")
                     )}
                   </p>
                 </div>
               </details>
 
               <div className="space-y-1">
-                <Label htmlFor="mcp-retencao">{t("Manter o acesso depois que a conversa encerra (horas)")}</Label>
+                <Label htmlFor="mcp-retencao">{t("Keep access after the conversation ends (hours)")}</Label>
                 <Input
                   id="mcp-retencao"
                   type="number"
@@ -439,7 +439,7 @@ export function ServidoresMcpDoAgente({ agentId, toolIds, onChangeToolIds, disab
                   value={f.retencaoHoras}
                   onChange={(e) => mudar({ retencaoHoras: Math.max(0, Math.min(720, Number(e.target.value) || 0)) })}
                 />
-                <p className="text-xs text-muted-foreground">{t("0 = o acesso é revogado assim que a conversa é encerrada.")}</p>
+                <p className="text-xs text-muted-foreground">{t("0 = access is revoked as soon as the conversation is closed.")}</p>
               </div>
 
               <div className="space-y-1 rounded-md border border-amber-500/40 bg-amber-500/10 p-3">
@@ -450,10 +450,10 @@ export function ServidoresMcpDoAgente({ agentId, toolIds, onChangeToolIds, disab
                     onCheckedChange={(v) => mudar({ escritaDelegada: v })}
                     data-testid="escrita-delegada"
                   />
-                  <Label htmlFor="mcp-escrita-delegada">{t("Permitir ações (escrita) durante a conversa")}</Label>
+                  <Label htmlFor="mcp-escrita-delegada">{t("Allow actions (write) during the conversation")}</Label>
                 </div>
                 <p className="text-xs text-amber-700 dark:text-amber-400">
-                  {t("Ligado, as ferramentas que você marcar como Escrita podem agir na conta do cliente (ligar um aparelho, alterar um pedido) durante a conversa, com o acesso que ele mesmo autorizou. O agente pode errar: ligue só para ações que o cliente pediria a um atendente, e confira a auditoria.")}
+                  {t("When on, tools you mark as Write can act on the customer's account (turn on a device, change an order) during the conversation, with the access the customer authorized. The agent can make mistakes: turn this on only for actions the customer would ask an attendant for, and review the audit log.")}
                 </p>
               </div>
             </div>
@@ -461,15 +461,15 @@ export function ServidoresMcpDoAgente({ agentId, toolIds, onChangeToolIds, disab
 
           <div className="flex items-center gap-2">
             <Switch id="mcp-ativo" checked={f.ativo} onCheckedChange={(v) => mudar({ ativo: v })} />
-            <Label htmlFor="mcp-ativo">{t("Servidor ativo")}</Label>
+            <Label htmlFor="mcp-ativo">{t("Server active")}</Label>
           </div>
 
           <div className="flex gap-2">
             <Button size="sm" onClick={() => void salvar()} disabled={ocupado || f.nome.trim() === "" || f.endpoint.trim() === ""} data-testid="salvar-servidor-mcp">
-              {ocupado ? t("Salvando…") : t("Salvar servidor")}
+              {ocupado ? t("Saving…") : t("Save server")}
             </Button>
             <Button size="sm" variant="ghost" onClick={() => setEditando(null)} disabled={ocupado}>
-              {t("Cancelar")}
+              {t("Cancel")}
             </Button>
           </div>
         </div>
@@ -520,7 +520,7 @@ function ServidorNaLista({
   function alternar(nome: string, marcada: boolean) {
     if (!marcada) return onChangeToolIds(desmarcarRemota(toolIds, nome, servidor.id));
     if (toolIds.length >= TETO_TOOLS_POR_AGENTE) {
-      setErro(`${t("Você já ligou")} ${TETO_TOOLS_POR_AGENTE} ${t("capacidades. Desligue uma antes de ligar outra.")}`);
+      setErro(`${t("You've already turned on")} ${TETO_TOOLS_POR_AGENTE} ${t("capabilities. Turn one off before turning on another.")}`);
       return;
     }
     onChangeToolIds(marcarRemota(toolIds, nome, "escrita", servidor.id));
@@ -537,27 +537,27 @@ function ServidorNaLista({
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="space-y-0.5">
           <p className="text-sm font-medium">
-            {servidor.nome} {!servidor.ativo ? <span className="text-xs text-muted-foreground">({t("inativo")})</span> : null}
+            {servidor.nome} {!servidor.ativo ? <span className="text-xs text-muted-foreground">({t("inactive")})</span> : null}
           </p>
           <p className="text-xs text-muted-foreground">
-            {t(ROTULO_DO_MODO[servidor.modo])} · <code>{servidor.hosts[0]}</code> · {escolhidas.length} {t("ferramentas marcadas")}
-            {servidor.escritaDelegada ? ` · ${t("ações permitidas na conversa")}` : ""}
+            {t(ROTULO_DO_MODO[servidor.modo])} · <code>{servidor.hosts[0]}</code> · {escolhidas.length} {t("tools selected")}
+            {servidor.escritaDelegada ? ` · ${t("actions allowed in conversation")}` : ""}
           </p>
         </div>
         <div className="flex gap-1">
           <Button size="sm" variant="outline" disabled={disabled} onClick={() => { setAberto(!aberto); if (!aberto && lista === null) void carregar(); }} data-testid={`ferramentas-servidor-${servidor.slug}`}>
-            {t("Ferramentas")}
+            {t("Tools")}
           </Button>
           <Button size="sm" variant="outline" disabled={disabled} onClick={onEditar}>
-            {t("Editar")}
+            {t("Edit")}
           </Button>
           {confirmarRemocao ? (
             <Button size="sm" variant="destructive" disabled={disabled} onClick={onRemover} data-testid={`confirmar-remover-${servidor.slug}`}>
-              {t("Confirmar remoção")}
+              {t("Confirm removal")}
             </Button>
           ) : (
             <Button size="sm" variant="ghost" disabled={disabled} onClick={() => setConfirmarRemocao(true)}>
-              {t("Remover")}
+              {t("Remove")}
             </Button>
           )}
         </div>
@@ -568,17 +568,17 @@ function ServidorNaLista({
           {servidor.modo === "oauth_por_contato" ? (
             <>
               <p className="text-xs text-muted-foreground">
-                {t("Este servidor só lista as ferramentas com o acesso de um cliente. A lista abaixo é o que já apareceu em conversas; você também pode escrever o nome de uma ferramenta.")}
+                {t("This server only lists its tools with a customer's access. The list below is what has already shown up in conversations; you can also type a tool name.")}
               </p>
               <p className="text-xs text-muted-foreground" data-testid="acesso-e-automatico">
-                {t("O link de autorização é automático: enquanto o cliente não autorizar, o agente recebe sozinho a ferramenta que gera o link. Não é preciso marcá-la aqui.")}
+                {t("The authorization link is automatic: until the customer authorizes, the agent automatically gets the tool that generates the link. You don't need to select it here.")}
               </p>
             </>
           ) : null}
           {erro ? <p role="alert" className="text-xs text-destructive">{erro}</p> : null}
           {lista !== null && nomes.size === 0 ? (
             <p className="text-xs text-muted-foreground">
-              {origem === "vistas_em_turnos" ? t("Nenhuma ferramenta vista ainda.") : t("O servidor não anunciou nenhuma ferramenta.")}
+              {origem === "vistas_em_turnos" ? t("No tools seen yet.") : t("The server did not announce any tools.")}
             </p>
           ) : null}
           <ul className="flex flex-col gap-1">
@@ -603,14 +603,14 @@ function ServidorNaLista({
                   </label>
                   {marca !== null ? (
                     <select
-                      aria-label={`${t("Marca desta ferramenta")}: ${nome}`}
+                      aria-label={`${t("Mark for this tool")}: ${nome}`}
                       value={marca}
                       onChange={(e) => onChangeToolIds(marcarRemota(toolIds, nome, e.target.value as MarcaRemota, servidor.id))}
                       disabled={disabled}
                       className="rounded-md border border-border bg-background px-2 py-1 text-xs max-md:min-h-11"
                     >
-                      {info.somenteLeitura !== false ? <option value="leitura">{t("Leitura")}</option> : null}
-                      <option value="escrita">{t("Escrita")}</option>
+                      {info.somenteLeitura !== false ? <option value="leitura">{t("Read")}</option> : null}
+                      <option value="escrita">{t("Write")}</option>
                     </select>
                   ) : null}
                 </li>
@@ -621,10 +621,10 @@ function ServidorNaLista({
             <div className="flex gap-2">
               <Input
                 value={manual}
-                placeholder={t("nome_da_ferramenta")}
+                placeholder={t("tool_name")}
                 onChange={(e) => setManual(e.target.value)}
                 className="h-8 max-w-xs md:text-xs"
-                aria-label={t("Nome da ferramenta")}
+                aria-label={t("Tool name")}
               />
               <Button
                 size="sm"
@@ -637,14 +637,14 @@ function ServidorNaLista({
                   setManual("");
                 }}
               >
-                {t("Adicionar ferramenta")}
+                {t("Add tool")}
               </Button>
             </div>
           ) : null}
           <p className="text-xs text-muted-foreground">
             {servidor.escritaDelegada
-              ? t("Leitura só vale quando o servidor também declara a ferramenta como leitura. Escrita roda na conversa com o acesso do cliente.")
-              : t("Leitura só vale quando o servidor também declara a ferramenta como leitura. Escrita não roda durante a conversa com o cliente.")}
+              ? t("Read only applies when the server also declares the tool as read-only. Write runs in the conversation with the customer's access.")
+              : t("Read only applies when the server also declares the tool as read-only. Write does not run during the conversation with the customer.")}
           </p>
         </div>
       ) : null}

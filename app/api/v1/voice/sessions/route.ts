@@ -58,7 +58,7 @@ export async function DELETE(): Promise<Response> {
     return fail(
       "voice_indisponivel_na_instalacao",
       t(
-        "A chamada de voz não está disponível neste servidor — sem ela o aparelho não pode ser desconectado.",
+        "Voice calling isn't available on this server — without it, the device can't be disconnected.",
       ),
       503,
       { requestId },

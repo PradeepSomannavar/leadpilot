@@ -79,7 +79,7 @@ export async function POST(
     return fail("internal_error", selErr.message, 500, { requestId });
   }
   if (!lead) {
-    return fail("not_found", t("Lead não encontrado."), 404, { requestId });
+    return fail("not_found", t("Lead not found."), 404, { requestId });
   }
 
   // Fetch target stage to validate same pipeline (P-01) — e `is_lost`/`is_won`,
@@ -95,7 +95,7 @@ export async function POST(
     return fail("internal_error", stageErr.message, 500, { requestId });
   }
   if (!stage) {
-    return fail("not_found", t("Stage não encontrado."), 404, { requestId });
+    return fail("not_found", t("Stage not found."), 404, { requestId });
   }
   if (stage.pipeline_id !== lead.pipeline_id) {
     return fail(
@@ -286,7 +286,7 @@ export async function POST(
       .maybeSingle();
     return fail(
       "lead_stage_changed_concurrent",
-      t("Lead foi modificado por outro usuário. Recarregue e tente novamente."),
+      t("The lead was modified by another user. Reload and try again."),
       409,
       {
         details: { current_updated_at: current?.updated_at ?? null },

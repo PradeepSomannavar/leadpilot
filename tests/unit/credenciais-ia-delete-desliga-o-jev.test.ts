@@ -118,7 +118,7 @@ beforeEach(() => {
   estado = {
     provider: "typesafe",
     settings: {
-      branding: { app_name: "Loja" },
+      branding: { app_name: "Store" },
       jev: { ligado: true, modo: "decide", aceite: ACEITE },
     },
     restantes: [],
@@ -128,7 +128,7 @@ beforeEach(() => {
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
     org: { orgId: ORG, role: "admin", name: "Org" },
-    user: { id: USUARIO, idioma: "pt-BR" },
+    user: { id: USUARIO, idioma: "en" },
   } as Awaited<ReturnType<typeof requireRole>>);
   vi.mocked(createAdminClient).mockReturnValue(
     fakeAdmin() as unknown as ReturnType<typeof createAdminClient>,
@@ -146,7 +146,7 @@ describe("DELETE /api/v1/ai/credentials/:id — a chave do Jev", () => {
     expect(estado.escritasEmOrg[0]?.eq).toContainEqual(["id", ORG]);
     expect(estado.settings.jev).toMatchObject({ ligado: false, modo: "decide", aceite: ACEITE });
     // `settings` é compartilhado: o resto da organização fica como estava.
-    expect(estado.settings.branding).toEqual({ app_name: "Loja" });
+    expect(estado.settings.branding).toEqual({ app_name: "Store" });
 
     expect(acoesAuditadas()).toEqual(["ai.credential_deleted", "ai.jev.desligado"]);
     expect(audit).toHaveBeenLastCalledWith(

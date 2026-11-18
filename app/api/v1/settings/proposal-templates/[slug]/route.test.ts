@@ -76,7 +76,7 @@ const COPIA = {
   nome: "E-commerce nosso",
   descricao: null,
   version: 1,
-  sections: [{ id: "summary", title: "Resumo", body: "Texto.", required: true, conditional: false }],
+  sections: [{ id: "summary", title: "Summary", body: "Texto.", required: true, conditional: false }],
   section_order: ["summary"],
 };
 
@@ -86,7 +86,7 @@ function patchValido() {
     body: JSON.stringify({
       nome: "E-commerce nosso  ",
       descricao: null,
-      sections: [{ id: "summary", title: "Resumo", body: "Texto novo.", required: true, conditional: false }],
+      sections: [{ id: "summary", title: "Summary", body: "Texto novo.", required: true, conditional: false }],
       section_order: ["summary"],
     }),
   });
@@ -133,7 +133,7 @@ describe("PATCH /api/v1/settings/proposal-templates/[slug]", () => {
       body: JSON.stringify({
         nome: "E-commerce nosso",
         descricao: null,
-        sections: [{ id: "summary", title: "Resumo", body: "Texto {{project.name", required: true, conditional: false }],
+        sections: [{ id: "summary", title: "Summary", body: "Texto {{project.name", required: true, conditional: false }],
         section_order: ["summary"],
       }),
     });

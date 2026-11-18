@@ -45,7 +45,7 @@ export async function POST(req: NextRequest, context: { params: Promise<{ id: st
   const { id } = await context.params;
   const corpo = corpoSchema.safeParse(await req.json().catch(() => null));
   if (!z.uuid().safeParse(id).success || !corpo.success) {
-    return fail("validation_failed", "Pedido inválido.", 422, { requestId });
+    return fail("validation_failed", "Invalid request.", 422, { requestId });
   }
 
   const organizationId = authz.org.orgId;

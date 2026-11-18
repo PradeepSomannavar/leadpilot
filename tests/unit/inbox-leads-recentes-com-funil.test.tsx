@@ -69,17 +69,17 @@ beforeEach(() => get.mockReset());
 describe("painel do inbox — leads recentes dizem funil, etapa e status traduzido", () => {
   it("dois leads de mesmo título mostram funis diferentes, e 'Aberto' no lugar de 'open'", async () => {
     get.mockResolvedValue(resposta([
-      leadRow("l-1", "GMN Advogados", "Novo", "open"),
-      leadRow("l-2", "Padrão", "Qualificação", "won"),
+      leadRow("l-1", "GMN Advogados", "New", "open"),
+      leadRow("l-2", "Default", "Qualificação", "won"),
     ]));
     renderPainel();
 
     const um = await screen.findByTestId("inbox-lead-l-1");
     const dois = screen.getByTestId("inbox-lead-l-2");
     expect(um.textContent).toContain("GMN Advogados · Novo");
-    expect(um.textContent).toContain("Aberto");
+    expect(um.textContent).toContain("Open");
     expect(dois.textContent).toContain("Padrão · Qualificação");
-    expect(dois.textContent).toContain("Ganho");
+    expect(dois.textContent).toContain("Won");
     expect(`${um.textContent}${dois.textContent}`).not.toMatch(/\b(open|won)\b/);
   });
 
@@ -92,8 +92,8 @@ describe("painel do inbox — leads recentes dizem funil, etapa e status traduzi
   it("nome longo de funil não engole a etapa: duas linhas e o inteiro no title", async () => {
     const longo = "Funil de Vendas Consultivas B2B";
     get.mockResolvedValue(resposta([
-      leadRow("l-1", longo, "Proposta enviada", "open"),
-      leadRow("l-2", longo, "Novo", "open"),
+      leadRow("l-1", longo, "Sent proposal", "open"),
+      leadRow("l-2", longo, "New", "open"),
     ]));
     renderPainel();
 
@@ -118,27 +118,27 @@ describe("painel do inbox — leads recentes dizem funil, etapa e status traduzi
    * clínica. Ler dele faria o painel dizer "Pago" sobre uma consulta.
    */
   it("clínica com o vocabulário que a coluna herda do e-commerce lê 'Ganho', não 'Pago'", async () => {
-    const herdado = { lead: "Cliente", deal: "Pedido", won: "Pago", lost: "Cancelado" };
+    const herdado = { lead: "Client", deal: "Pedido", won: "Pago", lost: "Canceled" };
     get.mockResolvedValue(resposta([
       { ...leadRow("l-1", "Clínica", "Consulta marcada", "won"), vocabulario: herdado, vocabulary: herdado },
-      { ...leadRow("l-2", "Clínica", "Não compareceu", "lost"), vocabulario: herdado, vocabulary: herdado },
+      { ...leadRow("l-2", "Clínica", "Didn't show up", "lost"), vocabulario: herdado, vocabulary: herdado },
     ]));
     renderPainel();
 
     const um = await screen.findByTestId("inbox-lead-l-1");
     const dois = screen.getByTestId("inbox-lead-l-2");
-    expect(um.textContent).toContain("Ganho");
-    expect(dois.textContent).toContain("Perdido");
+    expect(um.textContent).toContain("Won");
+    expect(dois.textContent).toContain("Lost");
     expect(`${um.textContent}${dois.textContent}`).not.toMatch(/Pago|Cancelado/);
   });
 
   it("com um lead só, a linha também diz funil, etapa e status traduzido", async () => {
-    get.mockResolvedValue(resposta([leadRow("l-1", "GMN Advogados", "Novo", "lost")]));
+    get.mockResolvedValue(resposta([leadRow("l-1", "GMN Advogados", "New", "lost")]));
     renderPainel();
 
     const linha = await screen.findByTestId("inbox-lead-unico");
     expect(linha.textContent).toContain("GMN Advogados · Novo");
-    expect(linha.textContent).toContain("Perdido");
+    expect(linha.textContent).toContain("Lost");
     expect(linha.textContent).not.toMatch(/\blost\b/);
   });
 });

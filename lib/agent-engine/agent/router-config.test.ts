@@ -17,7 +17,7 @@ describe('loadActiveRouter', () => {
 
   it('monta router com membros ordenados por position', async () => {
     const pool = poolSeq([
-      { rows: [{ id: 'r1', name: 'Atendimento', config: { classifier_model: 'claude-haiku-4-5', sticky: true, min_confidence: 0.6 }, fallback_agent_id: 'a-fb' }] },
+      { rows: [{ id: 'r1', name: 'Support', config: { classifier_model: 'claude-haiku-4-5', sticky: true, min_confidence: 0.6 }, fallback_agent_id: 'a-fb' }] },
       { rows: [
         { agent_id: 'a2', intent_name: 'suporte', intent_description: 'Problemas técnicos', examples: ['não consigo entrar'] },
         { agent_id: 'a1', intent_name: 'vendas', intent_description: 'Quer comprar', examples: [] },

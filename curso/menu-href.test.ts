@@ -48,7 +48,7 @@ function abrirMenu(opcoes: Opcoes = {}) {
       licoes: [{ id: licaoId, titulo: "Lição sintética", objetivo: "Controle da sublição.", busca: [], passos: [] }],
     }],
     menu: [{
-      grupo: "Atendimento",
+      grupo: "Support",
       itens: [
         { href: "/app/inbox", rotulo: "Inbox", descricao: "Curso do Inbox.", modulo: moduloId },
         { href: telaSemModulo, rotulo: "Tela sem módulo", descricao: "Ainda sem lições.", modulo: null },

@@ -30,22 +30,22 @@ export function AvisoDeTransferencia({ ligada }: { ligada: boolean }) {
           startTransition(async () => {
             const r = await definirAvisoDeTransferencia(novo);
             if (!r.ok) {
-              toast.error(t(r.error ?? "Não foi possível salvar."));
+              toast.error(t(r.error ?? "Couldn't save."));
               return;
             }
             setValor(novo);
-            toast.success(t("Opção salva."));
+            toast.success(t("Option saved."));
             router.refresh();
           })
         }
       />
       <div className="space-y-1">
         <Label htmlFor="avisar_transferencia_no_whatsapp" className="text-sm font-medium">
-          {t("Avisar também nas transferências para atendimento humano")}
+          {t("Also notify on handoffs to human support")}
         </Label>
         <p className="text-xs text-muted-foreground">
           {t(
-            "Cada transferência manda uma mensagem ao mesmo número e conta no limite diário dele. Desligue para receber só os avisos de casos.",
+            "Each handoff sends a message to the same number and counts toward its daily limit. Turn it off to receive only case alerts.",
           )}
         </p>
       </div>

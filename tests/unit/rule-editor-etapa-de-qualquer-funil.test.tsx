@@ -27,16 +27,16 @@ beforeAll(() => {
 });
 
 const FUNIS = [
-  { id: "funil-1", name: "Funil de vendas", is_default: true, settings: null },
+  { id: "funil-1", name: "Sales pipeline", is_default: true, settings: null },
   { id: "funil-2", name: "Pós-venda", is_default: false, settings: null },
 ];
 const ETAPAS: Record<string, Array<{ id: string; name: string; is_lost: boolean }>> = {
   "funil-1": [
-    { id: "etapa-1", name: "Novo", is_lost: false },
-    { id: "etapa-2", name: "Proposta", is_lost: false },
+    { id: "etapa-1", name: "New", is_lost: false },
+    { id: "etapa-2", name: "Proposal", is_lost: false },
   ],
   "funil-2": [
-    { id: "etapa-20", name: "Novo", is_lost: false },
+    { id: "etapa-20", name: "New", is_lost: false },
     { id: "etapa-21", name: "Onboarding", is_lost: false },
   ],
 };
@@ -114,7 +114,7 @@ describe("condição 'Etapa de destino' com mais de um funil", () => {
   it("⭐ a regra que aponta para etapa de outro funil abre mostrando essa etapa", async () => {
     montar(regraComEtapa("etapa-21"));
 
-    const seletor = screen.getByRole("combobox", { name: "Etapa" });
+    const seletor = screen.getByRole("combobox", { name: "Stage" });
     await waitFor(() =>
       expect(
         seletor.textContent,
@@ -126,13 +126,13 @@ describe("condição 'Etapa de destino' com mais de um funil", () => {
   it("⭐ escolher a etapa do segundo funil grava o id dela, distinguindo etapas homônimas", async () => {
     montar(regraComEtapa("etapa-1"));
 
-    const seletor = screen.getByRole("combobox", { name: "Etapa" });
+    const seletor = screen.getByRole("combobox", { name: "Stage" });
     await waitFor(() => expect(seletor).not.toBeDisabled());
     fireEvent.click(seletor);
     // Os dois funis têm «Novo»: o nome do funil viaja junto para não serem a mesma opção.
     fireEvent.click(await screen.findByRole("option", { name: "Novo · Pós-venda" }));
 
-    fireEvent.click(screen.getByRole("button", { name: "Salvar alterações" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(h.atualizar).toHaveBeenCalledTimes(1));
     const payload = h.atualizar.mock.calls[0]![0] as {
       conditions: Array<{ field: string; op: string; value: string }>;

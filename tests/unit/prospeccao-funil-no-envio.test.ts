@@ -380,7 +380,7 @@ describe("criarPegadaDoCandidato", () => {
       fields: [
         {
           key: "segmento",
-          label: "Segmento",
+          label: "Segment",
           type: "text",
           escopo: "contato",
           padrao: "^(Varejo|Serviços|Indústria)$",
@@ -464,14 +464,14 @@ describe("prepararCandidatoNoEnvio: a preparação na vez da empresa", () => {
   });
 
   it("recusa 4xx do cadastro é DELA: marca só essa empresa como falhada e segue", async () => {
-    m.contato.mockRejectedValue(Object.assign(new Error("Telefone inválido."), { status: 422 }));
+    m.contato.mockRejectedValue(Object.assign(new Error("Invalid phone number."), { status: 422 }));
     const { db, chamadas } = bancoFalso();
     expect(
       await prepararCandidatoNoEnvio(db, {} as never, campanha, configOnSend, candidato(1)),
     ).toBeNull();
     const falhou = chamadas.find((c) => c.sql.includes("set status='failed'"));
     expect(falhou?.sql).toContain("and status='queued'");
-    expect(String(falhou?.params[2])).toContain("Telefone inválido.");
+    expect(String(falhou?.params[2])).toContain("Invalid phone number.");
   });
 
   it("falha de infraestrutura NÃO marca a empresa: sobe, e quem pausa é a campanha", async () => {
@@ -762,7 +762,7 @@ describe("sem WhatsApp (lib/prospecting/whatsapp.ts): o produto tira, e o motivo
   it("triarCandidato: pula com o motivo, sem nem consultar o CRM", async () => {
     const { db, chamadas } = bancoFalso();
     expect(await triarCandidato(db, ORG, CAMPANHA, semZap(1))).toEqual({
-      motivo: "Sem WhatsApp neste número.",
+      motivo: "No WhatsApp on this number.",
     });
     expect(chamadas).toHaveLength(0);
   });
@@ -784,8 +784,8 @@ describe("sem WhatsApp (lib/prospecting/whatsapp.ts): o produto tira, e o motivo
         .filter((c) => c.sql.includes("set status='skipped'"))
         .map((c) => [c.params[1], c.params[2]]);
       expect(puladas).toEqual([
-        [uuid(101), "Sem WhatsApp neste número."],
-        [uuid(102), "Sem WhatsApp neste número."],
+        [uuid(101), "No WhatsApp on this number."],
+        [uuid(102), "No WhatsApp on this number."],
       ]);
     },
   );

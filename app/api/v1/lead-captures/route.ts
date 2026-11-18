@@ -42,7 +42,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const params = Object.fromEntries(new URL(req.url).searchParams.entries());
   const parsed = leadCapturesQuerySchema.safeParse(params);
   if (!parsed.success) {
-    return fail("validation_failed", t("Query inválida."), 422, {
+    return fail("validation_failed", t("Invalid query."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });
@@ -76,7 +76,7 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   if (q.cursor) {
     const c = decodeLeadCaptureCursor(q.cursor);
-    if (!c) return fail("invalid_cursor", t("Cursor inválido."), 400, { requestId });
+    if (!c) return fail("invalid_cursor", t("Invalid cursor."), 400, { requestId });
     query = query.or(
       `received_at.lt.${c.received_at},and(received_at.eq.${c.received_at},id.lt.${c.id})`,
     );

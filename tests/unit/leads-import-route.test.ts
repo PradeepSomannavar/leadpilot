@@ -54,7 +54,7 @@ function sessao(papel: Role) {
     full_name: "Ana",
     avatar_url: null,
     is_platform_admin: false,
-    idioma: "pt-BR" as const,
+    idioma: "en" as const,
     organizations: [{ organization_id: ORG, organization_name: "Org", role: papel }],
   };
   vi.mocked(requireRole).mockImplementation(async (min: Role) =>
@@ -261,7 +261,7 @@ describe("POST /api/v1/leads/import", () => {
     // gastaria 300 tentativas para colher 300 vezes o mesmo erro.
     fazerSupabase(null);
     vi.mocked(createLeadHandler).mockRejectedValue(
-      new ApiError(404, "not_found", undefined, "rid", "Stage não encontrado."),
+      new ApiError(404, "not_found", undefined, "rid", "Stage not found."),
     );
     const { POST } = await import("@/app/api/v1/leads/import/route");
 
@@ -355,7 +355,7 @@ describe("POST /api/v1/leads/import", () => {
 
     expect(res.status).toBe(422);
     expect(espiao.consultadas).toContain("crm_stages");
-    expect(corpo.error.message).toBe("Este funil não tem etapas abertas.");
+    expect(corpo.error.message).toBe("This pipeline has no open stages.");
     expect(vi.mocked(createLeadHandler)).not.toHaveBeenCalled();
   });
 

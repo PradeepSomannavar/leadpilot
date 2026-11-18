@@ -58,7 +58,7 @@ function agenteDeTeste(): string {
 /** Abre o agente; o público fica na aba "Conversa com o cliente", a que abre por padrão. */
 async function abrirAgente(): Promise<void> {
   await pagina.goto(`/app/ai/agents/${agenteDeTeste()}`);
-  await expect(pagina.getByText("Público do agente")).toBeVisible({ timeout: 20_000 });
+  await expect(pagina.getByText("Agent audience")).toBeVisible({ timeout: 20_000 });
 }
 
 const naoAtender = () => pagina.locator("#exclude_sources");
@@ -89,10 +89,10 @@ test.describe("público do agente por origem", () => {
   test("as duas listas aparecem, com Prospecção entre as origens", async () => {
     await abrirAgente();
 
-    await expect(pagina.getByText("Atender só quem chegou por estas origens")).toBeVisible();
-    await expect(pagina.getByText("Não atender quem chegou por estas origens")).toBeVisible();
+    await expect(pagina.getByText("Only serve those who came from these sources")).toBeVisible();
+    await expect(pagina.getByText("Don't serve those who came from these sources")).toBeVisible();
 
-    const prospeccao = naoAtender().getByRole("checkbox", { name: "Prospecção" });
+    const prospeccao = naoAtender().getByRole("checkbox", { name: "Prospecting" });
     await expect(prospeccao).toBeVisible();
     await expect(prospeccao).toBeEnabled();
     // Controle: o seed nunca marcou origem — o caso seguinte mede a marcação, não um resto.
@@ -104,24 +104,24 @@ test.describe("público do agente por origem", () => {
   test("marcar Prospecção em Não atender SOBREVIVE ao salvar e recarregar", async () => {
     await abrirAgente();
 
-    await naoAtender().getByRole("checkbox", { name: "Prospecção" }).check();
+    await naoAtender().getByRole("checkbox", { name: "Prospecting" }).check();
     await salvarRascunho();
 
     // RECARREGAR é o ponto do teste.
     await abrirAgente();
     await expect(
-      naoAtender().getByRole("checkbox", { name: "Prospecção" }),
+      naoAtender().getByRole("checkbox", { name: "Prospecting" }),
       "a marcação de origem não sobreviveu ao reload",
     ).toBeChecked({ timeout: 20_000 });
     await expect(
-      atenderSo().getByRole("checkbox", { name: "Prospecção" }),
+      atenderSo().getByRole("checkbox", { name: "Prospecting" }),
       "a exclusão vazou para a lista de inclusão",
     ).not.toBeChecked();
 
     await fotografarListas("evidence/publico-por-origem/prospeccao-sobrevive-ao-reload.png");
 
     // Devolve o seed compartilhado ao estado de antes.
-    await naoAtender().getByRole("checkbox", { name: "Prospecção" }).uncheck();
+    await naoAtender().getByRole("checkbox", { name: "Prospecting" }).uncheck();
     await salvarRascunho();
   });
 });

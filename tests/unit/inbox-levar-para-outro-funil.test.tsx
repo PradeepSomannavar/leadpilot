@@ -126,7 +126,7 @@ const DESTINOS = [
   {
     id: "p-2",
     name: "Funil Destino",
-    stages: [{ id: "s-2", name: "Novo", position: 1000, is_won: false, is_lost: false }],
+    stages: [{ id: "s-2", name: "New", position: 1000, is_won: false, is_lost: false }],
   },
 ];
 
@@ -154,8 +154,8 @@ const leiturasDoResumo = () =>
 // Dois negócios: com um só, o painel usa o layout `inbox-lead-unico` e não há
 // lista por id. O primeiro é o ativo (sem escolha, o painel usa `leads[0]`).
 const INICIAL = [
-  lead("l-1", "p-1", "Origem", "Novo", "open"),
-  lead("l-0", "p-0", "Outro funil", "Novo", "open"),
+  lead("l-1", "p-1", "Source", "New", "open"),
+  lead("l-0", "p-0", "Outro funil", "New", "open"),
 ];
 
 beforeEach(() => {
@@ -171,9 +171,9 @@ describe("painel do inbox — Levar para outro funil", () => {
 
     await screen.findByTestId("inbox-lead-l-1");
     const acao = screen.getByTestId("inbox-levar-para-outro-funil");
-    expect(acao.textContent).toContain("Levar para outro funil");
+    expect(acao.textContent).toContain("Move to another pipeline");
     // "ao lado de Etapa do funil": as duas convivem no bloco do negócio ativo.
-    expect(screen.getByRole("combobox", { name: "Etapa do funil" })).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "Pipeline stage" })).toBeTruthy();
   });
 
   it("2. o diálogo lista só os funis de destino válidos — o atual fica de fora", async () => {
@@ -183,11 +183,11 @@ describe("painel do inbox — Levar para outro funil", () => {
 
     await user.click(await screen.findByTestId("inbox-levar-para-outro-funil"));
 
-    const seletor = await screen.findByRole("combobox", { name: "Funil de destino" });
+    const seletor = await screen.findByRole("combobox", { name: "Destination pipeline" });
     await user.click(seletor);
     const opcoes = (await screen.findAllByRole("option")).map((o) => o.textContent);
     expect(opcoes).toEqual(["Funil Destino"]);
-    expect(opcoes).not.toContain("Origem");
+    expect(opcoes).not.toContain("Source");
     // A lista vem da rota que já exclui o funil ATUAL do negócio.
     expect(get).toHaveBeenCalledWith("/api/v1/leads/l-1/clone");
   });
@@ -198,9 +198,9 @@ describe("painel do inbox — Levar para outro funil", () => {
     post.mockImplementation(async () => {
       // A rota cria o negócio no destino e encerra a origem com o motivo canônico.
       atual = [
-        lead("l-2", "p-2", "Funil Destino", "Novo", "open"),
-        lead("l-1", "p-1", "Origem", "Perdido", "lost"),
-        lead("l-0", "p-0", "Outro funil", "Novo", "open"),
+        lead("l-2", "p-2", "Funil Destino", "New", "open"),
+        lead("l-1", "p-1", "Source", "Lost", "lost"),
+        lead("l-0", "p-0", "Outro funil", "New", "open"),
       ];
       return { data: { lead: {}, origem: {} } };
     });
@@ -211,9 +211,9 @@ describe("painel do inbox — Levar para outro funil", () => {
     const leiturasAntes = leiturasDoResumo();
 
     await user.click(screen.getByTestId("inbox-levar-para-outro-funil"));
-    await user.click(await screen.findByRole("combobox", { name: "Funil de destino" }));
+    await user.click(await screen.findByRole("combobox", { name: "Destination pipeline" }));
     await user.click(await screen.findByRole("option", { name: "Funil Destino" }));
-    await user.click(screen.getByRole("button", { name: "Confirmar" }));
+    await user.click(screen.getByRole("button", { name: "Confirm" }));
 
     // Mesma rota do Kanban: o destino vai como `pipeline_id`.
     await waitFor(() =>
@@ -225,11 +225,11 @@ describe("painel do inbox — Levar para outro funil", () => {
     const novo = await screen.findByTestId("inbox-lead-l-2");
     expect(novo.getAttribute("aria-pressed")).toBe("true");
     expect(novo.textContent).toContain("Funil Destino · Novo");
-    expect(novo.textContent).toContain("Aberto");
+    expect(novo.textContent).toContain("Open");
     // A origem segue na lista, agora ENCERRADA.
     const origem = screen.getByTestId("inbox-lead-l-1");
     expect(origem.getAttribute("aria-pressed")).toBe("false");
-    expect(origem.textContent).toContain("Perdido");
+    expect(origem.textContent).toContain("Lost");
   });
 
   it("4. sem permissão de mover o negócio, a ação não aparece", async () => {
@@ -260,13 +260,13 @@ describe("painel do inbox — Levar para outro funil", () => {
     const user = userEvent.setup();
 
     await user.click(await screen.findByTestId("inbox-levar-para-outro-funil"));
-    await user.click(await screen.findByRole("combobox", { name: "Funil de destino" }));
+    await user.click(await screen.findByRole("combobox", { name: "Destination pipeline" }));
     await user.click(await screen.findByRole("option", { name: "Funil Destino" }));
-    await user.click(screen.getByRole("button", { name: "Confirmar" }));
+    await user.click(screen.getByRole("button", { name: "Confirm" }));
 
     await waitFor(() => expect(vi.mocked(toast.error)).toHaveBeenCalled());
     expect(vi.mocked(toast.success)).not.toHaveBeenCalled();
     // O diálogo NÃO fecha no erro: o operador lê o motivo e corrige o destino.
-    expect(screen.getByRole("button", { name: "Confirmar" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Confirm" })).toBeTruthy();
   });
 });

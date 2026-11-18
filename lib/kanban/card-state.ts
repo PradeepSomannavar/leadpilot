@@ -278,11 +278,11 @@ export function coolingLabel(
   hoursInStage: number | null,
   t: (texto: string) => string = (texto) => texto,
 ): string {
-  if (hoursInStage == null) return t("Sem resposta");
+  if (hoursInStage == null) return t("No response");
   const hours = Math.max(0, Math.floor(hoursInStage));
-  if (hours >= 48) return `${t("Sem resposta há")} ${Math.floor(hours / 24)} ${t("dias")}`;
-  if (hours >= 1) return `${t("Sem resposta há")} ${hours}h`;
-  return t("Sem resposta");
+  if (hours >= 48) return `${t("No response for")} ${Math.floor(hours / 24)} ${t("days")}`;
+  if (hours >= 1) return `${t("No response for")} ${hours}h`;
+  return t("No response");
 }
 
 /** "3d" / "5h" / "agora" — o tempo parado no estágio, no rodapé do card. */
@@ -294,5 +294,5 @@ export function stageAgeLabel(
   const hours = Math.floor(hoursInStage);
   if (hours >= 24) return `${Math.floor(hours / 24)}d`;
   if (hours >= 1) return `${hours}h`;
-  return t("agora");
+  return t("now");
 }

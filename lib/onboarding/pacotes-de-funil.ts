@@ -34,11 +34,11 @@ export interface PacoteDeFunil {
 export const PACOTES: readonly PacoteDeFunil[] = [
   {
     id: "clinica",
-    comoSeApresenta: "Clínica, consultório ou salão",
+    comoSeApresenta: "Clinic, medical office, or salon",
     proposta: {
-      nome: "Agendamentos",
+      nome: "Appointments",
       etapas: [
-        { nome: "Novo contato", passo: "new" },
+        { nome: "New contact", passo: "new" },
         { nome: "Já respondi", passo: "contacted" },
         { nome: "Entendendo o caso", passo: "qualifying" },
         { nome: "Quer agendar", passo: "qualified" },
@@ -50,7 +50,7 @@ export const PACOTES: readonly PacoteDeFunil[] = [
   },
   {
     id: "imobiliaria",
-    comoSeApresenta: "Imobiliária ou corretor",
+    comoSeApresenta: "Real estate agency or broker",
     proposta: {
       nome: "Interessados",
       etapas: [
@@ -66,7 +66,7 @@ export const PACOTES: readonly PacoteDeFunil[] = [
   },
   {
     id: "servicos",
-    comoSeApresenta: "Serviços, agência ou obra",
+    comoSeApresenta: "Services, agency, or construction",
     proposta: {
       nome: "Orçamentos",
       etapas: [
@@ -82,7 +82,7 @@ export const PACOTES: readonly PacoteDeFunil[] = [
   },
   {
     id: "curso",
-    comoSeApresenta: "Curso, mentoria ou infoproduto",
+    comoSeApresenta: "Course, mentorship, or info product",
     proposta: {
       nome: "Matrículas",
       etapas: [
@@ -98,11 +98,11 @@ export const PACOTES: readonly PacoteDeFunil[] = [
   },
   {
     id: "loja",
-    comoSeApresenta: "Loja — online ou de rua",
+    comoSeApresenta: "Store — online or brick-and-mortar",
     proposta: {
-      nome: "Vendas",
+      nome: "Sales",
       etapas: [
-        { nome: "Novo contato", passo: "new" },
+        { nome: "New contact", passo: "new" },
         { nome: "Já respondi", passo: "contacted" },
         { nome: "Escolhendo o produto", passo: "qualifying" },
         { nome: "Vai levar", passo: "qualified" },
@@ -116,14 +116,14 @@ export const PACOTES: readonly PacoteDeFunil[] = [
     id: "generico",
     // Último de propósito: quem não se reconhece em nenhum dos outros já leu
     // todos antes de chegar aqui.
-    comoSeApresenta: "Outro tipo de negócio",
+    comoSeApresenta: "Another type of business",
     proposta: {
-      nome: "Clientes",
+      nome: "Clients",
       etapas: [
-        { nome: "Novo contato", passo: "new" },
+        { nome: "New contact", passo: "new" },
         { nome: "Já respondi", passo: "contacted" },
         { nome: "Entendendo a necessidade", passo: "qualifying" },
-        { nome: "Proposta enviada", passo: "qualified" },
+        { nome: "Sent proposal", passo: "qualified" },
         { nome: "Negociando", passo: "negotiating" },
         { nome: "Fechou", passo: "won" },
         { nome: "Não fechou", passo: "lost" },

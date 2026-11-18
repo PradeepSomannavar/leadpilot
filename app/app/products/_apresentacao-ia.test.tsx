@@ -19,7 +19,7 @@ const APARTAMENTO: Produto = {
   nome: "Apartamento em Moema",
   descricao: null,
   marca: null,
-  categoria: "Imóveis",
+  categoria: "Properties",
   capacidade: null,
   preco_cents: 850_000_00,
   moeda: "BRL",

@@ -105,7 +105,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     to: url.searchParams.get("to") ?? undefined,
   });
   if (!parsed.success) {
-    return fail("validation_failed", t("Query inválida."), 422, {
+    return fail("validation_failed", t("Invalid query."), 422, {
       details: parsed.error.flatten().fieldErrors as Record<string, unknown>,
       requestId,
     });
@@ -116,7 +116,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     ? new Date(parsed.data.from)
     : new Date(Date.UTC(to.getUTCFullYear(), to.getUTCMonth(), 1));
   if (from.getTime() >= to.getTime()) {
-    return fail("validation_failed", t("Janela inválida: 'from' deve ser anterior a 'to'."), 422, {
+    return fail("validation_failed", t("Invalid window: 'from' must be before 'to'."), 422, {
       requestId,
     });
   }
@@ -248,7 +248,7 @@ export async function GET(req: NextRequest): Promise<Response> {
       motivo: semMeta ? "sem_meta" : null,
       explicacao: semMeta
         ? t(
-            "A empresa ainda não definiu a meta deste mês. Quem administra pode cadastrá-la em Configurações › Meta de vendas — a partir daí esta tela mostra o quanto já foi feito e o quanto falta.",
+            "The company hasn't set this month's goal yet. Whoever manages it can register it in Settings › Sales goal — from then on this screen shows how much has been done and how much is left.",
           )
         : null,
     },

@@ -16,7 +16,7 @@ describe("push_payload", () => {
       conversationId: "c1",
       preview: "olá",
     });
-    expect(p.title).toBe("Nova mensagem");
+    expect(p.title).toBe("New message");
     expect(p.href).toBe("/app/inbox?id=c1");
     expect(p.tag).toBe(`${NOTIFY_KINDS.message_inbound.tagPrefix}:c1`);
     expect(p.body).toBe("olá");
@@ -46,35 +46,35 @@ describe("push_payload", () => {
   });
 
   it("repassa o corpo sem prévia declarado pelo produtor", () => {
-    const p = montarPayloadDeInbound({ brand: "x", conversationId: "c1", preview: "olá", corpoSemPrevia: "Nova mensagem" });
-    expect(p.corpoSemPrevia).toBe("Nova mensagem");
+    const p = montarPayloadDeInbound({ brand: "x", conversationId: "c1", preview: "olá", corpoSemPrevia: "New message" });
+    expect(p.corpoSemPrevia).toBe("New message");
   });
 });
 
 describe("corpoDoAvisoDeMensagem", () => {
   it("texto: a prévia truncada no corpo e 'Nova mensagem' sem prévia", () => {
-    expect(corpoDoAvisoDeMensagem("text", "  olá  ")).toEqual({ body: "olá", corpoSemPrevia: "Nova mensagem" });
+    expect(corpoDoAvisoDeMensagem("text", "  olá  ")).toEqual({ body: "olá", corpoSemPrevia: "New message" });
     expect(corpoDoAvisoDeMensagem("text", "a".repeat(200)).body.endsWith("…")).toBe(true);
   });
 
   it("texto vazio vira 'Nova mensagem'", () => {
-    expect(corpoDoAvisoDeMensagem("text", "   ")).toEqual({ body: "Nova mensagem", corpoSemPrevia: "Nova mensagem" });
-    expect(corpoDoAvisoDeMensagem("text", null).body).toBe("Nova mensagem");
+    expect(corpoDoAvisoDeMensagem("text", "   ")).toEqual({ body: "New message", corpoSemPrevia: "New message" });
+    expect(corpoDoAvisoDeMensagem("text", null).body).toBe("New message");
   });
 
   it.each([
-    ["audio", "Áudio"],
-    ["image", "Imagem"],
-    ["video", "Vídeo"],
-    ["document", "Documento"],
-    ["sticker", "Figurinha"],
-    ["location", "Localização compartilhada"],
-    ["contact", "Contato"],
+    ["audio", "Audio"],
+    ["image", "Image"],
+    ["video", "Video"],
+    ["document", "Document"],
+    ["sticker", "Sticker"],
+    ["location", "Shared location"],
+    ["contact", "Contact"],
   ])("%s diz o tipo nos dois campos, nunca 'Mídia' nem a legenda", (tipo, rotulo) => {
     expect(corpoDoAvisoDeMensagem(tipo, "legenda da foto")).toEqual({ body: rotulo, corpoSemPrevia: rotulo });
   });
 
   it.each(["template", "desconhecido"])("%s vira 'Nova mensagem'", (tipo) => {
-    expect(corpoDoAvisoDeMensagem(tipo, "x")).toEqual({ body: "Nova mensagem", corpoSemPrevia: "Nova mensagem" });
+    expect(corpoDoAvisoDeMensagem(tipo, "x")).toEqual({ body: "New message", corpoSemPrevia: "New message" });
   });
 });

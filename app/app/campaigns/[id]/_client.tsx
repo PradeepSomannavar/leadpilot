@@ -73,9 +73,9 @@ export function DetalheDaCampanha({ id }: { id: string }) {
     return (
       <div className="p-6">
         <Card className="p-6 text-center">
-          <p className="text-sm text-error-fg">{t("Não foi possível carregar a campanha.")}</p>
+          <p className="text-sm text-error-fg">{t("Could not load the campaign.")}</p>
           <Button size="sm" variant="outline" className="mt-2" onClick={() => campanha.refetch()}>
-            {t("Tentar novamente")}
+            {t("Try again")}
           </Button>
         </Card>
       </div>
@@ -113,7 +113,7 @@ export function DetalheDaCampanha({ id }: { id: string }) {
           className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-text"
         >
           <ArrowBendUpLeft size={14} aria-hidden />
-          {t("Campanhas")}
+          {t("Campaigns")}
         </Link>
       </div>
 
@@ -125,9 +125,9 @@ export function DetalheDaCampanha({ id }: { id: string }) {
           </div>
           {c.failure_code && (
             <p className="mt-1 text-sm text-warning-fg" data-testid="motivo-da-pausa">
-              {t("Último problema")}: {c.failure_detail ? t(c.failure_detail) : c.failure_code}
+              {t("Last issue")}: {c.failure_detail ? t(c.failure_detail) : c.failure_code}
               {c.status === "paused" && c.failure_detail
-                ? ` ${t("Corrija a causa e use Retomar.")}`
+                ? ` ${t("Fix the cause and use Resume.")}`
                 : ""}
             </p>
           )}
@@ -135,7 +135,7 @@ export function DetalheDaCampanha({ id }: { id: string }) {
         <div className="flex flex-wrap gap-2">
           {c.status === "draft" && (
             <Button variant="outline" asChild>
-              <Link href={`/app/campaigns/${c.id}/edit`}>{t("Editar")}</Link>
+              <Link href={`/app/campaigns/${c.id}/edit`}>{t("Edit")}</Link>
             </Button>
           )}
           {disponiveis.map((a) => (
@@ -163,18 +163,18 @@ export function DetalheDaCampanha({ id }: { id: string }) {
         <Card className="space-y-3 border-warning-fg p-4">
           <p className="text-sm">
             {confirmando === "iniciar"
-              ? `${t("Começar a enviar para")} ${c.snapshot_eligible} ${c.snapshot_eligible === 1 ? t("pessoa?") : t("pessoas?")} ${
+              ? `${t("Start sending to")} ${c.snapshot_eligible} ${c.snapshot_eligible === 1 ? t("person?") : t("people?")} ${
                   c.velocidade === "transmissao"
-                    ? t("Broadcast: a lista inteira vai para o provedor de uma vez e sai em poucos minutos.")
+                    ? t("Broadcast: the whole list goes to the provider at once and goes out in a few minutes.")
                     : c.velocidade === "rapida"
-                      ? t("Envio rápido: sai tudo em cerca de {n} min.").replace(
+                      ? t("Fast sending: everything goes out in about {n} min.").replace(
                           "{n}",
                           String(minutosParaEnviar(c.snapshot_eligible ?? 0, "rapida")),
                         )
-                      : t("O envio segue o ritmo do número e pode levar horas.")
+                      : t("Sending follows the number's pace and can take hours.")
                 }`
               : t(
-                  "Cancelar é definitivo: quem ainda não recebeu não recebe mais, e a campanha não volta a rodar.",
+                  "Canceling is final: whoever hasn't received it yet won't receive it, and the campaign won't run again.",
                 )}
           </p>
           <div className="flex gap-2">
@@ -185,10 +185,10 @@ export function DetalheDaCampanha({ id }: { id: string }) {
                 setConfirmando(null);
               }}
             >
-              {t("Confirmar")}
+              {t("Confirm")}
             </Button>
             <Button variant="outline" onClick={() => setConfirmando(null)}>
-              {t("Voltar")}
+              {t("Back")}
             </Button>
           </div>
         </Card>
@@ -206,16 +206,16 @@ export function DetalheDaCampanha({ id }: { id: string }) {
       )}
 
       <div className="grid gap-4 sm:grid-cols-4">
-        <Numero titulo={t("Na lista")} valor={c.snapshot_eligible} />
-        <Numero titulo={t("Enviadas")} valor={m?.contagem.enviados ?? 0} />
-        <Numero titulo={t("Entregues")} valor={m?.contagem.entregues ?? 0} />
-        <Numero titulo={t("Responderam")} valor={m?.contagem.responderam ?? 0} />
+        <Numero titulo={t("On the list")} valor={c.snapshot_eligible} />
+        <Numero titulo={t("Sent")} valor={m?.contagem.enviados ?? 0} />
+        <Numero titulo={t("Delivered")} valor={m?.contagem.entregues ?? 0} />
+        <Numero titulo={t("Replied")} valor={m?.contagem.responderam ?? 0} />
       </div>
 
       {m && (
         <Card className="space-y-2 p-4">
           <div className="flex items-baseline justify-between">
-            <h2 className="font-medium">{t("Progresso")}</h2>
+            <h2 className="font-medium">{t("Progress")}</h2>
             <span className="text-sm text-muted-foreground">{Math.round(m.progresso * 100)}%</span>
           </div>
           <div className="h-2 w-full overflow-hidden rounded-full bg-surface-elevated">
@@ -226,12 +226,12 @@ export function DetalheDaCampanha({ id }: { id: string }) {
               aria-valuenow={Math.round(m.progresso * 100)}
               aria-valuemin={0}
               aria-valuemax={100}
-              aria-label={t("Progresso do envio")}
+              aria-label={t("Send progress")}
             />
           </div>
           <p className="text-sm text-muted-foreground">
-            {m.contagem.pendentes} {t("ainda não enviadas")} · {m.contagem.falharam} {t("falharam")}{" "}
-            · {m.contagem.optOut} {t("pediram para parar")}
+            {m.contagem.pendentes} {t("not sent yet")} · {m.contagem.falharam} {t("failed")}{" "}
+            · {m.contagem.optOut} {t("asked to stop")}
           </p>
         </Card>
       )}
@@ -243,49 +243,49 @@ export function DetalheDaCampanha({ id }: { id: string }) {
       <RitmoDaCampanha campanha={c} />
 
       <Card className="space-y-2 p-4">
-        <h2 className="font-medium">{t("Mensagem")}</h2>
+        <h2 className="font-medium">{t("Message")}</h2>
         {c.message_mode === "template" ? (
           <ModeloDaCampanhaNoDetalhe campanha={c} />
         ) : (
           <>
             {c.email_subject && (
               <p className="text-sm">
-                <strong>{t("Assunto")}</strong>: {c.email_subject}
+                <strong>{t("Subject")}</strong>: {c.email_subject}
               </p>
             )}
             <p className="text-sm whitespace-pre-wrap">{c.message_body}</p>
           </>
         )}
         <p className="text-xs text-muted-foreground">
-          {t("Base legal")}:{" "}
-          {c.base_legal === "consent" ? t("consentimento") : t("interesse legítimo")}
+          {t("Legal basis")}:{" "}
+          {c.base_legal === "consent" ? t("consent") : t("legitimate interest")}
           {c.lia_ref ? ` (${c.lia_ref})` : ""}
         </p>
       </Card>
 
       <Card className="space-y-3 p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-medium">{t("Quem está na lista")}</h2>
+          <h2 className="font-medium">{t("Who's on the list")}</h2>
           <select
             className="h-9 rounded-md border border-border bg-surface px-2 text-sm"
             value={filtroDeStatus}
             onChange={(e) => setFiltroDeStatus(e.target.value)}
-            aria-label={t("Filtrar destinatários")}
+            aria-label={t("Filter recipients")}
           >
-            <option value="">{t("Todos")}</option>
-            <option value="pending">{t("Ainda não enviadas")}</option>
-            <option value="sent">{t("Enviadas")}</option>
-            <option value="delivered">{t("Entregues")}</option>
-            <option value="read">{t("Lidas")}</option>
-            <option value="replied">{t("Responderam")}</option>
-            <option value="skipped">{t("Fora da lista")}</option>
-            <option value="failed">{t("Falharam")}</option>
+            <option value="">{t("All")}</option>
+            <option value="pending">{t("Not sent yet")}</option>
+            <option value="sent">{t("Sent")}</option>
+            <option value="delivered">{t("Delivered")}</option>
+            <option value="read">{t("Read")}</option>
+            <option value="replied">{t("Replied")}</option>
+            <option value="skipped">{t("Off the list")}</option>
+            <option value="failed">{t("Failed")}</option>
           </select>
         </div>
 
         {c.snapshot_total === 0 ? (
           <p className="text-sm text-muted-foreground">
-            {t("A lista ainda não foi montada. Use Preparar para ver quem entra.")}
+            {t("The list hasn't been built yet. Use Prepare to see who's included.")}
           </p>
         ) : (
           <div className="divide-y divide-border">
@@ -315,7 +315,7 @@ export function DetalheDaCampanha({ id }: { id: string }) {
                   onClick={() => destinatarios.fetchNextPage()}
                   disabled={destinatarios.isFetchingNextPage}
                 >
-                  {t("Carregar mais")}
+                  {t("Load more")}
                 </Button>
               </div>
             )}
@@ -350,33 +350,33 @@ function TesteDaCampanha({
 
   return (
     <Card className="space-y-3 p-4">
-      <h2 className="font-medium">{t("Enviar teste")}</h2>
+      <h2 className="font-medium">{t("Send test")}</h2>
       <p className="text-sm text-muted-foreground">
         {t(
-          "Sai pelo mesmo número e com o mesmo texto do envio real — inclusive o horário da saudação. Não entra nos números da campanha.",
+          "It goes out from the same number and with the same text as the real send — including the greeting's time of day. It doesn't count toward the campaign's numbers.",
         )}
       </p>
       <Input
         value={busca}
         onChange={(e) => setBusca(e.target.value)}
-        placeholder={t("Busque o contato pelo nome ou telefone")}
-        aria-label={t("Contato do teste")}
+        placeholder={t("Search for the contact by name or phone")}
+        aria-label={t("Test contact")}
       />
       <div className="divide-y divide-border">
         {encontrados.slice(0, 8).map((c) => (
           <div key={c.id} className="flex items-center justify-between gap-2 py-2 text-sm">
             <span className="min-w-0 truncate">{rotuloDoContato(c, t)}</span>
             <Button size="sm" variant="outline" disabled={enviando} onClick={() => onEnviar(c.id)}>
-              {t("Enviar para este")}
+              {t("Send to this one")}
             </Button>
           </div>
         ))}
         {encontrados.length === 0 && (
-          <p className="py-2 text-sm text-muted-foreground">{t("Nenhum contato encontrado.")}</p>
+          <p className="py-2 text-sm text-muted-foreground">{t("No contact found.")}</p>
         )}
       </div>
       <Button variant="outline" size="sm" onClick={onCancelar}>
-        {t("Fechar")}
+        {t("Close")}
       </Button>
     </Card>
   );
@@ -400,15 +400,15 @@ function DestinoDaCampanha({ campanha }: { campanha: CampanhaDetalhada }) {
 
   return (
     <Card className="space-y-2 p-4">
-      <h2 className="font-medium">{t("Quem responder")}</h2>
+      <h2 className="font-medium">{t("Whoever replies")}</h2>
       {campanha.pipeline_id && (
         <p className="text-sm">
-          {t("Vira card no funil")}: <strong>{funil?.name ?? t("funil removido")}</strong>
+          {t("Becomes a card in the pipeline")}: <strong>{funil?.name ?? t("pipeline removed")}</strong>
         </p>
       )}
       {campanha.agent_id && (
         <p className="text-sm">
-          {t("Quem atende a resposta")}: <strong>{agente?.name ?? t("agente indisponível")}</strong>
+          {t("Who handles the reply")}: <strong>{agente?.name ?? t("agent unavailable")}</strong>
         </p>
       )}
     </Card>
@@ -436,10 +436,10 @@ function NumerosDaCampanha({ campanha }: { campanha: CampanhaDetalhada }) {
 
   return (
     <Card className="space-y-2 p-4">
-      <h2 className="font-medium">{t("Números desta campanha")}</h2>
+      <h2 className="font-medium">{t("This campaign's numbers")}</h2>
       <p className="text-sm text-muted-foreground">
         {t(
-          "A cada envio, a campanha usa o número com mais folga no teto do dia — e o número que a pessoa já conhece, quando ela já conversou com algum deles.",
+          "For each send, the campaign uses the number with the most room left in the daily cap — and the number the person already knows, when they've already talked to one of them.",
         )}
       </p>
       <ul className="text-sm">
@@ -495,10 +495,10 @@ function RitmoDaCampanha({ campanha }: { campanha: CampanhaDetalhada }) {
   return (
     <Card className="space-y-4 p-4">
       <div>
-        <h2 className="font-medium">{t("Ritmo desta campanha")}</h2>
+        <h2 className="font-medium">{t("This campaign's pace")}</h2>
         <p className="text-sm text-muted-foreground">
           {t(
-            "Em branco, vale o ritmo do número (Conexões › Proteção de envio). O que você puser aqui só pode deixar mais devagar.",
+            "Blank uses the number's pace (Connections › Send protection). Whatever you set here can only make it slower.",
           )}
         </p>
       </div>
@@ -512,14 +512,14 @@ function RitmoDaCampanha({ campanha }: { campanha: CampanhaDetalhada }) {
       />
       {listaEntregue && (
         <p className="text-sm text-muted-foreground" data-testid="broadcast-entregue">
-          {t("A lista já foi entregue ao provedor por broadcast. Para parar o envio, cancele a campanha.")}
+          {t("The list has already been delivered to the provider by broadcast. To stop sending, cancel the campaign.")}
         </p>
       )}
       <div className="grid gap-4 sm:grid-cols-2">
         {velocidadeEfetiva === "gradual" && (
           <CampoDeRitmo
             id="r-intervalo"
-            rotulo={t("Intervalo mínimo entre mensagens (segundos)")}
+            rotulo={t("Minimum interval between messages (seconds)")}
             valor={intervalo}
             onChange={setIntervalo}
           />
@@ -527,7 +527,7 @@ function RitmoDaCampanha({ campanha }: { campanha: CampanhaDetalhada }) {
         {!emBroadcast && (
           <CampoDeRitmo
             id="r-dia"
-            rotulo={t("Máximo por dia")}
+            rotulo={t("Maximum per day")}
             valor={tetoDia}
             onChange={setTetoDia}
           />
@@ -535,7 +535,7 @@ function RitmoDaCampanha({ campanha }: { campanha: CampanhaDetalhada }) {
         {!emBroadcast && (
           <CampoDeRitmo
             id="r-hora"
-            rotulo={t("Máximo por hora")}
+            rotulo={t("Maximum per hour")}
             valor={tetoHora}
             onChange={setTetoHora}
           />
@@ -544,13 +544,13 @@ function RitmoDaCampanha({ campanha }: { campanha: CampanhaDetalhada }) {
         {velocidadeEfetiva === "gradual" && <div />}
         <CampoDeRitmo
           id="r-inicio"
-          rotulo={t("Enviar só a partir das (hora)")}
+          rotulo={t("Send only starting at (time)")}
           valor={inicio}
           onChange={setInicio}
         />
         <CampoDeRitmo
           id="r-fim"
-          rotulo={t("Parar de enviar às (hora)")}
+          rotulo={t("Stop sending at (time)")}
           valor={fim}
           onChange={setFim}
         />
@@ -560,10 +560,10 @@ function RitmoDaCampanha({ campanha }: { campanha: CampanhaDetalhada }) {
         <div className="flex items-start gap-3">
           <Switch id="r-baloes" checked={emBaloes} onCheckedChange={setEmBaloes} />
           <div className="space-y-1">
-            <Label htmlFor="r-baloes">{t("Dividir a mensagem em balões, um por parágrafo")}</Label>
+            <Label htmlFor="r-baloes">{t("Split the message into bubbles, one per paragraph")}</Label>
             <p className="text-sm text-muted-foreground">
               {t(
-                "Até 3 balões por pessoa; o que passar disso vai junto no último. Cada balão conta no limite diário do número.",
+                "Up to 3 bubbles per person; anything beyond that goes in the last one. Each bubble counts toward the number's daily limit.",
               )}
             </p>
           </div>
@@ -588,10 +588,10 @@ function RitmoDaCampanha({ campanha }: { campanha: CampanhaDetalhada }) {
             })
           }
         >
-          {editar.isPending ? t("Salvando…") : t("Salvar ritmo")}
+          {editar.isPending ? t("Saving…") : t("Save pace")}
         </Button>
         {editar.isSuccess && !editar.isPending && (
-          <span className="text-sm text-success-fg">{t("Ritmo salvo.")}</span>
+          <span className="text-sm text-success-fg">{t("Pace saved.")}</span>
         )}
       </div>
     </Card>
@@ -645,31 +645,31 @@ function Numero({ titulo, valor }: { titulo: string; valor: number }) {
 }
 
 const ROTULO_DA_ACAO: Record<AcaoDeCampanha, string> = {
-  preparar: "Preparar lista",
-  iniciar: "Iniciar envio",
-  agendar: "Agendar",
-  pausar: "Pausar",
-  retomar: "Retomar",
-  cancelar: "Cancelar campanha",
-  duplicar: "Duplicar",
-  testar: "Enviar teste",
+  preparar: "Prepare list",
+  iniciar: "Start sending",
+  agendar: "Schedule",
+  pausar: "Pause",
+  retomar: "Resume",
+  cancelar: "Cancel campaign",
+  duplicar: "Duplicate",
+  testar: "Send test",
 };
 
 const ROTULO_DO_DESTINATARIO: Record<string, string> = {
-  pending: "Na fila",
-  queued: "Na fila",
-  sending: "Enviando",
-  sent: "Enviada",
-  delivered: "Entregue",
-  read: "Lida",
-  replied: "Respondeu",
-  failed: "Falhou",
-  skipped: "Fora da lista",
-  cancelled: "Cancelada",
-  opted_out: "Pediu para parar",
+  pending: "In queue",
+  queued: "In queue",
+  sending: "Sending",
+  sent: "Sent",
+  delivered: "Delivered",
+  read: "Read",
+  replied: "Replied",
+  failed: "Failed",
+  skipped: "Off the list",
+  cancelled: "Canceled",
+  opted_out: "Asked to stop",
 };
 
 function rotuloDoMotivo(motivo: string | null): string {
-  if (!motivo) return "Fora da lista";
+  if (!motivo) return "Off the list";
   return (TEXTO_DA_EXCLUSAO as Record<string, string>)[motivo] ?? motivo;
 }

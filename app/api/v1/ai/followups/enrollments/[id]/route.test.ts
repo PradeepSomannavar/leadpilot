@@ -59,8 +59,8 @@ function clienteDaSessao() {
     max_attempts: 3,
     steps_taken: 1,
     timing_plan: null,
-    contacts: { id: "ct", name: "Cliente", display_name: null, phone_number: null },
-    followup_flow_pointers: { name: "Fluxo" },
+    contacts: { id: "ct", name: "Client", display_name: null, phone_number: null },
+    followup_flow_pointers: { name: "Flow" },
     ai_agents: null,
     followup_flow_versions: null,
   };

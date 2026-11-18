@@ -61,7 +61,7 @@ async function login(page: Page, email: string, senha: string): Promise<void> {
   await page.goto("/login");
   await page.getByLabel(/e-?mail/i).fill(email);
   await page.getByLabel(/senha/i).fill(senha);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app(?:\/|$)/, { timeout: 60_000 });
 }
 
@@ -86,7 +86,7 @@ async function trocarOrganizacao(page: Page, organizationId: string): Promise<vo
  * faria, registra cada nova tentativa como anotação no relatório, e desiste depois de três.
  */
 async function esperarGestao(page: Page): Promise<void> {
-  const abas = page.getByRole("tablist", { name: "Seções de extensões" });
+  const abas = page.getByRole("tablist", { name: "Extension sections" });
   const indisponivel = page.getByTestId("extensions-unavailable");
   for (let tentativa = 0; tentativa <= 3; tentativa += 1) {
     await expect(abas.or(indisponivel)).toBeVisible({ timeout: 60_000 });
@@ -96,12 +96,12 @@ async function esperarGestao(page: Page): Promise<void> {
       type: "recarga-pela-tela",
       description: `a gestão não carregou (tentativa ${tentativa + 1}): ${await indisponivel.innerText()}`,
     });
-    await indisponivel.getByRole("button", { name: "Tentar novamente" }).click();
+    await indisponivel.getByRole("button", { name: "Try again" }).click();
   }
   throw new Error("A gestão de extensões não carregou depois de três tentativas pela tela.");
 }
 
-async function gestao(page: Page, aba: "Instaladas" | "Catálogo"): Promise<void> {
+async function gestao(page: Page, aba: "Installed" | "Catalog"): Promise<void> {
   await page.goto("/app/extensions");
   await expect(page.getByTestId("extensions-manager")).toBeVisible({ timeout: 30_000 });
   await esperarGestao(page);
@@ -172,12 +172,12 @@ test("atualiza, desfaz com o catálogo fora do ar, remove e reinstala sem decidi
     await expect(page.getByTestId("extension-catalog-admission")).toBeVisible({ timeout: 30_000 });
     await page.getByTestId("extension-catalog-file").setInputFiles(catalogo!.catalogo);
     await page.getByTestId("extension-catalog-submit").click();
-    await esperarAviso(page, "Catálogo admitido e disponível para instalação.");
-    await page.getByRole("tab", { name: "Catálogo" }).click();
+    await esperarAviso(page, "Catalog admitted and available for installation.");
+    await page.getByRole("tab", { name: "Catalog" }).click();
 
-    await expect(botaoDoCatalogo(page, "1.0.0")).toHaveText("Instalar versão revisada");
+    await expect(botaoDoCatalogo(page, "1.0.0")).toHaveText("Install reviewed version");
     await botaoDoCatalogo(page, "1.0.0").click();
-    await esperarAviso(page, "Extensão instalada. Agora um administrador da organização pode ativá-la.");
+    await esperarAviso(page, "Extension installed. Now an organization administrator can activate it.");
     const linha = await instalacao();
     installationId = linha.id;
     expect(linha).toMatchObject({ version: "1.0.0", revision: 1, previous_artifact_id: null });
@@ -186,35 +186,35 @@ test("atualiza, desfaz com o catálogo fora do ar, remove e reinstala sem decidi
   });
 
   await test.step("ativa em A; B não ativa", async () => {
-    await page.getByRole("tab", { name: "Instaladas" }).click();
+    await page.getByRole("tab", { name: "Installed" }).click();
     const card = page.getByTestId(`extension-installed-${installationId}`);
-    await card.getByRole("switch", { name: "Ativa no CRM" }).click();
+    await card.getByRole("switch", { name: "Active in the CRM" }).click();
     await page.getByTestId(`extension-save-${installationId}`).click();
-    await expect(card.getByText("Configuração salva.")).toBeVisible();
+    await expect(card.getByText("Configuration saved.")).toBeVisible();
     expect(await vinculo(atores!.organizacaoA, installationId)).toMatchObject({
       enabled: true,
       revision: 1,
     });
     expect(await vinculo(atores!.organizacaoB, installationId)).toBeNull();
     await expect(page.getByTestId(`extension-active-count-${installationId}`)).toHaveText(
-      "1 organização está com esta extensão ativa.",
+      "1 organization has this extension active.",
     );
   });
 
   await test.step("atualiza para 1.1.0: A continua ativa e vê o card novo", async () => {
-    await gestao(page, "Catálogo");
+    await gestao(page, "Catalog");
     await botaoDoCatalogo(page, "1.1.0").click();
     const dialogo = page.getByTestId(
       `extension-install-dialog-${catalogo!.publisher}-${catalogo!.name}-1.1.0`,
     );
     await expect(dialogo).toContainText(
-      "1 organização tem esta extensão ativa e continua com ela ativa, com a configuração de hoje.",
+      "1 organization has this extension active and will keep it active, with today's configuration.",
     );
     await page.screenshot({ path: `${EVIDENCE}/1-confirmar-atualizacao.png` });
     await page
       .getByTestId(`extension-install-confirm-${catalogo!.publisher}-${catalogo!.name}-1.1.0`)
       .click();
-    await esperarAviso(page, "Extensão atualizada. As organizações que a usavam continuam com ela ativa.");
+    await esperarAviso(page, "Extension updated. The organizations that were using it keep it active.");
 
     const linha = await instalacao();
     expect(linha).toMatchObject({ id: installationId, version: "1.1.0", revision: 2 });
@@ -229,7 +229,7 @@ test("atualiza, desfaz com o catálogo fora do ar, remove e reinstala sem decidi
         .locator('[data-testid^="extension-operation-"]')
         .filter({ hasText: `${catalogo!.publisher}/${catalogo!.name} 1.0.0 → 1.1.0` })
         .first(),
-    ).toContainText("Atualização");
+    ).toContainText("Update");
 
     await page.goto(`/app/extensions/${installationId}`);
     await expect(page.getByTestId(`extension-guide-card-${catalogo!.cardNovo.id}`)).toContainText(
@@ -249,7 +249,7 @@ test("atualiza, desfaz com o catálogo fora do ar, remove e reinstala sem decidi
     const antiga = await contexto.newPage();
     await registrarAvisos(antiga);
     await login(antiga, atores!.usuarios.owner.email, atores!.senha);
-    await gestao(antiga, "Instaladas");
+    await gestao(antiga, "Installed");
     await expect(antiga.getByTestId(`extension-revert-${installationId}`)).toHaveText(
       "Desfazer a última troca (volta para 1.0.0)",
     );
@@ -257,11 +257,11 @@ test("atualiza, desfaz com o catálogo fora do ar, remove e reinstala sem decidi
     await catalogo!.desligar();
     expect(catalogo!.estaLigado()).toBe(false);
 
-    await gestao(page, "Instaladas");
+    await gestao(page, "Installed");
     await page.getByTestId(`extension-revert-${installationId}`).click();
     const dialogo = page.getByTestId(`extension-revert-dialog-${installationId}`);
     await expect(dialogo).toContainText(`Voltar ${catalogo!.title} para a versão 1.0.0?`);
-    await expect(dialogo).toContainText("1 organização está com esta extensão ativa.");
+    await expect(dialogo).toContainText("1 organization has this extension active.");
     await page.getByTestId(`extension-revert-confirm-${installationId}`).click();
     await esperarAviso(page, "Troca desfeita: a versão 1.0.0 voltou a valer em todas as organizações.");
     expect(await instalacao()).toMatchObject({ version: "1.0.0", revision: 3 });
@@ -273,7 +273,7 @@ test("atualiza, desfaz com o catálogo fora do ar, remove e reinstala sem decidi
     );
     await antiga.getByTestId(`extension-revert-${installationId}`).click();
     await antiga.getByTestId(`extension-revert-confirm-${installationId}`).click();
-    await esperarAviso(antiga, "A extensão mudou em outra sessão. Recarregamos o estado atual; revise antes de repetir.");
+    await esperarAviso(antiga, "The extension changed in another session. We reloaded the current state; review it before repeating.");
     await expect(antiga.getByTestId(`extension-revert-${installationId}`)).toHaveText(
       "Desfazer a última troca (volta para 1.1.0)",
     );
@@ -293,14 +293,14 @@ test("atualiza, desfaz com o catálogo fora do ar, remove e reinstala sem decidi
     // Uma página em segundo plano não anima: o Chromium congela os quadros dela, e todo clique
     // espera "estável" para sempre (medido na primeira rodada: 8 min parado na aba Instaladas).
     await page.bringToFront();
-    await gestao(page, "Instaladas");
+    await gestao(page, "Installed");
     await page.getByTestId(`extension-remove-${installationId}`).click();
     await expect(page.getByTestId(`extension-remove-dialog-${installationId}`)).toContainText(
-      "1 organização com ela ativa deixa de ver os guias agora; a configuração dela fica guardada.",
+      "1 organization with it active stops seeing the guides now; its configuration stays saved.",
     );
     await page.screenshot({ path: `${EVIDENCE}/4-confirmar-remocao.png` });
     await page.getByTestId(`extension-remove-confirm-${installationId}`).click();
-    await esperarAviso(page, "Extensão removida de todas as organizações.");
+    await esperarAviso(page, "Extension removed from all organizations.");
 
     expect((await instalacao()).removed_at).not.toBeNull();
     const desligado = await vinculo(atores!.organizacaoA, installationId);
@@ -311,16 +311,16 @@ test("atualiza, desfaz com o catálogo fora do ar, remove e reinstala sem decidi
     await guiaAberto.reload();
     await expect(
       guiaAberto.getByText(
-        "O responsável pela instalação removeu esta extensão de todas as organizações.",
+        "The installation owner removed this extension from all organizations.",
       ),
     ).toBeVisible();
     await expect(guiaAberto.getByText(/desativada nesta organização/)).toHaveCount(0);
-    await expect(guiaAberto.getByRole("button", { name: "Tentar novamente" })).toHaveCount(0);
+    await expect(guiaAberto.getByRole("button", { name: "Try again" })).toHaveCount(0);
     await guiaAberto.screenshot({ path: `${EVIDENCE}/5-guia-removido.png`, fullPage: true });
     await guiaAberto.close();
     await page.bringToFront();
 
-    await gestao(page, "Instaladas");
+    await gestao(page, "Installed");
     await expect(page.getByTestId(`extension-removed-${installationId}`)).toContainText(
       "O responsável pela instalação removeu esta extensão em",
     );
@@ -343,18 +343,18 @@ test("atualiza, desfaz com o catálogo fora do ar, remove e reinstala sem decidi
 
   await test.step("religa o catálogo e reinstala: A precisa ativar de novo", async () => {
     await catalogo!.religar();
-    await gestao(page, "Catálogo");
+    await gestao(page, "Catalog");
     await expect(botaoDoCatalogo(page, "1.0.0")).toHaveText("Reinstalar versão 1.0.0");
     await botaoDoCatalogo(page, "1.0.0").click();
     await expect(
       page.getByTestId(`extension-install-dialog-${catalogo!.publisher}-${catalogo!.name}-1.0.0`),
     ).toContainText(
-      "1 organização a usava e não volta a vê-la sozinha: o administrador dela precisa ativar de novo.",
+      "1 organization was using it and won't see it again on its own: its administrator needs to activate it again.",
     );
     await page
       .getByTestId(`extension-install-confirm-${catalogo!.publisher}-${catalogo!.name}-1.0.0`)
       .click();
-    await esperarAviso(page, "Extensão reinstalada. Cada organização precisa ativá-la de novo.");
+    await esperarAviso(page, "Extension reinstalled. Each organization needs to activate it again.");
     expect(await instalacao()).toMatchObject({
       id: installationId,
       version: "1.0.0",
@@ -363,16 +363,16 @@ test("atualiza, desfaz com o catálogo fora do ar, remove e reinstala sem decidi
       previous_artifact_id: null,
     });
 
-    await page.getByRole("tab", { name: "Instaladas" }).click();
+    await page.getByRole("tab", { name: "Installed" }).click();
     const aviso = page.getByTestId(`extension-reactivate-${installationId}`);
     await expect(aviso).toContainText("Estava ativa até ser removida da instalação em");
     await expect(aviso).toContainText("Ative de novo para voltar a mostrar os guias.");
     await page.screenshot({ path: `${EVIDENCE}/7-reinstalada-por-ativar.png`, fullPage: true });
 
     const card = page.getByTestId(`extension-installed-${installationId}`);
-    await card.getByRole("switch", { name: "Ativa no CRM" }).click();
+    await card.getByRole("switch", { name: "Active in the CRM" }).click();
     await page.getByTestId(`extension-save-${installationId}`).click();
-    await expect(page.getByText("Configuração salva.")).toBeVisible();
+    await expect(page.getByText("Configuration saved.")).toBeVisible();
     const reativado = await vinculo(atores!.organizacaoA, installationId);
     expect(reativado).toMatchObject({ enabled: true, deactivated_by_removal_at: null });
     await expect(page.getByTestId(`extension-reactivate-${installationId}`)).toHaveCount(0);
@@ -380,7 +380,7 @@ test("atualiza, desfaz com o catálogo fora do ar, remove e reinstala sem decidi
 
   await test.step("uma atualização que falha no download deixa recibo failed e não trava o sistema", async () => {
     await catalogo!.desligar();
-    await gestao(page, "Catálogo");
+    await gestao(page, "Catalog");
     await botaoDoCatalogo(page, "1.1.0").click();
     await page
       .getByTestId(`extension-install-confirm-${catalogo!.publisher}-${catalogo!.name}-1.1.0`)
@@ -392,12 +392,12 @@ test("atualiza, desfaz com o catálogo fora do ar, remove e reinstala sem decidi
     const recibo = page
       .locator('[data-testid^="extension-operation-"]')
       .filter({ hasText: `${catalogo!.publisher}/${catalogo!.name}` })
-      .filter({ hasText: "Atualização" })
-      .filter({ hasText: "Falhou" })
+      .filter({ hasText: "Update" })
+      .filter({ hasText: "Failed" })
       .first();
     await expect(recibo).toBeVisible();
     await expect(recibo).toContainText(
-      "A versão instalada continua a mesma. Confira o catálogo admitido e peça a troca de novo.",
+      "The installed version stays the same. Check the admitted catalog and request the switch again.",
     );
     await page.screenshot({ path: `${EVIDENCE}/8-atualizacao-falhou.png`, fullPage: true });
 

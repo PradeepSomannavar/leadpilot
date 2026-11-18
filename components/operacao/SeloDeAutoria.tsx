@@ -60,12 +60,12 @@ export function SeloDeAutoria({
         className,
       )}
       data-autoria={kind ?? "desconhecida"}
-      title={t("Ver no histórico o que foi alterado")}
+      title={t("View what changed in the history")}
     >
       <Icone className="h-3.5 w-3.5 shrink-0" aria-hidden />
       <span>
         {t(texto)}
-        {quando} {t("— ver o que mudou")}
+        {quando} {t("— view what changed")}
       </span>
     </Link>
   );

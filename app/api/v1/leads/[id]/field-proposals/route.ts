@@ -79,7 +79,7 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .maybeSingle();
 
   if (leadErr) return fail("internal_error", leadErr.message, 500, { requestId });
-  if (!lead) return fail("not_found", t("Negócio não encontrado."), 404, { requestId });
+  if (!lead) return fail("not_found", t("Deal not found."), 404, { requestId });
 
   const settings = await settingsDoFunil(supabase, (lead as { pipeline_id?: string | null }).pipeline_id);
   // Os campos do NEGÓCIO (#2791): o do contato mora em `contacts.custom_fields`

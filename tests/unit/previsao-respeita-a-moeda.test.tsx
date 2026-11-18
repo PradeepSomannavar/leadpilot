@@ -108,8 +108,8 @@ describe("painel de previsão em Métricas", () => {
     ]);
 
     const texto = semNbsp(document.body.textContent ?? "");
-    expect(texto).toContain("Valor único");
-    expect(texto).toContain("Recorrência nova (mensal)");
+    expect(texto).toContain("One-time value");
+    expect(texto).toContain("New recurring (monthly)");
     // 3.500 e 1.750 seriam a soma das duas parcelas: ela não existe na tela.
     expect(texto).not.toContain("R$ 3.500,00");
     expect(texto).not.toContain("R$ 1.750,00");
@@ -131,7 +131,7 @@ describe("painel de previsão em Métricas", () => {
     render(<PrevisaoPanel />);
 
     const texto = semNbsp(document.body.textContent ?? "");
-    expect(texto).toContain("Recorrência fora do mensal — não entra na projeção por mês");
+    expect(texto).toContain("Non-monthly recurring — not included in the monthly projection");
     expect(texto).toContain("BRL: R$ 1.200,00 · 1 negócios");
   });
 

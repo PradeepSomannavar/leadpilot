@@ -209,7 +209,7 @@ beforeEach(() => {
     // é isso que torna o "recusa depois" uma medida, e não um verde por outra razão.
     consent: { legitimate_interest: { ref: "LIA-2026-01" } },
     leadsDaProspeccao: [{ id: "lead-prospeccao", pipeline_id: "funil-prospeccao" }],
-    settingsDoFunil: { lost_reasons: ["Preço", { label: "Não tem interesse" }] },
+    settingsDoFunil: { lost_reasons: ["Price", { label: "Not interested" }] },
     abordagens: [{ attempted_at: new Date(Date.now() - 2 * DIA).toISOString() }],
     erroNaAbordagem: false,
     responsavel: "vendedor-1",
@@ -281,12 +281,12 @@ describe("na conversa de prospecção", () => {
     expect(encerraDemanda.mock.calls[0]?.[2]).toMatchObject({
       leadId: "lead-prospeccao",
       desfecho: "lost",
-      motivo: "Não tem interesse",
+      motivo: "Not interested",
     });
   });
 
   it("sem rótulo no funil, o negócio fecha como 'other' — o banco recusaria texto fora do vocabulário", async () => {
-    cena.settingsDoFunil = { lost_reasons: ["Preço"] };
+    cena.settingsDoFunil = { lost_reasons: ["Price"] };
     await rodar();
     expect(encerraDemanda.mock.calls[0]?.[2]).toMatchObject({ motivo: "other" });
   });

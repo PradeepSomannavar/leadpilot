@@ -376,7 +376,7 @@ export function criarDialetoAsaas(baseAtual: () => string): DialetoAsaas {
       if (metodo === "GET") return json(res, 200, objAssinatura(a));
       if (metodo === "PUT") {
         const valor = typeof c.value === "number" ? c.value : Number.NaN;
-        if (a.deleted) return erro(res, 400, "invalid_action", "Assinatura removida.");
+        if (a.deleted) return erro(res, 400, "invalid_action", "Signature removed.");
         if (!emReais(valor)) return erro(res, 400, "invalid_value", "valor em reais, a partir de 5,00, com até 2 casas");
         if (c.updatePendingPayments !== true) return erro(res, 400, "invalid_request", "a spec manda updatePendingPayments:true (§6.2 e §16 3.10)");
         a.value = valor;

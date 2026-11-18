@@ -71,7 +71,7 @@ async function login(page: Page, email: string, senha: string): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(senha);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app/, { timeout: 60_000 });
 }
 
@@ -172,7 +172,7 @@ test.describe("Quadro do funil — agir em vários cards de uma vez", () => {
     pipelineId = (funil as { id: string }).id;
 
     for (const [nome, posicao] of [
-      ["Origem", 1000],
+      ["Source", 1000],
       ["Destino", 2000],
     ] as [string, number][]) {
       const { data, error } = await admin
@@ -187,7 +187,7 @@ test.describe("Quadro do funil — agir em vários cards de uma vez", () => {
         .select("id")
         .single();
       if (error) throw new Error(`etapa ${nome}: ${error.message}`);
-      if (nome === "Origem") etapaOrigemId = (data as { id: string }).id;
+      if (nome === "Source") etapaOrigemId = (data as { id: string }).id;
       else etapaDestinoId = (data as { id: string }).id;
     }
 
@@ -521,7 +521,7 @@ test.describe("Quadro do funil — agir em vários cards de uma vez", () => {
       // editável do cabeçalho (#1738), não um <h2>. É o nome que tem de
       // ficar à vista, qualquer que seja o elemento que o carrega.
       const nomeDaEtapa = cabecalho.getByTestId("nome-etapa-quadro");
-      await expect(nomeDaEtapa).toHaveValue("Origem");
+      await expect(nomeDaEtapa).toHaveValue("Source");
       await expect(nomeDaEtapa).toBeInViewport();
       const topoDoCabecalho = (await cabecalho.boundingBox())!.y;
       const topoDoQuadro = (await quadro.boundingBox())!.y;
@@ -557,7 +557,7 @@ test.describe("Quadro do funil — agir em vários cards de uma vez", () => {
       // ⚠️ Nenhum `hover()` antes desta leitura: num aparelho de toque o ponteiro
       // nunca "passa por cima", e era com `opacity-0` incondicional que o menu
       // ficava inalcançável.
-      const botao = page.getByRole("button", { name: "Ações do negócio" }).first();
+      const botao = page.getByRole("button", { name: "Deal actions" }).first();
       await expect(botao).toHaveCount(1);
       const opacidade = await botao.evaluate((el) => Number(getComputedStyle(el).opacity));
       expect(
@@ -572,7 +572,7 @@ test.describe("Quadro do funil — agir em vários cards de uma vez", () => {
       });
 
       await botao.click();
-      await expect(page.getByRole("menuitem", { name: "Excluir" })).toBeVisible();
+      await expect(page.getByRole("menuitem", { name: "Delete" })).toBeVisible();
       await page.screenshot({
         path: path.join(EVIDENCIA_TOQUE, "02-menu-com-excluir.png"),
         fullPage: false,

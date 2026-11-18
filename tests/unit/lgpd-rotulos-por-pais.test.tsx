@@ -168,7 +168,7 @@ describe("Portugal: o titular e o operador leem os termos do RGPD", () => {
   it("a política da instalação cita RGPD e NIPC, sem nenhum termo brasileiro", async () => {
     const texto = await politica("PT", "509 234 115");
 
-    expect(texto).toContain("1. Quem é o responsável pelo tratamento");
+    expect(texto).toContain("1. Who is the data controller");
     expect(texto).toContain("(NIPC 509 234 115)");
     expect(texto).toContain("O RGPD garante-lhe confirmar se há tratamento");
     expect(texto).toContain("fale com o encarregado da proteção de dados:");
@@ -192,13 +192,13 @@ describe("Brasil: os termos continuam os da LGPD, e a citação é rotulada de d
     expect(pdf).toContain("Controlador: Silva & Filhos ME");
     expect(pdf).toContain("Encarregado (DPO): dpo@sf.test");
     expect(pdf).toContain("Direito exercido: LGPD Art. 18, II (Lei nº 13.709/2018)");
-    expect(pdf, "o art. 18 da LGPD é um direito, não uma base legal").not.toContain("Base legal");
+    expect(pdf, "o art. 18 da LGPD é um direito, não uma base legal").not.toContain("Legal basis");
   });
 
   it("a política continua a de antes: controlador, CNPJ e LGPD", async () => {
     const texto = await politica(null, "12.345.678/0001-90");
 
-    expect(texto).toContain("1. Quem é o controlador");
+    expect(texto).toContain("1. Who is the data controller");
     expect(texto).toContain("(CNPJ 12.345.678/0001-90)");
     expect(texto).toContain("A LGPD garante a você confirmar se há tratamento");
     expect(texto).toContain("fale com o encarregado de dados:");

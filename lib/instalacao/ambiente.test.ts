@@ -70,7 +70,7 @@ describe("nomeAindaEhPlaceholder", () => {
   it("reconhece a organização que o instalador batizou", () => {
     // O `install.sh` nunca pergunta o nome do negócio: toda instalação nasce
     // "Minha Empresa", e esse texto aparece no cabeçalho do wizard.
-    expect(nomeAindaEhPlaceholder({ slug: "minha-empresa", display_name: "Qualquer" })).toBe(true);
+    expect(nomeAindaEhPlaceholder({ slug: "minha-empresa", display_name: "Any" })).toBe(true);
     expect(nomeAindaEhPlaceholder({ slug: "outro", display_name: NOME_PLACEHOLDER_DA_INSTALACAO })).toBe(
       true,
     );

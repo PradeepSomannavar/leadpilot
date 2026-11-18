@@ -63,7 +63,7 @@ interface Linha {
 
 function linha(over: Partial<Linha> & { id: string; organization_id: string }): Linha {
   return {
-    name: "Consulta",
+    name: "Consultation",
     slug: `slug-${over.id}`,
     // Como o banco entrega desde a 0194: desligado, 1440 min guardados.
     reminder_enabled: false,
@@ -172,7 +172,7 @@ function authOk(role: "manager" | "admin" = "manager"): void {
     full_name: null,
     avatar_url: null,
     is_platform_admin: false,
-    idioma: "pt-BR" as const,
+    idioma: "en" as const,
     organizations: [{ organization_id: ORG, organization_name: "Org", role }],
   };
   vi.mocked(requireRole).mockResolvedValue({ ok: true, user, org: { orgId: ORG, name: "Org", role } });
@@ -203,7 +203,7 @@ describe("POST /api/v1/agenda/tipos — o lembrete no nascimento do tipo", () =>
 
     const res = await POST(
       req("POST", {
-        name: "Retorno",
+        name: "Follow-up",
         category: "retorno",
         duration_minutes: 15,
         location_kind: "in_person",
@@ -237,7 +237,7 @@ describe("POST /api/v1/agenda/tipos — o lembrete no nascimento do tipo", () =>
 
     await POST(
       req("POST", {
-        name: "Consulta",
+        name: "Consultation",
         category: "consulta",
         duration_minutes: 30,
         location_kind: "in_person",
@@ -464,7 +464,7 @@ describe("GET /api/v1/agenda/tipos", () => {
       tipos: [
         {
           id: TIPO_DA_ORG,
-          nome: "Consulta",
+          nome: "Consultation",
           slug: "consulta",
           descricao: null,
           categoria: "consulta",
@@ -522,7 +522,7 @@ describe("levar os dados do negócio ao Google — a chave do tipo", () => {
     authOk();
     const db = makeAdmin([]);
     const { POST } = await import("./route");
-    await POST(req("POST", { name: "Reunião", category: "reuniao", duration_minutes: 30, location_kind: "google_meet" }));
+    await POST(req("POST", { name: "Meeting", category: "reuniao", duration_minutes: 30, location_kind: "google_meet" }));
     expect(Object.keys(db.escritas[0]?.campos ?? {})).not.toContain("levar_dados_do_negocio");
   });
 
@@ -653,7 +653,7 @@ describe("modelo do lembrete fora da janela na API de tipos", () => {
     makeAdmin(rows, [canalDaOrg], [modelo()]);
     const { POST } = await import("./route");
     const res = await POST(
-      req("POST", { name: "Retorno", category: "retorno", duration_minutes: 15, location_kind: "in_person", reminder_meta_template_id: MODELO }),
+      req("POST", { name: "Follow-up", category: "retorno", duration_minutes: 15, location_kind: "in_person", reminder_meta_template_id: MODELO }),
     );
     expect(res.status).toBe(201);
     expect(rows[0]?.reminder_meta_template_id).toBe(MODELO);

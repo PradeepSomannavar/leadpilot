@@ -36,7 +36,7 @@ vi.mock("@/hooks/campanhas/useCampanhas", () => ({
 }));
 vi.mock("@/hooks/channels/useChannelSessions", () => ({
   useChannelSessions: () => ({ data: [], isLoading: false }),
-  channelLabel: (c: { display_name?: string | null }) => c.display_name ?? "Número sem nome",
+  channelLabel: (c: { display_name?: string | null }) => c.display_name ?? "Unnamed number",
 }));
 vi.mock("@/hooks/campanhas/useDestinoDaCampanha", () => ({
   useFunis: () => ({ data: [], isLoading: false }),
@@ -73,21 +73,21 @@ describe("prévia da nova campanha: o aviso do teto de 20.000", () => {
 describe("nova campanha: a opção E-mail segue o módulo campanha_por_email", () => {
   it("desligado (o padrão): não há escolha de canal nem campo de assunto", () => {
     render(<NovaCampanha />);
-    expect(screen.queryByRole("radio", { name: "E-mail" })).not.toBeInTheDocument();
-    expect(screen.queryByText("Por onde a campanha fala")).not.toBeInTheDocument();
-    expect(screen.queryByLabelText("Assunto do e-mail")).not.toBeInTheDocument();
+    expect(screen.queryByRole("radio", { name: "Email" })).not.toBeInTheDocument();
+    expect(screen.queryByText("How the campaign reaches people")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Email subject")).not.toBeInTheDocument();
     // O número continua onde sempre esteve.
-    expect(screen.getByLabelText("Enviar pelo número")).toBeInTheDocument();
+    expect(screen.getByLabelText("Send via the number")).toBeInTheDocument();
   });
 
   it("ligado: a opção aparece, e escolhê-la troca o número pelo assunto", () => {
     render(<NovaCampanha emailLigado />);
-    const radio = screen.getByRole("radio", { name: "E-mail" });
+    const radio = screen.getByRole("radio", { name: "Email" });
     expect(radio).not.toBeChecked();
-    expect(screen.queryByLabelText("Assunto do e-mail")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Email subject")).not.toBeInTheDocument();
 
     fireEvent.click(radio);
-    expect(screen.getByLabelText("Assunto do e-mail")).toBeInTheDocument();
-    expect(screen.queryByLabelText("Enviar pelo número")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Email subject")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Send via the number")).not.toBeInTheDocument();
   });
 });

@@ -47,7 +47,7 @@ async function entrar(page: Page, creds: Creds) {
   await page.goto("/login");
   await page.locator("#email").fill(creds.users.admin.email);
   await page.locator("#password").fill(creds.password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/login\/mfa/);
   // Outra spec pode ter usado o código desta janela. Espera a próxima janela
   // real, sem rotacionar o fator do admin compartilhado nem mudar relógio/TZ.
@@ -77,7 +77,7 @@ async function trocar(page: Page, orgId: string, name: string) {
 }
 
 async function abrirMarcaPeloMenu(page: Page) {
-  await page.getByRole("link", { name: "Configurações", exact: true }).click();
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
   await page.locator('a[href="/app/settings/marca"]').click();
   await expect(page.locator("#org_resend_api_key")).toBeVisible();
 }
@@ -85,7 +85,7 @@ async function abrirMarcaPeloMenu(page: Page) {
 async function conectar(page: Page, key: string, from: string) {
   await page.locator("#org_resend_api_key").fill(key);
   await page.locator("#org_resend_from_email").fill(from);
-  await page.getByRole("button", { name: "Conectar conta Resend", exact: true }).click();
+  await page.getByRole("button", { name: "Connect Resend account", exact: true }).click();
 }
 
 async function recibos(): Promise<Received[]> {
@@ -234,14 +234,14 @@ test("admin conecta e recarrega sem segredo, confere DNS, envia por duas contas 
     await trocar(page, ids[0]!, names[0]!);
     // Descoberta da porta real, pelo menu: não digitar a URL da funcionalidade.
     await abrirMarcaPeloMenu(page);
-    await expect(page.getByText("Nenhuma conta Resend conectada.", { exact: true })).toBeVisible();
+    await expect(page.getByText("No Resend account connected.", { exact: true })).toBeVisible();
     expect(await count(ids[0]!)).toBe(0);
 
     // Recusas não gravam. Nenhuma delas depende da conta criada por outra spec.
     const beforeInvalid = (await recibos()).filter((r) => r.caminho.startsWith("/domains")).length;
     await conectar(page, fixture.a.key, `bad<sender@${fixture.a.domain}`);
     await expect(
-      page.getByText("Use um endereço de e-mail como contato@suaempresa.com", { exact: true }),
+      page.getByText("Use an email address like contact@yourcompany.com", { exact: true }),
     ).toBeVisible();
     expect((await recibos()).filter((r) => r.caminho.startsWith("/domains")).length).toBe(
       beforeInvalid,
@@ -250,7 +250,7 @@ test("admin conecta e recarrega sem segredo, confere DNS, envia por duas contas 
     const errors = [
       [
         fixture.errors.permission,
-        "Esta chave não permite consultar domínios. Crie uma chave Full Access na Resend e tente de novo.",
+        "This key doesn't allow querying domains. Create a Full Access key in Resend and try again.",
       ],
       [
         fixture.errors.pending,
@@ -258,11 +258,11 @@ test("admin conecta e recarrega sem segredo, confere DNS, envia por duas contas 
       ],
       [
         fixture.errors.disabled,
-        "O envio está desativado para este domínio na Resend. Ative-o no painel da Resend e tente de novo.",
+        "Sending is disabled for this domain in Resend. Enable it in the Resend dashboard and try again.",
       ],
       [
         fixture.errors.unavailable,
-        "Não consegui consultar a Resend agora. Tente de novo em instantes.",
+        "I couldn't query Resend right now. Try again in a moment.",
       ],
     ] as const;
     for (const [key, expected] of errors) {
@@ -275,7 +275,7 @@ test("admin conecta e recarrega sem segredo, confere DNS, envia por duas contas 
 
     await conectar(page, fixture.a.key, fixture.a.from);
     await expect(
-      page.getByText("Conta Resend conectada. Os e-mails das automações saem por ela agora.", {
+      page.getByText("Resend account connected. Automation emails go out through it now.", {
         exact: true,
       }),
     ).toBeVisible();
@@ -298,12 +298,12 @@ test("admin conecta e recarrega sem segredo, confere DNS, envia por duas contas 
     await noSecret();
     await capture("02-conectada-reload-sem-chave.png");
 
-    await page.getByRole("button", { name: "Conferir", exact: true }).click();
-    await expect(page.getByText("Domínio verificado na Resend", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Check", exact: true }).click();
+    await expect(page.getByText("Domain verified in Resend", { exact: true })).toBeVisible();
     await expect(
       page.getByText(`outbound.${fixture.a.domain}`, { exact: true }).first(),
     ).toBeVisible();
-    await expect(page.getByText("Ausente", { exact: true }).first()).toBeVisible();
+    await expect(page.getByText("Missing", { exact: true }).first()).toBeVisible();
     await capture("03-verificado-e-dns-ausente-distintos.png");
     const subjectA = `prova-email-${randomUUID()}`;
     expect(await run(ids[0]!, subjectA)).toMatchObject({
@@ -355,11 +355,11 @@ test("admin conecta e recarrega sem segredo, confere DNS, envia por duas contas 
 
     await trocar(page, ids[1]!, names[1]!);
     await abrirMarcaPeloMenu(page);
-    await expect(page.getByText("Nenhuma conta Resend conectada.", { exact: true })).toBeVisible();
+    await expect(page.getByText("No Resend account connected.", { exact: true })).toBeVisible();
     await expect(page.locator("#org_resend_from_email")).toHaveValue("");
     await conectar(page, fixture.b.key, fixture.b.from);
     await expect(
-      page.getByText("Conta Resend conectada. Os e-mails das automações saem por ela agora.", {
+      page.getByText("Resend account connected. Automation emails go out through it now.", {
         exact: true,
       }),
     ).toBeVisible();
@@ -393,8 +393,8 @@ test("admin conecta e recarrega sem segredo, confere DNS, envia por duas contas 
     await trocar(page, ids[0]!, names[0]!);
     await abrirMarcaPeloMenu(page);
     await expect(page.locator("#org_resend_from_email")).toHaveValue(fixture.a.from);
-    await page.getByRole("button", { name: "Desconectar", exact: true }).click();
-    await expect(page.getByText("Nenhuma conta Resend conectada.", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Disconnect", exact: true }).click();
+    await expect(page.getByText("No Resend account connected.", { exact: true })).toBeVisible();
     await page.reload();
     expect(await count(ids[0]!)).toBe(0);
     expect(await count(ids[1]!)).toBe(1);

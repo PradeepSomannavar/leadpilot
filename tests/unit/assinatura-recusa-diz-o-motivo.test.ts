@@ -73,7 +73,7 @@ function linhaCifrada(extra: Record<string, unknown> = {}) {
     id: CRED,
     organization_id: ORG,
     provider: PROVEDOR_POR_ASSINATURA,
-    label: "Assinatura do ChatGPT",
+    label: "ChatGPT subscription",
     is_active: true,
     validated_at: new Date().toISOString(),
     validation_error: null as string | null,

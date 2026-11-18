@@ -293,7 +293,7 @@ async function fecharNegociosDaProspeccao(
             leadId: lead.id,
             desfecho: "lost",
             motivo: motivoDePerdaSemInteresse(settingsPorFunil.get(lead.pipeline_id)),
-            razaoNaTimeline: "O cliente disse que não tem interesse",
+            razaoNaTimeline: "The client said they are not interested",
             payloadNaTimeline: {
               motivo: MOTIVO_SEM_INTERESSE,
               origem: pedido.origem,

@@ -34,7 +34,7 @@ const FONTE = {
   agent_id: null,
   organization_id: "11111111-1111-4111-8111-111111111111",
   source_type: "catalogo",
-  name: "Catálogo de produtos",
+  name: "Product catalog",
   status: "ready",
   last_index_status: "success",
   last_index_error: null,
@@ -66,7 +66,7 @@ describe("estado do catálogo na tela da Nuvemshop", () => {
     expect(screen.getByTestId("catalogo-nuvemshop")).toBeTruthy();
     expect(screen.getByText("42")).toBeTruthy();
     expect(screen.getByText(/2026/)).toBeTruthy();
-    expect(screen.getByText("Preparado em")).toBeTruthy();
+    expect(screen.getByText("Prepared on")).toBeTruthy();
   });
 
   it("com a fonte falhando, mostra o erro que o índice registrou", () => {

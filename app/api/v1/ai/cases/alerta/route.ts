@@ -191,23 +191,23 @@ const RECUSAS_DO_MODELO: Record<
 > = {
   inexistente: {
     status: 422,
-    frase: "Esse modelo não existe mais nesta conta. Escolha outro modelo aprovado.",
+    frase: "That template no longer exists in this account. Choose another approved template.",
   },
   outra_conexao: {
     status: 422,
-    frase: "Esse modelo não é da conexão escolhida. Escolha um dos modelos aprovados dela.",
+    frase: "That template doesn't belong to the chosen connection. Choose one of its approved templates.",
   },
   nao_aprovado: {
     status: 422,
-    frase: "Esse modelo ainda não está aprovado. Escolha um modelo aprovado.",
+    frase: "That template is not approved yet. Choose an approved template.",
   },
   variaveis: {
     status: 422,
-    frase: "O modelo precisa ter uma variável só, no texto — é nela que o aviso entra.",
+    frase: "The template needs exactly one variable, in its text — that's where the alert goes.",
   },
   indeterminado: {
     status: 503,
-    frase: "Não foi possível conferir o modelo agora. Tente de novo em instantes.",
+    frase: "Couldn't check the template right now. Try again in a moment.",
   },
 };
 
@@ -232,18 +232,18 @@ const RECUSAS_DO_RPC = {
   aviso_de_caso_telefone_invalido: {
     code: "validation_failed",
     status: 422 as const,
-    frase: "Esse número não é válido. Use o código do país, por exemplo +55 31 99999-8888.",
+    frase: "That number isn't valid. Use the country code, for example +55 31 99999-8888.",
   },
   aviso_de_caso_canal_invalido: {
     code: "aviso_canal_invalido",
     status: 422 as const,
-    frase: "A conexão escolhida não existe mais nesta conta. Escolha outra.",
+    frase: "The chosen connection no longer exists in this account. Choose another one.",
   },
   aviso_de_caso_numero_da_propria_org: {
     code: "aviso_numero_da_propria_org",
     status: 422 as const,
     frase:
-      "Esse é um dos números conectados da sua conta. Ele não pode receber os avisos, senão um responde ao outro sem parar.",
+      "That's one of your account's connected numbers. It can't receive the alerts, or one would keep replying to the other endlessly.",
   },
   aviso_de_caso_destino_invalido: {
     code: "validation_failed",
@@ -259,12 +259,12 @@ const RECUSAS_DO_RPC = {
     code: "aviso_numero_de_cliente",
     status: 422 as const,
     frase:
-      "Esse número já é de um cliente seu. Se você continuar, as mensagens dele param de chegar ao CRM.",
+      "That number already belongs to one of your customers. If you continue, their messages stop reaching the CRM.",
   },
   aviso_de_caso_modelo_invalido: {
     code: "aviso_modelo_invalido",
     status: 422 as const,
-    frase: "Esse modelo não é da conexão escolhida. Escolha um dos modelos aprovados dela.",
+    frase: "That template doesn't belong to the chosen connection. Choose one of its approved templates.",
   },
 } as const;
 
@@ -298,11 +298,11 @@ export async function PUT(req: NextRequest): Promise<Response> {
   try {
     bruto = await req.json();
   } catch {
-    return fail("invalid_request", t("Body inválido."), 400, { requestId });
+    return fail("invalid_request", t("Invalid body."), 400, { requestId });
   }
   const parsed = corpo.safeParse(bruto);
   if (!parsed.success) {
-    return fail("validation_failed", t("Body inválido."), 422, {
+    return fail("validation_failed", t("Invalid body."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });
@@ -360,7 +360,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
       (error.message ?? "").includes(nome),
     )?.[1];
     if (recusa) return fail(recusa.code, t(recusa.frase), recusa.status, { requestId });
-    return fail("internal_error", t("Não foi possível salvar o aviso."), 500, { requestId });
+    return fail("internal_error", t("We couldn't save the alert."), 500, { requestId });
   }
 
   const resultado = (data ?? {}) as {
@@ -449,7 +449,7 @@ export async function DELETE(_req: NextRequest): Promise<Response> {
   // remoção seria a porta dos fundos da configuração — a ação que desfaz o que
   // só uma sessão provada podia fazer.
   if (await mfaEmDivida()) {
-    return fail("mfa_required", t("Confirme a verificação em duas etapas."), 403, { requestId });
+    return fail("mfa_required", t("Confirm two-step verification."), 403, { requestId });
   }
 
   // `select` depois do `delete`: sem ele o PostgREST não devolve a linha
@@ -465,7 +465,7 @@ export async function DELETE(_req: NextRequest): Promise<Response> {
     .select("telefone_destino, ligado, resposta_whatsapp_habilitada");
 
   if (error) {
-    return fail("internal_error", t("Não foi possível remover o destinatário."), 500, {
+    return fail("internal_error", t("We couldn't remove the recipient."), 500, {
       requestId,
     });
   }

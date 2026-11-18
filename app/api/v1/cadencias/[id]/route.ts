@@ -59,7 +59,7 @@ export async function GET(
     .eq("organization_id", authz.org.orgId)
     .eq("id", id)
     .maybeSingle();
-  if (!data) return fail("cadencia_nao_encontrada", t("Cadência não encontrada."), 404, { requestId });
+  if (!data) return fail("cadencia_nao_encontrada", t("Sequence not found."), 404, { requestId });
 
   return ok(data, { requestId });
 }
@@ -84,12 +84,12 @@ export async function PATCH(
 
   const supabase = createAdminClient();
   const atual = await carregar(supabase, org.orgId, id);
-  if (!atual) return fail("cadencia_nao_encontrada", t("Cadência não encontrada."), 404, { requestId });
+  if (!atual) return fail("cadencia_nao_encontrada", t("Sequence not found."), 404, { requestId });
 
   if (ehStatus) {
     const parsed = mudarStatusDaCadenciaSchema.safeParse(corpo);
     if (!parsed.success) {
-      return fail("validation_failed", t("Dados inválidos."), 422, { requestId, details: parsed.error.flatten() });
+      return fail("validation_failed", t("Invalid data."), 422, { requestId, details: parsed.error.flatten() });
     }
     const novoStatus = parsed.data.status;
 
@@ -112,12 +112,12 @@ export async function PATCH(
     if (novoStatus === "ativa") {
       const passos = atual.passos;
       if (passos.length === 0) {
-        return fail("cadencia_sem_passos", t("A cadência precisa de pelo menos um e-mail."), 422, { requestId });
+        return fail("cadencia_sem_passos", t("The sequence needs at least one email."), 422, { requestId });
       }
       const problemas = problemasParaAtivar({ passos, configuracao: atual.configuracao }, t);
       if (problemas.length > 0) return fail("validation_failed", problemas[0]!, 422, { requestId });
       if (validarPassos(passos).size > 0) {
-        return fail("cadencia_sem_passos", t("Há passos com problema — eles estão marcados em vermelho."), 422, {
+        return fail("cadencia_sem_passos", t("Some steps have problems — they are marked in red."), 422, {
           requestId,
         });
       }
@@ -154,7 +154,7 @@ export async function PATCH(
   if (atual.status === "ativa") {
     return fail(
       "cadencia_nao_editavel",
-      t("A cadência está no ar. Para editar os passos ou as configurações, pause primeiro."),
+      t("The sequence is live. To edit the steps or settings, pause it first."),
       409,
       { requestId },
     );
@@ -162,7 +162,7 @@ export async function PATCH(
 
   const parsed = editarCadenciaSchema.safeParse(corpo);
   if (!parsed.success) {
-    return fail("validation_failed", t("Dados inválidos."), 422, {
+    return fail("validation_failed", t("Invalid data."), 422, {
       requestId,
       details: parsed.error.flatten().fieldErrors as Record<string, unknown>,
     });
@@ -174,8 +174,8 @@ export async function PATCH(
   if (entrada.configuracao !== undefined) mudanca.configuracao = entrada.configuracao;
   if (entrada.passos !== undefined) {
     const { data: emCurso, error: erroFila } = await supabase.from("email_cadence_enrollments").select("id").eq("organization_id", org.orgId).eq("cadence_id", id).eq("status", "ativa").limit(1);
-    if (erroFila) return fail("internal_error", t("Não foi possível carregar as inscrições."), 500, { requestId });
-    if (emCurso?.length) return fail("cadencia_nao_editavel", t("Termine ou retire as inscrições ativas antes de mudar os passos."), 409, { requestId });
+    if (erroFila) return fail("internal_error", t("We couldn't load the enrollments."), 500, { requestId });
+    if (emCurso?.length) return fail("cadencia_nao_editavel", t("Finish or remove the active enrollments before changing the steps."), 409, { requestId });
     mudanca.passos = entrada.passos;
     // A revisão já sobe para toda edição; a escrita compara a leitura original.
   }
@@ -212,15 +212,15 @@ export async function DELETE(
 
   const supabase = createAdminClient();
   const atual = await carregar(supabase, org.orgId, id);
-  if (!atual) return fail("cadencia_nao_encontrada", t("Cadência não encontrada."), 404, { requestId });
+  if (!atual) return fail("cadencia_nao_encontrada", t("Sequence not found."), 404, { requestId });
   if (atual.status === "ativa") {
     return fail("cadencia_nao_editavel", t("A cadência está no ar. Pause antes de excluir."), 409, { requestId });
   }
 
   const { data: historico, error: erroHistorico } = await supabase.from("email_cadence_enrollments")
     .select("id").eq("organization_id", org.orgId).eq("cadence_id", id).limit(1);
-  if (erroHistorico) return fail("internal_error", t("Não foi possível carregar as inscrições."), 500, { requestId });
-  if (historico?.length) return fail("cadencia_nao_editavel", t("Esta cadência tem inscrições. Pause para preservar o histórico e os descadastros."), 409, { requestId });
+  if (erroHistorico) return fail("internal_error", t("We couldn't load the enrollments."), 500, { requestId });
+  if (historico?.length) return fail("cadencia_nao_editavel", t("This sequence has enrollments. Pause it to keep the history and the unsubscribes."), 409, { requestId });
 
   const { data: excluida, error } = await supabase
     .from("email_cadences")

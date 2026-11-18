@@ -446,7 +446,7 @@ describe("a etapa de entrada nunca é uma etapa de fechamento", () => {
          join crm_leads l on l.stage_id = s.id where l.id = $1`,
       [r.leadId],
     );
-    expect(rows[0]!.name).toBe("Entrada");
+    expect(rows[0]!.name).toBe("Income");
     expect(rows[0]!.is_won).toBe(false);
     expect(rows[0]!.is_lost).toBe(false);
   });
@@ -587,7 +587,7 @@ describe("a etapa de entrada declarada no funil (#3011, fatia 1)", () => {
     );
     expect(destino.padrao).toBe(true);
     expect(destino.stage_name, "sem configuração, a primeira etapa aberta").toBe(
-      "Conversas iniciadas",
+      "Conversations started",
     );
     expect(destino.stage_id).toBe(etapaIniciada);
     // E o retorno da função concorda com o banco — quem chamou não pode receber
@@ -612,7 +612,7 @@ describe("a etapa de entrada declarada no funil (#3011, fatia 1)", () => {
 
     const destino = await ondeNasceu(primeira.leadId);
     expect(destino.stage_name, "a etapa declarada vence a primeira do funil").toBe(
-      "Em atendimento",
+      "In progress",
     );
     expect(destino.stage_id).toBe(etapaEmAtendimento);
     expect(destino.stage_id).not.toBe(etapaIniciada);
@@ -713,7 +713,7 @@ describe("a etapa de entrada declarada no funil (#3011, fatia 1)", () => {
     expect(r.criado).toBe(true);
     if (!r.criado) return;
     const destino = await ondeNasceu(r.leadId);
-    expect(destino.stage_name).toBe("Conversas iniciadas");
+    expect(destino.stage_name).toBe("Conversations started");
     expect(destino.stage_id).toBe(etapaIniciada);
     // E o bloco continua lá: desligar não apaga a escolha.
     const { rows } = await pool.query<{ settings: { entrada_do_inbox?: unknown } }>(

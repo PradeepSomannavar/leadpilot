@@ -38,7 +38,5 @@ export async function idiomaDaOrganizacao(
  * `Record<Idioma, …>`: idioma novo no registro sem entrada aqui não compila.
  */
 export const IDIOMA_DA_CONVERSA: Record<Idioma, string> = {
-  "pt-BR": "português do Brasil",
-  es: "espanhol",
-  en: "inglês",
+  en: "English",
 };

@@ -94,7 +94,7 @@ describe("a revisão do documento no card (#3316)", () => {
     const user = userEvent.setup();
 
     render(<RevisaoDoDocumento leadId="l1" podeDecidir aoDecidir={aoDecidir} />);
-    await user.click(await screen.findByRole("button", { name: "Está certo, salvar" }));
+    await user.click(await screen.findByRole("button", { name: "That's correct, save" }));
 
     await waitFor(() => expect(aoDecidir).toHaveBeenCalled());
     const chamada = fetchMock.mock.calls.find(([url]) => String(url).includes("/field-proposals/p1"));
@@ -121,7 +121,7 @@ describe("a revisão do documento no card (#3316)", () => {
     expect(campo).toHaveValue("ABC123");
     await user.clear(campo);
     await user.type(campo, "XYZ789");
-    await user.click(screen.getByRole("button", { name: "Está certo, salvar" }));
+    await user.click(screen.getByRole("button", { name: "That's correct, save" }));
 
     await waitFor(() =>
       expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/field-proposals/p1"))).toBe(
@@ -140,7 +140,7 @@ describe("a revisão do documento no card (#3316)", () => {
       url.endsWith("/field-proposals")
         ? respondeJson({ data: { propostas: [PROPOSTA] } })
         : respondeJson(
-            { error: { message: "Esta sugestão venceu pelo prazo." } },
+            { error: { message: "This suggestion expired due to its deadline." } },
             false,
             409,
           ),
@@ -149,11 +149,11 @@ describe("a revisão do documento no card (#3316)", () => {
     const user = userEvent.setup();
 
     render(<RevisaoDoDocumento leadId="l1" podeDecidir />);
-    await user.click(await screen.findByRole("button", { name: "Está certo, salvar" }));
+    await user.click(await screen.findByRole("button", { name: "That's correct, save" }));
 
     // A frase do servidor, não uma genérica: é ela que explica por que o clique
     // não valeu. E a proposta continua na tela — sumir diria "decidido".
-    expect(await screen.findByText("Esta sugestão venceu pelo prazo.")).toBeInTheDocument();
+    expect(await screen.findByText("This suggestion expired due to its deadline.")).toBeInTheDocument();
     expect(screen.getByText("ABC123")).toBeInTheDocument();
   });
 
@@ -163,7 +163,7 @@ describe("a revisão do documento no card (#3316)", () => {
     render(<RevisaoDoDocumento leadId="l1" podeDecidir={false} />);
 
     expect(await screen.findByText("ABC123")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Está certo, salvar" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "That's correct, save" })).not.toBeInTheDocument();
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
   });
 });

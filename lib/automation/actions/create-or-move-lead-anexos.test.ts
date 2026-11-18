@@ -112,7 +112,7 @@ function dbDoGanho(anexos: Linha[] = [APOLICE], extrasDeEtapa: StageRow[] = []) 
   const db = makeDb({
     contacts: [{ id: "contato-1", organization_id: ORG_ID }],
     pipelines: [
-      funilRow({ id: PIPE, name: "Vendas" }),
+      funilRow({ id: PIPE, name: "Sales" }),
       funilRow({ id: FUNIL_DE_POS_VENDA, name: "Experiência do Cliente" }),
     ],
     stages: [ETAPA_DE_GANHO, ETAPA_DE_POS_VENDA, ...extrasDeEtapa],

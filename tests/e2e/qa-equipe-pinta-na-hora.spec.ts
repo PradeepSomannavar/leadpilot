@@ -76,7 +76,7 @@ test("revogar pinta a linha ANTES de o servidor responder", async ({ page }) => 
   // versão deste caso reprovou por isso, dizendo "a pintura otimista saiu"
   // quando a pintura estava lá, atrás do modal.
   const linha = page.locator("tr").filter({ hasText: alvo.email });
-  await expect(linha.getByText("Aceito", { exact: true })).toBeVisible({ timeout: 20_000 });
+  await expect(linha.getByText("Accepted", { exact: true })).toBeVisible({ timeout: 20_000 });
 
   // ── Segura a resposta do POST. Nada de `setTimeout`: a resposta só sai
   //    quando ESTE teste mandar, então "ainda não respondeu" é fato, não aposta.
@@ -89,14 +89,14 @@ test("revogar pinta a linha ANTES de o servidor responder", async ({ page }) => 
     await route.continue();
   });
 
-  await linha.getByRole("button", { name: "Ações" }).click();
-  await page.getByRole("menuitem", { name: "Revogar acesso" }).click();
-  await page.getByRole("button", { name: "Revogar", exact: true }).click();
+  await linha.getByRole("button", { name: "Actions" }).click();
+  await page.getByRole("menuitem", { name: "Revoke access" }).click();
+  await page.getByRole("button", { name: "Revoke", exact: true }).click();
 
   // A MEDIDA. O POST está pendente (a resposta está presa acima) e a linha já
   // mudou. Sem `onMutate`, aqui ainda se leria "Aceito".
   await expect(
-    linha.getByText("Revogado", { exact: true }),
+    linha.getByText("Revoked", { exact: true }),
     "a linha não mudou enquanto o servidor ainda não respondeu — a pintura otimista saiu",
   ).toBeVisible({ timeout: 3_000 });
   expect(pedidoSaiu, "o pedido nem chegou a sair — o teste mediu outra coisa").toBe(true);
@@ -107,12 +107,12 @@ test("revogar pinta a linha ANTES de o servidor responder", async ({ page }) => 
   });
 
   liberar?.();
-  await expect(page.getByText("Acesso revogado.")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText("Access revoked.")).toBeVisible({ timeout: 15_000 });
 
   // E o efeito é do servidor, não só da tela: recarregar mantém.
   await page.reload();
   await expect(
-    page.locator("tr").filter({ hasText: alvo.email }).getByText("Revogado", { exact: true }),
+    page.locator("tr").filter({ hasText: alvo.email }).getByText("Revoked", { exact: true }),
   ).toBeVisible({ timeout: 20_000 });
 });
 
@@ -123,7 +123,7 @@ test("a recusa do servidor DESFAZ a pintura de devolver acesso", async ({ page }
   await page.goto("/app/team?aba=membros");
 
   const linha = page.locator("tr").filter({ hasText: alvo.email });
-  await expect(linha.getByText("Revogado", { exact: true })).toBeVisible({ timeout: 20_000 });
+  await expect(linha.getByText("Revoked", { exact: true })).toBeVisible({ timeout: 20_000 });
 
   // O servidor recusa — e demora 1,2 s, para dar tempo de ler a tela ANTES da
   // recusa (é lá que a pintura otimista aparece).
@@ -147,18 +147,18 @@ test("a recusa do servidor DESFAZ a pintura de devolver acesso", async ({ page }
     await route.continue();
   });
 
-  await linha.getByRole("button", { name: "Ações" }).click();
-  await page.getByRole("menuitem", { name: "Devolver acesso" }).click();
+  await linha.getByRole("button", { name: "Actions" }).click();
+  await page.getByRole("menuitem", { name: "Restore access" }).click();
 
   // 1) pintou na hora (o servidor ainda está pensando)
   await expect(
-    linha.getByText("Aceito", { exact: true }),
+    linha.getByText("Accepted", { exact: true }),
     "devolver acesso não pintou a linha antes da resposta",
   ).toBeVisible({ timeout: 1_000 });
 
   // 2) o servidor recusou → desfez, com a lista ainda presa
   await expect(
-    linha.getByText("Revogado", { exact: true }),
+    linha.getByText("Revoked", { exact: true }),
     "o servidor recusou e a tela continuou dizendo que o acesso voltou",
   ).toBeVisible({ timeout: 10_000 });
   await page.screenshot({

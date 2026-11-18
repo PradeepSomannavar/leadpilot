@@ -58,7 +58,7 @@ export async function GET(req: Request): Promise<Response> {
     Object.fromEntries(new URL(req.url).searchParams.entries()),
   );
   if (!parsed.success) {
-    return fail("validation_failed", t("Filtros inválidos."), 422, {
+    return fail("validation_failed", t("Invalid filters."), 422, {
       details: parsed.error.flatten(),
     });
   }
@@ -78,7 +78,7 @@ export async function GET(req: Request): Promise<Response> {
       .eq("organization_id", org.orgId)
       .maybeSingle();
     if (error) return fail("read_failed", error.message, 500);
-    if (!agente) return fail("not_found", t("Agente não encontrado."), 404);
+    if (!agente) return fail("not_found", t("Agent not found."), 404);
   }
 
   const desde = new Date(Date.now() - DIAS * 24 * 60 * 60 * 1000).toISOString();
@@ -126,6 +126,6 @@ export async function GET(req: Request): Promise<Response> {
       quisAgirENaoPode: semFerramenta,
     });
   } catch (err) {
-    return fail("read_failed", err instanceof Error ? err.message : t("falha ao ler"), 500);
+    return fail("read_failed", err instanceof Error ? err.message : t("failed to read"), 500);
   }
 }

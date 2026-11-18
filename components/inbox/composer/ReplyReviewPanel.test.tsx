@@ -23,7 +23,7 @@ vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
 import { motivoDoVeto } from "@/lib/agent-engine/agent/sugestao-de-resposta";
 import { ReplyReviewPanel } from "./ReplyReviewPanel";
 
-const GENERICA = "Confira a configuração do agente e tente gerar novamente.";
+const GENERICA = "Check the agent's settings and try generating again.";
 const REESCRITA = /Uma versão anterior desta sugestão foi barrada/;
 
 const draft = (extra: Record<string, unknown> = {}) => ({
@@ -129,7 +129,7 @@ describe("o painel diz QUAL veto barrou a sugestão (issue #2975)", () => {
   it("pendente com texto e código conta que uma versão anterior foi barrada, e por quê", async () => {
     montar([draft({ status: "pending", original_body: "Oi", error_code: "messaging_window_closed" })]);
 
-    expect(await screen.findByText("Sugestão para revisar")).toBeTruthy();
+    expect(await screen.findByText("Suggestion to review")).toBeTruthy();
     const aviso = screen.getByText(REESCRITA);
     expect(aviso.textContent).toMatch(/janela de 24 horas/);
     expect(screen.queryByText(GENERICA)).toBeNull();
@@ -150,13 +150,13 @@ describe("a sugestão que veio depois de uma versão barrada avisa no painel (do
     expect(aviso.textContent).toMatch(/sem apoio no material de referência/);
     expect(aviso.textContent).not.toMatch(/CONTRADIZ/);
     // A sugestão continua oferecida: o aviso informa, não tira o botão.
-    expect(screen.getByRole("button", { name: "Aprovar e enviar" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Approve and send" })).toBeTruthy();
   });
 
   it("CONTROLE: pendente sem código não mostra aviso nenhum", async () => {
     montar([draft({ status: "pending", original_body: "Oi", error_code: null })]);
 
-    expect(await screen.findByText("Sugestão para revisar")).toBeTruthy();
+    expect(await screen.findByText("Suggestion to review")).toBeTruthy();
     expect(screen.queryByText(REESCRITA)).toBeNull();
   });
 
@@ -170,7 +170,7 @@ describe("a sugestão que veio depois de uma versão barrada avisa no painel (do
       }),
     ]);
 
-    expect(await screen.findByText("Sugestão para revisar")).toBeTruthy();
+    expect(await screen.findByText("Suggestion to review")).toBeTruthy();
     expect(screen.queryByText(REESCRITA)).toBeNull();
   });
 
@@ -184,7 +184,7 @@ describe("a sugestão que veio depois de uma versão barrada avisa no painel (do
   it("CONTROLE: ferramenta desconhecida na prévia não é versão barrada", async () => {
     montar([draft({ status: "pending", original_body: "Oi, tudo bem?", error_code: "unknown_preview_tool" })]);
 
-    expect(await screen.findByText("Sugestão para revisar")).toBeTruthy();
+    expect(await screen.findByText("Suggestion to review")).toBeTruthy();
     expect(screen.queryByText(REESCRITA)).toBeNull();
     expect(screen.queryByText(/ação que a prévia não reconhece/)).toBeNull();
   });
@@ -192,7 +192,7 @@ describe("a sugestão que veio depois de uma versão barrada avisa no painel (do
   it("CONTROLE: código desconhecido em pendente não inventa motivo", async () => {
     montar([draft({ status: "pending", original_body: "Oi", error_code: "veto_novo_sem_par" })]);
 
-    expect(await screen.findByText("Sugestão para revisar")).toBeTruthy();
+    expect(await screen.findByText("Suggestion to review")).toBeTruthy();
     expect(screen.queryByText(REESCRITA)).toBeNull();
   });
 });

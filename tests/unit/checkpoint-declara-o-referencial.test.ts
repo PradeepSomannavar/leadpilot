@@ -71,7 +71,7 @@ describe("o bloco do checkpoint declara a precedência do histórico", () => {
     ritualBlocks(
       checkpoint as never,
       null,
-      { contact: { name: "Cliente", email: null } } as never,
+      { contact: { name: "Client", email: null } } as never,
       "sem notas",
       false,
     ).join("\n");
@@ -111,7 +111,7 @@ describe("cadastro vazio não se apresenta como fato", () => {
     const t = ritualBlocks(
       null,
       null,
-      { contact: { name: "Cliente", email: null } } as never,
+      { contact: { name: "Client", email: null } } as never,
       "sem notas",
       false,
     ).join("\n");
@@ -128,7 +128,7 @@ describe("cadastro vazio não se apresenta como fato", () => {
     const t = ritualBlocks(
       null,
       null,
-      { contact: { name: "Cliente", email: "cliente@exemplo.com" } } as never,
+      { contact: { name: "Client", email: "cliente@exemplo.com" } } as never,
       "sem notas",
       false,
     ).join("\n");

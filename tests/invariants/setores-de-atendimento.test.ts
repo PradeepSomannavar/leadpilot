@@ -122,7 +122,7 @@ describe("setores de atendimento (0801)", () => {
   it("o mesmo vínculo não se repete (N setores por atendente desde a 9062), e setor de outra org é recusado pela FK composta", async () => {
     const suporte = await criarSetor(org, "Suporte");
     const comercial = await criarSetor(org, "Comercial");
-    const deFora = await criarSetor(OUTRA_ORG, "Financeiro");
+    const deFora = await criarSetor(OUTRA_ORG, "Finance");
 
     await query("insert into attendant_sector_members(organization_id,sector_id,user_id) values($1,$2,$3)", [org, suporte, ana]);
     // 9062 (doc 248 = A): a pessoa pode atender várias filas — a segunda entra…

@@ -98,7 +98,7 @@ function linha(over: Record<string, unknown> = {}, instancia: Record<string, unk
       {
         id: INSTANCIA,
         receita: "woocommerce-produtos",
-        rotulo: "Produtos",
+        rotulo: "Products",
         descricao: "",
         fixos: { prefixo: "wp_" },
         ativa: true,

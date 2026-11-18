@@ -16,10 +16,10 @@ import { traduzir } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
 const ERRO: Record<string, string> = {
-  unauthenticated: "Sua sessão expirou. Entre de novo.",
-  forbidden_tenant: "Você não está em nenhuma organização ativa.",
-  forbidden_role: "Só um administrador da organização pode mudar esta conexão.",
-  mfa_required: "Confirme o segundo fator para salvar esta mudança.",
+  unauthenticated: "Your session expired. Sign in again.",
+  forbidden_tenant: "You're not in any active organization.",
+  forbidden_role: "Only an organization admin can change this connection.",
+  mfa_required: "Confirm your second factor to save this change.",
 };
 
 export function VendaPeloCanal({
@@ -47,12 +47,12 @@ export function VendaPeloCanal({
     startTransition(async () => {
       const r = await definirVendaPeloCanal(novo);
       if (r.ok) {
-        toast.success(t("Conexão salva."));
+        toast.success(t("Connection saved."));
         router.refresh();
         return;
       }
       setValor(!novo);
-      toast.error(t(ERRO[r.error] ?? "Não consegui salvar agora."));
+      toast.error(t(ERRO[r.error] ?? "I couldn't save right now."));
     });
   }
 
@@ -62,10 +62,10 @@ export function VendaPeloCanal({
     return (
       <Card className="p-6">
         <div className="flex flex-col gap-1">
-          <p className="text-sm font-medium">{t("Enviar vendas pelo canal da conversa")}</p>
+          <p className="text-sm font-medium">{t("Send sales through the conversation channel")}</p>
           <p className="max-w-2xl text-xs text-muted-foreground">
             {t(
-              "Indisponível: nenhum canal desta organização consegue enviar a venda. Esse envio só existe para o WhatsApp conectado por um provedor intermediado. Com o número por QR Code ou pela API oficial direta, a venda sai pela conexão direta com a Meta (conjunto de dados e token), logo acima.",
+              "Unavailable: no channel in this organization can send the sale. This send only exists for WhatsApp connected through a brokered provider. With the number via QR code or the direct official API, the sale goes out through the direct Meta connection (dataset and token), just above.",
             )}
           </p>
         </div>
@@ -77,10 +77,10 @@ export function VendaPeloCanal({
     <Card className="p-6">
       <div className="flex items-start justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <Label htmlFor="report_via_channel">{t("Enviar vendas pelo canal da conversa")}</Label>
+          <Label htmlFor="report_via_channel">{t("Send sales through the conversation channel")}</Label>
           <p className="max-w-2xl text-xs text-muted-foreground">
             {t(
-              "Sem conexão direta com a Meta, a venda de quem veio de anúncio pode ir pelo canal intermediado do WhatsApp, quando ele já liga o seu conjunto de dados da Meta ao número. Saem para o provedor do canal o valor, a moeda, o telefone do cliente e a conversa. Vem desligado: ligue só se a sua política de privacidade cobre esse uso.",
+              "Without a direct connection to Meta, the sale of someone who came from an ad can go through WhatsApp's intermediated channel, when it already links your Meta dataset to the number. The amount, currency, client's phone number and conversation go out to the channel provider. It comes off by default: turn it on only if your privacy policy covers this use.",
             )}
           </p>
         </div>
@@ -97,7 +97,7 @@ export function VendaPeloCanal({
           className="mt-4 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-xs"
         >
           {t(
-            "Nenhum canal desta organização consegue enviar a venda por aqui, então nada sai enquanto isto estiver ligado. Use a conexão direta com a Meta, logo acima, ou desligue a chave.",
+            "No channel in this organization can send the sale from here, so nothing goes out while this is on. Use the direct Meta connection, just above, or turn off the switch.",
           )}
         </p>
       )}

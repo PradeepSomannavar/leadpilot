@@ -111,10 +111,10 @@ export default async function AtendimentoSettingsPage() {
 
   return (
     <div className="flex h-full flex-col gap-6 overflow-y-auto p-6">
-      <CabecalhoDaSubTela titulo={traduzir("Distribuição de atendimento", idioma)} idioma={idioma}>
+      <CabecalhoDaSubTela titulo={traduzir("Conversation distribution", idioma)} idioma={idioma}>
         <p className="max-w-2xl text-sm text-muted-foreground">
           {traduzir(
-            "Quem recebe cada cliente novo, e o que cada atendente enxerga. As duas decisões andam juntas: distribuir sem restringir deixa todo mundo vendo a carteira do colega; restringir sem distribuir deixa o funil de cada um vazio.",
+            "Who receives each new client, and what each agent sees. The two decisions go together: distributing without restricting leaves everyone seeing their colleague's portfolio; restricting without distributing leaves everyone's pipeline empty.",
             idioma,
           )}
         </p>

@@ -58,7 +58,7 @@ describe("compararSkill — o que mudou entre a cópia da org e a versão nova d
         matcher: { any_keywords: ["a"], probe_keywords: ["p1"] },
       },
       {
-        description: "Nova",
+        description: "New",
         body: "Procedimento novo, maior\ncom mais uma linha",
         matcher: { any_keywords: ["a", "b"] },
       },

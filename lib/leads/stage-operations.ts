@@ -214,7 +214,7 @@ async function funilOuNadaFeito(deps: DepsDeEtapa, pipelineId: string): Promise<
   // Funil de outra org morre AQUI, antes de qualquer escrita: responder 404
   // depois de gravar seria pior do que responder 200.
   if (!etapas) {
-    throw new ApiError(404, "not_found", undefined, deps.requestId, "Funil não encontrado.");
+    throw new ApiError(404, "not_found", undefined, deps.requestId, "Pipeline not found.");
   }
   return etapas;
 }
@@ -358,7 +358,7 @@ export async function atualizarEtapa(
   // organização), e a resposta é a mesma de uma etapa inexistente.
   const alvo = etapas.find((e) => e.id === stageId);
   if (!alvo) {
-    throw new ApiError(404, "not_found", undefined, deps.requestId, "Etapa não encontrada.");
+    throw new ApiError(404, "not_found", undefined, deps.requestId, "Stage not found.");
   }
 
   // ⚠️ ARQUIVADA NÃO SE EDITA — e este é o caso perigoso, não um detalhe de
@@ -539,7 +539,7 @@ export async function arquivarEtapa(
   const etapas = await funilOuNadaFeito(deps, pipelineId);
   const alvo = etapas.find((e) => e.id === stageId);
   if (!alvo) {
-    throw new ApiError(404, "not_found", undefined, deps.requestId, "Etapa não encontrada.");
+    throw new ApiError(404, "not_found", undefined, deps.requestId, "Stage not found.");
   }
 
   // Os negócios da etapa, com a contagem EXATA do banco no mesmo round-trip: a

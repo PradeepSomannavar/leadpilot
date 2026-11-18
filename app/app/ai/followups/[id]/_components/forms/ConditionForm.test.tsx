@@ -50,7 +50,7 @@ describe("ConditionForm — o modo sobrevive a uma edição qualquer", () => {
     const user = usuario();
     const gravados = renderizar(POR_REGRA);
 
-    await user.type(screen.getAllByLabelText("Valor")[0]!, "x");
+    await user.type(screen.getAllByLabelText("Value")[0]!, "x");
 
     expect(gravados.length).toBeGreaterThan(0);
     expect(gravados.at(-1)!.branching).toBe("per_check");
@@ -83,7 +83,7 @@ describe("ConditionForm — o modo sobrevive a uma edição qualquer", () => {
     };
     const gravados = renderizar(v1);
 
-    await user.type(screen.getByLabelText("Valor"), "x");
+    await user.type(screen.getByLabelText("Value"), "x");
 
     expect(gravados.at(-1)).not.toHaveProperty("branching");
   });
@@ -95,7 +95,7 @@ describe("ConditionForm — trocar de modo avisa antes", () => {
     // As duas regras estão ligadas; no modo combinado esses ramos deixam de existir.
     const gravados = renderizar(POR_REGRA, ["regra-1", "regra-2"]);
 
-    await user.click(screen.getByRole("combobox", { name: "Como as regras decidem o caminho" }));
+    await user.click(screen.getByRole("combobox", { name: "How the rules decide the path" }));
     await user.click(await screen.findByRole("option", { name: /Avaliar as regras juntas/ }));
 
     const aviso = screen.getByTestId("cond-troca-aviso");
@@ -103,7 +103,7 @@ describe("ConditionForm — trocar de modo avisa antes", () => {
     // E, principalmente: NADA foi gravado ainda.
     expect(gravados).toEqual([]);
 
-    await user.click(screen.getByRole("button", { name: "Trocar mesmo assim" }));
+    await user.click(screen.getByRole("button", { name: "Switch anyway" }));
     expect(gravados.at(-1)).not.toHaveProperty("branching");
   });
 
@@ -111,9 +111,9 @@ describe("ConditionForm — trocar de modo avisa antes", () => {
     const user = usuario();
     const gravados = renderizar(POR_REGRA, ["regra-1"]);
 
-    await user.click(screen.getByRole("combobox", { name: "Como as regras decidem o caminho" }));
+    await user.click(screen.getByRole("combobox", { name: "How the rules decide the path" }));
     await user.click(await screen.findByRole("option", { name: /Avaliar as regras juntas/ }));
-    await user.click(screen.getByRole("button", { name: "Cancelar" }));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
 
     expect(screen.queryByTestId("cond-troca-aviso")).toBeNull();
     expect(gravados).toEqual([]);
@@ -130,8 +130,8 @@ describe("ConditionForm — trocar de modo avisa antes", () => {
     };
     const gravados = renderizar(v1, []);
 
-    await user.click(screen.getByRole("combobox", { name: "Como as regras decidem o caminho" }));
-    await user.click(await screen.findByRole("option", { name: "Uma saída por regra" }));
+    await user.click(screen.getByRole("combobox", { name: "How the rules decide the path" }));
+    await user.click(await screen.findByRole("option", { name: "One output per rule" }));
 
     expect(screen.queryByTestId("cond-troca-aviso")).toBeNull();
     const ultimo = gravados.at(-1)!;
@@ -148,7 +148,7 @@ describe("ConditionForm — a regra nasce e muda sem decidir sozinha", () => {
 
   beforeEach(() => {
     etapasDoFluxo = {
-      etapas: [{ stageId: ID_PAGO, stageName: "Pago", pipelineId: "p1", pipelineName: "Vendas", isPerda: false, settingsDoFunil: null }],
+      etapas: [{ stageId: ID_PAGO, stageName: "Pago", pipelineId: "p1", pipelineName: "Sales", isPerda: false, settingsDoFunil: null }],
       carregando: false,
       falhou: false,
       nomes: { etapa: (id) => (id === ID_PAGO ? "Pago · Vendas" : null) },
@@ -160,7 +160,7 @@ describe("ConditionForm — a regra nasce e muda sem decidir sozinha", () => {
     const user = usuario();
     const gravados = renderizar(POR_REGRA);
 
-    await user.click(screen.getByRole("button", { name: "Condição" }));
+    await user.click(screen.getByRole("button", { name: "Condition" }));
 
     expect(gravados.at(-1)!.checks.at(-1)).toEqual({ id: "regra-3", field: "lead_stage", op: "eq", value: "" });
   });
@@ -169,7 +169,7 @@ describe("ConditionForm — a regra nasce e muda sem decidir sozinha", () => {
     const user = usuario();
     const gravados = renderizar({ combinator: "and", checks: [{ field: "lead_stage", op: "eq", value: "" }] });
 
-    await user.click(screen.getByRole("combobox", { name: "Valor" }));
+    await user.click(screen.getByRole("combobox", { name: "Value" }));
     await user.click(await screen.findByRole("option", { name: "Pago · Vendas" }));
 
     expect(gravados.at(-1)!.checks[0]!.value).toBe(ID_PAGO);
@@ -181,7 +181,7 @@ describe("ConditionForm — a regra nasce e muda sem decidir sozinha", () => {
 
     const aviso = screen.getByTestId("regra-etapa-solta");
     expect(aviso).toHaveTextContent("“PAGO” foi digitado à mão e não é uma etapa do funil");
-    expect(screen.getByRole("combobox", { name: "Valor" })).toHaveTextContent("Escolha a etapa");
+    expect(screen.getByRole("combobox", { name: "Value" })).toHaveTextContent("Choose the stage");
   });
 
   it("etapa apagada avisa sem mostrar o id", () => {
@@ -226,7 +226,7 @@ describe("ConditionForm — a regra nasce e muda sem decidir sozinha", () => {
     const user = usuario();
     const gravados = renderizar(POR_REGRA);
 
-    const campo = screen.getAllByLabelText("Valor")[1]!;
+    const campo = screen.getAllByLabelText("Value")[1]!;
     await user.clear(campo);
     await user.type(campo, "5");
 
@@ -237,8 +237,8 @@ describe("ConditionForm — a regra nasce e muda sem decidir sozinha", () => {
     const user = usuario();
     const gravados = renderizar(POR_REGRA);
 
-    await user.click(screen.getAllByRole("combobox", { name: "Campo" })[1]!);
-    await user.click(await screen.findByRole("option", { name: "Etiqueta do contato" }));
+    await user.click(screen.getAllByRole("combobox", { name: "Field" })[1]!);
+    await user.click(await screen.findByRole("option", { name: "Contact tag" }));
 
     expect(gravados.at(-1)!.checks[1]).toMatchObject({ id: "regra-2", field: "tag", value: "" });
   });

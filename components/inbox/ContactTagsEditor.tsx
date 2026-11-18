@@ -92,8 +92,8 @@ export function ContactTagsEditor(props: Props) {
   const pendente = daPessoa.isPending || doNegocio.isPending;
   // Os textos dizem de QUEM é a etiqueta: "Adicionar tag ao contato" num
   // formulário de negócio ensinaria o operador a esperar o destino errado.
-  const rotuloVazio = noNegocio ? t("Sem tags no negócio.") : t("Sem tags no contato.");
-  const rotuloCampo = noNegocio ? t("Adicionar tag ao negócio") : t("Adicionar tag ao contato");
+  const rotuloVazio = noNegocio ? t("No tags on the deal.") : t("No tags on the contact.");
+  const rotuloCampo = noNegocio ? t("Add tag to the deal") : t("Add tag to contact");
   const { definirCor } = useDefinirCorDaEtiqueta();
   const { data: vocabulary, isError: erroNoVocabulario } = useContactTagVocabulary(orgId);
   // #2855 — com texto, pergunta também ao vocabulário inteiro (curado + em uso,
@@ -193,7 +193,7 @@ export function ContactTagsEditor(props: Props) {
                   type="button"
                   onClick={() => remove(tag)}
                   disabled={pendente}
-                  aria-label={`${t("Remover tag")} ${tag}`}
+                  aria-label={`${t("Remove tag")} ${tag}`}
                   className="rounded-sm hover:text-destructive"
                 >
                   <X size={10} weight="bold" aria-hidden />
@@ -208,7 +208,7 @@ export function ContactTagsEditor(props: Props) {
                 cor={cores[chaveDaEtiqueta(tag)] ?? null}
                 onChange={(tom) => void definirCor(tag, tom)}
                 tag={tag}
-                rotulo={`${t("Cor da etiqueta")} ${tag}`}
+                rotulo={`${t("Tag color")} ${tag}`}
                 disabled={pendente}
               />
             </Fragment>
@@ -228,7 +228,7 @@ export function ContactTagsEditor(props: Props) {
               add(draft);
             }
           }}
-          placeholder={t("Nova tag…")}
+          placeholder={t("New tag…")}
           maxLength={TAMANHO_MAXIMO_DA_TAG}
           disabled={pendente || tags.length >= 20}
           className="h-7 text-xs"
@@ -247,13 +247,13 @@ export function ContactTagsEditor(props: Props) {
           className="h-11 min-w-11 px-2 lg:h-7 lg:min-w-0"
           onClick={() => add(draft)}
           disabled={pendente || !draft.trim() || tags.length >= 20}
-          aria-label={t("Adicionar tag")}
+          aria-label={t("Add tag")}
         >
           <Plus size={12} weight="regular" aria-hidden />
         </Button>
       </div>
 
-      {vocabularyError && <p role="alert" className="text-xs text-destructive">{t("Não foi possível carregar as tags.")}</p>}
+      {vocabularyError && <p role="alert" className="text-xs text-destructive">{t("We couldn't load the tags.")}</p>}
       {(suggestions.length > 0 || nova !== null) && (
         <div className="flex flex-wrap gap-1">
           {suggestions.map((tag) => (
@@ -285,7 +285,7 @@ export function ContactTagsEditor(props: Props) {
               disabled={pendente || tags.length >= 20}
               className="inline-flex items-center gap-1 rounded-full border border-dashed border-border px-2 py-0.5 text-[10px] text-muted-foreground hover:border-solid hover:text-foreground disabled:opacity-50"
             >
-              {t("Criar")} «{nova}»
+              {t("Create")} «{nova}»
             </button>
           )}
         </div>

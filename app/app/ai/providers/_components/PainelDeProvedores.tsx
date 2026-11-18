@@ -141,14 +141,14 @@ export function PainelDeProvedores() {
         // Corpo não-JSON quer dizer que a resposta nem chegou ao handler
         // (proxy, erro de runtime). O começo do corpo é o que há de mais
         // informativo, então ele vai para a tela em vez de sumir no console.
-        setErro(`${t("resposta inesperada do servidor")} (${res.status}): ${texto.slice(0, 200)}`);
+        setErro(`${t("unexpected response from the server")} (${res.status}): ${texto.slice(0, 200)}`);
         return;
       }
       if (!res.ok) {
         setErro(
           json?.error?.message
             ? t(json.error.message)
-            : `${t("não consegui carregar a configuração")} (${res.status})`,
+            : `${t("couldn't load the configuration")} (${res.status})`,
         );
         return;
       }
@@ -156,7 +156,7 @@ export function PainelDeProvedores() {
       setDados(json?.data as Dados);
     } catch {
       // A mensagem do navegador ("Failed to fetch") é inglês e não diz nada.
-      setErro(t("não consegui falar com o servidor"));
+      setErro(t("couldn't reach the server"));
     }
   }, [t]);
 
@@ -181,10 +181,10 @@ export function PainelDeProvedores() {
     return (
       <div className="p-6">
         <Card className="border-destructive/40 p-6">
-          <h2 className="font-medium">{t("Não consegui carregar a configuração de IA")}</h2>
+          <h2 className="font-medium">{t("Couldn't load the AI configuration")}</h2>
           <p className="mt-2 text-sm text-muted-foreground">{erro}</p>
           <Button className="mt-4" variant="outline" onClick={() => void carregar()}>
-            {t("Tentar de novo")}
+            {t("Try again")}
           </Button>
         </Card>
       </div>
@@ -192,7 +192,7 @@ export function PainelDeProvedores() {
   }
 
   if (!dados) {
-    return <div className="p-6 text-sm text-muted-foreground">{t("Carregando…")}</div>;
+    return <div className="p-6 text-sm text-muted-foreground">{t("Loading…")}</div>;
   }
 
   const semChave = dados.credenciais.length === 0;
@@ -200,22 +200,22 @@ export function PainelDeProvedores() {
   return (
     <div className="mx-auto w-full max-w-5xl p-6" data-testid="painel-de-provedores">
       <header className="mb-6">
-        <h1 className="text-2xl font-semibold tracking-tight">{t("Provedores de IA")}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("AI providers")}</h1>
         <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-          {t("Seu sistema usa inteligência artificial em")} {dados.pontos.length}{" "}
-          {t("lugares diferentes. Aqui você vê qual está atendendo cada um — e troca, se quiser.")}
+          {t("Your system uses artificial intelligence in")} {dados.pontos.length}{" "}
+          {t("different places. Here you see which one is handling each — and switch, if you want.")}
         </p>
       </header>
 
       {semChave && (
         <Card className="mb-6 border-amber-500/40 bg-amber-500/5 p-4" data-testid="aviso-sem-chave">
           <p className="text-sm">
-            {t("Você ainda não cadastrou a chave da sua IA principal, a que conversa com os clientes.")}{" "}
+            {t("You haven't registered the key for your main AI yet — the one that talks to clients.")}{" "}
             {/* Só é verdade quando a instalação tem chave; sem ela, a frase
                 contradizia o cartão do Jev logo abaixo. */}
-            {dados.instalacaoTemChave && t("Enquanto isso, o atendimento usa a chave que veio na instalação.")}{" "}
+            {dados.instalacaoTemChave && t("In the meantime, the conversation uses the key that came with the installation.")}{" "}
             <Link className="underline underline-offset-4" href="/app/ai/credentials">
-              {t("Cadastrar uma chave")}
+              {t("Register a key")}
             </Link>
           </p>
         </Card>
@@ -243,8 +243,8 @@ export function PainelDeProvedores() {
                 data-testid={`avancado-${papel}`}
                 onClick={() => setAvancado((a) => ({ ...a, [papel]: !a[papel] }))}
               >
-                {avancado[papel] ? t("Ocultar") : t("Configuração avançada")} ({pontos.length}{" "}
-                {pontos.length === 1 ? t("ponto") : t("pontos")})
+                {avancado[papel] ? t("Hide") : t("Advanced settings")} ({pontos.length}{" "}
+                {pontos.length === 1 ? t("point") : t("points")})
               </Button>
             </div>
 
@@ -311,7 +311,7 @@ function CartaoDoPadrao({ dados, aoSalvar }: { dados: Dados; aoSalvar: () => Pro
       });
       const json = await res.json();
       if (!res.ok) {
-        toast.error(json?.error?.message ? t(json.error.message) : t("não consegui salvar"));
+        toast.error(json?.error?.message ? t(json.error.message) : t("couldn't save"));
         return;
       }
       // Sem catálogo sincronizado a rota grava, mas avisa que não deu para
@@ -319,7 +319,7 @@ function CartaoDoPadrao({ dados, aoSalvar }: { dados: Dados; aoSalvar: () => Pro
       // "salvou" que só falha depois, em todo ponto herdado pelo padrão.
       const avisos: string[] = json?.data?.avisos ?? [];
       if (avisos.length > 0) avisos.forEach((a) => toast.warning(t(a)));
-      else toast.success(`${t("O padrão agora é")} ${modelId}`);
+      else toast.success(`${t("The default is now")} ${modelId}`);
       await aoSalvar();
     } finally {
       setSalvando(false);
@@ -328,15 +328,15 @@ function CartaoDoPadrao({ dados, aoSalvar }: { dados: Dados; aoSalvar: () => Pro
 
   return (
     <Card className="mb-6 p-4" data-testid="cartao-do-padrao">
-      <h2 className="text-base font-semibold">{t("Modelo padrão")}</h2>
+      <h2 className="text-base font-semibold">{t("Default model")}</h2>
       <p className="mt-1 text-sm text-muted-foreground">
-        {t("Vale em todo ponto que você não configurou individualmente — hoje,")} {herdam.length}{" "}
-        {t("de")} {dados.pontos.length}. {t("Trocar aqui muda todos eles de uma vez.")}
+        {t("Applies to every point you haven't configured individually — today,")} {herdam.length}{" "}
+        {t("of")} {dados.pontos.length}. {t("Changing it here changes all of them at once.")}
       </p>
 
       <div className="mt-4 flex flex-wrap items-end gap-3">
         <div className="min-w-48">
-          <Label className="text-xs">{t("Provedor")}</Label>
+          <Label className="text-xs">{t("Provider")}</Label>
           <Select
             value={provider}
             onValueChange={(v) => {
@@ -361,7 +361,7 @@ function CartaoDoPadrao({ dados, aoSalvar }: { dados: Dados; aoSalvar: () => Pro
         </div>
 
         <div className="min-w-64">
-          <Label className="text-xs">{t("Modelo")}</Label>
+          <Label className="text-xs">{t("Model")}</Label>
           {/*
             AQUI VALE A MESMA REGRA DO `CartaoDoPonto`, e pelo mesmo motivo: o
             `baseline.sql` semeia `ai_models` só para anthropic/openai/google, e
@@ -382,14 +382,14 @@ function CartaoDoPadrao({ dados, aoSalvar }: { dados: Dados; aoSalvar: () => Pro
               />
               <p className="mt-1 text-xs text-muted-foreground">
                 {t(
-                  "O catálogo deste provedor ainda não foi baixado. Digite o identificador do modelo como o provedor o nomeia — a lista completa aparece sozinha depois da primeira sincronização.",
+                  "This provider's catalog hasn't been downloaded yet. Type the model identifier the way the provider names it — the full list will appear on its own after the first sync.",
                 )}
               </p>
             </>
           ) : (
             <Select value={modelId} onValueChange={setModelId}>
               <SelectTrigger data-testid="padrao-modelo">
-                <SelectValue placeholder={t("escolha")} />
+                <SelectValue placeholder={t("choose")} />
               </SelectTrigger>
               <SelectContent>
                 {modelosDoProvedor.map((m) => (
@@ -409,7 +409,7 @@ function CartaoDoPadrao({ dados, aoSalvar }: { dados: Dados; aoSalvar: () => Pro
             onClick={() => void salvar()}
             data-testid="salvar-padrao"
           >
-            {salvando ? t("Salvando…") : t("Salvar padrão")}
+            {salvando ? t("Saving…") : t("Save default")}
           </Button>
         )}
       </div>
@@ -420,7 +420,7 @@ function CartaoDoPadrao({ dados, aoSalvar }: { dados: Dados; aoSalvar: () => Pro
         <p className="mt-3 text-xs text-muted-foreground" data-testid="padrao-especialistas">
           {especialistas.length}{" "}
           {t(
-            "pontos precisam de um modelo especialista (embedding ou áudio) e não seguem este padrão — configure cada um abaixo:",
+            "points need a specialist model (embedding or audio) and don't follow this default — configure each one below:",
           )}{" "}
           {especialistas.map((p) => t(p.rotulo)).join(", ")}.
         </p>
@@ -502,8 +502,8 @@ function CartaoDeVoz({ podeEditar }: { podeEditar: boolean }) {
     }
     setErroDeFormato(
       problema === "vazio"
-        ? t("Informe um Voice ID.")
-        : t("Voice ID inválido: use só letras, números, hífen e sublinhado (8 a 64 caracteres)."),
+        ? t("Enter a Voice ID.")
+        : t("Invalid Voice ID: use only letters, numbers, hyphens and underscores (8 to 64 characters)."),
     );
     return null;
   }
@@ -518,7 +518,7 @@ function CartaoDeVoz({ podeEditar }: { podeEditar: boolean }) {
         voice_id: id,
       });
       setVoiceId(res.data.voiceId);
-      toast.success(`${t("Voz salva:")} ${res.data.voiceId}`);
+      toast.success(`${t("Voice saved:")} ${res.data.voiceId}`);
     } catch (err) {
       showApiError(err);
     } finally {
@@ -559,18 +559,18 @@ function CartaoDeVoz({ podeEditar }: { podeEditar: boolean }) {
 
   return (
     <Card className="mb-6 space-y-3 p-4" data-testid="cartao-de-voz">
-      <h2 className="text-base font-semibold">{t("Voz do agente")}</h2>
+      <h2 className="text-base font-semibold">{t("Agent voice")}</h2>
       <p className="text-sm text-muted-foreground">
         {t(
-          "Qual voz sai quando um agente responde em áudio — ligado por versão, no editor do agente. Precisa de uma credencial do ElevenLabs validada.",
+          "Which voice is used when an agent replies in audio — turned on per version, in the agent editor. Needs a validated ElevenLabs credential.",
         )}
       </p>
 
       {!temCredencial && (
         <p className="text-sm text-amber-600 dark:text-amber-500">
-          {t("Sem credencial do ElevenLabs validada ainda.")}{" "}
+          {t("No validated ElevenLabs credential yet.")}{" "}
           <Link className="underline underline-offset-4" href="/app/ai/credentials">
-            {t("Cadastrar em Credenciais")}
+            {t("Add in Credentials")}
           </Link>
         </p>
       )}
@@ -578,7 +578,7 @@ function CartaoDeVoz({ podeEditar }: { podeEditar: boolean }) {
       {temCredencial && !catalogoVeioDoProvedor && (
         <p className="text-xs text-muted-foreground" data-testid="voz-catalogo-antigo">
           {t(
-            "Não consegui listar as vozes no ElevenLabs agora. A lista abaixo é a da última validação da credencial — e colar um Voice ID continua funcionando.",
+            "I couldn't list the voices on ElevenLabs right now. The list below is from the credential's last validation — and pasting a Voice ID still works.",
           )}
         </p>
       )}
@@ -597,8 +597,8 @@ function CartaoDeVoz({ podeEditar }: { podeEditar: boolean }) {
               }}
               disabled={!podeEditar}
             >
-              <SelectTrigger data-testid="voz-escolher-da-lista" aria-label={t("Escolher da lista")}>
-                <SelectValue placeholder={t("escolha da lista")} />
+              <SelectTrigger data-testid="voz-escolher-da-lista" aria-label={t("Choose from the list")}>
+                <SelectValue placeholder={t("choose from the list")} />
               </SelectTrigger>
               <SelectContent>
                 {catalogo.map((voz) => (
@@ -625,7 +625,7 @@ function CartaoDeVoz({ podeEditar }: { podeEditar: boolean }) {
           />
           <p className="text-xs text-muted-foreground">
             {t(
-              "Escolha da lista ou cole o ID de qualquer voz da sua conta, inclusive uma que não apareça aqui.",
+              "Choose from the list or paste the ID of any voice in your account, including one that doesn't show up here.",
             )}
           </p>
           {erroDeFormato !== null && (
@@ -642,7 +642,7 @@ function CartaoDeVoz({ podeEditar }: { podeEditar: boolean }) {
           onClick={() => void ouvirPrevia()}
           data-testid="voz-ouvir-previa"
         >
-          {ouvindo ? t("Gerando…") : t("Ouvir prévia")}
+          {ouvindo ? t("Generating…") : t("Play preview")}
         </Button>
 
         {podeEditar && (
@@ -652,14 +652,14 @@ function CartaoDeVoz({ podeEditar }: { podeEditar: boolean }) {
             onClick={() => void salvar()}
             data-testid="voz-salvar"
           >
-            {salvando ? t("Salvando…") : t("Salvar voz")}
+            {salvando ? t("Saving…") : t("Save voice")}
           </Button>
         )}
       </div>
 
       {erroDoProvedor !== null && (
         <p className="text-xs text-destructive" role="alert" data-testid="voz-erro-do-provedor">
-          {t("O provedor recusou esta voz:")} {erroDoProvedor}
+          {t("The provider rejected this voice:")} {erroDoProvedor}
         </p>
       )}
 
@@ -670,13 +670,13 @@ function CartaoDeVoz({ podeEditar }: { podeEditar: boolean }) {
 
 function ResumoDoGrupo({ pontos }: { pontos: Ponto[] }) {
   const t = useT();
-  const modelos = [...new Set(pontos.map((p) => p.efetivo.modelId ?? t("não definido")))];
+  const modelos = [...new Set(pontos.map((p) => p.efetivo.modelId ?? t("not defined")))];
   const comAviso = pontos.filter((p) => p.avisos.length > 0).length;
 
   return (
     <Card className="p-4">
       <div className="flex flex-wrap items-center gap-2 text-sm">
-        <span className="text-muted-foreground">{t("Usando:")}</span>
+        <span className="text-muted-foreground">{t("Using:")}</span>
         {modelos.map((m) => (
           <Badge key={m} variant="secondary" className="font-mono text-xs">
             {m}
@@ -686,8 +686,8 @@ function ResumoDoGrupo({ pontos }: { pontos: Ponto[] }) {
       {comAviso > 0 && (
         <p className="mt-2 text-sm text-amber-600 dark:text-amber-500" data-testid="grupo-com-aviso">
           {comAviso === 1
-            ? t("1 ponto deste grupo precisa da sua atenção.")
-            : `${comAviso} ${t("pontos deste grupo precisam da sua atenção.")}`}
+            ? t("1 item in this group needs your attention.")
+            : `${comAviso} ${t("points in this group need your attention.")}`}
         </p>
       )}
     </Card>
@@ -766,7 +766,7 @@ function CartaoDoPonto({
         // A mensagem do servidor é escrita para leigo (ver validar-binding.ts).
         // `t()` repassa direto quando não há entrada no dicionário — não é
         // traduzir de novo, é a mesma degradação graciosa do resto do app.
-        toast.error(json?.error?.message ? t(json.error.message) : t("não consegui salvar"));
+        toast.error(json?.error?.message ? t(json.error.message) : t("couldn't save"));
         return;
       }
       const avisos: string[] = json?.data?.avisos ?? [];
@@ -775,7 +775,7 @@ function CartaoDoPonto({
         // No ponto com menu, quem escolheu "Automático" lê "Automático", e não o
         // par técnico por trás da opção (openai/whisper-1 mesmo sem chave OpenAI).
         const escolhida = opcoesFixas?.find((o) => o.provider === provider && o.modelId === modelId);
-        toast.success(`"${t(ponto.rotulo)}" ${t("agora usa")} ${escolhida ? t(escolhida.rotulo) : modelId}`);
+        toast.success(`"${t(ponto.rotulo)}" ${t("now uses")} ${escolhida ? t(escolhida.rotulo) : modelId}`);
       }
       await aoSalvar();
     } finally {
@@ -805,12 +805,12 @@ function CartaoDoPonto({
             <h3 className="font-medium">{t(ponto.rotulo)}</h3>
             {ponto.exige.tools && (
               <Badge variant="outline" className="text-xs">
-                {t("precisa de ferramentas")}
+                {t("needs tools")}
               </Badge>
             )}
             {ponto.fixo && (
               <Badge variant="secondary" className="text-xs">
-                {t("fixo")}
+                {t("fixed")}
               </Badge>
             )}
           </div>
@@ -820,9 +820,9 @@ function CartaoDoPonto({
           {oJevAqui && (
             <p className="mt-1 text-xs text-accent" data-testid={`jev-no-ponto-${ponto.id}`}>
               {oJevAqui === "observacao"
-                ? t("O Jev observa; o modelo abaixo ainda decide.")
+                ? t("Jev observes; the model below still decides.")
                 : oJevAqui === "sozinho"
-                  ? t("O Jev mede sozinho: não há modelo de reserva.")
+                  ? t("Jev measures alone: there’s no backup model.")
                   : t(oJevAqui.decide)}
             </p>
           )}
@@ -835,7 +835,7 @@ function CartaoDoPonto({
 
       {/* O que a pessoa VÊ quando este ponto falha. É a razão de a tela existir. */}
       <p className="mt-3 rounded-md bg-muted/50 p-2 text-xs text-muted-foreground">
-        <span className="font-medium">{t("Se falhar:")}</span> {t(ponto.sintomaDeFalha)}
+        <span className="font-medium">{t("If it fails:")}</span> {t(ponto.sintomaDeFalha)}
       </p>
 
       {ponto.avisos.map((a) => (
@@ -856,9 +856,9 @@ function CartaoDoPonto({
 
       {ponto.mandadoPeloAgente && (
         <p className="mt-2 text-xs text-muted-foreground">
-          {t("Este ponto usa o modelo definido na versão publicada do agente.")}{" "}
+          {t("This point uses the model set in the agent's published version.")}{" "}
           <Link className="underline underline-offset-4" href="/app/ai/agents">
-            {t("Configurar no agente")}
+            {t("Configure on the agent")}
           </Link>
         </p>
       )}
@@ -883,7 +883,7 @@ function CartaoDoPonto({
       {editavelComoMenu && opcoesFixas && (
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <div>
-            <Label className="text-xs">{t("Serviço")}</Label>
+            <Label className="text-xs">{t("Service")}</Label>
             <Select
               value={`${provider}|${modelId}`}
               onValueChange={(v) => {
@@ -907,10 +907,10 @@ function CartaoDoPonto({
           </div>
 
           <div>
-            <Label className="text-xs">{t("Chave")}</Label>
+            <Label className="text-xs">{t("Key")}</Label>
             <Select value={credentialId} onValueChange={setCredentialId}>
               <SelectTrigger data-testid={`chave-${ponto.id}`}>
-                <SelectValue placeholder={t("da instalação")} />
+                <SelectValue placeholder={t("from the installation")} />
               </SelectTrigger>
               <SelectContent>
                 {credsDoProvider.map((c) => (
@@ -929,7 +929,7 @@ function CartaoDoPonto({
               onClick={() => void salvar()}
               data-testid={`salvar-${ponto.id}`}
             >
-              {salvando ? t("Salvando…") : t("Salvar")}
+              {salvando ? t("Saving…") : t("Save")}
             </Button>
           </div>
         </div>
@@ -938,7 +938,7 @@ function CartaoDoPonto({
       {editavel && (
         <div className="mt-4 grid gap-3 sm:grid-cols-3">
           <div>
-            <Label className="text-xs">{t("Provedor")}</Label>
+            <Label className="text-xs">{t("Provider")}</Label>
             <Select
               value={provider}
               onValueChange={(v) => {
@@ -961,7 +961,7 @@ function CartaoDoPonto({
           </div>
 
           <div>
-            <Label className="text-xs">{t("Modelo")}</Label>
+            <Label className="text-xs">{t("Model")}</Label>
             {/*
               Catálogo vazio não pode ser beco sem saída. O `baseline.sql` semeia
               `ai_models` só para anthropic/openai/google; os da OpenRouter só
@@ -982,20 +982,20 @@ function CartaoDoPonto({
                 />
                 <p className="mt-1 text-xs text-muted-foreground">
                   {t(
-                    "O catálogo deste provedor ainda não foi baixado. Digite o identificador do modelo como o provedor o nomeia — a lista completa aparece sozinha depois da primeira sincronização.",
+                    "This provider's catalog hasn't been downloaded yet. Type the model identifier the way the provider names it — the full list will appear on its own after the first sync.",
                   )}
                 </p>
               </>
             ) : (
               <Select value={modelId} onValueChange={setModelId}>
                 <SelectTrigger data-testid={`modelo-${ponto.id}`}>
-                  <SelectValue placeholder={t("escolha")} />
+                  <SelectValue placeholder={t("choose")} />
                 </SelectTrigger>
                 <SelectContent>
                   {modelosDoProvider.map((m) => (
                     <SelectItem key={m.model_id} value={m.model_id}>
                       {m.display_name}
-                      {ponto.exige.tools && !m.supports_tools ? ` — ${t("sem ferramentas")}` : ""}
+                      {ponto.exige.tools && !m.supports_tools ? ` — ${t("no tools")}` : ""}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -1004,10 +1004,10 @@ function CartaoDoPonto({
           </div>
 
           <div>
-            <Label className="text-xs">{t("Chave")}</Label>
+            <Label className="text-xs">{t("Key")}</Label>
             <Select value={credentialId} onValueChange={setCredentialId}>
               <SelectTrigger data-testid={`chave-${ponto.id}`}>
-                <SelectValue placeholder={t("da instalação")} />
+                <SelectValue placeholder={t("from the installation")} />
               </SelectTrigger>
               <SelectContent>
                 {credsDoProvider.map((c) => (
@@ -1021,7 +1021,7 @@ function CartaoDoPonto({
 
           {aceitaEndpointProprio && (
             <div className="sm:col-span-3">
-              <Label className="text-xs">{t("Endereço próprio (opcional)")}</Label>
+              <Label className="text-xs">{t("Own address (optional)")}</Label>
               <Input
                 value={baseUrl}
                 onChange={(e) => setBaseUrl(e.target.value)}
@@ -1030,7 +1030,7 @@ function CartaoDoPonto({
               />
               <p className="mt-1 text-xs text-muted-foreground">
                 {t(
-                  "Deixe em branco para usar o endereço oficial do provedor. Use isto para apontar para um gateway compatível com a API da OpenAI. Um endereço na rede do servidor só funciona se quem administra a instalação o tiver liberado em Administração › Destinos internos — e, mesmo liberado, ele não vale para o endereço que esta empresa escolhe aqui.",
+                  "Leave blank to use the provider's official address. Use this to point to a gateway compatible with the OpenAI API. An address on the server's network only works if whoever manages the installation has allowed it under Administration › Internal destinations — and even then, it doesn't apply to the address this company chooses here.",
                 )}
               </p>
             </div>
@@ -1043,7 +1043,7 @@ function CartaoDoPonto({
               onClick={() => void salvar()}
               data-testid={`salvar-${ponto.id}`}
             >
-              {salvando ? t("Salvando…") : t("Salvar")}
+              {salvando ? t("Saving…") : t("Save")}
             </Button>
           </div>
         </div>

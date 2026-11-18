@@ -42,7 +42,7 @@ describe("reenvio recusado de novo, pelo apiClient real", () => {
     vi.stubGlobal("fetch", vi.fn(async () => respostaDaRota("failed", "channel_disabled")));
     await reenviar();
     expect(toastErro).toHaveBeenCalledTimes(1);
-    expect(toastErro.mock.calls[0]?.[0]).toBe("A mensagem não saiu de novo.");
+    expect(toastErro.mock.calls[0]?.[0]).toBe("The message didn't go out again.");
   });
 
   it("corpo { data: { status: 'queued' } } não avisa", async () => {

@@ -12,11 +12,11 @@ import { traduzirLimiteDoPlano } from "@/lib/cobranca/limites";
 
 export async function GET(): Promise<Response> {
   const requestId = randomUUID();
-  const user = await loadAuthUser(); if (!user) return fail("unauthenticated", "Sessão expirada", 401, { requestId });
+  const user = await loadAuthUser(); if (!user) return fail("unauthenticated", "Session expired", 401, { requestId });
   const ativa = await orgAtivaDaApi(user, requestId);
   if (!ativa.ok) return ativa.response;
-  const org = ativa.org; if (!org) return fail("tenant_not_found", "Sem organização ativa", 404, { requestId });
-  if (await mfaEmDivida()) return fail("mfa_required", "Confirme a verificação em duas etapas.", 403, { requestId });
+  const org = ativa.org; if (!org) return fail("tenant_not_found", "No active organization", 404, { requestId });
+  if (await mfaEmDivida()) return fail("mfa_required", "Confirm two-step verification.", 403, { requestId });
   const waha = getWahaClient(); if (!waha) return ok({ status: "WAHA_NOT_CONFIGURED", session: null }, { requestId });
   try {
     const db = await createClient(); const channel = await loadOnboardingChannel(db, org.orgId);
@@ -35,7 +35,7 @@ export async function POST(req: Request): Promise<Response> {
   const requestId = randomUUID();
   const auth = await requireRole("admin", { requestId, resource: "channel_sessions", allowPlatformAdmin: true });
   if (!auth.ok) return auth.response;
-  if (await mfaEmDivida()) return fail("mfa_required", "Confirme a verificação em duas etapas.", 403, { requestId });
+  if (await mfaEmDivida()) return fail("mfa_required", "Confirm two-step verification.", 403, { requestId });
   const waha = getWahaClient(); if (!waha) return fail("waha_not_configured", "O serviço de conexão está indisponível. Tente novamente.", 503, { requestId });
   try {
     const result = await connectWahaChannel(await createClient(), createAdminClient(), waha, {
@@ -51,6 +51,6 @@ export async function POST(req: Request): Promise<Response> {
         : error.code === "connection_session_name_too_long" ? "O identificador desta conexão passou do limite que o WhatsApp aceita. Nada foi criado no WhatsApp — atualize o sistema e tente novamente."
         : "Não foi possível concluir a conexão. Tente novamente ou repare o número em Conexões.",
       error.status, { requestId, details: error.technical });
-    return fail("internal_error", "Não foi possível concluir a conexão. Tente novamente.", 500, { requestId });
+    return fail("internal_error", "We couldn't complete the connection. Try again.", 500, { requestId });
   }
 }

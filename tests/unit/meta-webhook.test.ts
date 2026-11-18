@@ -127,7 +127,7 @@ describe("parseMetaWebhook", () => {
               field: "messages",
               value: {
                 metadata: { phone_number_id: "1103328999528818" },
-                contacts: [{ wa_id: "5531998966398", profile: { name: "Cliente" } }],
+                contacts: [{ wa_id: "5531998966398", profile: { name: "Client" } }],
                 messages: [
                   {
                     id: "wamid.C",

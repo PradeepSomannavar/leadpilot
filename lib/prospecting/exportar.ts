@@ -161,9 +161,9 @@ export function naLista(c: CandidatoDaLista): boolean {
 export const SITUACOES_DA_EMPRESA = [
   "respondeu",
   "abordada",
-  "envio não confirmado",
-  "não abordada",
-  "fora da fila",
+  "send not confirmed",
+  "not contacted",
+  "out of the queue",
 ] as const;
 export type SituacaoDaEmpresa = (typeof SITUACOES_DA_EMPRESA)[number];
 
@@ -192,9 +192,9 @@ export type SituacaoDaEmpresa = (typeof SITUACOES_DA_EMPRESA)[number];
 export function situacaoDaEmpresa(c: CandidatoDaLista): SituacaoDaEmpresa {
   if (c.respondeu === true) return "respondeu";
   if (c.status === "sent") return "abordada";
-  if (c.attempted_at != null || c.status === "sending") return "envio não confirmado";
-  if (naoAbordada(c)) return "não abordada";
-  return "fora da fila";
+  if (c.attempted_at != null || c.status === "sending") return "send not confirmed";
+  if (naoAbordada(c)) return "not contacted";
+  return "out of the queue";
 }
 
 export interface ResumoDaLista {

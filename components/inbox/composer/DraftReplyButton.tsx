@@ -34,7 +34,7 @@ export function DraftReplyButton({ conversationId, onDraft, disabled }: Props) {
             size="icon"
             variant="ghost"
             className="h-9 w-9 shrink-0"
-            aria-label={t("Sugerir resposta")}
+            aria-label={t("Suggest reply")}
             aria-busy={mutation.isPending}
             disabled={disabled || mutation.isPending}
             onClick={() => {
@@ -46,7 +46,7 @@ export function DraftReplyButton({ conversationId, onDraft, disabled }: Props) {
             <Sparkle size={18} weight={mutation.isPending ? "duotone" : "regular"} aria-hidden />
           </Button>
         </TooltipTrigger>
-        <TooltipContent>{t("Sugerir resposta")}</TooltipContent>
+        <TooltipContent>{t("Suggest reply")}</TooltipContent>
       </Tooltip>
     </TooltipProvider>
   );

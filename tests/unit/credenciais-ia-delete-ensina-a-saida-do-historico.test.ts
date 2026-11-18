@@ -72,7 +72,7 @@ const cred = {
   id,
   organization_id: org,
   provider: "anthropic",
-  label: "Produção",
+  label: "Production",
   api_key_last4: "abcd",
 };
 
@@ -84,7 +84,7 @@ function versao(over: { id?: string; status?: string; version_number?: number; n
     status: over.status ?? "draft",
     ai_agents: {
       id: "a1",
-      name: over.nome ?? "Atendimento",
+      name: over.nome ?? "Support",
       archived_at: null,
       published_version_id: null,
     },
@@ -112,7 +112,7 @@ beforeEach(() => {
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
     org: { orgId: org, role: "admin", name: "Org" },
-    user: { id: "actor", idioma: "pt-BR" },
+    user: { id: "actor", idioma: "en" },
   } as Awaited<ReturnType<typeof requireRole>>);
 });
 
@@ -154,7 +154,7 @@ describe("DELETE /api/v1/ai/credentials/:id ensina a saída do histórico", () =
     expect(body.error.message).toContain("Triagem v3");
     expect(body.error.message).toContain("já saiu do rascunho");
     // E diz a saída REAL: editar a credencial no lugar (o id não muda).
-    expect(body.error.message).toContain("Editar credencial");
+    expect(body.error.message).toContain("Edit credential");
     expect(body.error.message).toContain("não pode ser excluída enquanto esse histórico existir");
     // A instrução impossível para versão congelada não aparece mais.
     expect(body.error.message).not.toContain("Aponte essa versão para outra chave");
@@ -168,11 +168,11 @@ describe("DELETE /api/v1/ai/credentials/:id ensina a saída do histórico", () =
   });
 
   it("publicada também é congelada — não é só superseded", async () => {
-    comVersoes([versao({ id: "v2", version_number: 2, status: "published", nome: "Atendimento" })]);
+    comVersoes([versao({ id: "v2", version_number: 2, status: "published", nome: "Support" })]);
 
     const body = await (await invocar()).json();
 
-    expect(body.error.message).toContain("Editar credencial");
+    expect(body.error.message).toContain("Edit credential");
     expect(body.error.message).not.toContain("Aponte essa versão para outra chave");
     expect(body.error.details.immutable_count).toBe(1);
   });
@@ -180,7 +180,7 @@ describe("DELETE /api/v1/ai/credentials/:id ensina a saída do histórico", () =
   it("rascunho junto de congelada: avisa que repontar o rascunho não desbloqueia", async () => {
     comVersoes([
       versao({ id: "v3", version_number: 3, status: "superseded", nome: "Triagem" }),
-      versao({ id: "v2", version_number: 2, status: "draft", nome: "Atendimento" }),
+      versao({ id: "v2", version_number: 2, status: "draft", nome: "Support" }),
     ]);
 
     const body = await (await invocar()).json();
@@ -189,7 +189,7 @@ describe("DELETE /api/v1/ai/credentials/:id ensina a saída do histórico", () =
     expect(body.error.message).toContain("Triagem v3");
     expect(body.error.message).toContain("Atendimento v2");
     expect(body.error.message).toContain("Repontar a versão em rascunho não desbloqueia a exclusão");
-    expect(body.error.message).toContain("Editar credencial");
+    expect(body.error.message).toContain("Edit credential");
     expect(body.error.message).not.toContain("Aponte essas versões para outra chave");
     expect(body.error.details).toMatchObject({ count: 2, immutable_count: 1 });
   });
@@ -200,7 +200,7 @@ describe("DELETE /api/v1/ai/credentials/:id ensina a saída do histórico", () =
     const body = await (await invocar()).json();
 
     expect(body.error.message).toContain("Aponte essa versão para outra chave");
-    expect(body.error.message).not.toContain("Editar credencial");
+    expect(body.error.message).not.toContain("Edit credential");
     expect(body.error.details.immutable_count).toBe(0);
   });
 });

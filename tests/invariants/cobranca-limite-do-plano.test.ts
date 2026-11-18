@@ -59,7 +59,7 @@ describe("fn_cobranca_ligada e fn_limite_do_plano", () => {
   it("⭐ chave desligada ou ausente: nenhum limite, mesmo com assinatura", () => {
     for (const estado of ["ausente", "desligado"] as const) {
       chaveDeCobranca(estado);
-      for (const recurso of RECURSOS_DO_PLANO) expect(limite(ORG_COM_TETO, recurso), `${estado}/${recurso}`).toBe("sem limite");
+      for (const recurso of RECURSOS_DO_PLANO) expect(limite(ORG_COM_TETO, recurso), `${estado}/${recurso}`).toBe("no limit");
     }
   });
 
@@ -73,8 +73,8 @@ describe("fn_cobranca_ligada e fn_limite_do_plano", () => {
   it("plano sem teto e org sem assinatura (isenta): sem limite", () => {
     chaveDeCobranca("ligado");
     for (const recurso of RECURSOS_DO_PLANO) {
-      expect(limite(ORG_SEM_TETO, recurso), recurso).toBe("sem limite");
-      expect(limite(ORG_ISENTA, recurso), recurso).toBe("sem limite");
+      expect(limite(ORG_SEM_TETO, recurso), recurso).toBe("no limit");
+      expect(limite(ORG_ISENTA, recurso), recurso).toBe("no limit");
     }
   });
 

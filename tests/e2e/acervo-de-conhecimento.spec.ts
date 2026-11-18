@@ -226,7 +226,7 @@ test.describe("acervo de conhecimento", () => {
 
     // "Esperando a chave" e "Ainda não preparado" são estados DIFERENTES, e a
     // diferença é a única coisa acionável: um pede uma ação, o outro é espera.
-    await expect(page.getByText("Esperando a chave").first()).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText("Waiting for the key").first()).toBeVisible({ timeout: 20_000 });
   });
 
   test("com a chave cadastrada pela tela, perguntas e respostas viram trecho buscável", async () => {
@@ -254,10 +254,10 @@ test.describe("acervo de conhecimento", () => {
     await page.reload();
 
     const cartao = page.locator('[data-testid^="material-"]').filter({ hasText: NOME_FAQ }).first();
-    await expect(cartao.getByText("O agente já sabe")).toBeVisible({ timeout: 30_000 });
+    await expect(cartao.getByText("The agent already knows")).toBeVisible({ timeout: 30_000 });
 
     // A contagem não basta: o que a pessoa precisa é ver o QUE ele leu.
-    await cartao.getByRole("button", { name: "Ver o que ele aprendeu" }).click();
+    await cartao.getByRole("button", { name: "See what it learned" }).click();
     await expect(page.getByTestId("material-trechos-lista")).toContainText("2 a 3 dias úteis");
   });
 
@@ -282,9 +282,9 @@ test.describe("acervo de conhecimento", () => {
     await page.reload();
 
     const cartao = page.locator('[data-testid^="material-"]').filter({ hasText: NOME_DOC }).first();
-    await expect(cartao.getByText("O agente já sabe")).toBeVisible({ timeout: 30_000 });
+    await expect(cartao.getByText("The agent already knows")).toBeVisible({ timeout: 30_000 });
 
-    await cartao.getByRole("button", { name: "Ver o que ele aprendeu" }).click();
+    await cartao.getByRole("button", { name: "See what it learned" }).click();
     await expect(page.getByTestId("material-trechos-lista")).toContainText("30 dias corridos");
   });
 
@@ -325,6 +325,6 @@ test.describe("acervo de conhecimento", () => {
       .locator('[data-testid^="material-"]')
       .filter({ hasText: NOME_DOC })
       .first();
-    await expect(cartaoDoc.getByText("nenhum assistente ainda")).toBeVisible();
+    await expect(cartaoDoc.getByText("no assistant yet")).toBeVisible();
   });
 });

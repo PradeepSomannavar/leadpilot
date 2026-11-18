@@ -24,7 +24,7 @@ import {
 
 const SUFIXO = `${Date.now()}`.slice(-7);
 const NOME_DO_FUNIL = `QA L12 ${SUFIXO}`;
-const MOTIVOS = ["Sem orçamento", "Fora do perfil"];
+const MOTIVOS = ["No budget", "Fora do perfil"];
 
 let c: Creds;
 let pipelineId = "";
@@ -66,10 +66,10 @@ test.describe("Lote 12 — quadro do funil", () => {
     pipelineId = (funil as { id: string }).id;
 
     for (const [nome, pos, perda] of [
-      ["Entrada", 1000, false],
-      ["Perdido", 2000, true],
-      ["Conversa", 3000, false],
-      ["Proposta", 4000, false],
+      ["Income", 1000, false],
+      ["Lost", 2000, true],
+      ["Conversation", 3000, false],
+      ["Proposal", 4000, false],
     ] as [string, number, boolean][]) {
       const { data, error: e } = await admin
         .from("crm_stages")
@@ -134,8 +134,8 @@ test.describe("Lote 12 — quadro do funil", () => {
     await abreQuadro(page, pipelineId, `Menu ${SUFIXO}`);
     const card = page.getByRole("group", { name: `Negócio: Menu ${SUFIXO}` });
 
-    await card.getByRole("button", { name: "Ações do negócio" }).click();
-    await page.getByRole("menuitem", { name: "Marcar como perdido" }).click();
+    await card.getByRole("button", { name: "Deal actions" }).click();
+    await page.getByRole("menuitem", { name: "Mark as lost" }).click();
     const dialogo = page.getByRole("dialog");
     await expect(dialogo).toBeVisible();
 
@@ -150,7 +150,7 @@ test.describe("Lote 12 — quadro do funil", () => {
     const resposta = page.waitForResponse(
       (r) => r.url().includes(`/leads/${leads.menu}/lose`) && r.request().method() === "POST",
     );
-    await page.getByRole("button", { name: "Confirmar" }).click();
+    await page.getByRole("button", { name: "Confirm" }).click();
     const r = await resposta;
     registra(`#938 menu · POST /lose = ${r.status()}`);
     expect(r.status()).toBe(200);
@@ -161,7 +161,7 @@ test.describe("Lote 12 — quadro do funil", () => {
       .eq("id", leads.menu)
       .single();
     registra(`#938 menu · banco = ${JSON.stringify(data)}`);
-    expect(data).toMatchObject({ status: "lost", lost_reason: "Sem orçamento" });
+    expect(data).toMatchObject({ status: "lost", lost_reason: "No budget" });
     await captura(page, "938-02-menu-card-perdido");
   });
 
@@ -172,11 +172,11 @@ test.describe("Lote 12 — quadro do funil", () => {
     await login(page, c.users.manager!.email, c.password);
     await abreQuadro(page, pipelineId, `Outro ${SUFIXO}`);
     const card = page.getByRole("group", { name: `Negócio: Outro ${SUFIXO}` });
-    await card.getByRole("button", { name: "Ações do negócio" }).click();
-    await page.getByRole("menuitem", { name: "Marcar como perdido" }).click();
+    await card.getByRole("button", { name: "Deal actions" }).click();
+    await page.getByRole("menuitem", { name: "Mark as lost" }).click();
 
     await page.locator('input[name="lost-reason"][value="other"]').check();
-    const confirmar = page.getByRole("button", { name: "Confirmar" });
+    const confirmar = page.getByRole("button", { name: "Confirm" });
     registra(`#938 outro · vazio, Confirmar habilitado = ${await confirmar.isEnabled()}`);
     expect(await confirmar.isEnabled()).toBe(true);
     await expect(page.getByText(/cadastre em CRM › Ver tudo em CRM › Etapas do funil/)).toBeVisible();
@@ -233,7 +233,7 @@ test.describe("Lote 12 — quadro do funil", () => {
 
     // Antes, o move saía sem motivo e voltava 422 com um aviso; agora a janela
     // pede o motivo ANTES de o move sair.
-    const dialogo = page.getByRole("dialog", { name: "Marcar como perdido" });
+    const dialogo = page.getByRole("dialog", { name: "Mark as lost" });
     await expect(dialogo).toBeVisible({ timeout: 10_000 });
     registra(`#935 arrasto · janela aberta · POSTs /move antes do motivo = ${moves.length}`);
     expect(moves).toEqual([]);
@@ -243,7 +243,7 @@ test.describe("Lote 12 — quadro do funil", () => {
     const resposta = page.waitForResponse(
       (r) => r.url().includes(`/leads/${leads.arrasto}/move`) && r.request().method() === "POST",
     );
-    await page.getByRole("button", { name: "Confirmar" }).click();
+    await page.getByRole("button", { name: "Confirm" }).click();
     const r = await resposta;
     registra(`#935 arrasto · POST /move = ${r.status()} · enviado = ${r.request().postData()}`);
     expect(r.status()).toBe(200);
@@ -281,8 +281,8 @@ test.describe("Lote 12 — quadro do funil", () => {
     const resposta = page.waitForResponse(
       (r) => r.url().includes("/leads/bulk") && r.request().method() === "POST",
     );
-    await page.getByRole("button", { name: "Mover para…" }).click();
-    await page.getByRole("menuitem", { name: "Perdido" }).click();
+    await page.getByRole("button", { name: "Move to…" }).click();
+    await page.getByRole("menuitem", { name: "Lost" }).click();
     const r = await resposta;
     const corpo = await r.text();
     registra(`#935 lote · POST /leads/bulk = ${r.status()} · corpo = ${corpo}`);
@@ -319,7 +319,7 @@ test.describe("Lote 12 — quadro do funil", () => {
     await page.getByRole("checkbox", { name: `Selecionar: LoteB ${SUFIXO}` }).check();
 
     await page.getByRole("button", { name: "Tag…" }).click();
-    const campo = page.getByPlaceholder("nova tag");
+    const campo = page.getByPlaceholder("new tag");
     await expect(campo).toBeVisible();
     const oferecidas = await page.getByRole("menuitem").allInnerTexts();
     const distintasNoQuadro = await page.evaluate(() => 0); // marcador: a conta vem do banco
@@ -372,12 +372,12 @@ test.describe("Lote 12 — quadro do funil", () => {
     await abreQuadro(page, pipelineId, `Excluir ${SUFIXO}`);
     const card = page.getByRole("group", { name: `Negócio: Excluir ${SUFIXO}` });
 
-    await card.getByRole("button", { name: "Ações do negócio" }).click();
+    await card.getByRole("button", { name: "Deal actions" }).click();
     const itens = await page.getByRole("menuitem").allInnerTexts();
     registra(`#911 · itens do menu do card (manager) = ${JSON.stringify(itens)}`);
-    expect(itens).toContain("Excluir");
+    expect(itens).toContain("Delete");
 
-    await page.getByRole("menuitem", { name: "Excluir" }).click();
+    await page.getByRole("menuitem", { name: "Delete" }).click();
     const aviso = page.getByRole("alertdialog");
     await expect(aviso).toBeVisible();
     registra(`#911 · aviso = "${(await aviso.innerText()).replace(/\n/g, " | ")}"`);
@@ -388,7 +388,7 @@ test.describe("Lote 12 — quadro do funil", () => {
     const resposta = page.waitForResponse(
       (r) => r.url().includes("/leads/bulk") && r.request().method() === "POST",
     );
-    await aviso.getByRole("button", { name: "Excluir" }).click();
+    await aviso.getByRole("button", { name: "Delete" }).click();
     const r = await resposta;
     const corpo = JSON.parse(r.request().postData() ?? "{}");
     registra(`#911 · POST = ${JSON.stringify(corpo)} → ${r.status()}`);
@@ -431,7 +431,7 @@ test.describe("Lote 12 — #911 no TOQUE (sem hover)", () => {
       .insert({
         organization_id: cc.org_id,
         pipeline_id: pid,
-        name: "Entrada",
+        name: "Income",
         slug: `entrada-toque-${ST}`,
         position: 1000,
       })
@@ -462,7 +462,7 @@ test.describe("Lote 12 — #911 no TOQUE (sem hover)", () => {
     await login(page, cc.users.manager!.email, cc.password);
     await abreQuadro(page, pid, `Toque ${ST}`);
 
-    const botao = page.getByRole("button", { name: "Ações do negócio" }).first();
+    const botao = page.getByRole("button", { name: "Deal actions" }).first();
     await expect(botao).toBeVisible({ timeout: 30_000 });
     // Opacidade COMPUTADA, nunca a string do className — e SEM hover antes.
     const opacidade = await botao.evaluate((el) => getComputedStyle(el).opacity);
@@ -473,7 +473,7 @@ test.describe("Lote 12 — #911 no TOQUE (sem hover)", () => {
     await botao.click();
     const itens = await page.getByRole("menuitem").allInnerTexts();
     registra(`#911 toque · itens do menu = ${JSON.stringify(itens)}`);
-    expect(itens).toContain("Excluir");
+    expect(itens).toContain("Delete");
     await captura(page, "911-14-toque-menu-com-excluir");
 
     const pagina = await transbordoDaPagina(page);
@@ -497,9 +497,9 @@ test.describe("Lote 12 — #911 no TOQUE (sem hover)", () => {
     try {
       const et: Record<string, string> = {};
       for (const [nome, pos, perda] of [
-        ["Entrada", 1000, false],
-        ["Contato", 2000, false],
-        ["Perdido", 3000, true],
+        ["Income", 1000, false],
+        ["Contact", 2000, false],
+        ["Lost", 3000, true],
       ] as [string, number, boolean][]) {
         const { data, error: e } = await admin
           .from("crm_stages")
@@ -540,7 +540,7 @@ test.describe("Lote 12 — #911 no TOQUE (sem hover)", () => {
       await login(page, cc.users.agent!.email, cc.password);
       await abreQuadro(page, fid, `Mover ${ST}`);
       const card = page.getByRole("group", { name: `Negócio: Mover ${ST}` });
-      const botao = card.getByRole("button", { name: "Ações do negócio" });
+      const botao = card.getByRole("button", { name: "Deal actions" });
 
       // O botão continua com 28px no desenho, mas o dedo acerta a 21px do
       // centro nos quatro sentidos (44px de área) — medido por elementFromPoint.
@@ -560,9 +560,9 @@ test.describe("Lote 12 — #911 no TOQUE (sem hover)", () => {
       await captura(page, "mover-01-card-no-celular");
 
       await botao.click();
-      await expect(page.getByText("Mover para…", { exact: true })).toBeVisible();
-      await expect(page.getByRole("menuitem", { name: "Entrada", exact: true })).toHaveCount(0);
-      for (const nome of ["Contato", "Perdido"]) {
+      await expect(page.getByText("Move to…", { exact: true })).toBeVisible();
+      await expect(page.getByRole("menuitem", { name: "Income", exact: true })).toHaveCount(0);
+      for (const nome of ["Contact", "Lost"]) {
         const r = await page.getByRole("menuitem", { name: nome, exact: true }).evaluate((el) => {
           const b = el.getBoundingClientRect();
           return { altura: b.height, direita: b.right };
@@ -584,7 +584,7 @@ test.describe("Lote 12 — #911 no TOQUE (sem hover)", () => {
       const resposta = page.waitForResponse(
         (r) => r.url().includes(`/leads/${ids.movido}/move`) && r.request().method() === "POST",
       );
-      await page.getByRole("menuitem", { name: "Contato", exact: true }).click();
+      await page.getByRole("menuitem", { name: "Contact", exact: true }).click();
       const r = await resposta;
       registra(`mover toque · Contato → POST /move = ${r.status()} · enviado = ${r.request().postData()}`);
       expect(r.status()).toBe(200);
@@ -606,9 +606,9 @@ test.describe("Lote 12 — #911 no TOQUE (sem hover)", () => {
       page.on("request", (req) => {
         if (req.url().includes(`/leads/${ids.movido}/move`) && req.method() === "POST") moves.push(req.postData() ?? "");
       });
-      await card.getByRole("button", { name: "Ações do negócio" }).click();
-      await page.getByRole("menuitem", { name: "Perdido", exact: true }).click();
-      const dialogo = page.getByRole("dialog", { name: "Marcar como perdido" });
+      await card.getByRole("button", { name: "Deal actions" }).click();
+      await page.getByRole("menuitem", { name: "Lost", exact: true }).click();
+      const dialogo = page.getByRole("dialog", { name: "Mark as lost" });
       await expect(dialogo).toBeVisible();
       registra(`mover toque · Perdido → janela aberta · POSTs /move antes do motivo = ${moves.length}`);
       expect(moves).toEqual([]);
@@ -618,7 +618,7 @@ test.describe("Lote 12 — #911 no TOQUE (sem hover)", () => {
       const perda = page.waitForResponse(
         (r) => r.url().includes(`/leads/${ids.movido}/move`) && r.request().method() === "POST",
       );
-      await page.getByRole("button", { name: "Confirmar" }).click();
+      await page.getByRole("button", { name: "Confirm" }).click();
       const rp = await perda;
       registra(`mover toque · Confirmar → POST /move = ${rp.status()} · enviado = ${rp.request().postData()}`);
       expect(rp.status()).toBe(200);
@@ -683,9 +683,9 @@ test("próxima ação genérica preserva a proposta anterior e null limpa pelo t
     const knobs = await admin.from("channel_knobs").insert({ organization_id: org, channel_session_id: canal, window_start_hour: 0, window_end_hour: 24, timezone: "UTC", allow_sunday: true, throttle_ms: 0, jitter_max_ms: 0 });
     expect(knobs.error).toBeNull();
     const pipeline = await inserir("crm_pipelines", { organization_id: org, name: `Proposta ${sufixo}`, slug: `proposta-${sufixo}` });
-    const etapa = await inserir("crm_stages", { organization_id: org, pipeline_id: pipeline, name: "Entrada", slug: "entrada", position: 1000 });
+    const etapa = await inserir("crm_stages", { organization_id: org, pipeline_id: pipeline, name: "Income", slug: "entrada", position: 1000 });
     const contatos: string[] = [];
-    for (const [i, modo] of ["Agente", "Direta"].entries()) {
+    for (const [i, modo] of ["Agent", "Direta"].entries()) {
       const contato = await inserir("contacts", { organization_id: org, name: `${modo} ${sufixo}`, phone_number: `+551198${Date.now().toString().slice(-6)}${i}` });
       contatos.push(contato);
       await inserir("crm_leads", { organization_id: org, pipeline_id: pipeline, stage_id: etapa, title: `${modo} ${sufixo}`, contact_id: contato, position_in_stage: (i + 1) * 1000 });
@@ -700,9 +700,9 @@ test("próxima ação genérica preserva a proposta anterior e null limpa pelo t
     const concreta = "Enviar o orçamento do modelo X até sexta";
     mkdirSync("evidence/antigos-core-3458", { recursive: true });
     for (const passo of [
-      { texto: "Responder o cliente", esperado: null, seq: 0 },
+      { texto: "Respond to the client", esperado: null, seq: 0 },
       { texto: concreta, esperado: concreta, seq: 1 },
-      { texto: "Responder o cliente", esperado: concreta, seq: 1 },
+      { texto: "Respond to the client", esperado: concreta, seq: 1 },
       { texto: null, esperado: null, seq: 2 },
     ]) {
       // O MESMO campo cru nos dois caminhos. O transporte LLM é sintético,
@@ -733,7 +733,7 @@ test("próxima ação genérica preserva a proposta anterior e null limpa pelo t
       for (const row of rows) expect({ texto: row.next_action, seq: Number(row.next_action_seq) }).toEqual({ texto: passo.esperado, seq: passo.seq });
       await page.goto(`/app/pipelines/${pipeline}`);
       await expect(card).toBeVisible();
-      await expect(card.getByText("Responder o cliente", { exact: true })).toHaveCount(0);
+      await expect(card.getByText("Respond to the client", { exact: true })).toHaveCount(0);
       if (passo.esperado === null) {
         await expect(card.getByText(/Propõe:/)).toHaveCount(0);
       } else {

@@ -95,7 +95,7 @@ describe("origemGravada — vocabulário fechado", () => {
     expect(origemGravada(ORIGEM_DO_EMBEDDED_SIGNUP)).toEqual({
       ok: true,
       origem: "embedded_signup",
-      rotulo: "Embedded Signup da Meta",
+      rotulo: "Meta Embedded Signup",
       inferida: false,
     });
   });
@@ -104,7 +104,7 @@ describe("origemGravada — vocabulário fechado", () => {
     expect(origemGravada("token_manual")).toEqual({
       ok: true,
       origem: "token_manual",
-      rotulo: "token colado à mão",
+      rotulo: "token pasted by hand",
       inferida: false,
     });
   });
@@ -123,7 +123,7 @@ describe("origemGravada — vocabulário fechado", () => {
       expect(origemGravada(ausente)).toEqual({
         ok: true,
         origem: "token_manual",
-        rotulo: "token colado à mão",
+        rotulo: "token pasted by hand",
         inferida: true,
       });
     }
@@ -228,7 +228,7 @@ describe("lerOrigemDaConexao — leitura que não vaza a linha", () => {
     expect(leitura).toEqual({
       ok: true,
       origem: "embedded_signup",
-      rotulo: "Embedded Signup da Meta",
+      rotulo: "Meta Embedded Signup",
       inferida: false,
     });
     expect(Object.keys(leitura).sort()).toEqual(["inferida", "ok", "origem", "rotulo"]);
@@ -247,7 +247,7 @@ describe("lerOrigemDaConexao — leitura que não vaza a linha", () => {
     ).resolves.toEqual({
       ok: true,
       origem: "token_manual",
-      rotulo: "token colado à mão",
+      rotulo: "token pasted by hand",
       inferida: true,
     });
   });

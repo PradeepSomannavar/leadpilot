@@ -47,7 +47,7 @@ export async function lerCorpoComTeto(
     recusa(
       fail(
         opcoes.codigo ?? "payload_too_large",
-        opcoes.acimaDoTeto ?? t("O envio passa do tamanho máximo aceito."),
+        opcoes.acimaDoTeto ?? t("The upload exceeds the maximum accepted size."),
         413,
         { requestId, headers },
       ),
@@ -58,7 +58,7 @@ export async function lerCorpoComTeto(
   if (bruto !== null) {
     if (!/^\d+$/.test(bruto.trim())) {
       return recusa(
-        fail("invalid_request", t("O tamanho declarado do envio é inválido."), 400, {
+        fail("invalid_request", t("The declared upload size is invalid."), 400, {
           requestId,
           headers,
         }),
@@ -85,7 +85,7 @@ export async function lerCorpoComTeto(
       }
     } catch {
       return recusa(
-        fail("invalid_request", t("Falha ao ler o arquivo enviado."), 400, { requestId, headers }),
+        fail("invalid_request", t("Failed to read the uploaded file."), 400, { requestId, headers }),
       );
     }
   }

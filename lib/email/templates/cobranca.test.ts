@@ -14,9 +14,9 @@ describe("e-mail da cobrança", () => {
       titulo: "Não identificamos o pagamento de 05/10",
       corpo: "Pague <já>",
       marca: MARCA,
-      botao: { rotulo: "Pagar agora", href: "https://invoice.stripe.com/i/abc" },
-      rodape: "Você recebe este aviso porque administra esta empresa.",
-      idioma: "pt-BR",
+      botao: { rotulo: "Pay now", href: "https://invoice.stripe.com/i/abc" },
+      rodape: "You receive this alert because you manage this company.",
+      idioma: "en",
     });
     expect(e.subject).toBe("Não identificamos o pagamento de 05/10 — Revenda <Teste>");
     expect(e.html).toContain("Pague &lt;já&gt;");
@@ -26,7 +26,7 @@ describe("e-mail da cobrança", () => {
   });
 
   it("sem botão, só o texto", () => {
-    const e = buildEmailDaCobranca({ titulo: "t", corpo: "c", marca: MARCA, botao: null, rodape: "r", idioma: "pt-BR" });
+    const e = buildEmailDaCobranca({ titulo: "t", corpo: "c", marca: MARCA, botao: null, rodape: "r", idioma: "en" });
     expect(e.html).not.toContain("<a ");
   });
 });

@@ -117,7 +117,7 @@ describe("snapshot JSONB no transporte real do SDK", () => {
     expect(r.status).toBe(200);
     expect(h.chamadas[1]!.snapshot).toBe(`eq.${JSON.stringify(esperado)}`);
     expect((h.linha.midias as unknown[])[0]).toEqual(original);
-    expect(h.upload.mock.calls[0]![0]).not.toContain("Áudio");
+    expect(h.upload.mock.calls[0]![0]).not.toContain("Audio");
   });
 
   it("snapshot[] funciona; null é recusado antes do upload", async () => {

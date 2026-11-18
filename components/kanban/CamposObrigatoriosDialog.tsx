@@ -156,17 +156,17 @@ export function CamposObrigatoriosDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t("Campos obrigatórios")}</DialogTitle>
+          <DialogTitle>{t("Required fields")}</DialogTitle>
           <DialogDescription>
             {t(
-              "Este funil exige alguns dados antes de mover o negócio. Preencha o que falta para continuar.",
+              "This pipeline requires some data before moving the deal. Fill in what's missing to continue.",
             )}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-3">
           {campos.map((campo) => {
-            const nome = campo.chave === "won_reason" ? t("Motivo do ganho") : campo.rotulo;
+            const nome = campo.chave === "won_reason" ? t("Win reason") : campo.rotulo;
             const rotuloCampo = `${nome}${campo.tipo === "boolean" ? "" : " *"}`;
             if (campo.tipo === "boolean") {
               return (
@@ -216,7 +216,7 @@ export function CamposObrigatoriosDialog({
                     onValueChange={(valor) => setValores((v) => ({ ...v, [campo.chave]: valor }))}
                   >
                     <SelectTrigger aria-label={nome}>
-                      <SelectValue placeholder={t("Selecione…")} />
+                      <SelectValue placeholder={t("Select…")} />
                     </SelectTrigger>
                     <SelectContent>
                       {campo.opcoes.map((opcao) => (
@@ -259,10 +259,10 @@ export function CamposObrigatoriosDialog({
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isPending}>
-            {t("Cancelar")}
+            {t("Cancel")}
           </Button>
           <Button onClick={confirmar} disabled={!valido || isPending}>
-            {isPending ? t("Salvando…") : t("Mover agora")}
+            {isPending ? t("Saving…") : t("Move now")}
           </Button>
         </DialogFooter>
       </DialogContent>

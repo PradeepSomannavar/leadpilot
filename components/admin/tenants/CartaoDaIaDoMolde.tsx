@@ -29,26 +29,26 @@ export function CartaoDaIaDoMolde({ ia }: { ia: IaDoMolde }) {
   const t = useT();
   return (
     <Card className="space-y-2 p-5" data-testid="ia-do-molde">
-      <h2 className="text-base font-semibold">{t("IA copiada do molde")}</h2>
+      <h2 className="text-base font-semibold">{t("AI copied from the template")}</h2>
       <p className="text-sm">
         {ia.nomeDoMolde
-          ? t("Esta empresa nasceu com a IA de {empresa}.").replace(EMPRESA, ia.nomeDoMolde)
-          : t("Esta empresa nasceu com a IA de uma empresa que já foi excluída.")}{" "}
+          ? t("This company started with {empresa}'s AI.").replace(EMPRESA, ia.nomeDoMolde)
+          : t("This company started with the AI of a company that has since been deleted.")}{" "}
         <span className="text-muted-foreground">{ia.quando}</span>
       </p>
       <p className="text-sm text-muted-foreground">
         {ia.funcoes === 1
-          ? t("1 função de IA copiada")
-          : t("{n} funções de IA copiadas").replace(N, String(ia.funcoes))}
+          ? t("1 AI function copied")
+          : t("{n} AI functions copied").replace(N, String(ia.funcoes))}
         {ia.padrao ? (
           <>
             {" · "}
-            {t("Modelo padrão:")} <span className="font-mono">{ia.padrao}</span>
+            {t("Default model:")} <span className="font-mono">{ia.padrao}</span>
           </>
         ) : null}
       </p>
       <p className="text-xs text-muted-foreground">
-        {t("Depois de nascer, a IA é desta empresa: trocar o molde não muda o que ela já tem.")}
+        {t("Once created, the AI belongs to this company: changing the template doesn't change what it already has.")}
       </p>
     </Card>
   );

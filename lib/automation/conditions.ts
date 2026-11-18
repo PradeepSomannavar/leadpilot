@@ -90,19 +90,19 @@ export const CAMPO_DOS_CAMPOS_ALTERADOS = "event.fields";
  * (`data_prevista`) deixaria a regra salva sem nunca disparar.
  */
 export const CAMPOS_ALTERAVEIS_DO_NEGOCIO: Record<keyof UpdateLeadInput, string> = {
-  title: "Título",
-  description: "Descrição",
-  contact_id: "Contato",
-  value_cents: "Valor",
-  recurring_value_cents: "Valor recorrente",
-  recurring_period: "Periodicidade",
-  recurring_months: "Duração (meses)",
-  currency: "Moeda",
-  owner_user_id: "Responsável",
-  owner_agent_id: "Agente responsável",
-  expected_close_date: "Data prevista de fechamento",
+  title: "Title",
+  description: "Description",
+  contact_id: "Contact",
+  value_cents: "Value",
+  recurring_value_cents: "Recurring value",
+  recurring_period: "Frequency",
+  recurring_months: "Duration (months)",
+  currency: "Currency",
+  owner_user_id: "Owner",
+  owner_agent_id: "Responsible agent",
+  expected_close_date: "Expected close date",
   tags: "Tags",
-  custom_fields: "Campos personalizados",
+  custom_fields: "Custom fields",
 };
 
 function ehCampoAlteravelDoNegocio(nome: string): boolean {
@@ -135,8 +135,8 @@ export const RECUSAS_DA_CONDICAO_DO_CAMPO_ALTERADO = {
   campo:
     "A condição “foi alterado” lê a lista de campos do evento " +
     `(\`${CAMPO_DOS_CAMPOS_ALTERADOS}\`): use esse campo.`,
-  semCampo: "Escolha qual campo do negócio precisa ter sido alterado.",
-  campoDesconhecido: "Este campo não existe no negócio: escolha um campo da lista.",
+  semCampo: "Choose which deal field must have changed.",
+  campoDesconhecido: "This field doesn't exist on the deal: choose a field from the list.",
 } as const;
 
 /**
@@ -489,9 +489,9 @@ export function montarValorDeHorario(regra: RegraDeHorario): string {
 
 /** A frase que a pessoa lê quando a condição do contato está mal preenchida. */
 export const RECUSAS_DA_CONDICAO_DO_CONTATO = {
-  semResposta: "Escolha “sim” ou “não” nesta condição.",
+  semResposta: "Choose “yes” or “no” in this condition.",
   diasForaDaFaixa: `O prazo da agenda vai de 1 a ${DIAS_MAXIMOS_DA_AGENDA} dias.`,
-  operador: "Esta condição só aceita “igual a” — sim ou não.",
+  operador: "This condition only accepts “equals” — yes or no.",
 } as const;
 
 /**
@@ -560,10 +560,10 @@ export function usaFatosDoContato(conditions: Conditions): boolean {
  * a condição existir num editor e não no outro.
  */
 export const CONDICOES_DO_CONTATO = [
-  { value: CAMPOS_DO_CONTATO.followUpVivo, label: "Contato tem follow-up vivo", op: "eq", kind: "sim_nao" },
+  { value: CAMPOS_DO_CONTATO.followUpVivo, label: "Contact has a live follow-up", op: "eq", kind: "sim_nao" },
   {
     value: CAMPOS_DO_CONTATO.horarioMarcado,
-    label: "Contato tem horário marcado",
+    label: "Contact has an appointment booked",
     op: "eq",
     kind: "sim_nao",
   },

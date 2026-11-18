@@ -57,7 +57,7 @@ const aviso: AgentInboxItem = {
   ref_id: "conversa-1",
   status: "open",
   created_at: new Date().toISOString(),
-  destination: { estado: "disponivel", href: "/app/inbox/conversa-1", rotulo: "Abrir conversa" },
+  destination: { estado: "disponivel", href: "/app/inbox/conversa-1", rotulo: "Open conversation" },
 };
 
 const resolverTodos = vi.fn();

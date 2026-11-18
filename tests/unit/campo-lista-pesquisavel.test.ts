@@ -32,7 +32,7 @@ import { customFieldSchema } from "@/lib/schemas/settings";
 const DESTINOS: OpcaoPesquisavel[] = [
   { value: "maceio-al", label: "Maceió (AL)", aliases: ["maceio", "mcz"] },
   { value: "gramado-rs", label: "Gramado (RS)" },
-  { value: "nova-york", label: "Nova York", aliases: ["New York", "NY", "NYC"] },
+  { value: "nova-york", label: "New York", aliases: ["New York", "NY", "NYC"] },
 ];
 
 describe("(a) o tipo grava e lê o valor padronizado", () => {
@@ -189,7 +189,7 @@ describe("normalização (base de tudo)", () => {
   it("colapsa caixa, acento e espaço", () => {
     expect(normalizarParaBusca("  MACEIÓ  ")).toBe("maceio");
     expect(normalizarParaBusca("Nova   York")).toBe("nova york");
-    expect(normalizarParaBusca("Ação")).toBe("acao");
+    expect(normalizarParaBusca("Action")).toBe("acao");
   });
 
   it("`opcoesDoCampo` só lê o que o campo tem", () => {
@@ -311,7 +311,7 @@ describe("(f) o modo múltiplo grava uma LISTA de valores canônicos (#3182)", (
   it("sem `multiple`, o tipo segue de valor único: array continua recusado", () => {
     const unico = customFieldSchema.parse({
       key: "fornecedor",
-      label: "Fornecedor",
+      label: "Supplier",
       type: "searchable_select",
       options: [{ value: "consolidadora-a", label: "Consolidadora A" }],
     });

@@ -200,7 +200,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
       .order("id", { ascending: false })
       .range(inicioDaPagina, inicioDaPagina + TAMANHO_DA_PAGINA - 1);
     if (error) {
-      return fail("internal_error", t("Falha ao ler o histórico de etapas."), 500, { requestId });
+      return fail("internal_error", t("Failed to read the stage history."), 500, { requestId });
     }
     if (pagina === 0) totalNaJanela = count;
     const lote = data ?? [];
@@ -226,7 +226,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
         .limit(LIMITE_DE_NEGOCIOS)
     : { data: [], error: null };
   if (erroNegocios) {
-    return fail("internal_error", t("Falha ao ler os negócios das etapas."), 500, { requestId });
+    return fail("internal_error", t("Failed to read the deals in the stages."), 500, { requestId });
   }
 
   const idsDasEtapas = new Set(etapasDeEspera);

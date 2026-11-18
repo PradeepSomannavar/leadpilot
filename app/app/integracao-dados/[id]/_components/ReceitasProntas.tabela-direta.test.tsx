@@ -55,8 +55,8 @@ const INSTANCIA_TABELA: InstanciaDeReceita = {
     coluna_id: "_ID",
     coluna_titulo: "titulo",
     campos: [
-      { chave: "preco", rotulo: "Preço de venda", coluna: "preco", tipo: "preco", filtro: "maximo" },
-      { chave: "quartos", rotulo: "Quartos", coluna: "quartos", tipo: "numero", filtro: "minimo" },
+      { chave: "preco", rotulo: "Selling price", coluna: "preco", tipo: "preco", filtro: "maximo" },
+      { chave: "quartos", rotulo: "Bedrooms", coluna: "quartos", tipo: "numero", filtro: "minimo" },
     ],
     so_mostrar_quando: { coluna: "cct_status", valor: "publish" },
     esconder_quando: { coluna: "situacao", valores: ["vendido"] },
@@ -73,7 +73,7 @@ function renderComQuery(receitas: InstanciaDeReceita[], canWrite = true) {
   });
   deps.salvarReceitas.mockResolvedValue({ receitas });
   deps.previewReceita.mockResolvedValue({
-    instancia: { id: "inst-1", receita: "tabela-direta", rotulo: "Tabela" },
+    instancia: { id: "inst-1", receita: "tabela-direta", rotulo: "Table" },
     colunas: ["id", "titulo"],
     linhas: [{ id: "1", titulo: "Apê" }],
     linhas_devolvidas: 1,
@@ -113,11 +113,11 @@ describe("Receitas prontas — tabela direta", () => {
     renderComQuery([], true);
     await adicionarReceitaTabelaDireta();
     // O editor da tabela direta pede tabela, coluna do id e coluna do título.
-    expect(screen.getByLabelText("Tabela")).toBeInTheDocument();
-    expect(screen.getByLabelText("Coluna do id")).toBeInTheDocument();
-    expect(screen.getByLabelText("Coluna do título")).toBeInTheDocument();
+    expect(screen.getByLabelText("Table")).toBeInTheDocument();
+    expect(screen.getByLabelText("Id column")).toBeInTheDocument();
+    expect(screen.getByLabelText("Title column")).toBeInTheDocument();
     // E não pede tipo de post (é do WordPress).
-    expect(screen.queryByLabelText("Tipo de post")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Post type")).not.toBeInTheDocument();
   });
 
   it("o modelo JetEngine CCT preenche tabela, colunas e campos com 1 clique", async () => {
@@ -126,11 +126,11 @@ describe("Receitas prontas — tabela direta", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: /JetEngine — tipo de conteúdo próprio \(CCT\)/ }));
     });
-    expect(screen.getByLabelText("Tabela")).toHaveValue("wp_jet_cct_imovel");
-    expect(screen.getByLabelText("Coluna do id")).toHaveValue("_ID");
-    expect(screen.getByLabelText("Coluna do título")).toHaveValue("titulo");
+    expect(screen.getByLabelText("Table")).toHaveValue("wp_jet_cct_imovel");
+    expect(screen.getByLabelText("Id column")).toHaveValue("_ID");
+    expect(screen.getByLabelText("Title column")).toHaveValue("titulo");
     // E traz os campos do imóvel.
-    expect(screen.getByDisplayValue("Preço de venda")).toBeInTheDocument();
+    expect(screen.getByDisplayValue("Selling price")).toBeInTheDocument();
   });
 
   it("aplicar o modelo pergunta antes de apagar o que já foi digitado", async () => {
@@ -138,16 +138,16 @@ describe("Receitas prontas — tabela direta", () => {
     await adicionarReceitaTabelaDireta();
     // Digita algo na tabela.
     await act(async () => {
-      fireEvent.input(screen.getByLabelText("Tabela"), {
+      fireEvent.input(screen.getByLabelText("Table"), {
         target: { value: "minha_tabela" },
       });
     });
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: /JetEngine/ }));
     });
-    expect(screen.getByText("Trocar de modelo apaga o que você preencheu. Quer continuar?")).toBeInTheDocument();
+    expect(screen.getByText("Switching templates erases what you filled in. Do you want to continue?")).toBeInTheDocument();
     // Sem confirmação, nada muda.
-    expect(screen.getByLabelText("Tabela")).toHaveValue("minha_tabela");
+    expect(screen.getByLabelText("Table")).toHaveValue("minha_tabela");
   });
 
   it("adicionar e remover campo da tabela", async () => {
@@ -173,40 +173,40 @@ describe("Receitas prontas — tabela direta", () => {
     renderComQuery([], true);
     await adicionarReceitaTabelaDireta();
     await act(async () => {
-      fireEvent.input(screen.getByLabelText("Tabela"), {
+      fireEvent.input(screen.getByLabelText("Table"), {
         target: { value: "wp_jet_cct_imovel" },
       });
     });
     await act(async () => {
-      fireEvent.input(screen.getByLabelText("Coluna do id"), {
+      fireEvent.input(screen.getByLabelText("Id column"), {
         target: { value: "_ID" },
       });
     });
     await act(async () => {
-      fireEvent.input(screen.getByLabelText("Coluna do título"), {
+      fireEvent.input(screen.getByLabelText("Title column"), {
         target: { value: "titulo" },
       });
     });
     // Preenche o primeiro campo.
     const grupo = screen.getAllByRole("group", { name: /Campo/ })[0]!;
     await act(async () => {
-      fireEvent.input(within(grupo).getByLabelText("Rótulo"), {
-        target: { value: "Preço" },
+      fireEvent.input(within(grupo).getByLabelText("Label"), {
+        target: { value: "Price" },
       });
     });
     await act(async () => {
-      fireEvent.input(within(grupo).getByLabelText("Coluna na tabela"), {
+      fireEvent.input(within(grupo).getByLabelText("Column in the table"), {
         target: { value: "preco" },
       });
     });
     await act(async () => {
       // "Coluna" existe duas vezes (Só mostrar quando / Esconder quando); a primeira é a do "Só mostrar quando".
-      fireEvent.input(screen.getAllByLabelText("Coluna")[0]!, {
+      fireEvent.input(screen.getAllByLabelText("Column")[0]!, {
         target: { value: "cct_status" },
       });
     });
     await act(async () => {
-      fireEvent.input(screen.getByLabelText("Valor"), {
+      fireEvent.input(screen.getByLabelText("Value"), {
         target: { value: "publish" },
       });
     });
@@ -216,7 +216,7 @@ describe("Receitas prontas — tabela direta", () => {
     expect(fixos.coluna_id).toBe("_ID");
     expect(fixos.coluna_titulo).toBe("titulo");
     const campos = fixos.campos as Array<{ rotulo: string; coluna: string }>;
-    expect(campos.find((c) => c.rotulo === "Preço")?.coluna).toBe("preco");
+    expect(campos.find((c) => c.rotulo === "Price")?.coluna).toBe("preco");
     expect((fixos as { so_mostrar_quando?: { coluna: string; valor: string } }).so_mostrar_quando).toEqual({
       coluna: "cct_status",
       valor: "publish",
@@ -228,48 +228,48 @@ describe("Receitas prontas — tabela direta", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: /Editar/i }));
     });
-    expect(screen.getByLabelText("Tabela")).toHaveValue("wp_jet_cct_imovel");
-    expect(screen.getByLabelText("Coluna do id")).toHaveValue("_ID");
-    expect(screen.getByLabelText("Coluna do título")).toHaveValue("titulo");
+    expect(screen.getByLabelText("Table")).toHaveValue("wp_jet_cct_imovel");
+    expect(screen.getByLabelText("Id column")).toHaveValue("_ID");
+    expect(screen.getByLabelText("Title column")).toHaveValue("titulo");
   });
 
   it("o filtro Igual aparece para campo de texto e não para número", async () => {
     renderComQuery([], true);
     await adicionarReceitaTabelaDireta();
     await act(async () => {
-      fireEvent.input(screen.getByLabelText("Tabela"), {
+      fireEvent.input(screen.getByLabelText("Table"), {
         target: { value: "wp_jet_cct_imovel" },
       });
     });
     await act(async () => {
-      fireEvent.input(screen.getByLabelText("Coluna do id"), {
+      fireEvent.input(screen.getByLabelText("Id column"), {
         target: { value: "_ID" },
       });
     });
     await act(async () => {
-      fireEvent.input(screen.getByLabelText("Coluna do título"), {
+      fireEvent.input(screen.getByLabelText("Title column"), {
         target: { value: "titulo" },
       });
     });
     const grupo = screen.getAllByRole("group", { name: /Campo/ })[0]!;
     await act(async () => {
-      fireEvent.input(within(grupo).getByLabelText("Rótulo"), {
-        target: { value: "Bairro" },
+      fireEvent.input(within(grupo).getByLabelText("Label"), {
+        target: { value: "Neighborhood" },
       });
     });
     await act(async () => {
-      fireEvent.input(within(grupo).getByLabelText("Coluna na tabela"), {
+      fireEvent.input(within(grupo).getByLabelText("Column in the table"), {
         target: { value: "bairro" },
       });
     });
     // Tipo texto: Contém e Igual aparecem.
     await act(async () => {
-      fireEvent.click(within(grupo).getByLabelText("Tipo"));
+      fireEvent.click(within(grupo).getByLabelText("Type"));
     });
     await act(async () => {
       fireEvent.click(screen.getByRole("option", { name: /Texto/ }));
     });
-    const filtro = within(grupo).getByLabelText("Filtro");
+    const filtro = within(grupo).getByLabelText("Filter");
     expect(filtro).toHaveValue("nenhum");
     await act(async () => {
       fireEvent.click(filtro);

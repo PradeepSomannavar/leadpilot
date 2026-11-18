@@ -36,7 +36,7 @@ async function loginComTotp(
   await page.goto("/login");
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(senha);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click({ timeout: 15_000 });
+  await page.getByRole("button", { name: "Log in", exact: true }).click({ timeout: 15_000 });
   await page.waitForURL(/\/login\/mfa/, { timeout: 90_000 });
 
   const digito1 = page.locator('input[aria-label="Dígito 1"]');
@@ -93,7 +93,7 @@ test.describe("Lote 12 — #942 a capacidade na tela do agente", () => {
     await page.goto(`/app/ai/agents/${agenteId}`);
     await page.waitForLoadState("networkidle").catch(() => {});
 
-    const secao = page.getByText("O que o agente pode fazer");
+    const secao = page.getByText("What the agent can do");
     await expect(secao).toBeVisible({ timeout: 60_000 });
 
     // O caminho padrão da tela é o PACOTE. A capacidade individual mora atrás

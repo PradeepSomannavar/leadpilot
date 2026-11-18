@@ -130,7 +130,7 @@ describe("updateBranding — o cru fica no log, a cor tem frase própria", () =>
     expect(r.ok).toBe(false);
     if (r.ok) throw new Error("esperava recusa");
     expect(r.error).toBe(
-      "A cor da marca precisa ser um hexadecimal de seis dígitos, como #1a2b3c.",
+      "The brand color must be a six-digit hexadecimal, like #1a2b3c.",
     );
     semVazamento(r, ERRO_DA_COR);
 
@@ -147,7 +147,7 @@ describe("updateBranding — o cru fica no log, a cor tem frase própria", () =>
 
     expect(r.ok).toBe(false);
     if (r.ok) throw new Error("esperava recusa");
-    expect(r.error).toBe("Não foi possível salvar. Tente de novo.");
+    expect(r.error).toBe("Couldn't save. Try again.");
     semVazamento(r, h.erro);
   });
 
@@ -169,7 +169,7 @@ describe("updateGoogleOAuth — permissão negada não nomeia a tabela no toast"
 
     expect(r.ok).toBe(false);
     if (r.ok) throw new Error("esperava recusa");
-    expect(r.error).toBe("Sua conta não tem permissão para salvar esta configuração.");
+    expect(r.error).toBe("Your account doesn't have permission to save this setting.");
     semVazamento(r, ERRO_DE_PERMISSAO);
 
     const log = vi.mocked(console.error).mock.calls.map((c) => String(c[0])).join("\n");
@@ -198,7 +198,7 @@ describe("updateMetaApp — a recusa de banco não vaza o nome da tabela", () =>
 
     expect(r.ok).toBe(false);
     if (r.ok) throw new Error("esperava recusa");
-    expect(r.error).toBe("Sua conta não tem permissão para salvar esta configuração.");
+    expect(r.error).toBe("Your account doesn't have permission to save this setting.");
     semVazamento(r, h.erro);
   });
 });

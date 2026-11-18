@@ -87,7 +87,7 @@ export function validarNomeDeFunil(
   funilId: string | null,
 ): Resultado {
   if (!nome.trim()) {
-    return { ok: false, erro: "Dê um nome ao funil — é o que aparece na lista e no topo do quadro." };
+    return { ok: false, erro: "Give the pipeline a name — it's what appears in the list and at the top of the board." };
   }
 
   const chave = chaveDeNome(nome);
@@ -132,7 +132,7 @@ export function validarArquivamento(
 ): Resultado {
   const funil = funis.find((f) => f.id === funilId);
   if (!funil) {
-    return { ok: false, erro: "Esse funil não está mais na sua lista. Recarregue a página e tente de novo." };
+    return { ok: false, erro: "That pipeline is no longer in your list. Reload the page and try again." };
   }
 
   if (ativos(funis).filter((f) => f.id !== funilId).length === 0) {
@@ -172,8 +172,7 @@ export function validarArquivamento(
     return {
       ok: false,
       erro:
-        "«{nome}» é o funil de clientes: é para ele que vai o lead que já é cliente. " +
-        "Marque OUTRO funil como funil de clientes antes de arquivar este.",
+        "«{nome}» is the client pipeline: it's where the lead of someone who is already a client goes. Mark ANOTHER pipeline as the client pipeline before archiving this one.",
     };
   }
 
@@ -351,10 +350,10 @@ export const ETAPAS_INICIAIS: ReadonlyArray<{
   is_won: boolean;
   is_lost: boolean;
 }> = [
-  { name: "Novo", slug: "novo", is_won: false, is_lost: false },
-  { name: "Em andamento", slug: "em_andamento", is_won: false, is_lost: false },
-  { name: "Ganho", slug: "ganho", is_won: true, is_lost: false },
-  { name: "Perdido", slug: "perdido", is_won: false, is_lost: true },
+  { name: "New", slug: "novo", is_won: false, is_lost: false },
+  { name: "In progress", slug: "em_andamento", is_won: false, is_lost: false },
+  { name: "Won", slug: "ganho", is_won: true, is_lost: false },
+  { name: "Lost", slug: "perdido", is_won: false, is_lost: true },
 ];
 
 /**

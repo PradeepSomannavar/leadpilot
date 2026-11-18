@@ -86,7 +86,7 @@ function session(effectiveRole: Role = "agent") {
     full_name: null,
     avatar_url: null,
     is_platform_admin: false,
-    idioma: "pt-BR" as const,
+    idioma: "en" as const,
     organizations: [{ organization_id: ORG_ID, organization_name: "Org", role: effectiveRole }],
   };
   vi.mocked(requireRole).mockImplementation(async (min: Role) => {
@@ -130,7 +130,7 @@ function poolFalso(over: { caso?: Record<string, unknown> | null; contato?: Reco
     over.caso === undefined
       ? {
           id: CASE_ID,
-          title: "Desconto",
+          title: "Discount",
           kind: "outro",
           summary: "20%",
           blocker: "10%",
@@ -171,7 +171,7 @@ function pedido(corpo: unknown): NextRequest {
   });
 }
 
-const CORPO_OK = { turn_id: TURN_ID, pergunta: "Por que a IA não resolveu sozinha?" };
+const CORPO_OK = { turn_id: TURN_ID, pergunta: "Why didn't the AI resolve this on its own?" };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -207,7 +207,7 @@ describe("POST — a guarda de visibilidade", () => {
     // `requireSupportWrite` é o primeiro passo do handler, e literal: sem ele um
     // admin de plataforma em acompanhamento `full` gastaria o orçamento do
     // cliente e leria dado pessoal com rastro só de acompanhamento.
-    vi.mocked(requireSupportWrite).mockResolvedValue(fail("forbidden", "somente leitura", 403, {}));
+    vi.mocked(requireSupportWrite).mockResolvedValue(fail("forbidden", "read-only", 403, {}));
     sessaoComVisibilidade([CONV_ID]);
     poolFalso();
     const r = await POST(pedido(CORPO_OK), { params: Promise.resolve({ id: CASE_ID }) });
@@ -463,7 +463,7 @@ describe("GET — ia_configurada pergunta ao MESMO resolvedor que o POST usa", (
   const get = () => GET(new NextRequest(`http://localhost/api/v1/ai/cases/${CASE_ID}/chat`), { params: Promise.resolve({ id: CASE_ID }) });
   const estado = async () => ((await (await get()).json()) as { data: { estado: Record<string, unknown> } }).data.estado;
   const CASO_GET = {
-    id: CASE_ID, title: "Desconto", kind: "outro", summary: "20%", blocker: "10%",
+    id: CASE_ID, title: "Discount", kind: "outro", summary: "20%", blocker: "10%",
     status: "awaiting_human", opened_at: "2026-03-10T12:00:00Z", agent_id: null,
     conversation_id: CONV_ID, contact_id: CONTACT_ID, context_snapshot: null,
   };
@@ -536,7 +536,7 @@ describe("POST — F3 (#1869): o chat cita o acervo", () => {
   }) => POST(pedido(CORPO_OK), { params: Promise.resolve({ id: CASE_ID }), citacoes: deps });
   const casoComAgente = {
     id: CASE_ID,
-    title: "Desconto",
+    title: "Discount",
     kind: "outro",
     summary: "20%",
     blocker: "10%",

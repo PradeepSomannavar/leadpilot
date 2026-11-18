@@ -75,10 +75,10 @@ describe("crm-summary: a etapa do negócio e as etapas do funil", () => {
           value_cents: null, currency: null, updated_at: "2026-09-26T12:00:00.000Z",
           pipeline_id: "p-1", stage_id: "s-dados", custom_fields: {},
           crm_pipelines: {
-            name: "Pedidos", settings: {}, is_archived: false,
+            name: "Orders", settings: {}, is_archived: false,
             // Fora de ordem de propósito, e com uma arquivada no meio.
             etapas: [
-              { id: "s-cancelado", name: "Cancelado", position: 3000, is_won: false, is_lost: true, is_archived: false },
+              { id: "s-cancelado", name: "Canceled", position: 3000, is_won: false, is_lost: true, is_archived: false },
               { id: "s-velha", name: "Etapa antiga", position: 1500, is_won: false, is_lost: false, is_archived: true },
               { id: "s-confirmado", name: "Pedido confirmado", position: "2000", is_won: false, is_lost: false, is_archived: false },
               { id: "s-dados", name: "Dados incompletos", position: 1000, is_won: false, is_lost: false, is_archived: false },
@@ -102,7 +102,7 @@ describe("crm-summary: a etapa do negócio e as etapas do funil", () => {
     expect(lead?.etapas_do_funil).toEqual([
       { id: "s-dados", name: "Dados incompletos", is_won: false, is_lost: false },
       { id: "s-confirmado", name: "Pedido confirmado", is_won: false, is_lost: false },
-      { id: "s-cancelado", name: "Cancelado", is_won: false, is_lost: true },
+      { id: "s-cancelado", name: "Canceled", is_won: false, is_lost: true },
     ]);
     const select = banco.selects.join("|");
     expect(select).toContain("stage_id");
@@ -152,8 +152,8 @@ const conversation = {
 const ETAPAS = [
   { id: "s-dados", name: "Dados incompletos", is_won: false, is_lost: false },
   { id: "s-confirmado", name: "Pedido confirmado", is_won: false, is_lost: false },
-  { id: "s-entregue", name: "Entregue", is_won: true, is_lost: false },
-  { id: "s-cancelado", name: "Cancelado", is_won: false, is_lost: true },
+  { id: "s-entregue", name: "Delivered", is_won: true, is_lost: false },
+  { id: "s-cancelado", name: "Canceled", is_won: false, is_lost: true },
 ];
 
 function resumo(lead: Linha) {
@@ -163,7 +163,7 @@ function resumo(lead: Linha) {
         {
           id: "l-1", title: "Pedido", status: "open", value_cents: null, currency: null,
           updated_at: "2026-09-26T12:00:00Z", pipeline_id: "p-1", custom_fields: {}, field_defs: [],
-          funil_nome: "Pedidos", etapa_nome: "Dados incompletos",
+          funil_nome: "Orders", etapa_nome: "Dados incompletos",
           ...lead,
         },
       ],
@@ -195,12 +195,12 @@ describe("painel da conversa — Etapa do funil", () => {
     renderPainel();
     const user = userEvent.setup();
 
-    const seletor = await screen.findByRole("combobox", { name: "Etapa do funil" });
+    const seletor = await screen.findByRole("combobox", { name: "Pipeline stage" });
     expect(seletor.textContent).toContain("Dados incompletos");
 
     await user.click(seletor);
     const opcoes = (await screen.findAllByRole("option")).map((o) => o.textContent);
-    expect(opcoes).toEqual(["Dados incompletos", "Pedido confirmado", "Entregue", "Cancelado"]);
+    expect(opcoes).toEqual(["Dados incompletos", "Pedido confirmado", "Delivered", "Canceled"]);
 
     const leiturasAntes = get.mock.calls.length;
     await user.click(screen.getByRole("option", { name: "Pedido confirmado" }));
@@ -223,8 +223,8 @@ describe("painel da conversa — Etapa do funil", () => {
     renderPainel();
     const user = userEvent.setup();
 
-    await user.click(await screen.findByRole("combobox", { name: "Etapa do funil" }));
-    await user.click(await screen.findByRole("option", { name: "Cancelado" }));
+    await user.click(await screen.findByRole("combobox", { name: "Pipeline stage" }));
+    await user.click(await screen.findByRole("option", { name: "Canceled" }));
 
     // Não moveu: perder pede motivo. A janela traz os motivos DO FUNIL, não o padrão do produto.
     expect(post).not.toHaveBeenCalled();
@@ -232,7 +232,7 @@ describe("painel da conversa — Etapa do funil", () => {
     expect(screen.getByRole("radio", { name: "sumiu" })).toBeTruthy();
 
     const leiturasAntes = get.mock.calls.length;
-    await user.click(screen.getByRole("button", { name: "Confirmar" }));
+    await user.click(screen.getByRole("button", { name: "Confirm" }));
 
     await waitFor(() =>
       expect(post).toHaveBeenCalledWith("/api/v1/leads/l-1/lose", { lost_reason: "preço" }),
@@ -246,7 +246,7 @@ describe("painel da conversa — Etapa do funil", () => {
     renderPainel();
     const user = userEvent.setup();
 
-    await user.click(await screen.findByRole("combobox", { name: "Etapa do funil" }));
+    await user.click(await screen.findByRole("combobox", { name: "Pipeline stage" }));
     await user.click(await screen.findByRole("option", { name: "Dados incompletos" }));
     expect(post).not.toHaveBeenCalled();
   });
@@ -264,13 +264,13 @@ describe("painel da conversa — Etapa do funil", () => {
     renderPainel();
     const user = userEvent.setup();
 
-    await user.click(await screen.findByRole("combobox", { name: "Etapa do funil" }));
+    await user.click(await screen.findByRole("combobox", { name: "Pipeline stage" }));
     await user.click(await screen.findByRole("option", { name: "Pedido confirmado" }));
 
     await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(screen.getByRole("combobox", { name: "Etapa do funil" })).not.toBeDisabled());
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "Pipeline stage" })).not.toBeDisabled());
     expect(toast.success).not.toHaveBeenCalled();
-    expect(screen.getByRole("combobox", { name: "Etapa do funil" }).textContent).toContain("Dados incompletos");
+    expect(screen.getByRole("combobox", { name: "Pipeline stage" }).textContent).toContain("Dados incompletos");
   });
 
   it("resposta sem as etapas do funil não desenha seletor vazio", async () => {
@@ -278,7 +278,7 @@ describe("painel da conversa — Etapa do funil", () => {
     renderPainel();
 
     // Guarda de vacuidade: o bloco do negócio desenhou — o seletor é que não.
-    await waitFor(() => expect(screen.getByTestId("inbox-campos-lead").textContent).toContain("Pedidos"));
+    await waitFor(() => expect(screen.getByTestId("inbox-campos-lead").textContent).toContain("Orders"));
     expect(screen.queryByTestId("inbox-etapa-do-negocio")).toBeNull();
   });
 });

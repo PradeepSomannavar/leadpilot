@@ -23,11 +23,11 @@ import { Label } from "@/components/ui/label";
 import { useT } from "@/hooks/i18n/useT";
 
 const ERRO_EM_PORTUGUES: Record<string, string> = {
-  validation_failed: "Confira os campos: o mês e a quantidade precisam estar preenchidos.",
-  unauthenticated: "Sua sessão expirou. Entre de novo.",
-  forbidden_tenant: "Você não está em nenhuma organização ativa.",
-  forbidden_role: "Só quem administra a empresa pode definir a meta.",
-  erro_ao_gravar: "Não consegui gravar a meta agora. Tente de novo em instantes.",
+  validation_failed: "Check the fields: the month and the quantity must be filled in.",
+  unauthenticated: "Your session expired. Sign in again.",
+  forbidden_tenant: "You're not in any active organization.",
+  forbidden_role: "Only whoever manages the company can set the goal.",
+  erro_ao_gravar: "I couldn't save the goal right now. Try again in a moment.",
 };
 
 export function FormularioDaMeta({
@@ -50,17 +50,17 @@ export function FormularioDaMeta({
   function salvar(evento: React.FormEvent) {
     evento.preventDefault();
     if (!podeSalvar) {
-      toast.error(t("Informe um mês e uma quantidade de vendas maior que zero."));
+      toast.error(t("Enter a month and a number of sales greater than zero."));
       return;
     }
     startTransition(async () => {
       const resultado = await definirMetaMensal({ periodo, alvo: numero });
       if (resultado.ok) {
-        toast.success(t("Meta salva."));
+        toast.success(t("Goal saved."));
         router.refresh();
         return;
       }
-      toast.error(t(ERRO_EM_PORTUGUES[resultado.error] ?? "Não consegui salvar a meta agora."));
+      toast.error(t(ERRO_EM_PORTUGUES[resultado.error] ?? "I couldn't save the goal right now."));
     });
   }
 
@@ -68,7 +68,7 @@ export function FormularioDaMeta({
     <Card className="max-w-xl p-6">
       <form onSubmit={salvar} className="flex flex-col gap-5">
         <div className="flex flex-col gap-2">
-          <Label htmlFor="periodo">{t("Mês")}</Label>
+          <Label htmlFor="periodo">{t("Month")}</Label>
           <Input
             id="periodo"
             type="month"
@@ -76,12 +76,12 @@ export function FormularioDaMeta({
             onChange={(e) => setPeriodo(e.target.value)}
           />
           <p className="text-xs text-muted-foreground">
-            {t("A meta vale para o mês escolhido, do dia 1º ao último.")}
+            {t("The goal applies to the chosen month, from the 1st to the last day.")}
           </p>
         </div>
 
         <div className="flex flex-col gap-2">
-          <Label htmlFor="alvo">{t("Vendas ganhas no mês")}</Label>
+          <Label htmlFor="alvo">{t("Won sales in the month")}</Label>
           <Input
             id="alvo"
             type="number"
@@ -93,14 +93,14 @@ export function FormularioDaMeta({
           />
           <p className="text-xs text-muted-foreground">
             {alvoAtual === null
-              ? t("Ainda não há meta para este mês.")
-              : t("Salvar de novo corrige a meta deste mês — nada é duplicado.")}
+              ? t("There's no goal for this month yet.")
+              : t("Saving again corrects this month's goal — nothing is duplicated.")}
           </p>
         </div>
 
         <div className="flex items-center gap-3">
           <Button type="submit" disabled={isPending || !podeSalvar}>
-            {isPending ? t("Salvando…") : t("Salvar meta")}
+            {isPending ? t("Saving…") : t("Save goal")}
           </Button>
         </div>
       </form>

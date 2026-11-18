@@ -57,7 +57,7 @@ async function login(page: Page, email: string): Promise<void> {
   await page.goto(`${APP_URL}/login`);
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(creds.password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app\//);
 }
 
@@ -88,7 +88,7 @@ test.describe("histórico de leads captados", () => {
         page.waitForResponse(
           (r) => r.url().includes("/api/v1/webhook-sources") && r.request().method() === "POST",
         ),
-        page.getByRole("button", { name: "Criar fonte" }).click(),
+        page.getByRole("button", { name: "Create source" }).click(),
       ]);
       expect(criacao.ok()).toBeTruthy();
       const corpo = (await criacao.json()) as { data: { id: string; path_token: string } };
@@ -125,7 +125,7 @@ test.describe("histórico de leads captados", () => {
 
       // ── A TELA ───────────────────────────────────────────────────────────
       await page.goto(`${APP_URL}/app/webhooks`);
-      await page.getByRole("tab", { name: "Leads recebidos" }).click();
+      await page.getByRole("tab", { name: "Leads received" }).click();
 
       const linhaDoLead = page.getByRole("row", { name: new RegExp(LEAD_NAME) });
       await expect(linhaDoLead).toBeVisible({ timeout: 20_000 });
@@ -134,7 +134,7 @@ test.describe("histórico de leads captados", () => {
       // um `role="button"` na <tr> a tiraria da tabela para quem usa leitor de
       // tela — o botão é a célula, não a linha.
       await expect(linhaDoLead).toContainText(SOURCE_NAME);
-      await expect(linhaDoLead).toContainText("Virou lead");
+      await expect(linhaDoLead).toContainText("Became a lead");
 
       // ── O painel: dados, hora, origem, IP ───────────────────────────────
       await linhaDoLead.getByRole("button", { name: new RegExp(LEAD_NAME) }).click();
@@ -167,8 +167,8 @@ test.describe("histórico de leads captados", () => {
       await page.keyboard.press("Escape");
 
       // ── O filtro funciona (e é o que torna a tela usável com volume) ─────
-      await page.getByRole("combobox", { name: "Filtrar por resultado" }).click();
-      await page.getByRole("option", { name: "Não entrou" }).click();
+      await page.getByRole("combobox", { name: "Filter by result" }).click();
+      await page.getByRole("option", { name: "Didn't enter" }).click();
       await expect(page.getByRole("row", { name: new RegExp(LEAD_NAME) })).toHaveCount(0);
       await expect(page.getByRole("row", { name: /Não entrou/ }).first()).toBeVisible();
     } finally {

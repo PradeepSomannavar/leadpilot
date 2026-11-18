@@ -41,13 +41,13 @@ import { useT } from "@/hooks/i18n/useT";
 
 /** A frase de cada recusa. Textos que o produto já usa em outras telas. */
 const TEXTO_DO_ERRO: Record<ErroClientePelaAgenda, string> = {
-  sessao: "Sua sessão expirou. Entre de novo.",
-  somente_leitura: "Acompanhamento somente leitura ou encerrado.",
-  sem_empresa: "Nenhuma empresa ativa.",
-  sem_permissao: "Só um administrador pode mudar essa regra.",
-  mfa: "Confirme a verificação em duas etapas.",
-  tente_de_novo: "Outra mudança estava em andamento. Tente de novo.",
-  falha: "Não consegui salvar essa mudança agora.",
+  sessao: "Your session expired. Sign in again.",
+  somente_leitura: "Read-only or closed follow-up.",
+  sem_empresa: "No active company.",
+  sem_permissao: "Only an administrator can change this rule.",
+  mfa: "Confirm two-step verification.",
+  tente_de_novo: "Another change was in progress. Try again.",
+  falha: "I couldn't save that change right now.",
 };
 
 /**
@@ -71,34 +71,34 @@ function frasesDoResultado(
 ): { ganho: string; perda: string | null } {
   const ganho =
     r.ganharam_etiqueta > 1
-      ? t("{n} contatos ganharam a etiqueta “cliente”.").replace("{n}", String(r.ganharam_etiqueta))
+      ? t("{n} contacts got the “client” tag.").replace("{n}", String(r.ganharam_etiqueta))
       : r.ganharam_etiqueta === 1
-        ? t("1 contato ganhou a etiqueta “cliente”.")
+        ? t("1 contact got the “client” tag.")
         : r.clientes > 1
-          ? t("Nenhum contato novo ganhou a etiqueta: {c} contatos já eram clientes.").replace(
+          ? t("No new contact got the tag: {c} contacts were already clients.").replace(
               "{c}",
               String(r.clientes),
             )
           : r.clientes === 1
-            ? t("Nenhum contato novo ganhou a etiqueta: 1 contato já era cliente.")
+            ? t("No new contact got the tag: 1 contact was already a client.")
             : r.perderam_etiqueta > 0
-              ? t("Nenhum contato ganhou a etiqueta.")
+              ? t("No contact got the tag.")
               : r.com_agendamento_que_nao_conta > 0
                 ? t(
-                    "Nenhum contato virou cliente: os horários que existem estão cancelados ou marcados como falta.",
+                    "No contact became a client: the existing appointments are canceled or marked as no-show.",
                   )
                 : t(
-                    "Nenhum contato tinha horário marcado ainda. Quem marcar daqui em diante ganha a etiqueta.",
+                    "No contact had an appointment yet. Anyone who books one from now on gets the tag.",
                   );
 
   const perda =
     r.perderam_etiqueta > 1
       ? t(
-          "{m} contatos perderam a etiqueta “cliente”: enquanto a regra estava desligada, os horários deles foram cancelados, marcados como falta ou apagados.",
+          "{m} contacts lost the “client” tag: while the rule was off, their appointments were canceled, marked as no-show, or deleted.",
         ).replace("{m}", String(r.perderam_etiqueta))
       : r.perderam_etiqueta === 1
         ? t(
-            "1 contato perdeu a etiqueta “cliente”: enquanto a regra estava desligada, os horários dele foram cancelados, marcados como falta ou apagados.",
+            "1 contact lost the “client” tag: while the rule was off, their appointments were canceled, marked as no-show, or deleted.",
           )
         : null;
 
@@ -157,7 +157,7 @@ export function ClientePelaAgenda({
 
   return (
     <section className="space-y-3 rounded-xl border p-4" data-testid="cliente-pela-agenda">
-      <h2 className="font-semibold">{t("Clientes pela agenda")}</h2>
+      <h2 className="font-semibold">{t("Clients by calendar")}</h2>
 
       <div className="flex items-center gap-3">
         <Switch
@@ -168,32 +168,32 @@ export function ClientePelaAgenda({
           data-testid="cliente-pela-agenda-interruptor"
         />
         <span id={idDoRotulo} className="text-sm font-medium">
-          {t("Quem tem horário marcado vira cliente")}
+          {t("Anyone with a scheduled appointment becomes a client")}
         </span>
       </div>
 
       <p className="text-sm text-text-muted">
         {t(
-          "Com isto ligado, todo contato com horário marcado ganha a etiqueta “cliente” e a ficha passa a mostrar “Cliente desde”. Ao ligar, quem já teve horário marcado também ganha. Horário cancelado e falta não contam: se não sobrar nenhum horário que conte, sai a etiqueta que o sistema pôs — a que a equipe pôs à mão fica. Se alguém da equipe tirar a etiqueta, ela não volta.",
+          "With this turned on, every contact with a scheduled appointment gets the “client” tag and their profile shows “Client since.” When you turn it on, anyone who already had an appointment also gets it. Canceled appointments and no-shows don't count: if a contact has no appointment left that counts, the tag the system added is removed — the one the team added by hand stays. If someone on the team removes the tag, it doesn't come back.",
         )}
       </p>
 
       <p className="text-sm" data-testid="cliente-pela-agenda-estado">
         {ligado
-          ? t("Ligado: quem marcar horário ganha a etiqueta “cliente” na hora.")
+          ? t("On: anyone who books an appointment gets the “client” tag right away.")
           : t(
-              "Desligado: ninguém ganha a etiqueta, a ficha não mostra “Cliente desde” e todo contato novo entra pelo funil padrão. As etiquetas que já existem ficam como estão.",
+              "Off: no one gets the tag, the profile doesn't show “Client since,” and every new contact enters through the default pipeline. Tags that already exist stay as they are.",
             )}
       </p>
 
       <p className="text-sm text-text-muted">
         {t(
-          "As automações “Quando um contato ganhar uma tag” disparam uma vez por contato: na primeira vez que o sistema acrescenta a etiqueta. Não disparam para quem já era cliente ao ligar, para quem já tinha a etiqueta posta à mão, nem de novo para quem cancela e marca outra vez.",
+          "The “When a contact gets a tag” automations fire once per contact: the first time the system adds the tag. They don't fire for anyone who was already a client when you turned it on, for anyone who already had the tag added by hand, or again for anyone who cancels and books again.",
         )}
       </p>
 
       {!podeLigar && (
-        <p className="text-sm text-text-muted">{t("Só um administrador pode mudar essa regra.")}</p>
+        <p className="text-sm text-text-muted">{t("Only an administrator can change this rule.")}</p>
       )}
 
       {frases && (
@@ -212,15 +212,15 @@ export function ClientePelaAgenda({
       <AlertDialog open={confirmando} onOpenChange={setConfirmando}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t("Ligar clientes pela agenda?")}</AlertDialogTitle>
+            <AlertDialogTitle>{t("Turn on clients by calendar?")}</AlertDialogTitle>
             <AlertDialogDescription>
               {t(
-                "Todos os contatos que já tiveram horário marcado (sem contar cancelados e faltas) ganham a etiqueta “cliente” agora. Se a regra já esteve ligada, quem ficou sem horário que conte perde a etiqueta que o sistema tinha posto. Desligar depois não tira a etiqueta de ninguém.",
+                "All contacts who already had an appointment (not counting cancellations and no-shows) get the “client” tag now. If the rule was already on, anyone left without an appointment that counts loses the tag the system had added. Turning it off later doesn't remove the tag from anyone.",
               )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{t("Cancelar")}</AlertDialogCancel>
+            <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
             <Button
               onClick={() => {
                 setConfirmando(false);
@@ -228,7 +228,7 @@ export function ClientePelaAgenda({
               }}
               data-testid="cliente-pela-agenda-confirmar"
             >
-              {t("Ligar")}
+              {t("Turn on")}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>

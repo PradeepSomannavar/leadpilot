@@ -52,7 +52,7 @@ const CTX: HandlerCtx = {
   organization_id: ORG,
   actor: { type: "user", id: "u-1", role: "agent" },
   requestId: "req-test",
-  idioma: "pt-BR",
+  idioma: "en",
 };
 
 /** Cliente do usuário: só precisa responder a consulta "a empresa existe?". */

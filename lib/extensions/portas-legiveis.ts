@@ -15,20 +15,20 @@ import { PORTA_DA_CAPACIDADE, type ExtensionPermission } from "./capacidades";
  * `Record` exaustivo: permissão nova sem nome legível não compila.
  */
 const NOME_DA_PORTA: Record<ExtensionPermission, string> = {
-  "navigation.tasks": "Tarefas",
-  "navigation.inbox": "Conversas",
-  "navigation.kanban": "Funil",
-  "navigation.contacts": "Contatos",
-  "navigation.agenda": "Agenda",
+  "navigation.tasks": "Tasks",
+  "navigation.inbox": "Conversations",
+  "navigation.kanban": "Pipeline",
+  "navigation.contacts": "Contacts",
+  "navigation.agenda": "Calendar",
   "navigation.radar": "Radar",
   // `theme.apply` não abre uma tela: pinta o produto com o tema escolhido. O
   // label próprio impede que o `Record` exaustivo deixe de compilar e que a
   // tela de aceite silencie sobre um acesso que está declarado.
-  "theme.apply": "Seu tema na tela",
+  "theme.apply": "Your on-screen theme",
   // `dados.proprios` também não abre tela: o módulo GUARDA fichas próprias na instalação. O nome
   // está aqui para o `Record` exaustivo e para quem lista as concessões uma a uma; a frase da tela
   // o trata à parte, porque "abre" e "guarda" não são a mesma promessa.
-  "dados.proprios": "Fichas próprias",
+  "dados.proprios": "Own records",
 };
 
 export function nomeDaPorta(permissao: ExtensionPermission): string {
@@ -60,18 +60,18 @@ export function portasLegiveis(
 
   if (nomes.length === 0) {
     return guardaDados
-      ? t("Guarda fichas próprias nesta instalação; não lê seus dados.")
-      : t("Não abre nenhuma tela e não lê seus dados.");
+      ? t("Stores its own records in this installation; doesn't read your data.")
+      : t("Doesn't open any screen and doesn't read your data.");
   }
   const lista =
-    nomes.length === 1 ? nomes[0]! : `${nomes.slice(0, -1).join(", ")} ${t("e")} ${nomes.at(-1)!}`;
+    nomes.length === 1 ? nomes[0]! : `${nomes.slice(0, -1).join(", ")} ${t("and")} ${nomes.at(-1)!}`;
   if (guardaDados) {
-    return t("Abre {portas} e guarda fichas próprias nesta instalação; não lê seus dados.").replace(
+    return t("Opens {portas} and stores its own records in this installation; doesn't read your data.").replace(
       "{portas}",
       lista,
     );
   }
-  return t("Abre {portas}; não lê seus dados.").replace("{portas}", lista);
+  return t("Opens {portas}; doesn't read your data.").replace("{portas}", lista);
 }
 
 /** Os destinos correspondentes, para quem quiser conferir para onde cada porta leva. */

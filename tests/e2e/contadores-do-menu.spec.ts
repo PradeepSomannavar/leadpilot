@@ -125,7 +125,7 @@ async function abrirCaso(): Promise<void> {
   casoId = (data as { id: string }).id;
 }
 
-const sidebar = (page: Page) => page.getByRole("navigation", { name: "Navegação principal" });
+const sidebar = (page: Page) => page.getByRole("navigation", { name: "Main navigation" });
 const itemDoMenu = (page: Page, href: string) => sidebar(page).locator(`a[href="${href}"]`);
 
 async function captura(page: Page, nome: string): Promise<void> {
@@ -136,7 +136,7 @@ async function captura(page: Page, nome: string): Promise<void> {
 
 /** Quantos itens da lista de Casos (abertos) esperam uma pessoa. */
 async function casosEsperandoNaTela(page: Page): Promise<number> {
-  return page.getByTestId("case-item").filter({ hasText: "Aguardando você" }).count();
+  return page.getByTestId("case-item").filter({ hasText: "Waiting for you" }).count();
 }
 
 /**

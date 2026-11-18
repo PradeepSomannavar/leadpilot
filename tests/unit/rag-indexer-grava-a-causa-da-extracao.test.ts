@@ -116,7 +116,7 @@ beforeEach(async () => {
   const { ErroDeExtracao } = await import("@/lib/ai/rag/ingest/documento");
   vi.mocked(extrairTextoDoArquivo).mockRejectedValue(
     new ErroDeExtracao(
-      "O arquivo não está mais guardado. Envie de novo.",
+      "The file is no longer stored. Send it again.",
       "Object not found: org-1/tabela.pdf",
     ),
   );

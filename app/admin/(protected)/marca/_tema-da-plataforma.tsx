@@ -56,7 +56,7 @@ export function TemaDaPlataforma({
     startTransition(async () => {
       const resultado = await updatePlatformTheme(valor === NENHUM ? null : valor);
       if (resultado.ok) {
-        toast.success(t("Tema da plataforma salvo."));
+        toast.success(t("Platform theme saved."));
         router.refresh();
         return;
       }
@@ -68,10 +68,10 @@ export function TemaDaPlataforma({
     <form onSubmit={salvar} className="max-w-3xl">
       <Card className="space-y-4 p-6">
         <div className="space-y-1">
-          <h2 className="text-base font-semibold">{t("Tema da plataforma")}</h2>
+          <h2 className="text-base font-semibold">{t("Platform theme")}</h2>
           <p className="text-sm text-text-muted">
             {t(
-              "A paleta de superfícies, bordas e textos do login, do admin e das organizações que não escolheram tema. A cor de ação continua vindo da Marca.",
+              "The palette of surfaces, borders and text for the login, the admin and organizations that haven't chosen a theme. The action color still comes from the Brand.",
             )}
           </p>
         </div>
@@ -79,22 +79,22 @@ export function TemaDaPlataforma({
         {temas.length === 0 ? (
           <p data-testid="tema-da-plataforma-sem-extensoes" className="text-sm text-text-muted">
             {t(
-              "Nenhuma extensão instalada oferece um tema. Instale uma extensão com tema para poder escolher.",
+              "No installed extension offers a theme. Install an extension with a theme to be able to choose.",
             )}
           </p>
         ) : (
           <div className="space-y-2">
-            <Label htmlFor="tema-da-plataforma-escolha">{t("Tema")}</Label>
+            <Label htmlFor="tema-da-plataforma-escolha">{t("Theme")}</Label>
             <Select value={valor} onValueChange={setValor} disabled={isPending}>
               <SelectTrigger
                 id="tema-da-plataforma-escolha"
                 className="w-full max-w-80"
-                aria-label={t("Tema da plataforma")}
+                aria-label={t("Platform theme")}
               >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={NENHUM}>{t("Nenhum")}</SelectItem>
+                <SelectItem value={NENHUM}>{t("None")}</SelectItem>
                 {temas.map((tema) => (
                   <SelectItem key={tema.instalacaoId} value={tema.instalacaoId}>
                     {`${tema.rotulo} v${tema.versao} — ${tema.paleta}`}
@@ -104,7 +104,7 @@ export function TemaDaPlataforma({
             </Select>
             <p id="tema-da-plataforma-ajuda" className="text-xs text-text-muted">
               {t(
-                "Vale para quem não tem tema próprio: dentro de uma organização com tema escolhido, a paleta dela é que manda.",
+                "Applies to those without their own theme: inside an organization with a chosen theme, its palette is what counts.",
               )}
             </p>
           </div>
@@ -112,7 +112,7 @@ export function TemaDaPlataforma({
 
         <div className="flex justify-end">
           <Button type="submit" disabled={isPending || temas.length === 0}>
-            {isPending ? t("Salvando…") : t("Salvar tema")}
+            {isPending ? t("Saving…") : t("Save theme")}
           </Button>
         </div>
       </Card>

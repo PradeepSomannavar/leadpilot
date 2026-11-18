@@ -77,7 +77,7 @@ function adminFalso() {
         getUserById: async (id: string) => {
           consultas.nomes += 1;
           getUserById(id);
-          if (!NOMES[id]) return { data: { user: null }, error: { message: "sem nome" } };
+          if (!NOMES[id]) return { data: { user: null }, error: { message: "no name" } };
           return { data: { user: { user_metadata: { full_name: NOMES[id] } } }, error: null };
         },
       },

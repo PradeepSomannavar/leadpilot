@@ -81,7 +81,7 @@ const JANELA_SEGUNDOS = 3600;
 
 /** A ÚNICA resposta de recusa da criação: mesma frase e mesmo status para qualquer motivo. */
 const FALHA_AO_CRIAR =
-  "Não foi possível criar a conta. Se a pessoa já usa esta instalação, convide-a por e-mail.";
+  "We couldn't create the account. If the person already uses this installation, invite them by email.";
 
 /** O GoTrue responde este texto quando o e-mail já tem conta. */
 function jaExisteConta(message: string | undefined): boolean {
@@ -99,14 +99,14 @@ export async function POST(req: NextRequest): Promise<Response> {
   const t = (texto: string) => traduzir(texto, authUser.idioma);
 
   if (!isServiceRoleConfigured()) {
-    return fail("internal_error", t("Serviço indisponível no momento."), 503, { requestId });
+    return fail("internal_error", t("Service unavailable right now."), 503, { requestId });
   }
   const admin = createAdminClient();
 
   if (!(await podeCriarPessoaComSenha(authUser, admin))) {
     return fail(
       "invite_required",
-      t("Nesta instalação, pessoas novas entram por convite. Use Convidar membros."),
+      t("In this installation, new people join by invitation. Use Invite members."),
       403,
       { requestId },
     );
@@ -114,7 +114,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const teto = await checkRateLimit(`equipe:criar-com-senha:${activeOrg.orgId}`, TETO_POR_ORG, JANELA_SEGUNDOS);
   if (!teto.allowed) {
-    return fail("rate_limited", t("Muitas contas criadas em pouco tempo. Tente de novo mais tarde."), 429, {
+    return fail("rate_limited", t("Too many accounts created in a short time. Try again later."), 429, {
       requestId,
       headers: {
         "Retry-After": String(JANELA_SEGUNDOS),
@@ -141,7 +141,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   // Criar a própria conta de novo é sempre engano — e o e-mail é o de quem pede.
   if (email === authUser.email.trim().toLowerCase()) {
-    return fail("email_already_registered", t("Este e-mail já é a sua conta."), 409, {
+    return fail("email_already_registered", t("This email is already your account."), 409, {
       requestId,
     });
   }
@@ -255,7 +255,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       request_id: requestId,
       code: vinculoErr.code,
     });
-    return fail("internal_error", t("Não foi possível incluir a pessoa na equipe."), 500, {
+    return fail("internal_error", t("We couldn't add the person to the team."), 500, {
       requestId,
     });
   }

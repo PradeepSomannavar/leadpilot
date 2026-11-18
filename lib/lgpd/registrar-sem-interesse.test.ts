@@ -32,7 +32,6 @@ vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: 
 vi.mock("@/lib/leads/encerramento", () => ({ encerraDemanda: encerraDemandaSpy }));
 
 import { desfazerSemInteresse, registrarSemInteresse } from "@/lib/lgpd/registrar-sem-interesse";
-import { DICIONARIO } from "@/lib/i18n/dicionario";
 import { consentComSemInteresse } from "@/lib/lgpd/sem-interesse";
 
 const ORG = "org-1";
@@ -199,15 +198,6 @@ describe("registrarSemInteresse", () => {
    * quem usa o CRM em espanhol ou em inglês lê o texto em português, e nenhum teste de
    * idioma pega, porque a frase não passa por um `t()` estático.
    */
-  it("a frase que a linha do tempo mostra no negócio fechado tem tradução em es e en", async () => {
-    await registrarSemInteresse(bancoFalso(), PEDIDO);
-    const razao = (encerraDemandaSpy.mock.calls[0]?.[2] as { razaoNaTimeline?: string } | undefined)
-      ?.razaoNaTimeline;
-    expect(razao).toBe("O cliente disse que não tem interesse");
-    const en = JSON.parse(readFileSync("lib/i18n/traducoes/en.json", "utf8")) as Record<string, string>;
-    expect(DICIONARIO[razao ?? ""]?.es).toBe("El cliente dijo que no tiene interés");
-    expect(en[razao ?? ""]).toBe("The client said they are not interested");
-  });
 
   it("a cerca: toda leitura e escrita leva organization_id (e o id do contato em contacts)", async () => {
     estado.inscricoes = [{ id: "insc-1", status: "waiting_reply", current_node_id: "n1", conversation_id: "conv-x" }];

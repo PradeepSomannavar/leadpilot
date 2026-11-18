@@ -42,8 +42,8 @@ describe("o campo de logo anuncia que hidratou", () => {
         escopo="organizacao"
         logoDaCamada={{ url: null }}
         logoHerdado={null}
-        origemDoHerdado="da instalação"
-        nomeEmVigor="Empresa"
+        origemDoHerdado="from the installation"
+        nomeEmVigor="Business"
       />,
     );
     expect(document.querySelector("#logo-organizacao")).not.toBeNull();

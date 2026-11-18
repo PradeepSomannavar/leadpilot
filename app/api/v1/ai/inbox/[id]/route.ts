@@ -41,11 +41,11 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   try {
     raw = await req.json();
   } catch {
-    return fail("invalid_request", t("Body JSON inválido."), 400, { requestId });
+    return fail("invalid_request", t("Invalid JSON body."), 400, { requestId });
   }
   const parsed = bodySchema.safeParse(raw);
   if (!parsed.success) {
-    return fail("validation_failed", t("Campos inválidos."), 422, {
+    return fail("validation_failed", t("Invalid fields."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });
@@ -72,15 +72,15 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
     if (error.code === "23505") {
       return fail(
         "state_conflict",
-        t("Já existe um aviso idêntico aberto nesta organização — reabrir duplicaria o alerta."),
+        t("An identical notice is already open in this organization — reopening would duplicate the alert."),
         409,
         { requestId },
       );
     }
-    return fail("internal_error", t("Falha ao atualizar o aviso."), 500, { requestId });
+    return fail("internal_error", t("Failed to update the notice."), 500, { requestId });
   }
   if (!data) {
-    return fail("not_found", t("Aviso não encontrado nesta organização."), 404, { requestId });
+    return fail("not_found", t("Notice not found in this organization."), 404, { requestId });
   }
 
   await audit({

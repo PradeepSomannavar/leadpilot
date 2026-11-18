@@ -59,7 +59,7 @@ const SUFIXO = `${Date.now()}`.slice(-7);
 const NOME_DO_FUNIL = `Perda E2E ${SUFIXO}`;
 const TITULO = `Perda ${SUFIXO} card`;
 /** Os motivos DESTE funil. Nenhum deles é canônico — é isso que os distingue. */
-const MOTIVOS = ["Sem orçamento", "Fora do perfil"];
+const MOTIVOS = ["No budget", "Fora do perfil"];
 
 let pipelineId = "";
 let etapaAbertaId = "";
@@ -69,7 +69,7 @@ async function login(page: Page, email: string, senha: string): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(senha);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app/, { timeout: 60_000 });
 }
 
@@ -125,8 +125,8 @@ test.describe("Janela de perder — os motivos são os do funil", () => {
     pipelineId = (funil as { id: string }).id;
 
     for (const [nome, posicao, perda] of [
-      ["Aberto", 1000, false],
-      ["Perdido", 2000, true],
+      ["Open", 1000, false],
+      ["Lost", 2000, true],
     ] as [string, number, boolean][]) {
       const { data, error } = await admin
         .from("crm_stages")
@@ -141,7 +141,7 @@ test.describe("Janela de perder — os motivos são os do funil", () => {
         .select("id")
         .single();
       if (error) throw new Error(`etapa ${nome}: ${error.message}`);
-      if (nome === "Aberto") etapaAbertaId = (data as { id: string }).id;
+      if (nome === "Open") etapaAbertaId = (data as { id: string }).id;
     }
 
     const { data: lead, error: erroLead } = await admin
@@ -171,9 +171,9 @@ test.describe("Janela de perder — os motivos são os do funil", () => {
     await page.goto(`/app/pipelines/${pipelineId}`);
     await expect(page.getByText(TITULO, { exact: true })).toBeVisible({ timeout: 30_000 });
 
-    await page.getByRole("button", { name: "Ações do negócio" }).first().click();
-    await page.getByRole("menuitem", { name: "Marcar como perdido" }).click();
-    await expect(page.getByText("Marcar como perdido").last()).toBeVisible();
+    await page.getByRole("button", { name: "Deal actions" }).first().click();
+    await page.getByRole("menuitem", { name: "Mark as lost" }).click();
+    await expect(page.getByText("Mark as lost").last()).toBeVisible();
 
     // ── 1. A LISTA É A DO FUNIL ────────────────────────────────────────────
     expect(
@@ -181,7 +181,7 @@ test.describe("Janela de perder — os motivos são os do funil", () => {
       "a janela tem de oferecer os motivos DESTE funil, mais o escape 'Outro'",
     ).toEqual([...MOTIVOS, "other"]);
     // O padrão do produto não pode sobrar: motivo que o funil não tem é 22023.
-    await expect(page.getByText("Falha no pagamento")).toHaveCount(0);
+    await expect(page.getByText("Payment failed")).toHaveCount(0);
     await captura(page, "01-motivos-do-funil");
 
     // ── 2. "OUTRO" RECUSA ANTES DO CLIQUE, E DIZ ONDE CADASTRAR ────────────
@@ -191,7 +191,7 @@ test.describe("Janela de perder — os motivos são os do funil", () => {
       "sem esta frase, 'Outro' é beco sem saída: recusa todo texto novo e não diz onde se cadastra um",
     ).toBeVisible();
 
-    const confirmar = page.getByRole("button", { name: "Confirmar" });
+    const confirmar = page.getByRole("button", { name: "Confirm" });
     // ⚠️ DETALHE VAZIO PASSA, e é de propósito: `other` é canônico, então o
     // trigger o aceita em qualquer funil. Exigir o detalhe aqui deixava sem saída
     // o `agent` que tem uma perda fora da lista e não pode cadastrar motivo.
@@ -199,7 +199,7 @@ test.describe("Janela de perder — os motivos são os do funil", () => {
 
     await page.getByLabel(/Detalhe \(opcional\)/).fill("Cliente mudou de ideia");
     await expect(page.getByRole("alert")).toHaveText(
-      "Esse motivo de perda não está na lista deste funil — escolha um dos motivos configurados.",
+      "That loss reason isn't on this pipeline's list — choose one of the configured reasons.",
     );
     await expect(confirmar, "texto fora da lista é o que o trigger recusa").toBeDisabled();
     await captura(page, "02-outro-recusado");

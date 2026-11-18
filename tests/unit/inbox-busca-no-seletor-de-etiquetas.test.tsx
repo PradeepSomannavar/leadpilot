@@ -65,8 +65,8 @@ vi.mock("@/hooks/inbox/useConversationCounts", () => ({
   useConversationCounts: h.contagens,
 }));
 
-const GATILHO = "Filtrar por tag";
-const BUSCA = "Buscar etiqueta";
+const GATILHO = "Filter by tag";
+const BUSCA = "Search tags";
 
 const VALUE: InboxFiltersValue = { tab: "unassigned", search: "", onlyUnread: false };
 
@@ -173,7 +173,7 @@ describe("filtrar preserva a seleção múltipla e o modo E/OU (#2498)", () => {
     );
     // …e o modo OU continua o modo — o rádio só existe com DUAS escolhidas, e
     // ele é a prova de que a segunda escolha não se perdeu no caminho.
-    expect(screen.getByRole("menuitemradio", { name: "Qualquer uma (OU)" })).toHaveAttribute(
+    expect(screen.getByRole("menuitemradio", { name: "Any (OR)" })).toHaveAttribute(
       "aria-checked",
       "true",
     );

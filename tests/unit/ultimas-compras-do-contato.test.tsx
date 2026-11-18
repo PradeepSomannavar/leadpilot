@@ -137,7 +137,7 @@ describe("a regra: só negócio GANHO é compra", () => {
           {
             // Foi o tipo que falhou na prova pela tela (lista pesquisável).
             key: "cidade",
-            label: "Cidade",
+            label: "City",
             type: "searchable_select",
             options: [{ value: "maceio-al", label: "Maceió - AL" }],
           },
@@ -159,7 +159,7 @@ describe("a regra: só negócio GANHO é compra", () => {
     );
     expect(compra!.campos).toEqual([
       { chave: "pacote", rotulo: "Pacote", valor: "Pacote Ouro" },
-      { chave: "cidade", rotulo: "Cidade", valor: "Maceió - AL" },
+      { chave: "cidade", rotulo: "City", valor: "Maceió - AL" },
       // Opção apagada do funil depois do ganho: o value cru segue visível.
       { chave: "extras", rotulo: "Extras", valor: "Seguro viagem, removida" },
     ]);
@@ -167,7 +167,7 @@ describe("a regra: só negócio GANHO é compra", () => {
 
   it("valorLegivel trata lista, booleano e vazio", () => {
     expect(valorLegivel(["A", "B"])).toBe("A, B");
-    expect(valorLegivel(true)).toBe("Sim");
+    expect(valorLegivel(true)).toBe("Yes");
     expect(valorLegivel("   ")).toBeNull();
     expect(valorLegivel(null)).toBeNull();
   });

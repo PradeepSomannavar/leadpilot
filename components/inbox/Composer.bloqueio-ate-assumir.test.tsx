@@ -30,9 +30,9 @@ import { composerBloqueadoAteAssumir } from "@/lib/inbox/bloqueio-ate-assumir";
 type Tradutor = (texto: string) => string;
 
 const DICIONARIO: Record<string, { es: string }> = {
-  Responder: { es: "Responder" },
-  "Nota interna": { es: "Nota interna" },
-  Enviar: { es: "Enviar" },
+  Responder: { es: "Reply" },
+  "Nota interna": { es: "Internal note" },
+  Enviar: { es: "Send" },
   Mensagem: { es: "Mensaje" },
   "Assuma esta conversa para responder.": { es: "Asume esta conversación para responder." },
 };
@@ -183,7 +183,7 @@ describe("opção LIGADA, conversa SEM dono: a caixa não aceita texto nem envio
   it("o campo fica desabilitado, a faixa explica e o Enter não envia", async () => {
     renderComposer({ ligada: true, donoDaConversa: null });
 
-    const campo = screen.getByLabelText("Mensagem") as HTMLTextAreaElement;
+    const campo = screen.getByLabelText("Message") as HTMLTextAreaElement;
     // Prova no DOM: o caminho pedido pela issue — "não pode digitar".
     expect(campo).toBeDisabled();
     expect(screen.getByTestId("aviso-assumir")).toBeInTheDocument();
@@ -205,7 +205,7 @@ describe("opção LIGADA, conversa SEM dono: a caixa não aceita texto nem envio
   it("nenhum Enviar habilitado aparece", async () => {
     renderComposer({ ligada: true, donoDaConversa: null });
 
-    const enviar = screen.queryByLabelText("Enviar") as HTMLButtonElement | null;
+    const enviar = screen.queryByLabelText("Send") as HTMLButtonElement | null;
     // Ou o botão não existe (campo vazio, sem texto digitável), ou existe
     // desabilitado — nunca clicável.
     expect(enviar === null || enviar.disabled).toBe(true);
@@ -218,7 +218,7 @@ describe("opção LIGADA, conversa SEM dono: a caixa não aceita texto nem envio
 
   it("a conversa JÁ assumida por outro também trava (mesma regra)", () => {
     renderComposer({ ligada: true, donoDaConversa: OUTRO });
-    expect(screen.getByLabelText("Mensagem")).toBeDisabled();
+    expect(screen.getByLabelText("Message")).toBeDisabled();
   });
 });
 
@@ -226,13 +226,13 @@ describe("opção LIGADA, depois de ASSUMIR: a caixa libera e o envio funciona",
   it("com o dono no próprio atendente o texto entra e a mensagem sai", async () => {
     renderComposer({ ligada: true, donoDaConversa: ATENDENTE });
 
-    const campo = screen.getByLabelText("Mensagem") as HTMLTextAreaElement;
+    const campo = screen.getByLabelText("Message") as HTMLTextAreaElement;
     expect(campo).not.toBeDisabled();
     expect(screen.queryByTestId("aviso-assumir")).toBeNull();
     expect(screen.getByTestId("reply-review-panel")).toHaveAttribute("data-disabled", "false");
 
     await userEvent.type(campo, "Oi, tudo bem?");
-    await userEvent.click(screen.getByLabelText("Enviar"));
+    await userEvent.click(screen.getByLabelText("Send"));
 
     expect(sendMutate).toHaveBeenCalledTimes(1);
     expect(sendMutate.mock.calls[0]![0]).toMatchObject({
@@ -245,9 +245,9 @@ describe("opção LIGADA, depois de ASSUMIR: a caixa libera e o envio funciona",
   it("nota interna também passa quando a conversa é sua", async () => {
     renderComposer({ ligada: true, donoDaConversa: ATENDENTE });
 
-    await userEvent.click(screen.getByText("Nota interna"));
-    await userEvent.type(screen.getByLabelText("Mensagem"), "combinado com o time");
-    await userEvent.click(screen.getByLabelText("Enviar"));
+    await userEvent.click(screen.getByText("Internal note"));
+    await userEvent.type(screen.getByLabelText("Message"), "combinado com o time");
+    await userEvent.click(screen.getByLabelText("Send"));
 
     expect(noteMutate).toHaveBeenCalledTimes(1);
     expect(sendMutate).not.toHaveBeenCalled();
@@ -258,12 +258,12 @@ describe("CONTROLE: opção DESLIGADA — hoje, nos dois estados", () => {
   it("conversa sem dono segue aceitando e enviando como antes", async () => {
     renderComposer({ ligada: false, donoDaConversa: null });
 
-    const campo = screen.getByLabelText("Mensagem");
+    const campo = screen.getByLabelText("Message");
     expect(campo).not.toBeDisabled();
     expect(screen.queryByTestId("aviso-assumir")).toBeNull();
 
     await userEvent.type(campo, "resposta de quem não assumiu");
-    await userEvent.click(screen.getByLabelText("Enviar"));
+    await userEvent.click(screen.getByLabelText("Send"));
 
     expect(sendMutate).toHaveBeenCalledTimes(1);
   });
@@ -271,11 +271,11 @@ describe("CONTROLE: opção DESLIGADA — hoje, nos dois estados", () => {
   it("conversa com dono de OUTRA pessoa segue aceitando, como hoje", async () => {
     renderComposer({ ligada: false, donoDaConversa: OUTRO });
 
-    const campo = screen.getByLabelText("Mensagem");
+    const campo = screen.getByLabelText("Message");
     expect(campo).not.toBeDisabled();
 
     await userEvent.type(campo, "ajudando um colega");
-    await userEvent.click(screen.getByLabelText("Enviar"));
+    await userEvent.click(screen.getByLabelText("Send"));
 
     expect(sendMutate).toHaveBeenCalledTimes(1);
   });
@@ -295,11 +295,11 @@ describe("a conversa da fila, depois do primeiro envio (#4148)", () => {
   it("o campo volta a ter o foco: a segunda mensagem sai sem clicar nele", async () => {
     const vista = renderComposer({ ligada: false, donoDaConversa: null });
 
-    const campo = screen.getByLabelText("Mensagem") as HTMLTextAreaElement;
+    const campo = screen.getByLabelText("Message") as HTMLTextAreaElement;
     await userEvent.type(campo, "primeira mensagem");
     expect(campo).toHaveFocus();
 
-    await userEvent.click(screen.getByLabelText("Enviar"));
+    await userEvent.click(screen.getByLabelText("Send"));
     expect(sendMutate).toHaveBeenCalledTimes(1);
     expect(campo.value).toBe("");
 
@@ -317,7 +317,7 @@ describe("a conversa da fila, depois do primeiro envio (#4148)", () => {
         })}
       />,
     );
-    expect(screen.getByLabelText("Mensagem")).toBe(campo);
+    expect(screen.getByLabelText("Message")).toBe(campo);
     await waitFor(() => expect(campo).toHaveFocus());
 
     // E a segunda sai pelo teclado, sem passar pelo mouse.

@@ -90,7 +90,7 @@ describe("Composer + curinga de nome literal (#2744)", () => {
     renderComposer({ contactName: "Rafael Melgaço" });
     const campo = screen.getByLabelText(/mensagem/i);
 
-    fireEvent.change(campo, { target: { value: "Oi {{nome}}, tudo bem?" } });
+    fireEvent.change(campo, { target: { value: "Hi {{nome}}, how are you?" } });
     fireEvent.click(screen.getByRole("button", { name: /^enviar$/i }));
 
     expect(sendMock).toHaveBeenCalled();

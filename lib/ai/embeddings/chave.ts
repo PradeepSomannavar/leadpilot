@@ -179,10 +179,10 @@ export type OrigemDaChave =
   | "chave_da_instalacao";
 
 export const EXPLICACAO_DA_ORIGEM: Record<OrigemDaChave, string> = {
-  binding_do_ponto: "Escolhida por você no painel de Provedores.",
-  credencial_da_organizacao: "Usando uma chave da organização cadastrada em Credenciais.",
-  gateway_da_instalacao: "Usando o gateway de IA configurado nesta instalação.",
-  chave_da_instalacao: "Usando a chave que veio na instalação.",
+  binding_do_ponto: "Chosen by you in the Providers panel.",
+  credencial_da_organizacao: "Using an organization key registered in Credentials.",
+  gateway_da_instalacao: "Using the AI gateway configured in this installation.",
+  chave_da_instalacao: "Using the key that came with the installation.",
 };
 
 export interface ChaveDeEmbedding {
@@ -258,8 +258,7 @@ export async function resolverChaveDeEmbedding(
       };
     } else {
       avisos.push(
-        "A chave escolhida no painel de Provedores para este ponto não está utilizável " +
-          "(desativada, apagada ou ainda não validada). Seguindo com a próxima chave disponível.",
+        "The key chosen in the Providers panel for this point isn't usable (disabled, deleted, or not yet validated). Continuing with the next available key.",
       );
     }
   }

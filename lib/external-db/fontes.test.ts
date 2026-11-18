@@ -126,7 +126,7 @@ describe("tabelaLiberada e colunasLiberadas", () => {
   it("all libera qualquer tabela; list só a marcada (nome EXATO)", () => {
     expect(tabelaLiberada(TUDO, "public", "qualquer")).toBe(true);
     expect(tabelaLiberada(lista(f("public", "clientes")), "public", "clientes")).toBe(true);
-    expect(tabelaLiberada(lista(f("public", "clientes")), "public", "Clientes")).toBe(false);
+    expect(tabelaLiberada(lista(f("public", "clientes")), "public", "Clients")).toBe(false);
     expect(tabelaLiberada(lista(f("public", "clientes")), "outro", "clientes")).toBe(false);
   });
 

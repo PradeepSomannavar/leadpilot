@@ -41,29 +41,29 @@ interface Props {
 function EstadoDaConexao({ conexao }: { conexao: ConexaoExternaRow }) {
   const t = useT();
   if (!conexao.enabled) {
-    return <Badge variant="secondary">{t("Desativada")}</Badge>;
+    return <Badge variant="secondary">{t("Disabled")}</Badge>;
   }
   if (conexao.last_test_ok === true) {
-    return <Badge variant="success">{t("Conectada")}</Badge>;
+    return <Badge variant="success">{t("Connected")}</Badge>;
   }
   if (conexao.last_test_ok === false) {
-    return <Badge variant="error">{t("Falha no último teste")}</Badge>;
+    return <Badge variant="error">{t("Failed on last test")}</Badge>;
   }
-  return <Badge variant="outline">{t("Não testada")}</Badge>;
+  return <Badge variant="outline">{t("Not tested")}</Badge>;
 }
 
 function ResumoDasFontes({ conexao, canWrite }: { conexao: ConexaoExternaRow; canWrite: boolean }) {
   const t = useT();
   if (conexao.source_mode === "all") {
-    return <p className="text-xs text-muted-foreground">{t("Tudo liberado")}</p>;
+    return <p className="text-xs text-muted-foreground">{t("Everything allowed")}</p>;
   }
   if (conexao.sources_count === 0) {
     return (
       <p className="text-xs text-amber-700 dark:text-amber-400">
-        {t("O assistente ainda não enxerga nada deste banco.")}{" "}
+        {t("The assistant doesn't see anything in this database yet.")}{" "}
         {canWrite && (
           <Link href={`/app/integracao-dados/${conexao.id}?fontes=1`} className="underline">
-            {t("Escolher o que ele pode ler")}
+            {t("Choose what it can read")}
           </Link>
         )}
       </p>
@@ -71,7 +71,7 @@ function ResumoDasFontes({ conexao, canWrite }: { conexao: ConexaoExternaRow; ca
   }
   return (
     <p className="text-xs text-muted-foreground">
-      {conexao.sources_count === 1 ? t("1 tabela liberada") : `${conexao.sources_count} ${t("tabelas liberadas")}`}
+      {conexao.sources_count === 1 ? t("1 table allowed") : `${conexao.sources_count} ${t("tables allowed")}`}
     </p>
   );
 }
@@ -93,16 +93,16 @@ export function ListaDeConexoes({ initialData, canWrite }: Props) {
     try {
       const resultado = await testarConexao(conexao.id);
       if (resultado.ok) {
-        toast.success(t("Conexão bem-sucedida."));
+        toast.success(t("Connection successful."));
         if (resultado.aviso) {
-          toast.warning(t("O teste passou, mas há um aviso sobre o usuário deste banco. Veja no cartão da conexão."));
+          toast.warning(t("The test passed, but there's a warning about this database's user. See it on the connection card."));
         }
         if (canWrite && conexao.source_mode === "list" && conexao.sources_count === 0) {
           // Conexão nova que acabou de passar no teste: o passo que falta é escolher o que o assistente lê.
           router.push(`/app/integracao-dados/${conexao.id}?fontes=1`);
         }
       } else {
-        toast.error(resultado.erro ? t(resultado.erro) : t("Não foi possível conectar."));
+        toast.error(resultado.erro ? t(resultado.erro) : t("Couldn't connect."));
       }
       await qc.invalidateQueries({ queryKey: conexoesExternasQueryKey });
     } catch (err) {
@@ -116,7 +116,7 @@ export function ListaDeConexoes({ initialData, canWrite }: Props) {
     if (!paraRemover) return;
     try {
       await removerConexao(paraRemover.id);
-      toast.success(t("Conexão removida."));
+      toast.success(t("Connection removed."));
       await qc.invalidateQueries({ queryKey: conexoesExternasQueryKey });
     } catch (err) {
       showApiError(err);
@@ -140,15 +140,15 @@ export function ListaDeConexoes({ initialData, canWrite }: Props) {
       <>
         <Card className="flex flex-col items-center gap-3 p-10 text-center">
           <PlugsConnected size={28} aria-hidden className="text-muted-foreground" />
-          <h2 className="font-medium">{t("Nenhum banco externo conectado ainda")}</h2>
+          <h2 className="font-medium">{t("No external database connected yet")}</h2>
           <p className="max-w-md text-sm text-muted-foreground">
             {t(
-              "Quando o seu outro sistema guarda os dados num banco PostgreSQL ou MySQL, conecte-o aqui e o agente passa a responder com esses dados — pedido, assinatura, matrícula, saldo.",
+              "When your other system stores its data in a PostgreSQL or MySQL database, connect it here and the agent starts answering with that data — order, subscription, enrollment, balance.",
             )}
           </p>
           {canWrite && (
             <Button className="mt-1" onClick={abrirNova}>
-              <Plus size={14} aria-hidden className="mr-2" /> {t("Conectar banco de dados")}
+              <Plus size={14} aria-hidden className="mr-2" /> {t("Connect database")}
             </Button>
           )}
         </Card>
@@ -164,11 +164,11 @@ export function ListaDeConexoes({ initialData, canWrite }: Props) {
     <>
       <div className="flex items-center justify-between">
         <h2 className="text-sm font-medium text-muted-foreground">
-          {conexoes.length === 1 ? t("1 conexão") : `${conexoes.length} ${t("conexões")}`}
+          {conexoes.length === 1 ? t("1 connection") : `${conexoes.length} ${t("connections")}`}
         </h2>
         {canWrite && (
           <Button size="sm" onClick={abrirNova}>
-            <Plus size={14} aria-hidden className="mr-2" /> {t("Nova conexão")}
+            <Plus size={14} aria-hidden className="mr-2" /> {t("New connection")}
           </Button>
         )}
       </div>
@@ -198,7 +198,7 @@ export function ListaDeConexoes({ initialData, canWrite }: Props) {
               {!conexao.customer_key_column && (
                 <p className="text-xs text-amber-700 dark:text-amber-400">
                   {t(
-                    "Nas conversas, o assistente consulta este banco sem limitar ao cliente que está falando. Escolha, em Editar, a coluna que identifica o cliente.",
+                    "In conversations, the assistant queries this database without limiting it to the customer who is talking. Choose, in Edit, the column that identifies the customer.",
                   )}
                 </p>
               )}
@@ -206,7 +206,7 @@ export function ListaDeConexoes({ initialData, canWrite }: Props) {
 
             <div className="flex shrink-0 items-center gap-2">
               <Button variant="outline" size="sm" asChild>
-                <Link href={`/app/integracao-dados/${conexao.id}`}>{t("Explorar")}</Link>
+                <Link href={`/app/integracao-dados/${conexao.id}`}>{t("Explore")}</Link>
               </Button>
               <Button
                 variant="ghost"
@@ -214,17 +214,17 @@ export function ListaDeConexoes({ initialData, canWrite }: Props) {
                 disabled={testando === conexao.id}
                 onClick={() => testar(conexao)}
               >
-                {testando === conexao.id ? t("Testando…") : t("Testar")}
+                {testando === conexao.id ? t("Testing…") : t("Test")}
               </Button>
               {canWrite && (
                 <>
-                  <Button variant="ghost" size="icon" aria-label={t("Editar")} onClick={() => abrirEdicao(conexao)}>
+                  <Button variant="ghost" size="icon" aria-label={t("Edit")} onClick={() => abrirEdicao(conexao)}>
                     <PencilSimple size={16} aria-hidden />
                   </Button>
                   <Button
                     variant="ghost"
                     size="icon"
-                    aria-label={t("Remover")}
+                    aria-label={t("Remove")}
                     onClick={() => setParaRemover(conexao)}
                   >
                     <Trash size={16} aria-hidden />
@@ -241,16 +241,16 @@ export function ListaDeConexoes({ initialData, canWrite }: Props) {
       <AlertDialog open={paraRemover !== null} onOpenChange={(aberto) => !aberto && setParaRemover(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t("Remover esta conexão?")}</AlertDialogTitle>
+            <AlertDialogTitle>{t("Remove this connection?")}</AlertDialogTitle>
             <AlertDialogDescription>
               {t(
-                "A senha guardada é apagada e o agente deixa de enxergar esse banco. O banco de origem não é tocado — só a conexão daqui.",
+                "The saved password is deleted and the agent stops being able to see that database. The source database isn't touched — only the connection from here.",
               )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{t("Cancelar")}</AlertDialogCancel>
-            <AlertDialogAction onClick={remover}>{t("Remover")}</AlertDialogAction>
+            <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
+            <AlertDialogAction onClick={remover}>{t("Remove")}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

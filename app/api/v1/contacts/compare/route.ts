@@ -129,7 +129,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   if (!ativa.ok) return ativa.response;
   const org = ativa.org;
   if (!org) {
-    return fail("forbidden_tenant", "Organização ativa não resolvida.", 403, { requestId });
+    return fail("forbidden_tenant", "Active organization not resolved.", 403, { requestId });
   }
 
   const pedidos = (new URL(req.url).searchParams.get("ids") ?? "")

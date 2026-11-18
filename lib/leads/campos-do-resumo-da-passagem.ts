@@ -91,7 +91,7 @@ function textoDoValor(
   moeda: string | null,
 ): string | null {
   if (valor === null || valor === undefined) return null;
-  if (typeof valor === "boolean") return valor ? "Sim" : "Não";
+  if (typeof valor === "boolean") return valor ? "Yes" : "No";
   const comRotulo = valorComRotulo(contexto, campo.key, valor);
   if (Array.isArray(comRotulo)) return null;
   if (typeof comRotulo === "number") {

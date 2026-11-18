@@ -45,7 +45,7 @@ function comContato(campos: Record<string, unknown> | null) {
 }
 
 const ATALHOS = [
-  { rotulo: "Ligar", icone: "telefone" as const, url: "tel:{{telefone}}" },
+  { rotulo: "Turn on", icone: "telefone" as const, url: "tel:{{telefone}}" },
   {
     rotulo: "Tirar pedido",
     icone: "carrinho" as const,
@@ -84,7 +84,7 @@ describe("AtalhosDoNegocio — a faixa de botões do card", () => {
     };
     render(
       <AtalhosDoNegocio
-        atalhos={[{ rotulo: "Ligar", icone: "telefone", url: "tel:{{telefone}}", discagem: "sem_pais" }]}
+        atalhos={[{ rotulo: "Turn on", icone: "telefone", url: "tel:{{telefone}}", discagem: "sem_pais" }]}
         lead={NEGOCIO}
         contactId="contato-1"
       />,

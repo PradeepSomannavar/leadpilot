@@ -114,8 +114,8 @@ describe("#4312 — o aviso do negócio aberto no diálogo de Transferir", () =>
     await escolherAna();
 
     const aviso = await screen.findByTestId("aviso-negocio-fica");
-    expect(aviso).toHaveTextContent("O negócio aberto deste contato fica onde está — a conversa vai sem ele.");
-    expect(aviso).not.toHaveTextContent("outro atendente");
+    expect(aviso).toHaveTextContent("This contact's open deal stays where it is — the conversation goes without it.");
+    expect(aviso).not.toHaveTextContent("another agent");
     expect(screen.queryByTestId("aviso-negocio-acompanha")).toBeNull();
   });
 
@@ -125,7 +125,7 @@ describe("#4312 — o aviso do negócio aberto no diálogo de Transferir", () =>
     await escolherAna();
 
     const aviso = await screen.findByTestId("aviso-negocio-acompanha");
-    expect(aviso).toHaveTextContent("O negócio aberto deste contato vai junto com a conversa.");
+    expect(aviso).toHaveTextContent("This contact's open deal goes along with the conversation.");
     expect(screen.queryByTestId("aviso-negocio-fica")).toBeNull();
   });
 

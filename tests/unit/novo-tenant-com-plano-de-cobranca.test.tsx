@@ -27,7 +27,7 @@ async function preencherEEnviar(): Promise<Record<string, unknown>> {
   const u = userEvent.setup();
   await u.type(screen.getByLabelText(/Nome de exibição/), "Loja Teste");
   await u.type(screen.getByLabelText(/E-mail do responsável/), "dono@loja.test");
-  await u.click(screen.getByRole("button", { name: "Criar organização" }));
+  await u.click(screen.getByRole("button", { name: "Create organization" }));
   await waitFor(() => expect(h.criar).toHaveBeenCalledTimes(1));
   return h.criar.mock.calls[0]![0] as Record<string, unknown>;
 }
@@ -35,8 +35,8 @@ async function preencherEEnviar(): Promise<Record<string, unknown>> {
 describe("/admin/tenants/new — os dois modos", () => {
   it("cobrança desligada: o formulário de sempre, com o rótulo de plano", async () => {
     render(<NewTenantForm cobranca={{ ligada: false, planos: [] }} />);
-    expect(screen.getByRole("combobox", { name: "Plano" })).toBeTruthy();
-    expect(screen.queryByRole("combobox", { name: "Plano de cobrança" })).toBeNull();
+    expect(screen.getByRole("combobox", { name: "Plan" })).toBeTruthy();
+    expect(screen.queryByRole("combobox", { name: "Billing plan" })).toBeNull();
     const enviado = await preencherEEnviar();
     expect(enviado.plan).toBe("standard");
     expect(enviado).not.toHaveProperty("plano_id");
@@ -44,8 +44,8 @@ describe("/admin/tenants/new — os dois modos", () => {
 
   it("cobrança ligada: plano de cobrança no lugar do rótulo; o padrão é isenta e o rótulo não vai", async () => {
     render(<NewTenantForm cobranca={{ ligada: true, planos: [PLANO] }} />);
-    expect(screen.getByRole("combobox", { name: "Plano de cobrança" })).toBeTruthy();
-    expect(screen.queryByRole("combobox", { name: "Plano" })).toBeNull();
+    expect(screen.getByRole("combobox", { name: "Billing plan" })).toBeTruthy();
+    expect(screen.queryByRole("combobox", { name: "Plan" })).toBeNull();
     const enviado = await preencherEEnviar();
     expect(enviado).not.toHaveProperty("plan");
     expect(enviado.plano_id).toBeUndefined();

@@ -38,7 +38,7 @@ beforeEach(() => {
   URL.revokeObjectURL = vi.fn();
 });
 
-describe("Exportar", () => {
+describe("Export", () => {
   it("baixa o arquivo e diz quantas mídias ficaram de fora", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response("{}", {
@@ -53,7 +53,7 @@ describe("Exportar", () => {
 
     fireEvent.click(screen.getByTestId("exportar-respostas"));
 
-    await waitFor(() => expect(h.sucesso).toHaveBeenCalledWith("Respostas rápidas exportadas."));
+    await waitFor(() => expect(h.sucesso).toHaveBeenCalledWith("Quick replies exported."));
     expect(URL.createObjectURL).toHaveBeenCalledTimes(1);
     expect(h.aviso).toHaveBeenCalledWith(
       "Mídias que ficaram de fora, porque o arquivo leva só o texto: 3.",
@@ -66,7 +66,7 @@ describe("Exportar", () => {
         JSON.stringify({
           error: {
             code: "state_conflict",
-            message: "Não há respostas rápidas compartilhadas para exportar.",
+            message: "There are no shared quick replies to export.",
           },
         }),
         { status: 409 },
@@ -77,20 +77,20 @@ describe("Exportar", () => {
     fireEvent.click(screen.getByTestId("exportar-respostas"));
 
     await waitFor(() =>
-      expect(h.erro).toHaveBeenCalledWith("Não há respostas rápidas compartilhadas para exportar."),
+      expect(h.erro).toHaveBeenCalledWith("There are no shared quick replies to export."),
     );
     expect(URL.createObjectURL).not.toHaveBeenCalled();
   });
 });
 
-describe("Importar", () => {
+describe("Import", () => {
   async function escolherEImportar(conteudo: string) {
     render(comQuery(<ImportarRespostasDialog />));
     fireEvent.click(screen.getByTestId("importar-respostas"));
-    const entrada = await screen.findByLabelText("Arquivo de respostas rápidas (.json)");
+    const entrada = await screen.findByLabelText("Quick replies file (.json)");
     const arquivo = new File([conteudo], "r.json", { type: "application/json" });
     fireEvent.change(entrada, { target: { files: [arquivo] } });
-    const botao = screen.getAllByRole("button", { name: "Importar" }).at(-1)!;
+    const botao = screen.getAllByRole("button", { name: "Import" }).at(-1)!;
     await waitFor(() => expect(botao).not.toBeDisabled());
     fireEvent.click(botao);
   }
@@ -123,7 +123,7 @@ describe("Importar", () => {
   it("arquivo que não é JSON não sobe", async () => {
     await escolherEImportar("isto não é json");
 
-    expect((await screen.findByRole("alert")).textContent).toBe("O arquivo não é um JSON válido.");
+    expect((await screen.findByRole("alert")).textContent).toBe("The file isn't valid JSON.");
     expect(h.post).not.toHaveBeenCalled();
   });
 });

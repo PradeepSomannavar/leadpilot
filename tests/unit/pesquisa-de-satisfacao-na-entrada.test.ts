@@ -171,7 +171,7 @@ const ENTRADA: EntradaDeMensagem = {
   messageId: "msg-do-cliente",
   channelSessionId: "sessao-1",
   texto: "5",
-  nomeDoContato: "Cliente",
+  nomeDoContato: "Client",
   requestId: "req-1",
   origem: "canal_de_teste",
 };

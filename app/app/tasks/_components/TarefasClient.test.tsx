@@ -44,7 +44,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 const FUNIS = [
-  { id: "f-vendas", name: "Vendas" },
+  { id: "f-vendas", name: "Sales" },
   { id: "f-posvenda", name: "Pós-venda" },
 ];
 
@@ -69,15 +69,15 @@ describe("TarefasClient — seletor Responsável", () => {
 
     await waitFor(() => expect(fetchEspiao).toHaveBeenCalled());
     expect(urls()[0]).toContain("assigned_to=me");
-    expect(screen.getByRole("combobox", { name: "Responsável" }).textContent).toContain("Minhas");
+    expect(screen.getByRole("combobox", { name: "Owner" }).textContent).toContain("Mine");
   });
 
   it("escolher 'Todos' faz a próxima busca sair sem o filtro", async () => {
     renderTela(true);
     await waitFor(() => expect(fetchEspiao).toHaveBeenCalled());
 
-    await userEvent.click(screen.getByRole("combobox", { name: "Responsável" }));
-    await userEvent.click(await screen.findByRole("option", { name: "Todos" }));
+    await userEvent.click(screen.getByRole("combobox", { name: "Owner" }));
+    await userEvent.click(await screen.findByRole("option", { name: "All" }));
 
     await waitFor(() => expect(urls().at(-1)).not.toContain("assigned_to"));
     expect(urls().at(-1)).toContain("aberto=true");
@@ -97,18 +97,18 @@ describe("TarefasClient — seletor Funil", () => {
     await waitFor(() => expect(fetchEspiao).toHaveBeenCalled());
     expect(urls()[0]).not.toContain("pipeline_id");
 
-    await userEvent.click(screen.getByRole("combobox", { name: "Funil" }));
+    await userEvent.click(screen.getByRole("combobox", { name: "Pipeline" }));
     await userEvent.click(await screen.findByRole("option", { name: "Pós-venda" }));
     await waitFor(() => expect(urls().at(-1)).toContain("pipeline_id=f-posvenda"));
     expect(urls().at(-1)).toContain("aberto=true");
 
-    await userEvent.click(screen.getByRole("combobox", { name: "Funil" }));
-    await userEvent.click(await screen.findByRole("option", { name: "Todos os funis" }));
+    await userEvent.click(screen.getByRole("combobox", { name: "Pipeline" }));
+    await userEvent.click(await screen.findByRole("option", { name: "All pipelines" }));
     // A busca sem filtro já está em cache (a primeira da tela, 10 s de validade): a tela volta a
     // ela sem pedir de novo. O que se prova é o seletor de volta em "Todos os funis" e que a tela
     // NÃO pediu mais nenhuma busca com funil depois da escolha.
     await waitFor(() =>
-      expect(screen.getByRole("combobox", { name: "Funil" }).textContent).toContain("Todos os funis"),
+      expect(screen.getByRole("combobox", { name: "Pipeline" }).textContent).toContain("All pipelines"),
     );
     expect(urls().filter((u) => u.includes("pipeline_id"))).toHaveLength(1);
   });
@@ -117,8 +117,8 @@ describe("TarefasClient — seletor Funil", () => {
     renderTela(true, FUNIS);
     await waitFor(() => expect(fetchEspiao).toHaveBeenCalled());
 
-    await userEvent.click(screen.getByRole("combobox", { name: "Funil" }));
-    await userEvent.click(await screen.findByRole("option", { name: "Vendas" }));
+    await userEvent.click(screen.getByRole("combobox", { name: "Pipeline" }));
+    await userEvent.click(await screen.findByRole("option", { name: "Sales" }));
     await waitFor(() => expect(urls().at(-1)).toContain("pipeline_id=f-vendas"));
     expect(urls().at(-1)).toContain("assigned_to=me");
   });
@@ -126,20 +126,20 @@ describe("TarefasClient — seletor Funil", () => {
   it("com um funil só (ou nenhum) o seletor não aparece — não há o que escolher", async () => {
     const { unmount } = renderTela(false, [FUNIS[0]!]);
     await waitFor(() => expect(fetchEspiao).toHaveBeenCalled());
-    expect(screen.queryByRole("combobox", { name: "Funil" })).toBeNull();
+    expect(screen.queryByRole("combobox", { name: "Pipeline" })).toBeNull();
     unmount();
 
     renderTela(false);
-    expect(screen.queryByRole("combobox", { name: "Funil" })).toBeNull();
+    expect(screen.queryByRole("combobox", { name: "Pipeline" })).toBeNull();
   });
 });
 
 describe("TarefasClient — criar a partir de 'Minhas'", () => {
   async function criaSemTocarNoResponsavel() {
     await waitFor(() => expect(fetchEspiao).toHaveBeenCalled());
-    await userEvent.click(screen.getByRole("button", { name: "Nova tarefa" }));
-    await userEvent.type(screen.getByLabelText("O que precisa ser feito"), "Ligar de volta");
-    await userEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    await userEvent.click(screen.getByRole("button", { name: "New task" }));
+    await userEvent.type(screen.getByLabelText("What needs to be done"), "Call back");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(corposDosPosts()).toHaveLength(1));
     return corposDosPosts()[0]!;
   }
@@ -159,7 +159,7 @@ describe("TarefasClient — o calendário não prende o celular", () => {
   it("no modo calendário, a lista continua montada para abaixo de md e o calendário só vale de md para cima", async () => {
     renderTela(false);
     await waitFor(() => expect(fetchEspiao).toHaveBeenCalled());
-    await userEvent.click(screen.getByRole("button", { name: "Calendário" }));
+    await userEvent.click(screen.getByRole("button", { name: "Calendar" }));
 
     // O jsdom não aplica media query: o que se prova aqui é a REGRA de CSS, a
     // mesma `md` que esconde o seletor. A largura real é do e2e.
@@ -183,7 +183,7 @@ describe("TarefasClient — o quadro também não prende o celular", () => {
   it("no modo quadro, a lista continua montada para abaixo de md e o quadro só vale de md para cima", async () => {
     renderTela(false);
     await waitFor(() => expect(fetchEspiao).toHaveBeenCalled());
-    await userEvent.click(screen.getByRole("button", { name: "Quadro" }));
+    await userEvent.click(screen.getByRole("button", { name: "Board" }));
 
     const lista = await screen.findByTestId("tarefas-lista");
     expect(lista.className).toContain("md:hidden");
@@ -195,7 +195,7 @@ describe("TarefasClient — o quadro também não prende o celular", () => {
   it("o quadro faz a SUA consulta, com teto próprio — não a lista de 500 linhas", async () => {
     renderTela(false);
     await waitFor(() => expect(fetchEspiao).toHaveBeenCalled());
-    await userEvent.click(screen.getByRole("button", { name: "Quadro" }));
+    await userEvent.click(screen.getByRole("button", { name: "Board" }));
 
     // O teto menor é o que impede um quadro com a base inteira de derrubar a
     // aba; se o modo quadro voltasse a desenhar a lista carregada pela tela,

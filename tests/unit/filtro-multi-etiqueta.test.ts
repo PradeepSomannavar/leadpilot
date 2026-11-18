@@ -242,7 +242,7 @@ describe("a query string leva as várias etiquetas até o schema", () => {
   });
 
   it("o marcador é normalizado item a item (`?tag=VIP` acha o que gravou `vip`)", () => {
-    const r = listConversationsQuerySchema.parse({ tag: ["  VIP ", "Orçamento"] });
+    const r = listConversationsQuerySchema.parse({ tag: ["  VIP ", "Budget"] });
     expect(r.tag).toEqual(["vip", "orçamento"]);
   });
 

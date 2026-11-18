@@ -239,7 +239,7 @@ describe("o discador respeita quem pediu para não ser incomodado", () => {
     };
     const res = await discar();
     expect(res.status).toBe(403);
-    expect((await corpo(res)).error).toMatchObject({ message: "Contato marcado como pessoal." });
+    expect((await corpo(res)).error).toMatchObject({ message: "Contact marked as personal." });
     expect(wacalls.startCall).not.toHaveBeenCalled();
     expect(inseridas).toEqual([]);
   });

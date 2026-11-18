@@ -366,7 +366,7 @@ describe("garantirCliente e iniciarAssinatura", () => {
     const { adaptador, chamadas } = montar({
       "GET /customers/search": { corpo: { object: "search_result", data: [{ id: "cus_existente" }] } },
     });
-    expect(await adaptador.garantirCliente({ id: ORG, nome: "Loja", email: "a@example.com", documento: null })).toBe("cus_existente");
+    expect(await adaptador.garantirCliente({ id: ORG, nome: "Store", email: "a@example.com", documento: null })).toBe("cus_existente");
     expect(chamadas.map((c) => c.rota)).toEqual(["GET /customers/search"]);
     expect(chamadas[0]?.url.searchParams.get("query")).toBe(`metadata['organization_id']:'${ORG}'`);
   });
@@ -378,12 +378,12 @@ describe("garantirCliente e iniciarAssinatura", () => {
         "POST /customers": { corpo: { id: "cus_novo" } },
       });
     const primeiro = criar();
-    expect(await primeiro.adaptador.garantirCliente({ id: ORG, nome: "Loja", email: "a@example.com", documento: "12345678909" })).toBe("cus_novo");
+    expect(await primeiro.adaptador.garantirCliente({ id: ORG, nome: "Store", email: "a@example.com", documento: "12345678909" })).toBe("cus_novo");
     const post = primeiro.chamadas[1];
-    expect(Object.fromEntries(post?.corpo ?? [])).toEqual({ email: "a@example.com", name: "Loja", "metadata[organization_id]": ORG });
+    expect(Object.fromEntries(post?.corpo ?? [])).toEqual({ email: "a@example.com", name: "Store", "metadata[organization_id]": ORG });
     // Segundo clique dentro do atraso do índice de busca: a MESMA chave faz a Stripe devolver o mesmo cliente (24 h).
     const segundo = criar();
-    await segundo.adaptador.garantirCliente({ id: ORG, nome: "Loja", email: "a@example.com", documento: null });
+    await segundo.adaptador.garantirCliente({ id: ORG, nome: "Store", email: "a@example.com", documento: null });
     expect(post?.headers.get("idempotency-key")).toBe(`cliente:${ORG}`);
     expect(segundo.chamadas[1]?.headers.get("idempotency-key")).toBe(`cliente:${ORG}`);
   });

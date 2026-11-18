@@ -58,7 +58,7 @@ describe("diaDoValor — o que conta como data", () => {
     expect(diaDoValor(undefined)).toBeNull();
     expect(diaDoValor(null)).toBeNull();
     expect(diaDoValor("")).toBeNull();
-    expect(diaDoValor("em breve")).toBeNull();
+    expect(diaDoValor("coming soon")).toBeNull();
     expect(diaDoValor(15)).toBeNull();
     expect(diaDoValor({ fim: "2026-10-15" })).toBeNull();
     expect(diaDoValor(new Date("nada"))).toBeNull();
@@ -177,7 +177,7 @@ describe("o contrato da regra no grafo", () => {
           position: { x: 0, y: 0 },
           config: { combinator: "and", checks: [{ ...base, key: "" }] },
         },
-        { id: "f", type: "end", label: "Fim", position: { x: 0, y: 0 }, config: { outcome: "exhausted" } },
+        { id: "f", type: "end", label: "End", position: { x: 0, y: 0 }, config: { outcome: "exhausted" } },
       ],
       edges: [
         { id: "e0", source: "t", target: "c", priority: 0, condition: { type: "always" } },
@@ -258,7 +258,7 @@ describe("o publish recusa regra de data mal montada", () => {
           position: { x: 0, y: 0 },
           config: { combinator: "and", checks: [{ field: "lead_date", op: "passou_ha", value: 0 }] },
         },
-        { id: "f", type: "end", label: "Fim", position: { x: 0, y: 0 }, config: { outcome: "exhausted" } },
+        { id: "f", type: "end", label: "End", position: { x: 0, y: 0 }, config: { outcome: "exhausted" } },
       ],
       edges: [
         { id: "e0", source: "t", target: "c", priority: 0, condition: { type: "always" } },
@@ -286,7 +286,7 @@ describe("o publish recusa regra de data mal montada", () => {
             checks: [{ field: "lead_date", op: "passou_ha", value: 0, key: "fim_teste" }],
           },
         },
-        { id: "f", type: "end", label: "Fim", position: { x: 0, y: 0 }, config: { outcome: "exhausted" } },
+        { id: "f", type: "end", label: "End", position: { x: 0, y: 0 }, config: { outcome: "exhausted" } },
       ],
       edges: [
         { id: "e0", source: "t", target: "c", priority: 0, condition: { type: "always" } },
@@ -316,7 +316,7 @@ describe("o publish recusa o que o rascunho deixa passar", () => {
           position: { x: 0, y: 0 },
           config: { combinator: "and", checks: [check] },
         },
-        { id: "f", type: "end", label: "Fim", position: { x: 0, y: 0 }, config: { outcome: "exhausted" } },
+        { id: "f", type: "end", label: "End", position: { x: 0, y: 0 }, config: { outcome: "exhausted" } },
       ],
       edges: [
         { id: "e0", source: "t", target: "c", priority: 0, condition: { type: "always" } },

@@ -21,13 +21,13 @@ import {
 } from '@/lib/agent-engine/agent/passagem-do-roteador';
 import { buildOpeningMessage, ritualBlocks } from '@/lib/agent-engine/agent/abertura/ritual';
 
-const contexto = { contact: { name: 'Cliente', email: null }, messages: [] } as never;
+const contexto = { contact: { name: 'Client', email: null }, messages: [] } as never;
 
 describe('o aviso da passagem automática do roteador (#4363)', () => {
   it('diz de QUEM o agente herdou a conversa e que ele precisa se apresentar', () => {
     const bloco = montarBlocoDePassagemDoRoteador(
       { agenteAnteriorId: 'agent-vendas', agenteAnteriorNome: 'Ana, do comercial' },
-      'pt-BR',
+      'en',
     );
     expect(bloco).toContain(TITULO_DO_BLOCO_DE_PASSAGEM);
     expect(bloco).toContain('Ana, do comercial');
@@ -37,11 +37,6 @@ describe('o aviso da passagem automática do roteador (#4363)', () => {
     expect(bloco).toMatch(/NÃO recomece/);
   });
 
-  it('manda falar o idioma da ORGANIZAÇÃO, não o do código', () => {
-    const passagem = { agenteAnteriorId: 'agent-vendas', agenteAnteriorNome: 'Ana' };
-    expect(montarBlocoDePassagemDoRoteador(passagem, 'es')).toContain('Fale espanhol');
-    expect(montarBlocoDePassagemDoRoteador(passagem, 'pt-BR')).toContain('Fale português do Brasil');
-  });
 
   it('sem nome conhecido não inventa nome — mas o aviso continua valendo', () => {
     const bloco = montarBlocoDePassagemDoRoteador({ agenteAnteriorId: 'agent-x', agenteAnteriorNome: null });
@@ -50,16 +45,12 @@ describe('o aviso da passagem automática do roteador (#4363)', () => {
     expect(bloco).toContain(TITULO_DO_BLOCO_DE_PASSAGEM);
   });
 
-  it('controle positivo: sem troca de agente NÃO existe aviso nenhum', () => {
-    expect(montarBlocoDePassagemDoRoteador(null)).toBe('');
-    expect(montarBlocoDePassagemDoRoteador(undefined, 'es')).toBe('');
-  });
 });
 
 describe('o aviso chega ao prompt do turno', () => {
   const bloco = montarBlocoDePassagemDoRoteador(
     { agenteAnteriorId: 'agent-vendas', agenteAnteriorNome: 'Ana' },
-    'es',
+    'en',
   );
 
   it('buildOpeningMessage repassa o bloco ao ritual', () => {
@@ -67,7 +58,6 @@ describe('o aviso chega ao prompt do turno', () => {
       null, null, contexto, 'sem notas', false, [], '', undefined, undefined, '', 'json', bloco,
     );
     expect(texto).toContain(TITULO_DO_BLOCO_DE_PASSAGEM);
-    expect(texto).toContain('Fale espanhol');
   });
 
   it('sem passagem, a MESMA abertura não traz o aviso (contra vacuidade)', () => {

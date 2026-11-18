@@ -54,7 +54,7 @@ const ANOTACAO =
 
 const compromisso = {
   id: "appointment",
-  title: "Reunião",
+  title: "Meeting",
   description: null,
   notes: null as string | null,
   location_kind: null,
@@ -106,7 +106,7 @@ describe("a anotação interna do compromisso chega à tela de quem atende", () 
     expect(bloco.textContent).toContain("Decisor: o próprio Clalber");
     // Com rótulo, e não o texto solto: a observação publicável pode estar logo
     // acima, e sem rótulo ninguém sabe qual das duas é interna.
-    expect(bloco.textContent).toContain("Anotação");
+    expect(bloco.textContent).toContain("Note");
   });
 
   it("sem anotação, o painel não inventa um rótulo órfão", async () => {

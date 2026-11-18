@@ -12,32 +12,32 @@ describe("ParaIntegrar — dados não-secretos da conexão", () => {
     render(
       <ParaIntegrar
         campos={[
-          { rotulo: "Endpoint da API", valor: "https://graph.facebook.com/v22.0" },
-          { rotulo: "Número", valor: null },
+          { rotulo: "API endpoint", valor: "https://graph.facebook.com/v22.0" },
+          { rotulo: "Number", valor: null },
         ]}
         ajuda={<p>onde obter o token</p>}
       />,
     );
     expect(screen.getByText("https://graph.facebook.com/v22.0")).toBeInTheDocument();
     // Campo sem valor não vira linha; o rótulo Número não aparece.
-    expect(screen.queryByText("Número")).not.toBeInTheDocument();
+    expect(screen.queryByText("Number")).not.toBeInTheDocument();
   });
 
   it("copia os dados preenchidos ao clicar", async () => {
     render(
       <ParaIntegrar
-        campos={[{ rotulo: "Endpoint da API", valor: "https://exemplo.test/api" }]}
+        campos={[{ rotulo: "API endpoint", valor: "https://exemplo.test/api" }]}
         ajuda={<p>ajuda</p>}
       />,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Copiar dados" }));
+    fireEvent.click(screen.getByRole("button", { name: "Copy data" }));
     await waitFor(() => expect(copiar).toHaveBeenCalledTimes(1));
   });
 
   it("sem dados, não oferece copiar e a ajuda continua acessível", () => {
     render(<ParaIntegrar campos={[]} ajuda={<p>ajuda</p>} />);
-    expect(screen.queryByRole("button", { name: "Copiar dados" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Onde obter o token" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Copy data" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Where to get the token" })).toBeInTheDocument();
   });
 
   it("mostra o aviso de webhook quando passado", () => {
@@ -48,6 +48,6 @@ describe("ParaIntegrar — dados não-secretos da conexão", () => {
         aviso={<>Um número tem um único webhook.</>}
       />,
     );
-    expect(screen.getByText("Um número tem um único webhook.")).toBeInTheDocument();
+    expect(screen.getByText("A number has a single webhook.")).toBeInTheDocument();
   });
 });

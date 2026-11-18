@@ -71,7 +71,7 @@ describe("Equipe › Atendentes no leitor de tela", () => {
   it("em espanhol, a lixeira da janela se chama Eliminar ventana", () => {
     horario("es");
     expect(screen.getByRole("button", { name: "Eliminar ventana" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Remover janela" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Remove window" })).toBeNull();
   });
 
   it("em espanhol, a caixa do modo se chama Modo de enrutamiento", () => {
@@ -81,9 +81,9 @@ describe("Equipe › Atendentes no leitor de tela", () => {
 
   it("em português, os dois nomes seguem os de antes", () => {
     horario("pt-BR");
-    expect(screen.getByRole("button", { name: "Remover janela" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Remove window" })).toBeInTheDocument();
     cleanup();
     noIdioma("pt-BR", <RoutingCard canManage />);
-    expect(screen.getByRole("combobox", { name: "Modo de roteamento" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Routing mode" })).toBeInTheDocument();
   });
 });

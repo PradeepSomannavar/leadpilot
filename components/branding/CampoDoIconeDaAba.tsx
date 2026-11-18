@@ -34,10 +34,10 @@ interface Props {
 }
 
 const ERRO_EM_PORTUGUES: Record<string, string> = {
-  unauthenticated: "Sua sessão expirou. Entre de novo para trocar o ícone da aba.",
-  forbidden_role: "Você não tem permissão para trocar o ícone da aba.",
-  mfa_required: "Confirme o segundo fator nesta sessão e tente de novo.",
-  rate_limited: "Muitas trocas seguidas. Tente de novo em alguns minutos.",
+  unauthenticated: "Your session expired. Sign in again to change the tab icon.",
+  forbidden_role: "You don't have permission to change the tab icon.",
+  mfa_required: "Confirm the second factor in this session and try again.",
+  rate_limited: "Too many changes in a row. Try again in a few minutes.",
 };
 
 export function CampoDoIconeDaAba({ iconeDaCamada }: Props) {
@@ -69,7 +69,7 @@ export function CampoDoIconeDaAba({ iconeDaCamada }: Props) {
     return t(
       ERRO_EM_PORTUGUES[codigo] ??
         corpo?.error?.message ??
-        "Não consegui trocar o ícone da aba agora.",
+        "We couldn't change the tab icon right now.",
     );
   }
 
@@ -85,7 +85,7 @@ export function CampoDoIconeDaAba({ iconeDaCamada }: Props) {
         toast.error(await razaoDaFalha(resposta));
         return;
       }
-      toast.success(t("Ícone da aba atualizado."));
+      toast.success(t("Tab icon updated."));
       const gravado = await urlDaResposta(resposta);
       if (gravado !== undefined) setIconeGravado(gravado);
       startTransition(() => router.refresh());
@@ -106,7 +106,7 @@ export function CampoDoIconeDaAba({ iconeDaCamada }: Props) {
         toast.error(await razaoDaFalha(resposta));
         return;
       }
-      toast.success(t("Ícone da aba removido."));
+      toast.success(t("Tab icon removed."));
       const gravado = await urlDaResposta(resposta);
       if (gravado !== undefined) setIconeGravado(gravado);
       startTransition(() => router.refresh());
@@ -117,7 +117,7 @@ export function CampoDoIconeDaAba({ iconeDaCamada }: Props) {
 
   return (
     <div className="space-y-2" data-campo-do-icone-da-aba="">
-      <Label htmlFor="icone-da-aba">{t("Ícone do aplicativo e do navegador")}</Label>
+      <Label htmlFor="icone-da-aba">{t("App and browser icon")}</Label>
       <div className="flex flex-wrap items-center gap-3">
         <div
           data-previa-do-icone={iconeGravado ? "arquivo" : "desenhado"}
@@ -129,7 +129,7 @@ export function CampoDoIconeDaAba({ iconeDaCamada }: Props) {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={iconeGravado ?? ICONE_DESENHADO}
-            alt={t("Ícone da aba")}
+            alt={t("Tab icon")}
             className="size-8 object-contain"
           />
         </div>
@@ -153,15 +153,15 @@ export function CampoDoIconeDaAba({ iconeDaCamada }: Props) {
             onClick={() => void remover()}
             disabled={enviando}
           >
-            {t("Remover ícone")}
+            {t("Remove icon")}
           </Button>
         ) : null}
       </div>
       <p className="text-xs text-text-muted">
-        {t("Imagem quadrada, de preferência 512×512 ou maior. PNG ou JPG, até")}{" "}
+        {t("Square image, preferably 512×512 or larger. PNG or JPG, up to")}{" "}
         {Math.round(TAMANHO_MAXIMO_DO_LOGO / 1024)}{" "}
         {t(
-          "KB. Usada no navegador e no aplicativo instalado. Sem arquivo, mantém o desenho da marca.",
+          "KB. Used in the browser and in the installed app. Without a file, it keeps the brand's design.",
         )}
       </p>
     </div>

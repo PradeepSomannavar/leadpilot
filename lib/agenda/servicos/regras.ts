@@ -52,7 +52,7 @@ export const configuracaoDoServicoSchema = z.object({
     const sameDay = a.on_date != null ? a.on_date === b.on_date : b.on_date == null && a.weekday === b.weekday;
     if (sameDay && ((a.timing_kind === "fixed" && b.timing_kind === "fixed" && a.start_minute === b.start_minute)
       || (a.timing_kind === "window" && b.timing_kind === "window" && a.start_minute < (b.end_minute ?? 0) && b.start_minute < (a.end_minute ?? 0))))
-      ctx.addIssue({ code: "custom", path: ["schedule", j], message: "Há horários sobrepostos na programação. Confira a configuração." });
+      ctx.addIssue({ code: "custom", path: ["schedule", j], message: "There are overlapping times in the schedule. Check the settings." });
   }
   if (value.booking_mode === "collective_limited" && value.service_capacity == null)
     ctx.addIssue({ code: "custom", path: ["service_capacity"], message: "Informe a capacidade do serviço." });

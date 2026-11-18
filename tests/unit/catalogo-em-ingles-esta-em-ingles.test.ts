@@ -108,9 +108,9 @@ describe("o catálogo em inglês", () => {
     // Palavra portuguesa esquecida no meio da frase, mesmo copiada da chave.
     expect(sobraDePortugues("Save alterações")).toEqual(["alterações"]);
     // Frase colada sem tradução, começando por maiúscula.
-    expect(sobraDePortugues("Configurações da organização")).toEqual(["Configurações", "organização"]);
+    expect(sobraDePortugues("Configurações da organização")).toEqual(["Settings", "organização"]);
     // Português sem acento.
-    expect(sobraDePortugues("Salvar assinatura")).toEqual(["Salvar"]);
+    expect(sobraDePortugues("Save signature")).toEqual(["Save"]);
     // Nome próprio e dado citado passam.
     expect(sobraDePortugues("São Paulo (Brazil)")).toEqual([]);
     expect(sobraDePortugues('The name becomes "Cliente Anonimizado #N".')).toEqual([]);
@@ -130,6 +130,6 @@ describe("o catálogo em inglês", () => {
 
   it("'há {tempo}' põe o marcador depois da duração, como o inglês pede", () => {
     // É a razão de a frase ter virado uma chave com lacuna: "3 days ago", nunca "ago 3 days".
-    expect(CATALOGO["há {tempo}"]?.replace("{tempo}", "3 days")).toBe("3 days ago");
+    expect(CATALOGO["{tempo} ago"]?.replace("{tempo}", "3 days")).toBe("3 days ago");
   });
 });

@@ -80,49 +80,49 @@ const RECUSAS_DO_RPC = {
   aviso_de_agendamento_forbidden: {
     code: "forbidden_role",
     status: 403 as const,
-    frase: "Só quem administra a conta pode configurar o aviso de agendamento.",
+    frase: "Only whoever manages the account can set up the appointment alert.",
   },
   aviso_de_agendamento_mfa_required: {
     code: "mfa_required",
     status: 403 as const,
-    frase: "Confirme sua identidade para mudar o aviso de agendamento.",
+    frase: "Confirm your identity to change the appointment alert.",
   },
   aviso_de_agendamento_sem_aviso_de_caso: {
     code: "aviso_sem_aviso_de_caso",
     status: 422 as const,
-    frase: "O aviso de caso ainda não tem número. Escolha um número só para a agenda.",
+    frase: "The case alert doesn't have a number yet. Choose a number just for the calendar.",
   },
   aviso_de_agendamento_telefone_invalido: {
     code: "validation_failed",
     status: 422 as const,
-    frase: "Esse número não é válido. Use o código do país, por exemplo +55 31 99999-8888.",
+    frase: "That number isn't valid. Use the country code, for example +55 31 99999-8888.",
   },
   aviso_de_agendamento_canal_invalido: {
     code: "aviso_canal_invalido",
     status: 422 as const,
-    frase: "A conexão escolhida não existe mais nesta conta. Escolha outra.",
+    frase: "The chosen connection no longer exists in this account. Choose another one.",
   },
   aviso_de_agendamento_numero_da_propria_org: {
     code: "aviso_numero_da_propria_org",
     status: 422 as const,
     frase:
-      "Esse é um dos números conectados da sua conta. Ele não pode receber os avisos, senão um responde ao outro sem parar.",
+      "That's one of your account's connected numbers. It can't receive the alerts, or one would keep replying to the other endlessly.",
   },
   aviso_de_agendamento_grupo_invalido: {
     code: "validation_failed",
     status: 422 as const,
-    frase: "Esse grupo não é válido. Escolha um grupo da lista.",
+    frase: "That group isn't valid. Choose a group from the list.",
   },
   aviso_de_agendamento_sem_config: {
     code: "validation_failed",
     status: 422 as const,
-    frase: "Salve primeiro o número que recebe os avisos.",
+    frase: "First save the number that receives the alerts.",
   },
   aviso_de_agendamento_numero_de_cliente: {
     code: "aviso_numero_de_cliente",
     status: 422 as const,
     frase:
-      "Esse número já é de um cliente seu. Se você continuar, as mensagens dele param de chegar ao CRM.",
+      "That number already belongs to one of your customers. If you continue, their messages stop reaching the CRM.",
   },
 } as const;
 
@@ -150,11 +150,11 @@ export async function PUT(req: NextRequest): Promise<Response> {
   try {
     bruto = await req.json();
   } catch {
-    return fail("invalid_request", t("Body inválido."), 400, { requestId });
+    return fail("invalid_request", t("Invalid body."), 400, { requestId });
   }
   const parsed = corpo.safeParse(bruto);
   if (!parsed.success) {
-    return fail("validation_failed", t("Body inválido."), 422, {
+    return fail("validation_failed", t("Invalid body."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });
@@ -191,7 +191,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
     if (conferencia === "sem_resposta") {
       return fail(
         "channel_unavailable",
-        t("O WhatsApp desta conexão não respondeu, e o grupo não pôde ser conferido. Tente de novo."),
+        t("This connection's WhatsApp didn't respond, and the group couldn't be checked. Try again."),
         502,
         { requestId },
       );
@@ -213,7 +213,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
   if (error) {
     const recusa = Object.entries(RECUSAS_DO_RPC).find(([nome]) => (error.message ?? "").includes(nome))?.[1];
     if (recusa) return fail(recusa.code, t(recusa.frase), recusa.status, { requestId });
-    return fail("internal_error", t("Não foi possível salvar o aviso."), 500, { requestId });
+    return fail("internal_error", t("We couldn't save the alert."), 500, { requestId });
   }
 
   limparCacheDoNumeroInterno();
@@ -233,7 +233,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
         (lembrete.error?.message ?? "").includes(nome),
       )?.[1];
       if (recusa) return fail(recusa.code, t(recusa.frase), recusa.status, { requestId });
-      return fail("internal_error", t("Não foi possível salvar o aviso."), 500, { requestId });
+      return fail("internal_error", t("We couldn't save the alert."), 500, { requestId });
     }
     antesLembrava = Boolean(lembrete.data);
   }

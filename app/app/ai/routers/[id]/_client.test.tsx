@@ -73,7 +73,7 @@ function renderizar() {
       initialState={{
         router: {
           id: "r1",
-          name: "Roteador",
+          name: "Router",
           channel_session_id: "s1",
           is_active: true,
           config: {},
@@ -92,7 +92,7 @@ function renderizar() {
           } as never,
         ],
       }}
-      agents={[{ id: "a1", name: "Agente" }]}
+      agents={[{ id: "a1", name: "Agent" }]}
       channelSessions={[]}
       classifierModels={[]}
     />,
@@ -112,7 +112,7 @@ describe("seletor de roteiro na intenção × módulo", () => {
 
   it("ligado: o seletor aparece", () => {
     authMock.mockReturnValue({ activeOrg: { modulos_ligados: ["fluxos_atendimento"] } });
-    flowsMock.mockReturnValue({ data: [{ id: "f1", name: "Cadastro" }] });
+    flowsMock.mockReturnValue({ data: [{ id: "f1", name: "Sign-up" }] });
     renderizar();
     expect(screen.getByTestId("seletor-de-roteiro")).toBeTruthy();
   });
@@ -124,10 +124,10 @@ describe("tamanho do contexto do roteador", () => {
     flowsMock.mockReturnValue({ data: undefined });
     updateMock.mockClear();
     renderizar();
-    const campo = screen.getByLabelText("Mensagens anteriores para o roteamento");
+    const campo = screen.getByLabelText("Previous messages for routing");
     expect(campo).toHaveValue(4);
     fireEvent.change(campo, { target: { value: "8" } });
-    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(updateMock).toHaveBeenCalledWith(expect.objectContaining({ config: expect.objectContaining({ context_message_count: 8 }) }));
   });
 });
@@ -201,7 +201,7 @@ describe("Testar classificação com o Jev (onda 2 do Jev, bloco 2.2)", () => {
       agent_name: null,
       jev: { ...DO_JEV, estado: "decidindo", decide: false },
     });
-    expect(screen.getByTestId("teste-escolha-da-ia").textContent).toContain("não respondeu");
+    expect(screen.getByTestId("teste-escolha-da-ia").textContent).toContain("did not respond");
     expect(screen.getByTestId("teste-agente-que-atenderia").textContent).not.toContain("Agente Suporte");
     expect(screen.getByTestId("teste-quem-decide").textContent).toMatch(/nunca só o Jev/);
   });
@@ -280,10 +280,10 @@ describe("Testar classificação com o Jev (onda 2 do Jev, bloco 2.2)", () => {
       ...RESULTADO,
       jev: { ...DO_JEV, respondeu: false, intent_name: null, confidence: null, agent_id: null, agent_name: null },
     });
-    expect(screen.getByTestId("teste-escolha-do-jev").textContent).toContain("não respondeu");
+    expect(screen.getByTestId("teste-escolha-do-jev").textContent).toContain("did not respond");
     expect(screen.getByTestId("teste-escolha-do-jev").textContent).not.toContain("%");
     // E leva ao motivo, que mora no cartão dele.
-    expect(within(screen.getByTestId("teste-escolha-do-jev")).getByRole("link", { name: "Ver o motivo no cartão do Jev" })).toHaveAttribute(
+    expect(within(screen.getByTestId("teste-escolha-do-jev")).getByRole("link", { name: "See the reason on Jev’s card" })).toHaveAttribute(
       "href",
       "/app/ai/providers",
     );
@@ -298,7 +298,7 @@ describe("Testar classificação com o Jev (onda 2 do Jev, bloco 2.2)", () => {
 describe("destino do funil/etapa do roteador (#2415)", () => {
   const ROTEADOR = {
     id: "r1",
-    name: "Roteador",
+    name: "Router",
     channel_session_id: "s1",
     is_active: true,
     config: {},
@@ -333,7 +333,7 @@ describe("destino do funil/etapa do roteador (#2415)", () => {
       <RouterEditorClient
         routerId="r1"
         initialState={{ router: ROTEADOR, members: [MEMBRO_SEM_DESTINO] }}
-        agents={[{ id: "a1", name: "Agente" }]}
+        agents={[{ id: "a1", name: "Agent" }]}
         channelSessions={[]}
         classifierModels={[]}
       />
@@ -347,21 +347,21 @@ describe("destino do funil/etapa do roteador (#2415)", () => {
     pipelinesMock.mockReturnValue({ data: { data: [{ id: "p1", name: "Funil Vendas" }] } });
     // #2569 — as etapas do destino vêm da rota do funil (`useEstagiosDoFunil`),
     // não mais do quadro inteiro.
-    estagiosMock.mockReturnValue({ data: [{ id: "e1", name: "Prospecção" }], isPending: false });
+    estagiosMock.mockReturnValue({ data: [{ id: "e1", name: "Prospecting" }], isPending: false });
   }
 
   it("o refetch com a resposta completa da API reidrata o destino no draft", () => {
     comFunisDoOrgao();
     const { rerender } = render(elemento());
     // Controle negativo: o SSR legado nasce sem destino.
-    expect(screen.getByRole("combobox", { name: "Funil de destino (opcional)" })).toHaveTextContent(
-      "Sem destino — só escolher o agente",
+    expect(screen.getByRole("combobox", { name: "Destination pipeline (optional)" })).toHaveTextContent(
+      "No destination — just choose the agent",
     );
     // O refetch chega com pipeline_id + stage_id (o que a API devolve).
     routerDataMock.mockReturnValue({ data: { router: ROTEADOR, members: [MEMBRO_COM_DESTINO] } });
     rerender(elemento());
-    expect(screen.getByRole("combobox", { name: "Funil de destino (opcional)" })).toHaveTextContent("Funil Vendas");
-    expect(screen.getByRole("combobox", { name: "Etapa de destino" })).toHaveTextContent("Prospecção");
+    expect(screen.getByRole("combobox", { name: "Destination pipeline (optional)" })).toHaveTextContent("Funil Vendas");
+    expect(screen.getByRole("combobox", { name: "Destination stage" })).toHaveTextContent("Prospecting");
   });
 
   it("refetch não sobrescreve edição local pendente", () => {
@@ -373,8 +373,8 @@ describe("destino do funil/etapa do roteador (#2415)", () => {
     // A edição local fica; o destino continua vazio porque o refetch não pode
     // apagar o que a pessoa acabou de digitar.
     expect(screen.getByDisplayValue("financiamento novo")).toBeTruthy();
-    expect(screen.getByRole("combobox", { name: "Funil de destino (opcional)" })).toHaveTextContent(
-      "Sem destino — só escolher o agente",
+    expect(screen.getByRole("combobox", { name: "Destination pipeline (optional)" })).toHaveTextContent(
+      "No destination — just choose the agent",
     );
   });
 });
@@ -395,7 +395,7 @@ describe("destino do funil/etapa do roteador (#2415)", () => {
 describe("destino do funil/etapa já gravado, na primeira renderização (#2569)", () => {
   const ROTEADOR = {
     id: "r1",
-    name: "Roteador",
+    name: "Router",
     channel_session_id: "s1",
     is_active: true,
     config: {},
@@ -428,15 +428,15 @@ describe("destino do funil/etapa já gravado, na primeira renderização (#2569)
       <RouterEditorClient
         routerId="r1"
         initialState={{ router: ROTEADOR as never, members: members as never }}
-        agents={[{ id: "a1", name: "Agente" }]}
+        agents={[{ id: "a1", name: "Agent" }]}
         channelSessions={[]}
         classifierModels={[]}
       />
     );
   }
 
-  const funil = () => screen.getByRole("combobox", { name: "Funil de destino (opcional)" });
-  const etapa = () => screen.getByRole("combobox", { name: "Etapa de destino" });
+  const funil = () => screen.getByRole("combobox", { name: "Destination pipeline (optional)" });
+  const etapa = () => screen.getByRole("combobox", { name: "Destination stage" });
 
   function baseLimpa() {
     saveMock.mockClear();
@@ -455,7 +455,7 @@ describe("destino do funil/etapa já gravado, na primeira renderização (#2569)
   function comAsListas() {
     pipelinesMock.mockReturnValue({ data: { data: [{ id: "p1", name: "Funil Vendas" }] } });
     estagiosMock.mockImplementation((id?: string | null) => ({
-      data: id === "p1" ? [{ id: "e1", name: "Prospecção" }] : [],
+      data: id === "p1" ? [{ id: "e1", name: "Prospecting" }] : [],
       isPending: false,
     }));
   }
@@ -475,7 +475,7 @@ describe("destino do funil/etapa já gravado, na primeira renderização (#2569)
 
     // Primeiro render, antes das listas: HÁ destino gravado. Gatilho vazio era
     // lido como "nenhum destino" — o defeito da issue na forma que sobrou.
-    expect(funil().textContent).toBe("Funil selecionado");
+    expect(funil().textContent).toBe("Selected pipeline");
     expect(funil().textContent).not.toContain("Sem destino");
     // O seletor de etapa depende do FUNIL, não da lista de etapas ter chegado.
     expect(etapa()).toBeTruthy();
@@ -484,7 +484,7 @@ describe("destino do funil/etapa já gravado, na primeira renderização (#2569)
     rerender(elemento([MEMBRO_COM_FUNIL_E_ETAPA]));
     // Sem clique nenhum: o nome do funil gravado e a etapa gravada.
     expect(funil().textContent).toBe("Funil Vendas");
-    expect(etapa().textContent).toBe("Prospecção");
+    expect(etapa().textContent).toBe("Prospecting");
     // E as etapas foram pedidas para o funil DA INTENÇÃO.
     expect(estagiosMock).toHaveBeenCalledWith("p1");
   });
@@ -494,14 +494,14 @@ describe("destino do funil/etapa já gravado, na primeira renderização (#2569)
     antesDasListas();
     const { rerender } = render(elemento([MEMBRO_COM_FUNIL_SEM_ETAPA]));
 
-    expect(funil().textContent).toBe("Funil selecionado");
+    expect(funil().textContent).toBe("Selected pipeline");
     expect(funil().textContent).not.toContain("Sem destino");
-    expect(etapa().textContent).toBe("Primeira etapa aberta");
+    expect(etapa().textContent).toBe("First open stage");
 
     comAsListas();
     rerender(elemento([MEMBRO_COM_FUNIL_SEM_ETAPA]));
     expect(funil().textContent).toBe("Funil Vendas");
-    expect(etapa().textContent).toBe("Primeira etapa aberta");
+    expect(etapa().textContent).toBe("First open stage");
   });
 
   it("sem funil: continua \"Sem destino — só escolher o agente\" e sem seletor de etapa", () => {
@@ -509,8 +509,8 @@ describe("destino do funil/etapa já gravado, na primeira renderização (#2569)
     comAsListas();
     render(elemento([MEMBRO_SEM_FUNIL]));
 
-    expect(funil().textContent).toBe("Sem destino — só escolher o agente");
-    expect(screen.queryByRole("combobox", { name: "Etapa de destino" })).toBeNull();
+    expect(funil().textContent).toBe("No destination — just choose the agent");
+    expect(screen.queryByRole("combobox", { name: "Destination stage" })).toBeNull();
   });
 
   it("trocar o funil limpa a etapa e o que vai para a API leva pipeline_id novo e stage_id nulo", async () => {
@@ -528,23 +528,23 @@ describe("destino do funil/etapa já gravado, na primeira renderização (#2569)
     estagiosMock.mockImplementation((id?: string | null) => ({
       data:
         id === "p1"
-          ? [{ id: "e1", name: "Prospecção" }]
+          ? [{ id: "e1", name: "Prospecting" }]
           : id === "p2"
             ? [{ id: "e2", name: "Negociação" }]
             : [],
       isPending: false,
     }));
     render(elemento([MEMBRO_COM_FUNIL_E_ETAPA]));
-    expect(etapa().textContent).toBe("Prospecção");
+    expect(etapa().textContent).toBe("Prospecting");
 
     await user.click(funil());
     await user.click(await screen.findByRole("option", { name: "Funil Suporte" }));
 
     // A etapa de `p1` não pertence a `p2`: o destino volta a "primeira aberta".
     expect(funil().textContent).toBe("Funil Suporte");
-    expect(etapa().textContent).toBe("Primeira etapa aberta");
+    expect(etapa().textContent).toBe("First open stage");
 
-    await user.click(screen.getByRole("button", { name: "Salvar" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
     expect(saveMock).toHaveBeenCalledWith([
       expect.objectContaining({ pipeline_id: "p2", stage_id: null }),
     ]);
@@ -563,7 +563,7 @@ describe('regras por remetente', () => {
       router: { id: 'r1', name: 'R', channel_session_id: 's1', is_active: true, fallback_agent_id: fallback, passagem_ao_cliente: null,
         config: { sender_routes: [{ phone: '+5511999998888', agent_id: agentId }] } }, members: [],
     }} agents={[{ id: agentId, name: 'Secretária' }, { id: fallback, name: 'Paciente' }]} channelSessions={[]} classifierModels={[]} />);
-    const phone = screen.getByLabelText('Telefone com DDI');
+    const phone = screen.getByLabelText('Phone with country code');
     expect(phone).toHaveValue('+5511999998888');
     fireEvent.change(phone, { target: { value: '+5511888887777' } });
     fireEvent.click(screen.getByRole('button', { name: /^Salvar$/ }));
@@ -628,6 +628,6 @@ describe("#4340 — mover o roteador para o número novo", () => {
     renderNumeroRemovido([]);
 
     expect(screen.queryByTestId("mover-roteador-de-numero")).toBeNull();
-    expect(screen.getByText("Nenhum número livre para mover: conecte o número novo em Canais.")).toBeTruthy();
+    expect(screen.getByText("No free number to move to: connect the new number in Channels.")).toBeTruthy();
   });
 });

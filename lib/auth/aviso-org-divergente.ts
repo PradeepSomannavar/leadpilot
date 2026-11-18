@@ -29,16 +29,16 @@ export interface AvisoOrgDivergente {
 }
 
 export function mostrarAvisoOrgDivergente(info: AvisoOrgDivergente = {}): void {
-  const idioma = info.idioma ?? "pt-BR";
+  const idioma = info.idioma ?? "en";
   // Literal em cada ramo, sem `traduzir(frase)` com parâmetro livre: o guarda
   // `i18n-espanhol-cobre-a-tela` reprova traduzir dado do operador — e um
   // texto que muda quando traduzido não é o mesmo aviso nas duas portas.
   const aviso = info.traduzir
-    ? info.traduzir("Esta aba está numa organização diferente da sessão. Recarregar?")
-    : traduzir("Esta aba está numa organização diferente da sessão. Recarregar?", idioma);
+    ? info.traduzir("This tab is on a different organization than the session. Reload?")
+    : traduzir("This tab is on a different organization than the session. Reload?", idioma);
   const rotulo = info.traduzir
-    ? info.traduzir("Recarregar")
-    : traduzir("Recarregar", idioma);
+    ? info.traduzir("Reload")
+    : traduzir("Reload", idioma);
   // `t()` não interpola (a chave é a frase inteira), então os dois nomes entram
   // como DADO depois da frase traduzida — "A → B" é leitura, não prosa.
   const nomes = info.daAba && info.daSessao ? ` (${info.daAba} → ${info.daSessao})` : "";

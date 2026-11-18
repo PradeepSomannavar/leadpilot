@@ -128,13 +128,4 @@ describe("lerCorpoComTeto", () => {
     expect(await (arquivo as File).text()).toBe("conteudo");
   });
 
-  it("a recusa sai no idioma de quem envia", async () => {
-    const r = await lerCorpoComTeto(pedido("x", { "content-length": "abc" }), 100, {
-      requestId: "r",
-      idioma: "es",
-    });
-    if (r.ok) throw new Error("devia recusar");
-    const body = (await r.response.json()) as { error: { message: string } };
-    expect(body.error.message).toBe("El tamaño declarado del envío no es válido.");
-  });
 });

@@ -62,17 +62,17 @@ export function JanelaSelo({
     // conversa esfriou. "Fechada" sozinho não distingue vinte minutos de um mês.
     const quanto =
       estado.fechadaHaMs === null
-        ? t("O cliente nunca escreveu")
-        : `${t("Janela fechada há")} ${formatarDecorrido(estado.fechadaHaMs)}`;
+        ? t("The client never wrote")
+        : `${t("Window closed")} ${formatarDecorrido(estado.fechadaHaMs)}`;
     return (
       <Badge
         variant="outline"
         className="h-4 border-amber-400 px-1.5 text-[10px] text-amber-700 dark:border-amber-700 dark:text-amber-300"
         title={usaModelos ? t(
-          "Passaram 24h desde a última mensagem do cliente. Só um modelo aprovado sai daqui — texto livre é recusado pela plataforma.",
-        ) : t("Aguarde uma nova mensagem do cliente para reabrir o atendimento nesta rede.")}
+          "24h have passed since the client's last message. Only an approved template can go out from here — free text is rejected by the platform.",
+        ) : t("Wait for a new message from the client to reopen support on this network.")}
       >
-        {quanto} · {usaModelos ? t("só modelo") : t("aguardando o cliente")}
+        {quanto} · {usaModelos ? t("template only") : t("waiting for the client")}
       </Badge>
     );
   }
@@ -85,9 +85,9 @@ export function JanelaSelo({
         "h-4 px-1.5 text-[10px]",
         urgente && "border-amber-400 text-amber-700 dark:border-amber-700 dark:text-amber-300",
       )}
-      title={usaModelos ? t("Tempo restante para escrever texto livre. Depois disso, só modelo aprovado.") : t("Tempo restante para responder. Uma nova mensagem do cliente reabre a janela.")}
+      title={usaModelos ? t("Time left to write free text. After that, only an approved template.") : t("Time left to reply. A new message from the client reopens the window.")}
     >
-      {t("Janela")} {formatarRestante(estado.restanteMs)}
+      {t("Window")} {formatarRestante(estado.restanteMs)}
     </Badge>
   );
 }

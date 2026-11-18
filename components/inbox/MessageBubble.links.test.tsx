@@ -139,7 +139,7 @@ describe("MessageBubble — links no corpo (#4576)", () => {
     const { unmount } = render(
       <MessageBubble message={resposta} citada={citada} onIrParaCitada={() => {}} />,
     );
-    const botao = screen.getByRole("button", { name: "Ir para a mensagem citada" });
+    const botao = screen.getByRole("button", { name: "Go to the quoted message" });
     expect(botao.querySelector("a")).toBeNull();
     expect(botao).toHaveTextContent(url);
     // O nome é a ação; o trecho citado chega ao leitor de tela como descrição.
@@ -148,7 +148,7 @@ describe("MessageBubble — links no corpo (#4576)", () => {
 
     // Sem para onde ir, a citação não é botão e o endereço continua link (#4582).
     render(<MessageBubble message={resposta} citada={citada} />);
-    expect(screen.queryByRole("button", { name: "Ir para a mensagem citada" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Go to the quoted message" })).toBeNull();
     expect(screen.getByRole("link", { name: url })).toHaveAttribute("href", url);
   });
 });

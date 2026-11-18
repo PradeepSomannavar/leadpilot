@@ -78,7 +78,7 @@ function dbDoAviso(agora: Date): AvisoDeAgendamentoDb {
     destinoEhDaPropriaOrganizacao: async () => false,
     contatoAnonimizado: async () => mundo.anonimizado,
     nomeDoContato: async () => "Maria Souza",
-    marcaDaOrganizacao: async () => ({ nome: "Ricardo Mendes", idioma: "pt-BR" }),
+    marcaDaOrganizacao: async () => ({ nome: "Ricardo Mendes", idioma: "en" }),
     carregaConfig: async () => mundo.config,
     fusoDaOrganizacao: async () => "America/Sao_Paulo",
     carregaAgendamento: nada,
@@ -187,7 +187,7 @@ describe("lembrete ao dono — 24 h e 1 h antes, com o link", () => {
     await rodada(new Date(INICIO.getTime() - 24 * H + 5 * 60_000));
     await rodada(new Date(INICIO.getTime() - 55 * 60_000));
     expect(mundo.enviadas).toHaveLength(2);
-    expect(mundo.enviadas[1]).toContain("em 1 hora");
+    expect(mundo.enviadas[1]).toContain("in 1 hour");
     expect(mundo.enviadas[1]).toContain(MEET);
   });
 
@@ -204,7 +204,7 @@ describe("lembrete ao dono — 24 h e 1 h antes, com o link", () => {
     await rodada(new Date(INICIO.getTime() - 40 * 60_000));
     await rodada(new Date(INICIO.getTime() - 30 * 60_000));
     expect(mundo.enviadas).toHaveLength(1);
-    expect(mundo.enviadas[0]).toContain("em 1 hora");
+    expect(mundo.enviadas[0]).toContain("in 1 hour");
   });
 });
 

@@ -79,7 +79,7 @@ import {
   usePecaDoRodape,
 } from "@/lib/ui/rodape-ocupado";
 
-const ACAO = "Excluir nó";
+const ACAO = "Delete node";
 
 /** Uma segunda peça no mesmo canto — como o atalho flutuante do Inbox. */
 const ATALHO = { dono: "teste/atalho", distancia: 96, altura: 56 };
@@ -169,7 +169,7 @@ function montar({ comChamada = true, comAtalho = false } = {}) {
     aoExcluir,
     rodape,
     aoExcluirPresente: () => screen.getByRole("button", { name: ACAO }),
-    painel: () => screen.queryByRole("region", { name: "Chamada em andamento" }),
+    painel: () => screen.queryByRole("region", { name: "Call in progress" }),
     /** O que a casca está descontando agora — o que a tela mostra no inspetor. */
     reserva: () => Number(rodape.getAttribute("data-rodape-ocupado")),
     /** A variável que a casca consome, publicada no `<html>`. */

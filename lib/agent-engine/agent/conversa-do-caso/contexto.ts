@@ -163,7 +163,7 @@ export function montarBlocoDeDados(d: DadosDoCaso): string {
 }
 
 /** A persona neutra, quando o agente do caso não pode responder. */
-export const PERSONA_NEUTRA = "Você é o assistente interno desta equipe de atendimento.";
+export const PERSONA_NEUTRA = "You are the internal assistant of this support team.";
 
 /**
  * A persona neutra no idioma da organização (#4260, item 1).
@@ -172,7 +172,7 @@ export const PERSONA_NEUTRA = "Você é o assistente interno desta equipe de ate
  * qualquer que fosse o idioma da empresa. `pt-BR` continua devolvendo a
  * constante acima, byte a byte.
  */
-export function personaNeutra(idioma: Idioma = "pt-BR"): string {
+export function personaNeutra(idioma: Idioma = "en"): string {
   return falaDoMotor(PERSONA_NEUTRA, idioma);
 }
 
@@ -199,7 +199,7 @@ Não invente. O que não estiver nos dados, diga que não está registrado.
 Seja curto.`;
 
 /** O bloco fixo da consulta interna no idioma da organização (#4260, item 1). */
-export function instrucaoDaConsultaInterna(idioma: Idioma = "pt-BR"): string {
+export function instrucaoDaConsultaInterna(idioma: Idioma = "en"): string {
   return falaDoMotor(INSTRUCAO_DA_CONSULTA_INTERNA, idioma);
 }
 
@@ -214,7 +214,7 @@ export function montarSystem(input: {
   if (input.memoriaDaOrganizacao && input.memoriaDaOrganizacao.trim() !== "") {
     partes.push(input.memoriaDaOrganizacao.trim());
   }
-  partes.push(instrucaoDaConsultaInterna(input.idioma ?? "pt-BR"));
+  partes.push(instrucaoDaConsultaInterna(input.idioma ?? "en"));
   return partes.join("\n\n");
 }
 

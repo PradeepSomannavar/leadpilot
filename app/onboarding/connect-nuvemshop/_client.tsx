@@ -25,8 +25,8 @@ export function ConnectNuvemshopClient() {
   return (
     <div className="space-y-4 rounded-lg border bg-background p-6">
       <p className="text-sm">
-        {t("Ao clicar em")} <strong>{t("Conectar")}</strong> {t("você será redirecionado para autorizar o")}{" "}
-        {marca.name} {t("na sua conta Nuvemshop.")}
+        {t("By clicking")} <strong>{t("Connect")}</strong> {t("you'll be redirected to authorize")}{" "}
+        {marca.name} {t("in your Nuvemshop account.")}
       </p>
 
       <div className="flex flex-wrap gap-2">
@@ -40,17 +40,17 @@ export function ConnectNuvemshopClient() {
                 if (res.error === "mfa_required") {
                   irAoDesafioDeMfa();
                 } else if (res.error === "not_configured") {
-                  toast.message(t("Nuvemshop ainda não configurado neste ambiente."), {
-                    description: t("Pule por enquanto e configure depois em Integrações."),
+                  toast.message(t("Nuvemshop isn't set up in this environment yet."), {
+                    description: t("Skip for now and set it up later in Integrations."),
                   });
                 } else {
-                  toast.error(`${t("Erro:")} ${res.error}`);
+                  toast.error(`${t("Error:")} ${res.error}`);
                 }
               }
             })
           }
         >
-          {t("Conectar")}
+          {t("Connect")}
         </Button>
         <Button
           type="button"
@@ -58,7 +58,7 @@ export function ConnectNuvemshopClient() {
           disabled={pending}
           onClick={() => startTransition(() => void markNuvemshopConfigured())}
         >
-          {t("Já conectei")}
+          {t("I already connected")}
         </Button>
         <Button
           type="button"
@@ -66,7 +66,7 @@ export function ConnectNuvemshopClient() {
           disabled={pending}
           onClick={() => startTransition(() => void skipNuvemshop())}
         >
-          {t("Pular por enquanto")}
+          {t("Skip for now")}
         </Button>
       </div>
     </div>

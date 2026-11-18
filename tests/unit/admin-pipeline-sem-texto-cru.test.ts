@@ -106,7 +106,7 @@ describe("updatePipelineConfig", () => {
 
     expect(r.ok).toBe(false);
     if (r.ok) throw new Error("esperava recusa");
-    expect(r.error).toBe("Sua conta não tem permissão para salvar esta configuração.");
+    expect(r.error).toBe("Your account doesn't have permission to save this setting.");
     semVazamento(r, ERRO_DA_LEITURA);
 
     const log = vi.mocked(console.error).mock.calls.map((c) => String(c[0])).join("\n");
@@ -118,18 +118,18 @@ describe("updatePipelineConfig", () => {
     h.erroDaGravacao = ERRO_DA_GRAVACAO;
 
     const { updatePipelineConfig } = await import("@/app/actions/settings/updatePipelineConfig");
-    const r = await updatePipelineConfig(PIPELINE, { vocabulary: { lead: "Contato" } });
+    const r = await updatePipelineConfig(PIPELINE, { vocabulary: { lead: "Contact" } });
 
     expect(r.ok).toBe(false);
     if (r.ok) throw new Error("esperava recusa");
-    expect(r.error).toBe("Um dos valores enviados não é aceito pelo servidor.");
+    expect(r.error).toBe("One of the values sent isn't accepted by the server.");
     semVazamento(r, ERRO_DA_GRAVACAO);
     expect(h.gravacoes).toBe(1);
   });
 
   it("o caminho de sucesso continua devolvendo `{ ok: true }`", async () => {
     const { updatePipelineConfig } = await import("@/app/actions/settings/updatePipelineConfig");
-    const r = await updatePipelineConfig(PIPELINE, { vocabulary: { lead: "Contato" } });
+    const r = await updatePipelineConfig(PIPELINE, { vocabulary: { lead: "Contact" } });
 
     expect(r).toEqual({ ok: true });
     expect(h.gravacoes).toBe(1);

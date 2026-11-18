@@ -60,7 +60,7 @@ describe("o botão + aceita vários anexos (#4364)", () => {
     const { container } = render(<AttachMenu onPick={onPick} />);
 
     await user.click(screen.getByRole("button", { name: /anexar/i }));
-    await user.click(await screen.findByRole("button", { name: "Documento" }));
+    await user.click(await screen.findByRole("button", { name: "Document" }));
     fireEvent.change(inputDeDocumento(container), {
       target: { files: [arquivo("contrato.pdf"), arquivo("proposta.pdf")] },
     });
@@ -76,7 +76,7 @@ describe("o botão + aceita vários anexos (#4364)", () => {
     const { container } = render(<AttachMenu onPick={onPick} />);
 
     await user.click(screen.getByRole("button", { name: /anexar/i }));
-    await user.click(await screen.findByRole("button", { name: "Documento" }));
+    await user.click(await screen.findByRole("button", { name: "Document" }));
     fireEvent.change(inputDeDocumento(container), {
       target: { files: [arquivo("unico.pdf")] },
     });

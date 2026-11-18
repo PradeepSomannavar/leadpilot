@@ -144,7 +144,7 @@ describe("header do inbox — não trava a largura da tela", () => {
     renderHeader();
     // Se um dia alguém "resolver" o aperto colapsando ações num menu, este caso
     // reprova. Esconder ação de quem atende é pior que uma segunda linha.
-    for (const rotulo of ["Assumir", "Transferir", "Fechar"]) {
+    for (const rotulo of ["Take over", "Transfer", "Close"]) {
       expect(screen.getByText(rotulo), `a ação "${rotulo}" sumiu do header`).toBeTruthy();
     }
   });
@@ -156,13 +156,13 @@ describe("header do inbox — não trava a largura da tela", () => {
     renderHeader({
       ...conversation,
       assigned_to_user_id: "u-1",
-      assigned_to_user_name: "Eu",
+      assigned_to_user_name: "Me",
       assignee_kind: "user",
       bot_silenced_until: new Date(Date.now() + 10 * 60_000).toISOString(),
     } as typeof conversation);
 
     const selo = screen.getByTestId("badge-atendimento-humano");
-    expect(selo.textContent).toBe("Automático volta em instantes");
+    expect(selo.textContent).toBe("Automatic resumes shortly");
 
     const barra = barraDeAcoes();
     expect(barra.contains(selo), "o selo voltou para a linha das ações").toBe(false);
@@ -178,21 +178,21 @@ describe("header do inbox — não trava a largura da tela", () => {
     // um dos seis rótulos continua alcançável no cabeçalho, e as que saíram da
     // barra têm de estar no menu (não basta não estarem em lugar nenhum).
     const menu = abrirOMenu();
-    for (const rotulo of ["Liberar", "Devolver ao automático", "Transferir", "Lembrar", "Fechar", "Arquivar"]) {
+    for (const rotulo of ["Release", "Return to automatic", "Transfer", "Remind", "Close", "Archive"]) {
       expect(
         screen.queryAllByText(rotulo).length,
         `a ação "${rotulo}" sumiu do cabeçalho — nem na barra, nem no menu`,
       ).toBeGreaterThan(0);
     }
     // As do dia a dia seguem à vista...
-    for (const rotulo of ["Liberar", "Devolver ao automático", "Transferir", "Fechar"]) {
+    for (const rotulo of ["Release", "Return to automatic", "Transfer", "Close"]) {
       expect(
         within(barra).queryAllByText(rotulo).length,
         `a ação "${rotulo}" saiu da barra sem ser do dia a dia`,
       ).toBeGreaterThan(0);
     }
     // ...e as secundárias estão no menu, com nome.
-    for (const rotulo of ["Lembrar", "Arquivar"]) {
+    for (const rotulo of ["Remind", "Archive"]) {
       expect(
         within(menu).queryAllByText(rotulo).length,
         `"${rotulo}" saiu da barra e não está no menu: ação de quem atende escondida`,
@@ -214,7 +214,7 @@ describe("header do inbox — não trava a largura da tela", () => {
   it("no celular Assumir vem primeiro, a fileira mostra que rola e some com o teclado (F2)", () => {
     // Só CSS: a ordem do DOM (a do computador e a do teclado) não muda.
     renderHeader();
-    const assumir = screen.getByRole("button", { name: "Assumir" });
+    const assumir = screen.getByRole("button", { name: "Take over" });
     expect(assumir.className.split(/\s+/)).toContain("max-md:order-first");
 
     const barra = barraDeAcoes();
@@ -246,7 +246,7 @@ describe("header do inbox — não trava a largura da tela", () => {
     // este caso vigia agora é o que de fato importa: a porta existe, abre a
     // ficha certa, e tem guia.
     const menu = abrirOMenu();
-    const link = within(menu).getByText("Ver contato").closest("a") as HTMLElement;
+    const link = within(menu).getByText("View contact").closest("a") as HTMLElement;
     expect(link, "o link para o contato sumiu do markup").toBeTruthy();
     expect(link.getAttribute("href")).toBe("/app/contacts/ct-1");
     expect(link.getAttribute("title")?.trim(), "a porta para o contato está sem guia").toBeTruthy();

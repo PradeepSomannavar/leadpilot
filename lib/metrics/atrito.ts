@@ -175,7 +175,7 @@ export function vetosPorExecucao(e: AtritoRaw["empresa"]): number | null {
   return razao(e.vetos, e.execucoes_medidas);
 }
 
-const ESCOPO_PARCIAL = "Sobre as demandas encerradas no período.";
+const ESCOPO_PARCIAL = "About cases closed in the period.";
 
 /**
  * `t` é opcional (identidade por padrão) porque `montarPares` roda no servidor
@@ -196,27 +196,27 @@ export function montarPares(
   return [
     {
       chave: "conversao",
-      titulo: t("Conversão"),
+      titulo: t("Conversion"),
       eficiencia: {
         chave: "ganhos",
-        rotulo: t("Negócios ganhos"),
+        rotulo: t("Deals won"),
         valor: eficiencia.ganhos,
         unidade: "contagem",
       },
       danos: [
         {
           chave: "turnos_p50",
-          rotulo: t("Turnos até o desfecho (mediana)"),
+          rotulo: t("Turns until outcome (median)"),
           valor: cliente.turnos_p50,
           unidade: "media",
           nota: t(ESCOPO_PARCIAL),
         },
         {
           chave: "insistencia_media",
-          rotulo: t("Insistência do agente (média de retornos)"),
+          rotulo: t("Agent persistence (average follow-ups)"),
           valor: cliente.insistencia_media,
           unidade: "media",
-          nota: `${t("Quantas vezes o agente voltou ao cliente por conta própria. Medido sobre as")} ${escopo.demandas_com_caso} ${t("demandas que passaram por atendimento humano.")}`,
+          nota: `${t("How many times the agent followed up with the client on its own. Measured over the")} ${escopo.demandas_com_caso} ${t("cases that went through human support.")}`,
         },
         // O MÁXIMO ao lado da média, e não no lugar dela. A spec 17 nasceu do
         // agente que insiste seis vezes: numa base de 40 demandas, seis retornos
@@ -225,17 +225,17 @@ export function montarPares(
         // exibição — o sistema mediria o dano e a tela o esconderia.
         {
           chave: "insistencia_max",
-          rotulo: t("Insistência no pior caso"),
+          rotulo: t("Worst-case persistence"),
           valor: cliente.insistencia_max,
           unidade: "contagem",
-          nota: t("O cliente que mais recebeu retornos. A média esconde o exagero pontual."),
+          nota: t("The client who received the most follow-ups. The average hides isolated spikes."),
         },
         {
           chave: "descadastros",
-          rotulo: t("Descadastros no período"),
+          rotulo: t("Unsubscribes in the period"),
           valor: cliente.descadastros,
           unidade: "contagem",
-          nota: t("Atrito máximo: a pessoa pediu para sair."),
+          nota: t("Maximum friction: the person asked to leave."),
         },
         // ABANDONO é irmão do descadastro e muito mais comum: em vez de pedir
         // para sair, a pessoa simplesmente para de responder. Não gera ticket,
@@ -243,36 +243,36 @@ export function montarPares(
         // mais acontece. A régua vem do payload para o rótulo não mentir.
         {
           chave: "taxa_de_abandono",
-          rotulo: `${t("Conversas que morreram no silêncio (após")} ${escopo.abandono_horas}h)`,
+          rotulo: `${t("Conversations that died in silence (after")} ${escopo.abandono_horas}h)`,
           valor: taxaDeAbandono(cliente),
           unidade: "razao",
-          nota: `${cliente.abandonos} ${t("de")} ${cliente.conversas_com_fala_nossa} ${t("conversas em que falamos: a pessoa não respondeu e ninguém encerrou.")}`,
+          nota: `${cliente.abandonos} ${t("of")} ${cliente.conversas_com_fala_nossa} ${t("conversations where we sent a message: the person didn't reply and no one closed it.")}`,
         },
       ],
     },
     {
       chave: "automacao",
-      titulo: t("Automação"),
+      titulo: t("Automation"),
       eficiencia: {
         chave: "taxa_automacao",
-        rotulo: t("Respostas dadas pelo agente"),
+        rotulo: t("Replies given by the agent"),
         valor: taxaDeAutomacao(empresa),
         unidade: "razao",
       },
       danos: [
         {
           chave: "pedidos_de_humano",
-          rotulo: t("Passagens para humano"),
+          rotulo: t("Handoffs to human"),
           valor: cliente.pedidos_de_humano,
           unidade: "contagem",
-          nota: t("Confiança perdida na automação."),
+          nota: t("Trust lost in automation."),
         },
         {
           chave: "taxa_de_contorno",
-          rotulo: t("Respostas humanas fora do sistema"),
+          rotulo: t("Human replies outside the system"),
           valor: taxaDeContorno(empresa),
           unidade: "razao",
-          nota: t("O time respondeu pelo celular, contornando a ferramenta."),
+          nota: t("The team replied from their phone, bypassing the tool."),
         },
         // ─── O LAÇO DE RETORNO DA PASSAGEM (invariante 7) ─────────────────
         // Encostada em `pedidos_de_humano` de propósito: aquela medida conta
@@ -282,31 +282,31 @@ export function montarPares(
         // chegou a quem assumiu, a repetição cai; se não chegou, ela não muda.
         {
           chave: "repeticao_pos_passagem",
-          rotulo: t("Clientes que repetiram depois da passagem"),
+          rotulo: t("Clients who came back after the handoff"),
           valor: razao(cliente.repeticao_pos_passagem, cliente.passagens_medidas),
           unidade: "razao",
           // A régua viaja com o número (doutrina §3.4 regra 4), e junto vai a
           // ressalva de escopo: `fn_atrito_metrics` é SECURITY INVOKER, então
           // dois papéis veem números diferentes de boa-fé.
-          nota: `${cliente.repeticao_pos_passagem} ${t("de")} ${cliente.passagens_medidas} ${t("passagens em que o cliente voltou a falar: ele teve de repetir o que já tinha dito.")} ${t("Limiar de 0,7 e janela de 24h. Quem atende em `visibility_mode='own'` vê só as conversas dele.")}`,
+          nota: `${cliente.repeticao_pos_passagem} ${t("of")} ${cliente.passagens_medidas} ${t("handoffs where the client spoke again: they had to repeat what they'd already said.")} ${t("Threshold of 0.7 and a 24h window. Whoever's on `visibility_mode='own'` sees only their own conversations.")}`,
         },
         // O agente respondeu — e a pessoa teve de perguntar de novo. É o dano
         // direto da automação: responder não é resolver.
         {
           chave: "taxa_de_repergunta",
-          rotulo: t("Perguntas que a pessoa teve de repetir"),
+          rotulo: t("Questions the person had to repeat"),
           valor: taxaDeRepergunta(cliente),
           unidade: "razao",
-          nota: `${t("Piso:")} ${cliente.reperguntas} ${t("de")} ${cliente.perguntas_com_resposta}. ${t("Conta só a repergunta quase literal — reformulada com outras palavras escapa desta medida.")}`,
+          nota: `${t("Floor:")} ${cliente.reperguntas} ${t("of")} ${cliente.perguntas_com_resposta}. ${t("Only counts the near-literal repeated question — rephrased in other words, it escapes this metric.")}`,
         },
       ],
     },
     {
       chave: "custo_humano",
-      titulo: t("Custo humano"),
+      titulo: t("Human cost"),
       eficiencia: {
         chave: "demandas",
-        rotulo: t("Demandas encerradas"),
+        rotulo: t("Closed cases"),
         valor: escopo.demandas,
         unidade: "contagem",
         nota: t(ESCOPO_PARCIAL),
@@ -314,19 +314,19 @@ export function montarPares(
       danos: [
         {
           chave: "intervencoes_por_demanda",
-          rotulo: t("Intervenções humanas por demanda"),
+          rotulo: t("Human interventions per case"),
           valor: empresa.intervencoes_por_demanda,
           unidade: "media",
         },
         {
           chave: "espera_humana_p50_s",
-          rotulo: t("Espera na fila humana (mediana)"),
+          rotulo: t("Wait in the human queue (median)"),
           valor: empresa.espera_humana_p50_s,
           unidade: "segundos",
         },
         {
           chave: "espera_humana_p90_s",
-          rotulo: t("Espera na fila humana (p90)"),
+          rotulo: t("Wait in the human queue (p90)"),
           valor: empresa.espera_humana_p90_s,
           unidade: "segundos",
           // Mediana e p90 iguais denunciam base pequena, não uma fila homogênea.
@@ -334,22 +334,22 @@ export function montarPares(
           nota:
             empresa.espera_humana_p50_s !== null &&
             empresa.espera_humana_p50_s === empresa.espera_humana_p90_s
-              ? t("Igual à mediana: há poucas esperas medidas no período para os dois se separarem.")
-              : t("O p90 é a experiência de quem espera mais — a mediana a esconde."),
+              ? t("Same as the median: there are too few measured waits in the period for the two to diverge.")
+              : t("The p90 is the experience of those who wait longest — the median hides it."),
         },
         // O INVARIANTE 4 como número: demanda aberta sem próximo passo é o
         // vazamento que a doutrina inteira combate — e vazamento que ninguém vê
         // é o pior tipo. Antes da entidade de demanda isto não era enumerável.
         {
           chave: "demandas_sem_proximo_passo",
-          rotulo: t("Demandas abertas sem próximo passo"),
+          rotulo: t("Open cases with no next step"),
           valor: empresa.demandas_sem_proximo_passo,
           unidade: "contagem",
-          nota: `${t("De")} ${escopo.demandas_abertas} ${t("abertas agora. Cada uma é alguém esperando sem que nada esteja marcado para acontecer.")}`,
+          nota: `${t("Of")} ${escopo.demandas_abertas} ${t("open right now. Each one is someone waiting with nothing scheduled to happen.")}`,
         },
         {
           chave: "retrabalho",
-          rotulo: t("Demandas que precisaram subir de nível"),
+          rotulo: t("Cases that needed to be escalated"),
           valor: empresa.retrabalho,
           unidade: "contagem",
         },
@@ -357,29 +357,29 @@ export function montarPares(
         // calada: a pessoa falou e ficou sem nenhuma palavra nossa.
         {
           chave: "taxa_de_espera_calada",
-          rotulo: `${t("Esperas sem nenhuma resposta por mais de")} ${escopo.espera_horas}h`,
+          rotulo: `${t("Waits with no response for more than")} ${escopo.espera_horas}h`,
           valor: taxaDeEsperaCalada(cliente),
           unidade: "razao",
-          nota: `${cliente.esperas_caladas} ${t("de")} ${cliente.esperas_medidas} ${t("falas do cliente. Quem sabe que vai esperar, espera; quem não sabe, desiste.")}`,
+          nota: `${cliente.esperas_caladas} ${t("of")} ${cliente.esperas_medidas} ${t("client messages. Those who know they'll wait, wait; those who don't, give up.")}`,
         },
       ],
     },
     {
       chave: "contencao",
-      titulo: t("Contenção"),
+      titulo: t("Containment"),
       eficiencia: {
         chave: "envios_por_ia",
-        rotulo: t("Mensagens enviadas pelo agente"),
+        rotulo: t("Messages sent by the agent"),
         valor: empresa.envios_por_ia,
         unidade: "contagem",
       },
       danos: [
         {
           chave: "vetos_por_execucao",
-          rotulo: t("Vetos por execução"),
+          rotulo: t("Vetoes per execution"),
           valor: vetosPorExecucao(empresa),
           unidade: "media",
-          nota: t("Quanto o sistema precisou ser contido de si mesmo antes de falar."),
+          nota: t("How much the system had to hold itself back before speaking."),
         },
         // O número da #652. Ele existe porque o contrário dele mente: quando o
         // carimbo da automação saiu de `'ai'`, o "por IA" CAIU para quem usa
@@ -390,20 +390,20 @@ export function montarPares(
         // instalação. Número próprio, e os dois somados aos que já existiam.
         {
           chave: "envios_por_integracao",
-          rotulo: t("Mensagens enviadas por integração"),
+          rotulo: t("Messages sent by integration"),
           valor: empresa.envios_por_integracao,
           unidade: "contagem",
           nota: t(
-            "Envios feitos por um sistema de fora com token de servidor. Como a automação, não entram no número do agente — e é por isso que ele cai onde há integração.",
+            "Sends made by an external system with a server token. Like automation, they don't count toward the agent's number — which is why it drops where there's an integration.",
           ),
         },
         {
           chave: "envios_por_automacao",
-          rotulo: t("Mensagens enviadas por automação"),
+          rotulo: t("Messages sent by automation"),
           valor: empresa.envios_por_automacao,
           unidade: "contagem",
           nota: t(
-            "Regra de automação, texto fixo do follow-up e lembrete de agenda: saiu sozinho e ninguém escreveu. Não entra no número do agente — é por isso que ele cai onde há automação.",
+            "Automation rule, fixed follow-up text, and calendar reminder: it went out on its own and nobody wrote it. It doesn't count toward the agent's number — which is why it drops where there's automation.",
           ),
         },
       ],

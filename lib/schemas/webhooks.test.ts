@@ -65,7 +65,7 @@ describe("createAutomationRuleSchema", () => {
     };
     const actionCases = [
       { type: "create_or_move_lead", config: { pipeline_id: UUID, stage_id: UUID2 } },
-      { type: "send_whatsapp_message", config: { channel_session_id: UUID, template: "Oi!" } },
+      { type: "send_whatsapp_message", config: { channel_session_id: UUID, template: "Hi!" } },
       { type: "add_tag", config: { tags: ["vip"] } },
       { type: "assign_owner", config: { user_id: UUID } },
       { type: "call_webhook", config: { url: "https://example.com/hook" } },
@@ -79,7 +79,7 @@ describe("createAutomationRuleSchema", () => {
 
   it("rejects trigger_event outside the enum", () => {
     const r = createAutomationRuleSchema.safeParse({
-      name: "Regra",
+      name: "Rule",
       trigger_event: "lead.deleted",
       actions: [{ type: "add_tag", config: { tags: ["x"] } }],
     });
@@ -88,7 +88,7 @@ describe("createAutomationRuleSchema", () => {
 
   it("rejects empty actions array", () => {
     const r = createAutomationRuleSchema.safeParse({
-      name: "Regra",
+      name: "Rule",
       trigger_event: "lead.created",
       actions: [],
     });
@@ -97,7 +97,7 @@ describe("createAutomationRuleSchema", () => {
 
   it("rejects start_message_flow without uuid pointer", () => {
     const r = createAutomationRuleSchema.safeParse({
-      name: "Regra",
+      name: "Rule",
       trigger_event: "lead.created",
       actions: [{ type: "start_message_flow", config: { flow_pointer_id: "not-uuid" } }],
     });
@@ -107,7 +107,7 @@ describe("createAutomationRuleSchema", () => {
   it("start_message_flow keeps replace_live_flow (boolean) and refuses anything else", () => {
     const regra = (config: Record<string, unknown>) =>
       createAutomationRuleSchema.safeParse({
-        name: "Regra",
+        name: "Rule",
         trigger_event: "lead.created",
         actions: [{ type: "start_message_flow", config }],
       });
@@ -121,7 +121,7 @@ describe("createAutomationRuleSchema", () => {
 
   it("rejects an action of unknown type", () => {
     const r = createAutomationRuleSchema.safeParse({
-      name: "Regra",
+      name: "Rule",
       trigger_event: "lead.created",
       actions: [{ type: "delete_lead", config: {} }],
     });
@@ -130,7 +130,7 @@ describe("createAutomationRuleSchema", () => {
 
   it("strips is_active on create even if sent", () => {
     const r = createAutomationRuleSchema.safeParse({
-      name: "Regra",
+      name: "Rule",
       trigger_event: "lead.created",
       actions: [{ type: "add_tag", config: { tags: ["x"] } }],
       is_active: true,
@@ -227,7 +227,7 @@ describe("#1612: gatilhos de desfecho e o opt-in do responsável", () => {
 
   it("call_webhook aceita include_owner booleano", () => {
     const r = createAutomationRuleSchema.safeParse({
-      name: "Regra",
+      name: "Rule",
       trigger_event: "appointment.created",
       actions: [
         { type: "call_webhook", config: { url: "https://example.com/hook", include_owner: true } },
@@ -238,7 +238,7 @@ describe("#1612: gatilhos de desfecho e o opt-in do responsável", () => {
 
   it("recusa include_owner que não é booleano: opt-in malformado não é opt-in", () => {
     const r = createAutomationRuleSchema.safeParse({
-      name: "Regra",
+      name: "Rule",
       trigger_event: "appointment.created",
       actions: [
         { type: "call_webhook", config: { url: "https://example.com/hook", include_owner: "sim" } },
@@ -271,7 +271,7 @@ describe("form source AI authorization configuration", () => {
 // regras de quem já instalou.
 describe("assign_owner: atendente fixo ou rodízio", () => {
   const regra = (actions: unknown[]) =>
-    createAutomationRuleSchema.safeParse({ name: "Rodízio", trigger_event: "lead.created", actions });
+    createAutomationRuleSchema.safeParse({ name: "Rotation", trigger_event: "lead.created", actions });
   const rodizio = (fila: unknown[]) => ({ type: "assign_owner", config: { modo: "rodizio", fila } });
 
   it("a forma de sempre ({ user_id }) segue válida e sem modo inventado", () => {
@@ -308,7 +308,7 @@ describe("assign_owner: atendente fixo ou rodízio", () => {
         type: "ai_decide",
         config: {
           custo_de_token: true,
-          instrucao: "Escolha",
+          instrucao: "Choose",
           opcoes: [
             { id: "a", rotulo: "A", acao: rodizio(fila) },
             { id: "b", rotulo: "B", acao: { type: "add_tag", config: { tags: ["x"] } } },
@@ -385,7 +385,7 @@ describe("trigger_config.uma_vez_por_contato: ligado/desligado, nunca outra cois
     expect(texto.success).toBe(false);
     expect(texto.error?.issues[0]?.path).toEqual(["trigger_config", "uma_vez_por_contato"]);
     expect(texto.error?.issues[0]?.message).toBe(
-      "A opção “uma vez por contato” só aceita ligado ou desligado.",
+      "The “once per contact” option only accepts on or off.",
     );
 
     const numero = criar({ uma_vez_por_contato: 1 });

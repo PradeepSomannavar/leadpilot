@@ -64,7 +64,7 @@ export function CreateSourceDialog({ open, onOpenChange, onCreated }: Props) {
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!pipelineId || !stageId) {
-      toast.error(t("Escolha o funil e o estágio de entrada."));
+      toast.error(t("Choose the pipeline and the entry stage."));
       return;
     }
     try {
@@ -74,7 +74,7 @@ export function CreateSourceDialog({ open, onOpenChange, onCreated }: Props) {
         default_stage_id: stageId,
         redirect_to: redirectTo.trim() || undefined,
       });
-      toast.success(t("Fonte criada. Agora é só conectar seu site."));
+      toast.success(t("Source created. Now just connect your site."));
       onOpenChange(false);
       onCreated(res.data);
     } catch {
@@ -86,31 +86,31 @@ export function CreateSourceDialog({ open, onOpenChange, onCreated }: Props) {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t("Nova fonte de captação")}</DialogTitle>
+          <DialogTitle>{t("New capture source")}</DialogTitle>
           <DialogDescription>
             {t(
-              "Dê um nome e diga em qual funil o contato deve entrar quando alguém preencher seu formulário.",
+              "Give it a name and say which pipeline the contact should enter when someone fills out your form.",
             )}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={onSubmit} className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="src-name">{t("Nome")}</Label>
+            <Label htmlFor="src-name">{t("Name")}</Label>
             <Input
               id="src-name"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder={t("Landing page de Black Friday")}
+              placeholder={t("Black Friday landing page")}
               minLength={1}
               maxLength={120}
               required
             />
           </div>
           <div className="space-y-2">
-            <Label>{t("Funil de entrada")}</Label>
+            <Label>{t("Entry pipeline")}</Label>
             <Select value={pipelineId} onValueChange={setPipelineId} disabled={pipelinesLoading}>
               <SelectTrigger>
-                <SelectValue placeholder={t("Escolha o funil")} />
+                <SelectValue placeholder={t("Choose the pipeline")} />
               </SelectTrigger>
               <SelectContent>
                 {pipelines.map((p) => (
@@ -122,7 +122,7 @@ export function CreateSourceDialog({ open, onOpenChange, onCreated }: Props) {
             </Select>
           </div>
           <div className="space-y-2">
-            <Label>{t("Estágio de entrada")}</Label>
+            <Label>{t("Entry stage")}</Label>
             <Select
               value={stageId}
               onValueChange={setStageId}
@@ -130,7 +130,7 @@ export function CreateSourceDialog({ open, onOpenChange, onCreated }: Props) {
             >
               <SelectTrigger>
                 <SelectValue
-                  placeholder={pipelineId ? t("Escolha o estágio") : t("Escolha o funil primeiro")}
+                  placeholder={pipelineId ? t("Choose the stage") : t("Choose the pipeline first")}
                 />
               </SelectTrigger>
               <SelectContent>
@@ -143,7 +143,7 @@ export function CreateSourceDialog({ open, onOpenChange, onCreated }: Props) {
             </Select>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="src-redirect">{t("URL de obrigado (opcional)")}</Label>
+            <Label htmlFor="src-redirect">{t("Thank-you page URL (optional)")}</Label>
             <Input
               id="src-redirect"
               type="url"
@@ -152,15 +152,15 @@ export function CreateSourceDialog({ open, onOpenChange, onCreated }: Props) {
               placeholder="https://tusitio.com/gracias"
             />
             <p className="text-xs text-muted-foreground">
-              {t("Para onde enviar a pessoa depois que ela preencher seu formulário.")}
+              {t("Where to send the person after they fill out your form.")}
             </p>
           </div>
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
-              {t("Cancelar")}
+              {t("Cancel")}
             </Button>
             <Button type="submit" disabled={create.isPending}>
-              {t("Criar fonte")}
+              {t("Create source")}
             </Button>
           </DialogFooter>
         </form>

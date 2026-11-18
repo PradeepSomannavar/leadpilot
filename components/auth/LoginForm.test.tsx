@@ -23,14 +23,14 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn(), push: 
 
 const { signInWithPassword } = await import("@/app/actions/auth/signInWithPassword");
 
-const AVISO = "Não recebemos a resposta do servidor. Recarregue a página para tentar de novo.";
+const AVISO = "We didn't receive the server's response. Reload the page to try again.";
 
 function preencherEEnviar() {
   fireEvent.change(screen.getByLabelText("Email"), {
     target: { value: "pessoa@exemplo.com" },
   });
-  fireEvent.change(screen.getByLabelText("Senha"), { target: { value: "SenhaQueServe#1" } });
-  fireEvent.click(screen.getByRole("button", { name: "Entrar" }));
+  fireEvent.change(screen.getByLabelText("Password"), { target: { value: "SenhaQueServe#1" } });
+  fireEvent.click(screen.getByRole("button", { name: "Log in" }));
 }
 
 /**
@@ -82,8 +82,8 @@ describe("LoginForm — a espera tem teto", () => {
     });
 
     expect(screen.getByText(AVISO)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Recarregar a página" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Entrar" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Reload the page" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Log in" })).toBeEnabled();
   });
 
   it("o botão volta mesmo com a transição do roteador suspensa, como no Next", async () => {
@@ -103,7 +103,7 @@ describe("LoginForm — a espera tem teto", () => {
     });
 
     expect(screen.getByText(AVISO)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Entrar" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Log in" })).toBeEnabled();
   });
 
   it("o redirecionamento do servidor não vira aviso: a tela segue entrando", async () => {
@@ -119,7 +119,7 @@ describe("LoginForm — a espera tem teto", () => {
     });
 
     expect(screen.queryByText(AVISO)).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Entrando..." })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Signing in..." })).toBeDisabled();
   });
 
   it("senha errada continua dizendo que é senha errada, e não o texto do teto", async () => {
@@ -135,7 +135,7 @@ describe("LoginForm — a espera tem teto", () => {
       await vi.advanceTimersByTimeAsync(200);
     });
 
-    expect(screen.getByText("Email ou senha incorretos.")).toBeInTheDocument();
+    expect(screen.getByText("Incorrect email or password.")).toBeInTheDocument();
     expect(screen.queryByText(AVISO)).not.toBeInTheDocument();
   });
 });

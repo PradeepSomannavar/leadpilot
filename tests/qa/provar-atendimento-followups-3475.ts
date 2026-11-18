@@ -284,7 +284,7 @@ class Prova {
     await esperarARevelacao(page);
     await page.locator("#email").fill(user.email);
     await page.locator("#password").fill(ambiente(user.password_env));
-    await page.getByRole("button", { name: "Entrar", exact: true }).click();
+    await page.getByRole("button", { name: "Log in", exact: true }).click();
     await page.waitForURL(/\/app(?:\/|$|\?)/);
     await esperarARevelacao(page);
     return page;
@@ -322,19 +322,19 @@ class Prova {
     const page = await this.pagina();
     for (const [tipo, alvo] of Object.entries({ dormente: e, coletando: f.enrollments.dossie_coletando })) {
       await this.goto(page, "/app/ai/followups");
-      await page.getByRole("tab", { name: "Fila", exact: true }).click();
-      await page.getByLabel("Buscar contato").fill(alvo.contact_name);
+      await page.getByRole("tab", { name: "Queue", exact: true }).click();
+      await page.getByLabel("Search contact").fill(alvo.contact_name);
       await page.getByRole("link", { name: alvo.contact_name, exact: true }).click();
       await page.waitForURL(`**/enrollments/${alvo.id}`);
       await esperarARevelacao(page);
       await page.getByTestId("dossie-cancelar").click();
       await page.getByTestId("dossie-cancelar-confirmar").click();
-      await expect(page.getByTestId("dossie-status")).toHaveText("Cancelado");
+      await expect(page.getByTestId("dossie-status")).toHaveText("Canceled");
       await expect(page.getByTestId("dossie-timeline")).toContainText(/cancelad/i);
       await this.captura(page, `dossie-${tipo}-cancelado-sem-reload`);
       await this.cancelado(alvo);
       await page.reload(); await esperarARevelacao(page);
-      await expect(page.getByTestId("dossie-status")).toHaveText("Cancelado");
+      await expect(page.getByTestId("dossie-status")).toHaveText("Canceled");
       this.check(`${tipo}: clique pela fila, estado/timeline imediatos, PG e reload, tick sem despertar`);
     }
   }
@@ -343,7 +343,7 @@ class Prova {
     const e = this.fixture.enrollments.inbox_dormente;
     const page = await this.pagina();
     await this.goto(page, `/app/inbox?id=${e.conversation_id}`);
-    const expandir = page.getByRole("button", { name: "Expandir painel do contato", exact: true });
+    const expandir = page.getByRole("button", { name: "Expand contact panel", exact: true });
     if (await expandir.isVisible()) await expandir.click();
     const secao = page.getByTestId("inbox-followup");
     await expect(secao).toBeVisible();
@@ -486,7 +486,7 @@ class Prova {
       assert.equal(resposta.status(), 200, "notice_decision_route_failed");
       const json = z.object({ data: z.object({ avisar: z.boolean() }) }).parse(await resposta.json());
       assert.equal(json.data.avisar, c.expected_notice, "notice_route_wrong_keyword_decision");
-      const toast = page.locator("[data-sonner-toast]").filter({ hasText: contatos[0]!.name }).filter({ has: page.getByRole("button", { name: "Abrir conversa", exact: true }) });
+      const toast = page.locator("[data-sonner-toast]").filter({ hasText: contatos[0]!.name }).filter({ has: page.getByRole("button", { name: "Open conversation", exact: true }) });
       if (c.expected_notice) { await expect(toast).toBeVisible(); await this.captura(page, `avisos-${c.name}-toast`); }
       await this.cron("event-log-drain");
       await expect.poll(async () => (await this.query<{ consumed_by: string[] }>("select consumed_by from event_log where organization_id=$1 and id=$2", [f.organization.id, eventos[0]!.id]))[0]?.consumed_by ?? [], { timeout: 60_000 }).toContain("web-push-inbound.v1");
@@ -536,8 +536,8 @@ class Prova {
     await this.goto(page, `/app/inbox?id=${f.ack.conversation_id}`);
     const enviarPelaTela = async (tag: string): Promise<{ linha: LinhaAck; texto: string }> => {
       const texto = `QA3475 ACK ${tag} ${randomUUID()}`;
-      await page.getByRole("textbox", { name: "Mensagem", exact: true }).fill(texto);
-      await page.getByRole("button", { name: "Enviar", exact: true }).click();
+      await page.getByRole("textbox", { name: "Message", exact: true }).fill(texto);
+      await page.getByRole("button", { name: "Send", exact: true }).click();
       await expect.poll(async () => this.recebidos.some((r) => r.text.includes(texto))).toBe(true);
       const linhas = await this.query<{ id: string }>("select id from messages where organization_id=$1 and conversation_id=$2 and body=$3 and direction='outbound'", [f.organization.id, f.ack.conversation_id, texto]);
       assert.equal(linhas.length, 1, "real_ui_send_not_persisted_once");
@@ -551,7 +551,7 @@ class Prova {
     await this.webhookAck(leitura.linha.external_id, 3, false);
     assert.deepEqual(await this.linhaAck(leitura.linha.id), leitura.linha, "bad_hmac_mutated_message");
     await this.webhookAck(leitura.linha.external_id, 3);
-    await expect(bolha(leitura.texto).getByLabel("Lida", { exact: true })).toBeVisible();
+    await expect(bolha(leitura.texto).getByLabel("Read", { exact: true })).toBeVisible();
     const lida = await this.linhaAck(leitura.linha.id);
     assert(lida.read_at && lida.delivered_at, "read_ack_missing_timestamps");
     for (const antigo of [2, 1, -1]) {
@@ -559,7 +559,7 @@ class Prova {
       assert.deepEqual(await this.linhaAck(lida.id), lida, "late_ack_regressed_read_or_timestamps");
     }
     await page.reload(); await esperarARevelacao(page);
-    await expect(bolha(leitura.texto).getByLabel("Lida", { exact: true })).toBeVisible();
+    await expect(bolha(leitura.texto).getByLabel("Read", { exact: true })).toBeVisible();
     await this.captura(page, "ack-lida-preservada-apos-2-1-erro-e-reload");
     this.check("envio real UI/receiver; HMAC inválido recusa; read→ACK2/1/-1 preserva estado e horas em PG/Inbox/reload");
 
@@ -579,7 +579,7 @@ class Prova {
       await this.webhookAck(envio.linha.external_id, -1);
       assert.deepEqual(await this.linhaAck(envio.linha.id), recuperada, "late_error_regressed_recovered_delivery");
       await page.reload(); await esperarARevelacao(page);
-      await expect(bolha(envio.texto).getByLabel(confirma === 2 ? "Entregue" : "Lida", { exact: true })).toBeVisible();
+      await expect(bolha(envio.texto).getByLabel(confirma === 2 ? "Delivered" : "Read", { exact: true })).toBeVisible();
       await expect(bolha(envio.texto).getByTestId("motivo-da-falha")).toHaveCount(0);
       await this.captura(page, `ack-falha-recuperada-por-${confirma}`);
       this.check(`sent→erro→ACK1 continua failed; ACK${confirma} confirma entrega/leitura, erro atrasado não rebaixa, Inbox/reload concordam`);

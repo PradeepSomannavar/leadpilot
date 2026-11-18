@@ -98,7 +98,7 @@ describe("a opção existe só onde a prop a liga", () => {
     fireEvent.click(screen.getByTestId("dia-2026-09-16"));
 
     expect(screen.getByTestId("horario-10:00")).toBeInTheDocument();
-    expect(screen.getByTestId("abrir-encaixe")).toHaveTextContent("Outro horário");
+    expect(screen.getByTestId("abrir-encaixe")).toHaveTextContent("Another time");
     expect(screen.queryByTestId("hora-do-encaixe")).toBeNull();
     const antes = screen.getByTestId("encaixe").compareDocumentPosition(screen.getByTestId("lista-de-horarios"));
     expect(antes & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
@@ -123,7 +123,7 @@ describe("a opção existe só onde a prop a liga", () => {
     // texto é `agenda-do-atendente-diz-por-que.test.tsx`. O literal aqui seria
     // só um segundo lugar para envelhecer (achado da triagem do #1107, item 4).
     expect(screen.getByTestId("encaixe")).toHaveTextContent(mensagemDoDiaSemJanela(true));
-    expect(screen.queryByText("Nenhum horário publicado neste dia.")).toBeNull();
+    expect(screen.queryByText("No published time slots on this day.")).toBeNull();
     // Sem horários, o campo vem ANTES da lista vazia — que estica e o jogaria
     // para o pé da coluna, embaixo de um vão em branco.
     const depois = screen.getByTestId("encaixe").compareDocumentPosition(screen.getByTestId("lista-de-horarios"));
@@ -184,7 +184,7 @@ describe("a hora digitada vira o instante no fuso que o painel exibe", () => {
 
 describe("a recusa do servidor fica no painel", () => {
   const OCUPADO =
-    "Este horário já está ocupado na agenda de quem atende — por outro compromisso ou pelo Google Agenda.";
+    "This time is already taken on the agent's calendar — by another appointment or by Google Calendar.";
 
   it("422 mostra a mensagem da rota, o painel não diz 'Marcado.' e a hora digitada fica", async () => {
     const onConfirmar = vi.fn(async () => {
@@ -197,11 +197,11 @@ describe("a recusa do servidor fica no painel", () => {
 
     expect(await screen.findByTestId("recusa-da-marcacao")).toHaveTextContent(OCUPADO);
     expect(painel()).toHaveAttribute("data-tempo", "confirmando");
-    expect(screen.queryByText("Marcado.")).toBeNull();
+    expect(screen.queryByText("Booked.")).toBeNull();
     expect(screen.getByTestId("hora-do-encaixe")).toHaveValue("10:30");
 
     // Voltar para corrigir não apaga o que ela digitou.
-    fireEvent.click(screen.getByRole("button", { name: "Voltar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
     expect(screen.getByTestId("hora-do-encaixe")).toHaveValue("10:30");
   });
 
@@ -215,7 +215,7 @@ describe("a recusa do servidor fica no painel", () => {
     fireEvent.click(screen.getByTestId("confirmar-marcacao"));
 
     const recusa = await screen.findByTestId("recusa-da-marcacao");
-    expect(recusa).toHaveTextContent("Não foi marcado. Tente de novo.");
+    expect(recusa).toHaveTextContent("The appointment wasn't booked. Try again.");
     expect(recusa).not.toHaveTextContent("HTTP 500");
   });
 

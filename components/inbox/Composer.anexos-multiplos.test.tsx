@@ -106,7 +106,7 @@ const arquivo = (nome: string) => new File(["conteudo"], nome, { type: "applicat
 async function escolherPeloMenu(container: HTMLElement, arquivos: File[]) {
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: /anexar/i }));
-  await user.click(await screen.findByRole("button", { name: "Documento" }));
+  await user.click(await screen.findByRole("button", { name: "Document" }));
   const input = container.querySelector<HTMLInputElement>('input[type="file"][accept*=".pdf"]')!;
   fireEvent.change(input, { target: { files: arquivos } });
 }

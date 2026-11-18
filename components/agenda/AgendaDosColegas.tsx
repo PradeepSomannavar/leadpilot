@@ -44,13 +44,13 @@ import { useT } from "@/hooks/i18n/useT";
 
 /** A frase de cada recusa. As gerais são as que "Clientes pela agenda" já usa. */
 const TEXTO_DO_ERRO: Record<ErroAgendaDosColegas, string> = {
-  sessao: "Sua sessão expirou. Entre de novo.",
-  somente_leitura: "Acompanhamento somente leitura ou encerrado.",
-  sem_empresa: "Nenhuma empresa ativa.",
-  sem_permissao: "Só um gerente ou administrador pode mudar essa regra.",
-  mfa: "Confirme a verificação em duas etapas.",
-  tente_de_novo: "Outra mudança estava em andamento. Tente de novo.",
-  falha: "Não consegui salvar essa mudança agora.",
+  sessao: "Your session expired. Sign in again.",
+  somente_leitura: "Read-only or closed follow-up.",
+  sem_empresa: "No active company.",
+  sem_permissao: "Only a manager or administrator can change this rule.",
+  mfa: "Confirm two-step verification.",
+  tente_de_novo: "Another change was in progress. Try again.",
+  falha: "I couldn't save that change right now.",
 };
 
 export function AgendaDosColegas({
@@ -86,7 +86,7 @@ export function AgendaDosColegas({
 
   return (
     <section className="space-y-3 rounded-xl border p-4" data-testid="agenda-dos-colegas">
-      <h2 className="font-semibold">{t("Agenda dos colegas")}</h2>
+      <h2 className="font-semibold">{t("Colleagues' calendar")}</h2>
 
       <div className="flex items-center gap-3">
         <Switch
@@ -97,33 +97,33 @@ export function AgendaDosColegas({
           data-testid="agenda-dos-colegas-interruptor"
         />
         <span id={idDoRotulo} className="text-sm font-medium">
-          {t("Atendentes podem mexer na agenda dos colegas")}
+          {t("Agents can modify colleagues' calendars")}
         </span>
       </div>
 
       <p className="text-sm text-text-muted">
         {t(
-          "Com isto ligado, qualquer atendente vê, cancela e remarca o compromisso de qualquer colega, e vê e mexe nas tarefas da equipe — é o comportamento de sempre. Desligado, cada atendente mexe só no compromisso de que é o responsável; gerentes e administradores seguem mexendo em tudo.",
+          "With this on, any agent can see, cancel and reschedule any colleague's appointment, and see and edit the team's tasks — that's how it's always worked. Turned off, each agent can only modify the appointments they're responsible for; managers and administrators can still modify everything.",
         )}
       </p>
 
       <p className="text-sm" data-testid="agenda-dos-colegas-estado">
         {ligado
-          ? t("Ligado: qualquer atendente mexe na agenda e nas tarefas de qualquer colega.")
+          ? t("On: any agent can modify any colleague's calendar and tasks.")
           : t(
-              "Desligado: cada atendente mexe só na própria agenda, e a agenda e as tarefas seguem o que ele enxerga. Gerentes e administradores continuam mexendo em tudo.",
+              "Off: each agent can only modify their own calendar, and the calendar and tasks follow what they can see. Managers and administrators can still modify everything.",
             )}
       </p>
 
       <p className="text-sm text-text-muted">
         {t(
-          "Desligado, a agenda e as tarefas também seguem “O que cada atendente enxerga”: em “Só os seus” ou “Os seus, mais os que ainda não têm dono”, o atendente vê e mexe só nos próprios compromissos e nas próprias tarefas, mais as que ele criou (e, no segundo modo, o que ainda não tem dono). Em “Todos veem tudo”, ele continua vendo tudo.",
+          "When off, the calendar and tasks also follow “What each agent sees”: under “Only their own” or “Their own, plus the ones that don't have an owner yet”, agents see and modify only their own appointments and tasks, plus the tasks they created (and, in the second mode, whatever has no owner yet). Under “Everyone sees everything”, they still see everything.",
         )}
       </p>
 
       {!podeMudar && (
         <p className="text-sm text-text-muted">
-          {t("Só um gerente ou administrador pode mudar essa regra.")}
+          {t("Only a manager or administrator can change this rule.")}
         </p>
       )}
 

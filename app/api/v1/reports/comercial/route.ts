@@ -131,7 +131,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     ate: url.searchParams.get("ate") ?? undefined,
   });
   if (!parsed.success) {
-    return fail("validation_failed", t("Query inválida."), 422, {
+    return fail("validation_failed", t("Invalid query."), 422, {
       details: parsed.error.issues.map((i) => ({
         path: i.path.join("."),
         message: t(i.message),
@@ -157,7 +157,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   if (periodoPassaDoTeto(deTexto, ateTexto)) {
     // A frase não carrega o número (template em `t()` não tem tradução): o
     // teto vai em `details`, que é dado, e a mensagem é literal traduzível.
-    return fail("validation_failed", t("O período é maior do que este relatório cobre."), 422, {
+    return fail("validation_failed", t("The period is longer than this report covers."), 422, {
       details: { maximo_dias: JANELA_MAXIMA_DIAS },
       requestId,
     });

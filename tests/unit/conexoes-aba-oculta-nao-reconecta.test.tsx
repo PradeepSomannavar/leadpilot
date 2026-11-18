@@ -140,7 +140,7 @@ describe("o pareamento não pergunta o status com a aba oculta (refs #2821)", ()
     await esvaziar();
     expect(
       screen.getByText(
-        "Escolha QR Code ou código de pareamento e confirme no WhatsApp do celular.",
+        "Choose QR Code or pairing code and confirm in WhatsApp on your phone.",
       ),
     ).toBeInTheDocument();
 

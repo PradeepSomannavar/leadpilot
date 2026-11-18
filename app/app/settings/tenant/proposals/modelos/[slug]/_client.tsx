@@ -111,7 +111,7 @@ export function EditorDeModelo({
     [variaveisUsadas],
   );
 
-  if (!modelo) return <div className="p-6">{t("Carregando…")}</div>;
+  if (!modelo) return <div className="p-6">{t("Loading…")}</div>;
   const somenteLeitura = modelo.origem === "plataforma";
 
   const mudarSecao = (i: number, patch: Partial<Secao>) =>
@@ -158,17 +158,17 @@ export function EditorDeModelo({
     <div className="mx-auto grid w-full max-w-5xl gap-6 p-6 lg:grid-cols-[1fr_16rem]">
       <div className="space-y-4">
         {importado && modelo.sections.length === 0 ? (
-          <p role="alert" className="text-sm text-amber-800">{t("O modelo importado não está mais disponível. Envie o arquivo de novo.")}</p>
+          <p role="alert" className="text-sm text-amber-800">{t("The imported template is no longer available. Send the file again.")}</p>
         ) : null}
         {somenteLeitura ? (
-          <p className="text-sm text-muted-foreground">{t("Este é um modelo da plataforma. Personalize-o na lista para editar.")}</p>
+          <p className="text-sm text-muted-foreground">{t("This is a platform template. Customize it in the list to edit it.")}</p>
         ) : null}
         <label className="block space-y-1">
-          <span className="text-sm font-medium">{t("Nome do modelo")}</span>
+          <span className="text-sm font-medium">{t("Template name")}</span>
           <Input value={modelo.nome} disabled={somenteLeitura} onChange={(e) => setModelo({ ...modelo, nome: e.target.value })} />
         </label>
         <label className="block space-y-1">
-          <span className="text-sm font-medium">{t("Para que serve (opcional)")}</span>
+          <span className="text-sm font-medium">{t("What it's for (optional)")}</span>
           <Input value={modelo.descricao ?? ""} disabled={somenteLeitura} onChange={(e) => setModelo({ ...modelo, descricao: e.target.value || null })} />
         </label>
 
@@ -180,7 +180,7 @@ export function EditorDeModelo({
 
         {pedidasAoCliente.length > 1 ? (
           <div className="rounded-md border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900">
-            <p className="font-medium">{t("Este modelo vai pedir ao cliente:")}</p>
+            <p className="font-medium">{t("This template will ask the client for:")}</p>
             <ul className="mt-1 list-disc space-y-1 pl-5">
               {pedidasAoCliente.map((v) => (
                 <li key={v}><code className="text-xs">{`{{${v}}}`}</code> — <RotuloDaVariavel caminho={v} rotulos={rotulosDoNegocioDoFunil} /></li>
@@ -189,31 +189,31 @@ export function EditorDeModelo({
           </div>
         ) : (
           <p role="alert" className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
-            {t("Este modelo quase não pede nada ao cliente: a IA não saberá o que perguntar. Troque por {{campo}} o que muda de um projeto para outro.")}
+            {t("This template barely asks the client anything: the AI won't know what to ask. Replace with {{campo}} whatever changes from one project to another.")}
           </p>
         )}
 
         {modelo.sections.map((s, i) => (
           <div key={`${s.id}-${i}`} className="space-y-2 rounded-lg border p-3">
             <div className="flex flex-wrap items-center gap-2">
-              <Input aria-label={t("Título da seção")} value={s.title} disabled={somenteLeitura} onChange={(e) => mudarSecao(i, { title: e.target.value })} className="flex-1" />
+              <Input aria-label={t("Section title")} value={s.title} disabled={somenteLeitura} onChange={(e) => mudarSecao(i, { title: e.target.value })} className="flex-1" />
               {!somenteLeitura ? (
                 <>
-                  <Button size="sm" variant="ghost" onClick={() => mover(i, -1)} aria-label={t("Subir seção")}>↑</Button>
-                  <Button size="sm" variant="ghost" onClick={() => mover(i, 1)} aria-label={t("Descer seção")}>↓</Button>
-                  <Button size="sm" variant="ghost" onClick={() => setModelo({ ...modelo, sections: modelo.sections.filter((_, j) => j !== i) })}>{t("Remover")}</Button>
+                  <Button size="sm" variant="ghost" onClick={() => mover(i, -1)} aria-label={t("Move section up")}>↑</Button>
+                  <Button size="sm" variant="ghost" onClick={() => mover(i, 1)} aria-label={t("Move section down")}>↓</Button>
+                  <Button size="sm" variant="ghost" onClick={() => setModelo({ ...modelo, sections: modelo.sections.filter((_, j) => j !== i) })}>{t("Remove")}</Button>
                 </>
               ) : null}
             </div>
-            <Textarea aria-label={t("Texto da seção")} value={s.body} disabled={somenteLeitura} rows={4} onChange={(e) => mudarSecao(i, { body: e.target.value })} />
+            <Textarea aria-label={t("Section text")} value={s.body} disabled={somenteLeitura} rows={4} onChange={(e) => mudarSecao(i, { body: e.target.value })} />
             <div className="flex gap-4 text-sm">
               <label className="flex items-center gap-1">
                 <input type="checkbox" checked={s.required} disabled={somenteLeitura} onChange={(e) => mudarSecao(i, { required: e.target.checked, conditional: e.target.checked ? false : s.conditional })} />
-                {t("Obrigatória")}
+                {t("Required")}
               </label>
               <label className="flex items-center gap-1">
                 <input type="checkbox" checked={s.conditional} disabled={somenteLeitura} onChange={(e) => mudarSecao(i, { conditional: e.target.checked, required: e.target.checked ? false : s.required })} />
-                {t("Só aparece se tiver dado")}
+                {t("Only appears if there's data")}
               </label>
             </div>
           </div>
@@ -222,16 +222,16 @@ export function EditorDeModelo({
         {!somenteLeitura ? (
           <div className="flex gap-2">
             <Button variant="outline" onClick={() => setModelo({ ...modelo, sections: [...modelo.sections, { id: idLivre(modelo.sections), title: "", body: "", required: true, conditional: false }] })}>
-              {t("+ Seção")}
+              {t("+ Section")}
             </Button>
-            <Button onClick={salvar} disabled={ocupado}>{ocupado ? t("Salvando…") : t("Salvar modelo")}</Button>
+            <Button onClick={salvar} disabled={ocupado}>{ocupado ? t("Saving…") : t("Save template")}</Button>
           </div>
         ) : null}
       </div>
 
       <aside className="space-y-2 text-sm">
-        <h2 className="font-medium">{t("Campos usados")}</h2>
-        <p className="text-xs text-muted-foreground">{t("Escreva {{campo}} no texto; a proposta troca pelo valor de cada cliente.")}</p>
+        <h2 className="font-medium">{t("Fields used")}</h2>
+        <p className="text-xs text-muted-foreground">{t("Write {{campo}} in the text; the proposal swaps in each client's value.")}</p>
         <ul className="space-y-1">
           {variaveisUsadas.map((v) => (
             <li key={v}><code className="text-xs">{`{{${v}}}`}</code> — <RotuloDaVariavel caminho={v} rotulos={rotulosDoNegocioDoFunil} /></li>
@@ -239,9 +239,9 @@ export function EditorDeModelo({
         </ul>
         {camposDoFunil.length > 0 ? (
           <div className="space-y-1 pt-2">
-            <h2 className="font-medium">{t("Campos do negócio")}</h2>
+            <h2 className="font-medium">{t("Deal fields")}</h2>
             <p className="text-xs text-muted-foreground">
-              {t("Vêm do card do negócio: quem preenche é o funil, não a proposta.")}
+              {t("They come from the deal card: the pipeline fills them in, not the proposal.")}
             </p>
             <ul className="space-y-1">
               {Object.keys(rotulosDoNegocioDoFunil).map((variavel) => (

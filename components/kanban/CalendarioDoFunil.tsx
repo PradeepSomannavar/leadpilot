@@ -171,7 +171,7 @@ export function CalendarioDoFunil({ pipelineId, pipeline: funil, stages, leads }
     // honesto que uma grade vazia, que pareceria "seu funil não tem negócio".
     return (
       <div className="flex flex-1 items-center justify-center rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
-        {t("Este funil não tem campo de data para montar o calendário.")}
+        {t("This pipeline has no date field to build the calendar.")}
       </div>
     );
   }
@@ -188,7 +188,7 @@ export function CalendarioDoFunil({ pipelineId, pipeline: funil, stages, leads }
             variant="ghost"
             size="icon"
             className="h-8 w-8"
-            aria-label={visao === "mes" ? t("Mês anterior") : t("Semana anterior")}
+            aria-label={visao === "mes" ? t("Previous month") : t("Previous week")}
             data-testid="calendario-anterior"
             onClick={() => mover(-1)}
           >
@@ -201,7 +201,7 @@ export function CalendarioDoFunil({ pipelineId, pipeline: funil, stages, leads }
             variant="ghost"
             size="icon"
             className="h-8 w-8"
-            aria-label={visao === "mes" ? t("Próximo mês") : t("Próxima semana")}
+            aria-label={visao === "mes" ? t("Next month") : t("Next week")}
             data-testid="calendario-proximo"
             onClick={() => mover(1)}
           >
@@ -212,7 +212,7 @@ export function CalendarioDoFunil({ pipelineId, pipeline: funil, stages, leads }
         <div className="flex flex-wrap items-center gap-2">
           <Select value={campo ?? undefined} onValueChange={setCampoEscolhido}>
             <SelectTrigger
-              aria-label={t("Campo de data")}
+              aria-label={t("Date field")}
               data-testid="calendario-campo"
               className="h-9 w-auto text-xs"
             >
@@ -234,14 +234,14 @@ export function CalendarioDoFunil({ pipelineId, pipeline: funil, stages, leads }
             }
           >
             <SelectTrigger
-              aria-label={t("Campo de data final")}
+              aria-label={t("End date field")}
               data-testid="calendario-campo-final"
               className="h-9 w-auto text-xs"
             >
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={SEM_INTERVALO}>{t("Sem intervalo")}</SelectItem>
+              <SelectItem value={SEM_INTERVALO}>{t("No range")}</SelectItem>
               {campos
                 .filter((c) => c.key !== campo)
                 .map((c) => (
@@ -265,7 +265,7 @@ export function CalendarioDoFunil({ pipelineId, pipeline: funil, stages, leads }
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
-              {t("Mês")}
+              {t("Month")}
             </button>
             <button
               type="button"
@@ -279,7 +279,7 @@ export function CalendarioDoFunil({ pipelineId, pipeline: funil, stages, leads }
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
-              {t("Semana")}
+              {t("Week")}
             </button>
           </div>
         </div>
@@ -344,7 +344,7 @@ export function CalendarioDoFunil({ pipelineId, pipeline: funil, stages, leads }
 
                 {excedente > 0 ? (
                   <span className="pl-1 text-[10px] font-semibold text-muted-foreground">
-                    +{excedente} {t("mais")}
+                    +{excedente} {t("more")}
                   </span>
                 ) : null}
               </div>
@@ -356,8 +356,8 @@ export function CalendarioDoFunil({ pipelineId, pipeline: funil, stages, leads }
       {leads.length > 0 && !noPeriodo && (
         <p className="text-sm text-muted-foreground">
           {porDia.size === 0
-            ? t("Nenhum negócio com este campo de data.")
-            : t("Nenhum negócio com este campo de data neste período.")}
+            ? t("No deals with this date field.")
+            : t("No deals with this date field in this period.")}
         </p>
       )}
 

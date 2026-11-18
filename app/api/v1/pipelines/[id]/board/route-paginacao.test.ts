@@ -88,8 +88,8 @@ function linhaCompleta(id: string, posicao: number, over: Partial<LeadRow> = {})
 /** Banco do quadro: um funil, as etapas e os negócios declarados. */
 function banco(opts: DbOpts = {}) {
   return makeDb({
-    pipelines: [funilRow({ id: PIPE, name: "Pedidos", settings: { fields: [], lost_reasons: [] } })],
-    stages: [etapa({ id: "e1", name: "Novo", position: 1000 })],
+    pipelines: [funilRow({ id: PIPE, name: "Orders", settings: { fields: [], lost_reasons: [] } })],
+    stages: [etapa({ id: "e1", name: "New", position: 1000 })],
     ...opts,
   });
 }
@@ -246,7 +246,7 @@ describe("GET /board — a leitura dos negócios não corta calado (#4321)", () 
     // O contrato de cima não muda: as três chaves de sempre, e mais nada.
     expect(Object.keys(corpo.data ?? {})).toEqual(["pipeline", "stages", "leads"]);
     expect(corpo.data?.pipeline?.id).toBe(PIPE);
-    expect(corpo.data?.stages).toEqual([etapa({ id: "e1", name: "Novo", position: 1000 })]);
+    expect(corpo.data?.stages).toEqual([etapa({ id: "e1", name: "New", position: 1000 })]);
     expect(corpo.data?.leads).toEqual(linhas);
     // Sem aviso nenhum quando o fim foi provado — o corpo é o de sempre.
     expect(headers.get("X-Quadro-Truncado")).toBeNull();

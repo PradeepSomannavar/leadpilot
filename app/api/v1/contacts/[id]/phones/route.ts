@@ -38,7 +38,7 @@ export async function POST(req: NextRequest, ctx: Context): Promise<Response> {
   const activeOrg = authz.org;
 
   if (!ehUuid(id)) {
-    return fail("not_found", "Contato não encontrado.", 404, { requestId });
+    return fail("not_found", "Contact not found.", 404, { requestId });
   }
 
   let input;

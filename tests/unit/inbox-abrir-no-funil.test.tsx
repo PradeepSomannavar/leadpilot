@@ -80,9 +80,9 @@ const NEGOCIO = {
   stage_id: "s-1",
   custom_fields: {},
   field_defs: [],
-  funil_nome: "Origem",
-  etapa_nome: "Novo",
-  etapas_do_funil: [{ id: "s-1", name: "Novo", is_won: false, is_lost: false }],
+  funil_nome: "Source",
+  etapa_nome: "New",
+  etapas_do_funil: [{ id: "s-1", name: "New", is_won: false, is_lost: false }],
 };
 
 function renderPainel(leads: unknown[] = [NEGOCIO]) {
@@ -103,7 +103,7 @@ describe("painel do contato — Abrir no funil (#3004)", () => {
     // Fundir a rota da página com a identificação do card: é o `?lead=` que o
     // quadro lê para abrir o negócio certo (medido em `KanbanBoard.leadInicial`).
     expect(atalho).toHaveAttribute("href", "/app/pipelines/p-1?lead=l-1");
-    expect(atalho.textContent).toContain("Abrir no funil");
+    expect(atalho.textContent).toContain("Open in pipeline");
   });
 
   it("sem negócio no contato não inventa atalho", async () => {

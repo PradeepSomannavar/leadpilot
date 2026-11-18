@@ -50,10 +50,10 @@ import { rotuloDoMembro } from "@/lib/users/rotulo-do-atendente";
 const CHAVE_DA_CONSULTA = ["settings", "task-plans"] as const;
 
 function rotuloDaPrioridade(t: (s: string) => string, p: string): string {
-  if (p === "low") return t("Baixa");
-  if (p === "high") return t("Alta");
-  if (p === "urgent") return t("Urgente");
-  return t("Média");
+  if (p === "low") return t("Low");
+  if (p === "high") return t("High");
+  if (p === "urgent") return t("Urgent");
+  return t("Medium");
 }
 
 function novoPlano(): PlanoDeTarefas {
@@ -116,15 +116,15 @@ export function PlanosDeTarefa() {
     if (!rascunho || !listaLida) return;
     const nome = rascunho.nome.trim();
     if (!nome) {
-      setErro(t("Dê um nome ao plano."));
+      setErro(t("Give the plan a name."));
       return;
     }
     if (rascunho.passos.length === 0) {
-      setErro(t("O plano precisa de pelo menos um passo."));
+      setErro(t("The plan needs at least one step."));
       return;
     }
     if (rascunho.passos.some((p) => !p.titulo.trim())) {
-      setErro(t("Escreva o título de todos os passos."));
+      setErro(t("Write the title of every step."));
       return;
     }
     const prazoTorto = rascunho.passos.findIndex(
@@ -160,16 +160,16 @@ export function PlanosDeTarefa() {
           className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-text"
         >
           <ArrowBendUpLeft size={14} aria-hidden />
-          {t("Tarefas")}
+          {t("Tasks")}
         </Link>
       </div>
 
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{t("Planos de tarefa")}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{t("Task plans")}</h1>
           <p className="text-sm text-muted-foreground">
             {t(
-              "Monte a sequência uma vez; a ação Aplicar um plano de tarefas aplica o plano ao negócio.",
+              "Build the sequence once; the Apply a task plan action applies the plan to the deal.",
             )}
           </p>
         </div>
@@ -181,7 +181,7 @@ export function PlanosDeTarefa() {
             setRascunho(novoPlano());
           }}
         >
-          {t("Novo plano")}
+          {t("New plan")}
         </Button>
       </header>
 
@@ -210,18 +210,18 @@ export function PlanosDeTarefa() {
         <Card role="alert" className="space-y-2 p-4 text-sm">
           <p>
             {t(
-              "Não foi possível carregar os planos. Para não apagar os que já existem, criar e salvar ficam desativados até a lista carregar.",
+              "Couldn't load the plans. So existing plans aren't erased, creating and saving stay disabled until the list loads.",
             )}
           </p>
           <Button type="button" variant="outline" onClick={() => void q.refetch()}>
-            {t("Tentar de novo")}
+            {t("Try again")}
           </Button>
         </Card>
       ) : null}
 
       {listaLida && planos.length === 0 && !rascunho ? (
         <Card className="p-4 text-sm text-muted-foreground">
-          {t("Nenhum plano cadastrado ainda.")}
+          {t("No plans registered yet.")}
         </Card>
       ) : null}
 
@@ -243,17 +243,17 @@ export function PlanosDeTarefa() {
                   setRascunho({ ...plano, descricao: plano.descricao, passos: plano.passos.map((p) => ({ ...p })) });
                 }}
               >
-                {t("Editar")}
+                {t("Edit")}
               </Button>
               <Button type="button" variant="ghost" onClick={() => excluir(plano)}>
-                {t("Excluir")}
+                {t("Delete")}
               </Button>
             </div>
           </div>
           <ol className="space-y-1 text-sm text-muted-foreground">
             {plano.passos.map((passo) => (
               <li key={passo.ordem}>
-                {passo.ordem}. {passo.titulo} — {t("Vence em (dias)")} {passo.vence_em_dias}
+                {passo.ordem}. {passo.titulo} — {t("Due in (days)")} {passo.vence_em_dias}
               </li>
             ))}
           </ol>
@@ -289,18 +289,18 @@ function Editor({
   return (
     <Card className="space-y-4 p-4">
       <div className="space-y-1">
-        <Label htmlFor="plano-nome">{t("Nome do plano")}</Label>
+        <Label htmlFor="plano-nome">{t("Plan name")}</Label>
         <Input
           id="plano-nome"
           value={plano.nome}
           onChange={(e) => onChange({ ...plano, nome: e.target.value })}
-          placeholder={t("Proposta enviada")}
+          placeholder={t("Sent proposal")}
           maxLength={LIMITES_DO_PLANO.nome}
         />
       </div>
 
       <div className="space-y-1">
-        <Label htmlFor="plano-descricao">{t("Descrição (opcional)")}</Label>
+        <Label htmlFor="plano-descricao">{t("Description (optional)")}</Label>
         <Textarea
           id="plano-descricao"
           value={plano.descricao ?? ""}
@@ -314,12 +314,12 @@ function Editor({
       </div>
 
       <div className="space-y-3">
-        <h3 className="text-sm font-medium">{t("Passos do plano")}</h3>
+        <h3 className="text-sm font-medium">{t("Plan steps")}</h3>
         {plano.passos.map((passo, indice) => (
           <div key={indice} className="space-y-2 rounded-md border p-3">
             <div className="flex items-center justify-between gap-2">
               <span className="text-sm font-medium">
-                {t("Passo")} {indice + 1}
+                {t("Step")} {indice + 1}
               </span>
               <Button
                 type="button"
@@ -328,24 +328,24 @@ function Editor({
                   onChange({ ...plano, passos: plano.passos.filter((_, i) => i !== indice) })
                 }
               >
-                {t("Remover passo")}
+                {t("Remove step")}
               </Button>
             </div>
 
             <div className="space-y-1">
-              <Label htmlFor={`passo-titulo-${indice}`}>{t("Título")}</Label>
+              <Label htmlFor={`passo-titulo-${indice}`}>{t("Title")}</Label>
               <Input
                 id={`passo-titulo-${indice}`}
                 value={passo.titulo}
                 onChange={(e) => mudarPasso(indice, { titulo: e.target.value })}
-                placeholder={t("Ligar para {{contact.name}} sobre {{lead.title}}")}
+                placeholder={t("Call {{contact.name}} about {{lead.title}}")}
                 maxLength={LIMITES_DO_PLANO.tituloDoPasso}
               />
             </div>
 
             <div className="grid gap-3 sm:grid-cols-3">
               <div className="space-y-1">
-                <Label htmlFor={`passo-prazo-${indice}`}>{t("Vence em (dias)")}</Label>
+                <Label htmlFor={`passo-prazo-${indice}`}>{t("Due in (days)")}</Label>
                 <Input
                   id={`passo-prazo-${indice}`}
                   type="number"
@@ -358,7 +358,7 @@ function Editor({
               </div>
 
               <div className="space-y-1">
-                <Label>{t("Prioridade")}</Label>
+                <Label>{t("Priority")}</Label>
                 <Select
                   value={passo.prioridade}
                   onValueChange={(v) => mudarPasso(indice, { prioridade: v as PrioridadeDaTarefa })}
@@ -377,7 +377,7 @@ function Editor({
               </div>
 
               <div className="space-y-1">
-                <Label>{t("Atribuir a")}</Label>
+                <Label>{t("Assign to")}</Label>
                 <Select
                   value={
                     typeof passo.atribuir_a === "object" ? passo.atribuir_a.usuario_id : "dono_do_lead"
@@ -389,10 +389,10 @@ function Editor({
                   }
                 >
                   <SelectTrigger>
-                    <SelectValue placeholder={t("Dono do negócio")} />
+                    <SelectValue placeholder={t("Deal owner")} />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="dono_do_lead">{t("Dono do negócio")}</SelectItem>
+                    <SelectItem value="dono_do_lead">{t("Deal owner")}</SelectItem>
                     {(members ?? []).map((m) => (
                       <SelectItem key={m.user_id} value={m.user_id}>
                         {rotuloDoMembro(m, t)}
@@ -411,22 +411,22 @@ function Editor({
           disabled={plano.passos.length >= LIMITES_DO_PLANO.passos}
           onClick={() => onChange({ ...plano, passos: [...plano.passos, novoPasso()] })}
         >
-          {t("Adicionar passo")}
+          {t("Add step")}
         </Button>
       </div>
 
       <p className="text-xs text-muted-foreground">
         {t(
-          "O que é salvo aqui é o que o editor de regras oferece na ação Aplicar um plano de tarefas.",
+          "What is saved here is what the rule editor offers in the Apply a task plan action.",
         )}
       </p>
 
       <div className="flex justify-end gap-2">
         <Button type="button" variant="ghost" onClick={onCancelar}>
-          {t("Cancelar")}
+          {t("Cancel")}
         </Button>
         <Button type="button" onClick={onGuardar} disabled={ocupado}>
-          {ocupado ? t("Salvando…") : t("Salvar plano")}
+          {ocupado ? t("Saving…") : t("Save plan")}
         </Button>
       </div>
     </Card>

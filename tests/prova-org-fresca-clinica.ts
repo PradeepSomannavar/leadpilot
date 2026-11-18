@@ -60,21 +60,21 @@ const SEMEADO = [
   "Aguardando pagamento",
   "Pago",
   "Em separacao",
-  "Enviado",
-  "Entregue",
+  "Sent",
+  "Delivered",
   "Pos-venda",
-  "Cancelado",
+  "Canceled",
 ];
 
 /** O vocabulário de uma clínica, na mesma ordem — é o que o dono vai digitar. */
 const CLINICA = [
-  "Primeiro contato",
+  "First contact",
   "Avaliação",
   "Orçamento enviado",
   "Agendado",
   "Em tratamento",
   "Tratamento concluído",
-  "Retorno",
+  "Follow-up",
   "Desistiu",
 ];
 
@@ -124,7 +124,7 @@ async function login(page: Page, email: string): Promise<void> {
   await page.goto(`${APP}/login`);
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(SENHA);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app(\/|$)/, { timeout: 30_000 });
 }
 
@@ -159,7 +159,7 @@ async function main(): Promise<void> {
       .eq("organization_id", orgId);
     ok("o gatilho criou exatamente 1 funil", (pipes ?? []).length === 1, JSON.stringify(pipes));
     const pipelineId = (pipes as { id: string; name: string }[])[0]!.id;
-    ok("e ele se chama «Pedidos»", (pipes as { name: string }[])[0]!.name === "Pedidos");
+    ok("e ele se chama «Pedidos»", (pipes as { name: string }[])[0]!.name === "Orders");
 
     const semeadas = await etapas(pipelineId);
     ok(
@@ -252,7 +252,7 @@ async function main(): Promise<void> {
       `«${fechamentoDeFabrica.name}» (slug ${fechamentoDeFabrica.slug})`,
     );
     await page.getByTestId(`papel-${novoFechamento.id}`).click();
-    await page.getByRole("option", { name: "Aqui o cliente fecha" }).click();
+    await page.getByRole("option", { name: "This is where the client closes" }).click();
     const confirmacao = page.getByTestId(`confirmar-papel-${novoFechamento.id}`);
     if (await confirmacao.isVisible().catch(() => false)) {
       await page.getByTestId(`confirmar-papel-sim-${novoFechamento.id}`).click();
@@ -329,7 +329,7 @@ async function main(): Promise<void> {
     await secaoMap.locator('[data-testid="etapa-won"]').click();
     await page.getByRole("option", { name: FECHAMENTO, exact: true }).click();
     await secaoMap.locator('[data-testid="salvar-mapeamento"]').click();
-    await page.getByText("Escolhas salvas.").waitFor({ state: "visible", timeout: 20_000 });
+    await page.getByText("Choices saved.").waitFor({ state: "visible", timeout: 20_000 });
     await page.screenshot({ path: `${EVID}/org-fresca-3-mapeado.png`, fullPage: true });
 
     const mapeadas = await etapas(pipelineId);

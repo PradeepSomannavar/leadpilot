@@ -26,7 +26,7 @@ const receitasMock = vi.hoisted(() => ({
         id: "woocommerce-produtos",
         familia: "woocommerce",
         motores: ["mysql"],
-        rotulo: "Produtos da loja WooCommerce",
+        rotulo: "WooCommerce store products",
         resumo: "Produtos publicados de uma loja WooCommerce.",
         descricao: "Produtos da loja",
         parametrosFixos: {} as z.ZodTypeAny,
@@ -102,7 +102,7 @@ function renderComQuery(receitas: InstanciaDeReceita[], canWrite = true) {
   });
   deps.salvarReceitas.mockResolvedValue({ receitas });
   deps.previewReceita.mockResolvedValue({
-    instancia: { id: "inst-1", receita: "woocommerce-produtos", rotulo: "Produtos" },
+    instancia: { id: "inst-1", receita: "woocommerce-produtos", rotulo: "Products" },
     colunas: ["id", "titulo"],
     linhas: [{ id: "1", titulo: "Camisa" }],
     linhas_devolvidas: 1,
@@ -136,7 +136,7 @@ describe("Receitas prontas — comportamento da lista", () => {
     await adicionarReceita(/Produtos da loja WooCommerce/);
 
     // Após escolher, o input do rótulo mostra o nome da receita
-    expect(screen.getByLabelText(/Nome da receita/i)).toHaveValue("Produtos da loja WooCommerce");
+    expect(screen.getByLabelText(/Nome da receita/i)).toHaveValue("WooCommerce store products");
 
     // Clicar em Salvar
     const botaoSalvar = screen.getByRole("button", { name: /Salvar/i });
@@ -149,7 +149,7 @@ describe("Receitas prontas — comportamento da lista", () => {
     const args = deps.salvarReceitas.mock.calls[0]![1] as InstanciaDeReceita[];
     expect(args).toHaveLength(1);
     expect(args[0]!.receita).toBe("woocommerce-produtos");
-    expect(args[0]!.rotulo).toBe("Produtos da loja WooCommerce");
+    expect(args[0]!.rotulo).toBe("WooCommerce store products");
   });
 
   it("adicionar NÃO cria a primeira receita da lista sem perguntar (o defeito da tela)", async () => {
@@ -160,7 +160,7 @@ describe("Receitas prontas — comportamento da lista", () => {
     });
 
     // A escolha está na tela, e nada foi criado ainda.
-    expect(screen.getByText("Qual receita você quer usar?")).toBeInTheDocument();
+    expect(screen.getByText("Which recipe do you want to use?")).toBeInTheDocument();
     expect(screen.queryByLabelText(/Nome da receita/i)).toBeNull();
   });
 
@@ -234,7 +234,7 @@ describe("Receitas prontas — comportamento da lista", () => {
         <ReceitasProntas connectionId="conn-1" motor="mysql" canWrite />
       </QueryClientProvider>,
     );
-    expect(screen.getByText("Receitas prontas")).toBeInTheDocument();
+    expect(screen.getByText("Ready-made recipes")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Adicionar receita/i })).toBeNull();
   });
 
@@ -289,7 +289,7 @@ describe("Receitas prontas — comportamento da lista", () => {
     await adicionarReceita(/Produtos da loja WooCommerce/);
 
     const inputRotulo = screen.getByLabelText(/Nome da receita/i);
-    expect(inputRotulo).toHaveValue("Produtos da loja WooCommerce");
+    expect(inputRotulo).toHaveValue("WooCommerce store products");
   });
 
   it("pré-visualizar chama previewReceita com parâmetros de busca, nunca com fixos", async () => {
@@ -331,9 +331,9 @@ describe("Receitas prontas — comportamento da lista", () => {
       new ApiError(
         422,
         "validation_failed",
-        { fieldErrors: { descricao: ["pode ter no máximo 300 caracteres"] } },
+        { fieldErrors: { descricao: ["can have at most 300 characters"] } },
         "req-1",
-        "Campos inválidos.",
+        "Invalid fields.",
       ),
     );
 
@@ -344,6 +344,6 @@ describe("Receitas prontas — comportamento da lista", () => {
     });
 
     expect(vi.mocked(toast.error)).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(toast.error)).toHaveBeenCalledWith(expect.stringContaining("Descrição"));
+    expect(vi.mocked(toast.error)).toHaveBeenCalledWith(expect.stringContaining("Description"));
   });
 });

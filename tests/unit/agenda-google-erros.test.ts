@@ -213,7 +213,7 @@ describe("classificarErroDoGoogle — o que a classificação devolve junto", ()
   it("sem resposta do Google, a frase diz isso em vez de fingir um status", () => {
     const c = classificarErroDoGoogle({ code: "ECONNRESET" }, "criar");
     expect(c.status).toBeNull();
-    expect(c.mensagem).toContain("sem resposta");
+    expect(c.mensagem).toContain("without a reply");
   });
 
   it("nunca lança, nem com entrada absurda", () => {

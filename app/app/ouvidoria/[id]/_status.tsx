@@ -36,9 +36,9 @@ import { useT } from "@/hooks/i18n/useT";
 import type { StatusDaOuvidoria } from "@/lib/ouvidoria/registro";
 
 const STATUS_ROTULO: Record<StatusDaOuvidoria, string> = {
-  recebida: "Recebida",
-  em_analise: "Em análise",
-  concluida: "Concluída",
+  recebida: "Received",
+  em_analise: "Under review",
+  concluida: "Completed",
 };
 
 /**
@@ -53,23 +53,23 @@ const STATUS_ROTULO: Record<StatusDaOuvidoria, string> = {
 function mensagemDoErro(codigo: string, t: (texto: string) => string): string {
   switch (codigo) {
     case "mesmo_status":
-      return t("Este já é o status da manifestação.");
+      return t("This is already the submission's status.");
     case "salto_de_etapa":
-      return t("Não é possível pular a etapa de análise.");
+      return t("The review stage can't be skipped.");
     case "motivo_obrigatorio":
-      return t("Escreva o motivo da reabertura.");
+      return t("Write the reason for reopening.");
     case "motivo_longo_demais":
-      return t("O motivo está longo demais.");
+      return t("The reason is too long.");
     case "conflito":
-      return t("A manifestação mudou enquanto você decidia. Recarregue a página.");
+      return t("The submission changed while you were deciding. Reload the page.");
     case "not_found":
-      return t("Manifestação não encontrada.");
+      return t("Submission not found.");
     case "unauthenticated":
     case "forbidden_tenant":
     case "forbidden_role":
-      return t("Sem permissão para mudar o status.");
+      return t("No permission to change the status.");
     default:
-      return t("Não foi possível salvar o status.");
+      return t("We couldn't save the status.");
   }
 }
 
@@ -124,7 +124,7 @@ export function MudarStatus({
     return (
       <Card className="p-4">
         <p className="text-sm text-muted-foreground">
-          {t("Não há outra etapa para esta manifestação.")}
+          {t("There's no other stage for this submission.")}
         </p>
       </Card>
     );
@@ -133,9 +133,9 @@ export function MudarStatus({
   return (
     <Card className="flex flex-col gap-3 p-4">
       <div className="flex flex-col gap-1">
-        <h2 className="text-sm font-medium">{t("Mudar status")}</h2>
+        <h2 className="text-sm font-medium">{t("Change status")}</h2>
         <p className="text-xs text-muted-foreground">
-          {t("Status atual")}: {t(STATUS_ROTULO[de] ?? de)}
+          {t("Current status")}: {t(STATUS_ROTULO[de] ?? de)}
         </p>
       </div>
 
@@ -161,12 +161,12 @@ export function MudarStatus({
 
       {precisaDeMotivo && (
         <label className="flex flex-col gap-1 text-sm">
-          <span className="text-xs text-muted-foreground">{t("Motivo da mudança")}</span>
+          <span className="text-xs text-muted-foreground">{t("Reason for the change")}</span>
           <textarea
             className="min-h-[72px] w-full rounded-md border border-border bg-background p-2 text-sm"
             value={motivo}
             onChange={(e) => setMotivo(e.target.value)}
-            placeholder={t("Explique por que a manifestação está sendo reaberta.")}
+            placeholder={t("Explain why the submission is being reopened.")}
           />
         </label>
       )}
@@ -174,11 +174,11 @@ export function MudarStatus({
       {escolhido && (
         <div className="flex items-center gap-3">
           <Button type="button" size="sm" disabled={enviando} onClick={submeter}>
-            {enviando ? t("Salvando…") : t("Salvar")}
+            {enviando ? t("Saving…") : t("Save")}
           </Button>
           {salvo && (
             <span role="status" className="text-xs text-muted-foreground">
-              {t("Status atualizado.")}
+              {t("Status updated.")}
             </span>
           )}
         </div>

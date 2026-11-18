@@ -101,7 +101,7 @@ export function CompaniesListClient() {
     if (!res.ok) {
       const dica = json?.error?.details?.dica;
       setError(
-        [json?.error?.message ?? t("Não foi possível consultar o CNPJ."), dica]
+        [json?.error?.message ?? t("We couldn't look up the tax ID (CNPJ)."), dica]
           .filter(Boolean)
           .join(" "),
       );
@@ -123,8 +123,8 @@ export function CompaniesListClient() {
     if (dados.cnpj) setCnpj(dados.cnpj);
     setAviso(
       dados.already_registered
-        ? t("Já existe uma empresa com este CNPJ nesta organização. Revise antes de criar.")
-        : t("Dados públicos preenchidos. Revise antes de criar."),
+        ? t("A company with this tax ID (CNPJ) already exists in this organization. Review before creating.")
+        : t("Public data filled in. Review before creating."),
     );
   }
 
@@ -153,7 +153,7 @@ export function CompaniesListClient() {
     const json = await res.json();
     setSaving(false);
     if (!res.ok) {
-      setError(json.error?.message ?? t("Não foi possível criar."));
+      setError(json.error?.message ?? t("Could not create."));
       return;
     }
     const nome = tradeName || legalName || cnpj;
@@ -196,14 +196,14 @@ export function CompaniesListClient() {
     <div className="flex flex-col gap-4 p-4 md:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">{t("Empresas")}</h1>
+          <h1 className="text-xl font-semibold tracking-tight">{t("Companies")}</h1>
           <p className="text-sm text-muted-foreground">
-            {t("Cadastro B2B com CNPJ e enriquecimento via BrasilAPI.")}
+            {t("B2B registration with CNPJ and data enrichment via BrasilAPI.")}
           </p>
         </div>
         <Button onClick={() => setCreateOpen(true)}>
           <Plus className="mr-2 size-4" />
-          {t("Nova empresa")}
+          {t("New company")}
         </Button>
       </div>
 
@@ -211,7 +211,7 @@ export function CompaniesListClient() {
         <MagnifyingGlass className="absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
         <Input
           className="pl-8"
-          placeholder={t("Buscar por nome ou CNPJ")}
+          placeholder={t("Search by name or CNPJ")}
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
           autoComplete="new-password"
@@ -222,26 +222,26 @@ export function CompaniesListClient() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>{t("Nome fantasia")}</TableHead>
-              <TableHead>{t("Razão social")}</TableHead>
+              <TableHead>{t("Trade name")}</TableHead>
+              <TableHead>{t("Legal name")}</TableHead>
               <TableHead>CNPJ</TableHead>
-              <TableHead>{t("Cidade/UF")}</TableHead>
-              <TableHead>{t("Situação")}</TableHead>
-              <TableHead>{t("Atualizado")}</TableHead>
+              <TableHead>{t("City/State")}</TableHead>
+              <TableHead>{t("Status")}</TableHead>
+              <TableHead>{t("Updated")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {loading ? (
               <TableRow>
                 <TableCell colSpan={6} className="text-muted-foreground">
-                  {t("Carregando…")}
+                  {t("Loading…")}
                 </TableCell>
               </TableRow>
             ) : rows.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={6} className="py-10 text-center text-muted-foreground">
                   <Buildings className="mx-auto mb-2 size-8 opacity-40" />
-                  {t("Nenhuma empresa ainda.")}
+                  {t("No companies yet.")}
                 </TableCell>
               </TableRow>
             ) : (
@@ -289,11 +289,11 @@ export function CompaniesListClient() {
           {criada ? (
             <>
               <DialogHeader>
-                <DialogTitle>{t("Empresa criada — quem fala por ela?")}</DialogTitle>
+                <DialogTitle>{t("Company created — who speaks for it?")}</DialogTitle>
                 <DialogDescription className="flex items-center gap-2">
                   <CheckCircle className="size-4 shrink-0 text-emerald-600" aria-hidden="true" />
                   <span role="status">
-                    {t("Empresa criada")}
+                    {t("Company created")}
                     {criada.nome ? `: ${criada.nome}` : ""}
                   </span>
                 </DialogDescription>
@@ -301,7 +301,7 @@ export function CompaniesListClient() {
               <FormPessoaComContato
                 key={criada.id}
                 empresaId={criada.id}
-                rotuloSecundario={t("Pular por agora")}
+                rotuloSecundario={t("Skip for now")}
                 onSecundario={irParaEmpresa}
                 onSalvandoChange={setSalvandoPessoa}
                 onSalvo={irParaEmpresa}
@@ -310,15 +310,15 @@ export function CompaniesListClient() {
           ) : (
             <>
           <DialogHeader>
-            <DialogTitle>{t("Nova empresa")}</DialogTitle>
+            <DialogTitle>{t("New company")}</DialogTitle>
           </DialogHeader>
           <div className="grid max-h-[60vh] gap-3 overflow-y-auto py-2 pr-1">
             <div className="grid gap-1.5">
-              <Label>{t("Razão social")}</Label>
+              <Label>{t("Legal name")}</Label>
               <Input value={legalName} onChange={(e) => setLegalName(e.target.value)} />
             </div>
             <div className="grid gap-1.5">
-              <Label>{t("Nome fantasia")}</Label>
+              <Label>{t("Trade name")}</Label>
               <Input value={tradeName} onChange={(e) => setTradeName(e.target.value)} />
             </div>
             <div className="grid gap-1.5">
@@ -336,13 +336,13 @@ export function CompaniesListClient() {
                   onClick={() => void consultar()}
                   disabled={consulting || !cnpj.trim()}
                 >
-                  {consulting ? t("Consultando…") : t("Consultar CNPJ")}
+                  {consulting ? t("Checking…") : t("Look up tax ID (CNPJ)")}
                 </Button>
               </div>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="grid gap-1.5">
-                <Label>{t("E-mail")}</Label>
+                <Label>{t("Email")}</Label>
                 <Input
                   type="email"
                   value={email}
@@ -351,13 +351,13 @@ export function CompaniesListClient() {
                 />
               </div>
               <div className="grid gap-1.5">
-                <Label>{t("Telefone")}</Label>
+                <Label>{t("Phone")}</Label>
                 <Input value={phone} maxLength={40} onChange={(e) => setPhone(e.target.value)} />
               </div>
             </div>
             <div className="grid gap-3 sm:grid-cols-[2fr_1fr]">
               <div className="grid gap-1.5">
-                <Label>{t("Rua")}</Label>
+                <Label>{t("Street")}</Label>
                 <Input
                   value={street}
                   maxLength={300}
@@ -365,13 +365,13 @@ export function CompaniesListClient() {
                 />
               </div>
               <div className="grid gap-1.5">
-                <Label>{t("Número")}</Label>
+                <Label>{t("Number")}</Label>
                 <Input value={number} maxLength={40} onChange={(e) => setNumber(e.target.value)} />
               </div>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="grid gap-1.5">
-                <Label>{t("Complemento")}</Label>
+                <Label>{t("Address line 2")}</Label>
                 <Input
                   value={complement}
                   maxLength={120}
@@ -379,7 +379,7 @@ export function CompaniesListClient() {
                 />
               </div>
               <div className="grid gap-1.5">
-                <Label>{t("Bairro")}</Label>
+                <Label>{t("Neighborhood")}</Label>
                 <Input
                   value={district}
                   maxLength={120}
@@ -389,7 +389,7 @@ export function CompaniesListClient() {
             </div>
             <div className="grid gap-3 sm:grid-cols-[1fr_5rem_9rem]">
               <div className="grid gap-1.5">
-                <Label>{t("Cidade")}</Label>
+                <Label>{t("City")}</Label>
                 <Input value={city} maxLength={120} onChange={(e) => setCity(e.target.value)} />
               </div>
               <div className="grid gap-1.5">
@@ -425,10 +425,10 @@ export function CompaniesListClient() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setCreateOpen(false)}>
-              {t("Cancelar")}
+              {t("Cancel")}
             </Button>
             <Button onClick={() => void create()} disabled={saving || (!legalName && !tradeName && !cnpj)}>
-              {saving ? t("Salvando…") : t("Criar")}
+              {saving ? t("Saving…") : t("Create")}
             </Button>
           </DialogFooter>
             </>

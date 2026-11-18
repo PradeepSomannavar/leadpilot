@@ -17,7 +17,7 @@ function formatError(err: unknown, t: (texto: string) => string): string {
     try {
       return JSON.stringify(err);
     } catch {
-      return t("Erro desconhecido");
+      return t("Unknown error");
     }
   }
   return String(err);
@@ -349,7 +349,7 @@ export function PipelinePageClient({
             }}
           >
             <SelectTrigger
-              aria-label={`${t("Trocar de funil")}: ${nomeAtual}`}
+              aria-label={`${t("Switch pipeline")}: ${nomeAtual}`}
               data-testid="trocar-funil"
               className="h-auto w-auto max-w-full min-w-0 gap-1.5 border-0 bg-transparent p-0 text-2xl font-semibold tracking-tight shadow-none focus:ring-1 focus:ring-ring sm:max-w-[60%] [&>span]:truncate"
             >
@@ -387,11 +387,11 @@ export function PipelinePageClient({
               variant="outline"
               size="sm"
               aria-pressed={cardsCompactos}
-              title={t("Cards compactos")}
+              title={t("Compact cards")}
               data-testid="densidade-do-quadro"
               onClick={alternarDensidade}
             >
-              {t("Compacta")}
+              {t("Compact")}
             </Button>
           )}
           {/* Funil arquivado abre só no quadro, e o quadro é leitura (#1298):
@@ -412,7 +412,7 @@ export function PipelinePageClient({
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >
-                {t("Quadro")}
+                {t("Board")}
               </button>
               <button
                 type="button"
@@ -426,7 +426,7 @@ export function PipelinePageClient({
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >
-                {t("Lista")}
+                {t("List")}
               </button>
               <button
                 type="button"
@@ -440,7 +440,7 @@ export function PipelinePageClient({
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >
-                {t("Calendário")}
+                {t("Calendar")}
               </button>
             </div>
           )}
@@ -454,7 +454,7 @@ export function PipelinePageClient({
               disabled={etapasIniciais.length === 0}
               className="shrink-0"
             >
-              <Plus size={16} className="mr-2" /> {t("Novo negócio")}
+              <Plus size={16} className="mr-2" /> {t("New deal")}
             </Button>
           )}
         </div>
@@ -465,10 +465,10 @@ export function PipelinePageClient({
           data-testid="funil-arquivado-aviso"
         >
           {t(
-            "Este funil está arquivado: o quadro abre em leitura, e nada aqui grava até você tirá-lo do arquivo em Funis.",
+            "This pipeline is archived: the board opens read-only, and nothing here saves until you unarchive it in Pipelines.",
           )}{" "}
           <Link href="/app/kanban" className="underline" data-testid="funil-arquivado-ir-para-funis">
-            {t("Funis")}
+            {t("Pipelines")}
           </Link>
         </p>
       )}
@@ -525,11 +525,11 @@ export function PipelinePageClient({
         />
       ) : error ? (
         <div className="rounded-md border border-destructive/30 bg-destructive/10 p-4 text-sm">
-          {t("Não consegui carregar este funil:")} {formatError(error, t)}
+          {t("I couldn't load this pipeline:")} {formatError(error, t)}
         </div>
       ) : isLoading || !data ? (
         <div className="flex flex-1 animate-pulse items-center justify-center text-muted-foreground">
-          {t("Carregando…")}
+          {t("Loading…")}
         </div>
       ) : visaoEfetiva === "calendario" ? (
         // A MESMA lista filtrada do quadro: as duas abas olham o mesmo funil,

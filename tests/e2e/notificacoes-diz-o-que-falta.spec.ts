@@ -84,7 +84,7 @@ async function login(page: Page, email: string, senha: string): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(senha);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app/, { timeout: 60_000 });
 }
 
@@ -120,7 +120,7 @@ test.describe("Notificações — a tela conta a verdade sobre esta instalação
     ).toBe(false);
 
     await page.goto("/app/settings/notifications");
-    await expect(page.getByRole("heading", { name: "Notificações" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Notifications" })).toBeVisible();
 
     // 1 · O aviso do estado certo aparece, e o do outro estado NÃO.
     const aviso = page.getByTestId("push-status-faltando-chaves");

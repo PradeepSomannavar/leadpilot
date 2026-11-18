@@ -562,7 +562,7 @@ describe("worker de mídia: base_url do binding de visão (#855)", () => {
       // Sem a porta escrita no aviso, quem pôs a IA na própria rede descobre a
       // tela por tentativa e erro — que é o defeito de primeira impressão que a
       // decisão manda fechar ("visível e fácil de acessar").
-      expect(corpos.some((b) => b.includes("Destinos internos"))).toBe(true);
+      expect(corpos.some((b) => b.includes("Internal destinations"))).toBe(true);
     });
 
     it("2. interno listado, e configurado pela INSTALAÇÃO, passa", async () => {

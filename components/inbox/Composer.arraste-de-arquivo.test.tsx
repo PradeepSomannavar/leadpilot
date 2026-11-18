@@ -168,7 +168,7 @@ function soltar(alvo: HTMLElement, arquivos: File[]) {
 async function caminhoDaPrevia() {
   const destino = screen.getByTestId("previa-destino").textContent;
   const arquivos = screen.getAllByTestId("previa-arquivo").map((n) => n.textContent);
-  await userEvent.click(screen.getByText("Enviar anexo"));
+  await userEvent.click(screen.getByText("Send attachment"));
   const envio = deps.uploadMutateAsync.mock.calls[0]?.[0] as
     | { conversationId: string; file: File; destino: string }
     | undefined;
@@ -227,7 +227,7 @@ describe("o drop cai na MESMA função de anexo do botão", () => {
     soltar(area(), [arquivoDe("print.png", "image/png")]);
 
     expect(screen.getByTestId("previa-destino").textContent).toBe("nota");
-    await userEvent.click(screen.getByText("Enviar anexo"));
+    await userEvent.click(screen.getByText("Send attachment"));
     expect(deps.uploadMutateAsync.mock.calls[0]![0]).toMatchObject({
       conversationId: "conv-1",
       destino: "nota",
@@ -267,7 +267,7 @@ describe("a conversa bloqueada não aceita drop", () => {
     soltar(area(), [arquivoDe("contrato.pdf")]);
 
     expect(screen.getByTestId("previa-arquivo").textContent).toBe("contrato.pdf");
-    await userEvent.click(screen.getByText("Enviar anexo"));
+    await userEvent.click(screen.getByText("Send attachment"));
     expect(deps.uploadMutateAsync).toHaveBeenCalledTimes(1);
   });
 
@@ -319,7 +319,7 @@ describe("o realce da área (`dragenter`/`dragleave` que disparam nos filhos)", 
 
     // O ponteiro entrou num filho (o campo) e o `dragleave` do pai chegou —
     // exatamente o par que faz o realce piscar quando se conta com um booleano.
-    fireEvent.dragEnter(screen.getByLabelText("Mensagem"), {
+    fireEvent.dragEnter(screen.getByLabelText("Message"), {
       dataTransfer: { types: ["Files"] },
     });
     fireEvent.dragLeave(area(), { dataTransfer: { types: ["Files"] } });

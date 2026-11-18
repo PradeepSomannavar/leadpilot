@@ -64,7 +64,7 @@ function authzDeSessao(cliente: SupabaseClient) {
     organizationId: ORG_A,
     actor: { type: "user" as const, id: USER, role: "agent" as const },
     supabase: cliente,
-    idioma: "pt-BR" as const,
+    idioma: "en" as const,
     via: "session" as const,
   };
 }
@@ -197,7 +197,7 @@ describe("#3479 — abrir a conversa assume a conversa SEM dono", () => {
     await expect(res.json()).resolves.toMatchObject({
       error: {
         code: "state_conflict",
-        message: "Este canal está desligado ou fora do ar. Reative a conexão ou escolha outro canal.",
+        message: "This channel is turned off or down. Reactivate the connection or choose another channel.",
       },
     });
     // Sem conversa aberta não há claim: nenhum RPC sai da sessão.

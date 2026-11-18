@@ -167,7 +167,7 @@ async function turno(
       body,
       created_at: `2026-09-01T10:0${i}:00.000Z`,
     })),
-    pipelineSettings: { fields: [{ key: "quartos", label: "Quartos", type: "number" }] },
+    pipelineSettings: { fields: [{ key: "quartos", label: "Bedrooms", type: "number" }] },
   };
   const resultado = await conferirCamposPersonalizados(ctxDoAgente(bancoFalso(f)), { leadId: LEAD }, campos, {
     ...CHAVE,
@@ -224,7 +224,7 @@ describe("os quatro exemplos da issue, em decidindo", () => {
     expect(resultado.recusados).toHaveLength(1);
     expect(resultado.recusados[0]?.motivo).toBe("cliente_nao_disse");
     expect(resultado.recusados[0]?.mensagem).toContain("pergunt");
-    expect(resultado.recusados[0]?.mensagem).toContain("Quartos");
+    expect(resultado.recusados[0]?.mensagem).toContain("Bedrooms");
     expect(r.chamadas).toHaveLength(1);
   });
 
@@ -267,7 +267,7 @@ describe("na CRIAÇÃO (crm_create_lead, #2302) — o funil vem do argumento, n�
       settings: DECIDINDO,
       conversa: "55555555-5555-4555-8555-555555555555",
       mensagens: [{ direction: "inbound", body: "procuro algo pequeno", created_at: "2026-09-01T10:00:00.000Z" }],
-      pipelineSettings: { fields: [{ key: "quartos", label: "Quartos", type: "number" }] },
+      pipelineSettings: { fields: [{ key: "quartos", label: "Bedrooms", type: "number" }] },
     };
     const r: RespostasDoJev = { respostas: { dito_quartos: 0.2, contrario_quartos: 0.1 }, chamadas: [] };
     const resultado = await conferirCamposPersonalizados(
@@ -277,7 +277,7 @@ describe("na CRIAÇÃO (crm_create_lead, #2302) — o funil vem do argumento, n�
       { ...CHAVE, fetchImpl: jev(r) },
     );
     expect(resultado.custom_fields).toEqual({});
-    expect(resultado.recusados[0]?.mensagem).toContain("Quartos");
+    expect(resultado.recusados[0]?.mensagem).toContain("Bedrooms");
     expect(f.lidas).toContain("crm_pipelines");
     expect(f.lidas).not.toContain("crm_leads");
   });

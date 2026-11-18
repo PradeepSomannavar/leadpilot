@@ -19,12 +19,12 @@ describe("complemento das ofertas no componente real da auditoria", () => {
   it("três ofertas mostram as duas automações ao lado do site", () => {
     mostrar(["site", "automacao_crm", "automacao_n8n"]);
     expect(screen.getByText(COMPLEMENTO_TRES, { exact: true })).toBeVisible();
-    for (const rotulo of screen.getAllByText("Só rede social", { exact: true })) expect(rotulo).toBeVisible();
+    for (const rotulo of screen.getAllByText("Social media only", { exact: true })) expect(rotulo).toBeVisible();
   });
 
   it("só site conserva o cenário e não mostra complemento de automação", () => {
     mostrar(["site"]);
-    for (const rotulo of screen.getAllByText("Só rede social", { exact: true })) expect(rotulo).toBeVisible();
+    for (const rotulo of screen.getAllByText("Social media only", { exact: true })) expect(rotulo).toBeVisible();
     expect(screen.queryByText(/sem trocar ninguém da equipe/)).toBeNull();
   });
 
@@ -33,6 +33,6 @@ describe("complemento das ofertas no componente real da auditoria", () => {
     const frase = screen.getByText(COMPLEMENTO_SEM_SITE, { exact: true });
     expect(frase).toBeVisible();
     expect(frase).not.toHaveTextContent(/site/i);
-    for (const rotulo of screen.getAllByText("Só rede social", { exact: true })) expect(rotulo).toBeVisible();
+    for (const rotulo of screen.getAllByText("Social media only", { exact: true })) expect(rotulo).toBeVisible();
   });
 });

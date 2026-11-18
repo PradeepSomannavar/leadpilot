@@ -16,9 +16,9 @@ export default async function AplicativoPage() {
   const t = (texto: string) => traduzir(texto, user.idioma);
   return (
     <div className="flex h-full flex-col gap-6 p-6">
-      <CabecalhoDaSubTela titulo={t("App no celular")} idioma={user.idioma}>
+      <CabecalhoDaSubTela titulo={t("Mobile app")} idioma={user.idioma}>
         <p className="text-sm text-muted-foreground">
-          {t("Instale o sistema na tela de início do celular e receba os avisos.")}
+          {t("Install the system on your phone's home screen and receive alerts.")}
         </p>
       </CabecalhoDaSubTela>
       <AplicativoNoCelular />

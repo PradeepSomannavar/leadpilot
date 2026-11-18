@@ -210,7 +210,7 @@ describe("PUT /connections/:id/recipes", () => {
 
     expect(res.status).toBe(422);
     const corpo = (await res.json()) as { error: { details: { fieldErrors: Record<string, string[]> } } };
-    expect(corpo.error.details.fieldErrors.descricao?.[0]).toBe("pode ter no máximo 300 caracteres");
+    expect(corpo.error.details.fieldErrors.descricao?.[0]).toBe("can have at most 300 characters");
     expect(deps.audit).not.toHaveBeenCalled();
     expect(deps.admin.mock.calls).toHaveLength(0);
   });
@@ -236,7 +236,7 @@ describe("PUT /connections/:id/recipes", () => {
     deps.validarFixos.mockImplementation(() => {
       throw new ErroDeFixosInvalidos("wordpress-conteudo", {
         "esconder.meta_key": [
-          "Use apenas letras, números, underscore e hífen no nome do campo.",
+          "Use only letters, numbers, underscores and hyphens in the field name.",
         ],
       });
     });

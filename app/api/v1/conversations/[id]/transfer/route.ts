@@ -74,7 +74,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
       return fail("internal_error", memberErr.message, 500, { requestId });
     }
     if (!member || member.role === "viewer") {
-      return fail("unprocessable_entity", t("Destino não é um atendente desta organização."), 422, {
+      return fail("unprocessable_entity", t("The destination isn't an agent in this organization."), 422, {
         requestId,
       });
     }
@@ -106,7 +106,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   }
   const row = data?.[0];
   if (!row) {
-    return fail("not_found", t("Conversa não encontrada."), 404, { requestId });
+    return fail("not_found", t("Conversation not found."), 404, { requestId });
   }
 
   const conv = row as unknown as Conversation;
@@ -161,7 +161,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const trocouDeNumero =
     numeroAnterior !== undefined && numeroAnterior !== conv.channel_session_id;
   const continuacao = trocouDeNumero
-    ? `Continua pelo número de ${conv.assigned_to_user_name?.trim() || "outro atendente"}`
+    ? `Continua pelo número de ${conv.assigned_to_user_name?.trim() || "another agent"}`
     : null;
   await registrarTrocaDeComando({
     supabase,
@@ -175,7 +175,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     motivo: [
       input.reason?.trim()
         ? `Transferiu a conversa: ${input.reason.trim()}`
-        : "Transferiu a conversa para outro atendente",
+        : "Transferred the conversation to another agent",
       ...(continuacao ? [continuacao] : []),
     ].join(" · "),
     payload: {
@@ -215,7 +215,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   const parsed = previaSchema.safeParse({ to_user_id: req.nextUrl.searchParams.get("to_user_id") });
   if (!parsed.success) {
-    return fail("invalid_request", t("Destino inválido."), 400, { requestId });
+    return fail("invalid_request", t("Invalid destination."), 400, { requestId });
   }
 
   // Quem pergunta precisa enxergar a conversa: a leitura é pelo cliente da
@@ -228,7 +228,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .eq("organization_id", orgId)
     .maybeSingle();
   if (erroConversa) return fail("internal_error", erroConversa.message, 500, { requestId });
-  if (!conversa) return fail("not_found", t("Conversa não encontrada."), 404, { requestId });
+  if (!conversa) return fail("not_found", t("Conversation not found."), 404, { requestId });
 
   if (!isServiceRoleConfigured()) return ok({ numero: null, negocio: null }, { requestId });
 

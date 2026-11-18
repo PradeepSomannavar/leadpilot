@@ -171,7 +171,7 @@ describe("ContatoDoNegocio — as abas do dossiê", () => {
   it("negócio sem contato vinculado avisa, sem consultar nada", () => {
     comQuery(<ContatoDoNegocio contactId={null} pipelineId="p-1" />);
 
-    expect(screen.getByText("Este negócio não tem contato vinculado.")).toBeInTheDocument();
+    expect(screen.getByText("This deal has no linked contact.")).toBeInTheDocument();
     expect(useContact).not.toHaveBeenCalled();
   });
 
@@ -180,7 +180,7 @@ describe("ContatoDoNegocio — as abas do dossiê", () => {
 
     expect(screen.getByText("Ana Souza")).toBeInTheDocument();
     expect(screen.getByText("+5511999998888")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Abrir no WhatsApp" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Open in WhatsApp" })).toHaveAttribute(
       "href",
       "https://wa.me/5511999998888",
     );
@@ -188,7 +188,7 @@ describe("ContatoDoNegocio — as abas do dossiê", () => {
       "href",
       "mailto:ana@exemplo.com",
     );
-    expect(screen.getByRole("link", { name: "Ver ficha completa do contato" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "View full contact record" })).toHaveAttribute(
       "href",
       "/app/contacts/c-1",
     );
@@ -204,10 +204,10 @@ describe("ContatoDoNegocio — as abas do dossiê", () => {
     const formulario = abrirAbaDeLinks();
 
     expect(within(formulario).getByLabelText("Instagram")).toHaveValue("instagram.com/loja");
-    expect(within(formulario).getByLabelText("Site")).toHaveValue("");
+    expect(within(formulario).getByLabelText("Website")).toHaveValue("");
     // todos os tipos do catálogo aparecem, inclusive "Google Meu Negócio" e "Outro"
-    expect(within(formulario).getByLabelText("Google Meu Negócio")).toBeInTheDocument();
-    expect(within(formulario).getByLabelText("Outro")).toBeInTheDocument();
+    expect(within(formulario).getByLabelText("Google Business Profile")).toBeInTheDocument();
+    expect(within(formulario).getByLabelText("Other")).toBeInTheDocument();
   });
 
   it("⭐ salvar manda o custom_fields COMPLETO e relê o quadro do funil", async () => {
@@ -215,10 +215,10 @@ describe("ContatoDoNegocio — as abas do dossiê", () => {
     const invalidar = vi.spyOn(cliente, "invalidateQueries");
     const formulario = abrirAbaDeLinks();
 
-    fireEvent.change(within(formulario).getByLabelText("Site"), {
+    fireEvent.change(within(formulario).getByLabelText("Website"), {
       target: { value: "exemplo.com.br" },
     });
-    fireEvent.click(within(formulario).getByRole("button", { name: "Salvar links" }));
+    fireEvent.click(within(formulario).getByRole("button", { name: "Save links" }));
 
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1));
     expect(mutateAsync).toHaveBeenCalledWith({
@@ -231,7 +231,7 @@ describe("ContatoDoNegocio — as abas do dossiê", () => {
     await waitFor(() =>
       expect(invalidar).toHaveBeenCalledWith({ queryKey: ["kanban-board", "p-1"] }),
     );
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Links salvos."));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Links saved."));
   });
 
   it("apagar o texto de um link remove a chave, em vez de gravar string vazia", async () => {
@@ -239,7 +239,7 @@ describe("ContatoDoNegocio — as abas do dossiê", () => {
     const formulario = abrirAbaDeLinks();
 
     fireEvent.change(within(formulario).getByLabelText("Instagram"), { target: { value: "" } });
-    fireEvent.click(within(formulario).getByRole("button", { name: "Salvar links" }));
+    fireEvent.click(within(formulario).getByRole("button", { name: "Save links" }));
 
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1));
     expect(mutateAsync).toHaveBeenCalledWith({ custom_fields: { cor_favorita: "azul" } });
@@ -249,13 +249,13 @@ describe("ContatoDoNegocio — as abas do dossiê", () => {
     comQuery(<ContatoDoNegocio contactId="c-1" pipelineId="p-1" />);
     const formulario = abrirAbaDeLinks();
 
-    fireEvent.change(within(formulario).getByLabelText("Site"), {
+    fireEvent.change(within(formulario).getByLabelText("Website"), {
       target: { value: "javascript:alert(1)" },
     });
-    fireEvent.click(within(formulario).getByRole("button", { name: "Salvar links" }));
+    fireEvent.click(within(formulario).getByRole("button", { name: "Save links" }));
 
-    expect(await within(formulario).findByText("Endereço inválido.")).toBeInTheDocument();
-    expect(within(formulario).getByLabelText("Site")).toHaveAttribute("aria-invalid", "true");
+    expect(await within(formulario).findByText("Invalid address.")).toBeInTheDocument();
+    expect(within(formulario).getByLabelText("Website")).toHaveAttribute("aria-invalid", "true");
     expect(mutateAsync).not.toHaveBeenCalled();
     expect(toast.error).toHaveBeenCalled();
   });
@@ -264,14 +264,14 @@ describe("ContatoDoNegocio — as abas do dossiê", () => {
     useContact.mockReturnValue({ data: undefined, isLoading: true, isError: false });
     comQuery(<ContatoDoNegocio contactId="c-1" pipelineId="p-1" />);
 
-    expect(screen.getByText("Carregando…")).toBeInTheDocument();
+    expect(screen.getByText("Loading…")).toBeInTheDocument();
   });
 
   it("falha ao carregar o contato é dita, não silenciada", () => {
     useContact.mockReturnValue({ data: undefined, isLoading: false, isError: true });
     comQuery(<ContatoDoNegocio contactId="c-1" pipelineId="p-1" />);
 
-    expect(screen.getByText("Não consegui carregar o contato.")).toBeInTheDocument();
+    expect(screen.getByText("Couldn't load the contact.")).toBeInTheDocument();
   });
 });
 
@@ -283,7 +283,7 @@ describe("ContatoDoNegocio — o escritor das pessoas relacionadas (a #3083 F1)"
     // na versão só-leitora), o único controle que ADICIONA a primeira pessoa
     // ficaria inalcançável justo nos negócios que mais precisam dele.
     expect(screen.getByTestId("pessoas-relacionadas")).toBeInTheDocument();
-    expect(screen.getByText("Nenhuma pessoa relacionada ainda.")).toBeInTheDocument();
+    expect(screen.getByText("No related people yet.")).toBeInTheDocument();
     expect(screen.getByTestId("adicionar-participante")).toBeInTheDocument();
   });
 
@@ -307,13 +307,13 @@ describe("ContatoDoNegocio — o escritor das pessoas relacionadas (a #3083 F1)"
 
     const form = screen.getByTestId("formulario-de-participante");
     expect(within(form).getByText("João Souza")).toBeInTheDocument();
-    fireEvent.change(within(form).getByLabelText("Papel"), { target: { value: "Pagante" } });
-    fireEvent.click(within(form).getByRole("button", { name: "Adicionar" }));
+    fireEvent.change(within(form).getByLabelText("Role"), { target: { value: "Pagante" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Add" }));
 
     await waitFor(() =>
       expect(adicionarParticipante).toHaveBeenCalledWith({ contact_id: "c-2", papel: "Pagante" }),
     );
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Participante adicionado."));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Participant added."));
     // Fechou: o dossiê volta ao estado de leitura depois do gesto.
     await waitFor(() => expect(screen.queryByTestId("formulario-de-participante")).toBeNull());
   });
@@ -323,7 +323,7 @@ describe("ContatoDoNegocio — o escritor das pessoas relacionadas (a #3083 F1)"
     fireEvent.click(screen.getByTestId("adicionar-participante"));
     const form = screen.getByTestId("formulario-de-participante");
 
-    fireEvent.click(within(form).getByRole("button", { name: "Adicionar" }));
+    fireEvent.click(within(form).getByRole("button", { name: "Add" }));
 
     await waitFor(() =>
       expect(adicionarParticipante).toHaveBeenCalledWith({ contact_id: "c-2", papel: null }),
@@ -353,7 +353,7 @@ describe("ContatoDoNegocio — o escritor das pessoas relacionadas (a #3083 F1)"
     expect(toast.success).not.toHaveBeenCalled();
     const [, opcoes] = removerParticipante.mock.calls[0] ?? [];
     opcoes?.onSuccess();
-    expect(toast.success).toHaveBeenCalledWith("Participante removido.");
+    expect(toast.success).toHaveBeenCalledWith("Participant removed.");
   });
 });
 

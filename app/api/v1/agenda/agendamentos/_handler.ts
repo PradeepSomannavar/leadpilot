@@ -399,7 +399,7 @@ export async function marcarAgendamentoHandler(
       "idempotency_conflict",
       undefined,
       ctx.requestId,
-      "Esta chave de idempotência já foi usada com outro conteúdo.",
+      "This idempotency key has already been used with different content.",
     );
   }
   if (desfecho.tipo === "em_curso") {
@@ -408,7 +408,7 @@ export async function marcarAgendamentoHandler(
       "idempotency_in_progress",
       undefined,
       ctx.requestId,
-      "A mesma requisição ainda está em curso. Tente de novo em instantes.",
+      "The same request is still in progress. Try again in a moment.",
     );
   }
   if (desfecho.tipo === "replay" && desfecho.resposta.service_occurrence_id) {
@@ -454,7 +454,7 @@ async function executarCriacaoDeAgendamento(
     .maybeSingle();
   if (erroTipo) throw new ApiError(500, "internal_error", undefined, ctx.requestId, erroTipo.message);
   if (!tipo) {
-    throw new ApiError(404, "not_found", undefined, ctx.requestId, "Tipo de agendamento não encontrado.");
+    throw new ApiError(404, "not_found", undefined, ctx.requestId, "Appointment type not found.");
   }
   if (!tipo.is_active) {
     throw new ApiError(422, "agenda_tipo_desativado", undefined, ctx.requestId, `"${tipo.name}" está desativado.`);
@@ -580,7 +580,7 @@ async function executarCriacaoDeAgendamento(
       throw new ApiError(500, "internal_error", undefined, ctx.requestId, erroContato.message);
     }
     if (!contato) {
-      throw new ApiError(404, "not_found", undefined, ctx.requestId, "Contato não encontrado.");
+      throw new ApiError(404, "not_found", undefined, ctx.requestId, "Contact not found.");
     }
   }
 
@@ -721,7 +721,7 @@ export async function alterarAgendamentoHandler(
       "agenda_ja_cancelado",
       undefined,
       ctx.requestId,
-      "Este agendamento foi cancelado. Marque um novo em vez de reabrir este.",
+      "This appointment was canceled. Book a new one instead of reopening this one.",
     );
   }
 
@@ -806,7 +806,7 @@ export async function alterarAgendamentoHandler(
       .eq("id", (atual.event_type_id as string | null) ?? "")
       .maybeSingle();
     if (!tipo) {
-      throw new ApiError(404, "not_found", undefined, ctx.requestId, "O tipo deste agendamento não existe mais.");
+      throw new ApiError(404, "not_found", undefined, ctx.requestId, "This appointment's type no longer exists.");
     }
 
     // Num SERVIÇO o comprimento é o da agenda publicada — a MESMA recusa da
@@ -909,8 +909,7 @@ export async function alterarAgendamentoHandler(
         "agenda_ainda_nao_aconteceu",
         undefined,
         ctx.requestId,
-        "Este compromisso ainda não começou — não dá para registrar se a pessoa veio ou faltou. " +
-          "Se ela avisou que não vem, desmarque em vez de registrar falta.",
+        "This appointment hasn't started yet — you can't record whether the person showed up or not. If they let you know they're not coming, cancel it instead of marking a no-show.",
       );
     }
     mudanca.status = input.status;
@@ -1077,7 +1076,7 @@ async function exigeAgendamento(
     .maybeSingle();
   if (error) throw new ApiError(500, "internal_error", undefined, ctx.requestId, error.message);
   if (!data) {
-    throw new ApiError(404, "not_found", undefined, ctx.requestId, "Agendamento não encontrado.");
+    throw new ApiError(404, "not_found", undefined, ctx.requestId, "Appointment not found.");
   }
   const row = data as unknown as Record<string, unknown>;
   if (row.service_block) throw new ApiError(403, "forbidden", undefined, ctx.requestId, "Gerencie este bloqueio em Configurações da Agenda, com seu alcance explícito.");
@@ -1229,7 +1228,7 @@ async function exigeHorarioLivre(
       "agenda_fora_da_jornada",
       undefined,
       ctx.requestId,
-      "Este responsável ainda não publicou horários de atendimento.",
+      "This team member hasn't published business hours yet.",
     );
   }
 
@@ -1242,7 +1241,7 @@ async function exigeHorarioLivre(
       "agenda_horario_indisponivel",
       undefined,
       ctx.requestId,
-      "Este horário não está disponível. Consulte os horários livres e escolha outro.",
+      "This time isn't available. Check the open times and choose another one.",
     );
   }
   return { fusoDaRegra: consulta.fusoDaRegra };
@@ -1296,7 +1295,7 @@ async function exigeSemSobreposicao(
       "agenda_horario_indisponivel",
       undefined,
       ctx.requestId,
-      "Este horário já está ocupado na agenda de quem atende — por outro compromisso ou pelo Google Agenda.",
+      "This time is already taken on the agent's calendar — by another appointment or by Google Calendar.",
     );
   }
 }
@@ -1607,7 +1606,7 @@ async function alteraComRevisao(supabase:SB,ctx:HandlerCtx,id:string,revision:nu
   const conflito=error?.code === "PT409" || error?.code === "40001";
   if(error) throw new ApiError(conflito ? 409 : error.code === "42501" ? 403 : error.code === "P0002" ? 404 : 422,
     conflito ? "conflict" : error.code === "42501" ? "forbidden" : error.code === "P0002" ? "not_found" : "validation_failed",undefined,ctx.requestId,
-    conflito ? "Este compromisso mudou. Atualize os dados antes de confirmar novamente." : error.message.includes("service_human_confirmation_required") ? "A confirmação deste serviço depende da equipe. A reserva continua aguardando." : "Não foi possível alterar este compromisso. Confira a presença, o horário e a mensagem vinculada.");
+    conflito ? "Este compromisso mudou. Atualize os dados antes de confirmar novamente." : error.message.includes("service_human_confirmation_required") ? "Confirmation of this service depends on the team. The booking keeps waiting." : "Não foi possível alterar este compromisso. Confira a presença, o horário e a mensagem vinculada.");
   const row = data as Record<string,unknown>;
   return row.service_occurrence_id ? reciboDoServico(row) : row;
 }

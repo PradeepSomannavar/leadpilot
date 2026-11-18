@@ -87,15 +87,15 @@ export function CamposDeEndereco({
 
   const aviso =
     estado === "buscando"
-      ? t("Buscando o CEP…")
+      ? t("Looking up the postal code…")
       : estado === "invalido"
-        ? t("CEP deve ter 8 dígitos.")
+        ? t("Postal code must have 8 digits.")
         : estado === "nao_encontrado"
-          ? t("CEP não encontrado.")
+          ? t("Postal code not found.")
           : estado === "falhou"
-            ? t("Não foi possível consultar o CEP agora. Preencha o endereço à mão.")
+            ? t("We couldn't look up the postal code right now. Fill in the address by hand.")
             : estado === "preenchido"
-              ? t("Endereço preenchido pelo CEP.")
+              ? t("Address filled in from the postal code.")
               : null;
   const avisoEhErro = estado === "nao_encontrado" || estado === "falhou";
 
@@ -103,7 +103,7 @@ export function CamposDeEndereco({
     <div className="space-y-2">
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <div className="space-y-2">
-          <Label htmlFor={`${idPrefix}-zip`}>{t("CEP")}</Label>
+          <Label htmlFor={`${idPrefix}-zip`}>{t("Postal code")}</Label>
           <Input
             id={`${idPrefix}-zip`}
             inputMode="numeric"
@@ -121,7 +121,7 @@ export function CamposDeEndereco({
           />
         </div>
         <div className="space-y-2">
-          <Label htmlFor={`${idPrefix}-state`}>{t("UF")}</Label>
+          <Label htmlFor={`${idPrefix}-state`}>{t("State")}</Label>
           <Input
             id={`${idPrefix}-state`}
             disabled={disabled}
@@ -130,7 +130,7 @@ export function CamposDeEndereco({
           />
         </div>
         <div className="space-y-2 sm:col-span-2">
-          <Label htmlFor={`${idPrefix}-street`}>{t("Logradouro")}</Label>
+          <Label htmlFor={`${idPrefix}-street`}>{t("Street")}</Label>
           <Input
             id={`${idPrefix}-street`}
             autoComplete="address-line1"
@@ -140,7 +140,7 @@ export function CamposDeEndereco({
           />
         </div>
         <div className="space-y-2">
-          <Label htmlFor={`${idPrefix}-number`}>{t("Número")}</Label>
+          <Label htmlFor={`${idPrefix}-number`}>{t("Number")}</Label>
           <Input
             id={`${idPrefix}-number`}
             autoComplete="address-line2"
@@ -150,7 +150,7 @@ export function CamposDeEndereco({
           />
         </div>
         <div className="space-y-2">
-          <Label htmlFor={`${idPrefix}-complement`}>{t("Complemento")}</Label>
+          <Label htmlFor={`${idPrefix}-complement`}>{t("Address line 2")}</Label>
           <Input
             id={`${idPrefix}-complement`}
             disabled={disabled}
@@ -159,7 +159,7 @@ export function CamposDeEndereco({
           />
         </div>
         <div className="space-y-2">
-          <Label htmlFor={`${idPrefix}-district`}>{t("Bairro")}</Label>
+          <Label htmlFor={`${idPrefix}-district`}>{t("Neighborhood")}</Label>
           <Input
             id={`${idPrefix}-district`}
             disabled={disabled}
@@ -168,7 +168,7 @@ export function CamposDeEndereco({
           />
         </div>
         <div className="space-y-2">
-          <Label htmlFor={`${idPrefix}-city`}>{t("Cidade")}</Label>
+          <Label htmlFor={`${idPrefix}-city`}>{t("City")}</Label>
           <Input
             id={`${idPrefix}-city`}
             autoComplete="address-level2"

@@ -166,7 +166,7 @@ async function login(page: Page, email: string) {
   await page.goto("/login");
   await page.getByLabel(/e-?mail/i).fill(email);
   await page.getByLabel(/senha/i).fill(password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app(?:\/|$)/, { timeout: 60000 });
 }
 // O radar só pinta as listas depois que a tela busca /api/v1/leads/at-risk, e
@@ -257,7 +257,7 @@ async function runCron(page: Page, endpoint: "followup-flow-worker" | "event-log
 async function flow(f: Fixture) {
   const graph = {
     nodes: [
-      { id: "t", type: "trigger", label: "Falta", position: { x: 0, y: 0 }, config: {} },
+      { id: "t", type: "trigger", label: "Missing", position: { x: 0, y: 0 }, config: {} },
       {
         id: "send",
         type: "action",
@@ -268,7 +268,7 @@ async function flow(f: Fixture) {
       {
         id: "end",
         type: "end",
-        label: "Fim",
+        label: "End",
         position: { x: 0, y: 300 },
         config: { outcome: "converted" },
       },
@@ -330,11 +330,11 @@ test("Inbox marca cliente/conversa; detalhe antigo confirma presença com evidê
   await inbound(f, p, "Preciso marcar uma consulta");
   await login(page, f.email);
   await page.goto(`/app/inbox/${p.conversation}`);
-  await page.getByRole("link", { name: "Marcar compromisso", exact: true }).click();
+  await page.getByRole("link", { name: "Schedule appointment", exact: true }).click();
   const panel = page.getByTestId("painel-de-marcacao");
   await expect(panel).toBeVisible();
   await expect(page.getByTestId("quem-sera-atendido")).toHaveAttribute("data-contact-id", p.contact);
-  await expect(page.getByLabel("Conversa vinculada (opcional)")).toHaveValue(p.conversation);
+  await expect(page.getByLabel("Linked conversation (optional)")).toHaveValue(p.conversation);
   // Fecha o painel para navegar a grade; reabre pela mesma entrada contextual.
   await page.keyboard.press("Escape");
   const days = await irParaASemanaSeguinte(page);
@@ -358,15 +358,15 @@ test("Inbox marca cliente/conversa; detalhe antigo confirma presença com evidê
     .single();
   expect(bound.data).toMatchObject({ contact_id: p.contact, conversation_id: p.conversation });
   await detail(page, created.id, "Consulta de presença");
-  await expect(page.getByRole("button", { name: "Faltou", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "No-show", exact: true })).toBeDisabled();
   const past = await appointment(f, p, "Consulta da semana anterior", 24 * 8);
   await runCron(page, "followup-flow-worker");
   await page.goto("/app/ai/inbox");
   const notice = page.getByTestId("inbox-item").filter({ hasText: "Consulta da semana anterior" });
   await expect(notice).toBeVisible();
-  await notice.getByRole("link", { name: "Abrir compromisso" }).click();
+  await notice.getByRole("link", { name: "Open appointment" }).click();
   await expect(page).toHaveURL(new RegExp(`compromisso=${past}`));
-  await page.getByRole("button", { name: "Lembrar em uma hora" }).click();
+  await page.getByRole("button", { name: "Remind in an hour" }).click();
   await expect
     .poll(
       async () =>
@@ -382,9 +382,9 @@ test("Inbox marca cliente/conversa; detalhe antigo confirma presença com evidê
     .toBe("resolved");
   const msg = await inbound(f, p, "Compareci à consulta, obrigado.");
   await page.reload();
-  await page.getByLabel("Mensagem de evidência").selectOption(msg);
-  await page.getByRole("button", { name: "Compareceu", exact: true }).click();
-  await expect(page.getByText("Presença registrada pela equipe", { exact: false })).toBeVisible();
+  await page.getByLabel("Evidence message").selectOption(msg);
+  await page.getByRole("button", { name: "Attended", exact: true }).click();
+  await expect(page.getByText("Attendance recorded by the team", { exact: false })).toBeVisible();
   const outcome = await db
     .from("calendar_appointments")
     .select("status,outcome_user_id,outcome_message_id")
@@ -458,7 +458,7 @@ test.describe("datas do compromisso seguem idioma e fuso próprios", () => {
     const confirmed = page.waitForResponse(
       (r) => r.url().endsWith("/api/v1/agenda/agendamentos") && r.request().method() === "PATCH",
     );
-    await page.getByRole("button", { name: "Compareceu", exact: true }).click();
+    await page.getByRole("button", { name: "Attended", exact: true }).click();
     expect((await confirmed).ok()).toBe(true);
     const outcome = await db
       .from("calendar_appointments")
@@ -489,7 +489,7 @@ test.describe("datas do compromisso seguem idioma e fuso próprios", () => {
         );
       }
       const label =
-        locale === "es" ? "Asistencia registrada por el equipo" : "Presença registrada pela equipe";
+        locale === "es" ? "Asistencia registrada por el equipo" : "Attendance recorded by the team";
       await expect(page.getByRole("dialog").getByText(new RegExp(`^${label}:`))).toHaveText(
         new RegExp(`^${label}: ${day}\\b.*\\b${year}, 0?${hour}:${minute}$`),
       );
@@ -533,13 +533,13 @@ test("ir para a Agenda pelo menu apaga o cliente da conversa — \"Novo agendame
   await inbound(f, p, "Preciso marcar uma consulta");
   await login(page, f.email);
   await page.goto(`/app/inbox/${p.conversation}`);
-  await page.getByRole("link", { name: "Marcar compromisso", exact: true }).click();
+  await page.getByRole("link", { name: "Schedule appointment", exact: true }).click();
   await expect(page.getByTestId("painel-de-marcacao")).toBeVisible();
   await expect(page.getByTestId("quem-sera-atendido")).toHaveAttribute("data-contact-id", p.contact);
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("painel-de-marcacao")).toBeHidden();
 
-  await page.getByRole("link", { name: "Agenda", exact: true }).first().click();
+  await page.getByRole("link", { name: "Calendar", exact: true }).first().click();
   await expect(page).toHaveURL(/\/app\/agenda$/);
   await page.getByRole("button", { name: /novo agendamento/i }).click();
   await expect(page.getByTestId("painel-de-marcacao")).toBeVisible();
@@ -555,11 +555,11 @@ test("gestão configura prazos e gatilho; falta inicia uma vez e resposta interr
   await inbound(f, p, "Quero uma consulta");
   await login(page, f.email);
   await page.goto("/app/settings/tenant/agenda");
-  await page.getByText("Regras gerais da agenda", { exact: true }).click();
-  await page.getByLabel("Pedir confirmação após o fim (minutos)").fill("15");
-  await page.getByLabel("Proteger de cobranças por silêncio após o fim (minutos)").fill("120");
-  await page.getByRole("button", { name: "Salvar prazos" }).click();
-  await expect(page.getByText("Prazos salvos.")).toBeVisible();
+  await page.getByText("General calendar rules", { exact: true }).click();
+  await page.getByLabel("Ask for confirmation after the end (minutes)").fill("15");
+  await page.getByLabel("Protect from follow-up messages for silence after the end (minutes)").fill("120");
+  await page.getByRole("button", { name: "Save deadlines" }).click();
+  await expect(page.getByText("Deadlines saved.")).toBeVisible();
   // `toEqual` de propósito, e não `toMatchObject`: o que esta linha vigia é que
   // a tela de prazos escreve EXATAMENTE as chaves que escreveu, sem carregar
   // lixo junto. Afrouxar para "contém" deixaria passar um campo escrito por
@@ -586,8 +586,8 @@ test("gestão configura prazos e gatilho; falta inicia uma vez e resposta interr
   expect(agenda?.pending_expires_after_minutes).toBe(1440);
   await page.goto(`/app/ai/followups/${pointer}`);
   await page.getByTestId("trigger-config-button").click();
-  await page.getByLabel("Tipo de gatilho").click();
-  await page.getByRole("option", { name: "Falta confirmada pela equipe", exact: true }).click();
+  await page.getByLabel("Trigger type").click();
+  await page.getByRole("option", { name: "No-show confirmed by the team", exact: true }).click();
   const savedTrigger = page.waitForResponse(
     (response) =>
       response.url().endsWith(`/api/v1/ai/followup-flows/${pointer}`) &&
@@ -610,7 +610,7 @@ test("gestão configura prazos e gatilho; falta inicia uma vez e resposta interr
   ).toBe("appointment_no_show");
   const id = await appointment(f, p, "Consulta com recuperação");
   await detail(page, id, "Consulta com recuperação");
-  await page.getByRole("button", { name: "Faltou", exact: true }).click();
+  await page.getByRole("button", { name: "No-show", exact: true }).click();
   // A jornada prova o produtor e o consumer registrado pelo endpoint real.
   // A RPC direta abaixo só testa replay DEPOIS de o drain tomar a decisão.
   await expect
@@ -670,15 +670,15 @@ test("gestão configura prazos e gatilho; falta inicia uma vez e resposta interr
   const receipt = recovery.data;
   expect(receipt.result).toBe("started");
   expect((await recover(f, id)).enrollment_id).toBe(receipt.enrollment_id);
-  await expect(page.getByText("Recuperação iniciada", { exact: true })).toBeVisible({
+  await expect(page.getByText("Recovery started", { exact: true })).toBeVisible({
     timeout: 10000,
   });
-  await page.getByRole("link", { name: "Abrir acompanhamento" }).click();
+  await page.getByRole("link", { name: "Open follow-up" }).click();
   await expect(page).toHaveURL(new RegExp(receipt.enrollment_id));
   await inbound(f, p, "Quero remarcar para amanhã");
   await detail(page, id, "Consulta com recuperação");
   await expect(
-    page.getByText("Recuperação iniciada e interrompida porque o cliente respondeu."),
+    page.getByText("Recovery started and interrupted because the client replied."),
   ).toBeVisible();
   expect(
     (
@@ -701,7 +701,7 @@ test("falta sem configuração e contato ocupado deixam impedimento terminal vis
   await login(page, f.email);
   const first = await appointment(f, p, "Consulta sem fluxo");
   await detail(page, first, "Consulta sem fluxo");
-  await page.getByRole("button", { name: "Faltou", exact: true }).click();
+  await page.getByRole("button", { name: "No-show", exact: true }).click();
   expect((await recover(f, first)).result).toBe("not_configured");
   await expect(page.getByText(/Não iniciada: configure um fluxo/)).toBeVisible({ timeout: 10000 });
   const pointer = await flow(f);
@@ -713,14 +713,14 @@ test("falta sem configuração e contato ocupado deixam impedimento terminal vis
   if (configured.error) throw configured.error;
   const second = await appointment(f, p, "Primeira falta confirmada");
   await detail(page, second, "Primeira falta confirmada");
-  await page.getByRole("button", { name: "Faltou", exact: true }).click();
+  await page.getByRole("button", { name: "No-show", exact: true }).click();
   const running = await recover(f, second);
   expect(running.result).toBe("started");
   const third = await appointment(f, p, "Consulta com acompanhamento ativo");
   await detail(page, third, "Consulta com acompanhamento ativo");
-  await page.getByRole("button", { name: "Faltou", exact: true }).click();
+  await page.getByRole("button", { name: "No-show", exact: true }).click();
   expect((await recover(f, third)).result).toBe("other_flow");
-  await expect(page.getByText("Não iniciada: outro acompanhamento já está ativo.")).toBeVisible({
+  await expect(page.getByText("Not started: another follow-up is already active.")).toBeVisible({
     timeout: 10000,
   });
   const end = await db
@@ -767,7 +767,7 @@ test("receiver reconcilia inline/daemon, barra claim antigo e protege agenda al�
     async function prepared(title: string) {
       const id = await appointment(f, p, title);
       await detail(page, id, title);
-      await page.getByRole("button", { name: "Faltou", exact: true }).click();
+      await page.getByRole("button", { name: "No-show", exact: true }).click();
       const r = await recover(f, id);
       expect(r.result).toBe("started");
       const updated = await db
@@ -1039,7 +1039,7 @@ test("Radar recorta demandas pela RLS real, além do pool frio, e preserva gest�
   const stage = await insert("crm_stages", {
     organization_id: f.org,
     pipeline_id: pipeline,
-    name: "Entrada",
+    name: "Income",
     slug: "entrada",
     position: 1,
   });
@@ -1162,7 +1162,7 @@ test("Radar recorta demandas pela RLS real, além do pool frio, e preserva gest�
   await login(page, home.email);
   await page.goto(`/admin/tenants/${f.org}`);
   await page.getByRole("button", { name: /Acompanhar/ }).click();
-  await page.getByRole("button", { name: "Confirmar e entrar" }).click();
+  await page.getByRole("button", { name: "Confirm and enter" }).click();
   await page.waitForURL("**/app/inbox");
   const radarDoSuporte = await abrirRadar(page);
   expect(
@@ -1171,15 +1171,15 @@ test("Radar recorta demandas pela RLS real, além do pool frio, e preserva gest�
   ).toContain("Órfã de gestão");
   await expect(page.getByTestId("radar-sem-proximo-passo")).toContainText("Órfã de gestão");
   expect((await read()).total_sem_proximo_passo).toBe(6);
-  await page.getByRole("button", { name: "Sair do acompanhamento" }).click();
+  await page.getByRole("button", { name: "Exit assist session" }).click();
   await page.waitForURL("**/app/inbox");
   await page.goto(`/admin/tenants/${f.org}`);
   await page.getByRole("button", { name: /Acompanhar/ }).click();
-  await page.getByLabel("Somente leitura", { exact: true }).check();
-  await page.getByRole("button", { name: "Confirmar e entrar" }).click();
+  await page.getByLabel("Read only", { exact: true }).check();
+  await page.getByRole("button", { name: "Confirm and enter" }).click();
   await page.waitForURL("**/app/inbox");
   expect((await page.request.get("/api/v1/leads/at-risk")).status()).toBe(403);
-  await page.getByRole("button", { name: "Sair do acompanhamento" }).click();
+  await page.getByRole("button", { name: "Exit assist session" }).click();
   await page.waitForURL("**/app/inbox");
 });
 
@@ -1192,7 +1192,7 @@ test("duas sessões: remarcação não reautoriza cancelamento em rascunho", asy
   const id = await appointment(f, p, "Consulta concorrente");
   await login(page, f.email);
   await detail(page, id, "Consulta concorrente");
-  await page.getByLabel("Motivo do cancelamento").fill("Decisão antes da remarcação");
+  await page.getByLabel("Cancellation reason").fill("Decisão antes da remarcação");
   const other = await browser.newContext();
   other.on("page", esperarARevelacaoNasCargas);
   try {
@@ -1212,7 +1212,7 @@ test("duas sessões: remarcação não reautoriza cancelamento em rascunho", asy
       timeout: 10000,
     });
     await expect(
-      page.getByRole("button", { name: "Cancelar agendamento", exact: true }),
+      page.getByRole("button", { name: "Cancel appointment", exact: true }),
     ).toBeDisabled();
     expect(
       (
@@ -1224,10 +1224,10 @@ test("duas sessões: remarcação não reautoriza cancelamento em rascunho", asy
           .single()
       ).data,
     ).toMatchObject({ revision: 2, status: "confirmed" });
-    await page.getByRole("button", { name: "Descartar rascunho e revisar" }).click();
-    await expect(page.getByLabel("Motivo do cancelamento")).toHaveValue("");
-    await page.getByLabel("Motivo do cancelamento").fill("Revisei o novo horário e confirmei");
-    await page.getByRole("button", { name: "Cancelar agendamento", exact: true }).click();
+    await page.getByRole("button", { name: "Discard draft and review" }).click();
+    await expect(page.getByLabel("Cancellation reason")).toHaveValue("");
+    await page.getByLabel("Cancellation reason").fill("Revisei o novo horário e confirmei");
+    await page.getByRole("button", { name: "Cancel appointment", exact: true }).click();
     await expect
       .poll(
         async () =>

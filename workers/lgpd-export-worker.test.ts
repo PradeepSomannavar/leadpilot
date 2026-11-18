@@ -218,7 +218,7 @@ beforeEach(() => {
   d.sendExportEmail.mockImplementation(async () => ({ messageId: "msg-1" }));
   d.audit.mockImplementation(async () => undefined);
   d.perfilDaOrganizacao.mockImplementation(async () => ({ codigo: "BR", calendario: { feriados: [] } }));
-  d.marcaDaSaida.mockImplementation(async () => ({ nome: "Organização", logoUrl: null, accentHex: "#123456" }));
+  d.marcaDaSaida.mockImplementation(async () => ({ nome: "Organization", logoUrl: null, accentHex: "#123456" }));
   d.valorDaInstalacao.mockImplementation(async () => ({ valor: null }));
   d.partesDoArquivoDoTitular.mockImplementation(() => (async function* () {
     yield "{}";

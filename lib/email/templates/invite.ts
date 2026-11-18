@@ -54,7 +54,7 @@ export function buildInviteEmail(opts: InviteEmailOptions): {
     timeZone: "America/Sao_Paulo",
   });
   const marca = opts.marca.nome;
-  const subject = t("{convidador} convidou você para a {organizacao} no {marca}", {
+  const subject = t("{convidador} invited you to {organizacao} on {marca}", {
     convidador: opts.inviterName,
     organizacao: opts.orgName,
     marca,
@@ -68,37 +68,37 @@ export function buildInviteEmail(opts: InviteEmailOptions): {
   const html = estruturaDeEmail(
     opts.marca,
     `    <h1 style="font-size:22px;line-height:1.3;margin:0 0 16px;color:${NEUTROS_DE_SAIDA.texto}">
-      ${escapeHtml(t("Você foi convidado para a {organizacao}", { organizacao: opts.orgName }))}
+      ${escapeHtml(t("You've been invited to {organizacao}", { organizacao: opts.orgName }))}
     </h1>
     <p style="margin:0 0 16px;font-size:15px;line-height:1.5">
-      ${escapeHtml(t("{convidador} convidou você como", { convidador: opts.inviterName }))}
-      <strong>${escapeHtml(papel)}</strong> ${escapeHtml(t("no {marca}.", { marca }))}
+      ${escapeHtml(t("{convidador} invited you as", { convidador: opts.inviterName }))}
+      <strong>${escapeHtml(papel)}</strong> ${escapeHtml(t("on {marca}.", { marca }))}
     </p>
     <p style="margin:24px 0">
       <a href="${escapeHtml(opts.acceptUrl)}" style="display:inline-block;padding:12px 24px;background:${opts.marca.accent};color:${opts.marca.accentFg};border-radius:6px;text-decoration:none;font-weight:600">
-        ${escapeHtml(t("Aceitar convite"))}
+        ${escapeHtml(t("Accept invitation"))}
       </a>
     </p>
     <p style="margin:0 0 8px;font-size:13px;color:${NEUTROS_DE_SAIDA.suave}">
-      ${escapeHtml(t("Ou copie e cole este link no navegador:"))}<br>
+      ${escapeHtml(t("Or copy and paste this link into your browser:"))}<br>
       <span style="word-break:break-all;color:${opts.marca.accent}">${escapeHtml(opts.acceptUrl)}</span>
     </p>
     <p style="margin:24px 0 0;font-size:13px;color:${NEUTROS_DE_SAIDA.suave}">
-      ${escapeHtml(t("Este link expira em"))} <strong>${expiresStr}</strong>. ${escapeHtml(t("Se você não esperava este convite, pode ignorá-lo."))}
+      ${escapeHtml(t("This link expires in"))} <strong>${expiresStr}</strong>. ${escapeHtml(t("If you weren't expecting this invitation, you can ignore it."))}
     </p>`,
     idioma,
   );
 
   const text = [
-    t("Você foi convidado para a {organizacao} como {papel} no {marca}.", {
+    t("You've been invited to {organizacao} as {papel} on {marca}.", {
       organizacao: opts.orgName,
       papel,
       marca,
     }),
     "",
-    t("Aceitar: {url}", { url: opts.acceptUrl }),
+    t("Accept: {url}", { url: opts.acceptUrl }),
     "",
-    t("Expira em {data}.", { data: expiresStr }),
+    t("Expires on {data}.", { data: expiresStr }),
   ].join("\n");
 
   return { subject, html, text };

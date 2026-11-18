@@ -34,12 +34,12 @@ export type MotivoDeExclusao = (typeof MOTIVOS_DE_EXCLUSAO)[number];
  * PRIMEIRO na classificação — quem pediu para sair não pode ser explicado como "já é contato".
  */
 export const TEXTO_DO_MOTIVO: Record<MotivoDeExclusao, string> = {
-  sem_nome: "Sem nome da empresa.",
-  sem_telefone: "Sem telefone.",
-  telefone_invalido: "Telefone inválido.",
-  repetido_na_planilha: "Telefone repetido na planilha.",
-  contato_do_crm: "Já é contato do CRM.",
-  suprimido_lgpd: "Excluído a pedido do titular (LGPD).",
+  sem_nome: "No company name.",
+  sem_telefone: "No phone.",
+  telefone_invalido: "Invalid phone number.",
+  repetido_na_planilha: "Phone repeated in the spreadsheet.",
+  contato_do_crm: "Already a CRM contact.",
+  suprimido_lgpd: "Deleted at the data subject's request (LGPD).",
 };
 
 /** Uma linha que NÃO entra, com o número que a pessoa vê na planilha (1 = cabeçalho). */

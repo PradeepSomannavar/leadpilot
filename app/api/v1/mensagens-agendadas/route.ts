@@ -90,7 +90,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
   const v = parsed.data;
   if (!horarioNoFuturo(v.scheduled_at)) {
-    return fail("validation_failed", "Escolha um horário no futuro.", 422, { requestId, details: { motivo: "horario_no_passado" } });
+    return fail("validation_failed", "Choose a time in the future.", 422, { requestId, details: { motivo: "horario_no_passado" } });
   }
   const orgId = auth.org.orgId;
 
@@ -105,7 +105,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     .maybeSingle();
   if (convErr) return fail("internal_error", "Erro ao ler a conversa.", 500, { requestId });
   if (!conversa?.contact_id || !conversa.channel_session_id) {
-    return fail("not_found", "Conversa não encontrada.", 404, { requestId });
+    return fail("not_found", "Conversation not found.", 404, { requestId });
   }
 
   const { data: criado, error } = await createAdminClient()

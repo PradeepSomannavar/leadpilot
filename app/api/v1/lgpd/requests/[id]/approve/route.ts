@@ -57,7 +57,7 @@ export async function POST(
   if (!idempotencyKey) {
     return fail(
       "missing_idempotency_key",
-      t("Header Idempotency-Key é obrigatório."),
+      t("The Idempotency-Key header is required."),
       422,
       { requestId },
     );
@@ -72,12 +72,12 @@ export async function POST(
   try {
     rawBody = await req.json();
   } catch {
-    return fail("invalid_request", t("Body JSON inválido."), 400, { requestId });
+    return fail("invalid_request", t("Invalid JSON body."), 400, { requestId });
   }
 
   const parsed = bodySchema.safeParse(rawBody);
   if (!parsed.success) {
-    return fail("validation_failed", t("Parâmetros inválidos."), 422, {
+    return fail("validation_failed", t("Invalid parameters."), 422, {
       details: parsed.error.flatten(),
       requestId,
     });
@@ -126,7 +126,7 @@ export async function POST(
     return fail("internal_error", reqErr.message, 500, { requestId });
   }
   if (!request) {
-    return fail("not_found", t("Solicitação não encontrada."), 404, { requestId });
+    return fail("not_found", t("Request not found."), 404, { requestId });
   }
 
   // Only 'received' can be approved

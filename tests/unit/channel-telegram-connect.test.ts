@@ -22,7 +22,7 @@ const chamadas: { metodo: string; body: Record<string, unknown>; url: string }[]
 let respostaGetMe: { ok: boolean; status: number; corpo: unknown } = {
   ok: true,
   status: 200,
-  corpo: { ok: true, result: { id: 777, is_bot: true, first_name: "Atendimento", username: "acme_bot" } },
+  corpo: { ok: true, result: { id: 777, is_bot: true, first_name: "Support", username: "acme_bot" } },
 };
 let respostaSetWebhook: { ok: boolean; status: number; corpo: unknown } = { ok: true, status: 200, corpo: { ok: true, result: true } };
 
@@ -79,7 +79,7 @@ beforeEach(() => {
   respostaGetMe = {
     ok: true,
     status: 200,
-    corpo: { ok: true, result: { id: 777, is_bot: true, first_name: "Atendimento", username: "acme_bot" } },
+    corpo: { ok: true, result: { id: 777, is_bot: true, first_name: "Support", username: "acme_bot" } },
   };
   respostaSetWebhook = { ok: true, status: 200, corpo: { ok: true, result: true } };
 
@@ -179,7 +179,7 @@ describe("conectarRobo", () => {
       provider: "telegram",
       telegram_bot_id: "777",
       telegram_token_encrypted: "enc:123456789:AAH-segredo-do-botfather",
-      display_name: "Atendimento",
+      display_name: "Support",
       status: "WORKING",
     });
   });
@@ -330,7 +330,7 @@ describe("robô já ligado em outra conexão", () => {
       existente: {
         id: "sess-propria",
         botId: "777",
-        displayName: "Atendimento",
+        displayName: "Support",
         status: "WORKING",
         webhookPathToken: "caminho-antigo",
         hasToken: true,

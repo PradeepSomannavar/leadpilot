@@ -19,7 +19,7 @@ vi.mock("@/lib/audit", () => ({ audit: m.audit }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 const id = "12345678-1234-4123-8123-123456789012";
 const input = {
-  name: "Teste",
+  name: "Test",
   whatsapp_e164: "+5511999999999",
   message_template: "Olá",
   use_case: "site" as const,

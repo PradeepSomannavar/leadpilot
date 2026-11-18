@@ -53,7 +53,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
     .eq("organization_id", activeOrg.orgId)
     .maybeSingle();
   if (fetchErr) return fail("internal_error", fetchErr.message, 500, { requestId });
-  if (!origem) return fail("not_found", t("Fluxo não encontrado."), 404, { requestId });
+  if (!origem) return fail("not_found", t("Flow not found."), 404, { requestId });
 
   const { data: nomes, error: nomesErr } = await supabase
     .from("followup_flow_pointers")
@@ -90,7 +90,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
 
   if (insErr || !copia) {
     if (insErr?.code === "23505") {
-      return fail("conflict", t("Já existe um fluxo com este nome."), 409, { requestId });
+      return fail("conflict", t("A flow with this name already exists."), 409, { requestId });
     }
     return fail("internal_error", insErr?.message ?? "followup_flow_duplicate_failed", 500, {
       requestId,

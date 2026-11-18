@@ -48,13 +48,13 @@ interface Grupo {
 }
 
 const AVISO_DE_VOLUME =
-  "A partir de agora, o WhatsApp deste número passa a enviar mensagens de todos os grupos para o sistema. Só os grupos ligados aparecem no chat; os outros são descartados.";
+  "From now on, this number's WhatsApp will send messages from every group to the system. Only enabled groups appear in the chat; the others are discarded.";
 
 const AVISO_DE_DESLIGAR_TODOS =
-  "Todos os grupos ligados deste número vão parar de aparecer no chat, e o número vai parar de receber mensagens de grupo.";
+  "All enabled groups for this number will stop appearing in the chat, and the number will stop receiving group messages.";
 
 const AVISO_DE_FAMILIA_AO_LIGAR_TODOS =
-  "Grupos pessoais e de família desta lista também vão aparecer no chat. Use a busca para selecionar só os grupos de cliente antes de confirmar.";
+  "Personal and family groups in this list will also appear in the chat. Use the search to select only client groups before confirming.";
 
 /**
  * O PUT sequencial de "Desligar todos"/"Ligar todos" — mesmo loop para os
@@ -122,8 +122,8 @@ export function GruposSheet({
     if (!res.ok || !j?.data) {
       setErro(
         res.status === 502
-          ? t("O WhatsApp deste número não respondeu. Confira se ele está conectado e tente de novo.")
-          : t("Não consegui ler os grupos deste número."),
+          ? t("This number's WhatsApp didn't respond. Check that it's connected and try again.")
+          : t("I couldn't read this number's groups."),
       );
       return;
     }
@@ -146,8 +146,8 @@ export function GruposSheet({
     if (!res.ok) {
       setErro(
         res.status === 502
-          ? t("O WhatsApp não confirmou a mudança. Nada foi alterado; tente de novo.")
-          : t("Não foi possível salvar."),
+          ? t("WhatsApp didn't confirm the change. Nothing was changed; try again.")
+          : t("Couldn't save."),
       );
       return;
     }
@@ -183,8 +183,8 @@ export function GruposSheet({
     if (!res.ok) {
       setErro(
         res.status === 502
-          ? t("O WhatsApp não confirmou a mudança. Nada foi alterado; tente de novo.")
-          : t("Não foi possível salvar."),
+          ? t("WhatsApp didn't confirm the change. Nothing was changed; try again.")
+          : t("Couldn't save."),
       );
       return;
     }
@@ -208,8 +208,8 @@ export function GruposSheet({
         setProgresso({ atual, total, acao: "desligar" }),
       );
       if (falhou) {
-        const rotulo = falhou.subject ?? t("Grupo sem nome");
-        mensagemDeFalha = `${t("Não foi possível desligar todos os grupos.")} ${t("Falhou em")} "${rotulo}" ${t("depois de desligar")} ${concluidos}.`;
+        const rotulo = falhou.subject ?? t("Unnamed group");
+        mensagemDeFalha = `${t("Could not turn off all groups.")} ${t("Failed at")} "${rotulo}" ${t("after turning off")} ${concluidos}.`;
       }
     } finally {
       setProgresso(null);
@@ -235,8 +235,8 @@ export function GruposSheet({
         setProgresso({ atual, total, acao: "ligar" }),
       );
       if (falhou) {
-        const rotulo = falhou.subject ?? t("Grupo sem nome");
-        mensagemDeFalha = `${t("Não foi possível ligar todos os grupos.")} ${t("Falhou em")} "${rotulo}" ${t("depois de ligar")} ${concluidos}.`;
+        const rotulo = falhou.subject ?? t("Unnamed group");
+        mensagemDeFalha = `${t("Could not turn on all groups.")} ${t("Failed at")} "${rotulo}" ${t("after turning on")} ${concluidos}.`;
       }
     } finally {
       setProgresso(null);
@@ -251,7 +251,7 @@ export function GruposSheet({
   const filtrados = useMemo(() => {
     const alvo = normalizarBusca(busca);
     return (grupos ?? []).filter((g) =>
-      normalizarBusca(g.subject ?? t("Grupo sem nome")).includes(alvo),
+      normalizarBusca(g.subject ?? t("Unnamed group")).includes(alvo),
     );
   }, [grupos, busca, t]);
 
@@ -264,10 +264,10 @@ export function GruposSheet({
     <Sheet open onOpenChange={(open) => !open && onClose()}>
       <SheetContent className="flex h-full w-full flex-col gap-0 sm:max-w-md">
         <SheetHeader>
-          <SheetTitle>{t("Grupos")}</SheetTitle>
+          <SheetTitle>{t("Groups")}</SheetTitle>
           <SheetDescription>
             {t(
-              "Grupos ligados aparecem no chat para os atendentes responderem. A IA só responde em grupo quando você liberar a chave de cada grupo.",
+              "Enabled groups appear in the chat for agents to reply. The AI only replies in a group when you turn on each group's key.",
             )}
           </SheetDescription>
         </SheetHeader>
@@ -275,7 +275,7 @@ export function GruposSheet({
         <div className="flex flex-col gap-2 pb-2 pt-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Button variant="outline" size="sm" onClick={() => void carregar()}>
-              {t("Atualizar lista")}
+              {t("Refresh list")}
             </Button>
             <div className="flex flex-wrap items-center gap-2">
               {alvosParaLigar.length > 0 && (
@@ -288,10 +288,10 @@ export function GruposSheet({
                   }
                 >
                   {busca === "" ? (
-                    t("Ligar todos")
+                    t("Turn on all")
                   ) : (
                     <>
-                      {t("Ligar os")} {alvosParaLigar.length} {t("do filtro")}
+                      {t("Turn on the")} {alvosParaLigar.length} {t("in the filter")}
                     </>
                   )}
                 </Button>
@@ -303,7 +303,7 @@ export function GruposSheet({
                   disabled={progresso !== null}
                   onClick={() => setConfirmarDesligarTodos(true)}
                 >
-                  {t("Desligar todos")}
+                  {t("Turn off all")}
                 </Button>
               )}
             </div>
@@ -311,14 +311,14 @@ export function GruposSheet({
 
           {grupos && (
             <p className="text-sm text-muted-foreground">
-              {ligados} {t("de")} {total} {t("ligados")}
+              {ligados} {t("of")} {total} {t("enabled")}
             </p>
           )}
 
           {progresso && (
             <p className="text-xs text-muted-foreground" role="status">
-              {progresso.acao === "ligar" ? t("Ligando") : t("Desligando")} {progresso.atual}{" "}
-              {t("de")} {progresso.total}
+              {progresso.acao === "ligar" ? t("Turning on") : t("Turning off")} {progresso.atual}{" "}
+              {t("of")} {progresso.total}
             </p>
           )}
 
@@ -340,10 +340,10 @@ export function GruposSheet({
                     void gravar(g, true);
                   }}
                 >
-                  {t("Ligar mesmo assim")}
+                  {t("Turn on anyway")}
                 </Button>
                 <Button size="sm" variant="outline" onClick={() => setPendente(null)}>
-                  {t("Cancelar")}
+                  {t("Cancel")}
                 </Button>
               </div>
             </div>
@@ -354,10 +354,10 @@ export function GruposSheet({
               <p>{t(AVISO_DE_DESLIGAR_TODOS)}</p>
               <div className="mt-2 flex gap-2">
                 <Button size="sm" onClick={() => void desligarTodos()}>
-                  {t("Desligar todos mesmo assim")}
+                  {t("Turn off all anyway")}
                 </Button>
                 <Button size="sm" variant="outline" onClick={() => setConfirmarDesligarTodos(false)}>
-                  {t("Cancelar")}
+                  {t("Cancel")}
                 </Button>
               </div>
             </div>
@@ -366,16 +366,16 @@ export function GruposSheet({
           {confirmarLigarTodos && (
             <div role="alertdialog" className="rounded-md border p-3 text-sm">
               <p>
-                {confirmarLigarTodos.alvos.length} {t("grupos vão ligar e aparecer no chat.")}
+                {confirmarLigarTodos.alvos.length} {t("groups will turn on and appear in the chat.")}
               </p>
               <p>{t(AVISO_DE_FAMILIA_AO_LIGAR_TODOS)}</p>
               {confirmarLigarTodos.mostrarAvisoDeVolume && <p>{t(AVISO_DE_VOLUME)}</p>}
               <div className="mt-2 flex gap-2">
                 <Button size="sm" onClick={() => void ligarTodos(confirmarLigarTodos.alvos)}>
-                  {t("Ligar todos mesmo assim")}
+                  {t("Turn on all anyway")}
                 </Button>
                 <Button size="sm" variant="outline" onClick={() => setConfirmarLigarTodos(null)}>
-                  {t("Cancelar")}
+                  {t("Cancel")}
                 </Button>
               </div>
             </div>
@@ -386,8 +386,8 @@ export function GruposSheet({
               type="search"
               value={busca}
               onChange={(e) => setBusca(e.target.value)}
-              placeholder={t("Buscar grupo")}
-              aria-label={t("Buscar grupo")}
+              placeholder={t("Search group")}
+              aria-label={t("Search group")}
             />
           )}
         </div>
@@ -398,15 +398,15 @@ export function GruposSheet({
               <li key={g.chatId} className="flex flex-col gap-2">
                 <div className="flex items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <span className="text-sm">{g.subject ?? t("Grupo sem nome")}</span>
+                    <span className="text-sm">{g.subject ?? t("Unnamed group")}</span>
                     {!g.presente && (
                       <p className="text-xs text-muted-foreground">
-                        {t("O número saiu deste grupo. Desligue a chave se não precisar mais dela.")}
+                        {t("The number left this group. Turn off the toggle if you don't need it anymore.")}
                       </p>
                     )}
                   </div>
                   <Switch
-                    aria-label={g.subject ?? t("Grupo sem nome")}
+                    aria-label={g.subject ?? t("Unnamed group")}
                     checked={g.enabled}
                     disabled={salvando === g.chatId || progresso !== null}
                     onCheckedChange={(v) => alternar(g, v)}
@@ -421,13 +421,13 @@ export function GruposSheet({
                 {g.enabled && (
                   <div className="flex items-center gap-2 pl-1">
                     <Switch
-                      aria-label={t("Permitir que a IA responda neste grupo")}
+                      aria-label={t("Allow the AI to reply in this group")}
                       checked={g.iaResponde === true}
                       disabled={salvando === g.chatId || progresso !== null}
                       onCheckedChange={(v) => void alternarIa(g, v)}
                     />
                     <span className="text-xs text-muted-foreground">
-                      {t("Permitir que a IA responda neste grupo")}
+                      {t("Allow the AI to reply in this group")}
                     </span>
                   </div>
                 )}
@@ -436,11 +436,11 @@ export function GruposSheet({
           </ul>
           {grupos?.length === 0 && (
             <p className="text-sm text-muted-foreground">
-              {t("Este número não está em nenhum grupo.")}
+              {t("This number isn't in any group.")}
             </p>
           )}
           {grupos && grupos.length > 0 && filtrados.length === 0 && (
-            <p className="text-sm text-muted-foreground">{t("Nenhum grupo encontrado")}</p>
+            <p className="text-sm text-muted-foreground">{t("No group found")}</p>
           )}
         </div>
       </SheetContent>

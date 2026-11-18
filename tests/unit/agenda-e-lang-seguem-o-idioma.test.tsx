@@ -49,7 +49,7 @@ describe("o bloco da agenda fala o idioma de quem lê", () => {
     expect(bloco.getAttribute("aria-label")).toBe(
       "14 de setembro às 09:00 — não consegui carregar os horários",
     );
-    expect(bloco.getAttribute("title")).toBe("não consegui carregar os horários");
+    expect(bloco.getAttribute("title")).toBe("I couldn't load the time slots");
   });
 });
 
@@ -57,7 +57,7 @@ describe("o atributo lang do documento acompanha o idioma", () => {
   it("troca junto com o provider, e o texto troca junto", () => {
     function BotaoSalvar() {
       const t = useT();
-      return createElement("button", null, t("Salvar"));
+      return createElement("button", null, t("Save"));
     }
     const pagina = (locale: "pt-BR" | "es") =>
       createElement(IdiomaProvider, { locale, children: createElement(BotaoSalvar) });
@@ -69,7 +69,7 @@ describe("o atributo lang do documento acompanha o idioma", () => {
     expect(document.documentElement.lang).toBe("es");
 
     rerender(pagina("pt-BR"));
-    expect(screen.getByRole("button")).toHaveTextContent("Salvar");
+    expect(screen.getByRole("button")).toHaveTextContent("Save");
     expect(document.documentElement.lang).toBe("pt-BR");
   });
 });

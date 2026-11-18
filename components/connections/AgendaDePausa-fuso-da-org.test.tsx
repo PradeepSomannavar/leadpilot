@@ -73,7 +73,7 @@ async function abrirDiálogo(user: ReturnType<typeof userEvent.setup>): Promise<
       <AgendaDePausa canais={[]} />
     </QueryClientProvider>,
   );
-  await user.click(screen.getByRole("button", { name: "Agendar pausa" }));
+  await user.click(screen.getByRole("button", { name: "Schedule pause" }));
 }
 
 describe("AgendaDePausa — o fuso da organização ainda não chegou (#2676)", () => {
@@ -86,9 +86,9 @@ describe("AgendaDePausa — o fuso da organização ainda não chegou (#2676)", 
       const user = userEvent.setup({ delay: null });
       await abrirDiálogo(user);
 
-      const inicio = screen.getByLabelText("A pausa começa (hora local)");
-      const fim = screen.getByLabelText("A pausa termina (hora local)");
-      const agendar = screen.getByRole("button", { name: "Agendar" });
+      const inicio = screen.getByLabelText("Pause starts (local time)");
+      const fim = screen.getByLabelText("Pause ends (local time)");
+      const agendar = screen.getByRole("button", { name: "Schedule" });
 
       // Sem fuso não existe conversão honesta: nada de editar nem de salvar.
       expect(inicio).toBeDisabled();
@@ -114,9 +114,9 @@ describe("AgendaDePausa — o fuso da organização ainda não chegou (#2676)", 
       // O fuso chegou — é ele que habilita a tela.
       await screen.findByText("America/Manaus", { exact: false });
 
-      const inicio = screen.getByLabelText("A pausa começa (hora local)");
-      const fim = screen.getByLabelText("A pausa termina (hora local)");
-      const agendar = screen.getByRole("button", { name: "Agendar" });
+      const inicio = screen.getByLabelText("Pause starts (local time)");
+      const fim = screen.getByLabelText("Pause ends (local time)");
+      const agendar = screen.getByRole("button", { name: "Schedule" });
       expect(inicio).toBeEnabled();
       expect(fim).toBeEnabled();
       expect(agendar).toBeEnabled();
@@ -149,22 +149,22 @@ describe("AgendaDePausa — o fuso da organização ainda não chegou (#2676)", 
           <AgendaDePausa canais={[]} />
         </QueryClientProvider>,
       );
-      await user.click(screen.getByRole("button", { name: "Agendar pausa" }));
+      await user.click(screen.getByRole("button", { name: "Schedule pause" }));
 
       await screen.findByRole("alert");
-      expect(screen.getByLabelText("A pausa começa (hora local)")).toBeDisabled();
-      expect(screen.getByLabelText("A pausa termina (hora local)")).toBeDisabled();
-      expect(screen.getByRole("button", { name: "Agendar" })).toBeDisabled();
+      expect(screen.getByLabelText("Pause starts (local time)")).toBeDisabled();
+      expect(screen.getByLabelText("Pause ends (local time)")).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Schedule" })).toBeDisabled();
 
       // O X do Dialog também se chama "Fechar"; o primeiro é o botão do rodapé.
-      await user.click(screen.getAllByRole("button", { name: "Fechar" })[0]!);
-      await user.click(screen.getByRole("button", { name: "Agendar pausa" }));
+      await user.click(screen.getAllByRole("button", { name: "Close" })[0]!);
+      await user.click(screen.getByRole("button", { name: "Schedule pause" }));
 
       await screen.findByText("America/Manaus", { exact: false });
       expect(getMock).toHaveBeenCalledTimes(2);
-      expect(screen.getByLabelText("A pausa começa (hora local)")).toBeEnabled();
-      expect(screen.getByLabelText("A pausa termina (hora local)")).toBeEnabled();
-      expect(screen.getByRole("button", { name: "Agendar" })).toBeEnabled();
+      expect(screen.getByLabelText("Pause starts (local time)")).toBeEnabled();
+      expect(screen.getByLabelText("Pause ends (local time)")).toBeEnabled();
+      expect(screen.getByRole("button", { name: "Schedule" })).toBeEnabled();
       expect(screen.queryByRole("alert")).toBeNull();
       expect(postMock).not.toHaveBeenCalled();
     },

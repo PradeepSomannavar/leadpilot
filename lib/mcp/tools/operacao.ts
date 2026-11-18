@@ -92,7 +92,7 @@ export const crmListStages: McpToolDefinition<typeof listStagesShape> = {
   handler: async (input, ctx) => {
     const etapas = await lerFunil(ctx.supabase, ctx.organizationId, input.pipeline_id);
     if (!etapas) {
-      throw new ApiError(404, "not_found", undefined, ctx.requestId, "Funil não encontrado.");
+      throw new ApiError(404, "not_found", undefined, ctx.requestId, "Pipeline not found.");
     }
     return corpoDoFunil(etapas);
   },

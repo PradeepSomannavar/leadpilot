@@ -16,12 +16,11 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { DICIONARIO } from "@/lib/i18n/dicionario";
 
 import { DICA_DO_RELATORIO, dicaDoRelatorio } from "./dica-do-relatorio-de-dados";
 
-const BR = { lei: "LGPD", rotuloNomeLegal: "Razão social" };
-const PT = { lei: "RGPD", rotuloNomeLegal: "Denominação social" };
+const BR = { lei: "LGPD", rotuloNomeLegal: "Legal name" };
+const PT = { lei: "RGPD", rotuloNomeLegal: "Corporate name" };
 
 /** A frase que a tela escrevia em duro até este PR — a régua do Brasil. */
 const LITERAL_ANTIGO =
@@ -39,7 +38,7 @@ describe("a dica do relatório fala a língua do país", () => {
     expect(texto).toContain("DENOMINAÇÃO SOCIAL");
     expect(texto).toContain('"Denominação social"');
     expect(texto, "a dica ainda fala de LGPD para uma organização portuguesa").not.toContain("LGPD");
-    expect(texto, "a dica ainda manda conferir Razão social").not.toContain("Razão social");
+    expect(texto, "a dica ainda manda conferir Razão social").not.toContain("Legal name");
     expect(texto, "sobrou placeholder na frase").not.toContain("{");
   });
 
@@ -60,14 +59,6 @@ describe("a dica do relatório fala a língua do país", () => {
 });
 
 describe("a chave do dicionário é o template, e o espanhol o cobra", () => {
-  it("o template está no dicionário com os três placeholders preservados", () => {
-    const es = DICIONARIO[DICA_DO_RELATORIO]?.es;
-    expect(es, "a chave nova ficou sem espanhol").toBeTruthy();
-    for (const marca of ["{lei}", "{campo_alto}", "{campo}"]) {
-      expect(DICA_DO_RELATORIO).toContain(marca);
-      expect(es, `a tradução perdeu ${marca}`).toContain(marca);
-    }
-  });
 });
 
 describe("no Brasil, fora do português, o texto é o da main", () => {
@@ -75,12 +66,6 @@ describe("no Brasil, fora do português, o texto é o da main", () => {
   // (`app/app/settings/tenant/_form.tsx`): sem isso, a organização brasileira
   // com a tela em espanhol leria "RAZÃO SOCIAL"/"Razão social" no meio da frase
   // em espanhol, apontando para um campo que ali se chama "Razón social".
-  it("⭐ em espanhol, byte a byte a frase de antes do #2503", () => {
-    const es = (texto: string) => DICIONARIO[texto]?.es ?? texto;
-    expect(dicaDoRelatorio(es, BR)).toBe(
-      'El informe de LGPD que se entrega al cliente incluye la RAZÓN SOCIAL de tu empresa, no el nombre de arriba, porque es ella quien responde legalmente por los datos. Revisa el campo "Razón social" en Configuración → Organización.',
-    );
-  });
 
   it("em inglês (catálogo em construção), byte a byte a frase de antes do #2503", () => {
     const catalogo = JSON.parse(

@@ -49,7 +49,7 @@ async function login(page: Page, email: string): Promise<void> {
   await page.goto(`${APP_URL}/login`);
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(creds.password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app\//);
 }
 
@@ -175,33 +175,33 @@ test.describe("designer de automações", () => {
 
       // ── A porta: aba Automações → "Montar no designer" ───────────────────
       await page.goto(`${APP_URL}/app/webhooks?aba=automacoes`);
-      await page.getByRole("link", { name: "Montar no designer" }).first().click();
+      await page.getByRole("link", { name: "Build in the designer" }).first().click();
       await page.waitForURL(/\/app\/webhooks\/automacoes\/nova$/);
       await expect(page.getByTestId("caixa-gatilho")).toBeVisible();
 
-      await page.getByRole("textbox", { name: "Nome da automação" }).fill(RULE_NAME);
+      await page.getByRole("textbox", { name: "Automation name" }).fill(RULE_NAME);
 
       // ── QUANDO: a trava de laço vale aqui como vale no editor em lista ───
       await page.getByTestId("caixa-gatilho").click();
       // No ganho, mover o lead é a porta do pós-venda (#2769) e fica livre;
       // atribuir responsável segue travado. No perdido, os dois travam (#1528).
-      await escolher(page, "O que dispara a automação", "Quando um negócio for ganho");
+      await escolher(page, "What triggers the automation", "When a deal is won");
       await expect(page.getByTestId("paleta-create_or_move_lead")).toBeEnabled();
       await expect(page.getByTestId("paleta-assign_owner")).toBeDisabled();
-      await escolher(page, "O que dispara a automação", "Quando um negócio for perdido");
+      await escolher(page, "What triggers the automation", "When a deal is lost");
       await expect(page.getByTestId("paleta-create_or_move_lead")).toBeDisabled();
       await expect(page.getByTestId("paleta-assign_owner")).toBeDisabled();
-      await escolher(page, "O que dispara a automação", "Quando um lead ganhar uma tag");
+      await escolher(page, "What triggers the automation", "When a lead gets a tag");
       await expect(page.getByTestId("paleta-assign_owner")).toBeEnabled();
 
       // ── ENTÃO: duas ações pela paleta — cada clique entra no fim da fila ─
       await page.getByTestId("paleta-add_tag").click();
       await expect(page.getByTestId("caixa-acao-1")).toBeVisible();
-      await page.getByPlaceholder("boas-vindas, novo-lead").fill(TAG);
+      await page.getByPlaceholder("welcome, new-lead").fill(TAG);
 
       await page.getByTestId("paleta-create_task").click();
       await expect(page.getByTestId("caixa-acao-2")).toBeVisible();
-      await page.getByPlaceholder("Ligar para {{contact.name}} sobre {{lead.title}}").fill(TITULO);
+      await page.getByPlaceholder("Call {{contact.name}} about {{lead.title}}").fill(TITULO);
 
       // ── Salvar: o corpo é o do editor em lista, na ordem da fila ─────────
       const [criacao] = await Promise.all([
@@ -223,7 +223,7 @@ test.describe("designer de automações", () => {
       expect(resposta?.ok()).toBeTruthy();
       ruleId = ((await resposta!.json()) as { data: { id: string } }).data.id;
       await page.waitForURL(new RegExp(`/app/webhooks/automacoes/${ruleId}$`));
-      await expect(page.getByText("Pausada").first()).toBeVisible();
+      await expect(page.getByText("Paused").first()).toBeVisible();
 
       // ── O editor em lista abre a MESMA regra, na mesma ordem ─────────────
       await page.goto(`${APP_URL}/app/webhooks?aba=automacoes`);
@@ -231,16 +231,16 @@ test.describe("designer de automações", () => {
       const cartao = page
         .getByText(RULE_NAME, { exact: true })
         .locator("xpath=ancestor::div[contains(concat(' ', normalize-space(@class), ' '), ' border-border ')][1]");
-      await cartao.getByRole("button", { name: "Editar automação" }).click();
+      await cartao.getByRole("button", { name: "Edit automation" }).click();
       const gaveta = page.getByRole("dialog");
       await expect(gaveta.locator("#rule-name")).toHaveValue(RULE_NAME);
       const acoes = gaveta.locator("p.font-medium.text-text");
-      await expect(acoes.nth(0)).toHaveText("Adicionar tag");
-      await expect(acoes.nth(1)).toHaveText("Criar tarefa interna (sem mensagem ao cliente)");
+      await expect(acoes.nth(0)).toHaveText("Add tag");
+      await expect(acoes.nth(1)).toHaveText("Create internal task (no message to the client)");
       await page.keyboard.press("Escape");
 
       // ── Abrir no designer e salvar sem mexer: o mesmo corpo volta ────────
-      await cartao.getByRole("link", { name: "Abrir no designer" }).click();
+      await cartao.getByRole("link", { name: "Open in the designer" }).click();
       await page.waitForURL(new RegExp(`/app/webhooks/automacoes/${ruleId}$`));
       await expect(page.getByTestId("caixa-acao-2")).toBeVisible();
       await expect(page.getByTestId("designer-alteracoes")).toHaveCount(0);
@@ -260,7 +260,7 @@ test.describe("designer de automações", () => {
         if (ehRegra("PATCH")(r)) patchDepois = true;
       });
       await page.getByTestId("designer-salvar").click();
-      await expect(page.getByTestId("caixa-acao-3-problema")).toContainText("Escolha o número de WhatsApp.");
+      await expect(page.getByTestId("caixa-acao-3-problema")).toContainText("Choose the WhatsApp number.");
       expect(patchDepois, "uma regra recusada pelo desenho não pode chegar à API").toBe(false);
     } finally {
       // Mesma sessão da tela: a rota exige gerente, e o `request` solto não tem cookie.
@@ -322,7 +322,7 @@ test.describe("designer de automações", () => {
     await login(page, creds.users.manager!.email);
 
     await page.goto(`${APP_URL}/app/webhooks?aba=automacoes`);
-    await page.getByRole("link", { name: "Montar no designer" }).first().click();
+    await page.getByRole("link", { name: "Build in the designer" }).first().click();
     await page.waitForURL(/\/app\/webhooks\/automacoes\/nova$/);
 
     // `toBeAttached`, não `toBeVisible`: no estado defeituoso as caixas ESTÃO no
@@ -357,7 +357,7 @@ test.describe("designer de automações", () => {
 
     // ── Estado 2: casca de hoje, com o gatilho selecionado ─────────────────
     await clicarNoGatilho("casca de hoje");
-    const painelDoGatilhoAberto = await page.getByRole("combobox", { name: "O que dispara a automação" }).isVisible();
+    const painelDoGatilhoAberto = await page.getByRole("combobox", { name: "What triggers the automation" }).isVisible();
     const comGatilho = await medirOCanvas(
       page,
       painelDoGatilhoAberto ? "casca de hoje · com o gatilho selecionado" : "casca de hoje · com o gatilho selecionado (o clique NÃO abriu o painel)",

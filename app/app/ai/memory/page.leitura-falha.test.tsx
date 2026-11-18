@@ -130,8 +130,8 @@ async function abrir() {
   render(<QueryClientProvider client={qc}>{pagina}</QueryClientProvider>);
 }
 
-const VAZIO_DE_VERDADE = "Nenhuma versão publicada ainda";
-const AVISO_DE_FALHA = "Não consegui ler a memória agora";
+const VAZIO_DE_VERDADE = "No version published yet";
+const AVISO_DE_FALHA = "I couldn't read the memory right now";
 const APRENDIZADO_DE_VERDADE = /Nenhum aprendizado ainda/;
 
 beforeEach(() => {
@@ -154,7 +154,7 @@ describe("leitura que falha não pode ter a cara de memória vazia", () => {
     expect(screen.queryByText(VAZIO_DE_VERDADE)).toBeNull();
     expect(screen.getByTestId("memoria-leitura-falhou").textContent).toContain(AVISO_DE_FALHA);
     expect(screen.getByTestId("memoria-documento-falha").textContent).toContain(
-      "Não consegui ler a versão ativa",
+      "I couldn't read the active version",
     );
   });
 
@@ -167,7 +167,7 @@ describe("leitura que falha não pode ter a cara de memória vazia", () => {
     expect(screen.queryByText(APRENDIZADO_DE_VERDADE)).toBeNull();
     expect(screen.getByTestId("memoria-leitura-falhou")).not.toBeNull();
     expect(screen.getByTestId("memoria-versoes-falha").textContent).toContain(
-      "Não consegui ler o histórico de versões agora.",
+      "I couldn't read the version history right now.",
     );
     expect(screen.getByTestId("memoria-aprendizados-falha").textContent).toContain(
       "Não consegui ler os aprendizados agora.",
@@ -222,7 +222,7 @@ describe("o aviso cede quando a releitura do cliente dá certo", () => {
 
     await waitFor(() => expect(api.get).toHaveBeenCalled());
     await waitFor(() =>
-      expect(screen.getByTestId("memoria-tentar-de-novo").textContent).toContain("Tentar de novo"),
+      expect(screen.getByTestId("memoria-tentar-de-novo").textContent).toContain("Try again"),
     );
     expect(screen.getByTestId("memoria-leitura-falhou")).not.toBeNull();
     expect(screen.queryByText(APRENDIZADO_DE_VERDADE)).toBeNull();

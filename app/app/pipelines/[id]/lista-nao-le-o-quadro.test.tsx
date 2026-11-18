@@ -96,12 +96,12 @@ vi.mock("@/hooks/inbox/useAssignableMembers", () => ({
 /** A leitura leve do server component (#3172, item 4): funil e etapas, sem negócio. */
 const FUNIL_LEVE = {
   id: "p-1",
-  name: "Vendas",
+  name: "Sales",
   vocabulary: null,
   settings: {},
 } as unknown as Pipeline;
 const ETAPAS = [
-  { id: "e-1", name: "Prospecção", position: 0, is_won: false, is_lost: false },
+  { id: "e-1", name: "Prospecting", position: 0, is_won: false, is_lost: false },
 ] as unknown as Stage[];
 
 /** Um negócio SÓ no quadro e outro SÓ na página da lista: é assim que se vê de
@@ -143,9 +143,9 @@ function montar() {
     <QueryClientProvider client={cliente}>
       <PipelinePageClient
         pipelineId="p-1"
-        initialName="Vendas"
+        initialName="Sales"
         role="admin"
-        funis={[{ id: "p-1", name: "Vendas" }]}
+        funis={[{ id: "p-1", name: "Sales" }]}
         funilInicial={FUNIL_LEVE}
         etapasIniciais={ETAPAS}
       />

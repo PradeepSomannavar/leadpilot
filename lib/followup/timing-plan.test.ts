@@ -28,7 +28,7 @@ const WAIT_FIXO: FlowNode = {
   config: { mode: "fixed", duration_ms: 300_000 },
 };
 
-const TRIGGER: FlowNode = { id: "t1", type: "trigger", label: "Início", position: { x: 0, y: 0 }, config: {} };
+const TRIGGER: FlowNode = { id: "t1", type: "trigger", label: "Start", position: { x: 0, y: 0 }, config: {} };
 
 describe("coletarEsperasAdaptativas", () => {
   it("pega só as esperas adaptativas, na ordem do grafo, com a orientação de cada uma", () => {

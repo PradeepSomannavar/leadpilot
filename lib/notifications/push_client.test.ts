@@ -156,7 +156,7 @@ describe("syncPushSubscription", () => {
     fetchFalso.mockImplementation(async (...args: unknown[]) => {
       const init = args[1] as RequestInit | undefined;
       return init?.method === "PUT"
-        ? new Response(JSON.stringify({ error: { code: "validation_failed", message: "Campos inválidos." } }), {
+        ? new Response(JSON.stringify({ error: { code: "validation_failed", message: "Invalid fields." } }), {
             status: 422,
           })
         : new Response(JSON.stringify({ data: { enabled: true, public_key: "AAAA" } }), { status: 200 });
@@ -165,7 +165,7 @@ describe("syncPushSubscription", () => {
     const resultado = await syncPushSubscription();
 
     expect(resultado.situacao).toBe("recusado");
-    expect(resultado.motivo).toBe("Campos inválidos.");
+    expect(resultado.motivo).toBe("Invalid fields.");
   });
 
   // Sem rede o PUT LANÇA: não é recusa do servidor, e a tela não pode dizer que foi.
@@ -296,7 +296,7 @@ describe("syncPushSubscription", () => {
   describe("pushNaoEntrega — a tabela causa × interruptor", () => {
     it("`ativo` não desliga; `recusado`/`sem_rede` desligam (o que a #3116 já mede)", () => {
       expect(pushNaoEntrega({ situacao: "ativo", motivo: "" })).toBe(false);
-      expect(pushNaoEntrega({ situacao: "recusado", motivo: "Campos inválidos." })).toBe(true);
+      expect(pushNaoEntrega({ situacao: "recusado", motivo: "Invalid fields." })).toBe(true);
       expect(pushNaoEntrega({ situacao: "sem_rede", motivo: "" })).toBe(true);
     });
 

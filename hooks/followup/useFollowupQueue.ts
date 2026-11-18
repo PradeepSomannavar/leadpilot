@@ -96,7 +96,7 @@ export function useCancelFollowupEnrollment() {
     onSuccess: (_data, enrollmentId) => {
       void qc.invalidateQueries({ queryKey: dossieQueryKey(enrollmentId) });
       void qc.invalidateQueries({ queryKey: ["followup", "queue"] });
-      toast.success(t("Follow-up cancelado."));
+      toast.success(t("Follow-up canceled."));
     },
     onError: (err) => {
       showApiError(err);
@@ -127,7 +127,7 @@ export function useCancelFollowupPromise() {
     },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["followup", "queue"] });
-      toast.success(t("Retorno cancelado."));
+      toast.success(t("Follow-up canceled."));
     },
     onError: (err) => {
       showApiError(err);

@@ -139,16 +139,16 @@ describe("linha do tempo do contato: o cabeçalho do dia segue o fuso de quem l�
     expect(process.env.TZ).toBe("America/Sao_Paulo");
     expect(new Date("2026-10-14").getDate()).toBe(13);
 
-    expect(desenharNoFuso("America/Sao_Paulo")).toEqual(["Hoje", "Ontem", "12/10/2026"]);
+    expect(desenharNoFuso("America/Sao_Paulo")).toEqual(["Today", "Yesterday", "12/10/2026"]);
   });
 
   it("em UTC nada muda: os mesmos rótulos de antes do conserto (controle)", () => {
-    expect(desenharNoFuso("UTC")).toEqual(["Hoje", "Ontem", "12/10/2026"]);
+    expect(desenharNoFuso("UTC")).toEqual(["Today", "Yesterday", "12/10/2026"]);
   });
 
   it("a leste de UTC (Tóquio) também não desloca (controle)", () => {
     // Em Tóquio, meia-noite UTC é 09:00 do MESMO dia local: este fuso não
     // reproduz o defeito, então ele é controle — não prova o conserto.
-    expect(desenharNoFuso("Asia/Tokyo")).toEqual(["Hoje", "Ontem", "12/10/2026"]);
+    expect(desenharNoFuso("Asia/Tokyo")).toEqual(["Today", "Yesterday", "12/10/2026"]);
   });
 });

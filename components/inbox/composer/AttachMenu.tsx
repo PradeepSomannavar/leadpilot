@@ -60,14 +60,14 @@ export function AttachMenu({ disabled, onPick, onPickContact, onAgendar }: Props
                   size="icon"
                   variant="ghost"
                   className="shrink-0"
-                  aria-label={t("Anexar")}
+                  aria-label={t("Attach")}
                   disabled={disabled}
                 >
                   <Plus size={18} weight="regular" aria-hidden />
                 </Button>
               </PopoverTrigger>
             </TooltipTrigger>
-            <TooltipContent>{t("Anexar")}</TooltipContent>
+            <TooltipContent>{t("Attach")}</TooltipContent>
           </Tooltip>
           <PopoverContent align="start" side="top" className="w-52 p-1">
             <button
@@ -76,7 +76,7 @@ export function AttachMenu({ disabled, onPick, onPickContact, onAgendar }: Props
               onClick={() => mediaRef.current?.click()}
             >
               <ImageSquare size={18} weight="duotone" className="text-primary" aria-hidden />
-              {t("Fotos e vídeos")}
+              {t("Photos and videos")}
             </button>
             <button
               type="button"
@@ -84,7 +84,7 @@ export function AttachMenu({ disabled, onPick, onPickContact, onAgendar }: Props
               onClick={() => docRef.current?.click()}
             >
               <FileText size={18} weight="duotone" className="text-primary" aria-hidden />
-              {t("Documento")}
+              {t("Document")}
             </button>
             {onPickContact && (
               <button
@@ -93,7 +93,7 @@ export function AttachMenu({ disabled, onPick, onPickContact, onAgendar }: Props
                 onClick={onPickContact}
               >
                 <UserCircle size={18} weight="duotone" className="text-primary" aria-hidden />
-                {t("Contato")}
+                {t("Contact")}
               </button>
             )}
             {onAgendar && (
@@ -103,7 +103,7 @@ export function AttachMenu({ disabled, onPick, onPickContact, onAgendar }: Props
                 onClick={onAgendar}
               >
                 <CalendarDots size={18} weight="duotone" className="text-primary" aria-hidden />
-                {t("Mensagens agendadas")}
+                {t("Scheduled messages")}
               </button>
             )}
           </PopoverContent>

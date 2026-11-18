@@ -107,10 +107,10 @@ export function corpoDaEdicao(
   // Preço e custo falham FECHADO, como na criação: texto que não dá pra ler é
   // erro com motivo, não um número chutado.
   const preco = precoParaCentavos(rascunho.preco);
-  if (preco === null) return { corpo: {}, erro: t("Preço inválido. Escreva assim: 5.499,00") };
+  if (preco === null) return { corpo: {}, erro: t("Invalid price. Write it like this: 5,499.00") };
   const custo = rascunho.custo.trim() === "" ? null : precoParaCentavos(rascunho.custo);
   if (rascunho.custo.trim() !== "" && custo === null) {
-    return { corpo: {}, erro: t("Custo inválido.") };
+    return { corpo: {}, erro: t("Invalid cost.") };
   }
 
   // O código é identidade: mesma normalização do schema (espaço duplo vira

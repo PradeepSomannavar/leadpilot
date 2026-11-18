@@ -142,7 +142,7 @@ beforeEach(() => {
   reads.length = 0;
   rows = {
     organizations: [
-      { id: ORG, legal_name: "Empresa Teste", display_name: "Teste", dpo_email: null },
+      { id: ORG, legal_name: "Empresa Teste", display_name: "Test", dpo_email: null },
     ],
     contacts: [
       {

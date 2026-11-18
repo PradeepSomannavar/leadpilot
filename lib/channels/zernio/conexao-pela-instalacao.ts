@@ -79,7 +79,7 @@ export const ID_DO_PROVEDOR = /^[a-f0-9]{24}$/;
  * Sem marca própria (`marca` nula), fica o formato sem prefixo.
  */
 export function nomeDoPerfil(org: { id: string; nome: string; marca?: string | null }): string {
-  const nome = org.nome.trim().replace(/\s+/g, " ").slice(0, 40) || "Organização";
+  const nome = org.nome.trim().replace(/\s+/g, " ").slice(0, 40) || "Organization";
   const marca = (org.marca ?? "").trim().replace(/\s+/g, " ").slice(0, 30);
   return marca ? `${marca} · ${nome} · ${org.id}` : `${nome} · ${org.id}`;
 }
@@ -342,17 +342,17 @@ export async function desconectarConta(chave: string, accountId: string): Promis
 export function motivoDaVolta(codigo: string | null): string {
   switch (codigo) {
     case "connection_cancelled":
-      return "A conexão foi cancelada na janela da Meta.";
+      return "The connection was canceled in the Meta window.";
     case "one_whatsapp_per_profile":
-      return "Esta organização já tem um número conectado. Remova a conexão atual antes de conectar outro.";
+      return "This organization already has a connected number. Remove the current connection before connecting another one.";
     case "whatsapp_number_already_connected":
     case "whatsapp_number_pinned_to_profile":
-      return "Este número já está conectado em outra conta. Desconecte-o lá antes de conectar aqui.";
+      return "This number is already connected in another account. Disconnect it there before connecting here.";
     case "payment_required":
-      return "A conta do provedor desta instalação precisa de um meio de pagamento. Avise o administrador da instalação.";
+      return "This installation's provider account needs a payment method. Tell the installation administrator.";
     case "session_expired":
-      return "A página de conexão expirou. Tente de novo.";
+      return "The connection page expired. Try again.";
     default:
-      return "A Meta não concluiu a conexão. Tente de novo.";
+      return "Meta didn't complete the connection. Try again.";
   }
 }

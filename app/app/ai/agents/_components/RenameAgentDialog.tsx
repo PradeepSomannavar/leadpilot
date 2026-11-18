@@ -49,13 +49,13 @@ export function RenameAgentDialog({ agent, open, onOpenChange }: Props) {
     startTransition(async () => {
       const res = await renameAgentAction(agent.id, name);
       if (res.ok) {
-        toast.success(t("Renomeado."));
+        toast.success(t("Renamed."));
         onOpenChange(false);
         await recarregarLista();
       } else if (res.error === CODIGO_NOME_DE_AGENTE_EM_USO) {
         setErroNoNome(t(NOME_DE_AGENTE_EM_USO));
       } else {
-        toast.error(res.message ?? `${t("Falha")}: ${res.error}`);
+        toast.error(res.message ?? `${t("Error")}: ${res.error}`);
       }
     });
   };
@@ -64,14 +64,14 @@ export function RenameAgentDialog({ agent, open, onOpenChange }: Props) {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t("Renomear agente")}</DialogTitle>
+          <DialogTitle>{t("Rename agent")}</DialogTitle>
           <DialogDescription>
-            {t("Apenas o nome interno muda. Versões publicadas e histórico são preservados.")}
+            {t("Only the internal name changes. Published versions and history are kept.")}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={onSubmit} className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="agent-name">{t("Nome")}</Label>
+            <Label htmlFor="agent-name">{t("Name")}</Label>
             <Input
               id="agent-name"
               value={name}
@@ -98,10 +98,10 @@ export function RenameAgentDialog({ agent, open, onOpenChange }: Props) {
               onClick={() => onOpenChange(false)}
               disabled={isPending}
             >
-              {t("Cancelar")}
+              {t("Cancel")}
             </Button>
             <Button type="submit" disabled={isPending || name.trim().length === 0}>
-              {t("Salvar")}
+              {t("Save")}
             </Button>
           </DialogFooter>
         </form>

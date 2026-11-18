@@ -547,7 +547,7 @@ describe("a checagem do canal separa os três motivos (store.validateConfig)", (
       );
       expect((erro as CanalReconectandoError).retomarEmMs).toBeGreaterThan(0);
       // O que o tick lê para pausar: o escopo NÃO pode ser o de campanha.
-      expect((erro as ProspectingError).message).not.toContain("Escolha uma conexão ativa");
+      expect((erro as ProspectingError).message).not.toContain("Choose an active connection");
     }
   });
 

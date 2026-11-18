@@ -88,7 +88,7 @@ const COMANDA = {
 const TIPO_ID = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
 const TIPO: TipoRow = {
   id: TIPO_ID,
-  name: "Atendimento",
+  name: "Support",
   slug: "atendimento",
   description: null,
   category: "consulta",
@@ -159,7 +159,7 @@ describe("faturamento — o lançamento avulso é lido na moeda da organização
     renderRTL(
       <ListaDeLancamentos
         lancamentos={[]}
-        contas={[{ id: "conta-1", name: "Caixa" }]}
+        contas={[{ id: "conta-1", name: "Cash" }]}
         moeda={moeda}
         podeLancar
         onCriar={onCriar}
@@ -173,7 +173,7 @@ describe("faturamento — o lançamento avulso é lido na moeda da organização
   const lancar = async (valor: string) => {
     const usuario = userEvent.setup();
     await usuario.selectOptions(screen.getByTestId("lancamento-conta"), "conta-1");
-    await usuario.type(screen.getByTestId("lancamento-descricao"), "Aluguel");
+    await usuario.type(screen.getByTestId("lancamento-descricao"), "Rent");
     await usuario.type(screen.getByTestId("lancamento-valor"), valor);
     await usuario.click(screen.getByTestId("incluir-lancamento"));
   };
@@ -196,7 +196,7 @@ describe("faturamento — o lançamento avulso é lido na moeda da organização
 describe("honorários — a parcela é lida na moeda da organização (#3367)", () => {
   it("⭐ dólar: `1,300` cria a parcela com mil e trezentos", async () => {
     api.get.mockImplementation(async (url: string) =>
-      url.includes("/parcelas") ? { data: [] } : { data: [{ id: "conta-1", name: "Caixa" }] },
+      url.includes("/parcelas") ? { data: [] } : { data: [{ id: "conta-1", name: "Cash" }] },
     );
     const usuario = userEvent.setup();
     renderTela(<Parcelas contratoId="contrato-1" podeGerenciar />);
@@ -258,7 +258,7 @@ describe("recorrências — o valor do todo-mês é lido na moeda da organizaç�
     renderRTL(
       <Recorrencias
         recorrencias={[]}
-        contas={[{ id: "conta-1", name: "Caixa" }]}
+        contas={[{ id: "conta-1", name: "Cash" }]}
         podeEditar
         carregando={false}
         onCriar={onCriar}
@@ -267,10 +267,10 @@ describe("recorrências — o valor do todo-mês é lido na moeda da organizaç�
       />,
     );
 
-    await usuario.type(screen.getByLabelText("Nome do lançamento"), "Aluguel");
-    await usuario.selectOptions(screen.getByLabelText("Conta"), "conta-1");
-    await usuario.type(screen.getByLabelText("Valor"), "1,300");
-    await usuario.click(screen.getByRole("button", { name: "Adicionar" }));
+    await usuario.type(screen.getByLabelText("Entry name"), "Rent");
+    await usuario.selectOptions(screen.getByLabelText("Account"), "conta-1");
+    await usuario.type(screen.getByLabelText("Value"), "1,300");
+    await usuario.click(screen.getByRole("button", { name: "Add" }));
 
     expect(onCriar).toHaveBeenCalledWith(
       expect.objectContaining({ amount_cents: 130000, day_of_month: 5 }),

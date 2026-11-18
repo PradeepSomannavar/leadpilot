@@ -33,7 +33,7 @@ const MATERIAL: SourceRow = {
   agent_id: null,
   organization_id: "22222222-2222-4222-8222-222222222222",
   source_type: "documento",
-  name: "Política de troca",
+  name: "Exchange policy",
   status: "ready",
   last_index_status: "success",
   last_index_error: null,
@@ -67,7 +67,7 @@ describe("abrir o material pelo cartão (#3059)", () => {
 
     const abrir = screen.getByTestId(`material-abrir-${FONTE}`);
     expect(abrir.getAttribute("href")).toBe(`/app/ai/knowledge/sources/${FONTE}`);
-    expect(abrir.textContent).toContain("Ler o material");
+    expect(abrir.textContent).toContain("Read the material");
     // O nome do material também é porta: quem olha a grade clica no título.
     expect(screen.getByTestId(`material-abrir-nome-${FONTE}`).getAttribute("href")).toBe(
       `/app/ai/knowledge/sources/${FONTE}`,
@@ -78,6 +78,6 @@ describe("abrir o material pelo cartão (#3059)", () => {
     montar();
 
     expect(screen.queryByTestId(`material-abrir-${FONTE}`)).toBeNull();
-    expect(screen.getByText("Política de troca")).toBeTruthy();
+    expect(screen.getByText("Exchange policy")).toBeTruthy();
   });
 });

@@ -51,14 +51,14 @@ export async function updatePlatformTheme(input: unknown): Promise<UpdatePlatfor
       ok: false,
       error:
         escrita.error === "mfa_required"
-          ? "Confirme a verificação em duas etapas."
-          : "Esta ação exige acesso completo à instalação.",
+          ? "Confirm two-step verification."
+          : "This action requires full access to the installation.",
     };
   }
   const { user } = escrita.ctx;
   const usuarioAtual = await loadAuthUser();
   if (usuarioAtual?.support) {
-    return { ok: false, error: "Saia do acompanhamento administrativo antes de mudar a marca." };
+    return { ok: false, error: "Leave administrative monitoring before changing the brand." };
   }
 
   // `null` é escolha legítima ("Nenhum") e APAGA a linha; por isso `undefined`
@@ -66,7 +66,7 @@ export async function updatePlatformTheme(input: unknown): Promise<UpdatePlatfor
   // tema de uma instalação. `undefined` é payload inválido, e não vira consulta.
   const parsed = z.union([z.string().min(1).max(200), z.null()]).safeParse(input);
   if (!parsed.success)
-    return { ok: false, error: "Escolha um tema da lista de extensões instaladas." };
+    return { ok: false, error: "Choose a theme from the list of installed extensions." };
   const escolhido = parsed.data;
 
   let paleta: string | null = null;
@@ -74,14 +74,14 @@ export async function updatePlatformTheme(input: unknown): Promise<UpdatePlatfor
     const conferencia = await conferirTemaDaPlataforma(escolhido);
     if (!conferencia.ok) {
       if (conferencia.motivo === "banco_indisponivel") {
-        return { ok: false, error: "Não foi possível conferir a extensão agora. Tente de novo." };
+        return { ok: false, error: "We couldn't check the extension right now. Try again." };
       }
       return {
         ok: false,
         error:
           conferencia.motivo === "nao_instalada"
-            ? "Essa extensão não está mais instalada nesta instalação."
-            : "A extensão escolhida não oferece um tema válido.",
+            ? "That extension is no longer installed in this installation."
+            : "The chosen extension doesn't offer a valid theme.",
       };
     }
     paleta = conferencia.tema.palette;
@@ -95,7 +95,7 @@ export async function updatePlatformTheme(input: unknown): Promise<UpdatePlatfor
           ator: user.id,
         });
   if (!resultado.ok) {
-    return { ok: false, error: "Não foi possível gravar o tema no banco da instalação." };
+    return { ok: false, error: "We couldn't save the theme to the installation database." };
   }
 
   invalidarTemaDaPlataforma();

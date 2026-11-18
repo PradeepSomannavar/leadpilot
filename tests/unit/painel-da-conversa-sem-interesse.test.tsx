@@ -145,8 +145,8 @@ const leiturasDoResumo = () =>
  * não aparece" passariam antes de a resposta chegar e não provariam nada.
  */
 async function esperarResumo() {
-  if (cenario.resumoFalha) await screen.findAllByText("Não consegui ler estes dados.");
-  else await screen.findByText("Sem negócios.");
+  if (cenario.resumoFalha) await screen.findAllByText("Couldn't read this data.");
+  else await screen.findByText("No deals.");
 }
 
 beforeEach(() => {
@@ -169,7 +169,7 @@ describe("painel da conversa · sem interesse", () => {
     expect(cenario.post).not.toHaveBeenCalled();
     const dialogo = await screen.findByRole("alertdialog");
     expect(within(dialogo).getByText(/Só um administrador desfaz, na aba LGPD/)).toBeInTheDocument();
-    await u.click(within(dialogo).getByRole("button", { name: "Marcar sem interesse" }));
+    await u.click(within(dialogo).getByRole("button", { name: "Mark as not interested" }));
 
     await waitFor(() => expect(cenario.post).toHaveBeenCalledTimes(1));
     expect(String(cenario.post.mock.calls[0]?.[0])).toBe(`/api/v1/contacts/${CONTATO}/sem-interesse`);
@@ -180,7 +180,7 @@ describe("painel da conversa · sem interesse", () => {
     cenario.recusa = "sem_interesse";
     montar();
     await esperarResumo();
-    expect(within(screen.getByTestId("inbox-contato")).getByText("Sem interesse em ofertas")).toBeInTheDocument();
+    expect(within(screen.getByTestId("inbox-contato")).getByText("Not interested in offers")).toBeInTheDocument();
     expect(screen.queryByTestId("marcar-sem-interesse")).toBeNull();
   });
 
@@ -189,7 +189,7 @@ describe("painel da conversa · sem interesse", () => {
     montar();
     await esperarResumo();
     expect(screen.queryByTestId("marcar-sem-interesse")).toBeNull();
-    expect(screen.queryByText("Sem interesse em ofertas")).toBeNull();
+    expect(screen.queryByText("Not interested in offers")).toBeNull();
   });
 
   it("resumo em erro: o botão não aparece (a tela não conseguiu ver a recusa)", async () => {

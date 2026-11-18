@@ -129,7 +129,7 @@ describe("contatos da Agenda pelo nome exibido", () => {
   });
   it("sem nomes usa o fallback compartilhado, nunca uma opção vazia", async () => {
     linhas = [{ ...contato, display_name: null }];
-    expect((await buscar()).contacts).toEqual([{ id: ID, name: "Sem nome" }]);
+    expect((await buscar()).contacts).toEqual([{ id: ID, name: "No name" }]);
   });
   it("delimitadores do filtro não podem inserir condições no OR", async () => {
     await buscar({ q: "Cíntia%,name.ilike._(Nunes)\\" });
@@ -146,7 +146,7 @@ describe("contatos da Agenda pelo nome exibido", () => {
       </QueryClientProvider>,
     );
     const espera = { timeout: 5000 };
-    const campo = screen.getByLabelText("Quem será atendido");
+    const campo = screen.getByLabelText("Who will be attended to");
     expect(campo).toHaveAttribute("data-contact-id", "");
     fireEvent.focus(campo);
     fireEvent.change(campo, { target: { value: "Cíntia" } });

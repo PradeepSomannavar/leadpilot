@@ -113,7 +113,7 @@ export function ConditionForm({
     };
     const parsed = conditionConfigSchema.safeParse(candidato);
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? t("Configuração inválida."));
+      setError(parsed.error.issues[0]?.message ?? t("Invalid configuration."));
       return;
     }
     setError(null);
@@ -160,14 +160,14 @@ export function ConditionForm({
   return (
     <div className="space-y-3">
       <div className="space-y-2">
-        <Label htmlFor="cond-branching">{t("Como as regras decidem o caminho")}</Label>
+        <Label htmlFor="cond-branching">{t("How the rules decide the path")}</Label>
         <Select value={branching} onValueChange={(v) => pedirModo(v as Branching)}>
           <SelectTrigger id="cond-branching">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="combined">{t("Avaliar as regras juntas (uma saída de sim e uma de não)")}</SelectItem>
-            <SelectItem value="per_check">{t("Uma saída por regra")}</SelectItem>
+            <SelectItem value="combined">{t("Evaluate the rules together (one yes output and one no output)")}</SelectItem>
+            <SelectItem value="per_check">{t("One output per rule")}</SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -175,16 +175,16 @@ export function ConditionForm({
       {trocaPendente && (
         <div className="space-y-2 rounded-sm border border-warning bg-warning-bg p-2" data-testid="cond-troca-aviso">
           <p className="text-xs leading-snug text-warning-fg">
-            {t("Trocar de modo deixa")} {trocaPendente.orfas}{" "}
-            {trocaPendente.orfas === 1 ? t("ligação sem saída") : t("ligações sem saída")}{" "}
-            {t("neste nó. Elas continuam desenhadas, mas param de levar a lugar nenhum até você religá-las.")}
+            {t("Switching modes leaves")} {trocaPendente.orfas}{" "}
+            {trocaPendente.orfas === 1 ? t("connection with no output") : t("connections with no output")}{" "}
+            {t("on this node. They stay drawn, but stop leading anywhere until you reconnect them.")}
           </p>
           <div className="flex gap-2">
             <Button type="button" size="sm" onClick={() => aplicarModo(trocaPendente.modo)}>
-              {t("Trocar mesmo assim")}
+              {t("Switch anyway")}
             </Button>
             <Button type="button" size="sm" variant="ghost" onClick={() => setTrocaPendente(null)}>
-              {t("Cancelar")}
+              {t("Cancel")}
             </Button>
           </div>
         </div>
@@ -196,7 +196,7 @@ export function ConditionForm({
           que o subtítulo do card tinha. O texto é o do vocabulário, não meu. */}
       {!porRegra && (
         <div className="space-y-2">
-          <Label htmlFor="cond-combinator">{t("Seguir por aqui quando")}</Label>
+          <Label htmlFor="cond-combinator">{t("Follow this path when")}</Label>
           <Select
             value={combinator}
             onValueChange={(v) => {
@@ -223,12 +223,12 @@ export function ConditionForm({
         {checks.map((check, idx) => (
           <div key={check.id ?? idx} className="space-y-2 rounded-sm border border-border p-2" data-testid={`condition-check-${idx}`}>
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-text-muted">{t("Condição")} {idx + 1}</span>
+              <span className="text-xs font-medium text-text-muted">{t("Condition")} {idx + 1}</span>
               <Button
                 type="button"
                 variant="ghost"
                 size="icon"
-                aria-label={t("Remover condição")}
+                aria-label={t("Remove condition")}
                 disabled={checks.length <= 1}
                 onClick={() => {
                   const next = checks.filter((_, i) => i !== idx);
@@ -241,8 +241,8 @@ export function ConditionForm({
             </div>
             {porRegra && (
               <Input
-                aria-label={`${t("Nome da saída")} ${idx + 1}`}
-                placeholder={t("Nome desta saída (opcional)")}
+                aria-label={`${t("Output name")} ${idx + 1}`}
+                placeholder={t("Name for this output (optional)")}
                 value={check.label ?? ""}
                 onChange={(e) => {
                   const texto = e.target.value;
@@ -285,7 +285,7 @@ export function ConditionForm({
                 commit({ checks: next });
               }}
             >
-              <SelectTrigger aria-label={t("Campo")}>
+              <SelectTrigger aria-label={t("Field")}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -304,7 +304,7 @@ export function ConditionForm({
                 commit({ checks: next });
               }}
             >
-              <SelectTrigger aria-label={t("Operador")}>
+              <SelectTrigger aria-label={t("Operator")}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -332,8 +332,8 @@ export function ConditionForm({
               // primeira o publish recusa a regra (`campo_de_data_ausente`).
               <div className="grid gap-2">
                 <Input
-                  aria-label={t("Campo do negócio com a data")}
-                  placeholder={t("Ex.: fim_teste")}
+                  aria-label={t("Deal field with the date")}
+                  placeholder={t("E.g.: fim_teste")}
                   value={String((check as { key?: string }).key ?? "")}
                   onChange={(e) => {
                     const next = checks.map((c, i) =>
@@ -344,12 +344,12 @@ export function ConditionForm({
                   }}
                 />
                 <Input
-                  aria-label={t("Prazo em dias")}
+                  aria-label={t("Deadline in days")}
                   type="number"
                   inputMode="numeric"
                   min={0}
                   step={1}
-                  placeholder={t("0 = inclui hoje")}
+                  placeholder={t("0 = includes today")}
                   value={String(check.value)}
                   // Número no motor, como "passos dados": gravar o texto faria
                   // o prazo nunca ser comparável e a regra responder sempre não.
@@ -360,18 +360,18 @@ export function ConditionForm({
                 />
                 <p className="text-xs text-text-muted">
                   {t(
-                    "O campo é o mesmo nome usado na ficha do negócio. O prazo conta em dias de calendário no fuso da organização; 0 inclui o dia de hoje.",
+                    "The field is the same name used on the deal record. The deadline counts in calendar days in the organization's time zone; 0 includes today.",
                   )}
                 </p>
               </div>
             ) : CAMPOS_DA_CONDICAO[check.field].tipoDeValor === "numero" ? (
               <Input
-                aria-label={t("Valor")}
+                aria-label={t("Value")}
                 type="number"
                 inputMode="numeric"
                 min={0}
                 step={1}
-                placeholder={t("Ex.: 3")}
+                placeholder={t("E.g.: 3")}
                 value={String(check.value)}
                 // Passos é NÚMERO no motor. Gravar o texto digitado fazia
                 // `≥ "3"` nunca valer e `≠ "3"` valer sempre.
@@ -382,8 +382,8 @@ export function ConditionForm({
               />
             ) : (
               <Input
-                aria-label={t("Valor")}
-                placeholder={t("Valor")}
+                aria-label={t("Value")}
+                placeholder={t("Value")}
                 value={String(check.value)}
                 onChange={(e) => trocarValor(idx, e.target.value)}
               />
@@ -396,7 +396,7 @@ export function ConditionForm({
             )}
             {regraValeSempre(check.field, check.op, check.value) && (
               <p className="text-xs text-warning-fg" data-testid={`regra-vale-sempre-${idx}`}>
-                {t("Esta regra vale para todo contato. A saída dela leva todo mundo, e as saídas seguintes nunca são usadas.")}
+                {t("This rule applies to every contact. Its output leads everyone, and the following outputs are never used.")}
               </p>
             )}
           </div>
@@ -417,7 +417,7 @@ export function ConditionForm({
           commit({ checks: next });
         }}
       >
-        <Plus size={14} aria-hidden className="mr-1" /> {t("Condição")}
+        <Plus size={14} aria-hidden className="mr-1" /> {t("Condition")}
       </Button>
       {error && <p className="text-xs text-error-fg">{error}</p>}
     </div>
@@ -454,8 +454,8 @@ function ValorDeEtapa({
   return (
     <>
       <Select value={conhecida ? valor : ""} onValueChange={onEscolher} disabled={carregando || falhou || semEtapas}>
-        <SelectTrigger aria-label={t("Valor")} aria-invalid={solta}>
-          <SelectValue placeholder={carregando ? t("Carregando etapas…") : t("Escolha a etapa")} />
+        <SelectTrigger aria-label={t("Value")} aria-invalid={solta}>
+          <SelectValue placeholder={carregando ? t("Loading stages…") : t("Choose the stage")} />
         </SelectTrigger>
         <SelectContent>
           {funis.map((funil) => (
@@ -472,19 +472,19 @@ function ValorDeEtapa({
       </Select>
       {falhou && (
         <p className="text-xs text-warning-fg" data-testid="regra-etapas-indisponiveis">
-          {t("Não consegui carregar as etapas agora. O que estava escolhido continua salvo — recarregue a página para escolher outra.")}
+          {t("I couldn't load the stages right now. What was chosen is still saved — reload the page to choose another one.")}
         </p>
       )}
       {semEtapas && (
         <p className="text-xs text-error-fg">
-          {t("Nenhuma etapa ativa encontrada — crie o funil antes de usar esta regra.")}
+          {t("No active stage found — create the pipeline before using this rule.")}
         </p>
       )}
       {solta && (
         <p className="text-xs text-warning-fg" data-testid="regra-etapa-solta">
           {temFormaDeId(valor)
-            ? t("A etapa escolhida não está mais na lista de etapas ativas — foi arquivada ou apagada. Escolha outra.")
-            : `“${valor}” ${t("foi digitado à mão e não é uma etapa do funil. Escolha a etapa na lista — do jeito que está, esta regra nunca decide nada.")}`}
+            ? t("The chosen stage is no longer in the list of active stages — it was archived or deleted. Choose another one.")
+            : `“${valor}” ${t("was typed by hand and isn't a pipeline stage. Choose the stage from the list — as it stands, this rule never decides anything.")}`}
         </p>
       )}
     </>

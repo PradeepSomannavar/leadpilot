@@ -41,10 +41,10 @@ export async function DELETE(_req: NextRequest, { params }: RouteParams): Promis
     .eq("conversation_id", id)
     .eq("organization_id", org.orgId)
     .maybeSingle();
-  if (!note) return fail("not_found", t("Nota não encontrada."), 404, { requestId });
+  if (!note) return fail("not_found", t("Note not found."), 404, { requestId });
 
   if (note.created_by_user_id !== user.id && !roleAtLeast(org.role, "manager")) {
-    return fail("forbidden", t("Só o autor ou manager+ pode apagar esta nota."), 403, { requestId });
+    return fail("forbidden", t("Only the author or manager+ can delete this note."), 403, { requestId });
   }
 
   const { data: deleted, error } = await supabase
@@ -55,8 +55,8 @@ export async function DELETE(_req: NextRequest, { params }: RouteParams): Promis
     .eq("organization_id", org.orgId)
     .select("id")
     .maybeSingle();
-  if (error) return fail("internal_error", "Erro ao excluir nota.", 500, { requestId });
-  if (!deleted) return fail("not_found", t("Nota não encontrada."), 404, { requestId });
+  if (error) return fail("internal_error", "Error deleting note.", 500, { requestId });
+  if (!deleted) return fail("not_found", t("Note not found."), 404, { requestId });
 
   void audit({
     action: "conversation.note_deleted",

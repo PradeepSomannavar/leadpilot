@@ -16,7 +16,7 @@ vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn() } }));
 const link: LinkRastreavel = {
   id: "11223344-1111-4111-8111-112233445566",
   organization_id: "org-a",
-  name: "Campanha",
+  name: "Campaign",
   whatsapp_e164: "+5511999999999",
   message_template: "Quero saber mais [ref:ANTIGO]",
   use_case: "site",
@@ -90,7 +90,7 @@ describe("links rastreáveis", () => {
     expect(from).toHaveBeenCalledWith("meta_ads_click_refs");
     expect(insert.mock.calls[0]![0].query_raw).toEqual({
       utm_source: "organico",
-      utm_campaign: "Campanha",
+      utm_campaign: "Campaign",
     });
   });
   it.each(["resposta", "excecao"])(

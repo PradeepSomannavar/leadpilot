@@ -193,7 +193,7 @@ describe("Composer + modo nota interna", () => {
     // DOM porque o Radix põe o resto da tela em `aria-hidden` com o dialog
     // aberto, e `getByRole` respeita isso.
     const botaoResponder = [...document.querySelectorAll("button")].find(
-      (b) => b.textContent?.trim() === "Responder",
+      (b) => b.textContent?.trim() === "Reply",
     );
     expect(botaoResponder, "o toggle Responder existe, escondido pelo modal").toBeTruthy();
     fireEvent.click(botaoResponder!);

@@ -74,7 +74,7 @@ async function entrar(page: import("@playwright/test").Page, creds: Creds) {
   await page.goto("/login");
   await page.getByLabel(/e-?mail/i).fill(usuario.email);
   await page.getByLabel(/senha/i).fill(creds.password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app(\/|$)/, { timeout: 20_000 });
 }
 
@@ -194,11 +194,11 @@ test("o tipo NASCE com responsável — e quem escolhe 'Definir depois' recebe a
   // ── O seletor NOMEIA GENTE ────────────────────────────────────────────────
   // Ele oferecia `0c4f9a1e · admin`: escolher responsável entre fragmentos de
   // UUID não é escolha, é adivinhação.
-  await linhaComDono.getByRole("button", { name: "Editar" }).click();
+  await linhaComDono.getByRole("button", { name: "Edit" }).click();
   const seletor = page.getByTestId(/^editar-dono-/).first();
   await expect(seletor).toBeVisible({ timeout: 15_000 });
   const rotulos = await seletor.locator("option").allInnerTexts();
-  const dePessoa = rotulos.filter((r) => r !== "Sem responsável");
+  const dePessoa = rotulos.filter((r) => r !== "No owner");
   expect(dePessoa.length, "o seletor não oferece pessoa nenhuma").toBeGreaterThan(0);
   expect(
     dePessoa.every((r) => /^[0-9a-f]{8} · \w+$/.test(r.trim())),
@@ -271,7 +271,7 @@ test("desativar tira o tipo da tela de marcar, e reativar o traz de volta", asyn
   const linha = page.getByTestId("lista-de-tipos").getByRole("listitem").filter({ hasText: nome });
   await expect(linha).toBeVisible({ timeout: 20_000 });
 
-  await linha.getByRole("button", { name: "Desativar" }).click();
+  await linha.getByRole("button", { name: "Disable" }).click();
 
   // Continua NA LISTA, marcado como desativado — `calendar_appointments` aponta
   // para o tipo, e apagar levaria junto a história de que consulta foi feita.
@@ -281,7 +281,7 @@ test("desativar tira o tipo da tela de marcar, e reativar o traz de volta", asyn
   ).toBeVisible({ timeout: 20_000 });
   await expect(linha).toContainText("desativado");
   await expect(
-    linha.getByRole("button", { name: "Reativar" }),
+    linha.getByRole("button", { name: "Reactivate" }),
     "desativei e não há caminho de volta",
   ).toBeVisible();
 
@@ -301,14 +301,14 @@ test("desativar tira o tipo da tela de marcar, e reativar o traz de volta", asyn
   // clique não consegue nem recriar com o mesmo nome.
   await page.goto("/app/settings/tenant/agenda");
   await expect(page.getByTestId("tipos-de-agendamento-config")).toBeVisible({ timeout: 20_000 });
-  await linha.getByRole("button", { name: "Reativar" }).click();
+  await linha.getByRole("button", { name: "Reactivate" }).click();
 
   await expect(
     linha.getByText("desativado"),
     "cliquei em Reativar e o tipo continua marcado como desativado",
   ).toHaveCount(0, { timeout: 20_000 });
   await expect(
-    linha.getByRole("button", { name: "Desativar" }),
+    linha.getByRole("button", { name: "Disable" }),
     "o tipo voltou mas a lista não oferece desligar de novo",
   ).toBeVisible();
 
@@ -356,7 +356,7 @@ test("ligo o aviso do compromisso pela tela, e ele fica ligado", async ({ page }
     "o tipo nasceu com o aviso LIGADO — ninguém escolheu isso",
   ).toHaveCount(0);
 
-  await linha.getByRole("button", { name: "Editar" }).click();
+  await linha.getByRole("button", { name: "Edit" }).click();
   const caixa = linha.getByTestId(/^editar-lembrete-[0-9a-f]/).first();
   const minutos = linha.getByTestId(/^editar-lembrete-minutos-/).first();
   await expect(caixa).toBeVisible({ timeout: 15_000 });
@@ -390,17 +390,17 @@ test("ligo o aviso do compromisso pela tela, e ele fica ligado", async ({ page }
   ).toBeVisible({ timeout: 20_000 });
   await expect(depois).toContainText("60 min");
 
-  await depois.getByRole("button", { name: "Editar" }).click();
+  await depois.getByRole("button", { name: "Edit" }).click();
   const texto = depois.getByTestId(/^editar-lembrete-texto-/).first();
   await expect(texto).toBeEnabled();
   await texto.fill("Oi {{nome}}, te espero {{dia}} às {{hora}}.");
   await depois.getByTestId(/^salvar-/).first().click();
 
-  await expect(depois).toContainText("texto próprio", { timeout: 20_000 });
+  await expect(depois).toContainText("custom text", { timeout: 20_000 });
   await page.reload();
   const gravado = page.getByTestId("lista-de-tipos").getByRole("listitem").filter({ hasText: nome });
-  await expect(gravado).toContainText("texto próprio", { timeout: 20_000 });
-  await gravado.getByRole("button", { name: "Editar" }).click();
+  await expect(gravado).toContainText("custom text", { timeout: 20_000 });
+  await gravado.getByRole("button", { name: "Edit" }).click();
   await expect(gravado.getByTestId(/^editar-lembrete-texto-/).first()).toHaveValue(
     "Oi {{nome}}, te espero {{dia}} às {{hora}}.",
   );
@@ -428,16 +428,16 @@ test("escolho o canal do lembrete, recarrego e volto ao automático", async ({ p
     await page.getByTestId("salvar-novo-tipo").click();
     const linha = page.getByTestId("lista-de-tipos").getByRole("listitem").filter({ hasText: nome });
     await expect(linha).toBeVisible();
-    await linha.getByRole("button", { name: "Editar", exact: true }).click();
+    await linha.getByRole("button", { name: "Edit", exact: true }).click();
     const canal = linha.getByTestId(/^editar-lembrete-canal-/);
     await expect(canal).toBeDisabled();
     await linha.getByTestId(/^editar-lembrete-[0-9a-f]/).first().check();
     await expect(canal).toBeEnabled();
     await canal.selectOption(id);
     await linha.getByTestId(/^salvar-/).first().click();
-    await expect(linha.getByRole("button", { name: "Editar", exact: true })).toBeVisible();
+    await expect(linha.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
     await page.reload();
-    await linha.getByRole("button", { name: "Editar", exact: true }).click();
+    await linha.getByRole("button", { name: "Edit", exact: true }).click();
     await expect(canal).toHaveValue(id);
     const persistido = await db.from("calendar_event_types").select("reminder_channel_session_id")
       .eq("organization_id", creds.org_id).eq("name", nome).single();
@@ -446,9 +446,9 @@ test("escolho o canal do lembrete, recarrego e volto ao automático", async ({ p
     await page.screenshot({ path: "evidence/calendario/remetente-do-lembrete.png", fullPage: true });
     await canal.selectOption("");
     await linha.getByTestId(/^salvar-/).first().click();
-    await expect(linha.getByRole("button", { name: "Editar", exact: true })).toBeVisible();
+    await expect(linha.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
     await page.reload();
-    await linha.getByRole("button", { name: "Editar", exact: true }).click();
+    await linha.getByRole("button", { name: "Edit", exact: true }).click();
     await expect(canal).toHaveValue("");
     const limpo = await db.from("calendar_event_types").select("reminder_channel_session_id")
       .eq("organization_id", creds.org_id).eq("name", nome).single();

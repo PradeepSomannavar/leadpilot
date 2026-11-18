@@ -129,16 +129,16 @@ describe("#3732 — a recusa do envio leva para a conversa que continua", () => 
     erroDoEnvio.valor = recusaComContinua("Bruno Vendedor");
     const { onAbrirConversa } = renderComposer();
 
-    const campo = screen.getByLabelText("Mensagem") as HTMLTextAreaElement;
+    const campo = screen.getByLabelText("Message") as HTMLTextAreaElement;
     fireEvent.change(campo, { target: { value: "bom dia" } });
-    await userEvent.click(screen.getByLabelText("Enviar"));
+    await userEvent.click(screen.getByLabelText("Send"));
 
     expect(sendMutate).toHaveBeenCalledTimes(1);
     const faixa = screen.getByTestId("conversa-continua-em-outro-numero");
     expect(faixa).toHaveTextContent("pelo número de Bruno Vendedor");
     expect(faixa).toHaveTextContent("Abra a conversa para responder.");
 
-    await userEvent.click(screen.getByRole("button", { name: "Abrir a conversa" }));
+    await userEvent.click(screen.getByRole("button", { name: "Open the conversation" }));
     expect(onAbrirConversa).toHaveBeenCalledWith(CONVERSA_NOVA);
   });
 
@@ -146,14 +146,14 @@ describe("#3732 — a recusa do envio leva para a conversa que continua", () => 
     erroDoEnvio.valor = recusaComContinua("Ana Vendedora", true);
     renderComposer();
 
-    const campo = screen.getByLabelText("Mensagem") as HTMLTextAreaElement;
+    const campo = screen.getByLabelText("Message") as HTMLTextAreaElement;
     fireEvent.change(campo, { target: { value: "bom dia" } });
-    await userEvent.click(screen.getByLabelText("Enviar"));
+    await userEvent.click(screen.getByLabelText("Send"));
 
     // Depois da recusa: o campo desabilitado — é o MESMO `isDisabled` de
     // sempre (o que trava campo, anexo, emoji e envio), não um segundo caminho.
-    expect(screen.getByLabelText("Mensagem")).toBeDisabled();
-    expect(screen.getByLabelText("Enviar")).toBeDisabled();
+    expect(screen.getByLabelText("Message")).toBeDisabled();
+    expect(screen.getByLabelText("Send")).toBeDisabled();
 
     // E a frase é a do PRÓPRIO número, não a de outra pessoa.
     expect(screen.getByTestId("conversa-continua-em-outro-numero")).toHaveTextContent(
@@ -171,11 +171,11 @@ describe("#3732 — a recusa do envio leva para a conversa que continua", () => 
     );
     renderComposer();
 
-    const campo = screen.getByLabelText("Mensagem") as HTMLTextAreaElement;
+    const campo = screen.getByLabelText("Message") as HTMLTextAreaElement;
     fireEvent.change(campo, { target: { value: "bom dia" } });
-    await userEvent.click(screen.getByLabelText("Enviar"));
+    await userEvent.click(screen.getByLabelText("Send"));
 
     expect(screen.queryByTestId("conversa-continua-em-outro-numero")).toBeNull();
-    expect(screen.getByLabelText("Mensagem")).not.toBeDisabled();
+    expect(screen.getByLabelText("Message")).not.toBeDisabled();
   });
 });

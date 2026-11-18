@@ -105,7 +105,7 @@ const cred = {
   id,
   organization_id: org,
   provider: "anthropic",
-  label: "Produção",
+  label: "Production",
   api_key_last4: "abcd",
 };
 
@@ -123,7 +123,7 @@ function versao(over: {
     status: over.status ?? "superseded",
     ai_agents: {
       id: "a1",
-      name: over.nome ?? "Atendimento",
+      name: over.nome ?? "Support",
       archived_at: over.arquivado ? "2026-01-01T00:00:00Z" : null,
       published_version_id: null,
     },
@@ -161,7 +161,7 @@ beforeEach(() => {
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
     org: { orgId: org, role: "admin", name: "Org" },
-    user: { id: "actor", idioma: "pt-BR" },
+    user: { id: "actor", idioma: "en" },
   } as Awaited<ReturnType<typeof requireRole>>);
 });
 
@@ -274,7 +274,7 @@ describe("a pré-checagem do DELETE enxerga o mesmo conjunto da FK", () => {
     expect(body.error.code).toBe("credential_in_use");
     expect(body.error.message).not.toContain("Remova as versões");
     // A saída que EXISTE continua sendo a da #1142: editar no lugar.
-    expect(body.error.message).toContain("Editar credencial");
+    expect(body.error.message).toContain("Edit credential");
     expect(audit).not.toHaveBeenCalled();
   });
 });

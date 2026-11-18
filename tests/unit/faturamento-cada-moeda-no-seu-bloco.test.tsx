@@ -140,15 +140,15 @@ describe("faturamento com UMA moeda — a tela de antes", () => {
     montar();
     await screen.findByTestId("resumo-de-comandas");
 
-    expect(cartao(document.body, "Entrou")).toBe("R$ 150,00");
-    expect(cartao(document.body, "Saldo")).toBe("R$ 120,00");
-    expect(cartao(document.body, "Ticket médio")).toBe("R$ 75,00");
+    expect(cartao(document.body, "In")).toBe("R$ 150,00");
+    expect(cartao(document.body, "Balance")).toBe("R$ 120,00");
+    expect(cartao(document.body, "Average ticket")).toBe("R$ 75,00");
     expect(semNbsp(screen.getByTestId("resumo-de-comandas").textContent ?? "")).toContain(
       "R$ 150,00 faturado",
     );
     expect(screen.queryByTestId("bloco-BRL")).toBeNull();
     expect(
-      screen.queryByText("Moedas diferentes não se somam: cada uma tem o seu bloco."),
+      screen.queryByText("Different currencies aren't added together: each one has its own block."),
     ).toBeNull();
   });
 
@@ -157,8 +157,8 @@ describe("faturamento com UMA moeda — a tela de antes", () => {
     montar("BRL");
     await screen.findByTestId("resumo-de-comandas");
 
-    expect(cartao(document.body, "Entrou")).toBe("R$ 0,00");
-    expect(cartao(document.body, "Ticket médio")).toBe("R$ 0,00");
+    expect(cartao(document.body, "In")).toBe("R$ 0,00");
+    expect(cartao(document.body, "Average ticket")).toBe("R$ 0,00");
   });
 
   it("só em euro, os valores saem em euro — e nenhum em real", async () => {
@@ -166,8 +166,8 @@ describe("faturamento com UMA moeda — a tela de antes", () => {
     montar("BRL");
     await screen.findByTestId("resumo-de-comandas");
 
-    expect(cartao(document.body, "Entrou")).toBe("200,00 €");
-    expect(cartao(document.body, "Ticket médio")).toBe("200,00 €");
+    expect(cartao(document.body, "In")).toBe("200,00 €");
+    expect(cartao(document.body, "Average ticket")).toBe("200,00 €");
     expect(semNbsp(document.body.textContent ?? "")).not.toContain("R$");
   });
 });
@@ -180,12 +180,12 @@ describe("faturamento com DUAS moedas — um bloco para cada, nada somado", () =
     const euro = screen.getByTestId("bloco-EUR");
 
     expect(
-      screen.getByText("Moedas diferentes não se somam: cada uma tem o seu bloco."),
+      screen.getByText("Different currencies aren't added together: each one has its own block."),
     ).toBeTruthy();
-    expect(cartao(real, "Entrou")).toBe("R$ 150,00");
-    expect(cartao(real, "Ticket médio")).toBe("R$ 75,00");
-    expect(cartao(euro, "Entrou")).toBe("200,00 €");
-    expect(cartao(euro, "Ticket médio")).toBe("200,00 €");
+    expect(cartao(real, "In")).toBe("R$ 150,00");
+    expect(cartao(real, "Average ticket")).toBe("R$ 75,00");
+    expect(cartao(euro, "In")).toBe("200,00 €");
+    expect(cartao(euro, "Average ticket")).toBe("200,00 €");
     expect(semNbsp(within(euro).getByText("Ana").parentElement?.textContent ?? "")).toContain(
       "20,00 €",
     );

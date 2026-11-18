@@ -36,29 +36,29 @@ export function LembreteDeCasoParado({ inicial }: { inicial: Lembrete }) {
   function intervaloEmPalavras(horas: number): string {
     if (horas % 24 === 0) {
       const dias = horas / 24;
-      return dias === 1 ? t("1 dia") : t("{n} dias").replace("{n}", String(dias));
+      return dias === 1 ? t("1 day") : t("{n} days").replace("{n}", String(dias));
     }
-    return horas === 1 ? t("1 hora") : t("{n} horas").replace("{n}", String(horas));
+    return horas === 1 ? t("1 hour") : t("{n} hours").replace("{n}", String(horas));
   }
 
   function salvar() {
     startTransition(async () => {
       const resultado = await atualizarLembreteDeCasoParado(valor);
       if (resultado.ok) {
-        toast.success(t("Lembrete de caso parado salvo."));
+        toast.success(t("Stalled case reminder saved."));
         return;
       }
       if (resultado.error === "mfa_required") return irAoDesafioDeMfa();
-      toast.error(t("Não foi possível salvar o lembrete de caso parado."));
+      toast.error(t("We couldn't save the stalled case reminder."));
     });
   }
 
   return (
     <Card className="space-y-3 p-4" data-testid="lembrete-de-caso-parado">
-      <h2 className="text-sm font-medium">{t("Lembrete de caso parado")}</h2>
+      <h2 className="text-sm font-medium">{t("Stalled case reminder")}</h2>
       <p className="text-xs text-muted-foreground">
         {t(
-          "Quando um caso espera uma decisão da equipe, esta Central volta a avisar. O relógio começa quando o caso chega à equipe e recomeça quando o cliente responde.",
+          "When a case is waiting for a team decision, this Center alerts again. The clock starts when the case reaches the team and restarts when the customer replies.",
         )}
       </p>
       <label className="flex items-start gap-2 text-sm">
@@ -68,11 +68,11 @@ export function LembreteDeCasoParado({ inicial }: { inicial: Lembrete }) {
           onChange={(e) => setValor({ ...valor, ligado: e.target.checked })}
           className="mt-1"
         />
-        <span>{t("Lembrar a equipe dos casos parados")}</span>
+        <span>{t("Remind the team about stalled cases")}</span>
       </label>
       <div className="flex flex-wrap gap-3">
         <label className="text-sm max-md:w-full">
-          {t("Lembrar a cada")}{" "}
+          {t("Remind every")}{" "}
           <select
             className="ml-2 rounded-md border bg-background p-2 max-md:mt-1 max-md:ml-0 max-md:block max-md:w-full max-md:min-h-11"
             value={valor.intervaloHoras}
@@ -87,7 +87,7 @@ export function LembreteDeCasoParado({ inicial }: { inicial: Lembrete }) {
           </select>
         </label>
         <label className="text-sm max-md:w-full">
-          {t("Avisos por espera")}{" "}
+          {t("Alerts per wait")}{" "}
           <select
             className="ml-2 rounded-md border bg-background p-2 max-md:mt-1 max-md:ml-0 max-md:block max-md:w-full max-md:min-h-11"
             value={valor.teto}
@@ -103,7 +103,7 @@ export function LembreteDeCasoParado({ inicial }: { inicial: Lembrete }) {
         </label>
       </div>
       <Button type="button" size="sm" disabled={isPending} onClick={salvar}>
-        {t("Salvar lembrete")}
+        {t("Save reminder")}
       </Button>
     </Card>
   );

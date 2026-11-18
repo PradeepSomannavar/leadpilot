@@ -44,7 +44,7 @@ const pointerQualifica = {
 const NO_DE_GATILHO = {
   id: "t",
   type: "trigger",
-  label: "Cliente voltou",
+  label: "Client came back",
   position: { x: 0, y: 0 },
   config: {},
 };
@@ -60,7 +60,7 @@ function grafoPublicado(no: Record<string, unknown>) {
 const grafoDeTextoFixo = grafoPublicado({
   id: "a",
   type: "action",
-  label: "Aviso",
+  label: "Alert",
   position: { x: 0, y: 120 },
   config: { mode: "text", body: "Oi! Vi que você sumiu." },
 });
@@ -69,7 +69,7 @@ const grafoDeTextoFixo = grafoPublicado({
 const grafoQuePedeIa = grafoPublicado({
   id: "a",
   type: "action",
-  label: "Resposta da IA",
+  label: "AI reply",
   position: { x: 0, y: 120 },
   config: { mode: "ai_message", prompt_hint: "retome a conversa" },
 });

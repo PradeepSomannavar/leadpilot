@@ -45,7 +45,7 @@ describe("loseLeadSchema", () => {
   });
 
   it("accepts a non-empty reason", () => {
-    const r = loseLeadSchema.safeParse({ lost_reason: "Sem orçamento" });
+    const r = loseLeadSchema.safeParse({ lost_reason: "No budget" });
     expect(r.success).toBe(true);
   });
 });

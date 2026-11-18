@@ -24,7 +24,7 @@ vi.mock("@/hooks/inbox/useMessageTemplates", () => ({
   useMessageTemplates: () => ({
     data: [
       { id: "1", title: "Meu Pessoal", body: "Oi {{primeiro_nome}}", shortcut: "oi", owner_user_id: "u1" },
-      { id: "2", title: "Política da Equipe", body: "Política de troca", shortcut: null, owner_user_id: null },
+      { id: "2", title: "Política da Equipe", body: "Exchange policy", shortcut: null, owner_user_id: null },
       { id: "3", title: "Pessoal do Outro", body: "Segredo do colega", shortcut: null, owner_user_id: "u2" },
       {
         id: "4",
@@ -36,7 +36,7 @@ vi.mock("@/hooks/inbox/useMessageTemplates", () => ({
       },
       {
         id: "5",
-        title: "Tabela",
+        title: "Table",
         body: "Olha a tabela",
         shortcut: null,
         owner_user_id: null,
@@ -106,16 +106,16 @@ describe("TemplatesClient", () => {
     expect(screen.getByText("Meu Pessoal")).toBeInTheDocument();
     expect(screen.getByText("Política da Equipe")).toBeInTheDocument();
     expect(screen.getByText("Pessoal do Outro")).toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: "Editar resposta rápida" })).toHaveLength(1);
-    expect(screen.getAllByRole("button", { name: "Excluir resposta rápida" })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: "Edit quick reply" })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: "Delete quick reply" })).toHaveLength(1);
   });
 
   it("manager vê ações no próprio E no compartilhado, mas não no pessoal de outro", () => {
     busca = "";
     render(wrap(<TemplatesClient canShare={true} currentUserId="u1" />));
     // próprio (u1) + 3 compartilhados (null) editáveis; pessoal de u2 não → 4 pares.
-    expect(screen.getAllByRole("button", { name: "Editar resposta rápida" })).toHaveLength(4);
-    expect(screen.getAllByRole("button", { name: "Excluir resposta rápida" })).toHaveLength(4);
+    expect(screen.getAllByRole("button", { name: "Edit quick reply" })).toHaveLength(4);
+    expect(screen.getAllByRole("button", { name: "Delete quick reply" })).toHaveLength(4);
   });
 
   it("recurso de áudio leva o selo 🎧 e NÃO o de imagens; o de imagem leva o de imagens", () => {
@@ -125,6 +125,6 @@ describe("TemplatesClient", () => {
 
     expect(within(itemDe("Áudio Boas-vindas")).getByText(/Áudio$/)).toBeInTheDocument();
     expect(within(itemDe("Áudio Boas-vindas")).queryByText(/Imagens/)).toBeNull();
-    expect(within(itemDe("Tabela")).getByText(/Imagens/)).toBeInTheDocument();
+    expect(within(itemDe("Table")).getByText(/Imagens/)).toBeInTheDocument();
   });
 });

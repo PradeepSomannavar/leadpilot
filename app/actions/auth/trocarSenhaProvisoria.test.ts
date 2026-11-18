@@ -71,14 +71,14 @@ function usuarioCom(senhaProvisoria: boolean | undefined, extra: Record<string, 
   return {
     id: USER_ID,
     email: "pessoa@empresa.test",
-    full_name: "Pessoa",
+    full_name: "Person",
     avatar_url: null,
     is_platform_admin: false,
     idioma: "pt-BR",
     organizations: [
       {
         organization_id: ORG,
-        organization_name: "Empresa",
+        organization_name: "Business",
         role: "agent",
         org_status: "active",
         senha_provisoria: senhaProvisoria,
@@ -178,7 +178,7 @@ describe("trocarSenhaProvisoria — o gate do primeiro acesso", () => {
 
   it("sessão de acompanhamento (suporte) nunca é obrigada a trocar", async () => {
     h.loadAuthUser.mockResolvedValue(
-      usuarioCom(true, { support: { status: "active", organization_id: ORG, name: "Empresa", access_mode: "full" } }),
+      usuarioCom(true, { support: { status: "active", organization_id: ORG, name: "Business", access_mode: "full" } }),
     );
     const res = await trocarSenhaProvisoria(entrada);
     expect(res).toMatchObject({ ok: false, error: "not_required" });

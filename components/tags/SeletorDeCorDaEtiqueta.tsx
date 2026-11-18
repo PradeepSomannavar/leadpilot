@@ -52,7 +52,7 @@ export function SeletorDeCorDaEtiqueta({ cor, onChange, tag, disabled, rotulo }:
   const podeDefinir =
     !!activeOrg && ROLE_RANK[activeOrg.role] >= ROLE_RANK.manager;
   if (!podeDefinir) return null;
-  const rotuloDoGatilho = rotulo ?? t("Cor da etiqueta");
+  const rotuloDoGatilho = rotulo ?? t("Tag color");
 
   return (
     <Popover open={aberto} onOpenChange={setAberto}>
@@ -115,12 +115,12 @@ export function SeletorDeCorDaEtiqueta({ cor, onChange, tag, disabled, rotulo }:
               setAberto(false);
             }}
           >
-            {t("Sem cor")}
+            {t("No color")}
           </Button>
         </div>
         {tag ? (
           <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
-            <span>{t("Prévia:")}</span>
+            <span>{t("Preview:")}</span>
             <ChipDeEtiqueta tag={tag} cor={cor ?? undefined} />
           </div>
         ) : null}

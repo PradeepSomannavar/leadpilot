@@ -91,14 +91,14 @@ function instanteDoCompositor(): { instante: Date; fuso: string } {
 function avisoDeRascunhoIndisponivel(motivo: MotivoDeRecusa, t: (texto: string) => string): string {
   switch (motivo) {
     case "outra_conversa":
-      return t("O texto sugerido pertence a outra conversa. A conversa abriu sem ele.");
+      return t("The suggested text belongs to another conversation. The conversation opened without it.");
     case "usado":
-      return t("O texto sugerido já foi usado. A conversa abriu sem ele.");
+      return t("The suggested text was already used. The conversation opened without it.");
     case "expirado":
-      return t("O texto sugerido expirou. A conversa abriu sem ele.");
+      return t("The suggested text expired. The conversation opened without it.");
     case "nao_encontrado":
     default:
-      return t("O texto sugerido não foi encontrado. A conversa abriu sem ele.");
+      return t("The suggested text wasn't found. The conversation opened without it.");
   }
 }
 
@@ -762,7 +762,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
     // precisa editar antes de mandar.
     if (motivoDoCuringaLiteral(template.body, contato)) {
       toast.warning(
-        t("Contato sem nome no CRM: {{nome}}/{{primeiro_nome}} ficaram literais no texto. Edite antes de enviar."),
+        t("Contact without a name in the CRM: {{nome}}/{{primeiro_nome}} stayed literal in the text. Edit before sending."),
       );
     }
 
@@ -1058,7 +1058,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
             data-testid="arraste-de-arquivo"
             className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-sm border-2 border-dashed border-primary bg-primary/10 px-3 text-center text-xs font-medium text-primary"
           >
-            {t("Solte o arquivo para anexar")}
+            {t("Drop the file to attach")}
           </div>
         )}
         {/* A CONVERSA CONTINUA EM OUTRO NÚMERO (#3732) — a faixa que diz PARA
@@ -1080,7 +1080,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
               variant="outline"
               onClick={() => onAbrirConversa?.(continuaAqui.conversaId)}
             >
-              {t("Abrir a conversa")}
+              {t("Open the conversation")}
             </Button>
           </div>
         )}
@@ -1127,9 +1127,9 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
             <p className="min-w-0 flex-1 text-muted-foreground">
               {rascunho.leitura.estado === "sugerido" ? (
                 <>
-                  {t("Texto sugerido por")}{" "}
+                  {t("Text suggested by")}{" "}
                   <span className="font-medium text-foreground">{rascunho.leitura.origem}</span>.{" "}
-                  {t("Revise antes de enviar.")}
+                  {t("Review before sending.")}
                 </>
               ) : (
                 avisoDeRascunhoIndisponivel(rascunho.leitura.motivo, t)
@@ -1149,7 +1149,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
             className="mb-1.5 flex items-start gap-2 rounded-md border-l-2 border-warning bg-warning-bg px-2 py-1.5 text-xs text-warning-fg"
           >
             <p className="min-w-0 flex-1">
-              {t("Contato sem nome no CRM: {{nome}}/{{primeiro_nome}} ficaram literais no texto. Edite antes de enviar.")}
+              {t("Contact without a name in the CRM: {{nome}}/{{primeiro_nome}} stayed literal in the text. Edit before sending.")}
             </p>
           </div>
         )}
@@ -1163,7 +1163,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
             className="mb-1.5 flex items-start gap-2 rounded-md border-l-2 border-primary bg-muted/60 px-2 py-1.5 text-xs"
           >
             <p className="min-w-0 flex-1 text-muted-foreground">
-              {t("Assuma esta conversa para responder.")}
+              {t("Take over this conversation to reply.")}
             </p>
           </div>
         )}
@@ -1178,7 +1178,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
                 : "text-muted-foreground hover:bg-muted",
             )}
           >
-            {t("Responder")}
+            {t("Reply")}
           </button>
           <button
             type="button"
@@ -1190,7 +1190,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
                 : "text-muted-foreground hover:bg-muted",
             )}
           >
-            {t("Nota interna")}
+            {t("Internal note")}
           </button>
         </div>
         {/*
@@ -1207,18 +1207,18 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
           <div className="mb-1 flex items-start gap-2 rounded-md border-l-2 border-primary bg-muted/60 px-2 py-1.5">
             <div className="min-w-0 flex-1">
               <div className="text-[11px] font-medium text-primary">
-                {respondendo.direction === "outbound" ? t("Você") : t("Cliente")}
+                {respondendo.direction === "outbound" ? t("You") : t("Client")}
               </div>
               <div className="line-clamp-2 text-xs text-muted-foreground">
                 {respondendo.type === "contact"
-                  ? resolveSharedContact(respondendo)?.name || t("Contato")
-                  : respondendo.body?.trim() || t("(sem texto)")}
+                  ? resolveSharedContact(respondendo)?.name || t("Contact")
+                  : respondendo.body?.trim() || t("(no text)")}
               </div>
             </div>
             <button
               type="button"
               onClick={onCancelarResposta}
-              aria-label={t("Cancelar resposta")}
+              aria-label={t("Cancel reply")}
               className="inline-flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground lg:size-auto lg:p-0.5"
             >
               <X className="size-4" />
@@ -1237,7 +1237,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
             dica={
               rascunhoNoCampo
                 ? t(
-                    "A resposta rápida substitui o texto do campo. Envie ou apague o rascunho antes.",
+                    "The quick reply replaces the text in the field. Send or delete the draft first.",
                   )
                 : undefined
             }
@@ -1354,13 +1354,13 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
             // essa informação não pode depender de abrir um diálogo.
             placeholder={
               mode === "note"
-                ? t("Escreva uma nota interna… (só o time vê)")
-                : t("Escreva uma mensagem…")
+                ? t("Write an internal note… (only the team sees it)")
+                : t("Write a message…")
             }
             title={
               mode === "note"
-                ? t("Enter salva a nota · Shift+Enter quebra linha")
-                : t("Enter envia · Shift+Enter quebra linha")
+                ? t("Enter saves the note · Shift+Enter adds a line break")
+                : t("Enter sends · Shift+Enter adds a line break")
             }
             className={cn(
               // 16px abaixo do `md`: o Safari do iPhone AMPLIA a página ao focar
@@ -1370,7 +1370,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
               "placeholder:text-muted-foreground focus:ring-1 focus:ring-ring focus:outline-hidden",
             )}
             disabled={mode === "note" ? isDisabled : respostaBarrada}
-            aria-label={t("Mensagem")}
+            aria-label={t("Message")}
           />
           {agendamentoLigado && mode === "reply" ? (
             <MensagensAgendadasBotao
@@ -1387,7 +1387,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
               className="shrink-0"
               onClick={handleSubmit}
               disabled={(mode === "note" ? isDisabled : envioBarrado) || !text.trim()}
-              aria-label={t("Enviar")}
+              aria-label={t("Send")}
             >
               <PaperPlaneTilt size={16} weight="fill" aria-hidden />
             </Button>

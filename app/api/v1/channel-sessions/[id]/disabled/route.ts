@@ -26,7 +26,7 @@ export async function GET(_req: NextRequest, { params }: Context): Promise<Respo
     .select("metadata").eq("organization_id", auth.org.orgId).eq("id", id)
     .is("archived_at", null).maybeSingle();
   if (error) return fail("internal_error", "Não foi possível carregar o estado do canal.", 500, { requestId });
-  if (!data) return fail("not_found", "Canal não encontrado.", 404, { requestId });
+  if (!data) return fail("not_found", "Channel not found.", 404, { requestId });
   return ok({ disabled: canalDesativado(data.metadata) }, { requestId });
 }
 
@@ -46,7 +46,7 @@ export async function PATCH(req: NextRequest, { params }: Context): Promise<Resp
     p_org: auth.org.orgId, p_canal: id, p_desativado: parsed.data.disabled,
   });
   if (error) return fail("internal_error", "Não foi possível salvar o estado do canal. Verifique se o banco está atualizado.", 500, { requestId });
-  if (data !== 1) return fail("not_found", "Canal não encontrado.", 404, { requestId });
+  if (data !== 1) return fail("not_found", "Channel not found.", 404, { requestId });
   void audit({
     action: parsed.data.disabled ? "channel.disabled" : "channel.enabled", actorUserId: auth.user.id,
     organizationId: auth.org.orgId, resourceType: "channel_session", resourceId: id, requestId,

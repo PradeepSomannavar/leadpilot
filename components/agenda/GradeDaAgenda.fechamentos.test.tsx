@@ -34,7 +34,7 @@ const PARCIAL: FechamentoDaGrade = {
   responsavelId: "ana",
   comeca: "2026-11-03T17:00:00.000Z",
   termina: "2026-11-03T18:30:00.000Z",
-  motivo: "Banco",
+  motivo: "Bank",
 };
 /** A quinta, 05/11, inteira em São Paulo. */
 const DIA_TODO: FechamentoDaGrade = {
@@ -82,8 +82,8 @@ describe("a faixa fechada na semana", () => {
     expect(faixa.style.top).toBe("0px");
     // 07h às 22h = 15 horas × 48px.
     expect(faixa.style.height).toBe("720px");
-    expect(faixa).toHaveTextContent("Fechado");
-    expect(faixa).toHaveTextContent("o dia todo");
+    expect(faixa).toHaveTextContent("Closed");
+    expect(faixa).toHaveTextContent("all day");
   });
 
   it("um 'dia todo' de outro fuso vira dois pedaços, um em cada dia da grade", () => {
@@ -106,7 +106,7 @@ describe("a faixa fechada na semana", () => {
   it("não intercepta o ponteiro e fica ABAIXO do card que já estava marcado ali", () => {
     const card: Agendamento = {
       id: "c1",
-      titulo: "Consulta",
+      titulo: "Consultation",
       responsavelId: "ana",
       comeca: "2026-11-03T17:00:00.000Z",
       termina: "2026-11-03T17:45:00.000Z",

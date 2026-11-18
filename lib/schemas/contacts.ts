@@ -260,18 +260,18 @@ function normalizarTelefoneBR(valor: string): string {
  * do E.164 do perfil (sem o `+55`), em vez de escrito à mão: um exemplo
  * cravado envelhece calado no dia em que o perfil mudar.
  */
-export function mensagemDoTelefone(perfil: PerfilDoPais, idioma: Idioma = "pt-BR"): string {
+export function mensagemDoTelefone(perfil: PerfilDoPais, idioma: Idioma = "en"): string {
   // #4242, item 1: a frase é a MESMA nos dois lados (schema e API), e passa pelo
   // dicionário para a interface de quem opera em espanhol não receber português.
   if (perfil.codigo !== PAIS_PADRAO) {
-    return traduzir("Telefone deve estar em formato E.164 ({exemplo})", idioma).replace(
+    return traduzir("Phone must be in E.164 format ({exemplo})", idioma).replace(
       "{exemplo}",
       perfil.telefoneExemplo,
     );
   }
   const exemploNacional = perfil.telefoneExemplo.replace(/^\+55/, "");
   return traduzir(
-    "Telefone deve ter DDD + número (ex.: {exemplo}) ou o formato E.164 ({exemploE164})",
+    "Phone must have area code + number (e.g.: {exemplo}) or the E.164 format ({exemploE164})",
     idioma,
   )
     .replace("{exemplo}", exemploNacional)

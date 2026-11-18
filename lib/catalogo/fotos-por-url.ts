@@ -107,7 +107,7 @@ async function baixar(
       await assertUrlDeMidiaSegura(alvo);
     } catch {
       return {
-        motivo: frase(t("a foto aponta para um endereço que o servidor não pode acessar: {url}"), {
+        motivo: frase(t("the photo points to an address the server can't access: {url}"), {
           url: alvo,
         }),
       };
@@ -120,7 +120,7 @@ async function baixar(
         signal: AbortSignal.timeout(PRAZO_MS),
       });
     } catch {
-      return { motivo: frase(t("não consegui baixar a foto: {url}"), { url: alvo }) };
+      return { motivo: frase(t("I couldn't download the photo: {url}"), { url: alvo }) };
     }
 
     const desvio = resposta.headers.get("location");
@@ -128,13 +128,13 @@ async function baixar(
       try {
         alvo = new URL(desvio, alvo).toString();
       } catch {
-        return { motivo: frase(t("não consegui baixar a foto: {url}"), { url: alvo }) };
+        return { motivo: frase(t("I couldn't download the photo: {url}"), { url: alvo }) };
       }
       continue;
     }
     if (!resposta.ok) {
       return {
-        motivo: frase(t("não consegui baixar a foto (HTTP {status}): {url}"), {
+        motivo: frase(t("I couldn't download the photo (HTTP {status}): {url}"), {
           status: String(resposta.status),
           url: alvo,
         }),
@@ -146,7 +146,7 @@ async function baixar(
     const declarado = Number(resposta.headers.get("content-length") ?? 0);
     if (declarado > TAMANHO_MAXIMO_DA_FOTO) {
       await resposta.body?.cancel().catch(() => undefined);
-      return { motivo: frase(t("a foto passa de 5 MB: {url}"), { url: alvo }) };
+      return { motivo: frase(t("the photo is over 5 MB: {url}"), { url: alvo }) };
     }
     let bytes: Uint8Array | null;
     try {
@@ -154,21 +154,21 @@ async function baixar(
     } catch {
       // Headers válidos não garantem corpo completo: o prazo ou a conexão
       // podem falhar durante a leitura. A recusa permite limpar fotos parciais.
-      return { motivo: frase(t("não consegui baixar a foto: {url}"), { url: alvo }) };
+      return { motivo: frase(t("I couldn't download the photo: {url}"), { url: alvo }) };
     }
     if (!bytes) {
-      return { motivo: frase(t("a foto passa de 5 MB: {url}"), { url: alvo }) };
+      return { motivo: frase(t("the photo is over 5 MB: {url}"), { url: alvo }) };
     }
     const tipo = farejarTipo(bytes);
     if (!tipo) {
       return {
-        motivo: frase(t("o endereço não devolveu uma foto JPG ou PNG: {url}"), { url: alvo }),
+        motivo: frase(t("the address didn't return a JPG or PNG photo: {url}"), { url: alvo }),
       };
     }
     return { bytes, tipo };
   }
 
-  return { motivo: frase(t("o link redireciona vezes demais: {url}"), { url }) };
+  return { motivo: frase(t("the link redirects too many times: {url}"), { url }) };
 }
 
 /**
@@ -201,7 +201,7 @@ export async function guardarFotosPorUrl(pedido: Pedido): Promise<ResultadoDasFo
       .upload(caminho, baixada.bytes, { contentType: tipo, upsert: false });
     if (error) {
       await limpar();
-      return { ok: false, motivo: frase(t("não consegui guardar a foto: {url}"), { url }) };
+      return { ok: false, motivo: frase(t("I couldn't store the photo: {url}"), { url }) };
     }
     caminhos.push(caminho);
   }

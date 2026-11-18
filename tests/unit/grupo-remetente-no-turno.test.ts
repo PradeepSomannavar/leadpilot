@@ -20,7 +20,7 @@ import { buildOpeningMessage } from "@/lib/agent-engine/agent/abertura/ritual";
 import type { LeadContext } from "@/lib/agent-engine/edge/crm/get-lead-context";
 
 const DONA = { name: "Dona", phone: "+5511999990000" };
-const CLIENTE = { name: "Cliente", phone: "+5511888880000" };
+const CLIENTE = { name: "Client", phone: "+5511888880000" };
 
 const contextoDeGrupo: LeadContext = {
   lead_id: "contato-do-grupo",
@@ -43,7 +43,7 @@ const contextoDeGrupo: LeadContext = {
 
 const contextoUmParaUm: LeadContext = {
   ...contextoDeGrupo,
-  contact: { ...contextoDeGrupo.contact, name: "Cliente", phone: "+5511888880000" },
+  contact: { ...contextoDeGrupo.contact, name: "Client", phone: "+5511888880000" },
   messages: [
     { direction: "inbound", body: "Bom dia, tudo bem?", sent_at: "2026-10-20T09:00:00-03:00" },
     { direction: "outbound", body: "Bom dia! Em que posso ajudar?", sent_at: "2026-10-20T09:01:00-03:00" },

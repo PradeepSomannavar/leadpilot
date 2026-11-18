@@ -94,7 +94,7 @@ function recomendar(
   janelaEmDias: number,
 ): string {
   if (sinal === "recem_ligada") {
-    return "Ligada há pouco tempo. Ainda não houve atendimento em que ela fosse útil — volte aqui depois de alguns dias.";
+    return "Turned on recently. There hasn't been a support interaction where it was useful yet — check back here in a few days.";
   }
   switch (sinal) {
     case "so_falha":
@@ -108,11 +108,11 @@ function recomendar(
       // (que o sistema oferece sozinho) ou uma capacidade desligada DEPOIS de
       // já ter sido usada. Dizer "é o caso do pedido de ajuda humana" mente na
       // segunda hipótese, e foi o que a prova em tela pegou.
-      return "O agente usou esta capacidade sem ela estar ligada nesta configuração. Ou ela foi desligada depois de já ter sido usada, ou é o pedido de ajuda humana — esse o sistema oferece sozinho quando o repasse para uma pessoa está ativado.";
+      return "The agent used this capability without it being turned on in this configuration. Either it was turned off after already being used, or it's the human-help request — the system offers that one on its own when handoff to a person is enabled.";
     case "nunca_usada":
       return `Ligada e nunca usada nos últimos ${janelaEmDias} dias. Ela ocupa uma das vagas e concorre com as outras quando o agente escolhe o que fazer — considere desligar.`;
     case "so_em_teste":
-      return "Só foi usada nos seus testes. Nenhum atendimento real precisou dela ainda.";
+      return "It's only been used in your tests. No real support interaction has needed it yet.";
     case "saudavel":
       return uso.em_teste > 0
         ? `${uso.total} usos, nenhuma falha (${uso.em_teste} em teste).`
@@ -180,7 +180,7 @@ export function montarUsoDeCapacidades(input: MontarUsoInput): CapacidadeComUso[
       // Capacidade que saiu do catálogo entre a configuração e agora: mostrar o
       // id cru é feio, mas sumir com a linha esconderia uso real do agente.
       rotulo: conhecida?.rotulo ?? name,
-      o_que_toca: conhecida?.o_que_toca ?? "Capacidade removida do sistema",
+      o_que_toca: conhecida?.o_que_toca ?? "Capability removed from the system",
       risco: conhecida?.risco ?? "atencao",
       ligada,
       total,

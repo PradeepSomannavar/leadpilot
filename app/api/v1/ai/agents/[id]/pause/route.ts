@@ -43,9 +43,9 @@ export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
     .eq("organization_id", activeOrg.orgId)
     .maybeSingle();
 
-  if (!existing) return fail("not_found", t("Agent não encontrado."), 404, { requestId });
+  if (!existing) return fail("not_found", t("Agent not found."), 404, { requestId });
   if (existing.archived_at) {
-    return fail("state_conflict", "Agent arquivado.", 409, { requestId });
+    return fail("state_conflict", "Agent archived.", 409, { requestId });
   }
 
   const previousVersionId = existing.published_version_id as string | null;
@@ -56,7 +56,7 @@ export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
     .eq("id", id)
     .eq("organization_id", activeOrg.orgId);
 
-  if (error) return fail("internal_error", "Erro ao pausar agent.", 500, { requestId });
+  if (error) return fail("internal_error", "Error pausing agent.", 500, { requestId });
 
   void audit({
     action: "ai_agent.paused",

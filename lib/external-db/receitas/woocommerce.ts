@@ -71,8 +71,8 @@ export const RECEITA_WOOCOMMERCE_PRODUTOS: DefinicaoDeReceita = {
   id: "woocommerce-produtos",
   familia: "woocommerce",
   motores: ["mysql"],
-  rotulo: "Produtos da loja WooCommerce",
-  resumo: "Os produtos publicados da loja: título, preço, SKU e estoque.",
+  rotulo: "WooCommerce store products",
+  resumo: "The store's published products: title, price, SKU and stock.",
   descricao:
     "Lê os produtos publicados do WordPress/WooCommerce: título, preço, SKU e estoque. " +
     "O prefixo é o que aparece antes de _posts no banco do WordPress (padrão wp_). " +

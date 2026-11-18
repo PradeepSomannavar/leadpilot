@@ -222,7 +222,7 @@ export function createBrasilApiClient(
         return {
           ok: false,
           code: "invalid_cep",
-          message: "CEP deve ter 8 dígitos.",
+          message: "Postal code must have 8 digits.",
         };
       }
 

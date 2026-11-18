@@ -609,7 +609,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     return fail("unauthenticated", "Auth required.", 401, { requestId });
   }
   const authUser = await loadAuthUser();
-  const t = (texto: string) => traduzir(texto, authUser?.idioma ?? "pt-BR");
+  const t = (texto: string) => traduzir(texto, authUser?.idioma ?? "en");
 
   // O funil vem PRIMEIRO, sozinho: é desta linha — a única que a RLS do caller
   // deixou passar — que sai a organização do quadro (#4321). Ela é a org da
@@ -621,7 +621,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .eq("id", pipelineId)
     .maybeSingle();
   if (pipelineErr) return fail("internal_error", pipelineErr.message, 500, { requestId });
-  if (!pipeline) return fail("resource_not_found", t("Pipeline não encontrado."), 404, { requestId });
+  if (!pipeline) return fail("resource_not_found", t("Pipeline not found."), 404, { requestId });
 
   const organizationId = (pipeline as Pipeline).organization_id;
 

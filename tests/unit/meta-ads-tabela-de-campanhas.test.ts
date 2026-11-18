@@ -282,9 +282,9 @@ describe("custo por resultado", () => {
 
 describe("rótulo do indicador", () => {
   it("traduz os indicadores vistos na conta real", () => {
-    expect(rotuloDoIndicador("actions:offsite_conversion.fb_pixel_lead")).toBe("Cadastros");
+    expect(rotuloDoIndicador("actions:offsite_conversion.fb_pixel_lead")).toBe("Registrations");
     expect(rotuloDoIndicador("actions:onsite_conversion.messaging_conversation_started_7d")).toBe(
-      "Conversas iniciadas",
+      "Conversations started",
     );
   });
 

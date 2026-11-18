@@ -7,7 +7,7 @@ import { traduzir } from "@/lib/i18n/dicionario";
 import { tituloDaTelaPublica } from "@/lib/i18n/titulo-da-tela-publica";
 
 // A aba no idioma do visitante, como o corpo (`lib/i18n/titulo-da-tela-publica.ts`).
-export const generateMetadata = () => tituloDaTelaPublica((t) => t("Verificação em duas etapas"));
+export const generateMetadata = () => tituloDaTelaPublica((t) => t("Two-step verification"));
 
 export default async function MfaChallengePage({
   searchParams,
@@ -33,9 +33,9 @@ export default async function MfaChallengePage({
   return (
     <div className="space-y-6">
       <div className="space-y-1.5 text-center">
-        <h1 className="text-2xl font-semibold tracking-tight">{t("Verificação em duas etapas")}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("Two-step verification")}</h1>
         <p className="text-sm text-muted-foreground">
-          {t("Digite o código de 6 dígitos do seu autenticador.")}
+          {t("Enter the 6-digit code from your authenticator.")}
         </p>
       </div>
       <MfaForm next={next} />

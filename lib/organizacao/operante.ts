@@ -81,7 +81,7 @@ export class OrgNaoOperanteError extends ApiError {
     readonly organizationId: string,
     readonly orgStatus: string | null = null,
   ) {
-    super(403, "org_suspended", undefined, "", "A conta desta empresa está suspensa.");
+    super(403, "org_suspended", undefined, "", "This company's account is suspended.");
     this.name = "OrgNaoOperanteError";
   }
 }

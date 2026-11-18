@@ -284,7 +284,7 @@ function fotosDoItem(
   if (urls.length > MAXIMO_DE_FOTOS) {
     return {
       ok: false,
-      motivo: t("o item traz {quantidade} fotos — o produto aceita até {limite}")
+      motivo: t("the item has {quantidade} photos — the product accepts up to {limite}")
         .replace("{quantidade}", String(urls.length))
         .replaceAll("{limite}", String(MAXIMO_DE_FOTOS)),
     };
@@ -300,7 +300,7 @@ function fotosDoItem(
     if (!parsed || !ESQUEMAS_DE_FOTO.has(parsed.protocol) || parsed.hostname === "") {
       return {
         ok: false,
-        motivo: t('foto não reconhecida ("{url}") — use o endereço completo, começando com http:// ou https://').replace(
+        motivo: t('photo not recognized ("{url}") — use the full address, starting with http:// or https://').replace(
           "{url}",
           () => url,
         ),
@@ -417,7 +417,7 @@ export function planejarRodada(registros: readonly unknown[], opcoes: OpcoesDoPl
   registros.forEach((registro, indice) => {
     const posicao = `#${indice + 1}`;
     if (registro === null || typeof registro !== "object" || Array.isArray(registro)) {
-      plano.errosPorItem.push({ referencia: posicao, motivo: t("o item do feed não é um objeto") });
+      plano.errosPorItem.push({ referencia: posicao, motivo: t("the feed item isn't an object") });
       return;
     }
 
@@ -433,7 +433,7 @@ export function planejarRodada(registros: readonly unknown[], opcoes: OpcoesDoPl
     if (idExterno === "") {
       plano.errosPorItem.push({
         referencia: posicao,
-        motivo: t("item sem id externo — o feed precisa de uma coluna de identificação"),
+        motivo: t("item without an external id — the feed needs an identifier column"),
       });
       return;
     }
@@ -442,7 +442,7 @@ export function planejarRodada(registros: readonly unknown[], opcoes: OpcoesDoPl
     if (vistosNoFeed.has(chave)) {
       plano.errosPorItem.push({
         referencia: idExterno,
-        motivo: t('id externo repetido no feed ("{id}") — só o primeiro vale').replace("{id}", () => idExterno),
+        motivo: t('external id repeated in the feed ("{id}") — only the first one counts').replace("{id}", () => idExterno),
       });
       return;
     }
@@ -450,7 +450,7 @@ export function planejarRodada(registros: readonly unknown[], opcoes: OpcoesDoPl
 
     const nome = textoNormalizado(campos.get("nome"));
     if (nome === "") {
-      plano.errosPorItem.push({ referencia: idExterno, motivo: t("item sem nome do produto") });
+      plano.errosPorItem.push({ referencia: idExterno, motivo: t("item without a product name") });
       return;
     }
 
@@ -459,7 +459,7 @@ export function planejarRodada(registros: readonly unknown[], opcoes: OpcoesDoPl
     if (preco_cents === null) {
       plano.errosPorItem.push({
         referencia: idExterno,
-        motivo: t('preço não reconhecido ("{valor}") — escreva assim: 5.499,00').replace("{valor}", () => precoBruto),
+        motivo: t('price not recognized ("{valor}") — write it like this: 5.499,00').replace("{valor}", () => precoBruto),
       });
       return;
     }
@@ -474,7 +474,7 @@ export function planejarRodada(registros: readonly unknown[], opcoes: OpcoesDoPl
     if (!quantidade.ok) {
       plano.errosPorItem.push({
         referencia: idExterno,
-        motivo: t('quantidade inválida ("{valor}") — use um número inteiro').replace(
+        motivo: t('invalid quantity ("{valor}") — use a whole number').replace(
           "{valor}",
           () => textoNormalizado(campos.get("quantidade")),
         ),
@@ -564,7 +564,7 @@ export function planejarRodada(registros: readonly unknown[], opcoes: OpcoesDoPl
   const ativos = [...porChave.values()].filter((produto) => produto.ativo);
   if (vistosNoFeed.size === 0) {
     if (ativos.length > 0) {
-      plano.recusa = t("o feed não trouxe nenhum item reconhecível — nenhum produto foi desativado");
+      plano.recusa = t("the feed didn't bring any recognizable item — no product was deactivated");
     }
     return plano;
   }
@@ -574,7 +574,7 @@ export function planejarRodada(registros: readonly unknown[], opcoes: OpcoesDoPl
   }
   if (ativos.length >= MINIMO_PARA_O_TETO && plano.desativar.length * 2 > ativos.length) {
     plano.recusa = t(
-      "o feed desativaria {quantidade} de {total} produtos ativos, mais da metade — nada foi aplicado. Confira o feed; para tirar esses produtos de linha, desative-os na tela de Produtos",
+      "the feed would deactivate {quantidade} of {total} active products, more than half — nothing was applied. Check the feed; to discontinue those products, deactivate them on the Products screen",
     )
       .replace("{quantidade}", String(plano.desativar.length))
       .replace("{total}", String(ativos.length));

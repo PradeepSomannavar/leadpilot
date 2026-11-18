@@ -190,7 +190,7 @@ describe("createMcpAgentDraft — a criação canônica também confere", () => 
     });
     return { db: { query } as never, sqls };
   }
-  const corpo = (skill_names: string[] | null) => ({ name: "Agente", version: { ...BASE, skill_names } });
+  const corpo = (skill_names: string[] | null) => ({ name: "Agent", version: { ...BASE, skill_names } });
 
   it("nome inexistente lança skill_scope_invalid antes de qualquer INSERT", async () => {
     const { db, sqls } = dbFalso(["agendamento"]);

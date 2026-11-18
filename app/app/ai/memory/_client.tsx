@@ -120,12 +120,12 @@ export function PesoDaMemoria({
   return (
     <div className="flex flex-col gap-1">
       <span className="text-xs text-muted-foreground" data-testid="memoria-peso">
-        {content.length} {t("caracteres")} · ≈{tokens} {t("tokens")}
+        {content.length} {t("characters")} · ≈{tokens} {t("tokens")}
       </span>
       {tokens > limite ? (
         <p className="text-xs text-warning-fg" data-testid="memoria-peso-aviso">
           {t(
-            "Este texto vai inteiro em toda resposta de todo agente, várias leituras por mensagem. Regra que vale para um agente só rende mais no prompt dele; o que tem prazo pode virar aprendizado com validade.",
+            "This text goes in full into every reply from every agent, read several times per message. A rule that applies to a single agent works better in that agent's prompt; anything with a deadline can become a learning with an expiry date.",
           )}
         </p>
       ) : null}
@@ -134,13 +134,13 @@ export function PesoDaMemoria({
 }
 
 const ERROS_DO_LIMITE: Record<ErroLimiteDoPeso, string> = {
-  invalido: "Use um número inteiro de tokens dentro da faixa do campo.",
-  sessao: "Sua sessão expirou. Entre de novo.",
-  somente_leitura: "Acompanhamento somente leitura ou encerrado.",
-  sem_empresa: "Nenhuma empresa ativa.",
-  sem_permissao: "Só um administrador pode mudar esse limite.",
-  mfa: "Confirme a verificação em duas etapas nesta sessão.",
-  falha: "Não consegui salvar essa mudança agora.",
+  invalido: "Use a whole number of tokens within the field's range.",
+  sessao: "Your session expired. Sign in again.",
+  somente_leitura: "Read-only or closed follow-up.",
+  sem_empresa: "No active company.",
+  sem_permissao: "Only an administrator can change this limit.",
+  mfa: "Confirm two-step verification in this session.",
+  falha: "I couldn't save that change right now.",
 };
 
 /**
@@ -163,11 +163,11 @@ export function LimiteDoAviso({
   const recomendacao = (
     <>
       <p className="text-xs text-muted-foreground">
-        {t("Recomendado:")} {LIMITE_RECOMENDADO_DO_PESO_DA_MEMORIA.toLocaleString(tagDoIdioma)} {t("tokens")}.{" "}
-        {t("A memória vai inteira em toda resposta de todo agente; o aviso só informa, nada é cortado.")}
+        {t("Recommended:")} {LIMITE_RECOMENDADO_DO_PESO_DA_MEMORIA.toLocaleString(tagDoIdioma)} {t("tokens")}.{" "}
+        {t("The memory goes in full into every reply from every agent; the warning only informs, nothing is cut.")}
       </p>
       <p className="text-xs text-muted-foreground">
-        {t("Vale para toda a empresa. Só administradores podem mudar.")}
+        {t("Applies to the whole company. Only administrators can change it.")}
       </p>
     </>
   );
@@ -176,7 +176,7 @@ export function LimiteDoAviso({
     return (
       <div className="flex flex-col gap-1">
         <p className="text-xs text-muted-foreground" data-testid="memoria-limite">
-          {t("Mostrar o aviso de peso acima de")} {limite.toLocaleString(tagDoIdioma)} {t("tokens")}
+          {t("Show the weight warning above")} {limite.toLocaleString(tagDoIdioma)} {t("tokens")}
         </p>
         {recomendacao}
       </div>
@@ -190,7 +190,7 @@ export function LimiteDoAviso({
       const r = await definirLimiteDoPesoDaMemoria(valor);
       if (r.ok) {
         onSalvo(r.valor);
-        toast.success(t("Salvo"));
+        toast.success(t("Saved"));
       } else {
         toast.error(t(ERROS_DO_LIMITE[r.erro]));
       }
@@ -201,7 +201,7 @@ export function LimiteDoAviso({
     <div className="flex flex-col gap-1">
       <form onSubmit={salvar} className="flex flex-wrap items-center gap-2" data-testid="memoria-limite">
         <Label htmlFor="memoria-limite-tokens" className="text-xs font-normal text-muted-foreground">
-          {t("Mostrar o aviso de peso acima de")}
+          {t("Show the weight warning above")}
         </Label>
         <Input
           id="memoria-limite-tokens"
@@ -217,7 +217,7 @@ export function LimiteDoAviso({
         />
         <span className="text-xs text-muted-foreground">{t("tokens")}</span>
         <Button type="submit" size="sm" variant="outline" disabled={salvando || Number(texto) === limite}>
-          {salvando ? t("Salvando…") : t("Salvar")}
+          {salvando ? t("Saving…") : t("Save")}
         </Button>
       </form>
       {recomendacao}
@@ -302,8 +302,8 @@ export function OrgMemoryClient({
   // em vez de a tela chamar de "manual" o que a IA anotou.
   const rotuloDaOrigem: Record<OrigemDaMemoria, string> = {
     manual: t("manual"),
-    flywheel: t("aprendido automaticamente"),
-    agent: t("anotado pelo agente"),
+    flywheel: t("learned automatically"),
+    agent: t("noted by the agent"),
   };
   const { data, isError, isFetching, isFetchedAfterMount, refetch } = useOrgMemory(initialState);
   const document = data?.document ?? null;
@@ -364,7 +364,7 @@ export function OrgMemoryClient({
     publish.mutate(content, {
       onSuccess: (res) => {
         toast.success(
-          `${t("Versão")} v${res.data.version_number} ${t("publicada — já vale para todos os agentes.")}`,
+          `${t("Version")} v${res.data.version_number} ${t("published — it already applies to all agents.")}`,
         );
       },
       onError: showApiError,
@@ -375,7 +375,7 @@ export function OrgMemoryClient({
     setContent(versionContent);
     setHistoryTarget(null);
     toast.info(
-      `${t("Conteúdo da")} v${versionNumber} ${t('carregado no editor. Clique em "Publicar versão" para confirmar.')}`,
+      `${t("Content of the")} v${versionNumber} ${t('loaded into the editor. Click "Publish version" to confirm.')}`,
     );
   }
 
@@ -386,7 +386,7 @@ export function OrgMemoryClient({
       { title: title.trim(), body: body.trim(), valid_until: validUntil || null },
       {
         onSuccess: () => {
-          toast.success(t("Aprendizado adicionado."));
+          toast.success(t("Learning added."));
           setTitle("");
           setBody("");
           setValidUntil("");
@@ -401,7 +401,7 @@ export function OrgMemoryClient({
     setValidity.mutate(
       { id, valid_until: dia || null },
       {
-        onSuccess: () => toast.success(t("Validade atualizada.")),
+        onSuccess: () => toast.success(t("Expiration updated.")),
         onError: showApiError,
       },
     );
@@ -412,7 +412,7 @@ export function OrgMemoryClient({
       { id, status: next },
       {
         onSuccess: () => {
-          toast.success(next === "archived" ? t("Aprendizado arquivado.") : t("Aprendizado reativado."));
+          toast.success(next === "archived" ? t("Learning archived.") : t("Learning reactivated."));
         },
         onError: showApiError,
       },
@@ -431,10 +431,10 @@ export function OrgMemoryClient({
           role="alert"
           data-testid="memoria-leitura-falhou"
         >
-          <h2 className="font-medium">{t("Não consegui ler a memória agora")}</h2>
+          <h2 className="font-medium">{t("I couldn't read the memory right now")}</h2>
           <p className="mt-1 text-sm text-muted-foreground">
             {t(
-              "A página não conseguiu buscar o que está salvo — isso não quer dizer que a memória esteja vazia, e os agentes continuam usando o que já foi publicado. Tente de novo em instantes.",
+              "The page couldn't fetch what's saved — that doesn't mean the memory is empty, and the agents keep using what has already been published. Try again in a moment.",
             )}
           </p>
           <Button
@@ -445,7 +445,7 @@ export function OrgMemoryClient({
             disabled={isFetching}
             data-testid="memoria-tentar-de-novo"
           >
-            {isFetching ? t("Tentando…") : t("Tentar de novo")}
+            {isFetching ? t("Trying…") : t("Try again")}
           </Button>
         </Card>
       )}
@@ -453,24 +453,24 @@ export function OrgMemoryClient({
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <CardTitle>{t("Documento da organização")}</CardTitle>
+              <CardTitle>{t("Organization document")}</CardTitle>
               <CardDescription>
                 {t(
-                  'O texto-base que qualquer agente de IA lê antes de responder — como a "política da casa" que todo atendente novo teria que decorar.',
+                  'The base text every AI agent reads before responding — like the "house policy" every new agent would have to memorize.',
                 )}
               </CardDescription>
             </div>
             {document ? (
               <Badge variant="success">
-                v{document.version_number} {t("ativa")}
+                v{document.version_number} {t("active")}
               </Badge>
             ) : falhaDoDocumento ? (
               // Não é "nada publicado": é "não deu para ler".
               <Badge variant="neutral" data-testid="memoria-documento-falha">
-                {t("Não consegui ler a versão ativa")}
+                {t("I couldn't read the active version")}
               </Badge>
             ) : (
-              <Badge variant="neutral">{t("Nenhuma versão publicada ainda")}</Badge>
+              <Badge variant="neutral">{t("No version published yet")}</Badge>
             )}
           </div>
         </CardHeader>
@@ -479,7 +479,7 @@ export function OrgMemoryClient({
             value={content}
             onChange={(e) => setContent(e.target.value)}
             placeholder={t(
-              "Ex.: Nunca prometa desconto sem confirmar com um humano. Horário de atendimento: 9h–18h, seg-sex. Sempre chame o cliente pelo primeiro nome.",
+              "E.g.: Never promise a discount without confirming with a human. Support hours: 9am–6pm, Mon-Fri. Always call the client by their first name.",
             )}
             className="min-h-[220px] font-mono text-[13px]"
           />
@@ -491,21 +491,21 @@ export function OrgMemoryClient({
             <div className="flex items-center gap-2">
               {!canPublish && (
                 <span className="text-xs text-muted-foreground">
-                  {t("Somente admins podem publicar uma nova versão.")}
+                  {t("Only admins can publish a new version.")}
                 </span>
               )}
               <Button
                 onClick={handlePublish}
                 disabled={!canSubmitPublish || publish.isPending}
               >
-                {publish.isPending ? t("Publicando…") : t("Publicar versão")}
+                {publish.isPending ? t("Publishing…") : t("Publish version")}
               </Button>
             </div>
           </div>
 
           {versions.length > 0 ? (
             <div className="mt-4 border-t border-border pt-3">
-              <p className="mb-2 text-xs font-medium text-muted-foreground">{t("Histórico de versões")}</p>
+              <p className="mb-2 text-xs font-medium text-muted-foreground">{t("Version history")}</p>
               <ul className="flex flex-col gap-1">
                 {versions.map((v) => (
                   <li key={v.id}>
@@ -518,7 +518,7 @@ export function OrgMemoryClient({
                       <span className="text-xs text-muted-foreground">{formatDate(v.created_at, tagDoIdioma)}</span>
                       {document?.version_id === v.id && (
                         <Badge variant="success" className="text-[10px]">
-                          {t("ativa")}
+                          {t("active")}
                         </Badge>
                       )}
                     </button>
@@ -531,7 +531,7 @@ export function OrgMemoryClient({
               className="mt-4 border-t border-border pt-3 text-xs text-muted-foreground"
               data-testid="memoria-versoes-falha"
             >
-              {t("Não consegui ler o histórico de versões agora.")}
+              {t("I couldn't read the version history right now.")}
             </p>
           ) : null}
         </CardContent>
@@ -541,15 +541,15 @@ export function OrgMemoryClient({
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <CardTitle>{t("Aprendizados")}</CardTitle>
+              <CardTitle>{t("Learnings")}</CardTitle>
               <CardDescription>
                 {t(
-                  "Fatos e correções pontuais que os agentes também levam em conta — adicionados à mão ou aprendidos automaticamente pelo sistema a partir de conversas reais.",
+                  "Specific facts and corrections the agents also take into account — added by hand or learned automatically by the system from real conversations.",
                 )}
               </CardDescription>
             </div>
             <Button variant="secondary" size="sm" onClick={() => setFormOpen((v) => !v)}>
-              <Plus /> {t("Novo aprendizado")}
+              <Plus /> {t("New learning")}
             </Button>
           </div>
         </CardHeader>
@@ -560,29 +560,29 @@ export function OrgMemoryClient({
               className="flex flex-col gap-3 rounded-md border border-border bg-surface-elevated p-4"
             >
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="entry-title">{t("Título")}</Label>
+                <Label htmlFor="entry-title">{t("Title")}</Label>
                 <Input
                   id="entry-title"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder={t("Ex.: Não oferecer frete grátis no primeiro contato")}
+                  placeholder={t("E.g.: Don't offer free shipping on the first contact")}
                   maxLength={200}
                   required
                 />
               </div>
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="entry-body">{t("O que o agente deve saber")}</Label>
+                <Label htmlFor="entry-body">{t("What the agent should know")}</Label>
                 <Textarea
                   id="entry-body"
                   value={body}
                   onChange={(e) => setBody(e.target.value)}
-                  placeholder={t("Descreva a regra ou o aprendizado em texto simples.")}
+                  placeholder={t("Describe the rule or learning in plain text.")}
                   className="min-h-[100px]"
                   required
                 />
               </div>
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="entry-valid-until">{t("Vale até (opcional)")}</Label>
+                <Label htmlFor="entry-valid-until">{t("Valid until (optional)")}</Label>
                 <Input
                   id="entry-valid-until"
                   type="date"
@@ -592,16 +592,16 @@ export function OrgMemoryClient({
                 />
                 <p className="text-xs text-muted-foreground">
                   {t(
-                    "Sem data, o aprendizado vale para sempre. Com data, ele sai sozinho da conversa dos agentes depois desse dia — é assim que a programação da semana ou o cardápio do dia deixam de valer.",
+                    "Without a date, the learning applies forever. With a date, it drops out of the agents' conversation on its own after that day — that's how the week's schedule or the day's menu stops applying.",
                   )}
                 </p>
               </div>
               <div className="flex justify-end gap-2">
                 <Button type="button" variant="ghost" size="sm" onClick={() => setFormOpen(false)}>
-                  {t("Cancelar")}
+                  {t("Cancel")}
                 </Button>
                 <Button type="submit" size="sm" disabled={createEntry.isPending}>
-                  {createEntry.isPending ? t("Salvando…") : t("Salvar aprendizado")}
+                  {createEntry.isPending ? t("Saving…") : t("Save learning")}
                 </Button>
               </div>
             </form>
@@ -613,7 +613,7 @@ export function OrgMemoryClient({
               onClick={() => setShowArchived((v) => !v)}
               className="self-start text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
             >
-              {showArchived ? t("Ver aprendizados ativos") : t("Ver aprendizados arquivados")}
+              {showArchived ? t("View active learnings") : t("View archived learnings")}
             </button>
           )}
 
@@ -625,15 +625,15 @@ export function OrgMemoryClient({
               data-testid="memoria-aprendizados-falha"
             >
               {t(
-                "Não consegui ler os aprendizados agora. O que já está salvo continua valendo para os agentes.",
+                "I couldn't read the learnings right now. What's already saved still applies to the agents.",
               )}
             </p>
           ) : visibleEntries.length === 0 ? (
             <p className="rounded-md border border-dashed border-border p-4 text-sm text-muted-foreground">
               {showArchived
-                ? t("Nenhum aprendizado arquivado.")
+                ? t("No archived learnings.")
                 : t(
-                    'Nenhum aprendizado ainda. Use "+ Novo aprendizado" para ensinar algo que os agentes devem lembrar em toda conversa — ou aguarde o sistema sugerir aprendizados automaticamente a partir do atendimento real.',
+                    'No learnings yet. Use "+ New learning" to teach something the agents should remember in every conversation — or wait for the system to automatically suggest learnings from real support interactions.',
                   )}
             </p>
           ) : (
@@ -658,7 +658,7 @@ export function OrgMemoryClient({
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
                     <div className="flex flex-col gap-1">
                       <Label htmlFor={`entry-validade-${entry.id}`} className="text-xs">
-                        {t("Vale até")}
+                        {t("Valid until")}
                       </Label>
                       <div className="flex flex-wrap items-center gap-2">
                         <ValidadeDaLinha
@@ -669,8 +669,8 @@ export function OrgMemoryClient({
                         />
                         <Badge variant={entry.valid_until ? "info" : "neutral"} className="text-[10px]">
                           {entry.valid_until
-                            ? `${t("vale até")} ${formatDateOnly(entry.valid_until, tagDoIdioma)}`
-                            : t("sem prazo")}
+                            ? `${t("valid until")} ${formatDateOnly(entry.valid_until, tagDoIdioma)}`
+                            : t("no end date")}
                         </Badge>
                       </div>
                     </div>
@@ -685,11 +685,11 @@ export function OrgMemoryClient({
                     >
                       {entry.status === "active" ? (
                         <>
-                          <Archive /> {t("Arquivar")}
+                          <Archive /> {t("Archive")}
                         </>
                       ) : (
                         <>
-                          <ArrowsClockwise /> {t("Reativar")}
+                          <ArrowsClockwise /> {t("Reactivate")}
                         </>
                       )}
                     </Button>
@@ -705,14 +705,14 @@ export function OrgMemoryClient({
         <DialogContent className="max-w-2xl">
           <DialogHeader>
             <DialogTitle>
-              {t("Versão")} v{historyTarget?.version_number}
+              {t("Version")} v{historyTarget?.version_number}
             </DialogTitle>
             <DialogDescription>
-              {historyTarget ? `${t("Publicada em")} ${formatDate(historyTarget.created_at, tagDoIdioma)}` : null}
+              {historyTarget ? `${t("Published on")} ${formatDate(historyTarget.created_at, tagDoIdioma)}` : null}
             </DialogDescription>
           </DialogHeader>
           {versionDetail.isLoading ? (
-            <p className="text-sm text-muted-foreground">{t("Carregando…")}</p>
+            <p className="text-sm text-muted-foreground">{t("Loading…")}</p>
           ) : (
             <pre className="max-h-[50vh] overflow-y-auto whitespace-pre-wrap rounded-md border border-border bg-surface-elevated p-4 font-mono text-[13px]">
               {versionDetail.data?.content}
@@ -727,7 +727,7 @@ export function OrgMemoryClient({
                 handleRestore(versionDetail.data.content, versionDetail.data.version_number)
               }
             >
-              {t("Restaurar como nova versão")}
+              {t("Restore as new version")}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -104,7 +104,7 @@ describe("acao — um comentário por PR, editado, nunca repetido", () => {
     const r = acao({ id: 7, body: corpo }, null);
     expect(r.tipo).toBe("editar");
     expect(r.id).toBe(7);
-    expect(r.corpo).toContain("Resolvido");
+    expect(r.corpo).toContain("Resolved");
     expect(r.corpo).toContain(MARCADOR);
   });
 

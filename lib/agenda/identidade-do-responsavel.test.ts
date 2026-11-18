@@ -33,7 +33,7 @@ describe("nome ou e-mail, somente na apresentação da agenda", () => {
     expect(identidadeDoResponsavel("a", { email: {} }, false).display_label).toBe("Sem nome ou e-mail · WI7G");
   });
   it("rótulo legado malformado continua distinguível e admite tradução", () => {
-    expect(rotuloDoResponsavel("a", {}, "   ", (s) => s === "Identidade indisponível" ? "Identidad no disponible" : s))
+    expect(rotuloDoResponsavel("a", {}, "   ", (s) => s === "Identity unavailable" ? "Identidad no disponible" : s))
       .toBe("Identidad no disponible · WI7G");
     expect(rotuloDoResponsavel("a", undefined, "  Joana ")).toBe("Joana");
   });

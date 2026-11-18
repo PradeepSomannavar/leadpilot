@@ -83,12 +83,12 @@ function renderBarra() {
  */
 const FUNIL_LEVE = {
   id: "p-1",
-  name: "Funil",
+  name: "Pipeline",
   vocabulary: null,
   settings: {},
 } as unknown as Pipeline;
 const ETAPAS = [
-  { id: "e-1", name: "Prospecção", position: 0, is_won: false, is_lost: false },
+  { id: "e-1", name: "Prospecting", position: 0, is_won: false, is_lost: false },
 ] as unknown as Stage[];
 
 beforeEach(() => mutate.mockReset());
@@ -114,7 +114,7 @@ describe("BulkActionBar — tag em lote", () => {
     await userEvent.click(screen.getByRole("button", { name: /tag/i }));
     await screen.findByRole("menuitem", { name: "vip" });
 
-    const campo = screen.getByPlaceholderText("nova tag") as HTMLInputElement;
+    const campo = screen.getByPlaceholderText("new tag") as HTMLInputElement;
     await userEvent.type(campo, "goo");
 
     // O QUE FOI DIGITADO, e não só o que sobrou na lista. Com ["google",
@@ -136,7 +136,7 @@ describe("BulkActionBar — tag em lote", () => {
     await userEvent.click(screen.getByRole("button", { name: /tag/i }));
     await screen.findByRole("menuitem", { name: "vip" });
 
-    const campo = screen.getByPlaceholderText("nova tag") as HTMLInputElement;
+    const campo = screen.getByPlaceholderText("new tag") as HTMLInputElement;
     await userEvent.type(campo, "verão");
     expect(campo.value).toBe("verão");
 
@@ -167,7 +167,7 @@ describe("a página do funil ENTREGA as tags do quadro à barra", () => {
     render(
       <PipelinePageClient
         pipelineId="p-1"
-        initialName="Funil"
+        initialName="Pipeline"
         role="admin"
         funis={[]}
         funilInicial={FUNIL_LEVE}

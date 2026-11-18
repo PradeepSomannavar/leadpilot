@@ -86,14 +86,14 @@ describe("confirmações de comando pelo WhatsApp", () => {
     const { db: client } = db();
     const result = await consumirComResultado(client, entry(`RESPONDER ${CASE} Resolvido`));
     expect(result).toEqual({ consumed: true, result: "accepted" });
-    expect(mocks.send).toHaveBeenCalledWith(ORG, expect.objectContaining({ id: SESSION }), { to: PHONE }, "Recebido. A IA vai seguir com o cliente.");
+    expect(mocks.send).toHaveBeenCalledWith(ORG, expect.objectContaining({ id: SESSION }), { to: PHONE }, "Received. The AI will continue with the customer.");
     expect(mocks.register).toHaveBeenCalledTimes(1);
   });
 
   it("informa que o caso não existe ou já foi respondido", async () => {
     const { db: client } = db({ result: "case_unavailable" });
     await consumirComResultado(client, entry(`RESPONDER ${CASE} Resolvido`));
-    expect(mocks.send).toHaveBeenCalledWith(ORG, expect.objectContaining({ id: SESSION }), { to: PHONE }, "Não consegui: esse caso já foi respondido ou não existe.");
+    expect(mocks.send).toHaveBeenCalledWith(ORG, expect.objectContaining({ id: SESSION }), { to: PHONE }, "Couldn't do it: this case was already answered or doesn't exist.");
   });
 
   it("avisa sobre formato inválido de comando, sem responder mensagens comuns", async () => {

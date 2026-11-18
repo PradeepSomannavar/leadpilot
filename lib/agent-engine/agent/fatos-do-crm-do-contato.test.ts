@@ -35,21 +35,21 @@ describe('montarFatosDoCrm', () => {
 
   it('ordem é determinística (alfabética), para o prompt não depender da ordem do banco', () => {
     const a = montarFatosDoCrm(
-      [{ funil: 'Vendas', etapa: 'Orçamento' }, { funil: 'Experiência', etapa: 'Pós-viagem' }],
-      ['zebra', 'cliente', 'Cliente'],
+      [{ funil: 'Sales', etapa: 'Budget' }, { funil: 'Experiência', etapa: 'Pós-viagem' }],
+      ['zebra', 'cliente', 'Client'],
     );
     const b = montarFatosDoCrm(
-      [{ funil: 'Experiência', etapa: 'Pós-viagem' }, { funil: 'Vendas', etapa: 'Orçamento' }],
+      [{ funil: 'Experiência', etapa: 'Pós-viagem' }, { funil: 'Sales', etapa: 'Budget' }],
       ['cliente', 'zebra'],
     );
     expect(a).toEqual(b);
-    expect(a.funis.map((f) => f.funil)).toEqual(['Experiência', 'Vendas']);
+    expect(a.funis.map((f) => f.funil)).toEqual(['Experiência', 'Sales']);
     expect(a.etiquetas).toEqual(['cliente', 'zebra']);
   });
 
   it('etiqueta repetida sem diferença de caixa conta uma vez', () => {
-    const fatos = montarFatosDoCrm([], ['Cliente', 'cliente ', 'VIAGEM']);
-    expect(fatos.etiquetas).toEqual(['Cliente', 'VIAGEM']);
+    const fatos = montarFatosDoCrm([], ['Client', 'cliente ', 'VIAGEM']);
+    expect(fatos.etiquetas).toEqual(['Client', 'VIAGEM']);
   });
 
   it('contato sem negócio aberto devolve listas VAZIAS, não null nem texto fantasma', () => {
@@ -74,9 +74,9 @@ describe('montarFatosDoCrm', () => {
   });
 
   it('etapa além do teto sai calada: o funil fica, e nada é contado nem anunciado', () => {
-    const negocios = Array.from({ length: MAX_ETAPAS_POR_FUNIL + 1 }, (_, i) => ({ funil: 'Vendas', etapa: `Etapa ${i}` }));
+    const negocios = Array.from({ length: MAX_ETAPAS_POR_FUNIL + 1 }, (_, i) => ({ funil: 'Sales', etapa: `Etapa ${i}` }));
     const fatos = montarFatosDoCrm(negocios, []);
-    expect(fatos.funis).toEqual([{ funil: 'Vendas', etapas: ['Etapa 0', 'Etapa 1'] }]);
+    expect(fatos.funis).toEqual([{ funil: 'Sales', etapas: ['Etapa 0', 'Etapa 1'] }]);
     expect(fatos.funisOmitidos).toBe(0);
     expect(formatarFatosDoCrm(fatos)).toBe('- Funil "Vendas", etapa "Etapa 0" / "Etapa 1": negócio ABERTO');
   });
@@ -201,10 +201,10 @@ describe('carregarFatosDoCrmDoContato', () => {
 
   it('driver que devolve tags em formato inesperado não vira etiqueta inventada', async () => {
     const leitura = await carregarFatosDoCrmDoContato(
-      dbFalso([{ tags: 'cliente, vip', funil: 'Vendas', etapa: 'Novo' }]) as never,
+      dbFalso([{ tags: 'cliente, vip', funil: 'Sales', etapa: 'New' }]) as never,
       'org-1', 'contato-1',
     );
     expect(leitura.fatos.etiquetas).toEqual([]);
-    expect(leitura.fatos.funis).toEqual([{ funil: 'Vendas', etapas: ['Novo'] }]);
+    expect(leitura.fatos.funis).toEqual([{ funil: 'Sales', etapas: ['New'] }]);
   });
 });

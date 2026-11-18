@@ -71,7 +71,7 @@ describe("o campo do ícone da aba espera a ESCRITA, não o relógio", () => {
 
     // O `fetch` respondeu (headers), mas o CORPO ainda não: continua desenhado.
     escrita.resolver({ ok: true, json: () => corpo.promessa as Promise<never> });
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Ícone da aba atualizado."));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Tab icon updated."));
     expect(previa).toHaveAttribute("data-previa-do-icone", "desenhado");
 
     // O corpo chegou: é agora que a tela troca — e é esse o evento que a spec espera.

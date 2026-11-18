@@ -123,7 +123,7 @@ export async function GET(
     .eq("organization_id", authz.org.orgId)
     .maybeSingle();
   if (selErr) return fail("internal_error", selErr.message, 500, { requestId });
-  if (!origem) return fail("not_found", t("Lead não encontrado."), 404, { requestId });
+  if (!origem) return fail("not_found", t("Lead not found."), 404, { requestId });
 
   const { pipelines } = await listPipelinesHandler(supabase, {
     organization_id: authz.org.orgId,
@@ -210,7 +210,7 @@ export async function POST(
       return fail("internal_error", selErr.message, 500, { requestId });
     }
     if (!origem) {
-      return fail("not_found", t("Lead não encontrado."), 404, { requestId });
+      return fail("not_found", t("Lead not found."), 404, { requestId });
     }
 
     const { data: pipelineDestino, error: pipeErr } = await supabase
@@ -452,7 +452,7 @@ export async function POST(
       sourceModule: "crm",
       sourceId: leadId,
       actor: handlerCtx.actor,
-      reason: nomeDoFunilDeOrigem ? `Veio do funil ${nomeDoFunilDeOrigem}` : "Veio de outro funil",
+      reason: nomeDoFunilDeOrigem ? `Veio do funil ${nomeDoFunilDeOrigem}` : "Came from another pipeline",
       payload: {
         from_pipeline_id: (origem as OrigemParaClonar).pipeline_id,
         from_lead_id: leadId,
@@ -490,7 +490,7 @@ export async function POST(
         motivo,
         razaoNaTimeline: nomeDoFunilDeDestino
           ? `Levado para o funil ${nomeDoFunilDeDestino}`
-          : "Levado para outro funil",
+          : "Moved to another pipeline",
         payloadNaTimeline: {
           to_pipeline_id: input.pipeline_id,
           to_lead_id: destination.lead_id,

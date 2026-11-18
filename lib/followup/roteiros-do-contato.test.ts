@@ -4,13 +4,13 @@ import { montarRoteirosDoContato } from "./roteiros-do-contato";
 
 const GRAFO = {
   nodes: [
-    { id: "t", type: "trigger", label: "Início", position: { x: 0, y: 0 }, config: {} },
+    { id: "t", type: "trigger", label: "Start", position: { x: 0, y: 0 }, config: {} },
     {
       id: "c1",
       type: "collect",
-      label: "Nome",
+      label: "Name",
       position: { x: 0, y: 0 },
-      config: { key: "nome_completo", label: "Nome completo", type: "text", required: true, permite_correcao: true },
+      config: { key: "nome_completo", label: "Full name", type: "text", required: true, permite_correcao: true },
     },
     {
       id: "c2",
@@ -19,7 +19,7 @@ const GRAFO = {
       position: { x: 0, y: 0 },
       config: { key: "cpf", label: "CPF", type: "cpf", required: true, permite_correcao: true },
     },
-    { id: "e", type: "end", label: "Fim", position: { x: 0, y: 0 }, config: { outcome: "converted" } },
+    { id: "e", type: "end", label: "End", position: { x: 0, y: 0 }, config: { outcome: "converted" } },
   ],
   edges: [
     { id: "a", source: "t", target: "c1", priority: 0, condition: { type: "always" } },
@@ -31,17 +31,17 @@ const GRAFO = {
 describe("montarRoteirosDoContato (o que a ficha mostra)", () => {
   it("rótulo e valor na ordem das perguntas; o que falta vem nulo", () => {
     const [r] = montarRoteirosDoContato(
-      [{ id: "e1", status: "coletando", started_at: "2026-09-24T10:00:00Z", completed_at: null, nome: "Cadastro", graph: GRAFO }],
+      [{ id: "e1", status: "coletando", started_at: "2026-09-24T10:00:00Z", completed_at: null, nome: "Sign-up", graph: GRAFO }],
       { nome_completo: "Lia Mendes", outro_campo: "x" },
     );
     expect(r).toEqual({
       enrollment_id: "e1",
-      nome: "Cadastro",
+      nome: "Sign-up",
       status: "coletando",
       iniciado_em: "2026-09-24T10:00:00Z",
       concluido_em: null,
       campos: [
-        { key: "nome_completo", label: "Nome completo", valor: "Lia Mendes" },
+        { key: "nome_completo", label: "Full name", valor: "Lia Mendes" },
         { key: "cpf", label: "CPF", valor: null },
       ],
     });
@@ -81,7 +81,7 @@ describe("montarRoteirosDoContato (o que a ficha mostra)", () => {
       { nome_completo: "Lia Mendes" },
     );
     expect(r!.campos).toEqual([
-      { key: "nome_completo", label: "Nome completo", valor: "Lia Mendes" },
+      { key: "nome_completo", label: "Full name", valor: "Lia Mendes" },
       { key: "cpf", label: "CPF", valor: null },
       { key: "destino_viagem", label: "Destino da viagem", valor: null, onde: "negocio" },
     ]);

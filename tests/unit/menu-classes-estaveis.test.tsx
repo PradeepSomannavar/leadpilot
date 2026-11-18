@@ -103,7 +103,7 @@ describe("o menu desenha as classes do contrato", () => {
     comoAdmin();
     render(<Sidebar collapsed={false} />);
 
-    const nav = screen.getByRole("navigation", { name: "Navegação principal" });
+    const nav = screen.getByRole("navigation", { name: "Main navigation" });
     for (const grupo of NAV_GROUPS) {
       if (grupo.id === GRUPO_NO_RODAPE) continue; // conferido no teste do rodapé, abaixo
       expect(nav.querySelector(`.${classeDoGrupo(grupo.id)}`), grupo.id).not.toBeNull();
@@ -114,7 +114,7 @@ describe("o menu desenha as classes do contrato", () => {
     // O título do grupo está DENTRO do contêiner com a classe: é ele que o CSS
     // do cliente alcança com `.nav-grupo-crm .rounded-md:hover`.
     expect(within(crm as HTMLElement).getByRole("heading", { name: "CRM" })).toBeTruthy();
-    expect(within(crm as HTMLElement).getByRole("link", { name: "Funis" })).toBeTruthy();
+    expect(within(crm as HTMLElement).getByRole("link", { name: "Pipelines" })).toBeTruthy();
   });
 
   it("cada item carrega a classe do seu destino", () => {
@@ -124,7 +124,7 @@ describe("o menu desenha as classes do contrato", () => {
     const inbox = screen.getByRole("link", { name: /Inbox/ });
     expect(inbox.className).toContain("nav-item-inbox");
     // E a classe do item não vaza para o link vizinho de outro grupo.
-    const funis = screen.getByRole("link", { name: "Funis" });
+    const funis = screen.getByRole("link", { name: "Pipelines" });
     expect(funis.className).toContain("nav-item-kanban");
     expect(funis.className).not.toContain("nav-item-inbox");
   });
@@ -136,21 +136,21 @@ describe("o menu desenha as classes do contrato", () => {
     comoAdmin();
     const { container } = render(<Sidebar collapsed={false} />);
 
-    const nav = screen.getByRole("navigation", { name: "Navegação principal" });
+    const nav = screen.getByRole("navigation", { name: "Main navigation" });
     const rodape = container.querySelector(`.${classeDoGrupo(GRUPO_NO_RODAPE)}`);
     if (!rodape) throw new Error("esperava a classe do grupo no rodapé fixo");
     expect(nav.contains(rodape), "o rodapé fica fora da nav principal").toBe(false);
 
-    const configuracoes = within(rodape as HTMLElement).getByRole("link", { name: "Configurações" });
+    const configuracoes = within(rodape as HTMLElement).getByRole("link", { name: "Settings" });
     expect(configuracoes.className).toContain("nav-item-settings");
-    const ajuda = within(rodape as HTMLElement).getByRole("link", { name: "Ajuda" });
+    const ajuda = within(rodape as HTMLElement).getByRole("link", { name: "Help" });
     expect(ajuda.className).toContain("nav-item-ajuda");
   });
 
   it("a classe do grupo também existe recolhido (o CSS não pode depender do modo)", () => {
     comoAdmin();
     render(<Sidebar collapsed />);
-    const nav = screen.getByRole("navigation", { name: "Navegação principal" });
+    const nav = screen.getByRole("navigation", { name: "Main navigation" });
     expect(nav.querySelector(".nav-grupo-atendimento")).not.toBeNull();
   });
 });

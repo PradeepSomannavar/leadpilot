@@ -62,7 +62,7 @@ describe("a Lista se atualiza depois de uma escrita no funil", () => {
     expect(paginasPedidas()).toBe(1);
 
     await act(async () => {
-      await result.current.criar.mutateAsync({ title: "Novo" } as never);
+      await result.current.criar.mutateAsync({ title: "New" } as never);
     });
 
     await waitFor(() => expect(paginasPedidas()).toBe(2));

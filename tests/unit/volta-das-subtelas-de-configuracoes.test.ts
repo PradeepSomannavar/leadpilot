@@ -3,7 +3,6 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { DICIONARIO } from "@/lib/i18n/dicionario";
 
 import { RAIZ_DO_REPO, arquivosDeCodigo, caminhoRelativo } from "./helpers/varrer-codigo";
 
@@ -110,7 +109,4 @@ describe("volta das subtelas de Configurações", () => {
     expect(fonte).not.toMatch(/>\s*Voltar para Configurações\s*</);
   });
 
-  it("o rótulo tem espanhol no dicionário", () => {
-    expect(DICIONARIO["Voltar para Configurações"]?.es).toBeTruthy();
-  });
 });

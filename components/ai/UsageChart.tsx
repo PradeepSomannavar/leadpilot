@@ -51,7 +51,7 @@ function EmptyChart() {
   const t = useT();
   return (
     <div className="flex h-[200px] items-center justify-center text-sm text-muted-foreground">
-      {t("Sem dados no período")}
+      {t("No data in this period")}
     </div>
   );
 }
@@ -87,7 +87,7 @@ export function UsageChart({ payload }: Props) {
 
   return (
     <div className="grid gap-4 md:grid-cols-2">
-      <ChartCard title={t("Quanto gastou por dia (US$)")}>
+      <ChartCard title={t("How much was spent per day (US$)")}>
         {!hasCost ? (
           <EmptyChart />
         ) : (
@@ -113,7 +113,7 @@ export function UsageChart({ payload }: Props) {
                 width={70}
               />
               <Tooltip
-                formatter={(value) => [formatCentsUSD(Number(value)), t("Custo")]}
+                formatter={(value) => [formatCentsUSD(Number(value)), t("Cost")]}
                 labelFormatter={(label) => formatDateTick(String(label), tagDoIdioma)}
                 contentStyle={tooltipStyle}
               />
@@ -129,7 +129,7 @@ export function UsageChart({ payload }: Props) {
         )}
       </ChartCard>
 
-      <ChartCard title={t("Volume de texto processado por dia")}>
+      <ChartCard title={t("Text volume processed per day")}>
         {!hasTokens ? (
           <EmptyChart />
         ) : (
@@ -171,7 +171,7 @@ export function UsageChart({ payload }: Props) {
         )}
       </ChartCard>
 
-      <ChartCard title={t("Tempo de uma chamada à IA por dia (segundos)")}>
+      <ChartCard title={t("Time for one AI call per day (seconds)")}>
         {!hasLatency ? (
           <EmptyChart />
         ) : (
@@ -215,7 +215,7 @@ export function UsageChart({ payload }: Props) {
               <Line
                 type="monotone"
                 dataKey="p50"
-                name={t("a maioria responde em")}
+                name={t("most respond in")}
                 stroke="hsl(199 89% 48%)"
                 strokeWidth={2}
                 dot={false}
@@ -223,7 +223,7 @@ export function UsageChart({ payload }: Props) {
               <Line
                 type="monotone"
                 dataKey="p95"
-                name={t("pior caso comum")}
+                name={t("common worst case")}
                 stroke="hsl(0 84% 60%)"
                 strokeWidth={2}
                 dot={false}
@@ -233,7 +233,7 @@ export function UsageChart({ payload }: Props) {
         )}
       </ChartCard>
 
-      <ChartCard title={t("Quanto foi para uma pessoa (%)")}>
+      <ChartCard title={t("How much went to a person (%)")}>
         {!hasHandoff ? (
           <EmptyChart />
         ) : (

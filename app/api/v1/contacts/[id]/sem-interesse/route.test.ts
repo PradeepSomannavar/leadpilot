@@ -42,7 +42,7 @@ beforeEach(() => {
   vi.mocked(loadAuthUser).mockResolvedValue(null);
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
-    user: { id: USUARIO, idioma: "pt-BR" },
+    user: { id: USUARIO, idioma: "en" },
     org: { orgId: ORG, role: "agent" },
   } as Awaited<ReturnType<typeof requireRole>>);
   vi.mocked(registrarSemInteresse).mockResolvedValue({ gravado: true, negociosFechados: 1, followupsEncerrados: 0 });

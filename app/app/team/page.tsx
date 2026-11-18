@@ -16,7 +16,7 @@ import { moduloLigado } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Equipe" };
+export const metadata: Metadata = { title: "Team" };
 
 /**
  * As abas são endereçáveis, e isso não é conveniência.
@@ -60,9 +60,9 @@ export default async function TeamPage({
     <div className="flex h-full flex-col gap-6 md:p-6">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight">{t("Equipe")}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{t("Team")}</h1>
           <p className="text-sm text-muted-foreground">
-            {t("Gestão de membros, roles e atendimento do tenant.")}
+            {t("Manage members, roles, and support for the tenant.")}
           </p>
         </div>
         {isAdmin ? (
@@ -72,11 +72,11 @@ export default async function TeamPage({
           <div className="flex shrink-0 flex-wrap gap-2">
             {criaComSenha ? (
               <Button asChild variant="outline">
-                <Link href="/app/team/novo">{t("Criar usuário com senha")}</Link>
+                <Link href="/app/team/novo">{t("Create user with password")}</Link>
               </Button>
             ) : null}
             <Button asChild>
-              <Link href="/app/team/invite">{t("Convidar membros")}</Link>
+              <Link href="/app/team/invite">{t("Invite members")}</Link>
             </Button>
           </div>
         ) : null}
@@ -84,10 +84,10 @@ export default async function TeamPage({
 
       <Tabs defaultValue={abaInicial} className="flex flex-1 flex-col">
         <TabsList>
-          <TabsTrigger value="members">{t("Membros")}</TabsTrigger>
-          <TabsTrigger value="attendants">{t("Atendimento")}</TabsTrigger>
+          <TabsTrigger value="members">{t("Members")}</TabsTrigger>
+          <TabsTrigger value="attendants">{t("Support")}</TabsTrigger>
           {setoresLigado ? (
-            <TabsTrigger value="sectors">{t("Setores")}</TabsTrigger>
+            <TabsTrigger value="sectors">{t("Sectors")}</TabsTrigger>
           ) : null}
         </TabsList>
         <TabsContent value="members" className="mt-4 flex flex-col gap-8">
@@ -103,7 +103,7 @@ export default async function TeamPage({
           ) : (
             <p className="text-sm text-muted-foreground">
               {t(
-                "A lista de membros e os papéis ficam com gerentes e administradores. Para mudar o seu papel ou chamar alguém para a equipe, fale com quem administra a empresa.",
+                "The member list and roles are handled by managers and administrators. To change your role or invite someone to the team, talk to whoever manages the company.",
               )}
             </p>
           )}
@@ -137,7 +137,7 @@ export default async function TeamPage({
                 isso. Enquanto não houver, pedir a um gerente é o caminho real.
               */}
               {t(
-                "Só gerentes e administradores editam os horários de atendimento da equipe. Para publicar os seus, peça a um gerente que abra esta aba e use o botão “Editar horário” ao lado do seu nome.",
+                "Only managers and admins can edit the team's business hours. To publish yours, ask a manager to open this tab and use the “Edit hours” button next to your name.",
               )}
             </p>
           )}

@@ -76,7 +76,7 @@ function cenario(grafo: unknown, fila: EnrollmentRow[]) {
       return flowGraphSchema.parse(grafo);
     },
     async loadLeadFacts() {
-      return { lead_stage: "etapa-a", tags: ["existe"], contact_name: "Cliente", custom_fields: {} };
+      return { lead_stage: "etapa-a", tags: ["existe"], contact_name: "Client", custom_fields: {} };
     },
     async loadEnrollmentEvents() {
       return [];

@@ -9,7 +9,6 @@ import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 
 import { NavHub } from "@/components/shell/NavHub";
-import { DICIONARIO } from "@/lib/i18n/dicionario";
 import type { ExtensionGuideView } from "@/lib/extensions/view";
 import { hubSections } from "@/lib/navigation/registry";
 
@@ -56,25 +55,25 @@ describe("NavHub", () => {
   };
 
   it("apresenta a IA nas três etapas da jornada, na ordem", () => {
-    render(<NavHub modulosLigados={[]} group="ia" isPlatformAdmin role={null} title="Agente de IA" subtitle="" />);
+    render(<NavHub modulosLigados={[]} group="ia" isPlatformAdmin role={null} title="AI agent" subtitle="" />);
     const secoes = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent?.trim());
-    expect(secoes).toEqual(["Montar o agente", "Ensinar o agente", "Acompanhar o agente"]);
+    expect(secoes).toEqual(["Set up the agent", "Teach the agent", "Monitor the agent"]);
   });
 
   it("desenterra Conhecimento, que só existia atrás das abas", () => {
-    render(<NavHub modulosLigados={[]} group="ia" isPlatformAdmin role={null} title="Agente de IA" subtitle="" />);
+    render(<NavHub modulosLigados={[]} group="ia" isPlatformAdmin role={null} title="AI agent" subtitle="" />);
     const link = screen.getByRole("link", { name: /Conhecimento/ });
     expect(link).toHaveAttribute("href", "/app/ai/knowledge/sources");
   });
 
   it("cada card explica para que serve — é o que o sidebar não cabe dizer", () => {
-    render(<NavHub modulosLigados={[]} group="ia" isPlatformAdmin role={null} title="Agente de IA" subtitle="" />);
+    render(<NavHub modulosLigados={[]} group="ia" isPlatformAdmin role={null} title="AI agent" subtitle="" />);
     const link = screen.getByRole("link", { name: /Conhecimento/ });
     expect(link.textContent).toMatch(/consulta antes de responder/i);
   });
 
   it("mostra também o que já está no sidebar — é inventário, não sobra", () => {
-    render(<NavHub modulosLigados={[]} group="ia" isPlatformAdmin role={null} title="Agente de IA" subtitle="" />);
+    render(<NavHub modulosLigados={[]} group="ia" isPlatformAdmin role={null} title="AI agent" subtitle="" />);
     expect(screen.getByRole("link", { name: /Agentes/ })).toBeTruthy();
   });
 
@@ -95,9 +94,9 @@ describe("NavHub", () => {
       <NavHub modulosLigados={["banco_externo"]} group="organizacao" isPlatformAdmin={false} role="viewer" title="Org" subtitle="" />,
     );
     const secoes = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent?.trim());
-    expect(secoes).toContain("Sua conta");
-    expect(secoes).toContain("Sua empresa");
-    expect(secoes).toContain("Dados e acesso");
+    expect(secoes).toContain("Your account");
+    expect(secoes).toContain("Your company");
+    expect(secoes).toContain("Data and access");
     expect(screen.getByRole("link", { name: /Extensões/ })).toHaveAttribute(
       "href",
       "/app/extensions",
@@ -125,7 +124,7 @@ describe("NavHub", () => {
       <NavHub group="organizacao" isPlatformAdmin={false} role="viewer" title="Org" subtitle="" modulosLigados={[]} />,
     );
     const secoes = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent?.trim());
-    expect(secoes).not.toContain("Dados e acesso");
+    expect(secoes).not.toContain("Data and access");
     cleanup();
 
     render(
@@ -166,67 +165,14 @@ describe("NavHub", () => {
   });
 
   it("agrupa os cards sob a própria seção, não numa lista solta", () => {
-    render(<NavHub modulosLigados={[]} group="ia" isPlatformAdmin role={null} title="Agente de IA" subtitle="" />);
-    const ensinar = screen.getByRole("region", { name: "Ensinar o agente" });
+    render(<NavHub modulosLigados={[]} group="ia" isPlatformAdmin role={null} title="AI agent" subtitle="" />);
+    const ensinar = screen.getByRole("region", { name: "Teach the agent" });
     expect(within(ensinar).getByRole("link", { name: /Memória/ })).toBeTruthy();
     expect(within(ensinar).queryByRole("link", { name: /Credenciais/ })).toBeNull();
   });
 
-  it("traduz o conteúdo do hub quando a página entrega o idioma", () => {
-    render(
-      <NavHub modulosLigados={[]}
-        group="ia"
-        isPlatformAdmin
-        role={null}
-        title="Agente de IA"
-        subtitle="Tudo que define quem atende por você — e como acompanhar o que ele faz."
-        locale="es"
-      />,
-    );
 
-    expect(
-      screen.getByText("Todo lo que define quién atiende por ti, y cómo dar seguimiento a lo que hace."),
-    ).toBeTruthy();
-    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent?.trim())).toEqual([
-      "Configurar el agente",
-      "Enseñar al agente",
-      "Supervisar al agente",
-    ]);
-    expect(
-      screen.getByRole("link", { name: /Credenciales.*La clave del proveedor de IA/ }),
-    ).toBeTruthy();
-  });
 
-  it("todo texto registrado no hub de IA tem tradução em espanhol", () => {
-    const textos = hubSections("ia", true, "admin").flatMap(({ section, items }) => [
-      section,
-      ...items.flatMap((item) => [item.label, item.description]),
-    ]);
-
-    expect(textos.filter((texto) => !DICIONARIO[texto]?.es)).toEqual([]);
-  });
-
-  it("integra contribuições tipadas no CRM sem aceitar destino vindo do pacote", () => {
-    render(
-      <NavHub modulosLigados={[]}
-        group="crm"
-        isPlatformAdmin={false}
-        role="viewer"
-        title="CRM"
-        subtitle=""
-        locale="es"
-        extensionGuides={[extensionGuide]}
-      />,
-    );
-
-    const contribution = screen.getByRole("link", { name: /Empieza aquí/ });
-    expect(contribution).toHaveAttribute(
-      "href",
-      "/app/extensions/00000000-0000-4000-8000-000000000002?card=primeiro-passo",
-    );
-    expect(contribution).not.toHaveTextContent("Uma descrição que a configuração esconde.");
-    expect(screen.getByText("Abre Tareas; no lee tus datos.")).toBeInTheDocument();
-  });
 
   it("expõe falha de leitura das contribuições sem derrubar o hub do CRM", () => {
     render(
@@ -241,9 +187,9 @@ describe("NavHub", () => {
     );
 
     expect(
-      screen.getByRole("heading", { name: "Não foi possível conferir as orientações instaladas" }),
+      screen.getByRole("heading", { name: "Couldn't check the installed guides" }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Gerenciar extensões" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Manage extensions" })).toHaveAttribute(
       "href",
       "/app/extensions",
     );

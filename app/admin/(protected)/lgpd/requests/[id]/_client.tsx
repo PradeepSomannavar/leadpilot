@@ -48,27 +48,27 @@ function SlaTimelineInline({ received_at, due_at, request_type }: SlaTimelinePro
   const milestones =
     request_type === "data_request"
       ? [
-          { label: t("Recebido"), day: 0 },
-          { label: t("Revisão intermediária"), day: 5 },
-          { label: t("Entrega ao titular"), day: 7 },
+          { label: t("Received"), day: 0 },
+          { label: t("Intermediate review"), day: 5 },
+          { label: t("Delivery to the data subject"), day: 7 },
         ]
       : [
-          { label: t("Recebido"), day: 0 },
-          { label: t("Processamento"), day: 10 },
-          { label: t("Anonimização concluída"), day: 15 },
+          { label: t("Received"), day: 0 },
+          { label: t("Processing"), day: 10 },
+          { label: t("Anonymization completed"), day: 15 },
         ];
 
   return (
     <div className="space-y-4">
       <div className="space-y-1">
         <div className="flex justify-between text-xs text-muted-foreground">
-          <span>D+{daysElapsed} ({t("hoje")})</span>
+          <span>D+{daysElapsed} ({t("today")})</span>
           <span>
             {diasRestantes > 0
-              ? `${diasRestantes}d ${t("restantes")}`
+              ? `${diasRestantes}d ${t("remaining")}`
               : diasRestantes === 0
-                ? t("vence hoje")
-                : `${Math.abs(diasRestantes)}d ${t("em atraso")}`}
+                ? t("due today")
+                : `${Math.abs(diasRestantes)}d ${t("overdue")}`}
           </span>
         </div>
         <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
@@ -136,7 +136,7 @@ function AuditTrailInline({ entries }: { entries: AuditEntry[] }) {
   if (entries.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">
-        {t("Nenhuma entrada de auditoria registrada para esta solicitação.")}
+        {t("No audit entry recorded for this request.")}
       </p>
     );
   }
@@ -162,7 +162,7 @@ function AuditTrailInline({ entries }: { entries: AuditEntry[] }) {
                 {format(new Date(entry.created_at), "dd/MM/yyyy HH:mm:ss", { locale: localeDaData })}
                 {entry.actor_user_id && (
                   <span className="ml-2 opacity-60">
-                    {t("por")} {entry.actor_user_id.slice(0, 8)}…
+                    {t("per")} {entry.actor_user_id.slice(0, 8)}…
                   </span>
                 )}
               </p>
@@ -179,17 +179,17 @@ function AuditTrailInline({ entries }: { entries: AuditEntry[] }) {
 // ---------------------------------------------------------------------------
 
 const TYPE_LABELS: Record<AdminLgpdRequestType, string> = {
-  redact: "Anonimização cliente",
-  data_request: "Solicitação de dados",
-  store_redact: "Anonimização tenant",
+  redact: "Client anonymization",
+  data_request: "Data request",
+  store_redact: "Tenant anonymization",
 };
 
 const STATUS_LABELS: Record<AdminLgpdStatus, string> = {
-  received: "Recebido",
-  processing: "Processando",
-  completed: "Concluído",
-  failed: "Falhou",
-  pending_review: "Revisão pendente",
+  received: "Received",
+  processing: "Processing",
+  completed: "Completed",
+  failed: "Failed",
+  pending_review: "Pending review",
 };
 
 const STATUS_VARIANT: Record<
@@ -244,7 +244,7 @@ export function LgpdRequestAdminDetail({ id }: Props) {
   if (error || !data) {
     return (
       <div className="rounded-md border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
-        {t("Falha ao carregar solicitação.")}
+        {t("Failed to load request.")}
       </div>
     );
   }
@@ -278,23 +278,23 @@ export function LgpdRequestAdminDetail({ id }: Props) {
           <h1 className="text-xl font-semibold tracking-tight font-mono">#{shortId}</h1>
           <Badge variant={STATUS_VARIANT[request.status] ?? "secondary"}>{statusLabel}</Badge>
           <Badge variant="outline">{typeLabel}</Badge>
-          {request.emergency && <Badge variant="destructive">{t("Urgente")}</Badge>}
+          {request.emergency && <Badge variant="destructive">{t("Urgent")}</Badge>}
           {tenant && <TenantBadge name={tenant.display_name} slug={tenant.slug} />}
         </div>
 
         <p className="text-sm text-muted-foreground">
-          {t("Recebido em")}{" "}
-          {format(new Date(request.received_at), `dd/MM/yyyy '${t("às")}' HH:mm`, { locale: localeDaData })}
+          {t("Received on")}{" "}
+          {format(new Date(request.received_at), `dd/MM/yyyy '${t("at")}' HH:mm`, { locale: localeDaData })}
           {request.due_at && (
             <>
               {" · "}
-              {t("Vence em")} {prazoEmBr(request.due_at)}
+              {t("Due on")} {prazoEmBr(request.due_at)}
             </>
           )}
         </p>
 
         <p className="text-xs text-muted-foreground italic">
-          {t("Somente leitura — aprovação é feita pelo operador no contexto do tenant.")}
+          {t("Read-only — approval is done by the operator within the tenant context.")}
         </p>
       </div>
 
@@ -303,7 +303,7 @@ export function LgpdRequestAdminDetail({ id }: Props) {
         {/* SLA Timeline */}
         <Card>
           <CardHeader>
-            <CardTitle className="text-sm font-medium">{t("Linha do tempo SLA")}</CardTitle>
+            <CardTitle className="text-sm font-medium">{t("SLA timeline")}</CardTitle>
           </CardHeader>
           <CardContent>
             {request.due_at ? (
@@ -313,7 +313,7 @@ export function LgpdRequestAdminDetail({ id }: Props) {
                 request_type={request.request_type}
               />
             ) : (
-              <p className="text-sm text-muted-foreground">{t("SLA não definido.")}</p>
+              <p className="text-sm text-muted-foreground">{t("SLA not set.")}</p>
             )}
           </CardContent>
         </Card>
@@ -321,15 +321,15 @@ export function LgpdRequestAdminDetail({ id }: Props) {
         {/* Details */}
         <Card>
           <CardHeader>
-            <CardTitle className="text-sm font-medium">{t("Detalhes")}</CardTitle>
+            <CardTitle className="text-sm font-medium">{t("Details")}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2 text-sm">
-            <Row label={t("ID completo")} value={request.id} mono />
-            <Row label={t("Tipo")} value={typeLabel} />
+            <Row label={t("Full ID")} value={request.id} mono />
+            <Row label={t("Type")} value={typeLabel} />
             <Row label={t("Status")} value={statusLabel} />
-            <Row label={t("Origem")} value={(request as { source?: string | null }).source ?? "—"} />
-            <Row label={t("Escopo")} value={request.scope} />
-            <Row label={t("Tentativas")} value={String(request.attempts)} />
+            <Row label={t("Source")} value={(request as { source?: string | null }).source ?? "—"} />
+            <Row label={t("Scope")} value={request.scope} />
+            <Row label={t("Attempts")} value={String(request.attempts)} />
             {tenant && (
               <>
                 <Row label="Tenant" value={tenant.display_name} />
@@ -344,7 +344,7 @@ export function LgpdRequestAdminDetail({ id }: Props) {
             )}
             {request.completed_at && (
               <Row
-                label={t("Concluído em")}
+                label={t("Completed on")}
                 value={format(new Date(request.completed_at), "dd/MM/yyyy HH:mm", {
                   locale: localeDaData,
                 })}
@@ -352,7 +352,7 @@ export function LgpdRequestAdminDetail({ id }: Props) {
             )}
             {request.error_message && (
               <div className="rounded-md border border-destructive/30 bg-destructive/5 px-2 py-1">
-                <p className="text-xs text-muted-foreground">{t("Erro")}</p>
+                <p className="text-xs text-muted-foreground">{t("Error")}</p>
                 <p className="text-destructive text-xs">{request.error_message}</p>
               </div>
             )}
@@ -363,7 +363,7 @@ export function LgpdRequestAdminDetail({ id }: Props) {
         <Card className="lg:col-span-2">
           <CardHeader>
             <CardTitle className="text-sm font-medium">
-              {t("Trilha de auditoria")} ({audit_trail.length})
+              {t("Audit trail")} ({audit_trail.length})
             </CardTitle>
           </CardHeader>
           <CardContent>

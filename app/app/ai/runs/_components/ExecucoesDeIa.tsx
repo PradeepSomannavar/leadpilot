@@ -96,12 +96,12 @@ export function ExecucoesDeIa() {
       try {
         json = JSON.parse(texto);
       } catch {
-        setErro(`${t("resposta inesperada do servidor")} (${res.status}): ${texto.slice(0, 200)}`);
+        setErro(`${t("unexpected response from the server")} (${res.status}): ${texto.slice(0, 200)}`);
         return;
       }
       if (!res.ok) {
         setErro(
-          json?.error?.message ? t(json.error.message) : `${t("não consegui carregar")} (${res.status})`,
+          json?.error?.message ? t(json.error.message) : `${t("couldn't load")} (${res.status})`,
         );
         return;
       }
@@ -109,7 +109,7 @@ export function ExecucoesDeIa() {
       setExecucoes(json.data!.execucoes);
       setResumo(json.data!.resumo);
     } catch (e) {
-      setErro(e instanceof Error ? e.message : t("não consegui falar com o servidor"));
+      setErro(e instanceof Error ? e.message : t("couldn't reach the server"));
     }
   }, [soErros, provider, t]);
 
@@ -123,10 +123,10 @@ export function ExecucoesDeIa() {
     return (
       <div className="p-6">
         <Card className="border-destructive/40 p-6">
-          <h2 className="font-medium">{t("Não consegui carregar as execuções")}</h2>
+          <h2 className="font-medium">{t("Couldn't load the runs")}</h2>
           <p className="mt-2 text-sm text-muted-foreground">{erro}</p>
           <Button className="mt-4" variant="outline" onClick={() => void carregar()}>
-            {t("Tentar de novo")}
+            {t("Try again")}
           </Button>
         </Card>
       </div>
@@ -134,17 +134,17 @@ export function ExecucoesDeIa() {
   }
 
   if (!execucoes || !resumo) {
-    return <div className="p-6 text-sm text-muted-foreground">{t("Carregando…")}</div>;
+    return <div className="p-6 text-sm text-muted-foreground">{t("Loading…")}</div>;
   }
 
   return (
     <div className="mx-auto w-full max-w-5xl p-6" data-testid="execucoes-de-ia">
       <header className="mb-6">
-        <h1 className="text-2xl font-semibold tracking-tight">{t("Execuções de IA")}</h1>
-        <div className="mt-2 flex gap-3 text-sm"><span aria-current="page" className="font-medium">{t("Execuções")}</span><a href="/app/ai/runs?tab=roteamento" className="underline">{t("Roteamento")}</a></div>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("AI runs")}</h1>
+        <div className="mt-2 flex gap-3 text-sm"><span aria-current="page" className="font-medium">{t("Runs")}</span><a href="/app/ai/runs?tab=roteamento" className="underline">{t("Routing")}</a></div>
         <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
           {t(
-            "Tudo que a inteligência artificial fez por aqui — e, quando algo falhou, o que aconteceu e o que fazer.",
+            "Everything the AI did here — and, when something failed, what happened and what to do.",
           )}
         </p>
       </header>
@@ -154,14 +154,14 @@ export function ExecucoesDeIa() {
         {resumo.erros === 0 ? (
           <p className="text-sm">
             <span className="font-medium text-emerald-600 dark:text-emerald-500">
-              {t("Nenhuma falha")}
+              {t("No failures")}
             </span>{" "}
-            {t("nas últimas")} {resumo.total} {t("execuções.")}
+            {t("in the last")} {resumo.total} {t("runs.")}
           </p>
         ) : (
           <div>
             <p className="text-sm font-medium text-destructive" data-testid="tem-falhas">
-              {resumo.erros} {t("de")} {resumo.total} {t("execuções falharam.")}
+              {resumo.erros} {t("of")} {resumo.total} {t("runs failed.")}
             </p>
             <ul className="mt-3 space-y-2">
               {resumo.porCodigo.map((c) => (
@@ -184,7 +184,7 @@ export function ExecucoesDeIa() {
           onClick={() => setSoErros((v) => !v)}
           data-testid="filtro-erros"
         >
-          {soErros ? t("Mostrando só as falhas") : t("Ver só as falhas")}
+          {soErros ? t("Showing only failures") : t("View only failures")}
         </Button>
         {/* Só onde o Jev existe: numa instalação sem ele, o filtro seria ruído. */}
         {(soOJev || execucoes.some((e) => e.provider === PROVEDOR_DO_JEV)) && (
@@ -197,7 +197,7 @@ export function ExecucoesDeIa() {
             }
             data-testid="filtro-jev"
           >
-            {soOJev ? t("Mostrando só o Jev") : t("Só o Jev")}
+            {soOJev ? t("Showing only Jev") : t("Only Jev")}
           </Button>
         )}
       </div>
@@ -205,10 +205,10 @@ export function ExecucoesDeIa() {
       {execucoes.length === 0 ? (
         <Card className="p-6 text-sm text-muted-foreground" data-testid="lista-vazia">
           {soErros
-            ? t("Nenhuma falha registrada.")
+            ? t("No failures logged.")
             : soOJev
-              ? t("O Jev ainda não mediu nenhuma mensagem.")
-              : t("Nenhuma execução ainda. Assim que o agente atender alguém, aparece aqui.")}
+              ? t("Jev hasn’t measured any messages yet.")
+              : t("No runs yet. As soon as the agent helps someone, it will appear here.")}
         </Card>
       ) : (
         <div className="space-y-2">
@@ -223,7 +223,7 @@ export function ExecucoesDeIa() {
                   <span className="font-medium">{t(e.pontoRotulo)}</span>
                   {e.status === "erro" && (
                     <Badge variant="destructive" className="text-xs">
-                      {t("falhou")}
+                      {t("failed")}
                     </Badge>
                   )}
                 </div>
@@ -237,22 +237,22 @@ export function ExecucoesDeIa() {
                   {/* 1º: o que o CLIENTE viu. */}
                   {e.consequencia && (
                     <p data-testid="consequencia">
-                      <span className="font-medium">{t("O que aconteceu:")}</span> {t(e.consequencia)}
+                      <span className="font-medium">{t("What happened:")}</span> {t(e.consequencia)}
                     </p>
                   )}
                   {/* 2º: o que fazer. */}
                   {e.oQueFazer && (
                     <p className="text-muted-foreground" data-testid="o-que-fazer">
-                      <span className="font-medium">{t("O que fazer:")}</span> {t(e.oQueFazer)}
+                      <span className="font-medium">{t("What to do:")}</span> {t(e.oQueFazer)}
                     </p>
                   )}
                   {/* 3º: só então, o texto cru — para quem for investigar. */}
                   {e.error_message && (
                     <details className="text-xs text-muted-foreground">
-                      <summary className="cursor-pointer">{t("Mensagem técnica do provedor")}</summary>
+                      <summary className="cursor-pointer">{t("Provider's technical message")}</summary>
                       <pre className="mt-1 overflow-x-auto whitespace-pre-wrap break-words rounded-md bg-muted p-2">
                         {e.error_message}
-                        {e.http_status ? `\n(${t("código")} ${e.http_status})` : ""}
+                        {e.http_status ? `\n(${t("code")} ${e.http_status})` : ""}
                       </pre>
                     </details>
                   )}

@@ -50,7 +50,7 @@ vi.mock("@/hooks/inbox/useConversationCounts", () => ({
 }));
 
 const VALUE: InboxFiltersValue = { tab: "unassigned", search: "", onlyUnread: false };
-const GATILHO = "Filtrar por tag";
+const GATILHO = "Filter by tag";
 
 /**
  * ⚠️ O GATILHO DEIXOU DE SER UM `Select` (#1274) — e com ele mudou o PAPEL que a
@@ -184,8 +184,8 @@ describe("o modo E/OU marca só o modo ativo (#1274)", () => {
     );
     await user.click(screen.getByRole("button", { name: GATILHO }));
     return {
-      e: screen.getByRole("menuitemradio", { name: "Todas (E)" }),
-      ou: screen.getByRole("menuitemradio", { name: "Qualquer uma (OU)" }),
+      e: screen.getByRole("menuitemradio", { name: "All (AND)" }),
+      ou: screen.getByRole("menuitemradio", { name: "Any (OR)" }),
     };
   }
 

@@ -42,7 +42,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/hooks/kanban/useBoard", () => ({
   useBoard: () => ({
     data: {
-      pipeline: { id: "p-1", name: "Vendas", vocabulary: null, settings: null },
+      pipeline: { id: "p-1", name: "Sales", vocabulary: null, settings: null },
       stages: [],
       leads: [],
     },
@@ -81,7 +81,7 @@ vi.mock("@/hooks/kanban/useLeadsPaginados", () => ({
 vi.mock("@/components/kanban/BulkActionBar", () => ({ BulkActionBar: () => null }));
 
 const FUNIS = [
-  { id: "p-1", name: "Vendas" },
+  { id: "p-1", name: "Sales" },
   { id: "p-2", name: "Suporte" },
   { id: "p-3", name: "Parcerias" },
 ];
@@ -93,12 +93,12 @@ const FUNIS = [
  */
 const FUNIL_LEVE = {
   id: "p-1",
-  name: "Vendas",
+  name: "Sales",
   vocabulary: null,
   settings: {},
 } as unknown as Pipeline;
 const ETAPAS = [
-  { id: "e-1", name: "Prospecção", position: 0, is_won: false, is_lost: false },
+  { id: "e-1", name: "Prospecting", position: 0, is_won: false, is_lost: false },
 ] as unknown as Stage[];
 
 /** Os negócios da página que a rota devolveria — dois, com `has_more`. */
@@ -139,15 +139,15 @@ describe("troca rápida de funil", () => {
     render(
       <PipelinePageClient
         pipelineId="p-1"
-        initialName="Vendas"
+        initialName="Sales"
         role="admin"
-        funis={[{ id: "p-1", name: "Vendas" }]}
+        funis={[{ id: "p-1", name: "Sales" }]}
         funilInicial={FUNIL_LEVE}
         etapasIniciais={ETAPAS}
       />,
     );
 
-    expect(screen.getByRole("heading", { name: "Vendas" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Sales" })).toBeTruthy();
     expect(screen.queryByRole("combobox")).toBeNull();
   });
 
@@ -155,7 +155,7 @@ describe("troca rápida de funil", () => {
     render(
       <PipelinePageClient
         pipelineId="p-1"
-        initialName="Vendas"
+        initialName="Sales"
         role="admin"
         funis={FUNIS}
         funilInicial={FUNIL_LEVE}
@@ -164,12 +164,12 @@ describe("troca rápida de funil", () => {
     );
 
     // O h1 continua existindo para leitor de tela, escondido do olho.
-    expect(screen.getByRole("heading", { name: "Vendas" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Sales" })).toBeTruthy();
 
     const seletor = screen.getByRole("combobox", { name: "Trocar de funil: Vendas" });
     await userEvent.click(seletor);
 
-    expect(await screen.findByRole("option", { name: "Vendas" })).toBeTruthy();
+    expect(await screen.findByRole("option", { name: "Sales" })).toBeTruthy();
     expect(screen.getByRole("option", { name: "Suporte" })).toBeTruthy();
     expect(screen.getByRole("option", { name: "Parcerias" })).toBeTruthy();
   });
@@ -178,7 +178,7 @@ describe("troca rápida de funil", () => {
     render(
       <PipelinePageClient
         pipelineId="p-1"
-        initialName="Vendas"
+        initialName="Sales"
         role="admin"
         funis={FUNIS}
         funilInicial={FUNIL_LEVE}
@@ -197,7 +197,7 @@ describe("troca rápida de funil", () => {
     render(
       <PipelinePageClient
         pipelineId="p-1"
-        initialName="Vendas"
+        initialName="Sales"
         role="admin"
         funis={FUNIS}
         funilInicial={FUNIL_LEVE}
@@ -206,7 +206,7 @@ describe("troca rápida de funil", () => {
     );
 
     await userEvent.click(screen.getByRole("combobox", { name: "Trocar de funil: Vendas" }));
-    await userEvent.click(await screen.findByRole("option", { name: "Vendas" }));
+    await userEvent.click(await screen.findByRole("option", { name: "Sales" }));
 
     expect(push).not.toHaveBeenCalled();
   });
@@ -229,7 +229,7 @@ describe("a terceira aba do funil (Lista)", () => {
     render(
       <PipelinePageClient
         pipelineId="p-1"
-        initialName="Vendas"
+        initialName="Sales"
         role="admin"
         funis={visoes}
         funilInicial={FUNIL_LEVE}
@@ -265,7 +265,7 @@ describe("a terceira aba do funil (Lista)", () => {
     montar();
 
     await userEvent.click(screen.getByTestId("visao-lista"));
-    await userEvent.click(screen.getByRole("button", { name: "Próxima" }));
+    await userEvent.click(screen.getByRole("button", { name: "Next" }));
 
     expect(useLeadsPaginados).toHaveBeenLastCalledWith("p-1", 2, {});
   });
@@ -292,7 +292,7 @@ describe("a terceira aba do funil (Lista)", () => {
 
     await userEvent.click(screen.getByTestId("visao-lista"));
 
-    expect(screen.queryByRole("button", { name: "Próxima" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Next" })).toBeNull();
   });
 
   it("voltar para o Quadro desmonta a lista (a visão é um olhar, não uma pilha)", async () => {

@@ -37,7 +37,6 @@ vi.mock("@/lib/channels/health", () => ({ resolverSaudeDaConexaoRemovida: vi.fn(
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn() } }));
 vi.mock("../zernio/credentials", () => ({ zernioBaseUrl: () => "https://zernio.test" }));
 
-import { DICIONARIO } from "@/lib/i18n/dicionario";
 
 import { ressincronizarAssinaturaSocial } from "./store";
 
@@ -171,7 +170,7 @@ it("assinatura de OUTRO token não casa: recusa, sem PUT", async () => {
   const { db } = fakeDb([canal]);
 
   await expect(ressincronizarAssinaturaSocial(db, ORG, CONTA, ORIGEM_ATUAL)).rejects.toThrow(
-    "Não há assinatura de webhook para ressincronizar.",
+    "There's no webhook subscription to resync.",
   );
   expect(puts()).toEqual([]);
 });
@@ -196,7 +195,7 @@ it("provedor responde 200 e ignora o corpo do PUT: não declara sucesso", async 
   const { db } = fakeDb([canal]);
 
   await expect(ressincronizarAssinaturaSocial(db, ORG, CONTA, ORIGEM_ATUAL)).rejects.toThrow(
-    "O provedor não confirmou o novo endereço do webhook.",
+    "The provider didn't confirm the new webhook address.",
   );
 });
 
@@ -220,7 +219,7 @@ it("provedor troca a URL e deixa a assinatura desligada: não declara sucesso", 
   const { db } = fakeDb([canal]);
 
   await expect(ressincronizarAssinaturaSocial(db, ORG, CONTA, ORIGEM_ATUAL)).rejects.toThrow(
-    "O provedor não confirmou o novo endereço do webhook.",
+    "The provider didn't confirm the new webhook address.",
   );
 });
 
@@ -229,21 +228,10 @@ it("desligada JÁ na origem atual: recusa com a frase do connect, sem PUT", asyn
   const { db } = fakeDb([canal]);
 
   await expect(ressincronizarAssinaturaSocial(db, ORG, CONTA, ORIGEM_ATUAL)).rejects.toThrow(
-    "O webhook foi desativado pelo provedor. Reative-o após corrigir a falha.",
+    "The webhook was deactivated by the provider. Reactivate it after fixing the failure.",
   );
   expect(puts()).toEqual([]);
 });
 
 // A tela mostra a mensagem do erro por `t(error)`: sem a entrada, quem usa a
 // interface em espanhol lê a recusa em português.
-it.each([
-  "O provedor não confirmou o novo endereço do webhook.",
-  "O webhook foi desativado pelo provedor. Reative-o após corrigir a falha.",
-  "Não há assinatura de webhook para ressincronizar.",
-  "Nenhum canal social para ressincronizar.",
-  "Não foi possível ler o canal para ressincronizar o webhook.",
-  "Configure a integração primeiro.",
-  "Não foi possível recuperar a assinatura da conexão.",
-])("a recusa %j tem espanhol no dicionário", (frase) => {
-  expect(DICIONARIO[frase]?.es).toBeTruthy();
-});

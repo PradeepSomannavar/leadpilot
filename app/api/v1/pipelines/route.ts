@@ -42,7 +42,7 @@ export async function GET(): Promise<Response> {
     });
     return ok(pipelines, { requestId });
   } catch {
-    return fail("internal_error", t("Falha ao listar funis."), 500, { requestId });
+    return fail("internal_error", t("Failed to list pipelines."), 500, { requestId });
   }
 }
 
@@ -82,12 +82,12 @@ export async function POST(req: NextRequest): Promise<Response> {
   try {
     json = await req.json();
   } catch {
-    return fail("invalid_request", t("Corpo não é JSON válido."), 400, { requestId });
+    return fail("invalid_request", t("Body is not valid JSON."), 400, { requestId });
   }
 
   const parsed = bodySchema.safeParse(json);
   if (!parsed.success) {
-    return fail("unprocessable_entity", t("Dê um nome ao funil — é o que aparece na lista."), 422, {
+    return fail("unprocessable_entity", t("Give the pipeline a name — it's what appears in the list."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });

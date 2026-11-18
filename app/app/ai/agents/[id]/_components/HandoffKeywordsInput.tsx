@@ -33,7 +33,7 @@ export function HandoffKeywordsInput({ value, onChange, disabled }: Props) {
 
   return (
     <div className="space-y-2">
-      <Label htmlFor="handoff_kw">{t("Palavras que chamam uma pessoa na hora")}</Label>
+      <Label htmlFor="handoff_kw">{t("Words that call in a person right away")}</Label>
       <div className="flex flex-wrap gap-1 rounded-md border border-border/60 p-2">
         {value.map((kw) => (
           <button
@@ -42,14 +42,14 @@ export function HandoffKeywordsInput({ value, onChange, disabled }: Props) {
             onClick={() => !disabled && remove(kw)}
             className="group flex items-center gap-1 rounded-md bg-muted px-2 py-0.5 text-xs hover:bg-destructive/15"
             disabled={disabled}
-            aria-label={`${t("Remover")} ${kw}`}
+            aria-label={`${t("Remove")} ${kw}`}
           >
             {kw}
             <span className="text-muted-foreground group-hover:text-destructive">×</span>
           </button>
         ))}
         {value.length === 0 ? (
-          <span className="text-xs text-muted-foreground">{t("Sem palavras-chave.")}</span>
+          <span className="text-xs text-muted-foreground">{t("No keywords.")}</span>
         ) : null}
       </div>
       <div className="flex gap-2">
@@ -63,7 +63,7 @@ export function HandoffKeywordsInput({ value, onChange, disabled }: Props) {
               add(draft);
             }
           }}
-          placeholder={t("Digite uma expressão e aperte Enter")}
+          placeholder={t("Type an expression and press Enter")}
           disabled={disabled || value.length >= 20}
           maxLength={60}
         />
@@ -73,7 +73,7 @@ export function HandoffKeywordsInput({ value, onChange, disabled }: Props) {
           onClick={() => add(draft)}
           disabled={disabled || draft.trim() === ""}
         >
-          {t("Adicionar")}
+          {t("Add")}
         </button>
       </div>
       <div className="flex flex-wrap gap-1">

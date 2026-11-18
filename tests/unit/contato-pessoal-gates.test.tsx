@@ -214,7 +214,7 @@ describe("gate do botão pessoal no cabeçalho", () => {
     const menu = await abrirOMenu();
     await user.click(within(menu).getByTestId("marcar-pessoal"));
     expect(marcarMutate).not.toHaveBeenCalled();
-    expect(await screen.findByText("Marcar este contato como pessoal?")).toBeTruthy();
+    expect(await screen.findByText("Mark this contact as personal?")).toBeTruthy();
     unmount();
   });
 

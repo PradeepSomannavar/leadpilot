@@ -76,7 +76,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
     .limit(TETO_DE_ITENS_DO_BLUEPRINT + 1);
 
   if (error) {
-    return fail("internal_error", t("Erro ao exportar respostas rápidas."), 500, { requestId });
+    return fail("internal_error", t("Error exporting quick replies."), 500, { requestId });
   }
 
   const linhas = (data ?? []) as unknown as LinhaExportavel[];
@@ -86,7 +86,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
   if (linhas.length === 0) {
     return fail(
       "state_conflict",
-      t("Não há respostas rápidas compartilhadas para exportar."),
+      t("There are no shared quick replies to export."),
       409,
       { requestId },
     );
@@ -99,7 +99,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
     return fail(
       "state_conflict",
       t(
-        "O blueprint leva até 200 respostas rápidas compartilhadas, e esta organização tem mais do que isso. Nada foi exportado.",
+        "The blueprint carries up to 200 shared quick replies, and this organization has more than that. Nothing was exported.",
       ),
       409,
       { requestId, details: { teto: TETO_DE_ITENS_DO_BLUEPRINT } },

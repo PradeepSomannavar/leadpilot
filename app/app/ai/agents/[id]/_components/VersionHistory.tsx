@@ -52,10 +52,10 @@ const STATUS_VARIANT: Record<string, "default" | "secondary" | "destructive" | "
 
 /** Rótulo em pt-BR para passar por `t()` no render — a chave do dicionário é sempre pt-BR. */
 const STATUS_LABEL_PT: Record<string, string> = {
-  draft: "Rascunho",
-  published: "Publicado",
-  superseded: "Substituída",
-  archived: "Arquivado",
+  draft: "Draft",
+  published: "Published",
+  superseded: "Superseded",
+  archived: "Archived",
 };
 
 function pickCounterpart(
@@ -95,13 +95,13 @@ export function VersionHistory({ agentId, versions, readOnly }: Props) {
   );
 
   if (sorted.length === 0) {
-    return <p className="text-sm text-muted-foreground">{t("Nenhuma versão criada ainda.")}</p>;
+    return <p className="text-sm text-muted-foreground">{t("No version created yet.")}</p>;
   }
 
   function openDiff(target: AgentVersionRow) {
     const counterpart = pickCounterpart(sorted, target);
     if (!counterpart) {
-      toast.info(t("Não há outra versão para comparar."));
+      toast.info(t("There's no other version to compare."));
       return;
     }
     // a = mais antiga, b = mais nova
@@ -120,11 +120,11 @@ export function VersionHistory({ agentId, versions, readOnly }: Props) {
     try {
       const res = await revertToVersionAction(agentId, revertTarget.id);
       if (!res.ok) {
-        toast.error(res.message ?? `${t("Erro")}: ${res.error}`);
+        toast.error(res.message ?? `${t("Error")}: ${res.error}`);
         return;
       }
       toast.success(
-        `${t("Revertido para versão equivalente a v")}${targetNum}${t(" (publicada como v")}${res.data!.new_version_number}).`,
+        `${t("Reverted to a version equivalent to v")}${targetNum}${t(" (published as v")}${res.data!.new_version_number}).`,
       );
       setRevertTarget(null);
       router.refresh();
@@ -156,12 +156,12 @@ export function VersionHistory({ agentId, versions, readOnly }: Props) {
               </span>
               {v.published_at ? (
                 <span className="text-xs text-muted-foreground">
-                  {t("publicada em")} {new Date(v.published_at).toLocaleString()}
+                  {t("published on")} {new Date(v.published_at).toLocaleString()}
                 </span>
               ) : null}
               <div className="ml-auto flex gap-2">
                 <Button variant="ghost" size="sm" onClick={() => openDiff(v)}>
-                  {t("Diff")}
+                  {t("Compare")}
                 </Button>
                 {canRevert ? (
                   <Button
@@ -169,7 +169,7 @@ export function VersionHistory({ agentId, versions, readOnly }: Props) {
                     size="sm"
                     onClick={() => setRevertTarget(v)}
                   >
-                    {t("Reverter")}
+                    {t("Revert")}
                   </Button>
                 ) : null}
               </div>
@@ -183,8 +183,8 @@ export function VersionHistory({ agentId, versions, readOnly }: Props) {
           <DialogHeader>
             <DialogTitle>
               {diffPair
-                ? `${t("Diff v")}${diffPair.a.version_number}${t(" ↔ v")}${diffPair.b.version_number}`
-                : t("Diff")}
+                ? `${t("Compare v")}${diffPair.a.version_number}${t(" ↔ v")}${diffPair.b.version_number}`
+                : t("Compare")}
             </DialogTitle>
           </DialogHeader>
           {diffPair ? <VersionDiff versionA={diffPair.a} versionB={diffPair.b} /> : null}
@@ -198,17 +198,17 @@ export function VersionHistory({ agentId, versions, readOnly }: Props) {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {t("Reverter para v")}{revertTarget?.version_number}?
+              {t("Revert to v")}{revertTarget?.version_number}?
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {t("Uma nova versão idêntica a v")}{revertTarget?.version_number}
-              {t(" será criada e publicada imediatamente. A versão atualmente publicada vira superseded.")}
+              {t("A new version identical to v")}{revertTarget?.version_number}
+              {t(" will be created and published immediately. The currently published version becomes superseded.")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={reverting}>{t("Cancelar")}</AlertDialogCancel>
+            <AlertDialogCancel disabled={reverting}>{t("Cancel")}</AlertDialogCancel>
             <AlertDialogAction onClick={handleRevert} disabled={reverting}>
-              {reverting ? t("Revertendo…") : t("Confirmar revert")}
+              {reverting ? t("Reverting…") : t("Confirm revert")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

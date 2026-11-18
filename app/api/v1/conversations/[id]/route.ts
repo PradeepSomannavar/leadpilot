@@ -67,7 +67,7 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
   }
 
   const authUser = await loadAuthUser();
-  const t = (texto: string) => traduzir(texto, authUser?.idioma ?? "pt-BR");
+  const t = (texto: string) => traduzir(texto, authUser?.idioma ?? "en");
   const ativa = await orgAtivaDaApi(authUser, requestId);
   if (!ativa.ok) return ativa.response;
   const activeOrg = ativa.org;
@@ -75,7 +75,7 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
     return fail("no_active_org", t("No active organization."), 403, { requestId });
   }
   if (idInvalido(id)) {
-    return fail("not_found", "Conversa não encontrada.", 404, { requestId });
+    return fail("not_found", "Conversation not found.", 404, { requestId });
   }
 
   try {
@@ -115,7 +115,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   const user = authz.user;
   const activeOrg = authz.org;
   if (idInvalido(id)) {
-    return fail("not_found", "Conversa não encontrada.", 404, { requestId });
+    return fail("not_found", "Conversation not found.", 404, { requestId });
   }
 
   let input;

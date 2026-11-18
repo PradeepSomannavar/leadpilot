@@ -48,7 +48,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
 
   const parsed = art15SettingsSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return fail("validation_failed", t("Dados inválidos."), 422, {
+    return fail("validation_failed", t("Invalid data."), 422, {
       requestId,
       details: parsed.error.flatten().fieldErrors as Record<string, unknown>,
     });

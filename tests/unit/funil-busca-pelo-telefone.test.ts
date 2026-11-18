@@ -11,7 +11,7 @@ import { applyFilters } from "@/lib/kanban/filters";
 import type { Lead } from "@/lib/types/leads";
 
 const card = (id: string, extra: Partial<Lead>): Lead =>
-  ({ id, title: "Negócio", description: null, status: "open", tags: [], ...extra }) as Lead;
+  ({ id, title: "Deal", description: null, status: "open", tags: [], ...extra }) as Lead;
 
 const leads = [
   card("com-telefone", { contact_phone: "+5511999998888" }),

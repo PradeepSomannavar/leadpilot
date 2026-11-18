@@ -67,7 +67,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   if (!ativa.ok) return ativa.response;
   const activeOrg = ativa.org;
   if (!activeOrg) {
-    return fail("forbidden", traduzir("sem organização ativa", user.idioma), 403, { requestId });
+    return fail("forbidden", traduzir("no active organization", user.idioma), 403, { requestId });
   }
   const orgId = activeOrg.orgId;
   const supabase = await createClient();
@@ -121,7 +121,7 @@ export async function GET(req: NextRequest): Promise<Response> {
       if (!proposta) continue;
       pendentes.push({
         lead_id: l.id,
-        lead_title: l.title ?? traduzir("(sem título)", user.idioma),
+        lead_title: l.title ?? traduzir("(untitled)", user.idioma),
         stage_name: l.crm_stages?.name ?? null,
         contact_name: nomeDoContato(l.contacts),
         next_action: proposta.label,
@@ -174,7 +174,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const historico: DecisaoPassada[] = linhas.map((d) => ({
     activity_id: d.id,
     lead_id: d.lead_id ?? "",
-    lead_title: d.crm_leads?.title ?? traduzir("(negócio removido)", user.idioma),
+    lead_title: d.crm_leads?.title ?? traduzir("(deal removed)", user.idioma),
     decision: d.type === "next_action_approved" ? "approve" : "dismiss",
     next_action: d.payload?.next_action ?? "",
     decided_by: d.performed_by_user_id ? (nomes.get(d.performed_by_user_id) ?? null) : null,

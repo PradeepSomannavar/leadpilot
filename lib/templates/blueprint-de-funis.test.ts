@@ -39,16 +39,16 @@ const OUTRO_FUNIL = "c7d40000-0000-4000-8000-0000000000f2";
 
 const FUNIS: FunilExportavel[] = [
   { id: FUNIL, name: "Clínica", description: "Entrada da recepção" },
-  { id: OUTRO_FUNIL, name: "Retorno", description: null },
+  { id: OUTRO_FUNIL, name: "Follow-up", description: null },
 ];
 
 const ETAPAS: EtapaExportavel[] = [
   // Fora de ordem de propósito: quem manda é a ordem que a rota leu.
-  { pipeline_id: FUNIL, name: "Em andamento", color: "#00aa88", is_won: false, is_lost: false },
-  { pipeline_id: FUNIL, name: "Novo", color: null, is_won: false, is_lost: false },
-  { pipeline_id: FUNIL, name: "Ganho", color: "#22c55e", is_won: true, is_lost: false },
-  { pipeline_id: FUNIL, name: "Perdido", color: null, is_won: false, is_lost: true },
-  { pipeline_id: OUTRO_FUNIL, name: "Aguardando", color: null, is_won: false, is_lost: false },
+  { pipeline_id: FUNIL, name: "In progress", color: "#00aa88", is_won: false, is_lost: false },
+  { pipeline_id: FUNIL, name: "New", color: null, is_won: false, is_lost: false },
+  { pipeline_id: FUNIL, name: "Won", color: "#22c55e", is_won: true, is_lost: false },
+  { pipeline_id: FUNIL, name: "Lost", color: null, is_won: false, is_lost: true },
+  { pipeline_id: OUTRO_FUNIL, name: "Waiting", color: null, is_won: false, is_lost: false },
 ];
 
 /** O corpo do arquivo como ele atravessa a rede: JSON, não objeto vivo. */
@@ -65,16 +65,16 @@ describe("blueprintDeFunis", () => {
     expect(arquivo.tipo).toBe(TIPO_FUNIS);
     expect(arquivo.gerado_em).toBe("2026-11-08T12:00:00.000Z");
 
-    expect(arquivo.itens.map((item) => item.nome)).toEqual(["Clínica", "Retorno"]);
+    expect(arquivo.itens.map((item) => item.nome)).toEqual(["Clínica", "Follow-up"]);
     expect(arquivo.itens[0]!.descricao).toBe("Entrada da recepção");
     expect(arquivo.itens[0]!.etapas.map((etapa) => etapa.nome)).toEqual([
-      "Em andamento",
-      "Novo",
-      "Ganho",
-      "Perdido",
+      "In progress",
+      "New",
+      "Won",
+      "Lost",
     ]);
     expect(arquivo.itens[1]!.descricao).toBeNull();
-    expect(arquivo.itens[1]!.etapas.map((etapa) => etapa.nome)).toEqual(["Aguardando"]);
+    expect(arquivo.itens[1]!.etapas.map((etapa) => etapa.nome)).toEqual(["Waiting"]);
   });
 
   it("não deixa vazar id, slug nem posição numérica", () => {
@@ -98,15 +98,15 @@ describe("lerBlueprintDeFunis", () => {
 
     expect(lido.ok).toBe(true);
     if (!lido.ok) return;
-    expect(lido.itens.map((item) => item.nome)).toEqual(["Clínica", "Retorno"]);
+    expect(lido.itens.map((item) => item.nome)).toEqual(["Clínica", "Follow-up"]);
     expect(lido.itens[0]!.etapas.map((etapa) => etapa.nome)).toEqual([
-      "Em andamento",
-      "Novo",
-      "Ganho",
-      "Perdido",
+      "In progress",
+      "New",
+      "Won",
+      "Lost",
     ]);
     expect(lido.itens[0]!.etapas[2]).toEqual({
-      nome: "Ganho",
+      nome: "Won",
       cor: "#22c55e",
       is_won: true,
       is_lost: false,
@@ -160,7 +160,7 @@ describe("lerBlueprintDeFunis", () => {
     };
 
     const asDuas = lerBlueprintDeFunilCom(base, [
-      { nome: "Fechado", is_won: true, is_lost: true },
+      { nome: "Closed", is_won: true, is_lost: true },
     ]);
     expect(asDuas.ok).toBe(false);
 
@@ -183,7 +183,7 @@ describe("lerBlueprintDeFunis", () => {
     };
     const funil = (i: number) => ({
       nome: `Funil ${i}`,
-      etapas: [{ nome: "Novo" }],
+      etapas: [{ nome: "New" }],
     });
 
     expect(lerBlueprintDeFunis({ ...base, itens: [] }).ok).toBe(false);
@@ -212,7 +212,7 @@ function lerBlueprintDeFunilCom(
 describe("nomeDeCopia — import nunca sobrescreve", () => {
   it("nome livre fica como está", () => {
     expect(nomeDeCopia("Clínica", [])).toBe("Clínica");
-    expect(nomeDeCopia("Clínica", ["Retorno"])).toBe("Clínica");
+    expect(nomeDeCopia("Clínica", ["Follow-up"])).toBe("Clínica");
   });
 
   it("nome ocupado ganha o sufixo; o sufixo ocupado ganha número", () => {
@@ -239,15 +239,15 @@ describe("nomeDeCopia — import nunca sobrescreve", () => {
 
 describe("funilJaAplicado — reaplicar não duplica", () => {
   const etapas = [
-    { nome: "Novo", cor: "#22C55E", is_won: false, is_lost: false },
-    { nome: "Ganho", cor: null, is_won: true, is_lost: false },
+    { nome: "New", cor: "#22C55E", is_won: false, is_lost: false },
+    { nome: "Won", cor: null, is_won: true, is_lost: false },
   ];
   const item = { nome: "Clínica", descricao: null, etapas };
 
   it("mesmo nome e mesmas etapas: já aplicado (nome e cor na régua da tela)", () => {
     const noDestino = [
       { nome: "novo", cor: "#22c55e", is_won: false, is_lost: false },
-      { nome: "Ganho", cor: null, is_won: true, is_lost: false },
+      { nome: "Won", cor: null, is_won: true, is_lost: false },
     ];
     expect(funilJaAplicado(item, [{ name: "clinica", is_archived: false, etapas: noDestino }])).toBe(
       true,
@@ -268,7 +268,7 @@ describe("funilJaAplicado — reaplicar não duplica", () => {
   it("etapa diferente, ordem diferente ou funil arquivado: não está aplicado", () => {
     expect(
       funilJaAplicado(item, [
-        { name: "Clínica", is_archived: false, etapas: [etapas[0]!, { ...etapas[1]!, nome: "Fechado" }] },
+        { name: "Clínica", is_archived: false, etapas: [etapas[0]!, { ...etapas[1]!, nome: "Closed" }] },
       ]),
     ).toBe(false);
     expect(

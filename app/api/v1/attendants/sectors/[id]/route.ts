@@ -46,7 +46,7 @@ export async function PATCH(
 
   const { id } = await ctx.params;
   if (!idSchema.safeParse(id).success) {
-    return fail("not_found", t("Setor não encontrado."), 404, { requestId });
+    return fail("not_found", t("Sector not found."), 404, { requestId });
   }
 
   let input;
@@ -77,7 +77,7 @@ export async function PATCH(
       .eq("id", id)
       .maybeSingle();
     if (atualError) return fail("internal_error", atualError.message, 500, { requestId });
-    if (!atual) return fail("not_found", t("Setor não encontrado."), 404, { requestId });
+    if (!atual) return fail("not_found", t("Sector not found."), 404, { requestId });
     corAnterior = (atual as { color: string | null }).color;
   }
 
@@ -91,11 +91,11 @@ export async function PATCH(
 
   if (error) {
     if (error.code === "23505") {
-      return fail("sector_name_taken", t("Já existe um setor com este nome."), 409, { requestId });
+      return fail("sector_name_taken", t("A sector with this name already exists."), 409, { requestId });
     }
     return fail("internal_error", error.message, 500, { requestId });
   }
-  if (!row) return fail("not_found", t("Setor não encontrado."), 404, { requestId });
+  if (!row) return fail("not_found", t("Sector not found."), 404, { requestId });
 
   void audit({
     action: "attendant.sector_updated",
@@ -134,7 +134,7 @@ export async function DELETE(
 
   const { id } = await ctx.params;
   if (!idSchema.safeParse(id).success) {
-    return fail("not_found", t("Setor não encontrado."), 404, { requestId });
+    return fail("not_found", t("Sector not found."), 404, { requestId });
   }
 
   const admin = createAdminClient();
@@ -153,7 +153,7 @@ export async function DELETE(
     .select("id, name")
     .maybeSingle();
   if (error) return fail("internal_error", error.message, 500, { requestId });
-  if (!row) return fail("not_found", t("Setor não encontrado."), 404, { requestId });
+  if (!row) return fail("not_found", t("Sector not found."), 404, { requestId });
 
   void audit({
     action: "attendant.sector_deleted",

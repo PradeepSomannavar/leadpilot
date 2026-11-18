@@ -127,23 +127,23 @@ export function AntiBanSheet({ item, canWrite, onClose }: Props) {
       <Sheet open onOpenChange={(open) => !open && onClose()}>
         <SheetContent className="flex w-full flex-col gap-0 overflow-y-auto sm:max-w-md">
           <SheetHeader>
-            <SheetTitle>{t("Proteção de envio")}</SheetTitle>
+            <SheetTitle>{t("Send protection")}</SheetTitle>
             <SheetDescription data-testid="anti-ban-indisponivel">
               {t(
-                "Não foi possível carregar a proteção de envio desta conexão. Ela pode ter sido removida, ou esta lista está desatualizada.",
+                "Couldn't load this connection's send protection. It may have been removed, or this list is out of date.",
               )}
             </SheetDescription>
           </SheetHeader>
 
           <div className="mt-auto flex justify-end gap-2 border-t border-border px-4 py-3">
             <Button variant="ghost" onClick={onClose} data-testid="anti-ban-fechar">
-              {t("Fechar")}
+              {t("Close")}
             </Button>
             <Button
               onClick={() => void qc.invalidateQueries({ queryKey: ["pacing-knobs"] })}
               data-testid="anti-ban-tentar-de-novo"
             >
-              {t("Tentar de novo")}
+              {t("Try again")}
             </Button>
           </div>
         </SheetContent>
@@ -171,13 +171,13 @@ export function AntiBanSheet({ item, canWrite, onClose }: Props) {
   // Nomes dos dias em literais estáticos: `t(variável)` e chave montada em
   // runtime não entram em dicionário nenhum (`i18n-espanhol-cobre-a-tela`).
   const nomesDosDias: Record<number, string> = {
-    0: t("Dom"),
-    1: t("Seg"),
-    2: t("Ter"),
-    3: t("Qua"),
-    4: t("Qui"),
-    5: t("Sex"),
-    6: t("Sáb"),
+    0: t("Sun"),
+    1: t("Mon"),
+    2: t("Tue"),
+    3: t("Wed"),
+    4: t("Thu"),
+    5: t("Fri"),
+    6: t("Sat"),
   };
 
   const handleSave = async () => {
@@ -215,10 +215,10 @@ export function AntiBanSheet({ item, canWrite, onClose }: Props) {
             : new Date(`${form.numero_em_uso_desde}T12:00:00.000Z`).toISOString(),
         skip_warmup: form.pular_aquecimento,
       });
-      toast.success(t("Proteção de envio atualizada."));
+      toast.success(t("Sending protection updated."));
       onClose();
     } catch (err) {
-      toast.error(err instanceof ApiError ? t(err.message) : t("Não foi possível salvar."));
+      toast.error(err instanceof ApiError ? t(err.message) : t("Couldn't save."));
     }
   };
 
@@ -227,18 +227,18 @@ export function AntiBanSheet({ item, canWrite, onClose }: Props) {
       <SheetContent className="flex w-full flex-col gap-0 overflow-y-auto sm:max-w-md">
         <SheetHeader>
           <SheetTitle>
-            {t("Proteção de envio —")} {label}
+            {t("Sending protection —")} {label}
           </SheetTitle>
           <SheetDescription>
             {t(
-              "Estes limites protegem o número contra bloqueio do WhatsApp. Campo vazio usa o padrão seguro do sistema (mostrado no campo).",
+              "These limits protect the number against WhatsApp blocking. An empty field uses the system's safe default (shown in the field).",
             )}
           </SheetDescription>
         </SheetHeader>
 
         <div className="flex flex-col gap-5 px-4 py-2" data-testid="anti-ban-form">
           <fieldset className="flex flex-col gap-2" data-testid="aquecimento">
-            <Label htmlFor="numero-em-uso-desde">{t("Este número é usado desde")}</Label>
+            <Label htmlFor="numero-em-uso-desde">{t("This number has been in use since")}</Label>
             <Input
               id="numero-em-uso-desde"
               type="date"
@@ -252,7 +252,7 @@ export function AntiBanSheet({ item, canWrite, onClose }: Props) {
             />
             <p className="text-xs text-muted-foreground">
               {t(
-                "A conexão pode ser nova sem que o número seja. O aquecimento conta a idade do NÚMERO — em branco, ele é tratado como recém-criado e começa liberando pouco por dia. Uma data já salva não some se você limpar o campo: para mudá-la, informe outra.",
+                "The connection can be new even if the number isn't. Warm-up counts the NUMBER's age — left blank, it's treated as newly created and starts by releasing few messages per day. A date already saved doesn't disappear if you clear the field: to change it, enter a different one.",
               )}
             </p>
 
@@ -264,22 +264,22 @@ export function AntiBanSheet({ item, canWrite, onClose }: Props) {
                 disabled={!canWrite}
               />
               <Label htmlFor="pular-aquecimento" className="font-normal">
-                {t("Este número já está aquecido — pular o aquecimento")}
+                {t("This number is already warmed up — skip warm-up")}
               </Label>
             </div>
             <p className="text-xs text-muted-foreground">
               {form.pular_aquecimento
                 ? t(
-                    "Vale só o teto diário abaixo. Use apenas se o número já envia há semanas: pular o aquecimento num número novo é o caminho mais rápido para o bloqueio.",
+                    "Only the daily cap below applies. Use this only if the number has been sending for weeks: skipping warm-up on a new number is the fastest way to get it blocked.",
                   )
                 : item.warmup.cap_today === null
-                  ? `${t("Número com")} ${item.warmup.age_days} ${t("dia(s) de uso — já formado. Vale só o teto diário abaixo.")}`
-                  : `${t("Hoje o aquecimento libera")} ${item.warmup.cap_today} ${t("envio(s) — o número tem")} ${item.warmup.age_days} ${t("dia(s) de uso. Enquanto esse número for menor que o teto diário, é ELE que limita, e mexer no teto diário não muda nada.")}`}
+                  ? `${t("Number with")} ${item.warmup.age_days} ${t("day(s) of use — already established. Only the daily cap below applies.")}`
+                  : `${t("Today warm-up releases")} ${item.warmup.cap_today} ${t("send(s) — the number has")} ${item.warmup.age_days} ${t("day(s) of use. While that number is lower than the daily cap, IT is what limits sending, and changing the daily cap won't change anything.")}`}
             </p>
           </fieldset>
 
           <fieldset className="flex flex-col gap-2">
-            <Label>{t("Janela de resposta (horário local)")}</Label>
+            <Label>{t("Reply window (local time)")}</Label>
             <div className="flex items-center gap-2">
               <Input
                 type="number"
@@ -290,10 +290,10 @@ export function AntiBanSheet({ item, canWrite, onClose }: Props) {
                 value={form.resposta_start_hour}
                 onChange={(e) => set({ resposta_start_hour: e.target.value })}
                 disabled={!canWrite}
-                aria-label={t("Hora de início da janela de resposta")}
+                aria-label={t("Reply window start time")}
                 className="w-20"
               />
-              <span className="text-sm text-muted-foreground">{t("h até")}</span>
+              <span className="text-sm text-muted-foreground">{t("h to")}</span>
               <Input
                 type="number"
                 min={1}
@@ -303,20 +303,20 @@ export function AntiBanSheet({ item, canWrite, onClose }: Props) {
                 value={form.resposta_end_hour}
                 onChange={(e) => set({ resposta_end_hour: e.target.value })}
                 disabled={!canWrite}
-                aria-label={t("Hora de fim da janela de resposta")}
+                aria-label={t("Reply window end time")}
                 className="w-20"
               />
               <span className="text-sm text-muted-foreground">h</span>
             </div>
             <p className="text-xs text-muted-foreground">
               {t(
-                "Quando o cliente escreve, o agente responde nesta janela. Em branco, segue a janela de disparo. Use 0 e 24 para responder a qualquer hora — o intervalo entre envios continua valendo. A resposta não conta no teto diário.",
+                "When the client writes, the agent replies within this window. Left blank, it follows the outbound window. Use 0 and 24 to reply at any time — the interval between sends still applies. Replies do not count toward the daily cap.",
               )}
             </p>
           </fieldset>
 
           <fieldset className="flex flex-col gap-2">
-            <Label>{t("Janela de disparo (horário local)")}</Label>
+            <Label>{t("Outbound window (local time)")}</Label>
             <div className="flex items-center gap-2">
               <Input
                 type="number"
@@ -327,10 +327,10 @@ export function AntiBanSheet({ item, canWrite, onClose }: Props) {
                 value={form.window_start_hour}
                 onChange={(e) => set({ window_start_hour: e.target.value })}
                 disabled={!canWrite}
-                aria-label={t("Hora de início da janela")}
+                aria-label={t("Window start time")}
                 className="w-20"
               />
-              <span className="text-sm text-muted-foreground">{t("h até")}</span>
+              <span className="text-sm text-muted-foreground">{t("h to")}</span>
               <Input
                 type="number"
                 min={1}
@@ -340,20 +340,20 @@ export function AntiBanSheet({ item, canWrite, onClose }: Props) {
                 value={form.window_end_hour}
                 onChange={(e) => set({ window_end_hour: e.target.value })}
                 disabled={!canWrite}
-                aria-label={t("Hora de fim da janela")}
+                aria-label={t("Window end time")}
                 className="w-20"
               />
               <span className="text-sm text-muted-foreground">h</span>
             </div>
             <p className="text-xs text-muted-foreground">
               {t(
-                "Disparos em massa e mensagens que retomam conversa parada só saem nesta janela. A prospecção usa estas horas nos dias próprios abaixo. Fora da janela, o envio fica agendado para a próxima abertura — você vê o motivo na conversa.",
+                "Bulk sends and messages that resume a stalled conversation only go out in this window. Prospecting uses these hours on its own days below. Outside the window, the send is scheduled for the next opening — you can see the reason in the conversation.",
               )}
             </p>
           </fieldset>
 
           <fieldset className="flex flex-col gap-2">
-            <Label>{t("Dias da prospecção")}</Label>
+            <Label>{t("Prospecting days")}</Label>
             <div className="flex flex-wrap gap-2">
               {DIAS_DA_SEMANA.map((dia) => {
                 const nome = nomesDosDias[dia] ?? String(dia);
@@ -368,7 +368,7 @@ export function AntiBanSheet({ item, canWrite, onClose }: Props) {
                       checked={marcado}
                       onChange={() => alternarDiaDaProspeccao(dia)}
                       disabled={!canWrite}
-                      aria-label={t("Prospecção no dia {dia}").replace("{dia}", nome)}
+                      aria-label={t("Prospecting on {dia}").replace("{dia}", nome)}
                       className="accent-current"
                     />
                     {nome}
@@ -379,20 +379,20 @@ export function AntiBanSheet({ item, canWrite, onClose }: Props) {
             <p className="text-xs text-muted-foreground">
               {prospeccaoDiasValidos
                 ? t(
-                    "A primeira abordagem da prospecção só sai nestes dias, dentro da janela de disparo acima. Responder a quem escreveu segue a regra própria — desligar o domingo aqui não cala a resposta de domingo.",
+                    "The first prospecting outreach only goes out on these days, within the sending window above. Replying to someone who wrote follows its own rule — turning off Sunday here doesn't silence Sunday replies.",
                   )
                 : t(
-                    "Marque pelo menos um dia: sem dia marcado a prospecção não aborda ninguém.",
+                    "Check at least one day: with no day checked, prospecting doesn't reach anyone.",
                   )}
             </p>
           </fieldset>
 
           <fieldset className="flex items-center justify-between gap-4">
             <div>
-              <Label htmlFor="allow-sunday">{t("Enviar aos domingos")}</Label>
+              <Label htmlFor="allow-sunday">{t("Send on Sundays")}</Label>
               <p className="text-xs text-muted-foreground">
                 {t(
-                  "Ligado por padrão: quem escreve no domingo espera resposta no domingo. Desligar cala a resposta e os disparos em massa no domingo — a prospecção segue os dias próprios acima.",
+                  "On by default: whoever writes on Sunday expects a reply on Sunday. Turning it off silences replies and bulk sends on Sunday — prospecting follows its own days above.",
                 )}
               </p>
             </div>
@@ -405,7 +405,7 @@ export function AntiBanSheet({ item, canWrite, onClose }: Props) {
           </fieldset>
 
           <fieldset className="flex flex-col gap-2">
-            <Label>{t("Ritmo entre envios (segundos)")}</Label>
+            <Label>{t("Pace between sends (seconds)")}</Label>
             <div className="flex items-center gap-2">
               <Input
                 type="number"
@@ -416,10 +416,10 @@ export function AntiBanSheet({ item, canWrite, onClose }: Props) {
                 value={form.throttle_s}
                 onChange={(e) => set({ throttle_s: e.target.value })}
                 disabled={!canWrite}
-                aria-label={t("Intervalo mínimo entre envios em segundos")}
+                aria-label={t("Minimum interval between sends in seconds")}
                 className="w-24"
               />
-              <span className="text-sm text-muted-foreground">{t("+ variação de até")}</span>
+              <span className="text-sm text-muted-foreground">{t("+ variation of up to")}</span>
               <Input
                 type="number"
                 min={0}
@@ -429,23 +429,23 @@ export function AntiBanSheet({ item, canWrite, onClose }: Props) {
                 value={form.jitter_s}
                 onChange={(e) => set({ jitter_s: e.target.value })}
                 disabled={!canWrite}
-                aria-label={t("Variação aleatória máxima em segundos")}
+                aria-label={t("Maximum random variation in seconds")}
                 className="w-24"
               />
               <span className="text-sm text-muted-foreground">s</span>
             </div>
             <p className="text-xs text-muted-foreground">
               {t(
-                "Intervalo mínimo entre mensagens do mesmo número, mais uma variação aleatória — ritmo cravado parece robô para o WhatsApp.",
+                "Minimum interval between messages from the same number, plus a random variation — a fixed rhythm looks like a bot to WhatsApp.",
               )}
             </p>
           </fieldset>
 
           <fieldset className="flex flex-col gap-2">
-            <Label>{t("Atraso humano antes da primeira resposta (ms)")}</Label>
+            <Label>{t("Human delay before the first reply (ms)")}</Label>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <label className="flex flex-col gap-0.5">
-                <span className="text-xs text-muted-foreground">{t("Ver a notificação")}</span>
+                <span className="text-xs text-muted-foreground">{t("Seeing the notification")}</span>
                 <Input
                   type="number"
                   min={0}
@@ -455,12 +455,12 @@ export function AntiBanSheet({ item, canWrite, onClose }: Props) {
                   value={form.atraso_notar_ms}
                   onChange={(e) => set({ atraso_notar_ms: e.target.value })}
                   disabled={!canWrite}
-                  aria-label={t("Tempo para ver a notificação em ms")}
+                  aria-label={t("Time to see the notification, in ms")}
                   className="w-24"
                 />
               </label>
               <label className="flex flex-col gap-0.5">
-                <span className="text-xs text-muted-foreground">{t("Por caractere")}</span>
+                <span className="text-xs text-muted-foreground">{t("Per character")}</span>
                 <Input
                   type="number"
                   min={0}
@@ -470,12 +470,12 @@ export function AntiBanSheet({ item, canWrite, onClose }: Props) {
                   value={form.ms_por_caractere}
                   onChange={(e) => set({ ms_por_caractere: e.target.value })}
                   disabled={!canWrite}
-                  aria-label={t("Milissegundos por caractere da resposta")}
+                  aria-label={t("Milliseconds per character of the reply")}
                   className="w-24"
                 />
               </label>
               <label className="flex flex-col gap-0.5">
-                <span className="text-xs text-muted-foreground">{t("Mínimo")}</span>
+                <span className="text-xs text-muted-foreground">{t("Minimum")}</span>
                 <Input
                   type="number"
                   min={0}
@@ -485,12 +485,12 @@ export function AntiBanSheet({ item, canWrite, onClose }: Props) {
                   value={form.atraso_minimo_ms}
                   onChange={(e) => set({ atraso_minimo_ms: e.target.value })}
                   disabled={!canWrite}
-                  aria-label={t("Atraso humano mínimo em ms")}
+                  aria-label={t("Minimum human delay, in ms")}
                   className="w-24"
                 />
               </label>
               <label className="flex flex-col gap-0.5">
-                <span className="text-xs text-muted-foreground">{t("Máximo")}</span>
+                <span className="text-xs text-muted-foreground">{t("Maximum")}</span>
                 <Input
                   type="number"
                   min={0}
@@ -500,41 +500,41 @@ export function AntiBanSheet({ item, canWrite, onClose }: Props) {
                   value={form.atraso_maximo_ms}
                   onChange={(e) => set({ atraso_maximo_ms: e.target.value })}
                   disabled={!canWrite}
-                  aria-label={t("Atraso humano máximo em ms")}
+                  aria-label={t("Maximum human delay, in ms")}
                   className="w-24"
                 />
               </label>
             </div>
             <p className="text-xs text-muted-foreground">
               {t(
-                "Quanto o agente \"pensa\" antes de mandar a primeira resposta (ver a notificação + digitação por caractere, limitado entre o mínimo e o máximo). Campo vazio usa o padrão — rápido demais parece robô; lento demais parece que caiu. Não mexe no intervalo entre mensagens.",
+                "How long the agent \"thinks\" before sending the first reply (seeing the notification + typing per character, kept between the minimum and the maximum). An empty field uses the default — too fast looks like a robot; too slow looks like it went down. Doesn't change the interval between messages.",
               )}
             </p>
           </fieldset>
 
           <fieldset className="flex flex-col gap-2">
-            <Label>{t("Teto diário de envios")}</Label>
+            <Label>{t("Daily send cap")}</Label>
             <Input
               type="number"
               min={item.bounds.daily_limit.min}
               max={item.bounds.daily_limit.max}
               inputMode="numeric"
-              placeholder={t("sem teto definido")}
+              placeholder={t("no cap set")}
               value={form.daily_message_limit}
               onChange={(e) => set({ daily_message_limit: e.target.value })}
               disabled={!canWrite}
-              aria-label={t("Teto diário de mensagens")}
+              aria-label={t("Daily message cap")}
               className="w-32"
             />
             <p className="text-xs text-muted-foreground">
               {t(
-                "Máximo de mensagens que este número inicia por dia: primeira mensagem, follow-up e campanha. A resposta a quem escreveu não conta. Números novos também respeitam o aquecimento automático abaixo, o que for menor.",
+                "Maximum messages this number starts per day: first message, follow-up and campaign. Replies to people who wrote do not count. New numbers also follow the automatic warm-up below, whichever is lower.",
               )}
             </p>
           </fieldset>
 
           <fieldset className="flex flex-col gap-2">
-            <Label>{t("Fuso horário da janela")}</Label>
+            <Label>{t("Window time zone")}</Label>
             {/* LISTA, e não texto livre. A API já REJEITA fuso inválido — mas
                 rejeitar é devolver um erro a quem digitou certo na cabeça e
                 errado no teclado (`America/Asunción`, com o acento que um
@@ -543,11 +543,11 @@ export function AntiBanSheet({ item, canWrite, onClose }: Props) {
               value={form.timezone}
               onChange={(e) => set({ timezone: e.target.value })}
               disabled={!canWrite}
-              aria-label={t("Fuso horário IANA")}
+              aria-label={t("IANA time zone")}
               className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm disabled:opacity-50"
             >
               <option value="">
-                {t("Usar o padrão")} ({eff.timezone})
+                {t("Use the default")} ({eff.timezone})
               </option>
               {FUSOS_OFERECIDOS.map((f) => (
                 <option key={f.codigo} value={f.codigo}>
@@ -556,24 +556,24 @@ export function AntiBanSheet({ item, canWrite, onClose }: Props) {
               ))}
             </select>
             <p className="text-xs text-muted-foreground">
-              {t("A janela de envio é avaliada neste fuso (ex.: America/Sao_Paulo).")}
+              {t("The sending window is evaluated in this time zone (e.g., America/Sao_Paulo).")}
             </p>
           </fieldset>
 
           <div className="rounded-md border border-border bg-muted/30 p-3">
-            <p className="text-xs font-medium">{t("Aquecimento automático de número novo")}</p>
+            <p className="text-xs font-medium">{t("Automatic warm-up for new numbers")}</p>
             <p className="mt-1 text-xs text-muted-foreground">
               {eff.warmupDailyCaps
                 .map((s) =>
                   s.cap === null
-                    ? `${t("a partir de")} ${s.minAgeDays} ${t("dias: sem limite de aquecimento")}`
-                    : `${s.minAgeDays}+ ${t("dias: até")} ${s.cap}/${t("dia")}`,
+                    ? `${t("starting at")} ${s.minAgeDays} ${t("days: no warm-up limit")}`
+                    : `${s.minAgeDays}+ ${t("days: up to")} ${s.cap}/${t("day")}`,
                 )
                 .join(" · ")}
             </p>
             <p className="mt-1 text-xs text-muted-foreground">
               {t(
-                "Número recém-conectado envia pouco e sobe aos poucos — enviar demais no início é a causa nº 1 de bloqueio.",
+                "A newly connected number sends few messages and ramps up gradually — sending too much at the start is the #1 cause of blocking.",
               )}
             </p>
           </div>
@@ -581,7 +581,7 @@ export function AntiBanSheet({ item, canWrite, onClose }: Props) {
 
         <div className="mt-auto flex justify-end gap-2 border-t border-border px-4 py-3">
           <Button variant="ghost" onClick={onClose}>
-            {canWrite ? t("Cancelar") : t("Fechar")}
+            {canWrite ? t("Cancel") : t("Close")}
           </Button>
           {canWrite ? (
             <Button
@@ -589,7 +589,7 @@ export function AntiBanSheet({ item, canWrite, onClose }: Props) {
               disabled={update.isPending || !prospeccaoDiasValidos}
               data-testid="anti-ban-save"
             >
-              {update.isPending ? t("Salvando…") : t("Salvar proteção")}
+              {update.isPending ? t("Saving…") : t("Save protection")}
             </Button>
           ) : null}
         </div>

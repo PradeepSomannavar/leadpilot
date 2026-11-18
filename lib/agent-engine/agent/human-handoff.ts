@@ -666,7 +666,7 @@ export async function performHumanHandoff(
       // gravado (nunca passa por t() na tela).
       opts.inboxTitle ??
         traduzir(
-          'Handoff humano solicitado — assumir a conversa',
+          'Human handoff requested — take over the conversation',
           opts.passagem?.idioma ?? (await idiomaDaOrganizacao(db, ids.tenantId, opts.log)),
         ),
       await corpoDaCentral(db, ids.tenantId, opts),
@@ -760,7 +760,7 @@ async function idiomaDaOrganizacao(db: pg.Pool, tenantId: string, log: Logger): 
     log.warn('idioma da organização não lido — aviso da Central em português', {
       error: err instanceof Error ? err.message.slice(0, 120) : 'erro desconhecido',
     });
-    return 'pt-BR';
+    return 'en';
   }
 }
 
@@ -797,7 +797,7 @@ async function corpoDaCentral(
   const aviso = opts.avisoAoLead === undefined ? null : desfechoDaPassagem(opts.avisoAoLead);
   if (opts.passagem === undefined) {
     const linha = linhaDoAvisoAoCliente(aviso, t);
-    return [`${t('Motivo')}: ${opts.reason}.`, ...(linha === null ? [] : [linha])].join(' · ');
+    return [`${t('Reason')}: ${opts.reason}.`, ...(linha === null ? [] : [linha])].join(' · ');
   }
   return corpoCurtoDoAviso({ motivoCodigo: opts.passagem.motivoCodigo, aviso }, t);
 }

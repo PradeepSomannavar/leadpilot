@@ -27,7 +27,7 @@ const LEGADA = "33333333-3333-4333-8333-333333333333";
 const regra = (stage_id: string, over: Record<string, unknown> = {}) => ({
   stage_id,
   enabled: true,
-  label: "Lead qualificado",
+  label: "Qualified lead",
   google_action_id: "42",
   category: "QUALIFIED_LEAD" as const,
   included_in_conversions: true,

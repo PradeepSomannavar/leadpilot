@@ -44,20 +44,20 @@ describe("agruparPerdas (#1537)", () => {
 
   it("a MESMA categoria pode ser resolvida funil a funil (pipeline_id importa)", () => {
     const linhas = [
-      linha({ lost_reason: "Preço", pipeline_id: "f1" }),
-      linha({ lost_reason: "Preço", pipeline_id: "f2" }),
+      linha({ lost_reason: "Price", pipeline_id: "f1" }),
+      linha({ lost_reason: "Price", pipeline_id: "f2" }),
     ];
     const relatorio = agruparPerdas(linhas, {
       settingsPorFunil: {
-        f1: { lost_reasons: [{ label: "Preço", categoria: "Concorrência" }] },
-        f2: { lost_reasons: ["Preço"] },
+        f1: { lost_reasons: [{ label: "Price", categoria: "Concorrência" }] },
+        f2: { lost_reasons: ["Price"] },
       },
     });
     // f2 cadastrou "Preço" como TEXTO PURO e não é canônico (`price` é): sem
     // categoria declarada ele fica no balde honesto, sem puxar regra de outro.
     expect(relatorio.porCategoria).toEqual([
       { chave: "Concorrência", quantidade: 1 },
-      { chave: "Sem categoria", quantidade: 1 },
+      { chave: "No category", quantidade: 1 },
     ]);
   });
 
@@ -73,9 +73,9 @@ describe("agruparPerdas (#1537)", () => {
 
   it("sem motivo e sem categoria viram rótulos honestos, não some da soma", () => {
     const relatorio = agruparPerdas([linha({})], {});
-    expect(relatorio.porMotivo).toEqual([{ chave: "Sem motivo registrado", quantidade: 1 }]);
-    expect(relatorio.porCategoria).toEqual([{ chave: "Sem categoria", quantidade: 1 }]);
-    expect(relatorio.porEtapa).toEqual([{ chave: "Etapa desconhecida", quantidade: 1 }]);
+    expect(relatorio.porMotivo).toEqual([{ chave: "No reason recorded", quantidade: 1 }]);
+    expect(relatorio.porCategoria).toEqual([{ chave: "No category", quantidade: 1 }]);
+    expect(relatorio.porEtapa).toEqual([{ chave: "Unknown stage", quantidade: 1 }]);
   });
 
   it("valor NUNCA mistura moedas: cada balde é o da própria moeda", () => {
@@ -90,7 +90,7 @@ describe("agruparPerdas (#1537)", () => {
     expect(relatorio.porMoeda).toEqual([
       { moeda: "BRL", quantidade: 2, valor_cents: 130_00 },
       { moeda: "USD", quantidade: 1, valor_cents: 90_00 },
-      { moeda: "sem moeda", quantidade: 1, valor_cents: 40_00 },
+      { moeda: "no currency", quantidade: 1, valor_cents: 40_00 },
     ]);
     // Não existe campo "total geral" de valor — a soma das moedas não é número.
     expect(Object.keys(relatorio)).not.toContain("valor_total");
@@ -103,10 +103,10 @@ describe("agruparPerdas (#1537)", () => {
         linha({ lost_from_stage_id: "s1" }),
         linha({ lost_from_stage_id: "s2" }),
       ],
-      { etapas: { s1: "Proposta enviada" } },
+      { etapas: { s1: "Sent proposal" } },
     );
     expect(relatorio.porEtapa).toEqual([
-      { chave: "Proposta enviada", quantidade: 2 },
+      { chave: "Sent proposal", quantidade: 2 },
       { chave: "s2", quantidade: 1 },
     ]);
   });

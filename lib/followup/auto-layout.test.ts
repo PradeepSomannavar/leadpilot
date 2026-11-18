@@ -4,13 +4,13 @@ import { layoutFlowGraph, LAYOUT_NODE_WIDTH, LAYOUT_NODE_HEIGHT } from "./auto-l
 import type { FlowEdge, FlowGraph, FlowNode } from "./graph-schema";
 
 function trigger(id: string, x = 0, y = 0): FlowNode {
-  return { id, type: "trigger", label: "Início", position: { x, y }, config: {} };
+  return { id, type: "trigger", label: "Start", position: { x, y }, config: {} };
 }
 function wait(id: string, x = 0, y = 0): FlowNode {
   return {
     id,
     type: "wait",
-    label: "Aguardar",
+    label: "Wait",
     position: { x, y },
     config: { mode: "fixed", duration_ms: 300_000 },
   };
@@ -19,13 +19,13 @@ function action(id: string, x = 0, y = 0): FlowNode {
   return {
     id,
     type: "action",
-    label: "Enviar",
+    label: "Send",
     position: { x, y },
     config: { mode: "ai_message", prompt_hint: "oi" },
   };
 }
 function end(id: string, x = 0, y = 0): FlowNode {
-  return { id, type: "end", label: "Fim", position: { x, y }, config: { outcome: "exhausted" } };
+  return { id, type: "end", label: "End", position: { x, y }, config: { outcome: "exhausted" } };
 }
 function classify(id: string, classes: string[], x = 0, y = 0): FlowNode {
   return {
@@ -40,7 +40,7 @@ function condition(id: string, x = 0, y = 0): FlowNode {
   return {
     id,
     type: "condition",
-    label: "Verificar",
+    label: "Verify",
     position: { x, y },
     config: { combinator: "and", checks: [{ field: "steps_taken", op: "gte", value: 0 }] },
   };
@@ -193,7 +193,7 @@ describe("layoutFlowGraph", () => {
         {
           id: "r",
           type: "repeat",
-          label: "Repetir",
+          label: "Repeat",
           position: { x: 50, y: 50 },
           config: { max_count: 3 },
         },

@@ -68,7 +68,7 @@ function tabelas(credenciais: Linha[]): Record<string, Linha[]> {
     ai_models: [
       { provider: "anthropic", model_id: "claude-sonnet-5", is_default_for_provider: true, deprecated_at: null },
     ],
-    crm_pipelines: [{ organization_id: ORG, id: "f1", name: "Pedidos", is_default: true, is_archived: false }],
+    crm_pipelines: [{ organization_id: ORG, id: "f1", name: "Orders", is_default: true, is_archived: false }],
   };
 }
 

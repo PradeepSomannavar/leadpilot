@@ -46,10 +46,10 @@ import { ArrowSquareOut } from "@/lib/ui/icons";
  * que para um leigo parece coisa parada esperando ELE.
  */
 const SITUACAO_DA_ENTREGA = {
-  pendente: "Tentando enviar",
-  enviado: "Entregue",
-  falhou: "Não saiu",
-  cancelado: "Cancelado",
+  pendente: "Trying to send",
+  enviado: "Delivered",
+  falhou: "Not sent",
+  cancelado: "Canceled",
 } as const;
 
 function situacao(status: string): string {
@@ -78,10 +78,10 @@ export function EntregasDoAviso({
   return (
     <Card className="p-4">
       <div className="mb-3 space-y-1">
-        <h2 className="text-sm font-semibold">{t("Últimos avisos de casos")}</h2>
+        <h2 className="text-sm font-semibold">{t("Latest case alerts")}</h2>
         <p className="text-xs text-muted-foreground">
           {t(
-            "Esta lista registra avisos de casos. O resultado dos avisos de transferência para atendimento humano aparece no respectivo item da Central de alertas.",
+            "This list records case alerts. The result of handoff-to-human alerts appears in the corresponding item in the Alert center.",
           )}
         </p>
       </div>
@@ -92,7 +92,7 @@ export function EntregasDoAviso({
           data-testid="entregas-vazias"
         >
           {t(
-            "Ainda não há avisos de casos nesta lista. As tentativas aparecem aqui quando o assistente abre um caso, inclusive se falharem.",
+            "No case alerts in this list yet. Attempts show up here when the assistant opens a case, even if they fail.",
           )}
         </p>
       ) : (
@@ -112,14 +112,14 @@ export function EntregasDoAviso({
                   {t(situacao(entrega.status))}
                 </span>
                 <span className="text-xs text-muted-foreground">
-                  {t(entrega.update_event_id ? "Resposta do cliente" : "Abertura")}
+                  {t(entrega.update_event_id ? "Client reply" : "Opening")}
                 </span>
                 <span className="text-xs text-muted-foreground">{entrega.destino_mascarado}</span>
                 <Link
                   href={`/app/ai/cases?caso=${entrega.case_id}`}
                   className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
                 >
-                  {t("Abrir o atendimento")}
+                  {t("Open the conversation")}
                   <ArrowSquareOut className="h-3 w-3" />
                 </Link>
                 {frase ? (
@@ -150,23 +150,23 @@ function LacoDeRetorno({ laco }: { laco: LacoDoAviso }) {
 
   return (
     <div className="mt-4 border-t pt-3" data-testid="laco-do-aviso">
-      <h3 className="text-xs font-semibold">{t("O aviso está adiantando o atendimento?")}</h3>
+      <h3 className="text-xs font-semibold">{t("Is the alert speeding up response?")}</h3>
       {!temAmostra ? (
         <p className="mt-1 text-xs text-muted-foreground">
           {t(
-            "Ainda não há casos suficientes nos últimos 30 dias para comparar. A comparação aparece sozinha quando houver.",
+            "There aren't enough cases in the last 30 days to compare yet. The comparison will appear on its own once there are.",
           )}
         </p>
       ) : (
         <div className="mt-2 grid gap-2 sm:grid-cols-2">
           <Medida
-            titulo={t("Casos em que o aviso chegou")}
+            titulo={t("Cases where the alert arrived")}
             casos={laco.comAviso.casos}
             respondidos={laco.comAviso.respondidos}
             minutos={laco.comAviso.medianaMinutos}
           />
           <Medida
-            titulo={t("Casos sem aviso")}
+            titulo={t("Cases without an alert")}
             casos={laco.semAviso.casos}
             respondidos={laco.semAviso.respondidos}
             minutos={laco.semAviso.medianaMinutos}
@@ -175,7 +175,7 @@ function LacoDeRetorno({ laco }: { laco: LacoDoAviso }) {
       )}
       <p className="mt-2 text-[11px] text-muted-foreground">
         {t(
-          "Tempo típico entre o assistente travar e alguém da equipe agir, nos últimos 30 dias. Os dois grupos contam a partir do mesmo momento.",
+          "Typical time between the assistant getting stuck and someone on the team acting, over the last 30 days. Both groups count from the same moment.",
         )}
       </p>
     </div>
@@ -201,7 +201,7 @@ function Medida({
         {minutos === null ? "—" : `${minutos} min`}
       </p>
       <p className="text-[11px] text-muted-foreground">
-        {respondidos}/{casos} {t("casos já tiveram uma ação da equipe")}
+        {respondidos}/{casos} {t("cases already had a team action")}
       </p>
     </div>
   );

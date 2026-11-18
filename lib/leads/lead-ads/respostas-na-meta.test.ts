@@ -44,7 +44,7 @@ describe("buscarRespostasDoLead", () => {
       field_data: [
         { name: "Full Name", values: ["Maria Aparecida Souza"] },
         { name: "phone_number", values: ["+55 11 98888-7777"] },
-        { name: "E-mail", values: ["maria@exemplo.com.br"] },
+        { name: "Email", values: ["maria@exemplo.com.br"] },
         { name: "qual_o_seu_objetivo", values: ["Comprar", "Pesquisar"] },
       ],
     });

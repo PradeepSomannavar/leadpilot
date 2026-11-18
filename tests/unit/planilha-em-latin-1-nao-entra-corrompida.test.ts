@@ -77,7 +77,7 @@ describe("bytes cp1252 do Excel pt-BR", () => {
 
     if ("erro" in r) throw new Error(r.erro);
     expect(r.produtos[0]?.marca).toBe("Genérico");
-    expect(r.produtos[0]?.categoria).toBe("Áudio");
+    expect(r.produtos[0]?.categoria).toBe("Audio");
   });
 });
 

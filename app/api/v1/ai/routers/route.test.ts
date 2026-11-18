@@ -49,7 +49,7 @@ function mockAuthzOk(role: "agent" | "admin" = "admin") {
     full_name: null,
     avatar_url: null,
     is_platform_admin: false,
-    idioma: "pt-BR" as const,
+    idioma: "en" as const,
     organizations: [{ organization_id: ORG_ID, organization_name: "Org", role }],
   };
   vi.mocked(requireRole).mockResolvedValue({
@@ -248,10 +248,10 @@ describe("POST /api/v1/ai/routers", () => {
     mockAuthzOk("admin");
     vi.mocked(createAdminClient).mockReturnValue(makeAdminStub({ insertResult: { data: { id: "new-router-1" }, error: null } }) as never);
     const { POST } = await import("./route");
-    expect((await POST(postReq({ name: "Roteador", channel_session_id: SESSION_ID }))).status).toBe(201);
+    expect((await POST(postReq({ name: "Router", channel_session_id: SESSION_ID }))).status).toBe(201);
     expect(lastInserted?.config).toMatchObject({ context_message_count: 8 });
     lastInserted = null;
-    expect((await POST(postReq({ name: "Roteador", channel_session_id: SESSION_ID,
+    expect((await POST(postReq({ name: "Router", channel_session_id: SESSION_ID,
       config: { context_message_count: 17 } }))).status).toBe(422);
     expect(lastInserted).toBeNull();
   });
@@ -263,7 +263,7 @@ describe("POST /api/v1/ai/routers", () => {
     const { POST } = await import("./route");
     const res = await POST(
       postReq({
-        name: "Roteador",
+        name: "Router",
         channel_session_id: SESSION_ID,
         organization_id: OTHER_ORG_ID, // deve ser ignorado
       }),
@@ -298,7 +298,7 @@ describe("POST /api/v1/ai/routers", () => {
     vi.mocked(createAdminClient).mockReturnValue(admin as never);
 
     const { POST } = await import("./route");
-    const res = await POST(postReq({ name: "Roteador", channel_session_id: SESSION_ID }));
+    const res = await POST(postReq({ name: "Router", channel_session_id: SESSION_ID }));
 
     expect(res.status).toBe(404);
     const body = (await res.json()) as { error: { code: string } };
@@ -322,7 +322,7 @@ describe("POST /api/v1/ai/routers", () => {
     );
 
     const { POST } = await import("./route");
-    const res = await POST(postReq({ name: "Roteador", channel_session_id: SESSION_ID }));
+    const res = await POST(postReq({ name: "Router", channel_session_id: SESSION_ID }));
 
     expect(res.status).toBe(201);
     const body = (await res.json()) as { data: { id: string } };
@@ -339,7 +339,7 @@ describe("POST /api/v1/ai/routers", () => {
     );
 
     const { POST } = await import("./route");
-    const res = await POST(postReq({ name: "Roteador", channel_session_id: SESSION_ID }));
+    const res = await POST(postReq({ name: "Router", channel_session_id: SESSION_ID }));
 
     expect(res.status).toBe(500);
     const body = (await res.json()) as { error: { code: string } };
@@ -354,7 +354,7 @@ describe("POST /api/v1/ai/routers", () => {
     );
 
     const { POST } = await import("./route");
-    const res = await POST(postReq({ name: "Roteador", channel_session_id: SESSION_ID }));
+    const res = await POST(postReq({ name: "Router", channel_session_id: SESSION_ID }));
     expect(res.status).toBe(409);
     const body = (await res.json()) as { error: { code: string } };
     expect(body.error.code).toBe("router_already_exists");

@@ -66,7 +66,7 @@ async function login(page: Page, email: string, senha: string): Promise<void> {
   await page.goto("/login");
   await page.getByLabel(/e-?mail/i).fill(email);
   await page.getByLabel(/senha/i).fill(senha);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app(?:\/|$)/, { timeout: 60_000 });
 }
 
@@ -199,7 +199,7 @@ async function provarPapelSemGestao(
   });
   await expect(page.getByTestId("extension-catalog-admission")).toHaveCount(0);
   await expect(page.getByTestId(`extension-save-${installationId}`)).toHaveCount(0);
-  await page.getByRole("tab", { name: "Catálogo" }).click();
+  await page.getByRole("tab", { name: "Catalog" }).click();
   await expect(
     page.getByTestId(
       `extension-catalog-${catalogo!.pacote.publisher}-${catalogo!.pacote.name}-${catalogo!.pacote.version}`,
@@ -325,8 +325,8 @@ test("pacote pós-build atravessa catálogo, tenants, guia e Tarefas com recuper
     await page.getByTestId("extension-catalog-file").setInputFiles(catalogo!.catalogo);
     await expect(page.getByTestId("extension-catalog-submit")).toBeVisible();
     await page.getByTestId("extension-catalog-submit").click();
-    await expect(page.getByText("Catálogo admitido e disponível para instalação.")).toBeVisible();
-    await page.getByRole("tab", { name: "Catálogo" }).click();
+    await expect(page.getByText("Catalog admitted and available for installation.")).toBeVisible();
+    await page.getByRole("tab", { name: "Catalog" }).click();
     await expect(
       page.getByTestId(
         `extension-catalog-${catalogo!.pacote.publisher}-${catalogo!.pacote.name}-${catalogo!.pacote.version}`,
@@ -357,7 +357,7 @@ test("pacote pós-build atravessa catálogo, tenants, guia e Tarefas com recuper
     const operacao = page
       .locator('[data-testid^="extension-operation-"]')
       .filter({ hasText: catalogo!.pacoteAlterado.name });
-    await expect(operacao).toContainText("Falhou");
+    await expect(operacao).toContainText("Failed");
     await expect(operacao).toContainText(/não corresponde|integridade/i);
     await page.screenshot({ path: `${EVIDENCE}/falha.png`, fullPage: true });
 
@@ -415,7 +415,7 @@ test("pacote pós-build atravessa catálogo, tenants, guia e Tarefas com recuper
         `extension-install-${catalogo!.pacote.publisher}-${catalogo!.pacote.name}-${catalogo!.pacote.version}`,
       )
       .click();
-    await expect(page.getByText("Os pedidos estão bloqueados neste navegador")).toBeVisible();
+    await expect(page.getByText("Requests are blocked in this browser")).toBeVisible();
     await expect(
       page.getByText(/Este navegador não conseguiu guardar o recibo/).first(),
     ).toBeVisible();
@@ -443,7 +443,7 @@ test("pacote pós-build atravessa catálogo, tenants, guia e Tarefas com recuper
     });
     page.off("request", contarPost);
     await page.reload();
-    await page.getByRole("tab", { name: "Catálogo" }).click();
+    await page.getByRole("tab", { name: "Catalog" }).click();
     await expect(
       page.getByTestId(
         `extension-install-${catalogo!.pacote.publisher}-${catalogo!.pacote.name}-${catalogo!.pacote.version}`,
@@ -520,7 +520,7 @@ test("pacote pós-build atravessa catálogo, tenants, guia e Tarefas com recuper
     observarErros(reconciliacao, "reconciliação do recibo", observacoes);
     await reconciliacao.goto("/app/extensions");
     await expect(reconciliacao.getByTestId(`extension-operation-${receiptId}`)).toContainText(
-      "Concluída",
+      "Completed",
       { timeout: 30_000 },
     );
     await expect(reconciliacao.getByTestId(`extension-local-receipt-${receiptId}`)).toHaveCount(0);
@@ -572,7 +572,7 @@ test("pacote pós-build atravessa catálogo, tenants, guia e Tarefas com recuper
         .digest("hex"),
     ).toBe(catalogo!.pacote.digest);
 
-    await page.getByRole("tab", { name: "Instaladas" }).click();
+    await page.getByRole("tab", { name: "Installed" }).click();
     await expect(page.getByTestId(`extension-installed-${installationId}`)).toBeVisible();
   });
 
@@ -601,11 +601,11 @@ test("pacote pós-build atravessa catálogo, tenants, guia e Tarefas com recuper
     await expect(enabled).toHaveAttribute("data-state", "unchecked");
     await enabled.click();
     await page.getByTestId(`extension-density-${installationId}`).click();
-    await page.getByRole("option", { name: "Compacta", exact: true }).click();
+    await page.getByRole("option", { name: "Compact", exact: true }).click();
     await expect(description).toHaveAttribute("data-state", "checked");
     await description.click();
     await page.getByTestId(`extension-save-${installationId}`).click();
-    await expect(page.getByText("Configuração salva.", { exact: true })).toBeVisible();
+    await expect(page.getByText("Configuration saved.", { exact: true })).toBeVisible();
 
     await expect
       .poll(async () => {
@@ -755,7 +755,7 @@ test("pacote pós-build atravessa catálogo, tenants, guia e Tarefas com recuper
       timeout: 30_000,
     });
     await expect(
-      adminB.getByRole("heading", { name: "Este guia não está disponível", exact: true }),
+      adminB.getByRole("heading", { name: "This guide isn't available", exact: true }),
     ).toBeVisible({ timeout: 30_000 });
     await expect(adminB.getByText(/desativada nesta organização/i)).toBeVisible();
 
@@ -840,17 +840,17 @@ test("pacote pós-build atravessa catálogo, tenants, guia e Tarefas com recuper
     await expect(openTasks).toBeFocused();
     await page.keyboard.press("Enter");
     await page.waitForURL("**/app/tasks");
-    await expect(page.getByRole("heading", { name: "Tarefas", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Tasks", exact: true })).toBeVisible();
 
-    await page.getByRole("button", { name: "Nova tarefa", exact: true }).click();
-    await page.getByLabel("O que precisa ser feito").fill(taskTitle);
-    await page.getByLabel("Detalhes").fill(`Criada pelo guia ${catalogo!.pacote.title}`);
-    await page.getByRole("button", { name: "Salvar", exact: true }).click();
+    await page.getByRole("button", { name: "New task", exact: true }).click();
+    await page.getByLabel("What needs to be done").fill(taskTitle);
+    await page.getByLabel("Details").fill(`Criada pelo guia ${catalogo!.pacote.title}`);
+    await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.getByText(taskTitle, { exact: true })).toBeVisible();
     const linha = page.locator("div.group", {
       has: page.getByText(taskTitle, { exact: true }),
     });
-    await linha.getByRole("checkbox", { name: "Marcar como concluída" }).click();
+    await linha.getByRole("checkbox", { name: "Mark as complete" }).click();
     await expect(page.getByText(taskTitle, { exact: true })).toHaveCount(0);
 
     await expect
@@ -880,7 +880,7 @@ test("pacote pós-build atravessa catálogo, tenants, guia e Tarefas com recuper
     await expect(enabled).toHaveAttribute("data-state", "checked");
     await enabled.click();
     await managerPage.getByTestId(`extension-save-${installationId}`).click();
-    await expect(managerPage.getByText("Configuração salva.", { exact: true })).toBeVisible();
+    await expect(managerPage.getByText("Configuration saved.", { exact: true })).toBeVisible();
 
     const direta = await managerPage.request.get(`/api/v1/extensions/${installationId}`, {
       headers: { [EXPECTED_ORGANIZATION_HEADER]: atores!.organizacaoA },
@@ -916,21 +916,21 @@ test("pacote pós-build atravessa catálogo, tenants, guia e Tarefas com recuper
       timeout: 30_000,
     });
     await expect(
-      staleGuide!.getByRole("heading", { name: "Este guia não está disponível", exact: true }),
+      staleGuide!.getByRole("heading", { name: "This guide isn't available", exact: true }),
     ).toBeVisible({ timeout: 30_000 });
     await expect(staleGuide!.getByText(/desativada nesta organização/i)).toBeVisible();
     expect(staleGuide!.url()).toContain(`/app/extensions/${installationId}`);
 
     await managerPage.reload();
     await expect(managerPage.getByTestId(`extension-density-${installationId}`)).toContainText(
-      "Compacta",
+      "Compact",
     );
     await expect(
       managerPage.getByTestId(`extension-description-${installationId}`),
     ).toHaveAttribute("data-state", "unchecked");
     await managerPage.getByTestId(`extension-enabled-${installationId}`).click();
     await managerPage.getByTestId(`extension-save-${installationId}`).click();
-    await expect(managerPage.getByText("Configuração salva.", { exact: true })).toBeVisible();
+    await expect(managerPage.getByText("Configuration saved.", { exact: true })).toBeVisible();
 
     await expect
       .poll(async () => {
@@ -1046,8 +1046,8 @@ test("pacote pós-build atravessa catálogo, tenants, guia e Tarefas com recuper
     await expect(filtroTenants).toHaveAttribute("aria-expanded", "true");
     const dialogoTenants = auditPage.getByRole("dialog");
     await expect(dialogoTenants).toBeVisible();
-    await expect(dialogoTenants.getByPlaceholder("Buscar...")).toBeVisible();
-    await dialogoTenants.getByPlaceholder("Buscar...").fill(organization.display_name);
+    await expect(dialogoTenants.getByPlaceholder("Search...")).toBeVisible();
+    await dialogoTenants.getByPlaceholder("Search...").fill(organization.display_name);
     await dialogoTenants
       .getByRole("button", {
         name: `${organization.display_name} (${organization.slug})`,
@@ -1062,8 +1062,8 @@ test("pacote pós-build atravessa catálogo, tenants, guia e Tarefas com recuper
     await expect(filtroActions).toHaveAttribute("aria-expanded", "true");
     const dialogoActions = auditPage.getByRole("dialog");
     await expect(dialogoActions).toBeVisible();
-    await expect(dialogoActions.getByPlaceholder("Buscar...")).toBeVisible();
-    await dialogoActions.getByPlaceholder("Buscar...").fill("extension.configured");
+    await expect(dialogoActions.getByPlaceholder("Search...")).toBeVisible();
+    await dialogoActions.getByPlaceholder("Search...").fill("extension.configured");
     await dialogoActions.getByRole("button", { name: "extension.configured", exact: true }).click();
     await auditPage.keyboard.press("Escape");
     await expect(filtroActions).toHaveAttribute("aria-expanded", "false");
@@ -1078,7 +1078,7 @@ test("pacote pós-build atravessa catálogo, tenants, guia e Tarefas com recuper
         response.status() === 200
       );
     });
-    await auditPage.getByLabel("Filtrar por actor user ID").fill(atores!.usuarios.owner.id);
+    await auditPage.getByLabel("Filter by actor user ID").fill(atores!.usuarios.owner.id);
     await respostaFiltrada;
     await expect(auditPage.locator(`a[href="/admin/audit/${configuredAudit.id}"]`)).toBeVisible({
       timeout: 30_000,

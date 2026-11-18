@@ -70,15 +70,15 @@ export function TarefasDoNegocio({ leadId, contactId, podeEditar, aberto }: Prop
           id="dossie-tarefas"
           className="text-xs font-medium uppercase tracking-wide text-text-muted"
         >
-          {t("Tarefas")}
+          {t("Tasks")}
           {resumo.abertas > 0 ? (
             <span className="ml-1.5 normal-case tracking-normal">
-              · {resumo.abertas} {resumo.abertas === 1 ? t("aberta") : t("abertas")}
+              · {resumo.abertas} {resumo.abertas === 1 ? t("open") : t("open")}
               {resumo.atrasadas > 0 ? (
                 <span className="font-semibold text-destructive">
                   {" "}
                   · {resumo.atrasadas}{" "}
-                  {resumo.atrasadas === 1 ? t("atrasada") : t("atrasadas")}
+                  {resumo.atrasadas === 1 ? t("overdue") : t("overdue")}
                 </span>
               ) : null}
             </span>
@@ -91,22 +91,22 @@ export function TarefasDoNegocio({ leadId, contactId, podeEditar, aberto }: Prop
             className="flex items-center gap-1 text-xs font-medium text-accent hover:underline"
           >
             <Plus size={12} aria-hidden />
-            {t("Nova tarefa")}
+            {t("New task")}
           </button>
         ) : null}
       </div>
 
       {falhou ? (
-        <p className="text-xs text-destructive">{t("Não foi possível carregar as tarefas.")}</p>
+        <p className="text-xs text-destructive">{t("Couldn't load the tasks.")}</p>
       ) : carregando ? (
         <p className="text-xs text-text-muted" aria-busy>
-          {t("Carregando…")}
+          {t("Loading…")}
         </p>
       ) : tarefas.length === 0 ? (
         // Vazio CURTO, e não o quadro tracejado da tela de Tarefas: no painel
         // estreito do dossiê ele empurraria a linha do tempo para baixo da dobra.
         <p className="text-xs text-text-muted">
-          {t("Nenhuma tarefa neste negócio. Anote o próximo passo combinado, com prazo e responsável.")}
+          {t("No tasks on this deal. Write down the agreed next step, with a due date and an assignee.")}
         </p>
       ) : (
         <div className="-mx-3">

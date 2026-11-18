@@ -49,73 +49,73 @@ export interface BlocoDeAjuda {
 
 export const BLOCOS_DE_AJUDA: readonly BlocoDeAjuda[] = [
   {
-    titulo: "Começar a usar",
+    titulo: "Start using",
     itens: [
       {
-        texto: "Abrir as conversas",
+        texto: "Open the conversations",
         href: "/app/inbox",
-        detalhe: "As conversas de todos os canais num lugar só, e quem está esperando você.",
+        detalhe: "Every channel's conversations in one place, and who is waiting for you.",
       },
       {
-        texto: "Mover um negócio no funil",
+        texto: "Move a deal through the pipeline",
         href: "/app/kanban",
-        detalhe: "Em que etapa cada oportunidade está e o que falta para fechar.",
+        detalhe: "Which stage each opportunity is in and what is missing to close it.",
       },
       {
-        texto: "Cadastrar quem fala com você",
+        texto: "Register the people who talk to you",
         href: "/app/contacts",
-        detalhe: "O histórico da pessoa, as etiquetas e o consentimento dela.",
+        detalhe: "The person's history, tags and consent.",
       },
       {
-        texto: "Conectar um canal",
+        texto: "Connect a channel",
         href: "/app/connections",
-        detalhe: "Por onde as mensagens entram: WhatsApp, Instagram e os demais canais.",
+        detalhe: "Where messages come in: WhatsApp, Instagram and the other channels.",
       },
     ],
   },
   {
-    titulo: "Agente de IA",
+    titulo: "AI agent",
     itens: [
       {
-        texto: "Criar ou ajustar um agente",
+        texto: "Create or adjust an agent",
         href: "/app/ai/agents",
-        detalhe: "O que ele responde, quando passa para uma pessoa e com que informação decide.",
+        detalhe: "What it answers, when it hands over to a person and which information it decides with.",
       },
       {
-        texto: "Ensinar o que ele deve saber",
+        texto: "Teach it what it should know",
         href: "/app/ai/knowledge/sources",
-        detalhe: "Os documentos e páginas que alimentam as respostas dele.",
+        detalhe: "The documents and pages that feed its answers.",
       },
       {
-        texto: "Ver onde ele não deu conta",
+        texto: "See where it could not cope",
         href: "/app/ai/cases",
-        detalhe: "As conversas em que a IA pediu ajuda — é daí que sai a correção.",
+        detalhe: "The conversations where the AI asked for help: that is where the fix comes from.",
       },
     ],
   },
   {
-    titulo: "Sua empresa",
+    titulo: "Your company",
     itens: [
       {
-        texto: "Chamar a equipe",
+        texto: "Call the team",
         href: "/app/team",
-        detalhe: "Quem trabalha aqui, com qual papel e quanta conversa cada um aguenta.",
+        detalhe: "Who works here, with what role, and how many conversations each person can handle.",
       },
       {
-        texto: "Renomear as etapas e criar campos",
+        texto: "Rename the stages and create fields",
         href: "/app/settings/tenant/pipelines",
-        detalhe: "O vocabulário que a sua operação usa, no lugar do padrão.",
+        detalhe: "The vocabulary your operation uses, instead of the default.",
       },
     ],
   },
   {
-    titulo: "Para quem instala e mantém",
+    titulo: "For whoever installs and maintains",
     soParaQuemInstala: true,
     itens: [
       {
-        texto: "Atualizar esta instalação",
+        texto: "Update this installation",
         href: "/app/settings/atualizacao",
-        detalhe: "A versão que roda aqui, a que já existe e o que muda ao atualizar.",
+        detalhe: "The version running here, the one that already exists and what changes when updating.",
       },
     ],
   },

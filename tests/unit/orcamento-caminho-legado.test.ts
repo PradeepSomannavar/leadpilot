@@ -314,7 +314,7 @@ describe("recuperação substitui a resposta legada em qualquer estado de orçam
   ["desligado",{enforcement_mode:"off"}],
   ["carência",{enforcement_effective_at:AMANHA}],
   ["aviso",{enforcement_mode:"avisar",current_month_consumed_cents:99999}],
-  ["sem limite",{monthly_limit_cents:0,current_month_consumed_cents:0}],
+  ["no limit",{monthly_limit_cents:0,current_month_consumed_cents:0}],
   ["chave de emergência",{enforcement_env:"avisar"}],
   ["gasto normal",{current_month_consumed_cents:0}],
   ["leitura indisponível","erro"],

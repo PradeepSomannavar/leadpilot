@@ -7,8 +7,8 @@ import { usePropostasDoLead } from "@/hooks/kanban/usePropostasDoLead";
 import { formatCents } from "@/lib/money";
 
 const ROTULO_DE_STATUS: Record<string, string> = {
-  rascunho: "Rascunho", enviando: "Enviando", enviada: "Enviada", aceita: "Aceita",
-  recusada: "Recusada", vencida: "Vencida", cancelada: "Cancelada", substituida: "Substituída",
+  rascunho: "Draft", enviando: "Sending", enviada: "Sent", aceita: "Accepted",
+  recusada: "Declined", vencida: "Expired", cancelada: "Canceled", substituida: "Superseded",
 };
 
 interface Props {
@@ -33,10 +33,10 @@ export function PropostasDoNegocio({ leadId, podeCriar = false }: Props): React.
 
   return (
     <div className="border-t border-border pt-3">
-      <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-text-muted">{t("Propostas")}</h3>
-      {isLoading && <p className="text-xs text-text-muted">{t("Carregando…")}</p>}
+      <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-text-muted">{t("Proposals")}</h3>
+      {isLoading && <p className="text-xs text-text-muted">{t("Loading…")}</p>}
       {!isLoading && (propostas?.length ?? 0) === 0 && (
-        <p className="text-xs text-text-muted">{t("Nenhuma proposta ainda")}</p>
+        <p className="text-xs text-text-muted">{t("No proposals yet")}</p>
       )}
       {!isLoading && propostas && propostas.length > 0 && (
         <ul className="space-y-1">
@@ -44,7 +44,7 @@ export function PropostasDoNegocio({ leadId, podeCriar = false }: Props): React.
             <li key={p.id}>
               <Link href={`/app/proposals/${p.id}`} className="flex items-center justify-between text-xs hover:underline">
                 <span>
-                  {p.numero ? `${String(p.numero).padStart(4, "0")}/${p.ano}` : t("Rascunho")}
+                  {p.numero ? `${String(p.numero).padStart(4, "0")}/${p.ano}` : t("Draft")}
                   {p.versao > 1 ? ` — v${p.versao}` : ""} · {t(ROTULO_DE_STATUS[p.status] ?? p.status)}
                 </span>
                 <span>{formatCents(p.total_cents, p.moeda)}</span>
@@ -58,7 +58,7 @@ export function PropostasDoNegocio({ leadId, podeCriar = false }: Props): React.
           href={`/app/proposals/novo?lead_id=${leadId}`}
           className="mt-2 inline-block text-xs font-medium text-accent hover:underline"
         >
-          {t("Nova proposta")}
+          {t("New proposal")}
         </Link>
       )}
     </div>

@@ -156,12 +156,12 @@ describe("o adaptador distingue os desfechos que o PostgREST distingue", () => {
   it("`insert().select().single()` devolve a linha criada", async () => {
     const { data, error } = await db
       .from("crm_pipelines")
-      .insert({ organization_id: ORG, name: "Criado", slug: "criado-pelo-adaptador", position: 99 })
+      .insert({ organization_id: ORG, name: "Created", slug: "criado-pelo-adaptador", position: 99 })
       .select("id,name")
       .single();
 
     expect(error).toBeNull();
-    expect((data as { id: string; name: string }).name).toBe("Criado");
+    expect((data as { id: string; name: string }).name).toBe("Created");
     expect((data as { id: string }).id).toMatch(/^[0-9a-f-]{36}$/);
   });
 
@@ -264,7 +264,7 @@ describe("UPDATE — implementado depois, e por pressão do próprio adaptador",
     // como o chamador detecta o conflito.
     const { data: vazio } = await db
       .from("crm_pipelines")
-      .update({ name: "Outro" })
+      .update({ name: "Other" })
       .eq("id", rows[0]!.id)
       .eq("name", "Trava") // já não é mais
       .select("id");
@@ -284,7 +284,7 @@ describe("UPDATE — implementado depois, e por pressão do próprio adaptador",
   it("filtro que não casa devolve `data: null` SEM erro", async () => {
     const { data, error } = await db
       .from("crm_pipelines")
-      .update({ name: "Ninguém" })
+      .update({ name: "No one" })
       .eq("id", "ada57e00-0000-4000-8000-0000000000fe")
       .select("id")
       .maybeSingle();

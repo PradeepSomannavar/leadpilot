@@ -16,7 +16,7 @@ import {
 
 const BASE = {
   marca: "Clínica Sol",
-  idioma: "pt-BR" as const,
+  idioma: "en" as const,
   cliente: "Maria Souza Pereira",
   servico: "Limpeza de pele",
   // 13:30 UTC — 10:30 em São Paulo, 09:30 em Manaus.
@@ -79,14 +79,9 @@ describe("montarAvisoDeAgendamento", () => {
     expect(texto.startsWith("📅 Studio X:")).toBe(true);
   });
 
-  it("em espanhol, os rótulos são traduzidos", () => {
-    const texto = montarAvisoDeAgendamento({ ...BASE, idioma: "es", evento: "appointment.created", origem: "ai" });
-    expect(texto).toContain("nueva cita");
-    expect(texto).toContain("Profesional: Ana");
-  });
 
   it("fuso inválido não derruba o aviso: cai para UTC", () => {
-    expect(diaEHora(BASE.inicio, "Fuso/Inexistente", "pt-BR")).toContain("13:30");
+    expect(diaEHora(BASE.inicio, "Fuso/Inexistente", "en")).toContain("13:30");
   });
 });
 
@@ -105,11 +100,11 @@ describe("montarResumoDoDia", () => {
   it("lista em ordem de horário, com o total, e as mudanças da noite", () => {
     const texto = montarResumoDoDia({
       marca: "Clínica Sol",
-      idioma: "pt-BR",
+      idioma: "en",
       fuso: "America/Sao_Paulo",
       dia: new Date("2026-10-23T10:10:00.000Z"),
       agenda: [
-        { inicio: new Date("2026-10-23T17:00:00.000Z"), cliente: "João Silva", servico: "Retorno", profissional: null },
+        { inicio: new Date("2026-10-23T17:00:00.000Z"), cliente: "João Silva", servico: "Follow-up", profissional: null },
         { inicio: new Date("2026-10-23T12:00:00.000Z"), cliente: "Maria Souza", servico: "Limpeza", profissional: "Ana Lima" },
       ],
       daNoite: [{ evento: "appointment.created", inicio: new Date("2026-10-24T12:00:00.000Z"), cliente: "Pedro Alves" }],
@@ -123,20 +118,20 @@ describe("montarResumoDoDia", () => {
     expect(linhas[nove]).toBe("09:00 · Maria · Limpeza · com Ana");
     expect(linhas[quatorze]).toBe("14:00 · João · Retorno");
     expect(texto).toContain("Total: 2");
-    expect(texto).toContain("Durante a noite (22h às 7h):");
+    expect(texto).toContain("Overnight (10 p.m. to 7 a.m.):");
     expect(texto).toMatch(/• novo agendamento · .* · Pedro/);
   });
 
   it("dia vazio diz que não há agendamento, com total zero", () => {
     const texto = montarResumoDoDia({
       marca: "Clínica Sol",
-      idioma: "pt-BR",
+      idioma: "en",
       fuso: "America/Sao_Paulo",
       dia: new Date("2026-10-23T10:10:00.000Z"),
       agenda: [],
       daNoite: [],
     });
-    expect(texto).toContain("Nenhum agendamento para hoje.");
+    expect(texto).toContain("No appointments for today.");
     expect(texto).toContain("Total: 0");
     expect(texto).not.toContain("Durante a noite");
   });
@@ -144,7 +139,7 @@ describe("montarResumoDoDia", () => {
 
 describe("montarTesteDoAvisoDeAgendamento", () => {
   it("diz que é um teste e o que vai chegar", () => {
-    const texto = montarTesteDoAvisoDeAgendamento({ marca: "Clínica Sol", idioma: "pt-BR" });
+    const texto = montarTesteDoAvisoDeAgendamento({ marca: "Clínica Sol", idioma: "en" });
     expect(texto).toContain("Clínica Sol: teste do aviso de agendamento");
     expect(texto).toContain("Às 7h chega o resumo do dia.");
   });

@@ -50,7 +50,7 @@ function agente(id: string, name: string): AgentRow {
 function montar(agentes: AgentRow[]) {
   estado.agentes = agentes;
   render(<AgentsList initialData={agentes} canWrite={false} />);
-  return screen.getByRole("textbox", { name: "Buscar agentes" });
+  return screen.getByRole("textbox", { name: "Search agents" });
 }
 
 function digitar(campo: HTMLElement, termo: string) {
@@ -85,6 +85,6 @@ describe('Agentes: "pos-venda" acha o agente "Pós-venda"', () => {
     const campo = montar(LISTA);
     digitar(campo, "financeiro");
     expect(screen.queryByText("Atendimento Pós-venda")).toBeNull();
-    expect(screen.getByText("Nenhum agente corresponde aos filtros atuais.")).toBeTruthy();
+    expect(screen.getByText("No agent matches the current filters.")).toBeTruthy();
   });
 });

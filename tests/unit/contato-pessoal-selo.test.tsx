@@ -47,7 +47,7 @@ function contato(pessoal: boolean, tags: string[]): Contact {
     id: pessoal ? "ct-pessoal" : "ct-livre",
     organization_id: "org-1",
     name: null,
-    display_name: pessoal ? "Mãe" : "Cliente",
+    display_name: pessoal ? "Mãe" : "Client",
     email: null,
     email_normalized: null,
     phone_number: "+5511999999999",
@@ -86,8 +86,8 @@ function tabela(contatos: Contact[]) {
 describe("selo Pessoal é de coluna (critério 5)", () => {
   it("pessoal com etiquetas: selo Pessoal visível, Ativo ausente", () => {
     const { unmount } = tabela([contato(true, ["vip"])]);
-    expect(screen.getByText("Pessoal")).toBeTruthy();
-    expect(screen.queryByText("Ativo")).toBeNull();
+    expect(screen.getByText("Personal")).toBeTruthy();
+    expect(screen.queryByText("Active")).toBeNull();
     // As etiquetas continuam lá — o selo convive com elas, não sai delas.
     expect(screen.getByText("vip")).toBeTruthy();
     unmount();
@@ -106,15 +106,15 @@ describe("selo Pessoal é de coluna (critério 5)", () => {
         />
       </QueryClientProvider>,
     );
-    expect(screen.getByText("Pessoal")).toBeTruthy();
-    expect(screen.queryByText("Ativo")).toBeNull();
+    expect(screen.getByText("Personal")).toBeTruthy();
+    expect(screen.queryByText("Active")).toBeNull();
     unmount();
   });
 
   it("contato normal: Ativo visível, Pessoal ausente", () => {
     const { unmount } = tabela([contato(false, [])]);
-    expect(screen.getByText("Ativo")).toBeTruthy();
-    expect(screen.queryByText("Pessoal")).toBeNull();
+    expect(screen.getByText("Active")).toBeTruthy();
+    expect(screen.queryByText("Personal")).toBeNull();
     unmount();
   });
 });

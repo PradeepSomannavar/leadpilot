@@ -34,10 +34,10 @@ export default async function TeamNovoUsuarioPage() {
   return (
     <div className="flex h-full flex-col gap-6 p-6">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">{t("Criar usuário com senha")}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("Create user with password")}</h1>
         <p className="text-sm text-muted-foreground">
           {t(
-            "A conta já nasce pronta, com uma senha provisória que aparece uma vez ao criar. No primeiro acesso a pessoa precisa escolher uma senha própria. Nenhum e-mail é enviado.",
+            "The account is created ready to use, with a temporary password that appears once on creation. On first access the person must choose their own password. No email is sent.",
           )}
         </p>
       </header>

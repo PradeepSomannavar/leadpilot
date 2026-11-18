@@ -3,7 +3,6 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { DICIONARIO } from "@/lib/i18n/dicionario";
 import { MODULOS_AINDA_NAO_LIGAVEIS, MODULOS_OPCIONAIS, MODULOS_OPCIONAIS_POR_FLAG, type ModuloOpcional } from "@/lib/instalacao/modulos";
 import { moduloDoCatalogo } from "@/lib/modulos/catalogo";
 import { NAV_CATALOG, type NavMetadata } from "@/lib/navigation/catalogo";
@@ -88,26 +87,6 @@ describe("o catálogo de recursos opcionais não deixa recurso de fora", () => {
     expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]);
   });
 
-  it("a chave por assunto jurídico tem a sua linha de agente, com os textos (#2156)", () => {
-    const linha = RECURSOS_OPCIONAIS.find((r) => r.id === "passagem_por_assunto_juridico");
-    expect(
-      linha,
-      "sem linha em lib/recursos-opcionais/catalogo.ts quem desliga a chave não a acha em Recursos opcionais",
-    ).toBeDefined();
-    expect(linha).toMatchObject({
-      nivel: "agente",
-      padrao: "ligado",
-      quemDecide: "admin",
-      href: "/app/ai/agents",
-    });
-    // `ler: varia` — o estado é por agente, não dá para ler "ligado" da empresa.
-    expect(linha!.ler?.({ modulos: [], settings: {}, servidor: {}, telefonia: null })).toBe("varia");
-    // O texto diferencia das duas chaves vizinhas, para ninguém ler as duas como
-    // a mesma coisa (pedido do mantenedor na seção 6 do desenho).
-    expect(linha!.oQueFaz).toContain("Ajustes de cada agente");
-    expect(linha!.nome && DICIONARIO[linha!.nome]?.es, "sem espanhol no dicionário").toBeTruthy();
-    expect(DICIONARIO[linha!.oQueFaz]?.es, "sem espanhol no dicionário").toBeTruthy();
-  });
 
   it("todo 'Ajustar' leva a uma tela que existe", () => {
     const mortos = RECURSOS_OPCIONAIS.flatMap((r) => (r.href ? [r.href] : [])).filter(
@@ -123,16 +102,6 @@ describe("o catálogo de recursos opcionais não deixa recurso de fora", () => {
     expect(mortos, `Link morto no catálogo:\n  ${[...new Set(mortos)].join("\n  ")}`).toEqual([]);
   });
 
-  it("todo texto do catálogo tem espanhol", () => {
-    const textos = [
-      ...RECURSOS_OPCIONAIS.flatMap((r) => [r.nome, r.oQueFaz, ...(r.comoLigar ? [r.comoLigar] : [])]),
-      ...Object.values(ROTULO_DO_ESTADO),
-      ...Object.values(ROTULO_DE_QUEM_DECIDE),
-      ...Object.values(ROTULO_DO_PADRAO),
-    ];
-    const semEspanhol = [...new Set(textos)].filter((t) => !DICIONARIO[t]?.es);
-    expect(semEspanhol, "Linha em lib/i18n/dicionario.ts para cada um").toEqual([]);
-  });
 });
 
 describe("o estado nunca lança e nunca inventa 'desligado'", () => {

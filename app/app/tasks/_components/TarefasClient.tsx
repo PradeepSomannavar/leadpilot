@@ -149,10 +149,10 @@ export function TarefasClient({
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 p-4 sm:p-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{t("Tarefas")}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{t("Tasks")}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {t(
-              "O que ficou combinado, com prazo. Tarefa presa a um negócio aparece na linha do tempo dele.",
+              "What was agreed on, with a deadline. A task linked to a deal shows up in its timeline.",
             )}
           </p>
         </div>
@@ -167,18 +167,18 @@ export function TarefasClient({
               onValueChange={(v) => setSituacao(v as FiltroDeSituacao)}
             >
               <SelectTrigger
-                aria-label={t("Situação")}
+                aria-label={t("Status")}
                 className="h-11 w-[168px] text-xs lg:h-9"
                 data-testid="tarefas-filtro-situacao"
               >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="aberto">{t("Em aberto")}</SelectItem>
-                <SelectItem value="pending">{t("Pendente")}</SelectItem>
-                <SelectItem value="in_progress">{t("Em andamento")}</SelectItem>
-                <SelectItem value="done">{t("Concluída")}</SelectItem>
-                <SelectItem value="cancelled">{t("Cancelada")}</SelectItem>
+                <SelectItem value="aberto">{t("Open")}</SelectItem>
+                <SelectItem value="pending">{t("Pending")}</SelectItem>
+                <SelectItem value="in_progress">{t("In progress")}</SelectItem>
+                <SelectItem value="done">{t("Completed")}</SelectItem>
+                <SelectItem value="cancelled">{t("Canceled")}</SelectItem>
               </SelectContent>
             </Select>
           )}
@@ -202,14 +202,14 @@ export function TarefasClient({
               }}
             >
               <SelectTrigger
-                aria-label={t("Setor")}
+                aria-label={t("Sector")}
                 className="h-11 w-[168px] text-xs lg:h-9"
                 data-testid="tarefas-filtro-setor"
               >
-                <SelectValue placeholder={t("Todos os setores")} />
+                <SelectValue placeholder={t("All sectors")} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="todos">{t("Todos os setores")}</SelectItem>
+                <SelectItem value="todos">{t("All sectors")}</SelectItem>
                 {setores.map((s) => (
                   <SelectItem key={s.id} value={s.id}>
                     {s.name}
@@ -220,12 +220,12 @@ export function TarefasClient({
           )}
 
           <Select value={responsavel} onValueChange={(v) => setResponsavel(v as FiltroDeResponsavel)}>
-            <SelectTrigger aria-label={t("Responsável")} className="h-11 w-[168px] text-xs lg:h-9" data-testid="tarefas-filtro-responsavel">
+            <SelectTrigger aria-label={t("Owner")} className="h-11 w-[168px] text-xs lg:h-9" data-testid="tarefas-filtro-responsavel">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="todos">{t("Todos")}</SelectItem>
-              <SelectItem value="eu">{t("Minhas")}</SelectItem>
+              <SelectItem value="todos">{t("All")}</SelectItem>
+              <SelectItem value="eu">{t("Mine")}</SelectItem>
               {(membrosDoSetor ?? [])
                 .filter((m) => m.user_id !== usuario.id)
                 .map((m) => (
@@ -233,18 +233,18 @@ export function TarefasClient({
                     {rotuloDoMembro(m, t)}
                   </SelectItem>
                 ))}
-              <SelectItem value="ninguem">{t("Sem responsável")}</SelectItem>
+              <SelectItem value="ninguem">{t("No owner")}</SelectItem>
             </SelectContent>
           </Select>
 
           {/* Com um funil só não há o que escolher: o seletor aparece quando há dois ou mais. */}
           {funis.length > 1 && (
             <Select value={funil} onValueChange={setFunil}>
-              <SelectTrigger aria-label={t("Funil")} className="h-11 w-[168px] text-xs lg:h-9" data-testid="tarefas-filtro-funil">
+              <SelectTrigger aria-label={t("Pipeline")} className="h-11 w-[168px] text-xs lg:h-9" data-testid="tarefas-filtro-funil">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="todos">{t("Todos os funis")}</SelectItem>
+                <SelectItem value="todos">{t("All pipelines")}</SelectItem>
                 {funis.map((f) => (
                   <SelectItem key={f.id} value={f.id}>
                     {f.name}
@@ -271,7 +271,7 @@ export function TarefasClient({
               )}
             >
               <ListChecks size={14} aria-hidden />
-              {t("Lista")}
+              {t("List")}
             </button>
             <button
               type="button"
@@ -285,7 +285,7 @@ export function TarefasClient({
               )}
             >
               <CalendarBlank size={14} aria-hidden />
-              {t("Calendário")}
+              {t("Calendar")}
             </button>
             <button
               type="button"
@@ -300,7 +300,7 @@ export function TarefasClient({
               )}
             >
               <Kanban size={14} aria-hidden />
-              {t("Quadro")}
+              {t("Board")}
             </button>
           </div>
 
@@ -312,13 +312,13 @@ export function TarefasClient({
             disabled={carregando}
           >
             <ArrowsClockwise size={14} className={cn(carregando && "animate-spin")} aria-hidden />
-            {t("Atualizar")}
+            {t("Refresh")}
           </Button>
 
           {podeEditar && (
             <Button size="sm" className="gap-1.5 text-xs md:h-9" onClick={() => abrirNova()}>
               <Plus size={14} aria-hidden />
-              {t("Nova tarefa")}
+              {t("New task")}
             </Button>
           )}
         </div>
@@ -327,10 +327,10 @@ export function TarefasClient({
       {falhou ? (
         <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-6 text-center">
           <p className="text-sm font-medium text-destructive">
-            {t("Não foi possível carregar as tarefas.")}
+            {t("Couldn't load the tasks.")}
           </p>
           <Button variant="outline" size="sm" className="mt-3 text-xs" onClick={() => recarregar()}>
-            {t("Tentar novamente")}
+            {t("Try again")}
           </Button>
         </div>
       ) : carregando ? (

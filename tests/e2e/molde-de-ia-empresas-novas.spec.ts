@@ -131,13 +131,13 @@ test("escolher o molde, criar a empresa e ver a IA copiada — pela tela", async
   await page.goto("/login");
   await page.locator("#email").fill(EMAIL);
   await page.locator("#password").fill(SENHA);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app(\/|$)/, { timeout: 60_000 });
 
   // ── 1. Sem molde: a tela diz que nada é copiado ─────────────────────────
   await page.goto("/admin/sistema");
   const cartao = page.getByTestId("molde-de-ia");
-  await expect(cartao.getByText("IA das empresas novas", { exact: true })).toBeVisible();
+  await expect(cartao.getByText("AI for new companies", { exact: true })).toBeVisible();
   await expect(page.getByTestId("resumo-do-molde")).toContainText(
     "Cada empresa nova começa com o modelo padrão do produto",
   );
@@ -145,7 +145,7 @@ test("escolher o molde, criar a empresa e ver a IA copiada — pela tela", async
   await foto(page, "01-sem-molde");
 
   // ── 2. Escolher o molde: a tela diz o que vai ser copiado ───────────────
-  await page.getByRole("combobox", { name: "IA das empresas novas" }).click();
+  await page.getByRole("combobox", { name: "AI for new companies" }).click();
   await page.getByRole("option", { name: NOME_DO_MOLDE, exact: true }).click();
   const resumo = page.getByTestId("resumo-do-molde");
   await expect(resumo).toContainText("A próxima empresa vai nascer com 2 funções de IA configuradas:");
@@ -163,25 +163,25 @@ test("escolher o molde, criar a empresa e ver a IA copiada — pela tela", async
 
   // Recarregar mostra a escolha salva, não o estado do componente.
   await page.reload();
-  await expect(page.getByRole("combobox", { name: "IA das empresas novas" })).toContainText(NOME_DO_MOLDE);
+  await expect(page.getByRole("combobox", { name: "AI for new companies" })).toContainText(NOME_DO_MOLDE);
 
   // ── 3. Criar a empresa: o formulário avisa de onde vem a IA ─────────────
   await page.goto("/admin/tenants/new");
   await expect(page.getByTestId("aviso-molde-de-ia")).toContainText(NOME_DO_MOLDE);
-  await page.getByLabel("Nome de exibição").fill(NOME_DA_NOVA);
-  await page.getByLabel("E-mail do responsável").fill(EMAIL);
+  await page.getByLabel("Display name").fill(NOME_DA_NOVA);
+  await page.getByLabel("Responsible party’s email").fill(EMAIL);
   const resposta = page.waitForResponse(
     (r) => r.url().endsWith("/api/v1/admin/tenants") && r.request().method() === "POST",
   );
-  await page.getByRole("button", { name: "Criar organização", exact: true }).click();
+  await page.getByRole("button", { name: "Create organization", exact: true }).click();
   const criada = await resposta;
   expect(criada.status()).toBe(201);
   novaId = ((await criada.json()) as { data: { id: string } }).data.id;
-  await expect(page.getByText("Organização criada", { exact: true })).toBeVisible();
+  await expect(page.getByText("Organization created", { exact: true })).toBeVisible();
   await foto(page, "03-empresa-criada");
 
   // ── 4. A página da empresa nova diz que a IA veio do molde ──────────────
-  await page.getByRole("link", { name: "Ver organização" }).click();
+  await page.getByRole("link", { name: "View organization" }).click();
   await page.waitForURL(`**/admin/tenants/${novaId}`, { timeout: 30_000 });
   const ia = page.getByTestId("ia-do-molde");
   await expect(ia).toContainText(`Esta empresa nasceu com a IA de ${NOME_DO_MOLDE}.`);

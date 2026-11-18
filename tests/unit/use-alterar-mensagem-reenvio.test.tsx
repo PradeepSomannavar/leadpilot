@@ -35,7 +35,7 @@ afterEach(() => { post.mockReset(); showApiError.mockReset(); toastErro.mockRese
 
 describe("reenvio pela bolha: depois de uma recusa a bolha mostra o estado real", () => {
   it("recusa do servidor recarrega o fio (a bolha decidiu com o relógio do aparelho)", async () => {
-    post.mockRejectedValueOnce(new ApiError(403, "reenvio_indisponivel", undefined, "r", "Esta mensagem não pode ser reenviada."));
+    post.mockRejectedValueOnce(new ApiError(403, "reenvio_indisponivel", undefined, "r", "This message can't be sent again."));
     const { hook, invalidar } = setup();
     await reenviar(hook);
     expect(invalidar).toHaveBeenCalledWith({ queryKey: ["messages", conversa] });
@@ -43,7 +43,7 @@ describe("reenvio pela bolha: depois de uma recusa a bolha mostra o estado real"
   });
 
   it("'confirme antes' não vira toast de erro: quem responde é a confirmação da bolha", async () => {
-    post.mockRejectedValueOnce(new ApiError(409, "confirmacao_necessaria", undefined, "r", "Confirme antes de enviar de novo."));
+    post.mockRejectedValueOnce(new ApiError(409, "confirmacao_necessaria", undefined, "r", "Confirm before sending again."));
     const { hook } = setup();
     await reenviar(hook);
     expect(showApiError).not.toHaveBeenCalled();
@@ -57,7 +57,7 @@ describe("reenvio que o canal recusou de novo", () => {
     await reenviar(hook);
     expect(toastErro).toHaveBeenCalledTimes(1);
     const [titulo, opcoes] = toastErro.mock.calls[0] as [string, { description: string }];
-    expect(titulo).toBe("A mensagem não saiu de novo.");
+    expect(titulo).toBe("The message didn't go out again.");
     expect(opcoes.description).not.toBe("");
     expect(showApiError).not.toHaveBeenCalled();
   });
@@ -66,7 +66,7 @@ describe("reenvio que o canal recusou de novo", () => {
     post.mockResolvedValueOnce({ data: { status: "failed", error_code: "codigo_novo" } });
     const { hook } = setup();
     await reenviar(hook);
-    expect((toastErro.mock.calls[0] as [string, { description: string }])[1].description).toBe("Não foi possível enviar esta mensagem.");
+    expect((toastErro.mock.calls[0] as [string, { description: string }])[1].description).toBe("This message couldn't be sent.");
   });
 
   it("texto cru do canal com endereço interno não chega ao aviso", async () => {
@@ -77,18 +77,18 @@ describe("reenvio que o canal recusou de novo", () => {
     const { hook } = setup();
     await reenviar(hook);
     const descricao = (toastErro.mock.calls[0] as [string, { description: string }])[1].description;
-    expect(descricao).toBe("Não foi possível enviar esta mensagem.");
+    expect(descricao).toBe("This message couldn't be sent.");
   });
 
   it("frase nossa gravada no envio (organização suspensa) chega ao aviso", async () => {
     post.mockResolvedValueOnce({ data: {
       status: "failed", error_code: "org_suspensa",
-      error_message: "Envio automático bloqueado: a organização está suspensa.",
+      error_message: "Automatic sending blocked: the organization is suspended.",
     } });
     const { hook } = setup();
     await reenviar(hook);
     const descricao = (toastErro.mock.calls[0] as [string, { description: string }])[1].description;
-    expect(descricao).toBe("Envio automático bloqueado: a organização está suspensa.");
+    expect(descricao).toBe("Automatic sending blocked: the organization is suspended.");
   });
 
   it("reenvio aceito (queued/sent) não dispara aviso: a bolha muda sozinha", async () => {

@@ -184,9 +184,9 @@ export function FormularioDaDefinicao({
       <div className="flex min-w-0 flex-col gap-2">
         {editando && (
           <p className="break-words text-sm font-medium">
-            {t("Editando")} <span className="break-all font-mono">{editando.name}</span>{" "}
+            {t("Editing")} <span className="break-all font-mono">{editando.name}</span>{" "}
             <span className="text-xs font-normal text-muted-foreground">
-              — {t("nome, idioma e categoria não mudam depois de criado.")}
+              — {t("name, language, and category don't change after it's created.")}
             </span>
           </p>
         )}
@@ -195,7 +195,7 @@ export function FormularioDaDefinicao({
             value={nome}
             onChange={(e) => setNome(e.target.value)}
             placeholder="nome_do_modelo"
-            aria-label={t("Nome do modelo")}
+            aria-label={t("Template name")}
             disabled={!!editando}
             className="h-9 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-sm disabled:opacity-60"
           />
@@ -206,7 +206,7 @@ export function FormularioDaDefinicao({
           <select
             value={idioma}
             onChange={(e) => setIdioma(e.target.value)}
-            aria-label={t("Idioma")}
+            aria-label={t("Language")}
             disabled={!!editando}
             className="h-9 w-full min-w-0 rounded-md border border-input bg-background px-2 text-sm disabled:opacity-60 sm:w-56"
           >
@@ -225,15 +225,15 @@ export function FormularioDaDefinicao({
         <select
           value={categoria}
           onChange={(e) => setCategoria(e.target.value)}
-          aria-label={t("Categoria")}
+          aria-label={t("Category")}
           disabled={!!editando}
           className="h-9 w-full min-w-0 rounded-md border border-input bg-background px-2 text-sm disabled:opacity-60"
         >
           <option value="UTILITY">
-            {t("Utilidade — aviso de pedido, agendamento, cobrança")}
+            {t("Utility — order updates, appointments, billing")}
           </option>
-          <option value="MARKETING">{t("Marketing — promoção, novidade, reengajamento")}</option>
-          <option value="AUTHENTICATION">{t("Autenticação — código de verificação")}</option>
+          <option value="MARKETING">{t("Marketing — promotions, news, re-engagement")}</option>
+          <option value="AUTHENTICATION">{t("Authentication — verification code")}</option>
         </select>
 
         {/* CABEÇALHO opcional: texto OU mídia, nunca os dois — a plataforma
@@ -246,8 +246,8 @@ export function FormularioDaDefinicao({
                 setCabecalho(e.target.value);
                 if (e.target.value) setMidiaUrl("");
               }}
-              placeholder={t("Cabeçalho de texto (opcional)")}
-              aria-label={t("Cabeçalho de texto")}
+              placeholder={t("Text header (optional)")}
+              aria-label={t("Text header")}
               disabled={!!midiaUrl}
               className="h-9 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-sm disabled:opacity-50"
             />
@@ -262,15 +262,15 @@ export function FormularioDaDefinicao({
               )}
             >
               {subindo
-                ? t("Subindo…")
+                ? t("Uploading…")
                 : midiaUrl
-                  ? t("Trocar imagem")
-                  : t("Subir imagem (JPG/PNG)")}
+                  ? t("Change image")
+                  : t("Upload image (JPG/PNG)")}
               <input
                 type="file"
                 accept="image/jpeg,image/png"
                 className="hidden"
-                aria-label={t("Imagem do cabeçalho")}
+                aria-label={t("Header image")}
                 onChange={async (e) => {
                   const f = e.target.files?.[0];
                   if (!f) return;
@@ -286,7 +286,7 @@ export function FormularioDaDefinicao({
                     if (!r.ok || !j.data?.url) {
                       // A mensagem da rota CHEGA ao operador: é ela que
                       // distingue "formato" de "tamanho" de "erro nosso".
-                      toast.error(t(j.error?.message ?? "Não consegui subir a imagem."));
+                      toast.error(t(j.error?.message ?? "I couldn't upload the image."));
                       return;
                     }
                     setMidiaUrl(j.data.url);
@@ -307,8 +307,8 @@ export function FormularioDaDefinicao({
           <textarea
             value={corpo}
             onChange={(e) => setCorpo(e.target.value)}
-            placeholder={t("Texto da mensagem. Use {{1}}, {{2}} para os valores que mudam.")}
-            aria-label={t("Conteúdo")}
+            placeholder={t("Message text. Use {{1}}, {{2}} for values that change.")}
+            aria-label={t("Content")}
             className={cn(
               "min-h-20 w-full min-w-0 rounded-md border border-input bg-background px-2 py-1.5 text-sm",
               problemaDe("corpo") && "border-destructive",
@@ -324,8 +324,8 @@ export function FormularioDaDefinicao({
           <input
             value={rodape}
             onChange={(e) => setRodape(e.target.value)}
-            placeholder={t("Rodapé (opcional) — texto pequeno no fim da mensagem")}
-            aria-label={t("Rodapé")}
+            placeholder={t("Footer (optional) — small text at the end of the message")}
+            aria-label={t("Footer")}
             className={cn(
               "h-9 w-full min-w-0 rounded-md border border-input bg-background px-2 text-sm",
               problemaDe("rodape") && "border-destructive",
@@ -358,11 +358,11 @@ export function FormularioDaDefinicao({
                   p[i] = { ...b, tipo: e.target.value as BotaoDaDefinicao["tipo"] };
                   setBotoes(p);
                 }}
-                aria-label={`${t("Tipo do botão")} ${i + 1}`}
+                aria-label={`${t("Button type")} ${i + 1}`}
                 className="h-8 w-full min-w-0 rounded-md border border-input bg-background px-2 text-sm sm:w-40"
               >
-                <option value="quick_reply">{t("Resposta rápida")}</option>
-                <option value="url">{t("Abrir link")}</option>
+                <option value="quick_reply">{t("Quick reply")}</option>
+                <option value="url">{t("Open link")}</option>
                 {/* NÃO usar t("Ligar") aqui: essa chave já existe no dicionário
                     traduzida como "Activar" (o toggle de automações em
                     RulesTab.tsx) — mesma palavra fonte, sentido diferente
@@ -376,8 +376,8 @@ export function FormularioDaDefinicao({
                   p[i] = { ...b, texto: e.target.value };
                   setBotoes(p);
                 }}
-                placeholder={t("Texto do botão")}
-                aria-label={`${t("Texto do botão")} ${i + 1}`}
+                placeholder={t("Button text")}
+                aria-label={`${t("Button text")} ${i + 1}`}
                 className={cn(
                   "h-8 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-sm",
                   problemaDe("textoDoBotao", i + 1) && "border-destructive",
@@ -395,7 +395,7 @@ export function FormularioDaDefinicao({
                     setBotoes(p);
                   }}
                   placeholder="https://…"
-                  aria-label={`${t("URL do botão")} ${i + 1}`}
+                  aria-label={`${t("Button URL")} ${i + 1}`}
                   className="h-8 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-sm"
                 />
               )}
@@ -408,7 +408,7 @@ export function FormularioDaDefinicao({
                     setBotoes(p);
                   }}
                   placeholder={telefoneExemplo}
-                  aria-label={`${t("Telefone do botão")} ${i + 1}`}
+                  aria-label={`${t("Button phone number")} ${i + 1}`}
                   className="h-8 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-sm"
                 />
               )}
@@ -416,9 +416,9 @@ export function FormularioDaDefinicao({
                 type="button"
                 onClick={() => setBotoes(botoes.filter((_, j) => j !== i))}
                 className="text-xs text-muted-foreground hover:text-destructive"
-                aria-label={`${t("Remover botão")} ${i + 1}`}
+                aria-label={`${t("Remove button")} ${i + 1}`}
               >
-                {t("remover")}
+                {t("remove")}
               </button>
               {/* O erro do botão fica NA LINHA dele: com dois botões, "texto
                   grande demais" sem número não diz qual corrigir. */}
@@ -433,7 +433,7 @@ export function FormularioDaDefinicao({
               onClick={() => setBotoes([...botoes, { tipo: "quick_reply", texto: "" }])}
               className="self-start text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
             >
-              + {t("Adicionar botão")} ({botoes.length}/{LIMITE_BOTOES})
+              + {t("Add button")} ({botoes.length}/{LIMITE_BOTOES})
             </button>
           )}
         </div>
@@ -446,7 +446,7 @@ export function FormularioDaDefinicao({
              pedia o exemplo. */
           <div className="flex flex-col gap-1.5 rounded-md border border-amber-300 bg-amber-50/50 p-2 dark:border-amber-800/60 dark:bg-amber-950/20">
             <p className="text-[11px] text-amber-900 dark:text-amber-200">
-              {t("A revisão exige um exemplo de cada valor. Sem eles o modelo é recusado.")}
+              {t("Review requires an example for each value. Without them the template is rejected.")}
             </p>
             {Array.from({ length: nVariaveis }, (_, i) => {
               const semExemplo = problemas.some(
@@ -464,8 +464,8 @@ export function FormularioDaDefinicao({
                       proximo[i] = e.target.value;
                       setExemplos(proximo);
                     }}
-                    placeholder={t("ex.: María")}
-                    aria-label={`${t("Exemplo do valor")} ${i + 1}`}
+                    placeholder={t("e.g.: María")}
+                    aria-label={`${t("Value example")} ${i + 1}`}
                     className={cn(
                       "h-8 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-sm",
                       semExemplo && "border-destructive",
@@ -497,10 +497,10 @@ export function FormularioDaDefinicao({
         <p className="text-[11px] text-muted-foreground">
           {editando
             ? t(
-                "Ao salvar, a plataforma revisa o modelo de novo. A Meta limita quantas vezes um modelo aprovado pode ser editado; se passar do limite, a resposta dela aparece aqui.",
+                "When you save, the platform reviews the template again. Meta limits how many times an approved template can be edited; if you go over the limit, its response appears here.",
               )
             : t(
-                "A plataforma revisa antes de aprovar — o modelo nasce pendente e some da lista de envio até ela decidir.",
+                "The platform reviews before approving — the template starts pending and disappears from the send list until it decides.",
               )}
         </p>
         {/* Bloqueado enquanto houver QUALQUER problema de limite ou de exemplo:
@@ -533,7 +533,7 @@ export function FormularioDaDefinicao({
             }}
             className="w-full sm:w-auto"
           >
-            {editando ? t("Salvar e enviar para revisão") : t("Enviar para revisão")}
+            {editando ? t("Save and submit for review") : t("Submit for review")}
           </Button>
         </div>
       </div>

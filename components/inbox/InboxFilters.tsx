@@ -58,15 +58,15 @@ const INBOX_TABS: { value: InboxTab; label: string }[] = [
   // para a IA" como a sabotagem que deve reprovar. O rótulo não mudou quando o
   // significado mudou (deixou de filtrar `ai_handling` e passou a perguntar a
   // régua do motor) — e a posição sim: ela era a última fora do padrão.
-  { value: "ai", label: "Automático" },
-  { value: "unassigned", label: "Fila" },
-  { value: "mine", label: "Minhas" },
-  { value: "all", label: "Todas" },
-  { value: "closed", label: "Fechadas" },
+  { value: "ai", label: "Automatic" },
+  { value: "unassigned", label: "Queue" },
+  { value: "mine", label: "Mine" },
+  { value: "all", label: "All" },
+  { value: "closed", label: "Closed" },
   // "Arquivadas" fica ao lado de "Fechadas" porque as duas são passado — e
   // separada dela porque são passados diferentes (#923): fechada é atendimento
   // encerrado, arquivada é o que saiu da fila de trabalho sem ser destruído.
-  { value: "archived", label: "Arquivadas" },
+  { value: "archived", label: "Archived" },
 ];
 
 /**
@@ -525,9 +525,9 @@ export function InboxFilters({ value, onChange, filas: filasDaOrganizacao }: Pro
             <Input
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              placeholder={t("Buscar por nome, telefone ou última mensagem…")}
+              placeholder={t("Search by name, phone, or last message…")}
               className="h-9 rounded-full border-transparent bg-surface-elevated pl-9 shadow-none focus-visible:border-border focus-visible:bg-background"
-              aria-label={t("Buscar conversas")}
+              aria-label={t("Search conversations")}
             />
           </div>
           {/* Botão pressionável em vez de Switch: o filtro vive na mesma linha
@@ -545,7 +545,7 @@ export function InboxFilters({ value, onChange, filas: filasDaOrganizacao }: Pro
                 : "border-border bg-transparent text-text-muted hover:bg-surface-elevated",
             )}
           >
-            {t("Não lidos")}
+            {t("Unread")}
           </button>
           {/* MESMO PADRÃO do botão acima: filtro auxiliar pressionável, na
               mesma linha. "Grupos" manda `is_group=true` na listagem — sem ele
@@ -562,7 +562,7 @@ export function InboxFilters({ value, onChange, filas: filasDaOrganizacao }: Pro
                 : "border-border bg-transparent text-text-muted hover:bg-surface-elevated",
             )}
           >
-            {t("Grupos")}
+            {t("Groups")}
           </button>
         </div>
 
@@ -580,14 +580,14 @@ export function InboxFilters({ value, onChange, filas: filasDaOrganizacao }: Pro
                     "h-8 min-w-0 flex-1 rounded-full border-transparent bg-surface-elevated px-3 text-xs shadow-none",
                     value.channel_session_id != null && "border-accent bg-accent-soft text-accent",
                   )}
-                  aria-label={t("Filtrar por número de WhatsApp")}
+                  aria-label={t("Filter by WhatsApp number")}
                 >
-                  <SelectValue placeholder={t("Todos os números")} />
+                  <SelectValue placeholder={t("All numbers")} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">{t("Todos os números")}</SelectItem>
+                  <SelectItem value="all">{t("All numbers")}</SelectItem>
                   {filtroForaDaLista && value.channel_session_id != null && (
-                    <SelectItem value={value.channel_session_id}>{t("Número removido")}</SelectItem>
+                    <SelectItem value={value.channel_session_id}>{t("Number removed")}</SelectItem>
                   )}
                   {channels?.map((c) => (
                     <SelectItem key={c.id} value={c.id}>
@@ -631,7 +631,7 @@ export function InboxFilters({ value, onChange, filas: filasDaOrganizacao }: Pro
                       "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
                       etiquetas.length > 0 && "border-accent bg-accent-soft text-accent",
                     )}
-                    aria-label={t("Filtrar por tag")}
+                    aria-label={t("Filter by tag")}
                   >
                     {etiquetas.length > 0 ? (
                       <span className="inline-flex items-center gap-1">
@@ -646,18 +646,18 @@ export function InboxFilters({ value, onChange, filas: filasDaOrganizacao }: Pro
                         )}
                       </span>
                     ) : (
-                      t("Todas as tags")
+                      t("All tags")
                     )}
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start" className="w-64">
-                  <DropdownMenuLabel>{t("Todas as tags")}</DropdownMenuLabel>
+                  <DropdownMenuLabel>{t("All tags")}</DropdownMenuLabel>
                   {/* ESTADO (a): enquanto o vocabulário não chegou, o menu diz
                       que está carregando em vez de parecer uma lista vazia.
                       `status`, e não `alert`: não é erro, é espera. */}
                   {estadoDoVocabulario === "carregando" && (
                     <p role="status" className="px-2 pb-1 text-xs text-text-subtle">
-                      {t("Carregando etiquetas…")}
+                      {t("Loading tags…")}
                     </p>
                   )}
                   {/*
@@ -681,8 +681,8 @@ export function InboxFilters({ value, onChange, filas: filasDaOrganizacao }: Pro
                           // Escape continua subindo e fecha o menu.
                           if (e.key.length === 1) e.stopPropagation();
                         }}
-                        placeholder={t("Buscar etiqueta")}
-                        aria-label={t("Buscar etiqueta")}
+                        placeholder={t("Search tags")}
+                        aria-label={t("Search tags")}
                         className="h-8 w-full rounded-md border border-border bg-background px-2 text-xs shadow-none focus-visible:border-border"
                       />
                     </div>
@@ -690,7 +690,7 @@ export function InboxFilters({ value, onChange, filas: filasDaOrganizacao }: Pro
                   <DropdownMenuItem
                     onClick={() => onChange({ ...value, tag: undefined, tagMode: undefined })}
                   >
-                    {t("Todas as tags")}
+                    {t("All tags")}
                   </DropdownMenuItem>
                   {/*
                     O E/OU só aparece havendo DUAS etiquetas. Com uma só o parâmetro
@@ -709,9 +709,9 @@ export function InboxFilters({ value, onChange, filas: filasDaOrganizacao }: Pro
                           onChange({ ...value, tagMode: modo === "ou" ? "ou" : undefined })
                         }
                       >
-                        <DropdownMenuRadioItem value="e">{t("Todas (E)")}</DropdownMenuRadioItem>
+                        <DropdownMenuRadioItem value="e">{t("All (AND)")}</DropdownMenuRadioItem>
                         <DropdownMenuRadioItem value="ou">
-                          {t("Qualquer uma (OU)")}
+                          {t("Any (OR)")}
                         </DropdownMenuRadioItem>
                       </DropdownMenuRadioGroup>
                     </>
@@ -744,7 +744,7 @@ export function InboxFilters({ value, onChange, filas: filasDaOrganizacao }: Pro
                       seletor nem deveria estar desenhando. */}
                   {termoDaEtiqueta !== "" && opcoesVisiveis.length === 0 && (
                     <p className="px-2 py-1.5 text-xs text-text-subtle">
-                      {t("Nenhuma etiqueta com esse texto")}
+                      {t("No tag matches this text")}
                     </p>
                   )}
                 </DropdownMenuContent>
@@ -781,18 +781,18 @@ export function InboxFilters({ value, onChange, filas: filasDaOrganizacao }: Pro
                   "h-8 min-w-0 flex-1 rounded-full border-transparent bg-surface-elevated px-3 text-xs shadow-none",
                   value.sector_id != null && "border-accent bg-accent-soft text-accent",
                 )}
-                aria-label={t("Filtrar por fila")}
+                aria-label={t("Filter by queue")}
               >
-                <SelectValue placeholder={t("Todas as filas")} />
+                <SelectValue placeholder={t("All queues")} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="todas">{t("Todas as filas")}</SelectItem>
+                <SelectItem value="todas">{t("All queues")}</SelectItem>
                 {/* Fila apagada com o filtro ainda ligado: sem esta linha o
                     gatilho mostraria um resumo de filtro que não está mais na
                     lista, e não haveria como desligá-lo. A mesma válvula do
                     seletor de número (`Número removido`). */}
                 {filaForaDaLista && value.sector_id != null && (
-                  <SelectItem value={value.sector_id}>{t("Fila removida")}</SelectItem>
+                  <SelectItem value={value.sector_id}>{t("Queue removed")}</SelectItem>
                 )}
                 {filas.map((fila) => (
                   <SelectItem key={fila.id} value={fila.id}>
@@ -840,7 +840,7 @@ export function InboxFilters({ value, onChange, filas: filasDaOrganizacao }: Pro
             <button
               type="button"
               onClick={() => moveTab(-1)}
-              aria-label={t("Aba anterior")}
+              aria-label={t("Previous tab")}
               className="flex w-4 shrink-0 items-center justify-center text-text-muted hover:text-text focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
             >
               <CaretLeft size={13} aria-hidden />
@@ -874,7 +874,7 @@ export function InboxFilters({ value, onChange, filas: filasDaOrganizacao }: Pro
             <button
               type="button"
               onClick={() => moveTab(1)}
-              aria-label={t("Próxima aba")}
+              aria-label={t("Next tab")}
               className="flex w-4 shrink-0 items-center justify-center text-text-muted hover:text-text focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
             >
               <CaretRight size={13} aria-hidden />

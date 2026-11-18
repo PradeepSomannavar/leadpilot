@@ -63,7 +63,7 @@ function canal(over: Partial<ChannelSession> = {}): ChannelSession {
   return {
     id: "canal-1",
     waha_session_name: "org_1111_aaa",
-    display_name: "Vendas",
+    display_name: "Sales",
     phone_number: "5511999999999",
     status: "WORKING",
     status_reason: null,
@@ -107,7 +107,7 @@ describe("listagem que falhou não vira 'primeira instalação'", () => {
 
     render(wrap(<ConnectionsClient wahaConfigured />));
 
-    expect(screen.getByText("Não foi possível carregar seus números.")).toBeInTheDocument();
+    expect(screen.getByText("Couldn't load your numbers.")).toBeInTheDocument();
     expect(screen.getByText(/esta lista não está mostrando o que existe/)).toBeInTheDocument();
     expect(screen.queryByText(/Conecte seu primeiro número/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Nenhum número conectado ainda/)).not.toBeInTheDocument();
@@ -135,7 +135,7 @@ describe("listagem que falhou não vira 'primeira instalação'", () => {
 
     render(wrap(<ConnectionHealthDot />));
 
-    expect(screen.getByLabelText("Não foi possível verificar as conexões")).toBeInTheDocument();
+    expect(screen.getByLabelText("Couldn't check the connections")).toBeInTheDocument();
   });
 });
 
@@ -206,7 +206,7 @@ describe("diálogo de exclusão diz a verdade antes do clique", () => {
     render(wrap(<ConnectionsClient wahaConfigured />));
     fireEvent.click(screen.getByRole("button", { name: "Excluir Vendas" }));
 
-    const confirmar = await screen.findByRole("button", { name: "Excluir" });
+    const confirmar = await screen.findByRole("button", { name: "Delete" });
     expect(confirmar).toBeDisabled();
     expect(screen.getByText(/Verificando o que está ligado/)).toBeInTheDocument();
   });
@@ -218,7 +218,7 @@ describe("diálogo de exclusão diz a verdade antes do clique", () => {
     fireEvent.click(screen.getByRole("button", { name: "Excluir Vendas" }));
 
     expect(await screen.findByText(/Não foi possível verificar o que está ligado/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Excluir" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Delete" })).toBeEnabled();
   });
 
   it("confirmar usa o impacto que o DELETE devolve para contar a conversa preservada", async () => {
@@ -229,7 +229,7 @@ describe("diálogo de exclusão diz a verdade antes do clique", () => {
 
     render(wrap(<ConnectionsClient wahaConfigured />));
     fireEvent.click(screen.getByRole("button", { name: "Excluir Vendas" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Excluir" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
 
     await waitFor(() =>
       expect(deleteMock).toHaveBeenCalledWith("/api/v1/channel-sessions/canal-1"),
@@ -250,7 +250,7 @@ describe("frasesDoImpacto", () => {
         history: { conversations: 0, messages: 0, agent_versions: 0, voice_calls: 0 },
         configuration: { ai_routers: 0, channel_knobs: 0, before_send_traces: 0 },
       }),
-    ).toEqual(["Este número não tem conversa, mensagem nem configuração ligada a ele."]);
+    ).toEqual(["This number has no conversations, messages, or settings linked to it."]);
   });
 
   it("contagem zero não vira frase", () => {
@@ -295,7 +295,7 @@ describe("frasesDoImpacto", () => {
       configuration: { ai_routers: 0, channel_knobs: 0, before_send_traces: 4 },
     });
     expect(frases).toEqual([
-      "Este canal tem registros internos, por isso ele é arquivado em vez de apagado.",
+      "This channel has internal records, so it's archived instead of deleted.",
     ]);
   });
 });
@@ -309,13 +309,13 @@ describe("copiar detalhes de conexão no self-host HTTP", () => {
     vi.stubGlobal("navigator", {});
     document.execCommand = vi.fn().mockReturnValue(copied);
     render(wrap(<ConnectionsClient wahaConfigured />));
-    fireEvent.click(screen.getByRole("button", { name: "Conectar novo WhatsApp" }));
+    fireEvent.click(screen.getByRole("button", { name: "Connect new WhatsApp" }));
     const details = await screen.findByText(/request-owned/);
-    fireEvent.click(screen.getByText("Detalhes para suporte"));
-    fireEvent.click(screen.getByRole("button", { name: "Copiar detalhes" }));
+    fireEvent.click(screen.getByText("Details for support"));
+    fireEvent.click(screen.getByRole("button", { name: "Copy details" }));
     await waitFor(() => expect(document.execCommand).toHaveBeenCalledWith("copy"));
     await waitFor(() => expect(copied ? toastSuccess : toastError).toHaveBeenCalledWith(
-      copied ? "Copiado!" : "Não foi possível copiar. Selecione e copie manualmente.",
+      copied ? "Copied!" : "Couldn't copy. Select and copy manually.",
     ));
     expect(details).toHaveTextContent("connection_repair_required");
     expect(details).toHaveTextContent("request-owned");

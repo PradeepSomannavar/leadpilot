@@ -70,7 +70,7 @@ export function PessoaDoContato({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ person_id: personId }),
     });
-    const falha = await mensagemDeErro(res, t("Não foi possível salvar."));
+    const falha = await mensagemDeErro(res, t("Couldn't save."));
     if (!falha) void load();
     return falha;
   }
@@ -86,11 +86,11 @@ export function PessoaDoContato({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ full_name: nome }),
     });
-    const falha = await mensagemDeErro(res, t("Não foi possível salvar."));
+    const falha = await mensagemDeErro(res, t("Couldn't save."));
     if (falha) return falha;
     const json = await res.json().catch(() => null);
     const novoId = json?.data?.id as string | undefined;
-    if (!novoId) return t("Não foi possível salvar.");
+    if (!novoId) return t("Couldn't save.");
     return ligar(novoId);
   }
 
@@ -105,15 +105,15 @@ export function PessoaDoContato({
   return (
     <Card className="space-y-2 p-4">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="font-medium">{t("Pessoa")}</h2>
+        <h2 className="font-medium">{t("Person")}</h2>
         {podeEditar ? (
           <div className="flex gap-2">
             <Button size="sm" variant="outline" onClick={() => setAberto(true)}>
-              {estado.person ? t("Trocar") : t("Ligar a uma pessoa")}
+              {estado.person ? t("Switch") : t("Link to a person")}
             </Button>
             {estado.person ? (
               <Button size="sm" variant="ghost" onClick={() => void desligar()}>
-                {t("Desvincular")}
+                {t("Unlink")}
               </Button>
             ) : null}
           </div>
@@ -134,17 +134,17 @@ export function PessoaDoContato({
                     </Link>
                   ) : null}
                   {l.job_title ? <span>· {l.job_title}</span> : null}
-                  {l.is_decision_maker ? <Badge variant="secondary">{t("Decisor")}</Badge> : null}
+                  {l.is_decision_maker ? <Badge variant="secondary">{t("Decision maker")}</Badge> : null}
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="text-muted-foreground">{t("Sem vínculo empresarial.")}</p>
+            <p className="text-muted-foreground">{t("No company link.")}</p>
           )}
         </div>
       ) : (
         <p className="text-sm text-muted-foreground">
-          {t("Este telefone ainda não está ligado a uma pessoa.")}
+          {t("This phone isn't linked to a person yet.")}
         </p>
       )}
       {erro ? (
@@ -156,16 +156,16 @@ export function PessoaDoContato({
       <BuscarEEscolher
         aberto={aberto}
         onAbertoChange={setAberto}
-        titulo={t("Ligar a uma pessoa")}
+        titulo={t("Link to a person")}
         endpoint="/api/v1/people"
         mapear={opcaoDePessoa}
         ocultar={estado.person ? [estado.person.id] : []}
-        placeholder={t("Buscar pessoa por nome ou e-mail")}
+        placeholder={t("Search person by name or email")}
         buscaInicial={estado.person ? "" : nomeSugerido}
-        rotuloConfirmar={t("Vincular")}
+        rotuloConfirmar={t("Link")}
         onConfirmar={(p) => ligar(p.id)}
         criarNovo={
-          podeCriarPessoa ? { rotulo: t("Criar nova pessoa"), acao: criarPessoa } : undefined
+          podeCriarPessoa ? { rotulo: t("Create new person"), acao: criarPessoa } : undefined
         }
       />
     </Card>

@@ -40,7 +40,7 @@ export async function GET(): Promise<Response> {
     const estado = await estadoDaChaveDeMapas(createAdminClient(), authz.org.orgId);
     return ok(corpoDoEstado(estado), { requestId });
   } catch {
-    return fail("internal_error", traduzir("Não consegui ler a configuração de mapas.", authz.user.idioma), 500, { requestId });
+    return fail("internal_error", traduzir("I couldn't read the maps settings.", authz.user.idioma), 500, { requestId });
   }
 }
 
@@ -57,11 +57,11 @@ export async function PUT(req: NextRequest): Promise<Response> {
   try {
     bruto = await req.json();
   } catch {
-    return fail("invalid_request", t("Body JSON inválido."), 400, { requestId });
+    return fail("invalid_request", t("Invalid JSON body."), 400, { requestId });
   }
   const parsed = putSchema.safeParse(bruto);
   if (!parsed.success) {
-    return fail("validation_failed", t("Essa não parece uma chave do Google: confira se copiou a chave inteira."), 422, {
+    return fail("validation_failed", t("This doesn't look like a Google key: check that you copied the whole key."), 422, {
       requestId,
     });
   }
@@ -77,8 +77,8 @@ export async function PUT(req: NextRequest): Promise<Response> {
     return fail(
       "internal_error",
       r.erro === "cifra_indisponivel"
-        ? t("A cifra do servidor não está disponível; a chave não foi gravada.")
-        : t("Não consegui gravar a chave."),
+        ? t("The server's encryption is unavailable; the key was not saved.")
+        : t("I couldn't save the key."),
       500,
       { requestId },
     );
@@ -112,7 +112,7 @@ export async function DELETE(): Promise<Response> {
   try {
     removeu = await removerChaveDeMapas(admin, authz.org.orgId);
   } catch {
-    return fail("internal_error", traduzir("Não consegui remover a chave.", authz.user.idioma), 500, { requestId });
+    return fail("internal_error", traduzir("I couldn't remove the key.", authz.user.idioma), 500, { requestId });
   }
   if (removeu) {
     await audit({

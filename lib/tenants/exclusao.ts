@@ -400,7 +400,7 @@ export async function excluirOrganizacao(
     if (rpcErr.code === "PT409")
       throw new ExclusaoRecusada("state_conflict", "A organização não está mais suspensa.");
     if (rpcErr.code === "PT404")
-      throw new ExclusaoRecusada("not_found", "Organização não encontrada.");
+      throw new ExclusaoRecusada("not_found", "Organization not found.");
     // Sem código, o erro não veio do Postgres: a resposta não chegou (rede,
     // gateway, restart) e o commit PODE ter acontecido.
     if (!rpcErr.code) throw new ExclusaoInterrompida(`exclusao_banco_sem_resposta: ${rpcErr.message}`);
@@ -438,7 +438,7 @@ async function retomar(admin: SupabaseClient, entrada: Entrada): Promise<Resulta
   const linhas = (data ?? []) as Array<{ action: string; metadata: LapideDaExclusao }>;
   const lapide = linhas.find((l) => l.action === "organization.deleted")?.metadata;
   if (!lapide || linhas.some((l) => l.action === "organization.deletion_completed")) {
-    throw new ExclusaoRecusada("not_found", "Organização não encontrada.");
+    throw new ExclusaoRecusada("not_found", "Organization not found.");
   }
   if (entrada.confirmacao !== lapide.slug) {
     throw new ExclusaoRecusada(

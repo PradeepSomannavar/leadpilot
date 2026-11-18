@@ -83,18 +83,18 @@ export function EditarFaqDialog({ sourceId, nome, aberto, onFechar, onSalvo }: P
       // que `lib/ai/rag/ingest/faq.ts` casa por regex de língua fixa. Traduzi-los
       // faria a instrução ensinar um formato que o parser recusa.
       toast.error(
-        t("Não achei nenhum par pergunta/resposta. Use uma linha") +
+        t("I couldn't find any question/answer pair. Use one line") +
           " ## Pergunta: " +
-          t("e uma") +
+          t("and one") +
           " ## Resposta: " +
-          t("por item."),
+          t("per item."),
       );
       return;
     }
     setSalvando(true);
     try {
       await apiClient.patch(`/api/v1/ai/knowledge/sources/${sourceId}`, { items: itens });
-      toast.success(t("Conteúdo salvo. Estou preparando de novo — leva alguns instantes."));
+      toast.success(t("Content saved. I'm preparing it again — it takes a few moments."));
       onSalvo();
       onFechar();
     } catch (err) {
@@ -109,17 +109,17 @@ export function EditarFaqDialog({ sourceId, nome, aberto, onFechar, onSalvo }: P
       <DialogContent className="flex max-h-[85vh] flex-col sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>
-            {t("Editar")} “{nome}”
+            {t("Edit")} “{nome}”
           </DialogTitle>
           <DialogDescription>
             {t(
-              "O que você salvar aqui substitui o conteúdo atual, e o agente é preparado de novo.",
+              "What you save here replaces the current content, and the agent is prepared again.",
             )}
           </DialogDescription>
         </DialogHeader>
 
         <div className="flex-1 space-y-2 overflow-y-auto pr-1">
-          <Label htmlFor="faq-texto">{t("Conteúdo")}</Label>
+          <Label htmlFor="faq-texto">{t("Content")}</Label>
           <Textarea
             id="faq-texto"
             data-testid="faq-editar-texto"
@@ -129,21 +129,21 @@ export function EditarFaqDialog({ sourceId, nome, aberto, onFechar, onSalvo }: P
             disabled={carregando || salvando}
           />
           <p className="text-xs text-text-muted">
-            {t("Uma linha")} <code>## Pergunta:</code> {t("e uma")} <code>## Resposta:</code>{" "}
-            {t("por item, separados por uma linha em branco.")}
+            {t("One line")} <code>## Pergunta:</code> {t("and one")} <code>## Resposta:</code>{" "}
+            {t("per item, separated by a blank line.")}
           </p>
         </div>
 
         <DialogFooter>
           <Button variant="outline" onClick={onFechar} disabled={salvando}>
-            {t("Cancelar")}
+            {t("Cancel")}
           </Button>
           <Button
             onClick={salvar}
             disabled={carregando || salvando}
             data-testid="faq-editar-salvar"
           >
-            {salvando ? t("Salvando…") : t("Salvar conteúdo")}
+            {salvando ? t("Saving…") : t("Save content")}
           </Button>
         </DialogFooter>
       </DialogContent>

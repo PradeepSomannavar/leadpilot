@@ -10,7 +10,6 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
-import { DICIONARIO } from "@/lib/i18n/dicionario";
 
 import { ACOES_AO_FINALIZAR, EndForm } from "./EndForm";
 
@@ -29,7 +28,7 @@ vi.mock("@/hooks/followup/useFollowupFlows", () => ({
       },
       {
         id: "flow-draft",
-        name: "Rascunho",
+        name: "Draft",
         status: "draft",
         active_version_id: null,
         handoff_policy: "none",
@@ -76,12 +75,12 @@ describe("EndForm — seletor de resultado", () => {
       />,
     );
 
-    await user.click(screen.getByRole("combobox", { name: "Resultado" }));
+    await user.click(screen.getByRole("combobox", { name: "Result" }));
 
     const itens = await screen.findAllByRole("option");
-    expect(itens.map((i) => i.textContent)).toEqual(["Convertido", "Esgotado", "Personalizado"]);
+    expect(itens.map((i) => i.textContent)).toEqual(["Converted", "Exhausted", "Custom"]);
 
-    await user.click(screen.getByRole("option", { name: "Convertido" }));
+    await user.click(screen.getByRole("option", { name: "Converted" }));
 
     // O rótulo é português; o que desce para o grafo continua sendo o wire.
     expect(gravados).toEqual([{ outcome: "converted" }]);
@@ -101,16 +100,16 @@ describe("EndForm — encadear o próximo fluxo de atendimento", () => {
       />,
     );
 
-    await user.click(screen.getByRole("combobox", { name: "Ao concluir, o que fazer" }));
+    await user.click(screen.getByRole("combobox", { name: "When it finishes, what to do" }));
     await user.click(
-      await screen.findByRole("option", { name: "Iniciar outro fluxo de atendimento" }),
+      await screen.findByRole("option", { name: "Start another support flow" }),
     );
 
-    await user.click(screen.getByRole("combobox", { name: "Próximo fluxo" }));
+    await user.click(screen.getByRole("combobox", { name: "Next flow" }));
     const fluxos = await screen.findAllByRole("option");
     // O rascunho não aparece (só fluxo ativo encadeia), nem o próprio roteiro
     // (o motor ignoraria calado — prova prática do #1130, J5).
-    expect(fluxos.map((f) => f.textContent)).toEqual(["Escolha um fluxo", "Financiamento"]);
+    expect(fluxos.map((f) => f.textContent)).toEqual(["Choose a flow", "Financiamento"]);
 
     await user.click(screen.getByRole("option", { name: "Financiamento" }));
     expect(gravados.at(-1)).toEqual({
@@ -123,14 +122,14 @@ describe("EndForm — encadear o próximo fluxo de atendimento", () => {
 describe("EndForm por superfície (PR 3 do port do #1130)", () => {
   it("no FOLLOW-UP não há 'Ao concluir' (não existe para o relógio)", () => {
     render(<EndForm config={{ outcome: "converted" }} onChange={() => {}} />);
-    expect(screen.getByRole("combobox", { name: "Resultado" })).toBeTruthy();
-    expect(screen.queryByRole("combobox", { name: "Ao concluir, o que fazer" })).toBeNull();
+    expect(screen.getByRole("combobox", { name: "Result" })).toBeTruthy();
+    expect(screen.queryByRole("combobox", { name: "When it finishes, what to do" })).toBeNull();
   });
 
   it("no ROTEIRO não há 'Resultado' — o desfecho é do motor", () => {
     render(<EndForm config={{ outcome: "converted" }} onChange={() => {}} surface="atendimento" />);
-    expect(screen.queryByRole("combobox", { name: "Resultado" })).toBeNull();
-    expect(screen.getByRole("combobox", { name: "Ao concluir, o que fazer" })).toBeTruthy();
+    expect(screen.queryByRole("combobox", { name: "Result" })).toBeNull();
+    expect(screen.getByRole("combobox", { name: "When it finishes, what to do" })).toBeTruthy();
   });
 
   it("não oferece encadear no próprio roteiro", { timeout: TETO_MS }, async () => {
@@ -143,16 +142,12 @@ describe("EndForm por superfície (PR 3 do port do #1130)", () => {
         flowId="flow-b"
       />,
     );
-    await user.click(screen.getByRole("combobox", { name: "Próximo fluxo" }));
+    await user.click(screen.getByRole("combobox", { name: "Next flow" }));
     const fluxos = await screen.findAllByRole("option");
-    expect(fluxos.map((f) => f.textContent)).toEqual(["Escolha um fluxo"]);
+    expect(fluxos.map((f) => f.textContent)).toEqual(["Choose a flow"]);
   });
 });
 
 describe("tradução das ações ao concluir", () => {
   // Saem de um `.map()` — a varredura de texto do i18n não as vê.
-  it("toda ação tem espanhol no dicionário", () => {
-    const sem = ACOES_AO_FINALIZAR.filter(({ rotulo }) => !DICIONARIO[rotulo]?.es).map((a) => a.rotulo);
-    expect(sem).toEqual([]);
-  });
 });

@@ -25,19 +25,19 @@ test("criar conta: signup → e-mail de confirmação → onboarding → re-logi
 
   // 1. Login → botão "Criar conta"
   await page.goto("/login");
-  await page.getByRole("link", { name: "Criar conta" }).click();
+  await page.getByRole("link", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/signup$/);
 
   // 2. Formulário de signup
-  await page.getByLabel("Nome da empresa").fill("Loja E2E Signup");
+  await page.getByLabel("Company name").fill("Loja E2E Signup");
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Senha", { exact: true }).fill(password);
-  await page.getByLabel("Confirmar senha").fill(password);
-  await page.getByRole("button", { name: "Criar conta" }).click();
-  await expect(page.getByText("Confirme seu e-mail")).toBeVisible();
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByLabel("Confirm password").fill(password);
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page.getByText("Confirm your email")).toBeVisible();
 
   // 3. Abre o e-mail real no Mailpit e segue o link
-  const html = await waitForEmail(email, "Confirme seu e-mail");
+  const html = await waitForEmail(email, "Confirm your email");
   const link = extractAuthConfirmLink(html, baseURL!);
   await seguirLinkDeAcesso(page, link);
 
@@ -50,8 +50,8 @@ test("criar conta: signup → e-mail de confirmação → onboarding → re-logi
   await context.clearCookies();
   await page.goto("/login");
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Senha").fill(password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/(app|onboarding)\//, { timeout: 30_000 });
   await expect(page).not.toHaveURL(/\/login/);
 });

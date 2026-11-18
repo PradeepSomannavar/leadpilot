@@ -52,7 +52,7 @@ const FUNIS: FunilComDatas[] = [
     nome: "Viagens",
     campos: [
       { key: "data_inicio", label: "Embarque" },
-      { key: "data_fim", label: "Retorno" },
+      { key: "data_fim", label: "Follow-up" },
     ],
   },
 ];
@@ -123,7 +123,7 @@ describe("Camada 'Datas dos negócios' na Agenda", () => {
     await userEvent.click(screen.getByTestId("camada-datas-alternar"));
 
     expect(screen.getByTestId("camada-datas-alternar").getAttribute("aria-pressed")).toBe("true");
-    expect(screen.getByTestId("camada-datas-aviso").textContent).toContain("Escolha o campo de data");
+    expect(screen.getByTestId("camada-datas-aviso").textContent).toContain("Choose the date field");
     // Nenhum campo escolhido por heurística de nome: sem escolha, sem busca.
     expect(fetch).not.toHaveBeenCalled();
   });
@@ -140,7 +140,7 @@ describe("Camada 'Datas dos negócios' na Agenda", () => {
 
     render(<CamadaDatasDosNegocios funis={FUNIS} janela={JANELA} />);
     await userEvent.click(screen.getByTestId("camada-datas-alternar"));
-    await userEvent.click(screen.getByRole("combobox", { name: "Campo de data do negócio" }));
+    await userEvent.click(screen.getByRole("combobox", { name: "Deal date field" }));
     await userEvent.click(await screen.findByRole("option", { name: "Embarque" }));
 
     const dia = await screen.findByTestId("camada-datas-dia-2026-03-10");
@@ -170,7 +170,7 @@ describe("Camada 'Datas dos negócios' na Agenda", () => {
 
     render(<CamadaDatasDosNegocios funis={FUNIS} janela={JANELA} />);
     await userEvent.click(screen.getByTestId("camada-datas-alternar"));
-    await userEvent.click(screen.getByRole("combobox", { name: "Campo de data do negócio" }));
+    await userEvent.click(screen.getByRole("combobox", { name: "Deal date field" }));
     await userEvent.click(await screen.findByRole("option", { name: "Embarque" }));
 
     const item = await screen.findByTestId("camada-datas-item-lead-1");
@@ -201,7 +201,7 @@ describe("Camada 'Datas dos negócios' na Agenda", () => {
 
     render(<CamadaDatasDosNegocios funis={FUNIS} janela={JANELA} />);
     await userEvent.click(screen.getByTestId("camada-datas-alternar"));
-    await userEvent.click(screen.getByRole("combobox", { name: "Campo de data do negócio" }));
+    await userEvent.click(screen.getByRole("combobox", { name: "Deal date field" }));
     await userEvent.click(await screen.findByRole("option", { name: "Embarque" }));
 
     // O aviso aparece e a camada volta a pedir a escolha, em vez de mostrar uma
@@ -209,7 +209,7 @@ describe("Camada 'Datas dos negócios' na Agenda", () => {
     expect((await screen.findByTestId("camada-datas-erro")).textContent).toContain(
       "não existe mais",
     );
-    expect(screen.getByTestId("camada-datas-aviso").textContent).toContain("Escolha o campo de data");
+    expect(screen.getByTestId("camada-datas-aviso").textContent).toContain("Choose the date field");
   });
 
   it("trocar de funil apaga o aviso do campo que sumiu no funil anterior", async () => {
@@ -220,19 +220,19 @@ describe("Camada 'Datas dos negócios' na Agenda", () => {
         json: async () => ({ error: { code: "campo_nao_e_data", message: "sumiu" } }),
       }) as unknown as Response),
     );
-    const outro: FunilComDatas = { id: "p-outro", nome: "Outro", campos: [{ key: "prazo", label: "Prazo" }] };
+    const outro: FunilComDatas = { id: "p-outro", nome: "Other", campos: [{ key: "prazo", label: "Deadline" }] };
 
     render(<CamadaDatasDosNegocios funis={[...FUNIS, outro]} janela={JANELA} />);
     await userEvent.click(screen.getByTestId("camada-datas-alternar"));
-    await userEvent.click(screen.getByRole("combobox", { name: "Campo de data do negócio" }));
+    await userEvent.click(screen.getByRole("combobox", { name: "Deal date field" }));
     await userEvent.click(await screen.findByRole("option", { name: "Embarque" }));
     await screen.findByTestId("camada-datas-erro");
 
-    await userEvent.click(screen.getByRole("combobox", { name: "Funil das datas" }));
-    await userEvent.click(await screen.findByRole("option", { name: "Outro" }));
+    await userEvent.click(screen.getByRole("combobox", { name: "Dates pipeline" }));
+    await userEvent.click(await screen.findByRole("option", { name: "Other" }));
 
     expect(screen.queryByTestId("camada-datas-erro")).toBeNull();
-    expect(screen.getByTestId("camada-datas-aviso").textContent).toContain("Escolha o campo de data");
+    expect(screen.getByTestId("camada-datas-aviso").textContent).toContain("Choose the date field");
   });
 
   it("data do período que não existe no calendário: mesma saída — escolha esquecida, motivo à vista", async () => {
@@ -246,7 +246,7 @@ describe("Camada 'Datas dos negócios' na Agenda", () => {
 
     render(<CamadaDatasDosNegocios funis={FUNIS} janela={JANELA} />);
     await userEvent.click(screen.getByTestId("camada-datas-alternar"));
-    await userEvent.click(screen.getByRole("combobox", { name: "Campo de data do negócio" }));
+    await userEvent.click(screen.getByRole("combobox", { name: "Deal date field" }));
     await userEvent.click(await screen.findByRole("option", { name: "Embarque" }));
 
     // A chave nova NÃO cai no erro genérico ("não foi possível carregar"): ela
@@ -255,13 +255,13 @@ describe("Camada 'Datas dos negócios' na Agenda", () => {
     expect((await screen.findByTestId("camada-datas-erro")).textContent).toContain(
       "não existe no calendário",
     );
-    expect(screen.getByTestId("camada-datas-aviso").textContent).toContain("Escolha o campo de data");
+    expect(screen.getByTestId("camada-datas-aviso").textContent).toContain("Choose the date field");
   });
 
   it("lista vazia é resposta, não erro: diz que ninguém tem data no período", async () => {
     render(<CamadaDatasDosNegocios funis={FUNIS} janela={JANELA} />);
     await userEvent.click(screen.getByTestId("camada-datas-alternar"));
-    await userEvent.click(screen.getByRole("combobox", { name: "Campo de data do negócio" }));
+    await userEvent.click(screen.getByRole("combobox", { name: "Deal date field" }));
     await userEvent.click(await screen.findByRole("option", { name: "Embarque" }));
 
     expect((await screen.findByTestId("camada-datas-vazio")).textContent).toContain(

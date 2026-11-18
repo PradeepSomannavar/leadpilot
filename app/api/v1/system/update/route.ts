@@ -43,8 +43,8 @@ import { ehVersaoPublicada, isRunStale } from "@/lib/system/update-run";
 
 export const dynamic = "force-dynamic";
 
-const RUN_IN_PROGRESS_MESSAGE = "Já existe uma atualização em andamento.";
-const SEM_FALHA_PARA_DESFAZER = "Não há nenhuma atualização com falha para desfazer agora.";
+const RUN_IN_PROGRESS_MESSAGE = "An update is already in progress.";
+const SEM_FALHA_PARA_DESFAZER = "There's no failed update to undo right now.";
 const SEM_FALHA_PARA_FORCAR = "Não há nenhuma atualização com falha para forçar agora.";
 
 /**
@@ -62,7 +62,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const user = await loadAuthUser();
   // `unauthenticated` (não `unauthorized`): esse último é reservado ao segredo
   // interno das rotas host↔app (lib/api/errors.ts) — aqui falta é sessão.
-  if (!user) return fail("unauthenticated", "Faça login para continuar.", 401);
+  if (!user) return fail("unauthenticated", "Log in to continue.", 401);
   // Atualizar o servidor é ESCRITA da instalação: support_readonly e sessão com
   // dívida de MFA não disparam. O 401 acima fica: sem sessão é `unauthenticated`.
   try {
@@ -71,7 +71,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     return falhaDaEscritaDePlatformAdmin(
       err,
       undefined,
-      "Só o dono do servidor pode atualizar o sistema.",
+      "Only the server owner can update the system.",
     );
   }
 
@@ -91,7 +91,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     logger.error("[system/update] leitura de system_version falhou", {
       error: versionError.message,
     });
-    return fail("internal_error", "Não consegui ler o estado da atualização.", 500);
+    return fail("internal_error", "I couldn't read the update's state.", 500);
   }
 
   const identity = runtimeIdentity(version?.runtime_confirmation, version?.agent_last_seen_at);
@@ -113,14 +113,14 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (identity.customized === true) {
     return fail(
       "state_conflict",
-      "Esta instalação é personalizada. Concilie as alterações antes de trocar as imagens.",
+      "This installation is custom. Reconcile the changes before swapping the images.",
       409,
     );
   }
   if (identity.status !== "legacy" && identity.status !== "confirmed") {
     return fail(
       "state_conflict",
-      "A execução dos serviços ainda não foi confirmada. Aguarde a próxima verificação do servidor.",
+      "The services' execution hasn't been confirmed yet. Wait for the server's next check.",
       409,
     );
   }
@@ -132,7 +132,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   ) {
     return fail(
       "state_conflict",
-      "Não há atualização posterior confirmada para esta instalação.",
+      "There's no later confirmed update for this installation.",
       409,
     );
   }
@@ -143,7 +143,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   ) {
     return fail(
       "state_conflict",
-      "O agente do servidor ainda não confirmou suporte para refazer a atualização pela tela.",
+      "The server agent hasn't confirmed support for redoing the update from the screen yet.",
       409,
     );
   }
@@ -178,7 +178,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       logger.error("[system/update] leitura do run da volta falhou", {
         error: leituraFalha.message,
       });
-      return fail("internal_error", "Não consegui ler a última atualização.", 500);
+      return fail("internal_error", "I couldn't read the last update.", 500);
     }
 
     const falhou =
@@ -194,7 +194,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     if (!ehVersaoPublicada(de)) {
       return fail(
         "state_conflict",
-        "Não sei para qual versão voltar: a última atualização saiu de uma instalação sem versão publicada. Quem tem acesso ao servidor pode rodar o comando que a tela mostra.",
+        "I don't know which version to go back to: the last update came from an installation with no published version. Whoever has access to the server can run the command the screen shows.",
         409,
       );
     }
@@ -253,7 +253,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   // estado de falha que o botão existe para sair — o checkout já deu certo, o
   // host reporta a versão ALVO e ela é a mais recente.
   if (!querVoltar && !querForcar && (!latest || latest === current)) {
-    return fail("state_conflict", "Você já está na versão mais recente.", 409);
+    return fail("state_conflict", "You're already on the latest version.", 409);
   }
 
   const { data: running } = await db
@@ -293,7 +293,7 @@ export async function POST(req: NextRequest): Promise<Response> {
         error: staleError.message,
         runId: running.id,
       });
-      return fail("internal_error", "Não consegui liberar a atualização travada.", 500);
+      return fail("internal_error", "I couldn't release the stuck update.", 500);
     }
   }
 
@@ -323,7 +323,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     if (error.code === "P0001" && error.message === "extension_preparation_in_progress") {
       return fail(
         "state_conflict",
-        "Há uma extensão em preparação. Abra Extensões: em Atividade recente, quem pediu pode retomar o pedido, e qualquer responsável pela instalação pode cancelá-lo antes de atualizar o sistema.",
+        "There's an extension in preparation. Open Extensions: in Recent activity, whoever requested it can resume the request, and any installation owner can cancel it before updating the system.",
         409,
       );
     }
@@ -337,11 +337,11 @@ export async function POST(req: NextRequest): Promise<Response> {
       return fail("state_conflict", RUN_IN_PROGRESS_MESSAGE, 409);
     }
     logger.error("[system/update] insert do run falhou", { error: error.message });
-    return fail("internal_error", "Não consegui registrar o pedido de atualização.", 500);
+    return fail("internal_error", "I couldn't register the update request.", 500);
   }
 
   if (!run) {
-    return fail("internal_error", "Não consegui registrar o pedido de atualização.", 500);
+    return fail("internal_error", "I couldn't register the update request.", 500);
   }
 
   // O run criado acima é a ordem — e é a ÚNICA. Havia aqui um segundo write

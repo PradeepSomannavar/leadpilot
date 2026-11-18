@@ -166,7 +166,7 @@ describe("no fim do mês, depois do último horário, o painel abre no mês segu
  */
 describe("trocar de tipo refaz a decisão de abertura", () => {
   function AgendaComTroca({ hoje }: { hoje: string }) {
-    const [tipo, setTipo] = React.useState("Atendimento");
+    const [tipo, setTipo] = React.useState("Support");
     const ancora = ancoraLocalDoDia(hoje);
     const [mesDoPainel, setMesDoPainel] = React.useState(() => startOfMonth(ancora));
     const onMesVisivel = React.useCallback((mes: Date) => {

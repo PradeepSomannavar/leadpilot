@@ -226,7 +226,7 @@ test.describe("A aba do papel que organiza o sistema", () => {
     await expect(registro).toContainText("nenhuma escrita neste turno");
     const fixa = registro.getByTestId("conferencia-registro_sem_efeito-fixa");
     await expect(fixa).toBeVisible();
-    await expect(fixa).toContainText("Isto não se desliga.");
+    await expect(fixa).toContainText("This can't be turned off.");
     await expect(fixa).toContainText("Regra fixa, sem custo.");
     await expect(registro.getByRole("switch")).toHaveCount(0);
     mkdirSync("evidence/registro-no-envio", { recursive: true });

@@ -93,7 +93,7 @@ export async function POST(req: Request): Promise<Response> {
     is_personal: boolean | null;
     is_anonymized: boolean | null;
   } | null;
-  if (!contact) return fail("not_found", "Contato não encontrado.", 404, { requestId });
+  if (!contact) return fail("not_found", "Contact not found.", 404, { requestId });
 
   // QUEM PEDIU PARA NÃO SER INCOMODADO NÃO RECEBE LIGAÇÃO.
   //
@@ -103,18 +103,18 @@ export async function POST(req: Request): Promise<Response> {
   // `app/api/v1/messages/_handler.ts`: ele toca no bolso da pessoa. Mesmo 403
   // `forbidden` de lá, para que a tela trate os dois do mesmo jeito.
   if (contact.is_blocked) {
-    return fail("forbidden", "Contato bloqueou o atendimento.", 403, { requestId });
+    return fail("forbidden", "Contact blocked support.", 403, { requestId });
   }
   // Contato pessoal (spec 21): nada sai para ele, nem ligação — a mesma recusa
   // que o envio de mensagem dá.
   if (contact.is_personal) {
-    return fail("forbidden", "Contato marcado como pessoal.", 403, { requestId });
+    return fail("forbidden", "Contact marked as personal.", 403, { requestId });
   }
   // Contato anonimizado não tem mais telefone real guardado, e o que sobrou não
   // é dele. 422 e não 403, pela mesma assimetria que o envio de mensagem já
   // usa: não é permissão que falta, é o alvo que não existe mais.
   if (contact.is_anonymized) {
-    return fail("contact_anonymized", "Contato anonimizado não pode ser chamado.", 422, {
+    return fail("contact_anonymized", "An anonymized contact can't be called.", 422, {
       requestId,
     });
   }

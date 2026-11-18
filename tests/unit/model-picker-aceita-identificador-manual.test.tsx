@@ -38,7 +38,7 @@ describe("seletor de modelo do agente", () => {
       </QueryClientProvider>,
     );
 
-    const campo = await screen.findByRole("textbox", { name: "Modelo" });
+    const campo = await screen.findByRole("textbox", { name: "Model" });
     await userEvent.type(campo, "inclusionai/ling-3.0-flash-fin:free");
 
     expect(onChange).toHaveBeenLastCalledWith("inclusionai/ling-3.0-flash-fin:free", {

@@ -25,8 +25,8 @@ const POLITICA = "app/legal/privacy/page.tsx";
 
 /** Cada escopo conhecido → o rótulo que a política precisa conter por causa dele. */
 const ESCOPOS_DECLARADOS: Record<string, string> = {
-  "calendar.events": "Google Agenda:",
-  "calendar.readonly": "Google Agenda:",
+  "calendar.events": "Google Calendar:",
+  "calendar.readonly": "Google Calendar:",
   "meetings.space.created": "Google Meet:",
   adwords: "Google Ads:",
   datamanager: "Google Ads:",

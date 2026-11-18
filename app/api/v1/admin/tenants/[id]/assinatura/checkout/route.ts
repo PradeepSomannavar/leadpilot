@@ -33,10 +33,10 @@ const corpoSchema = z.strictObject({
 
 /** As frases do núcleo falam com a empresa ("fale com quem administra o sistema"); estas falam com o dono. */
 const FRASE_DO_DONO: Record<string, string> = {
-  not_found: "Esta empresa é isenta: atribua um plano antes de gerar o link.",
-  provedor_nao_conectado: "Conecte o provedor de pagamento em Cobrança › Conexão antes de gerar o link.",
-  sem_link_de_pagamento: "A empresa já tem assinatura, mas não há cobrança aberta agora. Ela precisa atualizar o cartão em Plano e cobrança.",
-  provedor_recusou: "O provedor de pagamento recusou o pedido. Confira a chave em Cobrança › Conexão e tente de novo; o motivo aparece no painel do provedor.",
+  not_found: "This company is exempt: assign a plan before generating the link.",
+  provedor_nao_conectado: "Connect the payment provider in Billing › Connection before generating the link.",
+  sem_link_de_pagamento: "The company already has a subscription, but there's no open charge right now. It needs to update the card in Plan and billing.",
+  provedor_recusou: "The payment provider rejected the request. Check the key in Billing › Connection and try again; the reason appears in the provider's dashboard.",
 };
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -61,7 +61,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return fail("validation_error", "Idempotency-Key deve ser UUID", 400, { requestId });
   }
   const corpo = corpoSchema.safeParse(await req.json().catch(() => ({})));
-  if (!corpo.success) return fail("validation_failed", "Pedido inválido.", 400, { requestId, details: corpo.error.flatten() });
+  if (!corpo.success) return fail("validation_failed", "Invalid request.", 400, { requestId, details: corpo.error.flatten() });
 
   let email: string | null;
   try {
@@ -73,7 +73,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       organizationId: tenantId,
       motivo: e instanceof Error ? e.message : "desconhecido",
     });
-    return fail("internal_error", "Não foi possível ler os administradores da empresa.", 500, { requestId });
+    return fail("internal_error", "We couldn't read the company's administrators.", 500, { requestId });
   }
 
   const r = await gerarLinkDePagamento(admin, {

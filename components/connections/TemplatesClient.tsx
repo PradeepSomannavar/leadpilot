@@ -97,7 +97,7 @@ function LinkDaMidia({ tpl, slot }: { tpl: TemplateView; slot: TemplateSlotView 
       language: tpl.language,
       values: { [slot.valueKey]: limpo },
     });
-    toast.success(limpo ? t("Link salvo no modelo.") : t("Link removido do modelo."));
+    toast.success(limpo ? t("Link saved to the template.") : t("Link removed from the template."));
   }
 
   return (
@@ -123,21 +123,21 @@ function LinkDaMidia({ tpl, slot }: { tpl: TemplateView; slot: TemplateSlotView 
           data-testid="btn-salvar-link"
         >
           {salvar.isPending
-            ? t("Salvando…")
+            ? t("Saving…")
             : !limpo && salvo
-              ? t("Remover link")
-              : t("Salvar link")}
+              ? t("Remove link")
+              : t("Save link")}
         </Button>
       </div>
       {linkInvalido ? (
         <span className="text-xs text-destructive" role="status">
-          {t("Use um link público que comece com https://")}
+          {t("Use a public link that starts with https://")}
         </span>
       ) : (
         <span className="text-xs text-muted-foreground">
           {salvo
-            ? t("Link salvo: o painel do modelo na conversa já vem preenchido com ele.")
-            : t("Link público (https) do arquivo. Salvo aqui, o painel do modelo na conversa já vem preenchido.")}
+            ? t("Link saved: the template panel in the conversation now comes pre-filled with it.")
+            : t("Public (https) link to the file. Once saved here, the template panel in the conversation comes pre-filled.")}
         </span>
       )}
     </div>
@@ -179,8 +179,8 @@ export function TemplatesClient() {
       invalidarEspelho();
       toast.success(
         corpo.acao === "editar"
-          ? t("Modelo atualizado e enviado para revisão.")
-          : t("Modelo criado e enviado para revisão."),
+          ? t("Template updated and submitted for review.")
+          : t("Template created and submitted for review."),
       );
       setCriando(false);
       setEditando(null);
@@ -188,7 +188,7 @@ export function TemplatesClient() {
     // A mensagem da ROTA chega ao operador: é ela que distingue "sem permissão
     // na conta" de "nome inválido" de "não deu".
     onError: (e: unknown) =>
-      toast.error(e instanceof Error ? t(e.message) : t("Não consegui falar com a plataforma.")),
+      toast.error(e instanceof Error ? t(e.message) : t("Couldn't reach the platform.")),
   });
 
   const apagar = useMutation({
@@ -201,7 +201,7 @@ export function TemplatesClient() {
       }),
     onSuccess: () => {
       invalidarEspelho();
-      toast.success(t("Modelo apagado."));
+      toast.success(t("Template deleted."));
       setApagando(null);
     },
     onError: (e: unknown, v) => {
@@ -212,7 +212,7 @@ export function TemplatesClient() {
         setApagando({ ...v.alvo, usos });
         return;
       }
-      toast.error(e instanceof Error ? t(e.message) : t("Não consegui falar com a plataforma."));
+      toast.error(e instanceof Error ? t(e.message) : t("Couldn't reach the platform."));
     },
   });
 
@@ -231,12 +231,12 @@ export function TemplatesClient() {
     const res = await sync.mutateAsync();
     const { inserted, updated, disabled } = res.data;
     toast.success(
-      `${t("Sincronizado:")} ${inserted} ${t("novo(s),")} ${updated} ${t("atualizado(s),")} ${disabled} ${t("desativado(s).")}`,
+      `${t("Synced:")} ${inserted} ${t("new,")} ${updated} ${t("updated,")} ${disabled} ${t("deactivated.")}`,
     );
   }
 
   if (isPending || templates === null) {
-    return <p className="text-sm text-muted-foreground">{t("Carregando…")}</p>;
+    return <p className="text-sm text-muted-foreground">{t("Loading…")}</p>;
   }
 
   // Estado vazio que ENSINA — distinguir "canal não conectado" de "conectado sem
@@ -244,10 +244,10 @@ export function TemplatesClient() {
   if (!waba) {
     return (
       <Card className="p-6">
-        <h2 className="font-medium">{t("Canal oficial não conectado")}</h2>
+        <h2 className="font-medium">{t("Official channel not connected")}</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          {t("Os templates vivem na sua conta do WhatsApp Business (Meta) — esta tela é um espelho deles. Conecte o canal oficial em")}{" "}
-          <strong>{t("Conexões WhatsApp")}</strong> {t("para começar a sincronizar.")}
+          {t("Templates live in your WhatsApp Business account (Meta) — this screen just mirrors them. Connect the official channel in")}{" "}
+          <strong>{t("WhatsApp Connections")}</strong> {t("to start syncing.")}
         </p>
       </Card>
     );
@@ -257,12 +257,12 @@ export function TemplatesClient() {
     <div className="flex flex-col gap-4" data-testid="templates-root">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <p className="min-w-0 break-words text-sm text-muted-foreground">
-          {t("Espelho da conta")} <span className="font-mono text-xs">{waba}</span> ·{" "}
+          {t("Account mirror")} <span className="font-mono text-xs">{waba}</span> ·{" "}
           {templates.length} {t("template(s)")}
         </p>
         <div className="flex flex-wrap gap-2">
           <Button onClick={sincronizar} disabled={sync.isPending} data-testid="btn-sync">
-            {sync.isPending ? t("Sincronizando…") : t("Sincronizar com a Meta")}
+            {sync.isPending ? t("Syncing…") : t("Sync with Meta")}
           </Button>
           <Button
             onClick={() => {
@@ -271,7 +271,7 @@ export function TemplatesClient() {
             }}
             data-testid="btn-criar-modelo"
           >
-            {criando ? t("Cancelar") : t("Criar modelo")}
+            {criando ? t("Cancel") : t("Create template")}
           </Button>
         </div>
       </div>
@@ -294,10 +294,10 @@ export function TemplatesClient() {
 
       {templates.length === 0 ? (
         <Card className="p-6">
-          <h2 className="font-medium">{t("Nenhum template ainda")}</h2>
+          <h2 className="font-medium">{t("No templates yet")}</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            {t("Crie o modelo aqui mesmo em")} <strong>{t("Criar modelo")}</strong>.{" "}
-            {t("Só templates aprovados podem ser enviados fora da janela de 24 horas.")}
+            {t("Create the template right here in")} <strong>{t("Create template")}</strong>.{" "}
+            {t("Only approved templates can be sent outside the 24-hour window.")}
           </p>
         </Card>
       ) : (
@@ -317,14 +317,14 @@ export function TemplatesClient() {
                 ) : null}
                 <span className="ml-auto text-xs text-muted-foreground">
                   {tpl.slots.length === 0
-                    ? t("sem parâmetros")
-                    : `${tpl.slots.length} ${t("parâmetro(s)")}`}
+                    ? t("no parameters")
+                    : `${tpl.slots.length} ${t("parameter(s)")}`}
                 </span>
               </div>
 
               {tpl.rejectedReason ? (
                 <p className="mt-2 text-sm text-destructive">
-                  {t("Recusado:")} {tpl.rejectedReason}
+                  {t("Rejected:")} {tpl.rejectedReason}
                 </p>
               ) : null}
 
@@ -354,7 +354,7 @@ export function TemplatesClient() {
                             {t(s.onde)} · {s.expects}
                           </span>
                           <span className="text-sm text-muted-foreground">
-                            {t("arquivo de")} {s.expects} {t("enviado no disparo")}
+                            {t("file of")} {s.expects} {t("sent in the campaign")}
                           </span>
                         </div>
                       ),
@@ -370,7 +370,7 @@ export function TemplatesClient() {
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   <Button variant="outline" size="sm" onClick={() => abrirEdicao(tpl)}>
                     <PencilSimple size={14} className="mr-1.5" aria-hidden />
-                    {t("Editar")}
+                    {t("Edit")}
                   </Button>
                   <Button
                     variant="outline"
@@ -379,7 +379,7 @@ export function TemplatesClient() {
                     onClick={() => setApagando({ name: tpl.name, language: tpl.language, usos: null })}
                   >
                     <Trash size={14} className="mr-1.5" aria-hidden />
-                    {t("Apagar")}
+                    {t("Delete")}
                   </Button>
                 </div>
               ) : null}

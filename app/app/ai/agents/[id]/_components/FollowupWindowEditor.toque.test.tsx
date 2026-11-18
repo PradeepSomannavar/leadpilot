@@ -33,7 +33,7 @@ function renderEditor(onChange = vi.fn()) {
 
 /** Os sete chips de dia, na ordem em que aparecem. */
 function dias(): HTMLElement[] {
-  return ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"].map((rotulo) =>
+  return ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((rotulo) =>
     screen.getByRole("button", { name: rotulo }),
   );
 }
@@ -53,14 +53,14 @@ describe("#3923 — alvo de toque dos dias", () => {
     renderEditor();
 
     // `aria-pressed` é o que o leitor de tela anuncia; estilo sozinho não conta.
-    expect(screen.getByRole("button", { name: "Seg" }).getAttribute("aria-pressed")).toBe("true");
-    expect(screen.getByRole("button", { name: "Dom" }).getAttribute("aria-pressed")).toBe("false");
+    expect(screen.getByRole("button", { name: "Mon" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: "Sun" }).getAttribute("aria-pressed")).toBe("false");
   });
 
   it("CONTROLE: o toque no dia continua alternando — o alvo novo não mudou o comportamento", async () => {
     const onChange = renderEditor();
 
-    await userEvent.click(screen.getByRole("button", { name: "Dom" }));
+    await userEvent.click(screen.getByRole("button", { name: "Sun" }));
 
     expect(onChange).toHaveBeenCalledWith({ ...JANELA, weekdays: [0, 1, 2, 3, 4, 5] });
   });

@@ -146,31 +146,31 @@ describe("dossiê — vincular contato a um negócio que já existe (#852)", () 
     montar();
 
     // O aviso continua — ele é a explicação do bloco vazio, não o defeito.
-    expect(screen.getByText("Este negócio não tem contato vinculado.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Vincular contato" })).toBeInTheDocument();
+    expect(screen.getByText("This deal has no linked contact.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Link contact" })).toBeInTheDocument();
   });
 
   it("sem a âncora do negócio (card, testes do dossiê) não há o que vincular", () => {
     montar({ leadId: null });
 
-    expect(screen.getByText("Este negócio não tem contato vinculado.")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Vincular contato" })).toBeNull();
+    expect(screen.getByText("This deal has no linked contact.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Link contact" })).toBeNull();
   });
 
   it("⭐ com contato, o bloco NÃO oferece vincular — já existe um", () => {
     montar({ contactId: "c-1" });
 
     expect(screen.getByText("Ana Souza")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Vincular contato" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Link contact" })).toBeNull();
   });
 
   it("⭐ escolher um contato faz PATCH do lead com o contact_id escolhido", async () => {
     const { invalidar } = montar();
-    fireEvent.click(screen.getByRole("button", { name: "Vincular contato" }));
+    fireEvent.click(screen.getByRole("button", { name: "Link contact" }));
 
     // A busca é a MESMA fonte da tela de contatos (o hook da lista), e o termo
     // digitado é o que a rota recebe — nome ou telefone, quem decide é ela.
-    const busca = screen.getByLabelText("Buscar contato");
+    const busca = screen.getByLabelText("Search contact");
     fireEvent.change(busca, { target: { value: "joão" } });
     await waitFor(() => expect(useContactList).toHaveBeenCalledWith({ search: "joão", limit: 5 }));
 
@@ -186,19 +186,19 @@ describe("dossiê — vincular contato a um negócio que já existe (#852)", () 
       ),
     );
     await waitFor(() =>
-      expect(toast.success).toHaveBeenCalledWith("Contato vinculado ao negócio."),
+      expect(toast.success).toHaveBeenCalledWith("Contact linked to the deal."),
     );
   });
 
   it("⭐ depois de vincular, o dossiê mostra o contato SEM recarregar a página", async () => {
     montar();
-    fireEvent.click(screen.getByRole("button", { name: "Vincular contato" }));
+    fireEvent.click(screen.getByRole("button", { name: "Link contact" }));
     fireEvent.click(screen.getByRole("button", { name: "Vincular João Souza" }));
 
     // A prova é o bloco do contato: o parágrafo do estado vazio sai e entra a
     // ficha de quem foi vinculado (telefone incluído, que vem do contato).
     await waitFor(() =>
-      expect(screen.queryByText("Este negócio não tem contato vinculado.")).toBeNull(),
+      expect(screen.queryByText("This deal has no linked contact.")).toBeNull(),
     );
     // O nome tem de estar na FICHA, não na lista do seletor — a lista também
     // escreve "João Souza", e aceitar qualquer ocorrência provaria só que a
@@ -206,7 +206,7 @@ describe("dossiê — vincular contato a um negócio que já existe (#852)", () 
     const ficha = screen.getByTestId("contato-do-negocio");
     expect(within(ficha).getByText("João Souza")).toBeInTheDocument();
     expect(within(ficha).getByText("+551****7777")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Vincular contato" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Link contact" })).toBeNull();
   });
 
   it("⭐ falha do servidor aparece NO BLOCO, com o motivo que ele mandou", async () => {
@@ -220,14 +220,14 @@ describe("dossiê — vincular contato a um negócio que já existe (#852)", () 
       ),
     );
     montar();
-    fireEvent.click(screen.getByRole("button", { name: "Vincular contato" }));
+    fireEvent.click(screen.getByRole("button", { name: "Link contact" }));
     fireEvent.click(screen.getByRole("button", { name: "Vincular João Souza" }));
 
     const erro = await screen.findByTestId("erro-ao-vincular");
     expect(erro).toHaveTextContent("O contato é de outra organização.");
     // O seletor continua aberto: fechar em cima do erro esconderia a mensagem e
     // a pessoa não saberia o que tentar de novo.
-    expect(screen.getByLabelText("Buscar contato")).toBeInTheDocument();
+    expect(screen.getByLabelText("Search contact")).toBeInTheDocument();
     expect(screen.queryByText("João Souza", { selector: "dd" })).toBeNull();
     expect(toast.success).not.toHaveBeenCalled();
   });
@@ -235,11 +235,11 @@ describe("dossiê — vincular contato a um negócio que já existe (#852)", () 
   it("erro sem mensagem do servidor não falha em silêncio", async () => {
     api.patch.mockRejectedValue(new Error("boom"));
     montar();
-    fireEvent.click(screen.getByRole("button", { name: "Vincular contato" }));
+    fireEvent.click(screen.getByRole("button", { name: "Link contact" }));
     fireEvent.click(screen.getByRole("button", { name: "Vincular João Souza" }));
 
     expect(await screen.findByTestId("erro-ao-vincular")).toHaveTextContent(
-      "Não foi possível vincular o contato.",
+      "We couldn't link the contact.",
     );
   });
 
@@ -247,15 +247,15 @@ describe("dossiê — vincular contato a um negócio que já existe (#852)", () 
     montar({ contactId: "c-1" });
     api.patch.mockResolvedValue({ data: { id: "l-1", contact_id: null } });
 
-    fireEvent.click(screen.getByRole("button", { name: "Desvincular contato" }));
+    fireEvent.click(screen.getByRole("button", { name: "Unlink contact" }));
 
     await waitFor(() =>
       expect(api.patch).toHaveBeenCalledWith("/api/v1/leads/l-1", { contact_id: null }),
     );
     await waitFor(() =>
-      expect(screen.getByText("Este negócio não tem contato vinculado.")).toBeInTheDocument(),
+      expect(screen.getByText("This deal has no linked contact.")).toBeInTheDocument(),
     );
-    expect(screen.getByRole("button", { name: "Vincular contato" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Link contact" })).toBeInTheDocument();
   });
 
   it("contato que não carrega ainda pode ser desvinculado — é quando mais precisa", async () => {
@@ -266,14 +266,14 @@ describe("dossiê — vincular contato a um negócio que já existe (#852)", () 
     montar({ contactId: "c-1" });
     api.patch.mockResolvedValue({ data: { id: "l-1", contact_id: null } });
 
-    expect(screen.getByText("Não consegui carregar o contato.")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Desvincular contato" }));
+    expect(screen.getByText("Couldn't load the contact.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Unlink contact" }));
 
     await waitFor(() =>
       expect(api.patch).toHaveBeenCalledWith("/api/v1/leads/l-1", { contact_id: null }),
     );
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Vincular contato" })).toBeInTheDocument(),
+      expect(screen.getByRole("button", { name: "Link contact" })).toBeInTheDocument(),
     );
   });
 
@@ -283,7 +283,7 @@ describe("dossiê — vincular contato a um negócio que já existe (#852)", () 
       new ApiError(409, "conflict", undefined, "req-2", "O contato é o principal da conversa."),
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Desvincular contato" }));
+    fireEvent.click(screen.getByRole("button", { name: "Unlink contact" }));
 
     expect(await screen.findByTestId("erro-ao-vincular")).toHaveTextContent(
       "O contato é o principal da conversa.",

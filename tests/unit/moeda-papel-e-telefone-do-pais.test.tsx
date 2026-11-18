@@ -103,9 +103,9 @@ describe("1. o campo de moeda segue a moeda da organização", () => {
 
   it("no editor de campos, numa organização em euro: exemplo, valor e leitura em euro", () => {
     const mudancas: Array<Record<string, unknown>> = [];
-    const campos = [{ key: "orcamento", label: "Orçamento", type: "currency" as const }];
+    const campos = [{ key: "orcamento", label: "Budget", type: "currency" as const }];
     const { rerender } = render(<CustomFieldsEditor fields={campos} value={{}} onChange={(v) => mudancas.push(v)} mode="lead" />);
-    const campo = screen.getByLabelText("Orçamento") as HTMLInputElement;
+    const campo = screen.getByLabelText("Budget") as HTMLInputElement;
     expect(plano(campo.placeholder)).toBe(plano(exemploDoCampoDeMoeda("EUR")));
     expect(campo.placeholder).not.toContain("R$");
 
@@ -114,14 +114,14 @@ describe("1. o campo de moeda segue a moeda da organização", () => {
     expect(mudancas.at(-1)).toEqual({ orcamento: 1300.25 });
 
     rerender(<CustomFieldsEditor fields={campos} value={{ orcamento: 1250.5 }} onChange={(v) => mudancas.push(v)} mode="lead" />);
-    expect(plano((screen.getByLabelText("Orçamento") as HTMLInputElement).value)).toBe(plano(valorDoCampoDeMoeda(1250.5, "EUR")));
+    expect(plano((screen.getByLabelText("Budget") as HTMLInputElement).value)).toBe(plano(valorDoCampoDeMoeda(1250.5, "EUR")));
   });
 
   it("no editor, só o símbolo apaga o campo, e texto que não é número não grava nada", () => {
     const mudancas: Array<Record<string, unknown>> = [];
-    const campos = [{ key: "orcamento", label: "Orçamento", type: "currency" as const }];
+    const campos = [{ key: "orcamento", label: "Budget", type: "currency" as const }];
     render(<CustomFieldsEditor fields={campos} value={{ orcamento: 10 }} onChange={(v) => mudancas.push(v)} mode="lead" />);
-    const campo = screen.getByLabelText("Orçamento");
+    const campo = screen.getByLabelText("Budget");
     fireEvent.change(campo, { target: { value: "abc" } });
     fireEvent.blur(campo);
     expect(mudancas).toEqual([]);
@@ -136,28 +136,28 @@ describe("1. o campo de moeda segue a moeda da organização", () => {
       <CamposObrigatoriosDialog
         open
         onOpenChange={() => {}}
-        recusa={{ args: {} as never, faltando: [{ chave: "orcamento", rotulo: "Orçamento", tipo: "currency" }] }}
+        recusa={{ args: {} as never, faltando: [{ chave: "orcamento", rotulo: "Budget", tipo: "currency" }] }}
         onConfirmar={(v) => confirmados.push(v)}
       />,
     );
     const exemplo = plano(exemploDoCampoDeMoeda("EUR", 1250));
     const campo = screen.getByPlaceholderText((_, el) => plano(el?.getAttribute("placeholder")) === exemplo);
     fireEvent.change(campo, { target: { value: "1 300,25 €" } });
-    fireEvent.click(screen.getByRole("button", { name: "Mover agora" }));
+    fireEvent.click(screen.getByRole("button", { name: "Move now" }));
     expect(confirmados).toEqual([{ customFields: { orcamento: 1300.25 } }]);
   });
 
   it("nas Configurações › Funis, o tipo diz a moeda da organização — e em real, o « Moeda (BRL) » de antes", () => {
     const funil = {
       id: "11111111-1111-4111-8111-111111111111",
-      name: "Vendas",
+      name: "Sales",
       slug: "vendas",
       vocabulary: {},
-      settings: { fields: [{ key: "orcamento", label: "Orçamento", type: "currency" }] },
+      settings: { fields: [{ key: "orcamento", label: "Budget", type: "currency" }] },
     } as unknown as PipelineRow;
     // O editor do funil monta sob demanda (#3176): abre-se pelo botão, como quem configura.
     const abrirEditor = () =>
-      fireEvent.click(screen.getByRole("button", { name: "Editar vocabulário e campos deste funil" }));
+      fireEvent.click(screen.getByRole("button", { name: "Edit this pipeline's vocabulary and fields" }));
     const { unmount } = render(<PipelinesClient pipelines={[funil]} podeEditarConfig />);
     abrirEditor();
     expect(screen.getAllByText("Moeda (EUR)").length).toBeGreaterThan(0);
@@ -167,14 +167,14 @@ describe("1. o campo de moeda segue a moeda da organização", () => {
     h.org = { currency: "BRL", country: null };
     render(<PipelinesClient pipelines={[funil]} podeEditarConfig />);
     abrirEditor();
-    expect(screen.getAllByText("Moeda (BRL)").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Currency (BRL)").length).toBeGreaterThan(0);
   });
 
   it("ao cadastrar um campo vindo da captação, o tipo moeda é o da organização", () => {
     render(<CadastrarCampo chave="orcamento" valor={1250} tipoInicial="currency" cadastrar={async () => true} />);
-    fireEvent.click(screen.getByRole("button", { name: "Cadastrar como campo do lead" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add as a lead field" }));
     expect(screen.getAllByText("Moeda (EUR)").length).toBeGreaterThan(0);
-    expect(screen.queryByText("Moeda (BRL)")).toBeNull();
+    expect(screen.queryByText("Currency (BRL)")).toBeNull();
   });
 });
 
@@ -229,7 +229,7 @@ describe("3. o exemplo de telefone é do país da organização", () => {
   it("o pareamento por código usa o exemplo que a página entrega — o onboarding, que não tem o provider", () => {
     h.org = null;
     render(<PairingOptions sessionId="s1" qr={null} telefoneExemplo="+351912345678" />);
-    fireEvent.click(screen.getByRole("button", { name: "Conectar por código" }));
+    fireEvent.click(screen.getByRole("button", { name: "Connect by code" }));
     expect(screen.getByRole("textbox").getAttribute("placeholder")).toBe("+351912345678");
   });
 

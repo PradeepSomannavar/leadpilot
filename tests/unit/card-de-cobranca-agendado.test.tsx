@@ -33,8 +33,8 @@ describe("card do tenant com a troca agendada", () => {
     h.patch.mockResolvedValue({ data: { changed: true, plano_id: BASICO.id, plano_agendado_id: PRO.id, vale_a_partir_de: PAGANDO.proximo_vencimento } });
     const u = userEvent.setup();
     render(<CardDeCobranca orgId={ORG} planos={[BASICO, PRO]} assinatura={{ ...PAGANDO, plano_agendado_id: null }} suspensaPorCobranca={false} rotuloAntigo={null} />);
-    await u.selectOptions(screen.getByLabelText("Plano da empresa"), PRO.id);
-    await u.click(screen.getByRole("button", { name: "Trocar plano" }));
-    await waitFor(() => expect(h.sucesso).toHaveBeenCalledWith("Troca agendada: o novo plano vale a partir da próxima cobrança paga."));
+    await u.selectOptions(screen.getByLabelText("Company plan"), PRO.id);
+    await u.click(screen.getByRole("button", { name: "Change plan" }));
+    await waitFor(() => expect(h.sucesso).toHaveBeenCalledWith("Change scheduled: the new plan applies from the next paid charge."));
   });
 });

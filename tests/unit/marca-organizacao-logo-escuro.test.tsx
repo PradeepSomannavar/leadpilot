@@ -53,7 +53,7 @@ function pintar(gravada: { logo_path: string | null; logo_dark_path: string | nu
         accent_dark_hex: null,
       }}
       ambiente={{}}
-      vocabulario={{ lei: "LGPD", rotuloNomeLegal: "Razão social" }}
+      vocabulario={{ lei: "LGPD", rotuloNomeLegal: "Legal name" }}
     />,
   );
 }
@@ -80,13 +80,13 @@ describe("marca da organização: a prévia escura usa o logo escuro gravado", (
 
   it("oferece 'Remover logo escuro' quando há logo escuro gravado", () => {
     pintar({ logo_path: CLARO, logo_dark_path: ESCURO });
-    expect(screen.getByText("Remover logo escuro")).toBeInTheDocument();
+    expect(screen.getByText("Remove dark logo")).toBeInTheDocument();
   });
 
   it("sem logo escuro próprio, a prévia escura segue o logo claro e não há remover", () => {
     pintar({ logo_path: CLARO, logo_dark_path: null });
     expect(imagem("escuro")!.getAttribute("src")).toBe(urlClara);
-    expect(screen.queryByText("Remover logo escuro")).toBeNull();
+    expect(screen.queryByText("Remove dark logo")).toBeNull();
     // Logo único no tema escuro mantém a proteção de contraste do #659.
     expect(imagem("escuro")!.parentElement?.className ?? "").toContain("bg-white");
   });
@@ -98,7 +98,7 @@ describe("marca da organização: a prévia escura usa o logo escuro gravado", (
     vi.stubGlobal("fetch", fetchMock);
 
     pintar({ logo_path: CLARO, logo_dark_path: ESCURO });
-    fireEvent.click(screen.getByRole("button", { name: "Remover logo escuro" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove dark logo" }));
 
     await waitFor(() =>
       expect(fetchMock).toHaveBeenCalledWith(
@@ -106,7 +106,7 @@ describe("marca da organização: a prévia escura usa o logo escuro gravado", (
         { method: "DELETE" },
       ),
     );
-    await waitFor(() => expect(screen.queryByText("Remover logo escuro")).toBeNull());
+    await waitFor(() => expect(screen.queryByText("Remove dark logo")).toBeNull());
     expect(imagem("escuro")!.getAttribute("src")).toBe(urlClara);
   });
 });

@@ -36,7 +36,7 @@ function authUserFixture(role: Role | null, platformAdmin = false, scope = "full
     avatar_url: null,
     is_platform_admin: platformAdmin,
     platform_admin_scope: platformAdmin ? scope : null,
-    idioma: "pt-BR" as const,
+    idioma: "en" as const,
     organizations: role
       ? [{ organization_id: ORG_ID, organization_name: "Org", role, org_status: "active" }]
       : [],
@@ -364,7 +364,7 @@ describe("orgAtivaDaApi", () => {
     expect(res.response.headers.get("location")).toBeNull();
     const body = await res.response.json();
     expect(body.error.code).toBe("org_suspended");
-    expect(body.error.message).toBe("A conta desta empresa está suspensa.");
+    expect(body.error.message).toBe("This company's account is suspended.");
   });
 
   it("org operante → devolve a org", async () => {

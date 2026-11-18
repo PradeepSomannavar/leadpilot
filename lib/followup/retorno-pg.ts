@@ -53,7 +53,7 @@ function paraRetorno(row: LinhaDeCron, contactIdPadrao: string): RetornoAgendado
       cancelled_at: iso(row.cancelled_at),
       last_error: row.last_error ?? null,
     }),
-    motivo: texto(payload.reason) ?? "Retorno agendado",
+    motivo: texto(payload.reason) ?? "Follow-up scheduled",
     promessa: texto(payload.promise),
     canceladoEm: iso(row.cancelled_at),
     motivoDoCancelamento: row.cancel_reason ?? null,

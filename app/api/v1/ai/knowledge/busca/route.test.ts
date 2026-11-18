@@ -214,7 +214,7 @@ describe("perguntar ao acervo", () => {
     const res = await resultadoDe({ pergunta: "qual o horario" });
     expect(res.status).toBe(409);
     const corpo = (await res.json()) as { error: { message: string } };
-    expect(corpo.error.message).toContain("Credenciais");
+    expect(corpo.error.message).toContain("Credentials");
   });
 
   it("recusa pergunta de 1 caractere antes de gastar embedding", async () => {

@@ -91,7 +91,7 @@ describe("definirConteudoNaTelaBloqueada", () => {
   });
 
   it("acompanhamento somente leitura é recusado", async () => {
-    mocks.supportWriteError.mockReturnValue("somente leitura");
+    mocks.supportWriteError.mockReturnValue("read-only");
     expect(await definirConteudoNaTelaBloqueada("oculto")).toEqual({ ok: false, erro: "somente_leitura" });
   });
 

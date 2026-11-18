@@ -57,8 +57,8 @@ describe("ContactTagsEditor — cor na criação (#2718)", () => {
   it("sem cor: o “+” só anexa a tag no contato", async () => {
     const user = userEvent.setup();
     renderEditor();
-    await user.type(screen.getByLabelText("Adicionar tag ao contato"), "vip");
-    await user.click(screen.getByRole("button", { name: "Adicionar tag" }));
+    await user.type(screen.getByLabelText("Add tag to contact"), "vip");
+    await user.click(screen.getByRole("button", { name: "Add tag" }));
     expect(mutateSpy).toHaveBeenCalledWith({ tags: ["vip"] });
     expect(apiClient.post).not.toHaveBeenCalled();
   });
@@ -66,10 +66,10 @@ describe("ContactTagsEditor — cor na criação (#2718)", () => {
   it("com cor: anexa E grava definir_cor com a mesma grafia", async () => {
     const user = userEvent.setup();
     renderEditor();
-    await user.click(screen.getByRole("button", { name: "Cor da etiqueta" }));
-    await user.click(screen.getByRole("button", { name: "Azul" }));
-    await user.type(screen.getByLabelText("Adicionar tag ao contato"), "vip");
-    await user.click(screen.getByRole("button", { name: "Adicionar tag" }));
+    await user.click(screen.getByRole("button", { name: "Tag color" }));
+    await user.click(screen.getByRole("button", { name: "Blue" }));
+    await user.type(screen.getByLabelText("Add tag to contact"), "vip");
+    await user.click(screen.getByRole("button", { name: "Add tag" }));
     expect(mutateSpy).toHaveBeenCalledWith({ tags: ["vip"] });
     expect(apiClient.post).toHaveBeenCalledWith("/api/v1/tags/vocabulario", {
       acao: "definir_cor",
@@ -83,7 +83,7 @@ describe("ContactTagsEditor — cor na criação (#2718)", () => {
     papel = "agent";
     renderEditor();
     expect(
-      screen.queryByRole("button", { name: "Cor da etiqueta" }),
+      screen.queryByRole("button", { name: "Tag color" }),
     ).not.toBeInTheDocument();
   });
 });
@@ -115,7 +115,7 @@ describe("ContactTagsEditor — sugestões filtram pelo digitado (#3180)", () =>
   });
   afterEach(() => cleanup());
 
-  const campo = () => screen.getByLabelText("Adicionar tag ao contato");
+  const campo = () => screen.getByLabelText("Add tag to contact");
   const sugestao = (tag: string) => screen.queryByRole("button", { name: `+ ${tag}` });
 
   it("digitar “carteira” acha carteira-* com hífen e acento fora da conta", async () => {
@@ -221,7 +221,7 @@ describe("ContactTagsEditor — criar só o que não existe (#3180)", () => {
   });
   afterEach(() => cleanup());
 
-  const campo = () => screen.getByLabelText("Adicionar tag ao contato");
+  const campo = () => screen.getByLabelText("Add tag to contact");
   const sugestao = (tag: string) => screen.queryByRole("button", { name: `+ ${tag}` });
   const opcaoDeCriar = () => screen.queryByRole("button", { name: /^Criar «/ });
   /** Os chips da lista, na ordem em que a tela os desenha. */

@@ -76,18 +76,18 @@ describe("Casos — a tela vazia explica por que está vazia", () => {
     expect(bloco).toHaveTextContent(/está desligada/);
 
     // O LINK, para o cartão onde se liga (o `id` do Switch em AgentForm).
-    const link = within(bloco).getByRole("link", { name: "Abrir o agente" });
+    const link = within(bloco).getByRole("link", { name: "Open the agent" });
     expect(link).toHaveAttribute("href", "/app/ai/agents/ag-1#cases_enabled");
 
     // E o vazio genérico NÃO aparece ao lado: uma tela, uma explicação.
-    expect(screen.queryByText("Nenhum caso aberto")).not.toBeInTheDocument();
+    expect(screen.queryByText("No open cases")).not.toBeInTheDocument();
   });
 
   it("chave ligada e nenhum caso: estado vazio normal, sem mandar ligar o que já está ligado", () => {
     filaVazia();
     render(wrap(<CaseList aviso={null} />));
 
-    expect(screen.getByText("Nenhum caso aberto")).toBeInTheDocument();
+    expect(screen.getByText("No open cases")).toBeInTheDocument();
     expect(screen.queryByTestId("casos-sem-chave")).not.toBeInTheDocument();
     // O texto normal cita o interruptor (diz quem abre caso); o que não pode é
     // acusar a chave de desligada ou mandar a pessoa ligá-la.
@@ -125,7 +125,7 @@ describe("Casos — a tela vazia explica por que está vazia", () => {
       wrap(<CaseList aviso={{ ...DESLIGADO, alvo: "agente", podeEditar: false }} />),
     );
 
-    const link = screen.getByRole("link", { name: "Ver o agente" });
+    const link = screen.getByRole("link", { name: "View the agent" });
     expect(link).toHaveAttribute("href", "/app/ai/agents/ag-1#cases_enabled");
   });
 
@@ -135,7 +135,7 @@ describe("Casos — a tela vazia explica por que está vazia", () => {
       wrap(<CaseList aviso={{ motivo: "chave_desligada", href: "/app/ai/agents", alvo: "lista", podeEditar: true }} />),
     );
 
-    expect(screen.getByRole("link", { name: "Ver os agentes" })).toHaveAttribute("href", "/app/ai/agents");
+    expect(screen.getByRole("link", { name: "View the agents" })).toHaveAttribute("href", "/app/ai/agents");
   });
 
   it("chave ligada só no rascunho: o vazio pede a publicação, não a chave", () => {

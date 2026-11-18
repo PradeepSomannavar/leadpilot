@@ -84,25 +84,25 @@ export function useBulkConversations() {
       const participio = (n: number): string =>
         fechamento
           ? n === 1
-            ? t("fechada")
-            : t("fechadas")
+            ? t("closed")
+            : t("closed")
           : n === 1
-            ? t("atualizada")
-            : t("atualizadas");
+            ? t("updated")
+            : t("updated");
       if (recusados.length === 0) {
         toast.success(
           r.feitos === 1
             ? fechamento
-              ? t("1 conversa fechada.")
-              : t("1 conversa atualizada.")
-            : `${r.feitos} ${t("conversas")} ${participio(r.feitos)}.`,
+              ? t("1 conversation closed.")
+              : t("1 conversation updated.")
+            : `${r.feitos} ${t("conversations")} ${participio(r.feitos)}.`,
         );
         return;
       }
       const feitos = `${r.feitos} ${participio(r.feitos)}`;
-      const recusas = `${recusados.length} ${recusados.length === 1 ? t("recusada") : t("recusadas")}`;
+      const recusas = `${recusados.length} ${recusados.length === 1 ? t("rejected") : t("rejected")}`;
       toast.warning(`${feitos}, ${recusas}.`, {
-        description: recusados.map((x) => x.motivo ?? x.codigo ?? t("Recusada.")).join(" · "),
+        description: recusados.map((x) => x.motivo ?? x.codigo ?? t("Rejected.")).join(" · "),
       });
     },
   });

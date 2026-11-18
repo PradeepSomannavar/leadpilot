@@ -105,7 +105,7 @@ export async function updateGoogleOAuth(input: GoogleOAuthInput): Promise<Update
       return {
         ok: false,
         error:
-          "A chave secreta tem caracteres que não existem numa chave do Google (como aspas, vírgula ou espaço). Copie só o valor que começa com GOCSPX-, sem nada colado depois.",
+          "The secret key has characters that never appear in a Google key (such as quotes, commas or spaces). Copy only the value that starts with GOCSPX-, with nothing pasted after it.",
       };
     }
     return { ok: false, error: "invalid_input", details: parsed.error.flatten() };
@@ -123,7 +123,7 @@ export async function updateGoogleOAuth(input: GoogleOAuthInput): Promise<Update
       return {
         ok: false,
         error:
-          "cifra indisponível nesta instalação (GUC app.nuvemshop_oauth_key ausente) — o segredo não foi gravado",
+          "encryption unavailable in this installation (GUC app.nuvemshop_oauth_key missing) — the secret was not saved",
       };
     }
     valores.client_secret_encrypted = cifrado;

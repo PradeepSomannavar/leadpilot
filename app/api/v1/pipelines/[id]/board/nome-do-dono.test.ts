@@ -114,8 +114,8 @@ const membro = (user_id: string, full_name: string | null, over: Partial<Membro>
 
 function dbDoQuadro(leads: LeadRow[]): Registro {
   return makeDb({
-    pipelines: [funilRow({ id: PIPE, name: "Pedidos", settings: { fields: [], lost_reasons: [] } })],
-    stages: [etapa({ id: STAGE, name: "Novo" })],
+    pipelines: [funilRow({ id: PIPE, name: "Orders", settings: { fields: [], lost_reasons: [] } })],
+    stages: [etapa({ id: STAGE, name: "New" })],
     leads,
   });
 }
@@ -220,8 +220,8 @@ describe("GET /board — o nome do responsável humano (#3945, fatia 2)", () => 
 
   it("quadro sem dono humano não consulta nome nenhum", async () => {
     makeDb({
-      pipelines: [funilRow({ id: PIPE, name: "Pedidos", settings: { fields: [], lost_reasons: [] } })],
-      stages: [etapa({ id: STAGE, name: "Novo" })],
+      pipelines: [funilRow({ id: PIPE, name: "Orders", settings: { fields: [], lost_reasons: [] } })],
+      stages: [etapa({ id: STAGE, name: "New" })],
       leads: [negocio("n-1", STAGE, { status: "open", position_in_stage: 10 })],
     });
 

@@ -181,9 +181,9 @@ async function avisarTetoDeIa(admin: SupabaseClient): Promise<number> {
     const usd = (centavos: number) => (centavos / 100).toFixed(2);
     const { data: ganhou, error: erroDoAviso } = await admin.rpc("fn_cobranca_avisar_teto_de_ia", {
       p_org: org,
-      p_titulo: t("O uso de IA do plano chegou a 80%"),
+      p_titulo: t("The plan's AI usage reached 80%"),
       p_corpo: t(
-        "Neste mês a empresa já usou US$ {gasto} de US$ {teto} incluídos no plano. Ao chegar ao limite, as conversas passam para a equipe. Para aumentar, troque de plano em Plano e cobrança.",
+        "This month the company has already used US$ {gasto} of the US$ {teto} included in the plan. When it reaches the limit, conversations go to the team. To increase it, change plans in Plan and billing.",
       )
         .replace("{gasto}", usd(gasto))
         .replace("{teto}", usd(teto)),

@@ -53,7 +53,7 @@ const edicaoSchema = z
   })
   // PATCH vazio gravaria só o `updated_at` e devolveria 200: a tela diria
   // "salvo" sobre uma edição que não existiu.
-  .refine((v) => Object.keys(v).length > 0, { message: "Nada para alterar." });
+  .refine((v) => Object.keys(v).length > 0, { message: "Nothing to change." });
 
 interface Contexto {
   params: Promise<{ id: string }>;
@@ -72,7 +72,7 @@ export async function PATCH(req: NextRequest, ctx: Contexto): Promise<Response> 
 
   const parsed = edicaoSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return fail("validation_failed", t("Dados inválidos."), 422, {
+    return fail("validation_failed", t("Invalid data."), 422, {
       requestId,
       details: parsed.error.flatten().fieldErrors as Record<string, unknown>,
     });
@@ -89,10 +89,10 @@ export async function PATCH(req: NextRequest, ctx: Contexto): Promise<Response> 
       parsed.data.assigned_to,
     );
     if (veredito === "falha_na_consulta") {
-      return fail("internal_error", t("Erro ao salvar a tarefa."), 500, { requestId });
+      return fail("internal_error", t("Error saving the task."), 500, { requestId });
     }
     if (veredito === "fora_da_equipe") {
-      return fail("validation_failed", t("O responsável escolhido não faz parte da equipe."), 422, {
+      return fail("validation_failed", t("The chosen assignee is not on the team."), 422, {
         requestId,
       });
     }
@@ -109,15 +109,15 @@ export async function PATCH(req: NextRequest, ctx: Contexto): Promise<Response> 
       parsed.data.demanda_id,
     );
     if (veredito === "falha_na_consulta") {
-      return fail("internal_error", t("Erro ao salvar a tarefa."), 500, { requestId });
+      return fail("internal_error", t("Error saving the task."), 500, { requestId });
     }
     if (veredito === "fora_da_organizacao") {
-      return fail("validation_failed", t("O negócio, o contato ou a demanda vinculada não existe."), 422, {
+      return fail("validation_failed", t("The linked deal, contact or request doesn't exist."), 422, {
         requestId,
       });
     }
     if (veredito === "encerrada") {
-      return fail("state_conflict", t("Esta demanda já foi encerrada. Crie a tarefa numa demanda em andamento."), 409, {
+      return fail("state_conflict", t("This request has already been closed. Create the task in a request that's in progress."), 409, {
         requestId,
       });
     }
@@ -134,7 +134,7 @@ export async function PATCH(req: NextRequest, ctx: Contexto): Promise<Response> 
     .maybeSingle();
 
   if (erroDaLeitura) {
-    return fail("internal_error", t("Erro ao salvar a tarefa."), 500, { requestId });
+    return fail("internal_error", t("Error saving the task."), 500, { requestId });
   }
 
   // ═══ A SÉRIE: desligar é gravar `null` (#4595) ═══
@@ -150,7 +150,7 @@ export async function PATCH(req: NextRequest, ctx: Contexto): Promise<Response> 
     } else {
       const regra = normalizarRegra(parsed.data.recurrence);
       if (!regra) {
-        return fail("validation_failed", t("Escolha pelo menos um dia da semana e um horário."), 422, {
+        return fail("validation_failed", t("Choose at least one day of the week and a time."), 422, {
           requestId,
         });
       }
@@ -168,14 +168,14 @@ export async function PATCH(req: NextRequest, ctx: Contexto): Promise<Response> 
 
   if (error) {
     if (error.code === "PGRST116") {
-      return fail("not_found", t("Tarefa não encontrada."), 404, { requestId });
+      return fail("not_found", t("Task not found."), 404, { requestId });
     }
     if (error.code === "23503") {
-      return fail("validation_failed", t("O negócio, o contato ou a demanda vinculada não existe."), 422, {
+      return fail("validation_failed", t("The linked deal, contact or request doesn't exist."), 422, {
         requestId,
       });
     }
-    return fail("internal_error", t("Erro ao salvar a tarefa."), 500, { requestId });
+    return fail("internal_error", t("Error saving the task."), 500, { requestId });
   }
 
   const tarefa = data as unknown as Tarefa;
@@ -244,10 +244,10 @@ export async function DELETE(_req: NextRequest, ctx: Contexto): Promise<Response
     .select("id");
 
   if (error) {
-    return fail("internal_error", t("Erro ao apagar a tarefa."), 500, { requestId });
+    return fail("internal_error", t("Error deleting the task."), 500, { requestId });
   }
   if (!data || data.length === 0) {
-    return fail("not_found", t("Tarefa não encontrada."), 404, { requestId });
+    return fail("not_found", t("Task not found."), 404, { requestId });
   }
 
   await audit({

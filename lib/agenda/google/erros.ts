@@ -364,7 +364,7 @@ export function classificarErroDoGoogle(erro: unknown, operacao: OperacaoNoGoogl
   })();
 
   const detalhe = primeiroMotivo ? ` (${primeiroMotivo})` : "";
-  const numero = status !== null ? `HTTP ${status}` : "sem resposta";
+  const numero = status !== null ? `HTTP ${status}` : "without a reply";
   return {
     desfecho,
     status,

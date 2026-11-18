@@ -87,7 +87,7 @@ test.describe("cobrança — contra a Stripe de verdade, em modo teste", () => {
       emailB = adminB.email;
       pessoas.push(dono.id, adminB.id);
       const agora = new Date().toISOString();
-      const orgDono = await inserir("organizations", { slug: `stripe-dono-${sufixo}`, display_name: `Dono ${sufixo}`, legal_name: "Dono", onboarded_at: agora });
+      const orgDono = await inserir("organizations", { slug: `stripe-dono-${sufixo}`, display_name: `Dono ${sufixo}`, legal_name: "Owner", onboarded_at: agora });
       const orgB = await inserir("organizations", { slug: `stripe-b-${sufixo}`, display_name: `Assinante ${sufixo}`, legal_name: "Assinante", onboarded_at: agora });
       orgs.push(orgDono, orgB);
       const v = await db.from("user_organizations").insert([
@@ -107,7 +107,7 @@ test.describe("cobrança — contra a Stripe de verdade, em modo teste", () => {
       expect(conexao.status(), "a conexão com a Stripe real falhou").toBe(200);
       expect(((await conexao.json()) as { data: unknown }).data).toEqual({ modo: "teste", webhook: "automatico", publicadas: 0 });
       await page.goto("/admin/cobranca");
-      await expect(page.getByText("MODO DE TESTE").first()).toBeVisible();
+      await expect(page.getByText("TEST MODE").first()).toBeVisible();
       // includes + toBe(false): `not.toContain(CHAVE)` imprimiria a chave inteira no log justamente quando falhasse.
       expect((await page.content()).includes(CHAVE), "a chave apareceu na página").toBe(false);
       const endpoints = await stripe<{ data: Array<{ id: string; url: string; enabled_events: string[] }> }>("GET", "/webhook_endpoints?limit=100");
@@ -130,7 +130,7 @@ test.describe("cobrança — contra a Stripe de verdade, em modo teste", () => {
       pB.setDefaultTimeout(30_000);
       await entrar(pB, adminB.email);
       await pB.goto("/app/settings/billing");
-      await pB.getByRole("button", { name: "Assinar", exact: true }).click();
+      await pB.getByRole("button", { name: "Subscribe", exact: true }).click();
       await pB.waitForURL(/checkout\.stripe\.com/, { timeout: 60_000 });
       // 0341: a Stripe guarda o cartão (o teste grátis não cobra) e recusa toda cobrança.
       await pB.locator("#cardNumber").fill("4000000000000341");
@@ -162,7 +162,7 @@ test.describe("cobrança — contra a Stripe de verdade, em modo teste", () => {
       }, 240_000);
       await pB.goto("/app/ai/inbox");
       const aviso = pB.getByTestId("inbox-item").filter({ hasText: "Não identificamos o pagamento" });
-      await expect(aviso.getByRole("link", { name: "Pagar agora" })).toHaveAttribute("href", /^https:\/\/invoice\.stripe\.com\//);
+      await expect(aviso.getByRole("link", { name: "Pay now" })).toHaveAttribute("href", /^https:\/\/invoice\.stripe\.com\//);
 
       // Paga com 4242 pela API (a fatura hospedada usa campos em iframe).
       const sub = await stripe<{ latest_invoice: string }>("GET", `/subscriptions/${assinatura}`);
@@ -174,14 +174,14 @@ test.describe("cobrança — contra a Stripe de verdade, em modo teste", () => {
       expect(dias).toBeGreaterThan(27); // §6.1 passo 4: o fim do período vem do ITEM, na versão fixada
       expect(dias).toBeLessThan(32);
       await pB.goto("/app/settings/billing");
-      await expect(pB.getByText("Em dia", { exact: true })).toBeVisible();
+      await expect(pB.getByText("Up to date", { exact: true })).toBeVisible();
       await pB.screenshot({ path: `${EVIDENCIA}/stripe-real-em-dia.png`, fullPage: true });
 
-      await pB.getByRole("button", { name: "Gerenciar pagamento" }).click();
+      await pB.getByRole("button", { name: "Manage payment" }).click();
       await pB.waitForURL(/billing\.stripe\.com/, { timeout: 60_000 });
       await pB.goto("/app/settings/billing");
-      await pB.getByRole("button", { name: "Cancelar assinatura" }).click();
-      await pB.getByRole("button", { name: "Confirmar cancelamento" }).click();
+      await pB.getByRole("button", { name: "Cancel subscription" }).click();
+      await pB.getByRole("button", { name: "Confirm cancellation" }).click();
       await expect(pB.getByText(/Você mantém o acesso até \d{2}\/\d{2}/)).toBeVisible();
       expect((await stripe<{ cancel_at_period_end: boolean }>("GET", `/subscriptions/${assinatura}`)).cancel_at_period_end).toBe(true);
       await drenarAte(request, "cancela no fim", async () => (await assinaturaDe(orgB)).cancela_no_fim, 240_000);

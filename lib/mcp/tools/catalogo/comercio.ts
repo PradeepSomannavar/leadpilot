@@ -10,20 +10,20 @@ export const TOOLS_COMERCIO = declararTools([
   {
     name: "crm_list_contact_orders",
     category: "read",
-    rotulo: "Ver as compras do cliente",
+    rotulo: "View the client's purchases",
     explicacao:
-      "Mostra o que este cliente já comprou, quanto pagou e como está a entrega, para o assistente não prometer prazo no escuro nem repetir uma oferta já aceita.",
-    oQueToca: "Compras do cliente",
+      "Shows what this client has already bought, how much they paid, and how the delivery is going, so the assistant doesn't promise a deadline blindly or repeat an offer that's already been accepted.",
+    oQueToca: "Client's purchases",
     risco: "seguro",
     pacotes: ["vender", "atender"],
   },
   {
     name: "crm_search_products",
     category: "read",
-    rotulo: "Procurar produto na loja",
+    rotulo: "Search for a product in the store",
     explicacao:
-      "Procura um produto no catálogo da loja e devolve o preço exato e o que está disponível, para o assistente responder com o valor cadastrado em vez de estimar.",
-    oQueToca: "Catálogo da loja",
+      "Looks up a product in the store catalog and returns the exact price and what's available, so the assistant replies with the registered value instead of estimating.",
+    oQueToca: "Store catalog",
     risco: "seguro",
     pacotes: ["vender", "atender"],
   },
@@ -33,7 +33,7 @@ export const TOOLS_COMERCIO = declararTools([
     rotulo: "Rascunhar proposta comercial",
     explicacao:
       "Cria um rascunho de proposta a partir do que foi combinado na conversa — uma pessoa sempre revisa e envia depois, e pode editar antes de despachar.",
-    oQueToca: "Propostas comerciais",
+    oQueToca: "Commercial proposals",
     risco: "atencao",
     pacotes: ["vender"],
     capacidade: "propostas",
@@ -44,7 +44,7 @@ export const TOOLS_COMERCIO = declararTools([
     rotulo: "Preparar a proposta com o cliente",
     explicacao:
       "Mostra os modelos de proposta da empresa, diz o que perguntar ao cliente antes de rascunhar e lista os campos que o modelo escolhido pede, para a proposta nascer completa.",
-    oQueToca: "Propostas comerciais",
+    oQueToca: "Commercial proposals",
     risco: "seguro",
     pacotes: ["vender"],
     capacidade: "propostas",
@@ -52,10 +52,10 @@ export const TOOLS_COMERCIO = declararTools([
   {
     name: "crm_list_privacy_requests",
     category: "read",
-    rotulo: "Ver pedidos de privacidade",
+    rotulo: "View privacy requests",
     explicacao:
-      "Mostra quem pediu para exportar ou apagar os próprios dados e qual o prazo, para o assistente parar de insistir com quem pediu para sair.",
-    oQueToca: "Privacidade e dados do cliente",
+      "Shows who asked to export or delete their own data and what the deadline is, so the assistant stops following up with whoever asked to leave.",
+    oQueToca: "Privacy and client data",
     risco: "seguro",
     pacotes: ["organizar", "atender"],
   },

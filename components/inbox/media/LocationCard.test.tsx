@@ -24,6 +24,6 @@ describe("LocationCard", () => {
 
   it("controle: só coordenadas, o texto de sempre", () => {
     render(<LocationCard localizacao={{ latitude: -23.55, longitude: -46.63 }} />);
-    expect(screen.getByTestId("pino-detalhe").textContent).toBe("Localização compartilhada");
+    expect(screen.getByTestId("pino-detalhe").textContent).toBe("Shared location");
   });
 });

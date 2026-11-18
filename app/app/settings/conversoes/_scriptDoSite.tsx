@@ -43,10 +43,10 @@ export function ScriptDoSite({
       : "";
   return (
     <section className="flex flex-col gap-3 rounded-md border p-4" data-testid="script-do-site">
-      <h2 className="text-lg font-semibold">{t("Script para instalar no site")}</h2>
+      <h2 className="text-lg font-semibold">{t("Script to install on your site")}</h2>
       <p className="text-sm text-muted-foreground">
         {t(
-          "Salve e ligue a captura do Google ou do site. Depois, copie este script uma única vez para todas as páginas do seu site, antes de fechar o head. Se trocar os números configurados, copie o script novamente.",
+          "Save and turn on capture for Google or the site. Then copy this script once for all pages of your site, before closing the head. If you change the configured numbers, copy the script again.",
         )}
       </p>
       {snippet ? (
@@ -58,36 +58,36 @@ export function ScriptDoSite({
             type="button"
             variant="outline"
             onClick={async () => {
-              if (await copyToClipboard(snippet)) toast.success(t("Script copiado."));
-              else toast.error(t("Não foi possível copiar — selecione e copie manualmente."));
+              if (await copyToClipboard(snippet)) toast.success(t("Script copied."));
+              else toast.error(t("Couldn't copy — select and copy manually."));
             }}
           >
-            {t("Copiar script do site")}
+            {t("Copy site script")}
           </Button>
         </>
       ) : (
         <p className="text-sm">
-          {t("O script aparece depois que uma captura ativa estiver salva.")}
+          {t("The script appears after an active capture is saved.")}
         </p>
       )}
       <p className="text-sm text-muted-foreground">
         {t(
-          "Mantenha os links normais de WhatsApp nos botões. O script ajusta apenas os links dos números configurados, inclusive os adicionados depois. Sem origem reconhecida, o link original permanece.",
+          "Keep the normal WhatsApp links on your buttons. The script only adjusts the links for the configured numbers, including ones added later. With no source recognized, the original link stays as is.",
         )}
       </p>
       <p className="text-sm text-muted-foreground">
         {t(
-          "A origem fica na mesma aba e no mesmo domínio durante a navegação. Uma nova campanha substitui a anterior. Ao clicar, o CRM gera o código na mensagem; ele precisa ser enviado pelo visitante. A mensagem usada é a que você salvou na captura.",
+          "The source stays in the same tab and domain during navigation. A new campaign replaces the previous one. On click, the CRM generates the code in the message; it needs to be sent by the visitor. The message used is the one you saved in the capture.",
         )}
       </p>
       <p className="text-sm text-muted-foreground">
         {t(
-          'Para não guardar a origem na aba, adicione data-storage="none" ao script. Para excluir um link, adicione data-rastreio-ignorar nele. Botões controlados apenas por JavaScript e links abreviados precisam de adaptação no site.',
+          'To avoid storing the source in the tab, add data-storage="none" to the script. To exclude a link, add data-rastreio-ignorar to it. Buttons controlled only by JavaScript and shortened links need adaptation on the site.',
         )}
       </p>
       <p className="text-sm text-muted-foreground">
         {t(
-          "Teste abrindo o site com os parâmetros de uma campanha, navegando para outra página e clicando no WhatsApp. Confira o código na mensagem e a origem no contato. UTMs identificam a campanha no CRM; não garantem atribuição de conversão pela Meta.",
+          "Test by opening the site with a campaign's parameters, navigating to another page, and clicking WhatsApp. Check the code in the message and the source on the contact. UTMs identify the campaign in the CRM; they don't guarantee conversion attribution by Meta.",
         )}
       </p>
     </section>

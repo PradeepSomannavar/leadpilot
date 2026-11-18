@@ -41,7 +41,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     Object.fromEntries(new URL(req.url).searchParams.entries()),
   );
   if (!parsed.success) {
-    return fail("validation_failed", t("Query inválida."), 422, {
+    return fail("validation_failed", t("Invalid query."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });
@@ -57,6 +57,6 @@ export async function GET(req: NextRequest): Promise<Response> {
     });
     return ok(radar, { requestId });
   } catch {
-    return fail("internal_error", t("Falha ao carregar o radar."), 500, { requestId });
+    return fail("internal_error", t("Failed to load the radar."), 500, { requestId });
   }
 }

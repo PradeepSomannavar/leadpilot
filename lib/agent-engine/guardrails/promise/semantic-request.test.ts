@@ -41,7 +41,7 @@ describe("contexto via seam do revisor, sem confundi-lo com fonte comercial", ()
     const evidencia = {
       origem: "conhecimento" as const,
       referencia: "fonte-aprovada:trecho",
-      titulo: "Regra",
+      titulo: "Rule",
       conteudo: "Categoria A tem demonstração de duas sessões.",
     };
     const result = await classifyPromise(

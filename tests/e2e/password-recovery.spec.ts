@@ -71,11 +71,11 @@ test("recuperar senha: forgot → e-mail → nova senha → login com a nova", a
 
   // 2. Login → link "Esqueci minha senha"
   await page.goto("/login");
-  await page.getByRole("link", { name: "Esqueci minha senha" }).click();
+  await page.getByRole("link", { name: "Forgot my password" }).click();
   await expect(page).toHaveURL(/\/login\/forgot$/);
   await page.getByLabel("Email").fill(email);
-  await page.getByRole("button", { name: "Enviar link de redefinição" }).click();
-  await expect(page.getByText("Verifique seu e-mail")).toBeVisible();
+  await page.getByRole("button", { name: "Send reset link" }).click();
+  await expect(page.getByText("Check your email")).toBeVisible();
 
   // 3. Abre o e-mail real e segue o link de recovery
   const html = await waitForEmail(email, "Redefinir senha");
@@ -84,21 +84,21 @@ test("recuperar senha: forgot → e-mail → nova senha → login com a nova", a
   await expect(page).toHaveURL(/\/login\/reset/);
 
   // 4. Define a senha nova
-  await page.getByLabel("Nova senha", { exact: true }).fill(newPassword);
-  await page.getByLabel("Confirmar nova senha").fill(newPassword);
-  await page.getByRole("button", { name: "Definir nova senha" }).click();
+  await page.getByLabel("New password", { exact: true }).fill(newPassword);
+  await page.getByLabel("Confirm new password").fill(newPassword);
+  await page.getByRole("button", { name: "Set new password" }).click();
   await expect(page).toHaveURL(/\/login\?reset=success/);
   await expect(page.getByText("Senha redefinida com sucesso")).toBeVisible();
 
   // 5a. Senha ANTIGA tem que falhar
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Senha").fill(oldPassword);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
-  await expect(page.getByText("Email ou senha incorretos.")).toBeVisible();
+  await page.getByLabel("Password").fill(oldPassword);
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
+  await expect(page.getByText("Incorrect email or password.")).toBeVisible();
 
   // 5b. Senha NOVA entra
-  await page.getByLabel("Senha").fill(newPassword);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByLabel("Password").fill(newPassword);
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/(app|onboarding)\//, { timeout: 30_000 });
   await expect(page).not.toHaveURL(/\/login/);
 });

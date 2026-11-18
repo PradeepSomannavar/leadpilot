@@ -137,7 +137,7 @@ export function useCadencia(id: string) {
       if (!res.ok) { toast.error(await extrairErro(res)); return null; }
       const resposta = await res.json() as { data: LinhaDaApi };
       return resposta.data;
-    } catch { toast.error(t("Não foi possível salvar a cadência. Suas alterações continuam nesta tela.")); return null; }
+    } catch { toast.error(t("We couldn't save the sequence. Your changes are still on this screen.")); return null; }
   }, [id, t]);
   const descarregar = useCallback((): Promise<boolean> => {
     if (timer.current) clearTimeout(timer.current);
@@ -165,7 +165,7 @@ export function useCadencia(id: string) {
         if (!res.ok) throw new Error();
         const { data } = await res.json() as { data: LinhaDaApi };
         if (vivo) { atual.current = linhaParaCadencia(data); setCadencia(atual.current); }
-      } catch { if (vivo) toast.error(t("Não foi possível carregar a cadência.")); }
+      } catch { if (vivo) toast.error(t("We couldn't load the sequence.")); }
       finally { if (vivo) setCarregando(false); }
     })();
     return () => { vivo = false; void descarregar(); };

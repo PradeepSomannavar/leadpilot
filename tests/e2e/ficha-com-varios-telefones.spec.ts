@@ -60,7 +60,7 @@ async function login(page: Page, email: string, senha: string): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(senha);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app/, { timeout: 60_000 });
 }
 
@@ -157,18 +157,18 @@ test.describe("Ficha com vários telefones — editar pela tela", () => {
     await login(page, creds.users.manager!.email, creds.password);
     await abrirFicha(page, idFicha);
 
-    await page.getByRole("button", { name: "Adicionar telefone", exact: true }).click();
+    await page.getByRole("button", { name: "Add phone", exact: true }).click();
     await page.locator("#telefone-novo-numero").fill(NUMERO_EXTRA);
     await page.locator("#telefone-tipo").click();
-    await page.getByRole("option", { name: "Celular", exact: true }).click();
+    await page.getByRole("option", { name: "Mobile", exact: true }).click();
     await page.locator("#telefone-whatsapp").click();
-    await page.getByRole("option", { name: "Tem WhatsApp", exact: true }).click();
+    await page.getByRole("option", { name: "Has WhatsApp", exact: true }).click();
     await page.locator("#telefone-rotulo").fill(ROTULO_EXTRA);
 
     const resposta = page.waitForResponse(
       (r) => r.url().includes(`/api/v1/contacts/${idFicha}/phones`) && r.request().method() === "POST",
     );
-    await page.getByRole("button", { name: "Salvar", exact: true }).click();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
     expect((await resposta).status()).toBeLessThan(300);
 
     // Relido da tela depois de recarregar: a lista da ficha fica em cache.
@@ -177,7 +177,7 @@ test.describe("Ficha com vários telefones — editar pela tela", () => {
     const linhaDoExtra = blocoDeTelefones(page).getByRole("listitem").filter({ hasText: ROTULO_EXTRA });
     await expect(linhaDoExtra).toBeVisible();
     expect(digitos(await linhaDoExtra.innerText())).toContain(digitos(NUMERO_EXTRA));
-    await expect(linhaDoExtra).toContainText("Tem WhatsApp");
+    await expect(linhaDoExtra).toContainText("Has WhatsApp");
 
     // Do banco: o extra existe, com o tipo e o WhatsApp escolhidos.
     const extras = await extrasNoBanco(idFicha);
@@ -194,27 +194,27 @@ test.describe("Ficha com vários telefones — editar pela tela", () => {
     // Enquanto há extra, remover o principal está desabilitado e diz por quê.
     const removerDoPrincipal = blocoDeTelefones(page)
       .getByRole("listitem")
-      .filter({ has: page.getByText("Principal", { exact: true }) })
-      .getByRole("button", { name: "Remover", exact: true });
+      .filter({ has: page.getByText("Primary", { exact: true }) })
+      .getByRole("button", { name: "Remove", exact: true });
     await expect(removerDoPrincipal).toBeDisabled();
-    await expect(page.getByText("Torne outro número principal antes de remover este.")).toBeVisible();
+    await expect(page.getByText("Make another number primary before removing this one.")).toBeVisible();
 
     // O extra é a linha sem o selo "Principal". `hasNotText` não serve: ele não diferencia
     // maiúscula e casaria com o botão "Tornar principal", que só o extra tem.
     const linhaDoExtra = blocoDeTelefones(page)
       .getByRole("listitem")
-      .filter({ hasNot: page.getByText("Principal", { exact: true }) });
+      .filter({ hasNot: page.getByText("Primary", { exact: true }) });
     const resposta = page.waitForResponse(
       (r) => r.url().includes("/primary") && r.request().method() === "POST",
     );
     // #4242 — desde a 9354 o rótulo acompanha o número: a troca é direta, sem aviso
     // de descarte, e o rótulo aparece ao lado do principal.
-    await linhaDoExtra.getByRole("button", { name: "Tornar principal", exact: true }).click();
+    await linhaDoExtra.getByRole("button", { name: "Make primary", exact: true }).click();
     expect((await resposta).status()).toBeLessThan(300);
     await expect(
       blocoDeTelefones(page)
         .getByRole("listitem")
-        .filter({ has: page.getByText("Principal", { exact: true }) }),
+        .filter({ has: page.getByText("Primary", { exact: true }) }),
     ).toContainText(ROTULO_EXTRA, { timeout: 20_000 });
 
     // No banco: o principal agora é o número do extra; o antigo virou extra.
@@ -226,12 +226,12 @@ test.describe("Ficha com vários telefones — editar pela tela", () => {
     await page.reload();
     const linhaDoAntigo = blocoDeTelefones(page)
       .getByRole("listitem")
-      .filter({ hasNot: page.getByText("Principal", { exact: true }) });
+      .filter({ hasNot: page.getByText("Primary", { exact: true }) });
     await expect(linhaDoAntigo).toHaveCount(1, { timeout: 20_000 });
     const resposta2 = page.waitForResponse(
       (r) => r.url().includes("/primary") && r.request().method() === "POST",
     );
-    await linhaDoAntigo.getByRole("button", { name: "Tornar principal", exact: true }).click();
+    await linhaDoAntigo.getByRole("button", { name: "Make primary", exact: true }).click();
     expect((await resposta2).status()).toBeLessThan(300);
     expect(digitos((await principalNoBanco(idFicha)) ?? "")).toBe(digitos(NUMERO_PRINCIPAL));
   });
@@ -243,17 +243,17 @@ test.describe("Ficha com vários telefones — editar pela tela", () => {
     // Depois das duas trocas o extra voltou a ser o número com rótulo: é a linha sem "Principal".
     const linhaDoExtra = blocoDeTelefones(page)
       .getByRole("listitem")
-      .filter({ hasNot: page.getByText("Principal", { exact: true }) });
+      .filter({ hasNot: page.getByText("Primary", { exact: true }) });
     await expect(linhaDoExtra).toHaveCount(1, { timeout: 20_000 });
     const resposta = page.waitForResponse(
       (r) => r.url().includes("/phones/") && r.request().method() === "DELETE",
     );
-    await linhaDoExtra.getByRole("button", { name: "Remover", exact: true }).click();
+    await linhaDoExtra.getByRole("button", { name: "Remove", exact: true }).click();
     expect((await resposta).status()).toBeLessThan(300);
 
     await page.reload();
     // Sem extra, o selo "Principal" some da lista (a linha volta a ser "Telefone").
-    await expect(blocoDeTelefones(page).getByText("Principal", { exact: true })).toHaveCount(0, {
+    await expect(blocoDeTelefones(page).getByText("Primary", { exact: true })).toHaveCount(0, {
       timeout: 20_000,
     });
     expect(await extrasNoBanco(idFicha)).toHaveLength(0);
@@ -266,15 +266,15 @@ test.describe("Ficha com vários telefones — editar pela tela", () => {
     // Pré-condição: a outra ficha tem o número. Ele entra como extra da ficha de teste.
     await abrirFicha(page, idFicha);
 
-    await page.getByRole("button", { name: "Adicionar telefone", exact: true }).click();
+    await page.getByRole("button", { name: "Add phone", exact: true }).click();
     await page.locator("#telefone-novo-numero").fill(NUMERO_DE_OUTRA_FICHA);
     const resposta = page.waitForResponse(
       (r) => r.url().includes(`/api/v1/contacts/${idFicha}/phones`) && r.request().method() === "POST",
     );
-    await page.getByRole("button", { name: "Salvar", exact: true }).click();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
     expect((await resposta).status()).toBe(409);
 
-    await expect(blocoDeTelefones(page).getByRole("alert")).toContainText("Este número já está em outra ficha.");
+    await expect(blocoDeTelefones(page).getByRole("alert")).toContainText("This number is already on another record.");
     // Nada foi gravado: a ficha de teste continua sem extra desse número.
     const extras = await extrasNoBanco(idFicha);
     expect(extras.map((e) => digitos(e.phone_number))).not.toContain(digitos(NUMERO_DE_OUTRA_FICHA));

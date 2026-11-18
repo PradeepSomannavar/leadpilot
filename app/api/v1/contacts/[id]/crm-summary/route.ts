@@ -100,7 +100,7 @@ export async function GET(
   const { data: contactScope, error: scopeError } = await supabase.from("contacts")
     .select("organization_id, is_anonymized, source_metadata, consent").eq("id", contactId).maybeSingle();
   if (scopeError) return fail("internal_error", scopeError.message, 500, { requestId });
-  if (!contactScope) return fail("not_found", "Contato não encontrado.", 404, { requestId });
+  if (!contactScope) return fail("not_found", "Contact not found.", 404, { requestId });
   // Candidates are worker-only. Authorize the contact through RLS first, then
   // scope this read to that exact contact and organization. Never expose raw data.
   const enrichment = await (async () => {

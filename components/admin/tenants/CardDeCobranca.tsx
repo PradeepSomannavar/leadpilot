@@ -42,8 +42,8 @@ export function fimDoDia(dia: string): string {
 
 /** A frase de cada recurso que passa do plano; `{n}` é quanto remover. */
 export const FRASE_DO_EXCEDENTE = {
-  assentos: "Revogue o acesso de {n} pessoa(s) em Equipe.",
-  canais: "Exclua {n} número(s) em Conexões.",
+  assentos: "Revoke access for {n} person(s) in Team.",
+  canais: "Delete {n} number(s) in Connections.",
 } as const;
 type RecursoExcedente = keyof typeof FRASE_DO_EXCEDENTE;
 
@@ -145,46 +145,46 @@ export function CardDeCobranca({
 
   return (
     <Card className="space-y-4 p-6" aria-labelledby="cobranca-do-tenant">
-      <h2 id="cobranca-do-tenant" className="text-base font-semibold">{t("Cobrança")}</h2>
+      <h2 id="cobranca-do-tenant" className="text-base font-semibold">{t("Billing")}</h2>
       {suspensaPorCobranca && (
         <p role="status" className="text-sm text-warning-fg">
-          {t("Suspensa por falta de pagamento. Dar prazo ou tornar isenta a reativa na hora.")}
+          {t("Suspended for non-payment. Giving an extension or making it exempt reactivates it immediately.")}
         </p>
       )}
       {assinatura ? (
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-          <dt className="text-muted-foreground">{t("Plano")}</dt>
+          <dt className="text-muted-foreground">{t("Plan")}</dt>
           <dd>{nomeDoPlano(assinatura.plano_id)}</dd>
           {assinatura.plano_agendado_id && (
             <>
-              <dt className="text-muted-foreground">{t("Novo plano")}</dt>
+              <dt className="text-muted-foreground">{t("New plan")}</dt>
               <dd>
                 {nomeDoPlano(assinatura.plano_agendado_id)}
-                {assinatura.proximo_vencimento && `, ${t("a partir de")} ${data.format(new Date(assinatura.proximo_vencimento))}`}
+                {assinatura.proximo_vencimento && `, ${t("starting at")} ${data.format(new Date(assinatura.proximo_vencimento))}`}
               </dd>
             </>
           )}
-          <dt className="text-muted-foreground">{t("Situação")}</dt>
+          <dt className="text-muted-foreground">{t("Status")}</dt>
           <dd>{t(ROTULO_DO_ESTADO[assinatura.estado])}</dd>
           {assinatura.trial_ate && (
             <>
-              <dt className="text-muted-foreground">{t("Teste grátis até")}</dt>
+              <dt className="text-muted-foreground">{t("Free trial until")}</dt>
               <dd>{data.format(new Date(assinatura.trial_ate))}</dd>
             </>
           )}
           {assinatura.prazo_extra_ate && (
             <>
-              <dt className="text-muted-foreground">{t("Prazo extra até")}</dt>
+              <dt className="text-muted-foreground">{t("Extension until")}</dt>
               <dd>{data.format(new Date(assinatura.prazo_extra_ate))}</dd>
             </>
           )}
         </dl>
       ) : (
-        <p className="text-sm text-muted-foreground">{t("Isenta: não paga e não tem limites.")}</p>
+        <p className="text-sm text-muted-foreground">{t("Exempt: doesn't pay and has no limits.")}</p>
       )}
       {rotuloAntigo && (
         <p className="text-xs text-muted-foreground">
-          {t("Rótulo antigo:")} {rotuloAntigo}
+          {t("Old label:")} {rotuloAntigo}
         </p>
       )}
 
@@ -192,7 +192,7 @@ export function CardDeCobranca({
         <div className="space-y-2">
           {pedeDocumento && (
             <div className="space-y-1">
-              <Label htmlFor="documento-do-pagador">{t("CPF ou CNPJ de quem paga")}</Label>
+              <Label htmlFor="documento-do-pagador">{t("Payer's tax ID (CPF or CNPJ)")}</Label>
               <Input
                 id="documento-do-pagador"
                 className="max-w-xs"
@@ -204,8 +204,8 @@ export function CardDeCobranca({
               />
               <p id="documento-do-pagador-ajuda" className="text-xs text-muted-foreground">
                 {documentoErrado
-                  ? t("Confira o CPF ou CNPJ: os dígitos não batem.")
-                  : t("Vai direto para o Asaas, que emite a cobrança neste documento; não fica guardado neste sistema.")}
+                  ? t("Check the tax ID (CPF or CNPJ): the digits don't match.")
+                  : t("Goes straight to Asaas, which issues the charge to this document; it isn't stored in this system.")}
               </p>
             </div>
           )}
@@ -214,16 +214,16 @@ export function CardDeCobranca({
             disabled={ocupado || (pedeDocumento && documentoNormalizado === null)}
             onClick={() => void gerarLink()}
           >
-            {t("Gerar link de pagamento")}
+            {t("Generate payment link")}
           </Button>
           {link && (
             <div className="space-y-1">
-              <Label htmlFor="link-de-pagamento">{t("Link de pagamento")}</Label>
+              <Label htmlFor="link-de-pagamento">{t("Payment link")}</Label>
               <div className="flex flex-wrap items-center gap-2">
                 <Input id="link-de-pagamento" className="max-w-md" readOnly value={link} onFocus={(e) => e.currentTarget.select()} />
                 <CopiarLinkDePagamento link={link} />
               </div>
-              <p className="text-xs text-muted-foreground">{t("Mande para a empresa. Se o link expirar, gere de novo.")}</p>
+              <p className="text-xs text-muted-foreground">{t("Send it to the company. If the link expires, generate it again.")}</p>
             </div>
           )}
         </div>
@@ -231,7 +231,7 @@ export function CardDeCobranca({
 
       {remover.length > 0 && (
         <div role="alert" className="rounded-md border p-3 text-sm text-warning-fg">
-          <p className="font-medium">{t("O uso atual não cabe no plano escolhido. Para trocar, primeiro:")}</p>
+          <p className="font-medium">{t("Current usage doesn't fit in the chosen plan. To change, first:")}</p>
           <ul className="mt-1 list-disc pl-5">
             {remover.map(({ recurso, n }) => (
               <li key={recurso}>{t(FRASE_DO_EXCEDENTE[recurso]).replace("{n}", String(n))}</li>
@@ -242,9 +242,9 @@ export function CardDeCobranca({
 
       {ativos.length === 0 && (
         <p className="text-sm text-muted-foreground">
-          {t("Nenhum plano ativo para escolher.")}{" "}
+          {t("No active plan to choose.")}{" "}
           <a className="underline" href="/admin/cobranca">
-            {t("Criar um plano em Cobrança")}
+            {t("Create a plan in Billing")}
           </a>
         </p>
       )}
@@ -252,7 +252,7 @@ export function CardDeCobranca({
       {ativos.length > 0 && (
         <div className="flex flex-wrap items-end gap-2">
           <div className="space-y-1">
-            <Label htmlFor="plano-da-empresa">{t("Plano da empresa")}</Label>
+            <Label htmlFor="plano-da-empresa">{t("Company plan")}</Label>
             <select
               id="plano-da-empresa"
               className="h-9 rounded-md border bg-background px-2 text-sm"
@@ -274,17 +274,17 @@ export function CardDeCobranca({
                   (r) =>
                     t(
                       (r as { data?: { plano_agendado_id?: string | null } } | null)?.data?.plano_agendado_id
-                        ? "Troca agendada: o novo plano vale a partir da próxima cobrança paga."
-                        : "Plano trocado.",
+                        ? "Change scheduled: the new plan applies from the next paid charge."
+                        : "Plan changed.",
                     ),
                 )
               }
             >
-              {t("Trocar plano")}
+              {t("Change plan")}
             </Button>
           ) : (
-            <Button disabled={ocupado || !escolhido} onClick={() => agir(() => apiClient.post(base, { plano_id: escolhido }), t("Plano atribuído."))}>
-              {t("Atribuir plano")}
+            <Button disabled={ocupado || !escolhido} onClick={() => agir(() => apiClient.post(base, { plano_id: escolhido }), t("Plan assigned."))}>
+              {t("Assign plan")}
             </Button>
           )}
         </div>
@@ -295,20 +295,20 @@ export function CardDeCobranca({
           {assinatura && (
             <>
               <div className="space-y-1">
-                <Label htmlFor="prazo-ate">{t("Dar prazo até")}</Label>
+                <Label htmlFor="prazo-ate">{t("Extend until")}</Label>
                 <Input id="prazo-ate" type="date" value={prazo} onChange={(e) => setPrazo(e.target.value)} />
               </div>
               <Button
                 variant="outline"
                 disabled={ocupado || !prazo}
-                onClick={() => agir(() => apiClient.post(`${base}/prazo`, { ate: fimDoDia(prazo) }), t("Prazo concedido."))}
+                onClick={() => agir(() => apiClient.post(`${base}/prazo`, { ate: fimDoDia(prazo) }), t("Extension granted."))}
               >
-                {t("Dar prazo")}
+                {t("Give extension")}
               </Button>
             </>
           )}
-          <Button variant="outline" disabled={ocupado} onClick={() => agir(() => apiClient.delete(base), t("A empresa agora é isenta."))}>
-            {t("Tornar isenta")}
+          <Button variant="outline" disabled={ocupado} onClick={() => agir(() => apiClient.delete(base), t("The company is now exempt."))}>
+            {t("Make exempt")}
           </Button>
         </div>
       )}

@@ -117,28 +117,28 @@ async function login(page: Page, email: string) {
   await page.goto("/login");
   await page.getByLabel(/e-?mail/i).fill(email);
   await page.getByLabel(/senha/i).fill(password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app(?:\/|$)/, { timeout: 60000 });
 }
 async function saveCalendars(page: Page) {
-  const section = page.getByRole("region", { name: "Suas agendas Google" });
-  await expect(section.getByRole("button", { name: "Descartar alterações" })).toBeVisible();
+  const section = page.getByRole("region", { name: "Your Google calendars" });
+  await expect(section.getByRole("button", { name: "Discard changes" })).toBeVisible();
   const [response] = await Promise.all([
     page.waitForResponse(
       (r) =>
         new URL(r.url()).pathname === "/api/v1/agenda/google/calendarios" &&
         r.request().method() === "PATCH",
     ),
-    section.getByRole("button", { name: "Salvar agendas" }).click(),
+    section.getByRole("button", { name: "Save calendars" }).click(),
   ]);
   expect(response.status()).toBe(200);
   // Salvar fica desabilitado também durante busy. O fim do draft e os
   // controles liberados comprovam que o refetch da seleção terminou.
-  await expect(section.getByRole("button", { name: "Descartar alterações" })).toHaveCount(0);
+  await expect(section.getByRole("button", { name: "Discard changes" })).toHaveCount(0);
   await expect(
-    section.getByRole("button", { name: "Atualizar lista e sincronização" }).first(),
+    section.getByRole("button", { name: "Update list and sync" }).first(),
   ).toBeEnabled();
-  await expect(section.getByRole("button", { name: "Salvar agendas" })).toBeDisabled();
+  await expect(section.getByRole("button", { name: "Save calendars" })).toBeDisabled();
 }
 async function evidence(
   page: Page,
@@ -288,8 +288,8 @@ test("fontes e destino entre duas contas, somente leitura e ocupação imediatam
     "a ocupação do Google não veio na lista da agenda",
   ).toBe(true);
   await page.goto("/app/settings/tenant/agenda");
-  await page.getByText("Contas e calendários Google", { exact: true }).click();
-  const section = page.getByRole("region", { name: "Suas agendas Google" });
+  await page.getByText("Google accounts and calendars", { exact: true }).click();
+  const section = page.getByRole("region", { name: "Your Google calendars" });
   await expect(section.getByText("Principal local", { exact: true })).toBeVisible();
   const reader = section
     .locator("div.rounded-md")
@@ -424,13 +424,13 @@ test("retry pela tela usa filtro PostgREST real; conflito exige escolha e conser
       reconcileAppointment(db, f.org, id, { token: "local-receiver-only", transport });
     // Cinquenta identidades preservadas pela LGPD não podem ocupar o lote
     // antes de o retry saudável passar pelo filtro PostgREST real.
-    const redacted = await insert("contacts", { organization_id: f.org, display_name: "Titular" });
+    const redacted = await insert("contacts", { organization_id: f.org, display_name: "Data subject" });
     const oldLinks = await db.from("calendar_appointments").insert(
       Array.from({ length: 50 }, (_, n) => ({
         organization_id: f.org,
         contact_id: redacted,
         owner_user_id: f.user,
-        title: "Histórico",
+        title: "History",
         status: "confirmed",
         starts_at: new Date(Date.now() + (30 + n) * 86400000).toISOString(),
         ends_at: new Date(Date.now() + (30 + n) * 86400000 + 3600000).toISOString(),
@@ -459,18 +459,18 @@ test("retry pela tela usa filtro PostgREST real; conflito exige escolha e conser
     expect((await candidates()).some((a) => a.id === id)).toBe(false);
     await login(page, f.email);
     await detail(page, id);
-    await page.getByRole("button", { name: "Tentar sincronizar novamente" }).click();
+    await page.getByRole("button", { name: "Try syncing again" }).click();
     await expect.poll(async () => (await candidates()).some((a) => a.id === id)).toBe(true);
     expect(await run()).toBe("processed");
     const published = await row(f, id);
     expect(published.google_calendar_id).toBe("original-calendar");
     expect(requests.filter((r) => r.method === "POST")).toHaveLength(1);
     await detail(page, id);
-    await expect(page.getByText("Alterações sincronizadas.")).toBeVisible();
+    await expect(page.getByText("Changes synced.")).toBeVisible();
     await evidence(page, info, "publicado", "[role='dialog']");
     await page.goto("/app/settings/tenant/agenda");
-  await page.getByText("Contas e calendários Google", { exact: true }).click();
-    const settings = page.getByRole("region", { name: "Suas agendas Google" });
+  await page.getByText("Google accounts and calendars", { exact: true }).click();
+    const settings = page.getByRole("region", { name: "Your Google calendars" });
     await settings
       .locator("div.rounded-md")
       .filter({ has: page.getByText("Destino secundário", { exact: true }) })
@@ -525,11 +525,11 @@ test("retry pela tela usa filtro PostgREST real; conflito exige escolha e conser
     expect(await run()).toBe("processed");
     await detail(page, id);
     await expect(
-      page.getByText("Este compromisso precisa de uma decisão de sincronização."),
+      page.getByText("This appointment needs a sync decision."),
     ).toBeVisible();
     await evidence(page, info, "conflito", "[role='dialog']");
     const before = requests.filter((r) => r.method === "PATCH").length;
-    await page.getByRole("button", { name: "Usar horário do Google" }).click();
+    await page.getByRole("button", { name: "Use Google's time" }).click();
     await expect
       .poll(async () => Boolean((await row(f, id)).google_conflict?.resolution))
       .toBe(true);
@@ -542,7 +542,7 @@ test("retry pela tela usa filtro PostgREST real; conflito exige escolha e conser
     expect(resolved.google_connection_id).toBe(published.google_connection_id);
     expect(resolved.google_calendar_id).toBe("original-calendar");
     await detail(page, id);
-    await expect(page.getByText("Alterações sincronizadas.")).toBeVisible();
+    await expect(page.getByText("Changes synced.")).toBeVisible();
     await page.setViewportSize({ width: 390, height: 844 });
     await evidence(page, info, "resolvido-mobile", "[role='dialog']");
   } finally {

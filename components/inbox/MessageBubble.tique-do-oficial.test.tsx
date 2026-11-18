@@ -59,17 +59,17 @@ function msg(over: Partial<Message> = {}): Message {
 describe("MessageBubble — tique do canal oficial (#4316)", () => {
   it("(d) lê o carimbo de leitura: mostra Lida com status colapsado em sent", () => {
     render(<MessageBubble message={msg({ delivered_at: ENTREGUE, read_at: LIDA })} />);
-    expect(screen.queryByLabelText("Lida")).toBeTruthy();
+    expect(screen.queryByLabelText("Read")).toBeTruthy();
   });
 
   it("(d) com só a hora de entrega mostra Entregue", () => {
     render(<MessageBubble message={msg({ delivered_at: ENTREGUE, read_at: null })} />);
-    expect(screen.getByLabelText("Entregue")).toBeInTheDocument();
+    expect(screen.getByLabelText("Delivered")).toBeInTheDocument();
   });
 
   it("(d) sem carimbo nenhum mostra Enviada", () => {
     render(<MessageBubble message={msg({ delivered_at: null, read_at: null })} />);
-    expect(screen.getByLabelText("Enviada")).toBeInTheDocument();
+    expect(screen.getByLabelText("Sent")).toBeInTheDocument();
   });
 
   it("(e) failed continua Falhou, com ou sem datas gravadas", () => {
@@ -78,8 +78,8 @@ describe("MessageBubble — tique do canal oficial (#4316)", () => {
         message={msg({ status: "failed", delivered_at: ENTREGUE, read_at: LIDA })}
       />,
     );
-    expect(screen.getByText("Falhou")).toBeInTheDocument();
-    expect(screen.queryByLabelText("Lida")).not.toBeInTheDocument();
+    expect(screen.getByText("Failed")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Read")).not.toBeInTheDocument();
   });
 
   it("(f) parada sem conexão não é atropelada pelos carimbos", () => {
@@ -93,7 +93,7 @@ describe("MessageBubble — tique do canal oficial (#4316)", () => {
         })}
       />,
     );
-    expect(screen.getByText("Não enviada — sem conexão")).toBeInTheDocument();
-    expect(screen.queryByLabelText("Lida")).not.toBeInTheDocument();
+    expect(screen.getByText("Not sent — no connection")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Read")).not.toBeInTheDocument();
   });
 });

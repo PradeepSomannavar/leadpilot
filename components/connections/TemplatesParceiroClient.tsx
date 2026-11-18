@@ -121,13 +121,13 @@ export function TemplatesParceiroClient({
       qc.invalidateQueries({ queryKey: ["followup-modelos-aprovados"] });
       toast.success(
         corpoReq.acao === "editar"
-          ? t("Modelo atualizado e enviado para revisão.")
-          : `${r.data.sincronizadas} ${t("de")} ${r.data.total} ${t("sincronizada(s).")}`,
+          ? t("Template updated and submitted for review.")
+          : `${r.data.sincronizadas} ${t("of")} ${r.data.total} ${t("synced.")}`,
       );
       limparFormulario();
     },
     onError: (e: unknown) =>
-      toast.error(e instanceof Error ? t(e.message) : t("Não consegui falar com a plataforma.")),
+      toast.error(e instanceof Error ? t(e.message) : t("Couldn't reach the platform.")),
   });
 
   const apagar = useMutation({
@@ -142,7 +142,7 @@ export function TemplatesParceiroClient({
       qc.invalidateQueries({ queryKey: ["partner-templates"] });
       qc.invalidateQueries({ queryKey: ["channel-templates"] });
       qc.invalidateQueries({ queryKey: ["followup-modelos-aprovados"] });
-      toast.success(t("Modelo apagado."));
+      toast.success(t("Template deleted."));
       setApagando(null);
       setAberto(null);
     },
@@ -152,7 +152,7 @@ export function TemplatesParceiroClient({
         setApagando({ ...v.alvo, usos });
         return;
       }
-      toast.error(e instanceof Error ? t(e.message) : t("Não consegui falar com a plataforma."));
+      toast.error(e instanceof Error ? t(e.message) : t("Couldn't reach the platform."));
     },
   });
 
@@ -187,7 +187,7 @@ export function TemplatesParceiroClient({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-muted-foreground">
           {t(
-            "O que a plataforma aprovou para este número. É daqui que sai a mensagem quando a janela de 24h fecha.",
+            "What the platform approved for this number. This is where the message comes from when the 24h window closes.",
           )}
           {numero !== null && (
             <>
@@ -206,14 +206,14 @@ export function TemplatesParceiroClient({
             onClick={() => acao.mutate({ acao: "sincronizar" })}
             disabled={acao.isPending}
           >
-            {acao.isPending ? t("Sincronizando…") : t("Sincronizar")}
+            {acao.isPending ? t("Syncing…") : t("Sync")}
           </Button>
           <Button
             type="button"
             size="sm"
             onClick={() => (criando ? limparFormulario() : setCriando(true))}
           >
-            {criando ? t("Cancelar") : t("Criar modelo")}
+            {criando ? t("Cancel") : t("Create template")}
           </Button>
         </div>
       </div>
@@ -232,11 +232,11 @@ export function TemplatesParceiroClient({
       )}
 
       {lista.isLoading ? (
-        <p className="text-sm text-muted-foreground">{t("Carregando…")}</p>
+        <p className="text-sm text-muted-foreground">{t("Loading…")}</p>
       ) : templates.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          {t("Nenhum modelo espelhado ainda. Clique em")} <strong>{t("Sincronizar")}</strong>{" "}
-          {t("para trazer os que já existem na plataforma.")}
+          {t("No templates mirrored yet. Click")} <strong>{t("Sync")}</strong>{" "}
+          {t("to bring in the ones that already exist on the platform.")}
         </p>
       ) : (
         <ul className="divide-y divide-border rounded-md border border-border">
@@ -265,7 +265,7 @@ export function TemplatesParceiroClient({
                   )}
                   {c.variaveis > 0 && (
                     <span className="text-[10px] text-muted-foreground">
-                      {c.variaveis} {t("valor(es)")}
+                      {c.variaveis} {t("value(s)")}
                     </span>
                   )}
                   <span
@@ -297,7 +297,7 @@ export function TemplatesParceiroClient({
                       />
                     ) : (
                       <p className="text-xs text-muted-foreground">
-                        {t("Sem corpo espelhado — sincronize para trazer o conteúdo.")}
+                        {t("No mirrored body — sync to bring in the content.")}
                       </p>
                     )}
                     <div className="flex flex-wrap items-center gap-2">
@@ -305,7 +305,7 @@ export function TemplatesParceiroClient({
                         <>
                           <Button type="button" variant="outline" size="sm" onClick={() => abrirEdicao(tpl)}>
                             <PencilSimple size={14} className="mr-1.5" aria-hidden />
-                            {t("Editar")}
+                            {t("Edit")}
                           </Button>
                           <Button
                             type="button"
@@ -315,12 +315,12 @@ export function TemplatesParceiroClient({
                             onClick={() => setApagando({ name: tpl.name, language: tpl.language, usos: null })}
                           >
                             <Trash size={14} className="mr-1.5" aria-hidden />
-                            {t("Apagar")}
+                            {t("Delete")}
                           </Button>
                         </>
                       )}
                       <span className="ml-auto text-[10px] text-muted-foreground">
-                        {t("Sincronizado em")} {new Date(tpl.syncedAt).toLocaleString(tagDoIdioma)}
+                        {t("Synced on")} {new Date(tpl.syncedAt).toLocaleString(tagDoIdioma)}
                       </span>
                     </div>
                   </div>

@@ -88,7 +88,7 @@ vi.mock("@/lib/branding/saida", () => ({
   // action.
   NEUTROS_DE_SAIDA: { texto: "#111111", suave: "#666666", fundo: "#f5f5f5", linha: "#dddddd" },
   marcaDaSaida: async () => ({
-    nome: "Marca",
+    nome: "Branding",
     logoUrl: null,
     accent: "#506d48",
     accentFg: "#ffffff",

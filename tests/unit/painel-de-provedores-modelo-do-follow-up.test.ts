@@ -104,7 +104,7 @@ describe("o follow-up no painel de provedores", () => {
       provider: "anthropic",
       modelId: "claude-sonnet-5",
       origem: "agente_publicado",
-      porQue: "Definido na versão publicada do agente.",
+      porQue: "Set in the agent's published version.",
     });
   });
 
@@ -115,7 +115,7 @@ describe("o follow-up no painel de provedores", () => {
       provider: "openai",
       modelId: "gpt-5.6-luna",
       origem: "binding",
-      porQue: "Escolhido por você no painel de provedores.",
+      porQue: "Chosen by you in the providers panel.",
     });
   });
 

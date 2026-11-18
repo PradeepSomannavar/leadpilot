@@ -69,7 +69,7 @@ describe("Publicar v? — o texto que o operador lê", () => {
 
     expect(texto, "o rótulo em inglês voltou").not.toContain("Provider:");
     expect(texto).not.toMatch(/\bprovider\b/i);
-    expect(texto).toContain("Empresa:");
+    expect(texto).toContain("Company:");
     expect(texto).toContain("Anthropic (Claude) → OpenAI (GPT)");
   });
 

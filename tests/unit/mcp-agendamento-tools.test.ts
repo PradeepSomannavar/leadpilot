@@ -339,7 +339,7 @@ describe("as escritas de agenda", () => {
     // O caso que dá nome a este bloco. Numa rota HTTP lançar é certo: o wrapper
     // traduz em status. Numa ferramenta MCP a exceção sobe pela ponte e o assistente
     // EMUDECE na frente do cliente, no meio de uma conversa sobre marcar consulta.
-    vi.mocked(idDoTipoPorSlug).mockResolvedValue({ id: "t-1", nome: "Consulta" });
+    vi.mocked(idDoTipoPorSlug).mockResolvedValue({ id: "t-1", nome: "Consultation" });
     vi.mocked(handlers.marcarAgendamentoHandler).mockRejectedValue(
       new ApiError(409, "agenda_horario_indisponivel", undefined, "req-1", "slot tomado"),
     );
@@ -407,7 +407,7 @@ describe("as escritas de agenda", () => {
   });
 
   it("endereço e observação passam ao handler; notes continua interno", async () => {
-    vi.mocked(idDoTipoPorSlug).mockResolvedValue({ id: "t-1", nome: "Consulta" });
+    vi.mocked(idDoTipoPorSlug).mockResolvedValue({ id: "t-1", nome: "Consultation" });
     vi.mocked(handlers.marcarAgendamentoHandler).mockResolvedValue({
       id: "a-1",
       status: "confirmed",
@@ -521,7 +521,7 @@ describe("guest_email nas ferramentas de marcação (#2062)", () => {
   const ctxDaEquipe: McpContext = { ...ctx, supabase: supabaseDaEquipe() };
 
   function marcaConfirmado() {
-    vi.mocked(idDoTipoPorSlug).mockResolvedValue({ id: "t-1", nome: "Consulta" });
+    vi.mocked(idDoTipoPorSlug).mockResolvedValue({ id: "t-1", nome: "Consultation" });
     vi.mocked(handlers.marcarAgendamentoHandler).mockResolvedValue({
       id: "a-1",
       status: "confirmed",
@@ -599,7 +599,7 @@ describe("guest_email nas ferramentas de marcação (#2062)", () => {
   });
 
   it("crm_book_appointment SEM guest_email não pede o campo ao handler — e não é erro", async () => {
-    vi.mocked(idDoTipoPorSlug).mockResolvedValue({ id: "t-1", nome: "Consulta" });
+    vi.mocked(idDoTipoPorSlug).mockResolvedValue({ id: "t-1", nome: "Consultation" });
     vi.mocked(handlers.marcarAgendamentoHandler).mockResolvedValue({
       id: "a-1",
       status: "confirmed",
@@ -618,7 +618,7 @@ describe("guest_email nas ferramentas de marcação (#2062)", () => {
   });
 
   it("crm_book_appointment repassa guest_email válido ao handler, que já o grava", async () => {
-    vi.mocked(idDoTipoPorSlug).mockResolvedValue({ id: "t-1", nome: "Consulta" });
+    vi.mocked(idDoTipoPorSlug).mockResolvedValue({ id: "t-1", nome: "Consultation" });
     vi.mocked(handlers.marcarAgendamentoHandler).mockResolvedValue({
       id: "a-1",
       status: "confirmed",
@@ -650,7 +650,7 @@ describe("guest_email nas ferramentas de marcação (#2062)", () => {
   it("crm_find_and_book_appointment repassa guest_email ao handler de marcação", async () => {
     // Slot do SUCESSO em UTC: 14:00Z é 14:00 local → a ferramenta acha e marca.
     vi.mocked(horariosLivresDaOrg).mockResolvedValue({ ...SUCESSO, fusoDaRegra: "UTC" });
-    vi.mocked(idDoTipoPorSlug).mockResolvedValue({ id: "t-1", nome: "Consulta" });
+    vi.mocked(idDoTipoPorSlug).mockResolvedValue({ id: "t-1", nome: "Consultation" });
     vi.mocked(handlers.marcarAgendamentoHandler).mockResolvedValue({
       id: "a-1",
       status: "confirmed",
@@ -675,7 +675,7 @@ describe("guest_email nas ferramentas de marcação (#2062)", () => {
 
   it("crm_find_and_book_appointment SEM guest_email: para marcado sem o campo no input do handler", async () => {
     vi.mocked(horariosLivresDaOrg).mockResolvedValue({ ...SUCESSO, fusoDaRegra: "UTC" });
-    vi.mocked(idDoTipoPorSlug).mockResolvedValue({ id: "t-1", nome: "Consulta" });
+    vi.mocked(idDoTipoPorSlug).mockResolvedValue({ id: "t-1", nome: "Consultation" });
     vi.mocked(handlers.marcarAgendamentoHandler).mockResolvedValue({
       id: "a-1",
       status: "confirmed",
@@ -705,7 +705,7 @@ describe("guest_email nas ferramentas de marcação (#2062)", () => {
 describe("idempotência da marcação", () => {
   it("encaminha a chave externa e o job estável ao handler compartilhado", async () => {
     vi.clearAllMocks();
-    vi.mocked(idDoTipoPorSlug).mockResolvedValue({ id: "t-1", nome: "Consulta" });
+    vi.mocked(idDoTipoPorSlug).mockResolvedValue({ id: "t-1", nome: "Consultation" });
     vi.mocked(handlers.marcarAgendamentoHandler).mockResolvedValue({
       id: "a-1",
       status: "confirmed",

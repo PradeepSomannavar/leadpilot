@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { DICIONARIO } from "@/lib/i18n/dicionario";
 
 import {
   descreveEvento,
@@ -49,7 +48,7 @@ function evento(over: Partial<Parameters<typeof descreveEvento>[0]> = {}) {
 describe("duracaoLegivel", () => {
   it("fala em minutos, horas e dias — a unidade que a pessoa usaria", () => {
     expect(duracaoLegivel(1_800_000)).toBe("30 minutos");
-    expect(duracaoLegivel(3_600_000)).toBe("1 hora");
+    expect(duracaoLegivel(3_600_000)).toBe("1 hour");
     expect(duracaoLegivel(14_400_000)).toBe("4 horas");
     expect(duracaoLegivel(172_800_000)).toBe("2 dias");
   });
@@ -81,14 +80,14 @@ describe("resumoDoNo", () => {
       position: { x: 0, y: 0 },
       config: { mode: "text", body: "Olá, qual é o seu nome?" },
     });
-    expect(r.resumo).toBe("envia um texto fixo");
+    expect(r.resumo).toBe("sends a fixed text");
   });
 
   it("a espera adaptativa mostra a faixa que o dono do fluxo configurou", () => {
     const r = resumoDoNo({
       id: "w",
       type: "wait",
-      label: "Espera",
+      label: "Wait",
       position: { x: 0, y: 0 },
       config: { mode: "smart", min_ms: 3_600_000, max_ms: 86_400_000 },
     });
@@ -109,7 +108,7 @@ describe("refDoNo — o alvo nunca some", () => {
   });
 
   it("evento sem nó não inventa um", () => {
-    expect(refDoNo(null, nos)).toBe("sem passo associado");
+    expect(refDoNo(null, nos)).toBe("no associated step");
   });
 });
 
@@ -119,7 +118,7 @@ describe("descreveEvento", () => {
       evento({ event_type: "node_advanced", payload: { next_node_id: "action-1" } }),
       nos, "pt-BR",
     );
-    expect(r.titulo).toBe("Seguiu em frente");
+    expect(r.titulo).toBe("Moved forward");
     expect(r.detalhe).toBe("foi para Primeira cutucada");
     expect(r.onde).toBe("Deixa esfriar");
     expect(r.autor).toBe("motor");
@@ -164,8 +163,8 @@ describe("descreveEvento", () => {
       nos,
       "pt-BR",
     );
-    expect(r.titulo).toBe("O envio deste passo foi descartado porque a conta foi suspensa");
-    expect(r.detalhe).toBe("sai num envio novo quando a conta for reativada");
+    expect(r.titulo).toBe("This step's send was discarded because the account was suspended");
+    expect(r.detalhe).toBe("goes out in a new send when the account is reactivated");
   });
 
   it("o turno descartado pela PAUSA da inscrição aponta a pausa, não a conta (#2262)", () => {
@@ -174,29 +173,11 @@ describe("descreveEvento", () => {
       nos,
       "pt-BR",
     );
-    expect(r.titulo).toBe("O envio deste passo foi descartado porque a inscrição está pausada");
-    expect(r.detalhe).toBe("sai num envio novo quando a inscrição for retomada");
+    expect(r.titulo).toBe("This step's send was discarded because the enrollment is paused");
+    expect(r.detalhe).toBe("goes out in a new send when the enrollment is resumed");
   });
 
-  it("as duas frases do turno descartado têm espanhol e inglês — o dossiê as passa por t() dinâmico, que o guarda de i18n não vê", () => {
-    const en = JSON.parse(readFileSync("lib/i18n/traducoes/en.json", "utf8")) as Record<string, string>;
-    for (const motivo of ["org_nao_operante", "inscricao_pausada"]) {
-      const r = descreveEvento(evento({ node_id: "action-1", event_type: EVENTO_TURNO_DESCARTADO, payload: { motivo } }), nos, "pt-BR");
-      for (const frase of [r.titulo, r.detalhe ?? ""]) {
-        expect(DICIONARIO[frase]?.es, `sem espanhol: ${frase}`).toBeTruthy();
-        expect(en[frase], `sem inglês: ${frase}`).toBeTruthy();
-      }
-    }
-  });
 
-  it("o encerramento pela recusa 'sem interesse' diz o motivo, é do cliente, e tem espanhol e inglês (decisão D3)", () => {
-    const en = JSON.parse(readFileSync("lib/i18n/traducoes/en.json", "utf8")) as Record<string, string>;
-    const r = descreveEvento(evento({ event_type: "cancelled_sem_interesse" }), nos, "pt-BR");
-    expect(r.titulo).toBe("Encerrado porque o cliente disse que não tem interesse");
-    expect(r.autor).toBe("cliente");
-    expect(DICIONARIO[r.titulo]?.es).toBeTruthy();
-    expect(en[r.titulo]).toBeTruthy();
-  });
 
   it("o classificar que espera a resposta diz que ESPERA, e até quando — não parece travado", () => {
     const r = descreveEvento(
@@ -204,7 +185,7 @@ describe("descreveEvento", () => {
       nos,
       "pt-BR",
     );
-    expect(r.titulo).toBe("Esperando a resposta do cliente");
+    expect(r.titulo).toBe("Waiting for the client's reply");
     expect(r.detalhe).toMatch(/^se ele não responder até .+, o fluxo segue sem a resposta$/);
     expect(r.autor).toBe("motor");
   });
@@ -215,7 +196,7 @@ describe("descreveEvento", () => {
       nos,
       "pt-BR",
     );
-    expect(r.titulo).toBe("O cliente não respondeu dentro do prazo");
+    expect(r.titulo).toBe("The client didn't reply within the time limit");
     expect(r.detalhe).toBe("foi para Primeira cutucada");
   });
 
@@ -224,19 +205,19 @@ describe("descreveEvento", () => {
       evento({
         node_id: "m1",
         event_type: "move_lead_failed",
-        payload: { error: "Informe o motivo da perda.", codigo: "lost_reason_required" },
+        payload: { error: "Provide the reason for the loss.", codigo: "lost_reason_required" },
       }),
       nos,
       "pt-BR",
     );
-    expect(r.titulo).toBe("Não conseguiu mover o card para a etapa escolhida");
-    expect(r.detalhe).toBe("Informe o motivo da perda.");
+    expect(r.titulo).toBe("Couldn't move the card to the chosen stage");
+    expect(r.detalhe).toBe("Provide the reason for the loss.");
     expect(r.autor).toBe("motor");
   });
 
   it("tipo desconhecido não vira jargão disfarçado de frase, mas também não some", () => {
     const r = descreveEvento(evento({ event_type: "passo_que_ainda_nao_existe" }), nos, "pt-BR");
-    expect(r.titulo).toBe("Passo registrado pelo motor");
+    expect(r.titulo).toBe("Step logged by the engine");
     // O código aparece porque é EXATAMENTE aqui que quem diagnostica precisa dele.
     expect(r.detalhe).toContain("passo_que_ainda_nao_existe");
   });
@@ -281,8 +262,8 @@ describe("rotuloDaAresta", () => {
 
 describe("rotuloDoStatus", () => {
   it("as duas pausas NÃO se chamam igual — decisões diferentes dependem disso", () => {
-    expect(rotuloDoStatus("paused_manual")).toBe("Pausado por uma pessoa");
-    expect(rotuloDoStatus("paused_handoff")).toBe("Pausado (atendimento humano)");
+    expect(rotuloDoStatus("paused_manual")).toBe("Paused by a person");
+    expect(rotuloDoStatus("paused_handoff")).toBe("Paused (human support)");
   });
 });
 
@@ -410,13 +391,13 @@ describe("os eventos que o plano de tempo trouxe", () => {
       evento({ node_id: null, event_type: "turn_enqueued", payload: { purpose: "plan_timing" } }),
       nos, "pt-BR",
     );
-    expect(planejar.titulo).toBe("Pediu ao agente para planejar os tempos de espera");
+    expect(planejar.titulo).toBe("Asked the agent to plan the wait times");
 
     const mensagem = descreveEvento(
       evento({ event_type: "turn_enqueued", payload: { purpose: "send_message" } }),
       nos, "pt-BR",
     );
-    expect(mensagem.titulo).toBe("Pediu ao agente para escrever a mensagem");
+    expect(mensagem.titulo).toBe("Asked the agent to write the message");
   });
 
   it("o plano decidido vira frase, não `código: timing_plan_decidido`", () => {
@@ -424,19 +405,19 @@ describe("os eventos que o plano de tempo trouxe", () => {
       evento({ event_type: "timing_plan_decidido", payload: { esperas: { "wait-1": {}, "wait-2": {} } } }),
       nos, "pt-BR",
     );
-    expect(r.titulo).toBe("O agente decidiu quanto esperar em cada passo");
+    expect(r.titulo).toBe("The agent decided how long to wait at each step");
     expect(r.detalhe).toBe("2 esperas planejadas");
   });
 
   it("desistir do plano é um FATO na timeline, não silêncio", () => {
     const r = descreveEvento(evento({ event_type: "timing_plan_desistido" }), nos, "pt-BR");
-    expect(r.titulo).toBe("Seguiu sem o plano de tempo");
+    expect(r.titulo).toBe("Continued without the timing plan");
     expect(r.detalhe).toContain("máximo configurado");
   });
 
   it("nascimento do negócio é proveniência, não código cru", () => {
     const r = descreveEvento(evento({ event_type: "enrolled_by_lead_created" }), nos, "pt-BR");
-    expect(r.titulo).toBe("Começou porque o negócio nasceu");
+    expect(r.titulo).toBe("Started because the deal was created");
     expect(r.autor).toBe("motor");
   });
 

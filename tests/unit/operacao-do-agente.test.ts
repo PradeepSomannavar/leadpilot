@@ -82,7 +82,7 @@ describe("criar entrada automática de contatos — tenancy sob service-role", (
   };
 
   it("cria quando o funil e a etapa são da organização", async () => {
-    const db = makeDb({ stages: [etapa({ id: "e1", name: "Novo" })] });
+    const db = makeDb({ stages: [etapa({ id: "e1", name: "New" })] });
     const criada = await criarEntradaAutomatica(deps(db), ENTRADA);
 
     expect(criada.name).toBe("Formulário do site");
@@ -97,7 +97,7 @@ describe("criar entrada automática de contatos — tenancy sob service-role", (
     // erro, é a lista de escritas que não saiu.
     const db = makeDb({
       pipelineOrg: OUTRA_ORG,
-      stages: [etapa({ id: "e1", name: "Novo", organization_id: OUTRA_ORG })],
+      stages: [etapa({ id: "e1", name: "New", organization_id: OUTRA_ORG })],
     });
     const erro = await recusa(() => criarEntradaAutomatica(deps(db), ENTRADA));
 
@@ -110,7 +110,7 @@ describe("criar entrada automática de contatos — tenancy sob service-role", (
     // Passa no filtro de organização e ainda assim é errado: os contatos
     // entrariam num quadro e cairiam numa coluna de outro.
     const db = makeDb({
-      stages: [etapa({ id: "e1", name: "Novo", pipeline_id: "outro-funil" })],
+      stages: [etapa({ id: "e1", name: "New", pipeline_id: "outro-funil" })],
     });
     const erro = await recusa(() => criarEntradaAutomatica(deps(db), ENTRADA));
 
@@ -120,7 +120,7 @@ describe("criar entrada automática de contatos — tenancy sob service-role", (
   });
 
   it("etapa ARQUIVADA → recusa: os contatos cairiam fora do quadro", async () => {
-    const db = makeDb({ stages: [etapa({ id: "e1", name: "Novo", is_archived: true })] });
+    const db = makeDb({ stages: [etapa({ id: "e1", name: "New", is_archived: true })] });
     const erro = await recusa(() => criarEntradaAutomatica(deps(db), ENTRADA));
 
     expect(erro.status).toBe(422);
@@ -221,7 +221,7 @@ describe("o que a leitura NÃO devolve", () => {
         {
           id: "w1",
           organization_id: ORG_ID,
-          name: "Site",
+          name: "Website",
           is_active: true,
           secret_encrypted: "deadbeefcafe",
         },
@@ -271,7 +271,7 @@ describe("o que a leitura NÃO devolve", () => {
   it("⭐ recebimento devolve os NOMES dos campos, nunca o que a pessoa digitou", async () => {
     const db = makeDb({
       webhookSources: [
-        { id: "w1", organization_id: ORG_ID, name: "Site", path_token: "tok", secret_encrypted: null },
+        { id: "w1", organization_id: ORG_ID, name: "Website", path_token: "tok", secret_encrypted: null },
       ],
     });
     db.tabelas.crm_pipelines.push(); // sem efeito: só para deixar claro que a fonte é a tabela abaixo
@@ -380,9 +380,9 @@ describe("autoria da mudança de configuração", () => {
   });
 
   it("entrada automática criada pelo agente não inventa um dono humano", async () => {
-    const db = makeDb({ stages: [etapa({ id: "e1", name: "Novo" })] });
+    const db = makeDb({ stages: [etapa({ id: "e1", name: "New" })] });
     await criarEntradaAutomatica(deps(db, AGENTE), {
-      name: "Site",
+      name: "Website",
       default_pipeline_id: PIPE,
       default_stage_id: "e1",
     });

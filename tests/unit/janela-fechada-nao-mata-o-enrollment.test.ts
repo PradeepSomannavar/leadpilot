@@ -203,8 +203,8 @@ describe("o turno de envio devolve o ADIAMENTO ao enrollment", () => {
 
 const GRAFO: FlowGraph = {
   nodes: [
-    { id: "a1", type: "action", label: "Mensagem", position: { x: 0, y: 0 }, config: { mode: "text", body: "oi" } },
-    { id: "e1", type: "end", label: "Fim", position: { x: 0, y: 0 }, config: { outcome: "converted" } },
+    { id: "a1", type: "action", label: "Message", position: { x: 0, y: 0 }, config: { mode: "text", body: "oi" } },
+    { id: "e1", type: "end", label: "End", position: { x: 0, y: 0 }, config: { outcome: "converted" } },
   ],
   edges: [{ id: "a1-e1", source: "a1", target: "e1", priority: 0, condition: { type: "always" } }],
 };
@@ -223,7 +223,7 @@ const GRAFO_CONFIRMACAO: FlowGraph = {
         if_exists: "confirm",
       },
     },
-    { id: "e1", type: "end", label: "Fim", position: { x: 0, y: 0 }, config: { outcome: "converted" } },
+    { id: "e1", type: "end", label: "End", position: { x: 0, y: 0 }, config: { outcome: "converted" } },
   ],
   edges: [{ id: "m1-e1", source: "m1", target: "e1", priority: 0, condition: { type: "always" } }],
 };

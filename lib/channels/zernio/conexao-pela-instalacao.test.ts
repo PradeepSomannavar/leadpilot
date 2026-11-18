@@ -257,7 +257,7 @@ describe("contaConectadaNoPerfil", () => {
     _id: CONTA,
     platform: "whatsapp",
     username: "+55 11 98765 0000",
-    displayName: "Loja",
+    displayName: "Store",
     isActive: true,
     profileId: PERFIL,
   };
@@ -267,7 +267,7 @@ describe("contaConectadaNoPerfil", () => {
     expect(await contaConectadaNoPerfil("k", PERFIL, CONTA)).toEqual({
       accountId: CONTA,
       telefone: "+5511987650000",
-      nome: "Loja",
+      nome: "Store",
     });
     expect(chamada(0).caminho).toBe(`accounts?profileId=${PERFIL}`);
   });

@@ -31,7 +31,7 @@ const base: Lead = {
   pipeline_id: "pil-1",
   stage_id: "st-1",
   contact_id: "c-1",
-  title: "Negócio",
+  title: "Deal",
   description: null,
   status: "open",
   lost_reason: null,

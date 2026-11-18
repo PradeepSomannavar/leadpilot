@@ -133,7 +133,7 @@ export function BarraInferior() {
   return (
     <nav
       ref={ancora}
-      aria-label={t("Navegação rápida")}
+      aria-label={t("Quick navigation")}
       // Âncora de medição para `tests/e2e/celular-cabe-na-tela.spec.ts`, no
       // padrão `data-*` que o quadro do funil já usa (`data-quadro-do-funil`,
       // `data-etapa-do-quadro`). Procurar a barra pelo `aria-label` quebraria a

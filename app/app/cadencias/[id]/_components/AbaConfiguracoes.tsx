@@ -19,27 +19,27 @@ const DIAS: DiaDaSemana[] = ["seg", "ter", "qua", "qui", "sex", "sab", "dom"];
 
 export function AbaConfiguracoes({ configuracao: c, somenteLeitura, onMudar }: Props) {
   const t = useT();
-  const rotulos = { seg: t("Seg"), ter: t("Ter"), qua: t("Qua"), qui: t("Qui"), sex: t("Sex"), sab: t("Sáb"), dom: t("Dom") };
+  const rotulos = { seg: t("Mon"), ter: t("Tue"), qua: t("Wed"), qui: t("Thu"), sex: t("Fri"), sab: t("Sat"), dom: t("Sun") };
 
   return (
     <div className="h-full overflow-y-auto bg-bg">
       <fieldset disabled={somenteLeitura} className="mx-auto max-w-3xl space-y-6 p-6">
-        <Secao icone={<Lightning size={16} aria-hidden />} titulo={t("Inscrição")}>
-          <p className="text-sm text-text-muted">{t("Inscreva cada negócio na aba Inscrições e atividade. Tags não inscrevem automaticamente; não há integração com validador de e-mail.")}</p>
-          <Label htmlFor="tag-segmento">{t("Identificação do segmento (opcional)")}</Label>
+        <Secao icone={<Lightning size={16} aria-hidden />} titulo={t("Enrollment")}>
+          <p className="text-sm text-text-muted">{t("Enroll each deal in the Enrollments and activity tab. Tags don't enroll automatically; there's no integration with an email validator.")}</p>
+          <Label htmlFor="tag-segmento">{t("Segment identifier (optional)")}</Label>
           <Input id="tag-segmento" value={c.tagDoSegmento} onChange={(e) => onMudar({ ...c, tagDoSegmento: e.target.value })} maxLength={80} />
         </Secao>
-        <Secao icone={<EnvelopeSimple size={16} aria-hidden />} titulo={t("Remetente")}>
-          <p className="text-sm text-text-muted">{t("O envio usa o transporte de e-mail da instalação. A resposta vai para o dono do negócio quando ele tem e-mail cadastrado.")}</p>
-          <Label htmlFor="limite">{t("Limite desta cadência a cada 24 horas")}</Label>
+        <Secao icone={<EnvelopeSimple size={16} aria-hidden />} titulo={t("Sender")}>
+          <p className="text-sm text-text-muted">{t("Sending uses the installation's email transport. Replies go to the deal owner when they have an email on file.")}</p>
+          <Label htmlFor="limite">{t("Limit for this sequence every 24 hours")}</Label>
           <Input id="limite" type="number" min={1} max={10000} value={c.limiteDiarioPorCaixa} className="w-32" onChange={(e) => onMudar({ ...c, limiteDiarioPorCaixa: Number(e.target.value) })} />
-          <p className="text-xs text-text-muted">{t("O teto da instalação também se aplica. Tentativas contam para o limite; ao atingi-lo, a fila aguarda e confere novamente.")}</p>
+          <p className="text-xs text-text-muted">{t("The installation's cap also applies. Attempts count toward the limit; once it's reached, the queue waits and checks again.")}</p>
         </Secao>
 
-        <Secao icone={<Clock size={16} aria-hidden />} titulo={t("Janela de envio")}>
+        <Secao icone={<Clock size={16} aria-hidden />} titulo={t("Sending window")}>
           <div className="flex flex-wrap items-end gap-4">
             <div className="space-y-2">
-              <Label htmlFor="inicio">{t("De")}</Label>
+              <Label htmlFor="inicio">{t("Of")}</Label>
               <Input
                 id="inicio"
                 type="time"
@@ -49,7 +49,7 @@ export function AbaConfiguracoes({ configuracao: c, somenteLeitura, onMudar }: P
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="fim">{t("Até")}</Label>
+              <Label htmlFor="fim">{t("Until")}</Label>
               <Input
                 id="fim"
                 type="time"
@@ -58,10 +58,10 @@ export function AbaConfiguracoes({ configuracao: c, somenteLeitura, onMudar }: P
                 onChange={(e) => onMudar({ ...c, janela: { ...c.janela, fim: e.target.value } })}
               />
             </div>
-            <div className="space-y-2"><Label htmlFor="fuso">{t("Fuso horário")}</Label><Input id="fuso" value={c.fuso} onChange={(e) => onMudar({ ...c, fuso: e.target.value })} /></div>
+            <div className="space-y-2"><Label htmlFor="fuso">{t("Time zone")}</Label><Input id="fuso" value={c.fuso} onChange={(e) => onMudar({ ...c, fuso: e.target.value })} /></div>
           </div>
           <div className="space-y-2">
-            <Label>{t("Dias da semana")}</Label>
+            <Label>{t("Days of the week")}</Label>
             <div className="flex flex-wrap gap-1.5">
               {DIAS.map((dia) => {
                 const ativo = c.janela.dias.includes(dia);
@@ -94,10 +94,10 @@ export function AbaConfiguracoes({ configuracao: c, somenteLeitura, onMudar }: P
           </div>
         </Secao>
 
-        <Secao icone={<StopCircle size={16} aria-hidden />} titulo={t("Quando a cadência para")}>
-          <Linha id="descadastro" rotulo={t("Quando o destinatário se descadastrar")} ajuda={t("O descadastro interrompe todas as cadências deste contato nesta empresa.")} marcado travado onMudar={() => {}} />
-          <Linha id="ganho-perdido" rotulo={t("Quando o card for para ganho ou perdido")} ajuda={t("Conferido antes de executar o próximo passo.")} marcado={c.paradas.ganhoOuPerdido} onMudar={(v) => onMudar({ ...c, paradas: { ...c.paradas, ganhoOuPerdido: v } })} />
-          <p className="text-xs text-text-muted">{t("Este módulo não detecta respostas nem devoluções do provedor. A retirada manual está na aba Inscrições e atividade.")}</p>
+        <Secao icone={<StopCircle size={16} aria-hidden />} titulo={t("When the sequence stops")}>
+          <Linha id="descadastro" rotulo={t("When the recipient unsubscribes")} ajuda={t("Unsubscribing stops all sequences for this contact in this company.")} marcado travado onMudar={() => {}} />
+          <Linha id="ganho-perdido" rotulo={t("When the card moves to won or lost")} ajuda={t("Checked before running the next step.")} marcado={c.paradas.ganhoOuPerdido} onMudar={(v) => onMudar({ ...c, paradas: { ...c.paradas, ganhoOuPerdido: v } })} />
+          <p className="text-xs text-text-muted">{t("This module doesn't detect replies or bounces from the provider. Manual removal is in the Enrollments and activity tab.")}</p>
         </Secao>
       </fieldset>
     </div>

@@ -99,12 +99,12 @@ export async function montarPdfDaProposta(
   // consegue ver na tela, e a mesma recusa serve ao envio e à prévia (C1 da
   // spec de 27/09).
   if (!documento) {
-    return { ok: false, motivo: t("Escolha e confirme o modelo da proposta antes de enviar.") };
+    return { ok: false, motivo: t("Choose and confirm the proposal's template before sending.") };
   }
   if (!opcoes.permitirPendencias && documento.camposFaltando.length > 0) {
     return {
       ok: false,
-      motivo: t("Faltam {n} campo(s) do documento antes de enviar: {lista}. Abra a proposta e preencha.")
+      motivo: t("{n} document field(s) are missing before sending: {lista}. Open the proposal and fill them in.")
         .replace("{n}", String(documento.camposFaltando.length))
         .replace("{lista}", documento.camposFaltando.map((c) => t(c.rotulo)).join(", ")),
     };

@@ -77,7 +77,7 @@ function stub(estado: Estado) {
         }
         // A etapa de destino: PERDA declarada pelo tenant (`is_lost`).
         return {
-          data: { id: PERDIDO_ID, pipeline_id: PIPELINE_ID, name: "Perdido", is_lost: true },
+          data: { id: PERDIDO_ID, pipeline_id: PIPELINE_ID, name: "Lost", is_lost: true },
           error: null,
         };
       },
@@ -127,7 +127,7 @@ function sessao(estado: Estado, papel: Role = "agent") {
     full_name: null,
     avatar_url: null,
     is_platform_admin: false,
-    idioma: "pt-BR" as const,
+    idioma: "en" as const,
     organizations: [{ organization_id: ORG_ID, organization_name: "Org", role: papel }],
   };
   vi.mocked(requireSupportWrite).mockResolvedValue(null);

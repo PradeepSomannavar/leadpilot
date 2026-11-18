@@ -46,7 +46,7 @@ export function useDefinirFilaDaConversa() {
       qc.invalidateQueries({ queryKey: ["conversations"] });
       qc.invalidateQueries({ queryKey: ["conversation", args.conversationId] });
       qc.invalidateQueries({ queryKey: ["conversation-counts"] });
-      toast.success(t("Conversa movida para a fila."));
+      toast.success(t("Conversation moved to the queue."));
     },
   });
 }

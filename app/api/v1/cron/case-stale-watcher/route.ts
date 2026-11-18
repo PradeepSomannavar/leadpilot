@@ -127,9 +127,9 @@ function comoFaz(horas: number): string {
  */
 function esperaEmPalavras(horas: number, t: (texto: string) => string): string {
   const dias = Math.floor(horas / 24);
-  if (dias >= 1) return t("há {tempo}").replace("{tempo}", `${dias} ${dias === 1 ? t("dia") : t("dias")}`);
+  if (dias >= 1) return t("{tempo} ago").replace("{tempo}", `${dias} ${dias === 1 ? t("day") : t("days")}`);
   const h = Math.max(1, Math.round(horas));
-  return t("há {tempo}").replace("{tempo}", `${h} ${h === 1 ? t("hora") : t("horas")}`);
+  return t("{tempo} ago").replace("{tempo}", `${h} ${h === 1 ? t("hour") : t("hours")}`);
 }
 
 async function handle(req: NextRequest): Promise<Response> {
@@ -282,7 +282,7 @@ async function idiomaDaOrganizacao(
 ): Promise<Idioma> {
   const guardado = cache.get(organizationId);
   if (guardado !== undefined) return guardado;
-  let idioma: Idioma = "pt-BR";
+  let idioma: Idioma = "en";
   try {
     const { data } = await admin
       .from("organizations")
@@ -291,7 +291,7 @@ async function idiomaDaOrganizacao(
       .maybeSingle();
     idioma = normalizarIdioma((data as { locale?: string | null } | null)?.locale ?? null);
   } catch {
-    idioma = "pt-BR";
+    idioma = "en";
   }
   cache.set(organizationId, idioma);
   return idioma;
@@ -362,14 +362,13 @@ async function cobrarPassagensEsquecidas(
     const idioma = await idiomaDaOrganizacao(admin, orgId, idiomas);
     const t = (texto: string) => traduzir(texto, idioma);
 
-    const titulo = `${t("Alguém pediu atendimento e ninguém assumiu")} — ${esperaEmPalavras(horas, t)}`;
+    const titulo = `${t("Someone requested support and no one took over")} — ${esperaEmPalavras(horas, t)}`;
     const corpo =
       t(
-        "A IA passou esta conversa para uma pessoa e ninguém assumiu desde então. " +
-          "Abra a conversa: o contexto do que já foi dito está lá.",
+        "The AI handed this conversation to a person and no one has taken over since. Open the conversation: the context of what's already been said is there.",
       ) +
       (tentativa >= TETO_DE_COBRANCAS
-        ? ` ${t("Este é o último aviso automático sobre esta conversa.")}`
+        ? ` ${t("This is the last automatic alert about this conversation.")}`
         : "");
 
     // O aviso mais recente daquela conversa, em QUALQUER estado: um resolvido

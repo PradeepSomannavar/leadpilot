@@ -77,13 +77,13 @@ export default async function ConexaoExternaPage({
         <h1 className="text-2xl font-semibold tracking-tight">{conexao.label}</h1>
         <p className="text-sm text-muted-foreground">
           {conexao.host}:{conexao.port}/{conexao.database_name} · {conexao.username} ·{" "}
-          {traduzir("somente leitura", idioma)}
+          {traduzir("read-only", idioma)}
         </p>
       </header>
 
       {!conexao.enabled && (
         <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
-          {traduzir("Esta conexão está desativada. Ative-a na lista para consultar os dados.", idioma)}
+          {traduzir("This connection is disabled. Enable it in the list to query the data.", idioma)}
         </div>
       )}
 

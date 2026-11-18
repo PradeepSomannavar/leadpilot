@@ -31,7 +31,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   const { id } = await ctx.params;
 
   const parsed = bodySchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return fail("validation_failed", t("Campos inválidos."), 422, { requestId });
+  if (!parsed.success) return fail("validation_failed", t("Invalid fields."), 422, { requestId });
 
   const supabase = await createClient();
   const { data: proposta } = await supabase

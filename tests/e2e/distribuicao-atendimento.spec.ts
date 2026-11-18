@@ -44,7 +44,7 @@ async function login(page: Page, email: string): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(creds.password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app\//);
 }
 
@@ -85,7 +85,7 @@ test.describe("distribuição de atendimento — a tela que liga o rodízio e a 
     await page.waitForURL(/\/app\/settings\/atendimento/);
 
     await expect(
-      page.getByRole("heading", { name: "Distribuição de atendimento" }),
+      page.getByRole("heading", { name: "Conversation distribution" }),
     ).toBeVisible();
 
     // 2. O default do produto aparece: manual + "os seus e os sem dono".

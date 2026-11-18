@@ -4,20 +4,20 @@ import { motivoDaFalhaDaMensagem } from "./motivo-da-falha";
 const t = (s: string) => s;
 const motivo = (error_code: string | null, error_message: string | null) =>
   motivoDaFalhaDaMensagem({ error_code, error_message }, t);
-const GENERICA = "Não foi possível enviar esta mensagem.";
+const GENERICA = "This message couldn't be sent.";
 
 describe("motivoDaFalhaDaMensagem: a frase nossa aparece", () => {
   it.each([
-    ["pre_go_live", "Envio automático bloqueado pelo modo de teste do canal."],
-    ["pre_go_live_indisponivel", "Não foi possível verificar o acesso da IA. Nenhuma mensagem foi enviada."],
-    ["org_suspensa", "Envio automático bloqueado: a organização está suspensa."],
+    ["pre_go_live", "Automatic sending blocked by the channel's test mode."],
+    ["pre_go_live_indisponivel", "We couldn't check the AI's access. No message was sent."],
+    ["org_suspensa", "Automatic sending blocked: the organization is suspended."],
   ])("%s mostra a frase que o envio grava", (codigo, texto) => {
     expect(motivo(codigo, texto)).toBe(texto);
   });
 
   it("canal excluído: a frase do envio, sem falar de automação", () => {
-    const m = motivo("channel_archived", "Este número foi excluído da Central de Conexões.");
-    expect(m).toBe("Este número foi excluído da Central de Conexões.");
+    const m = motivo("channel_archived", "This number was removed from the Connections Center.");
+    expect(m).toBe("This number was removed from the Connections Center.");
     expect(m).not.toMatch(/automação/);
   });
 
@@ -32,8 +32,8 @@ describe("motivoDaFalhaDaMensagem: a frase nossa aparece", () => {
 // com cabeçalho de imagem virou `template_missing_values: 1` (JanelaFechadaAviso).
 describe("motivoDaFalhaDaMensagem: a recusa do modelo diz a causa", () => {
   it.each([
-    ["template_missing_values: 1", "Falta o valor de uma variável do modelo para este contato."],
-    ["canal_x_template_failed: 400 bad [plataforma:132000]", "Os valores enviados não batem com as variáveis do modelo."],
+    ["template_missing_values: 1", "A template variable's value is missing for this contact."],
+    ["canal_x_template_failed: 400 bad [plataforma:132000]", "The values sent don't match the template's variables."],
   ])("código genérico do adapter + %s", (texto, frase) => {
     expect(motivo("canal_x_error", texto)).toBe(frase);
   });
@@ -52,7 +52,7 @@ describe("motivoDaFalhaDaMensagem: o prefixo do envio de modelo", () => {
 
   it("código da plataforma com frase nossa: a frase (132000)", () => {
     const m = motivo("meta_error", "meta_132000: (#132000) Number of parameters does not match the expected number of params");
-    expect(m).toBe("Os valores enviados não batem com as variáveis do modelo.");
+    expect(m).toBe("The values sent don't match the template's variables.");
   });
 
   it("código sem frase nossa: o texto do provedor, com o código à vista (100, o #2659)", () => {
@@ -82,7 +82,7 @@ describe("motivoDaFalhaDaMensagem: o prefixo do envio de modelo", () => {
     "meta_erro: build_failed",
   ])("recusa sem código (%s): frase própria, sem o texto interno", (texto) => {
     const m = motivo("meta_error", texto);
-    expect(m).toBe("Não conseguimos montar os valores do modelo para este envio. Nada foi enviado.");
+    expect(m).toBe("We couldn't build the template values for this send. Nothing was sent.");
     expect(m).not.toMatch(/buildComponents|build_failed|Confira a conexão/);
   });
 
@@ -98,7 +98,7 @@ describe("motivoDaFalhaDaMensagem: o prefixo do envio de modelo", () => {
 
   it("código de UM dígito (4, limite de pedidos): frase própria, não a do canal", () => {
     const m = motivo("meta_error", "meta_4: (#4) Application request limit reached");
-    expect(m).toBe("A conexão com o WhatsApp Oficial atingiu o limite de pedidos por agora. Tente de novo mais tarde.");
+    expect(m).toBe("The connection with the Official WhatsApp reached its request limit for now. Try again later.");
     expect(m).not.toMatch(CONEXAO);
   });
 
@@ -123,8 +123,8 @@ describe("motivoDaFalhaDaMensagem: o prefixo do envio de modelo", () => {
   // DECLARADO no PR: estes dois mudaram de frase. A da plataforma vence a do canal
   // para o código numérico gravado pelo webhook.
   it.each([
-    ["131026", "Não foi possível entregar: o número não tem WhatsApp ou o aplicativo está desatualizado."],
-    ["131047", "Passaram mais de 24 horas da última mensagem do cliente: fora da janela, só modelo aprovado."],
+    ["131026", "Couldn't deliver: the number doesn't have WhatsApp or the app is outdated."],
+    ["131047", "More than 24 hours have passed since the customer's last message: outside the window, only an approved template."],
   ])("webhook %s: a frase da plataforma", (codigo, frase) => {
     expect(motivo(codigo, "Message undeliverable")).toBe(frase);
   });

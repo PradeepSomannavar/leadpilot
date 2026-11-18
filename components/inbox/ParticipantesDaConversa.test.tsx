@@ -185,7 +185,7 @@ describe("ParticipantesDaConversa — remoção e saída", () => {
     renderTela();
     const gatilho = await screen.findByRole("button", { name: /Quem participa desta conversa: Bruno/ });
     fireEvent.keyDown(gatilho, { key: "Enter" });
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Remover participante" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Remove participant" }));
     await waitFor(() => expect(screen.queryByTestId("participante-u2")).toBeNull());
     expect(apiClient.delete).toHaveBeenCalledWith("/api/v1/conversations/conv-1/participants", { user_id: "u2" });
   });
@@ -196,7 +196,7 @@ describe("ParticipantesDaConversa — remoção e saída", () => {
     const gatilho = await screen.findByRole("button", { name: /Quem participa desta conversa: Bruno/ });
     expect(screen.queryByRole("button", { name: /Quem participa desta conversa: Carla/ })).toBeNull();
     fireEvent.keyDown(gatilho, { key: "Enter" });
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Sair do atendimento" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Leave conversation" }));
     await waitFor(() => expect(screen.queryByTestId("participante-u2")).toBeNull());
   });
 
@@ -265,7 +265,7 @@ describe("ParticipantesDaConversa — o convite", () => {
     // diz POR QUE está fora.
     const jaParticipa = screen.getByRole("option", { name: /Carla/ });
     expect(jaParticipa).toHaveAttribute("aria-disabled", "true");
-    expect(jaParticipa.textContent).toContain("Já participa");
+    expect(jaParticipa.textContent).toContain("Already participating");
     expect(screen.getByRole("option", { name: /Bruno/ })).not.toHaveAttribute(
       "aria-disabled",
       "true",

@@ -32,7 +32,7 @@ vi.mock("@/lib/api/auth-dual", () => ({
     organizationId: "22222222-2222-4222-8222-222222222222",
     actor: { type: "user", id: "11111111-1111-4111-8111-111111111111" },
     supabase: {},
-    idioma: "pt-BR",
+    idioma: "en",
     via: "session",
   })),
   tetoDeEscritaDoToken: vi.fn(async () => null),
@@ -106,7 +106,7 @@ describe("PATCH .../versions/:vid — atualização parcial", () => {
       full_name: null,
       avatar_url: null,
       is_platform_admin: false,
-      idioma: "pt-BR",
+      idioma: "en",
       organizations: [{ organization_id: ORG, organization_name: "Org", role: "admin" }],
     };
     vi.mocked(requireRole).mockResolvedValue({

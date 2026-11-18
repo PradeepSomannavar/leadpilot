@@ -15,7 +15,7 @@ import { selecionarPlanoDoLink } from "@/lib/cobranca/selecao-do-link";
 import { tituloDaTelaPublica } from "@/lib/i18n/titulo-da-tela-publica";
 
 // A aba no idioma do visitante, como o corpo (`lib/i18n/titulo-da-tela-publica.ts`).
-export const generateMetadata = () => tituloDaTelaPublica((t) => t("Criar conta"));
+export const generateMetadata = () => tituloDaTelaPublica((t) => t("Create account"));
 
 /**
  * Aceita `?invite=<token>`: é o caminho de quem foi convidado e ainda não tem
@@ -89,20 +89,20 @@ export default async function SignupPage({
       <div className="space-y-6 text-center">
         <div className="space-y-1.5">
           <h1 className="text-2xl font-semibold tracking-tight">
-            {t("Cadastro apenas por convite")}
+            {t("Sign-up by invite only")}
           </h1>
           <p className="text-sm text-muted-foreground">
             {conviteExpirado
               ? t(
-                  "Esse convite expirou ou não é mais válido. Peça um novo a quem te convidou — esta instalação não aceita cadastro sem convite.",
+                  "This invite has expired or is no longer valid. Ask whoever invited you for a new one — this installation doesn't accept sign-up without an invite.",
                 )
               : t(
-                  "Esta instalação não aceita cadastro aberto. Se você foi convidado, use o link que chegou no seu e-mail — ele já vem com o convite.",
+                  "This installation doesn't accept open sign-up. If you were invited, use the link that arrived in your email — it already includes the invite.",
                 )}
           </p>
         </div>
         <Button asChild className="w-full">
-          <Link href="/login">{t("Entrar")}</Link>
+          <Link href="/login">{t("Log in")}</Link>
         </Button>
       </div>
     );
@@ -111,15 +111,15 @@ export default async function SignupPage({
   return (
     <div className="space-y-6">
       <div className="space-y-1.5 text-center">
-        <h1 className="text-2xl font-semibold tracking-tight">{t("Criar conta")}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("Create account")}</h1>
         <p className="text-sm text-muted-foreground">
           {convite
-            ? t("Crie sua senha para entrar na empresa que te convidou")
-            : `${t("Comece a usar o")} ${marca.nome} ${t("em minutos")}`}
+            ? t("Create your password to join the company that invited you")
+            : `${t("Start using")} ${marca.nome} ${t("in minutes")}`}
         </p>
         {modo === "com_aprovacao" && (
           <p className="text-sm text-muted-foreground">
-            {t("Nesta instalação, a empresa só é criada depois da aprovação de quem administra.")}
+            {t("In this installation, the company is only created after approval from an administrator.")}
           </p>
         )}
       </div>
@@ -130,32 +130,32 @@ export default async function SignupPage({
           className="rounded-md border border-amber-300/60 bg-amber-50 px-4 py-3 text-sm dark:border-amber-500/30 dark:bg-amber-950/20"
         >
           {t(
-            "Esse convite expirou ou não é mais válido. Peça um novo a quem te convidou — criar uma conta agora abriria uma empresa nova, e não é isso que você quer.",
+            "This invite has expired or is no longer valid. Ask whoever invited you for a new one — creating an account now would open a new company, and that's not what you want.",
           )}
         </p>
       )}
 
       {selecao.linkInvalido && (
         <p role="alert" className="rounded-md border border-amber-300/60 bg-amber-50 px-4 py-3 text-sm dark:border-amber-500/30 dark:bg-amber-950/20">
-          {t("O plano deste link não está disponível. Confira o plano e o período no seletor antes de continuar.")}
+          {t("The plan in this link isn't available. Check the plan and period in the selector before continuing.")}
         </p>
       )}
       <SignupForm convite={convite} planos={planos} planoInicial={selecao.planoInicial} />
       {/* O convite atravessa o Google na URL de retorno: sem ele, quem foi
           convidado e cria a conta com Google ganharia uma empresa própria. */}
       {googleSemPlano ? (
-        <p className="text-center text-xs text-muted-foreground">{t("Para garantir que o plano selecionado seja contratado, conclua o cadastro com e-mail e senha.")}</p>
+        <p className="text-center text-xs text-muted-foreground">{t("To make sure the selected plan is the one you subscribe to, complete sign-up with email and password.")}</p>
       ) : (
         <>
           <EntrarComGoogle convite={convite?.token} />
           {planos.length > 0 && (
-            <p className="text-center text-xs text-muted-foreground">{t("Com o Google, a empresa começa no plano padrão. Para escolher outro, use e-mail e senha.")}</p>
+            <p className="text-center text-xs text-muted-foreground">{t("With Google, the company starts on the default plan. To choose another one, use email and password.")}</p>
           )}
         </>
       )}
 
       <p className="text-center text-sm text-muted-foreground">
-        {t("Já tem conta?")}{" "}
+        {t("Already have an account?")}{" "}
         <Link
           href={
             convite
@@ -164,7 +164,7 @@ export default async function SignupPage({
           }
           className="font-medium text-foreground underline underline-offset-4"
         >
-          {t("Entrar")}
+          {t("Log in")}
         </Link>
       </p>
     </div>

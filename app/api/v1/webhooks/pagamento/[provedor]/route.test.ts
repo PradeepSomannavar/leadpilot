@@ -85,7 +85,7 @@ function responder(c: Cadeia): Resposta {
 // (o que mandamos não volta), `invoice_slug` estável entre os avisos, e o `paid`
 // do link do PAINEL sem `event_type`. Os parâmetros que pusemos na URL voltam
 // em ordem que muda — por isso a ordem trocada é o padrão aqui.
-const ITENS_REAIS = [{ price: 100, quantity: 1, image_url: null, description: "Teste", product_reference: null }];
+const ITENS_REAIS = [{ price: 100, quantity: 1, image_url: null, description: "Test", product_reference: null }];
 const avisoDaApi = (evento: string, extra: Record<string, unknown> = {}) =>
   JSON.stringify({
     items: ITENS_REAIS,

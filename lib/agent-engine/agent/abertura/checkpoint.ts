@@ -87,29 +87,10 @@ export interface LeadCheckpointRow extends Omit<CheckpointContent, 'declaracao'>
  * os pedaços que a #4260 item 1 passou a traduzir; a declaração vem de
  * `DECLARACAO_INSTRUCTION`. A soma dos três é a constante de sempre.
  */
-const FECHO_SEM_TEXTO_FORA = ' Sem texto fora do JSON.';
+const FECHO_SEM_TEXTO_FORA = ' No text outside the JSON.';
 
 const CHECKPOINT_BASE =
-  'Feche o turno AGORA. Responda SOMENTE com um JSON válido no formato ' +
-  '{"commitments": string[], "objections": string[], "next_action": string|null, "rolling_summary": string} ' +
-  '— compromissos assumidos, objeções do lead, próxima ação e o resumo acumulado ' +
-  'da conversa até aqui (preserve o que continua válido do resumo anterior; substitua fatos superados pelos resultados das ações concluídas neste turno). ' +
-  // ⚠️ O REFERENCIAL DE `next_action`, e ele não é zelo de redação.
-  //
-  // Este JSON é escrito no FECHO do turno: a pergunta já saiu, a resposta ainda
-  // não chegou. Sem dizer QUANDO, "próxima ação" é ambígua entre "o que acabei
-  // de fazer" e "o que farei depois" — e o modelo gravava a primeira. No turno
-  // seguinte o texto volta como o PRIMEIRO bloco do prompt, acima do histórico,
-  // e manda repetir a pergunta que o histórico logo abaixo já responde. Medido
-  // numa conversa real: o agente pediu o e-mail QUATRO vezes, com o cliente
-  // respondendo três. (issue #510)
-  //
-  // A negação explícita está aqui porque dizer o que É não basta quando o erro
-  // tem um atrator forte: a pergunta recém-feita é o texto mais fresco no
-  // contexto do modelo.
-  'Em `next_action`, escreva a ação que vem DEPOIS da resposta que você está ' +
-  'esperando — nunca a pergunta que você acabou de fazer. Se o turno terminou ' +
-  'perguntando, a próxima ação é o que fazer COM a resposta quando ela chegar. ';
+  'Close the turn NOW. Reply ONLY with valid JSON in the format {"commitments": string[], "objections": string[], "next_action": string|null, "rolling_summary": string} — commitments made, the lead\'s objections, the next action and the cumulative summary of the conversation so far (keep what\'s still valid from the previous summary; replace facts superseded by the results of the actions completed in this turn). In `next_action`, write the action that comes AFTER the reply you\'re waiting for — never the question you just asked. If the turn ended with a question, the next action is what to do WITH the answer when it arrives. ';
 
 export const CHECKPOINT_INSTRUCTION = CHECKPOINT_BASE + DECLARACAO_INSTRUCTION + FECHO_SEM_TEXTO_FORA;
 
@@ -121,8 +102,8 @@ export const CHECKPOINT_INSTRUCTION = CHECKPOINT_BASE + DECLARACAO_INSTRUCTION +
  * `CHECKPOINT_INSTRUCTION` (o texto de hoje). As chaves do JSON
  * (`commitments`, `next_action`…) não mudam: `checkpointContentSchema` as lê.
  */
-export function instrucaoDeFechamento(idioma: Idioma = 'pt-BR'): string {
-  if (idioma === 'pt-BR') return CHECKPOINT_INSTRUCTION;
+export function instrucaoDeFechamento(idioma: Idioma = 'en'): string {
+  if (idioma === 'en') return CHECKPOINT_INSTRUCTION;
   return falaDoMotor(CHECKPOINT_BASE, idioma) + instrucaoDeDeclaracao(idioma) + falaDoMotor(FECHO_SEM_TEXTO_FORA, idioma);
 }
 
@@ -139,7 +120,7 @@ export function instrucaoDeFechamentoNoIdioma<T extends object>(
   mensagens: readonly T[],
   idioma: Idioma,
 ): T[] {
-  if (idioma === 'pt-BR') return [...mensagens];
+  if (idioma === 'en') return [...mensagens];
   const traduzida = instrucaoDeFechamento(idioma);
   return mensagens.map((mensagem) =>
     (mensagem as { content?: unknown }).content === CHECKPOINT_INSTRUCTION

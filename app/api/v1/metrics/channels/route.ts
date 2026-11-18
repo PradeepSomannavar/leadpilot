@@ -84,7 +84,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     owner_user_id: url.searchParams.get("owner_user_id") ?? undefined,
   });
   if (!parsed.success) {
-    return fail("validation_failed", t("Query inválida."), 422, {
+    return fail("validation_failed", t("Invalid query."), 422, {
       details: parsed.error.flatten().fieldErrors as Record<string, unknown>,
       requestId,
     });
@@ -95,7 +95,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     ? new Date(parsed.data.from)
     : new Date(to.getTime() - THIRTY_DAYS_MS);
   if (from.getTime() >= to.getTime()) {
-    return fail("validation_failed", t("Janela inválida: 'from' deve ser anterior a 'to'."), 422, {
+    return fail("validation_failed", t("Invalid window: 'from' must be before 'to'."), 422, {
       requestId,
     });
   }
@@ -106,7 +106,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   if (dias > DIAS_MAXIMOS) {
     return fail(
       "validation_failed",
-      t("Janela de {dias} dias: o relatório por canal cobre no máximo {maximo} dias.")
+      t("Window of {dias} days: the channel report covers at most {maximo} days.")
         .replace("{dias}", String(dias))
         .replace("{maximo}", String(DIAS_MAXIMOS)),
       422,

@@ -2107,7 +2107,7 @@ async function handleSessionStatus(
   const apelido =
     (linha?.display_name as string | null | undefined) ??
     (linha?.phone_number as string | null | undefined) ??
-    "sem nome";
+    "no name";
 
   if (numero === null && status === "FAILED") {
     // O QR expirou sem parear. Arquivar em vez de gravar: a linha sai do

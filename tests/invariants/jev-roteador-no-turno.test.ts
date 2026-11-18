@@ -115,7 +115,7 @@ async function cenario(settings: unknown): Promise<Cenario> {
     [mensagem, org, conversa, sessao, contato, MENSAGEM],
   );
   const agentes = {
-    vendas: await agentePublicado(org, sessao, "Vendas"),
+    vendas: await agentePublicado(org, sessao, "Sales"),
     suporte: await agentePublicado(org, sessao, "Suporte"),
     reserva: await agentePublicado(org, sessao, "Reserva"),
   };

@@ -27,14 +27,14 @@ describe("EscolhaDaTelaBloqueada", () => {
     render(<EscolhaDaTelaBloqueada valorInicial="nome" podeEditar={false} />);
     expect(radio("nome").checked).toBe(true);
     expect(screen.getByRole("group")).toBeDisabled();
-    expect(screen.getByText("Quem decide é um administrador.")).toBeTruthy();
+    expect(screen.getByText("An administrator decides.")).toBeTruthy();
   });
 
   it("o admin troca e a tela confirma", async () => {
     definir.mockResolvedValue({ ok: true, valor: "oculto", mudou: true });
     render(<EscolhaDaTelaBloqueada valorInicial="nome" podeEditar />);
     fireEvent.click(radio("oculto"));
-    await waitFor(() => expect(toastFalso.success).toHaveBeenCalledWith("Salvo"));
+    await waitFor(() => expect(toastFalso.success).toHaveBeenCalledWith("Saved"));
     expect(definir).toHaveBeenCalledWith("oculto");
     expect(radio("oculto").checked).toBe(true);
   });
@@ -44,7 +44,7 @@ describe("EscolhaDaTelaBloqueada", () => {
     render(<EscolhaDaTelaBloqueada valorInicial="nome" podeEditar />);
     fireEvent.click(radio("nome_e_previa"));
     await waitFor(() =>
-      expect(toastFalso.error).toHaveBeenCalledWith("Confirme a verificação em duas etapas nesta sessão."),
+      expect(toastFalso.error).toHaveBeenCalledWith("Confirm two-step verification in this session."),
     );
     expect(radio("nome").checked).toBe(true);
   });
@@ -52,10 +52,10 @@ describe("EscolhaDaTelaBloqueada", () => {
   // A opção vale para toda notificação fora do app, não só para o celular.
   it("diz que vale para o celular e para o computador", () => {
     render(<EscolhaDaTelaBloqueada valorInicial="nome" podeEditar={false} />);
-    expect(screen.getByRole("heading", { name: "O que os avisos mostram fora do app" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "What alerts show outside the app" })).toBeTruthy();
     expect(
       screen.getByText(
-        "Vale para o celular bloqueado e para as notificações do computador, para toda a empresa. Só administradores podem mudar.",
+        "Applies to the locked phone screen and computer notifications, for the whole company. Only administrators can change it.",
       ),
     ).toBeTruthy();
   });

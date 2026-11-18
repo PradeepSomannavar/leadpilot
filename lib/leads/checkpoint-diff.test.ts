@@ -101,7 +101,7 @@ describe("o que FICA DE FORA (o ponto do 2.4)", () => {
   });
 
   it("item repetido DENTRO do mesmo checkpoint conta uma vez", () => {
-    const r = diffCheckpoint(vazio(), vazio({ objections: ["preço", "Preço", " preço "] }));
+    const r = diffCheckpoint(vazio(), vazio({ objections: ["preço", "Price", " preço "] }));
     expect(r.addedObjections).toEqual(["preço"]);
   });
 

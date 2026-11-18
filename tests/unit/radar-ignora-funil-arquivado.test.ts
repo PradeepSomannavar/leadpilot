@@ -73,12 +73,12 @@ function banco() {
     ],
     crm_leads: [
       {
-        id: "lead-ativo", organization_id: ORG, status: "open", title: "Ativo", pipeline_id: "funil-ativo",
+        id: "lead-ativo", organization_id: ORG, status: "open", title: "Active", pipeline_id: "funil-ativo",
         contact_id: null, owner_user_id: null, owner_kind: null, owner_agent_id: null, stage_id: null,
         last_activity_at: HA_MUITO, created_at: HA_MUITO,
       },
       {
-        id: "lead-arquivado", organization_id: ORG, status: "open", title: "Arquivado", pipeline_id: "funil-arquivado",
+        id: "lead-arquivado", organization_id: ORG, status: "open", title: "Archived", pipeline_id: "funil-arquivado",
         contact_id: null, owner_user_id: null, owner_kind: null, owner_agent_id: null, stage_id: null,
         last_activity_at: HA_MUITO, created_at: HA_MUITO,
       },
@@ -123,7 +123,7 @@ describe("radar de risco e funil arquivado", () => {
       crm_leads: [
         ...arquivadosEmMassa,
         {
-          id: "lead-ativo", organization_id: ORG, status: "open", title: "Ativo",
+          id: "lead-ativo", organization_id: ORG, status: "open", title: "Active",
           pipeline_id: "funil-ativo", contact_id: null, owner_user_id: null, owner_kind: null,
           owner_agent_id: null, stage_id: null, last_activity_at: HA_MUITO, created_at: HA_MUITO,
         },
@@ -155,7 +155,7 @@ describe("radar de risco e funil arquivado", () => {
         crm_leads: [
           ...leadsArquivados,
           {
-            id: "lead-ativo", organization_id: ORG, status: "open", title: "Ativo",
+            id: "lead-ativo", organization_id: ORG, status: "open", title: "Active",
             pipeline_id: "funil-ativo", contact_id: null, owner_user_id: null, owner_kind: null,
             owner_agent_id: null, stage_id: null, last_activity_at: HA_MUITO, created_at: HA_MUITO,
           },

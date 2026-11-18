@@ -78,7 +78,7 @@ function ehDiaInteiro(e: Excecao): boolean {
 
 /** "0..1440" vira "o dia todo"; o resto vira "09:00–12:00". */
 function faixa(e: Excecao, t: (s: string) => string): string {
-  if (ehDiaInteiro(e)) return t("o dia todo");
+  if (ehDiaInteiro(e)) return t("all day");
   const hhmm = (m: number) =>
     `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
   return `${hhmm(e.start_minute)}–${hhmm(e.end_minute)}`;
@@ -193,19 +193,19 @@ export function DiasBloqueados({ podeEditar }: { podeEditar: boolean }) {
 
   return (
     <section className="space-y-3 rounded-xl border p-4" data-testid="dias-bloqueados">
-      <h2 className="font-semibold">{t("Dias fora da rotina")}</h2>
+      <h2 className="font-semibold">{t("Days outside the routine")}</h2>
       <p className="text-sm text-text-muted">
         {t(
-          "Feche um dia (feriado, férias, viagem) ou abra um dia que a sua jornada semanal não cobre. Em dia fechado o sistema deixa de oferecer horários, e o que já estava marcado continua marcado, para você decidir o que fazer com cada um.",
+          "Close a day (holiday, vacation, trip) or open a day that your weekly schedule doesn't cover. On a closed day, the system stops offering time slots, and anything already booked stays booked, so you can decide what to do with each one.",
         )}
       </p>
 
       {podeEditar ? (
         <div className="flex flex-wrap items-end gap-2">
           <label className="block">
-            <span className="block text-sm">{t("O que fazer")}</span>
+            <span className="block text-sm">{t("What to do")}</span>
             <select
-              aria-label={t("O que fazer")}
+              aria-label={t("What to do")}
               className="mt-1 rounded-md border p-2"
               data-testid="modo-do-dia"
               value={modo}
@@ -219,15 +219,15 @@ export function DiasBloqueados({ podeEditar }: { podeEditar: boolean }) {
                 )
               }
             >
-              <option value="fechar">{t("Fechar o dia")}</option>
-              <option value="fechar-horas">{t("Fechar só algumas horas")}</option>
-              <option value="abrir">{t("Abrir para atendimento")}</option>
+              <option value="fechar">{t("Close the day")}</option>
+              <option value="fechar-horas">{t("Close only a few hours")}</option>
+              <option value="abrir">{t("Open for service")}</option>
             </select>
           </label>
           <label className="block">
-            <span className="block text-sm">{t("Dia")}</span>
+            <span className="block text-sm">{t("Day")}</span>
             <input
-              aria-label={t("Dia")}
+              aria-label={t("Day")}
               className="mt-1 rounded-md border p-2"
               type="date"
               value={data}
@@ -240,9 +240,9 @@ export function DiasBloqueados({ podeEditar }: { podeEditar: boolean }) {
           {comFaixa ? (
             <>
               <label className="block">
-                <span className="block text-sm">{t("Das")}</span>
+                <span className="block text-sm">{t("From")}</span>
                 <input
-                  aria-label={t("Das")}
+                  aria-label={t("From")}
                   className="mt-1 rounded-md border p-2"
                   type="time"
                   value={de}
@@ -250,9 +250,9 @@ export function DiasBloqueados({ podeEditar }: { podeEditar: boolean }) {
                 />
               </label>
               <label className="block">
-                <span className="block text-sm">{t("Até")}</span>
+                <span className="block text-sm">{t("Until")}</span>
                 <input
-                  aria-label={t("Até")}
+                  aria-label={t("Until")}
                   className="mt-1 rounded-md border p-2"
                   type="time"
                   value={ate}
@@ -262,20 +262,20 @@ export function DiasBloqueados({ podeEditar }: { podeEditar: boolean }) {
             </>
           ) : null}
           <label className="block flex-1">
-            <span className="block text-sm">{t("Motivo (opcional)")}</span>
+            <span className="block text-sm">{t("Reason (optional)")}</span>
             <input
-              aria-label={t("Motivo (opcional)")}
+              aria-label={t("Reason (optional)")}
               className="mt-1 w-full rounded-md border p-2"
               maxLength={200}
-              placeholder={t("Ex.: feriado")}
+              placeholder={t("E.g.: holiday")}
               value={motivo}
               onChange={(e) => setMotivo(e.target.value)}
             />
           </label>
           <label className="block">
-            <span className="block text-sm">{t("Repetir toda semana até (opcional)")}</span>
+            <span className="block text-sm">{t("Repeat every week until (optional)")}</span>
             <input
-              aria-label={t("Repetir toda semana até (opcional)")}
+              aria-label={t("Repeat every week until (optional)")}
               className="mt-1 rounded-md border p-2"
               type="date"
               min={data || undefined}
@@ -290,31 +290,31 @@ export function DiasBloqueados({ podeEditar }: { podeEditar: boolean }) {
             onClick={() => criar.mutate()}
           >
             {abrindo
-              ? t("Abrir este dia")
+              ? t("Open this day")
               : comFaixa
-                ? t("Fechar estas horas")
-                : t("Fechar este dia")}
+                ? t("Close these hours")
+                : t("Close this day")}
           </Button>
           {modo === "fechar-horas" ? (
             // O que acontece com o RESTO do dia é a dúvida de quem fecha só um
             // pedaço — e a diferença para "abrir", que substitui a jornada.
             <p className="w-full text-sm text-text-muted" data-testid="explica-fechar-horas">
               {t(
-                "Nessas horas a agenda deixa de oferecer horários, para a equipe e para a IA. O resto do dia segue a jornada de sempre.",
+                "During these hours the calendar stops offering time slots, for the team and for the AI. The rest of the day follows the usual working hours.",
               )}
             </p>
           ) : null}
           {faixaInvalida ? (
             <p className="w-full text-sm text-destructive">
-              {t("A hora final precisa ser maior que a inicial.")}
+              {t("The end time must be later than the start time.")}
             </p>
           ) : null}
           {resultado ? (
             // Dizer QUANTOS, e quantos já existiam, é o que diferencia "repeti
             // sem querer" de "não aconteceu nada".
             <p className="w-full text-sm text-text-muted" data-testid="resultado-do-lote">
-              {`${resultado.criados} ${t("dia(s) gravado(s)")}`}
-              {resultado.pulados > 0 ? ` · ${resultado.pulados} ${t("já existia(m)")}` : ""}
+              {`${resultado.criados} ${t("day(s) saved")}`}
+              {resultado.pulados > 0 ? ` · ${resultado.pulados} ${t("already existed")}` : ""}
             </p>
           ) : null}
         </div>
@@ -322,12 +322,12 @@ export function DiasBloqueados({ podeEditar }: { podeEditar: boolean }) {
 
       {query.isError ? (
         <Button variant="outline" onClick={() => void query.refetch()}>
-          {t("Tentar novamente")}
+          {t("Try again")}
         </Button>
       ) : query.isLoading ? (
-        <p>{t("Carregando…")}</p>
+        <p>{t("Loading…")}</p>
       ) : lista.length === 0 ? (
-        <p className="text-sm text-text-muted">{t("Nenhum dia fora da rotina daqui para a frente.")}</p>
+        <p className="text-sm text-text-muted">{t("No days outside the routine from now on.")}</p>
       ) : (
         <ul className="space-y-1">
           {lista.map((e) => (
@@ -339,8 +339,8 @@ export function DiasBloqueados({ podeEditar }: { podeEditar: boolean }) {
                 {e.is_unavailable
                   ? ehDiaInteiro(e)
                     ? ""
-                    : ` · ${t("fechado nessas horas")}`
-                  : ` · ${t("aberto excepcionalmente")}`}
+                    : ` · ${t("closed during these hours")}`
+                  : ` · ${t("open as an exception")}`}
                 {e.reason ? ` · ${e.reason}` : ""}
               </span>
               {podeEditar ? (
@@ -350,7 +350,7 @@ export function DiasBloqueados({ podeEditar }: { podeEditar: boolean }) {
                   disabled={remover.isPending}
                   onClick={() => remover.mutate(e.id)}
                 >
-                  {t("Reabrir")}
+                  {t("Reopen")}
                 </Button>
               ) : null}
             </li>

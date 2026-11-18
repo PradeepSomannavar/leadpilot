@@ -42,9 +42,9 @@ export function textoDoTipoDoTelefone(
   tipo: string | null | undefined,
   t: (texto: string) => string,
 ): string | null {
-  if (tipo === "fixo") return t("Fixo");
-  if (tipo === "celular") return t("Celular");
-  if (tipo === "outro") return t("Outro");
+  if (tipo === "fixo") return t("Flat");
+  if (tipo === "celular") return t("Mobile");
+  if (tipo === "outro") return t("Other");
   return null;
 }
 
@@ -52,9 +52,9 @@ export function textoDoWhatsappDoTelefone(
   whatsapp: string | null | undefined,
   t: (texto: string) => string,
 ): string | null {
-  if (whatsapp === "sim") return t("Tem WhatsApp");
-  if (whatsapp === "nao") return t("Sem WhatsApp");
-  if (whatsapp === "nao_sei") return t("WhatsApp: não sabemos");
+  if (whatsapp === "sim") return t("Has WhatsApp");
+  if (whatsapp === "nao") return t("No WhatsApp");
+  if (whatsapp === "nao_sei") return t("WhatsApp: unknown");
   return null;
 }
 
@@ -79,14 +79,14 @@ export function mensagemDeErro(err: unknown, t: (texto: string) => string): stri
     // `user.idioma`) e pode citar o exemplo E.164 do país — traduzir de novo por
     // chave não acharia entrada nenhuma. Ela é exibida como veio.
     if (doServidor && doServidor !== err.code) return doServidor;
-    if (err.code === "phone_in_use") return t("Este número já está em outra ficha.");
+    if (err.code === "phone_in_use") return t("This number is already on another record.");
     if (err.code === "primary_phone_has_extras")
-      return t("Torne outro número principal antes de remover este.");
+      return t("Make another number primary before removing this one.");
     if (err.code === "invalid_phone")
-      return t("Número inválido. Informe o telefone no formato E.164, com o código do país.");
-    return t("Erro inesperado. Tente novamente.");
+      return t("Invalid number. Enter the phone in E.164 format, with the country code.");
+    return t("Unexpected error. Please try again.");
   }
-  return t("Erro inesperado. Tente novamente.");
+  return t("Unexpected error. Please try again.");
 }
 
 type Edicao = { modo: "adicionar" } | { modo: "principal" } | { modo: "extra"; id: string };
@@ -112,13 +112,13 @@ function SeletorDeTipo({
   const t = useT();
   return (
     <Select value={valor} onValueChange={(v) => onChange(v as TipoDeTelefone)}>
-      <SelectTrigger id={id} aria-label={t("Tipo")} className="w-full sm:w-36">
+      <SelectTrigger id={id} aria-label={t("Type")} className="w-full sm:w-36">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
-        <SelectItem value="celular">{t("Celular")}</SelectItem>
-        <SelectItem value="fixo">{t("Fixo")}</SelectItem>
-        <SelectItem value="outro">{t("Outro")}</SelectItem>
+        <SelectItem value="celular">{t("Mobile")}</SelectItem>
+        <SelectItem value="fixo">{t("Flat")}</SelectItem>
+        <SelectItem value="outro">{t("Other")}</SelectItem>
       </SelectContent>
     </Select>
   );
@@ -140,9 +140,9 @@ function SeletorDeWhatsapp({
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
-        <SelectItem value="sim">{t("Tem WhatsApp")}</SelectItem>
-        <SelectItem value="nao">{t("Sem WhatsApp")}</SelectItem>
-        <SelectItem value="nao_sei">{t("WhatsApp: não sabemos")}</SelectItem>
+        <SelectItem value="sim">{t("Has WhatsApp")}</SelectItem>
+        <SelectItem value="nao">{t("No WhatsApp")}</SelectItem>
+        <SelectItem value="nao_sei">{t("WhatsApp: unknown")}</SelectItem>
       </SelectContent>
     </Select>
   );
@@ -223,7 +223,7 @@ export function TelefonesDaFicha({
     try {
       if (edicao.modo === "adicionar") {
         if (!rascunho.numero.trim()) {
-          setErro(t("Digite o número do telefone."));
+          setErro(t("Enter the phone number."));
           return;
         }
         await adicionar.mutateAsync({
@@ -280,7 +280,7 @@ export function TelefonesDaFicha({
       <div className="mt-2 flex w-full flex-col gap-3 rounded-md border border-border p-3">
         {modo === "adicionar" && (
           <div className="flex flex-col gap-1">
-            <Label htmlFor="telefone-novo-numero">{t("Número")}</Label>
+            <Label htmlFor="telefone-novo-numero">{t("Number")}</Label>
             <Input
               id="telefone-novo-numero"
               type="tel"
@@ -292,7 +292,7 @@ export function TelefonesDaFicha({
         )}
         <div className="flex flex-wrap gap-3">
           <div className="flex flex-col gap-1">
-            <Label htmlFor="telefone-tipo">{t("Tipo")}</Label>
+            <Label htmlFor="telefone-tipo">{t("Type")}</Label>
             <SeletorDeTipo
               id="telefone-tipo"
               valor={rascunho.tipo}
@@ -310,7 +310,7 @@ export function TelefonesDaFicha({
         </div>
         {comRotulo && (
           <div className="flex flex-col gap-1">
-            <Label htmlFor="telefone-rotulo">{t("Rótulo (opcional)")}</Label>
+            <Label htmlFor="telefone-rotulo">{t("Label (optional)")}</Label>
             <Input
               id="telefone-rotulo"
               maxLength={60}
@@ -321,17 +321,17 @@ export function TelefonesDaFicha({
         )}
         <div className="flex flex-wrap gap-2">
           <Button type="button" size="sm" onClick={salvar} disabled={ocupado}>
-            {t("Salvar")}
+            {t("Save")}
           </Button>
           <Button type="button" size="sm" variant="ghost" onClick={fecharEdicao} disabled={ocupado}>
-            {t("Cancelar")}
+            {t("Cancel")}
           </Button>
         </div>
       </div>
     );
   }
 
-  const tituloDoBloco = temExtra ? t("Telefones") : t("Telefone");
+  const tituloDoBloco = temExtra ? t("Phone numbers") : t("Phone");
 
   return (
     <div className="md:col-span-2">
@@ -341,7 +341,7 @@ export function TelefonesDaFicha({
           {contato.phone_number && (
             <li className="flex flex-wrap items-center gap-2">
               <span>{phoneForDisplay(contato.phone_number)}</span>
-              {temExtra && <Badge variant="secondary">{t("Principal")}</Badge>}
+              {temExtra && <Badge variant="secondary">{t("Primary")}</Badge>}
               {textoDoTipoDoTelefone(contato.phone_type, t) && (
                 <span className="text-xs text-muted-foreground">
                   {textoDoTipoDoTelefone(contato.phone_type, t)}
@@ -358,7 +358,7 @@ export function TelefonesDaFicha({
               )}
               {podeEditar && edicao?.modo !== "principal" && (
                 <Button type="button" size="sm" variant="ghost" onClick={abrirEdicaoDoPrincipal} disabled={ocupado}>
-                  {t("Editar")}
+                  {t("Edit")}
                 </Button>
               )}
               {podeEditar && temExtra && (
@@ -368,12 +368,12 @@ export function TelefonesDaFicha({
                     size="sm"
                     variant="outline"
                     disabled
-                    title={t("Torne outro número principal antes de remover este.")}
+                    title={t("Make another number primary before removing this one.")}
                   >
-                    {t("Remover")}
+                    {t("Remove")}
                   </Button>
                   <p className="w-full text-xs text-muted-foreground">
-                    {t("Torne outro número principal antes de remover este.")}
+                    {t("Make another number primary before removing this one.")}
                   </p>
                 </>
               )}
@@ -395,18 +395,18 @@ export function TelefonesDaFicha({
               )}
               {extra.label && <span className="text-xs text-muted-foreground">{extra.label}</span>}
               {extra.origin === "fusao" && (
-                <span className="text-xs text-muted-foreground">{t("Veio da junção de fichas")}</span>
+                <span className="text-xs text-muted-foreground">{t("Came from merging records")}</span>
               )}
               {podeEditar && edicao?.modo !== "extra" && (
                 <>
                   <Button type="button" size="sm" variant="ghost" onClick={() => abrirEdicaoDoExtra(extra)} disabled={ocupado}>
-                    {t("Editar")}
+                    {t("Edit")}
                   </Button>
                   <Button type="button" size="sm" variant="outline" onClick={() => tornarPrincipalDoExtra(extra.id)} disabled={ocupado}>
-                    {t("Tornar principal")}
+                    {t("Make primary")}
                   </Button>
                   <Button type="button" size="sm" variant="ghost" onClick={() => remover(extra.id)} disabled={ocupado}>
-                    {t("Remover")}
+                    {t("Remove")}
                   </Button>
                 </>
               )}
@@ -418,7 +418,7 @@ export function TelefonesDaFicha({
 
         {podeEditar && edicao?.modo !== "adicionar" && (
           <Button type="button" size="sm" variant="outline" className="mt-2" onClick={abrirAdicionar} disabled={ocupado}>
-            {t("Adicionar telefone")}
+            {t("Add phone")}
           </Button>
         )}
         {edicao?.modo === "adicionar" && formulario("adicionar")}

@@ -25,17 +25,17 @@ interface Props {
 }
 
 const TYPE_LABELS: Record<LgpdRequestType, string> = {
-  redact: "Anonimização cliente",
-  data_request: "Solicitação de dados",
-  store_redact: "Anonimização tenant",
+  redact: "Client anonymization",
+  data_request: "Data request",
+  store_redact: "Tenant anonymization",
 };
 
 const STATUS_LABELS: Record<LgpdRequestStatus, string> = {
-  received: "Recebido",
-  processing: "Processando",
-  completed: "Concluído",
-  failed: "Falhou",
-  pending_review: "Revisão pendente",
+  received: "Received",
+  processing: "Processing",
+  completed: "Completed",
+  failed: "Failed",
+  pending_review: "Pending review",
 };
 
 const STATUS_VARIANT: Record<
@@ -69,7 +69,7 @@ export function LgpdRequestDetail({ id, hrefDaLista = "/app/lgpd/requests" }: Pr
   if (error || !data) {
     return (
       <div className="rounded-md border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
-        {t("Falha ao carregar solicitação.")}
+        {t("Failed to load request.")}
       </div>
     );
   }
@@ -88,7 +88,7 @@ export function LgpdRequestDetail({ id, hrefDaLista = "/app/lgpd/requests" }: Pr
           <Button variant="ghost" size="sm" asChild className="-ml-2 gap-1 text-muted-foreground">
             <Link href={hrefDaLista}>
               <CaretLeft size={14} aria-hidden />
-              {t("Solicitações")}
+              {t("Requests")}
             </Link>
           </Button>
         </div>
@@ -102,17 +102,17 @@ export function LgpdRequestDetail({ id, hrefDaLista = "/app/lgpd/requests" }: Pr
           </Badge>
           <Badge variant="outline">{typeLabel}</Badge>
           {request.emergency && (
-            <Badge variant="destructive">{t("Urgente")}</Badge>
+            <Badge variant="destructive">{t("Urgent")}</Badge>
           )}
         </div>
 
         <p className="text-sm text-muted-foreground">
-          {t("Recebido em")}{" "}
-          {format(new Date(request.received_at), `dd/MM/yyyy '${t("às")}' HH:mm`, { locale: localeDaData })}
+          {t("Received on")}{" "}
+          {format(new Date(request.received_at), `dd/MM/yyyy '${t("at")}' HH:mm`, { locale: localeDaData })}
           {request.due_at && (
             <>
               {" · "}
-              {t("Vence em")} {prazoEmBr(request.due_at)}
+              {t("Due on")} {prazoEmBr(request.due_at)}
             </>
           )}
         </p>
@@ -123,19 +123,19 @@ export function LgpdRequestDetail({ id, hrefDaLista = "/app/lgpd/requests" }: Pr
           (issue #2341) — o manual entregava só o primeiro. */}
       {(signed_pdf_url || signed_json_url) && (
         <div className="rounded-md border bg-muted/30 px-4 py-3 text-sm flex flex-wrap items-center justify-between gap-4">
-          <span>{t("Relatório de exportação disponível (expira em 72h).")}</span>
+          <span>{t("Export report available (expires in 72h).")}</span>
           <div className="flex flex-wrap items-center gap-2">
             {signed_pdf_url && (
               <Button size="sm" variant="outline" asChild className="shrink-0">
                 <a href={signed_pdf_url} download>
-                  {t("Baixar PDF")}
+                  {t("Download PDF")}
                 </a>
               </Button>
             )}
             {signed_json_url && (
               <Button size="sm" variant="outline" asChild className="shrink-0">
                 <a href={signed_json_url} download>
-                  {t("Baixar arquivo de dados (data.json)")}
+                  {t("Download data file (data.json)")}
                 </a>
               </Button>
             )}
@@ -159,7 +159,7 @@ export function LgpdRequestDetail({ id, hrefDaLista = "/app/lgpd/requests" }: Pr
         {/* SLA Timeline */}
         <Card>
           <CardHeader>
-            <CardTitle className="text-sm font-medium">{t("Linha do tempo SLA")}</CardTitle>
+            <CardTitle className="text-sm font-medium">{t("SLA timeline")}</CardTitle>
           </CardHeader>
           <CardContent>
             {request.due_at ? (
@@ -169,7 +169,7 @@ export function LgpdRequestDetail({ id, hrefDaLista = "/app/lgpd/requests" }: Pr
                 request_type={request.request_type}
               />
             ) : (
-              <p className="text-sm text-muted-foreground">{t("SLA não definido.")}</p>
+              <p className="text-sm text-muted-foreground">{t("SLA not set.")}</p>
             )}
           </CardContent>
         </Card>
@@ -177,15 +177,15 @@ export function LgpdRequestDetail({ id, hrefDaLista = "/app/lgpd/requests" }: Pr
         {/* Request info */}
         <Card>
           <CardHeader>
-            <CardTitle className="text-sm font-medium">{t("Detalhes")}</CardTitle>
+            <CardTitle className="text-sm font-medium">{t("Details")}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2 text-sm">
-            <Row label={t("ID completo")} value={request.id} mono />
-            <Row label={t("Tipo")} value={typeLabel} />
+            <Row label={t("Full ID")} value={request.id} mono />
+            <Row label={t("Type")} value={typeLabel} />
             <Row label={t("Status")} value={statusLabel} />
-            <Row label={t("Origem")} value={request.source ?? "—"} />
-            <Row label={t("Escopo")} value={request.scope} />
-            <Row label={t("Tentativas")} value={String(request.attempts)} />
+            <Row label={t("Source")} value={request.source ?? "—"} />
+            <Row label={t("Scope")} value={request.scope} />
+            <Row label={t("Attempts")} value={String(request.attempts)} />
             {request.contact_id && (
               <Row label="Contact ID" value={request.contact_id} mono />
             )}
@@ -194,13 +194,13 @@ export function LgpdRequestDetail({ id, hrefDaLista = "/app/lgpd/requests" }: Pr
             )}
             {request.completed_at && (
               <Row
-                label={t("Concluído em")}
+                label={t("Completed on")}
                 value={format(new Date(request.completed_at), "dd/MM/yyyy HH:mm", { locale: localeDaData })}
               />
             )}
             {request.error_message && (
               <div className="rounded-md border border-destructive/30 bg-destructive/5 px-2 py-1">
-                <p className="text-xs text-muted-foreground">{t("Erro")}</p>
+                <p className="text-xs text-muted-foreground">{t("Error")}</p>
                 <p className="text-destructive text-xs">{request.error_message}</p>
               </div>
             )}
@@ -211,7 +211,7 @@ export function LgpdRequestDetail({ id, hrefDaLista = "/app/lgpd/requests" }: Pr
         <Card className="lg:col-span-2">
           <CardHeader>
             <CardTitle className="text-sm font-medium">
-              {t("Trilha de auditoria")} ({audit_trail.length})
+              {t("Audit trail")} ({audit_trail.length})
             </CardTitle>
           </CardHeader>
           <CardContent>

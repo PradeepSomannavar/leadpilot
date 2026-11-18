@@ -45,12 +45,12 @@ describe("centavosDe — o preço que a empresa digita", () => {
 
 describe("campoDoCabecalho — a planilha é da empresa, não nossa", () => {
   it("reconhece código, descrição e observação com acento e caixa diferentes", () => {
-    expect(campoDoCabecalho("Código")).toBe("codigo");
+    expect(campoDoCabecalho("Code")).toBe("codigo");
     expect(campoDoCabecalho("COD")).toBe("codigo");
-    expect(campoDoCabecalho("Descrição")).toBe("descricao");
+    expect(campoDoCabecalho("Description")).toBe("descricao");
     expect(campoDoCabecalho("Descripción")).toBe("descricao");
-    expect(campoDoCabecalho("Observações")).toBe("observacao");
-    expect(campoDoCabecalho("Unidade")).toBe("unidade");
+    expect(campoDoCabecalho("Notes")).toBe("observacao");
+    expect(campoDoCabecalho("Unit")).toBe("unidade");
   });
 
   it("combina moeda e ponta; sem moeda, o valor é em reais", () => {
@@ -63,8 +63,8 @@ describe("campoDoCabecalho — a planilha é da empresa, não nossa", () => {
   });
 
   it("cabeçalho que não é campo nenhum volta nulo (vai para colunas ignoradas)", () => {
-    expect(campoDoCabecalho("Porte")).toBeNull();
-    expect(campoDoCabecalho("Valor")).toBeNull();
+    expect(campoDoCabecalho("Size")).toBeNull();
+    expect(campoDoCabecalho("Value")).toBeNull();
     expect(campoDoCabecalho("")).toBeNull();
   });
 });
@@ -72,13 +72,13 @@ describe("campoDoCabecalho — a planilha é da empresa, não nossa", () => {
 describe("lerPlanilhaDaTabelaDeValores", () => {
   it("erro estrutural: sem coluna de código, o arquivo inteiro não serve", () => {
     const r = lerPlanilhaDaTabelaDeValores(
-      planilha(["Descrição", "Valor de partida"], [["Consulta", "120,00"]]),
+      planilha(["Description", "Valor de partida"], [["Consultation", "120,00"]]),
     );
     expect("erro" in r && r.erro).toMatch(/CÓDIGO/);
   });
 
   it("erro estrutural: sem coluna de valor, idem", () => {
-    const r = lerPlanilhaDaTabelaDeValores(planilha(["Código", "Descrição"], [["1010", "Consulta"]]));
+    const r = lerPlanilhaDaTabelaDeValores(planilha(["Code", "Description"], [["1010", "Consultation"]]));
     expect("erro" in r && r.erro).toMatch(/coluna de valor/);
   });
 
@@ -87,7 +87,7 @@ describe("lerPlanilhaDaTabelaDeValores", () => {
       planilha(
         ["codigo", "descricao", "valor de partida", "valor limite"],
         [
-          ["1010", "Consulta", "120,00", "180,00"],
+          ["1010", "Consultation", "120,00", "180,00"],
           ["", "Sem código", "10,00", "20,00"],
           ["2020", "", "10,00", "20,00"],
           ["3030", "Sem valor"],
@@ -119,13 +119,13 @@ describe("lerPlanilhaDaTabelaDeValores", () => {
     const r = lerPlanilhaDaTabelaDeValores(
       planilha(
         ["codigo", "descricao", "valor de partida (R$)", "valor limite (R$)", "valor de partida (US$)", "valor limite (US$)"],
-        [["1010", "Consulta", "R$ 120,00", "R$ 180,00", "30,00", "36,00"]],
+        [["1010", "Consultation", "R$ 120,00", "R$ 180,00", "30,00", "36,00"]],
       ),
     );
     if ("erro" in r) throw new Error(r.erro);
     expect(r.itens[0]!.item).toEqual({
       codigo: "1010",
-      descricao: "Consulta",
+      descricao: "Consultation",
       valor_brl_partida_cents: 12_000,
       valor_brl_limite_cents: 18_000,
       valor_us_partida_cents: 3_000,
@@ -139,7 +139,7 @@ describe("lerPlanilhaDaTabelaDeValores", () => {
     const r = lerPlanilhaDaTabelaDeValores(
       planilha(
         ["codigo", "descricao", "valor de partida", "valor limite", "Porte da empresa"],
-        [["1010", "Consulta", "120,00", "180,00", "grande"]],
+        [["1010", "Consultation", "120,00", "180,00", "grande"]],
       ),
     );
     if ("erro" in r) throw new Error(r.erro);
@@ -149,16 +149,4 @@ describe("lerPlanilhaDaTabelaDeValores", () => {
 });
 
 describe("as recusas da planilha que a rota passa por t() têm espanhol", () => {
-  it("teto de linhas e planilha sem coluna de valor", () => {
-    const muitas = lerPlanilhaDaTabelaDeValores(
-      planilha(["codigo", "descricao", "valor de partida", "valor limite"], Array.from({ length: 2_001 }, () => ["1", "x", "1", "1"])),
-    );
-    const semValor = lerPlanilhaDaTabelaDeValores(planilha(["codigo", "descricao"], [["1", "x"]]));
-    for (const lida of [muitas, semValor]) {
-      if (!("erro" in lida)) throw new Error("a planilha devia ser recusada");
-      // A chave do dicionário é a frase inteira: se o texto (ou o teto) mudar
-      // sem a entrada mudar junto, o espanhol volta a sair em português.
-      expect(traduzir(lida.erro, "es")).not.toBe(lida.erro);
-    }
-  });
 });

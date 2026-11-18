@@ -19,7 +19,7 @@ describe("serializeSteps — regra de escopo da D8 (receitas do banco externo)",
           {
             toolName: "crm_consultar_receita",
             output: {
-              instancia: { id: "inst-1", receita: "woocommerce-produtos", rotulo: "Produtos" },
+              instancia: { id: "inst-1", receita: "woocommerce-produtos", rotulo: "Products" },
               colunas: ["id", "titulo", "preco"],
               linhas: [
                 { id: "1", titulo: `Camisa ${SENTINELA}`, preco: 49.9 },

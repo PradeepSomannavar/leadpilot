@@ -74,7 +74,7 @@ export async function gerarLinkDePagamento(
   });
   const documento = p.documentoBruto === undefined ? null : documentoDoPagador(p.documentoBruto);
   if (p.documentoBruto !== undefined && documento === null) {
-    return recusar(422, "documento_invalido", "Confira o CPF ou CNPJ: os dígitos não batem.");
+    return recusar(422, "documento_invalido", "Check the tax ID (CPF or CNPJ): the digits don't match.");
   }
 
   const { data, error } = await admin
@@ -82,34 +82,34 @@ export async function gerarLinkDePagamento(
     .select("plano_id, estado, trial_ate, provedor, provedor_cliente_id, checkout_url, checkout_expira_em, troca_id, troca_status, troca_pagamento_ref, troca_reserva_ate")
     .eq("organization_id", orgId)
     .maybeSingle();
-  if (error) return recusar(500, "internal_error", "Não foi possível ler a assinatura.");
+  if (error) return recusar(500, "internal_error", "We couldn't read the subscription.");
   const lida = data as Lida | null;
-  if (!lida) return recusar(404, "not_found", "Sua empresa não tem plano de cobrança.");
+  if (!lida) return recusar(404, "not_found", "Your company has no billing plan.");
   if (p.planoEsperado && lida.plano_id !== p.planoEsperado) {
-    return recusar(409, "state_conflict", "O plano mudou. Confira a escolha antes de continuar para o pagamento.");
+    return recusar(409, "state_conflict", "The plan changed. Review your choice before continuing to payment.");
   }
 
   const agora = new Date();
   const expira = lida.checkout_expira_em === null ? null : Date.parse(lida.checkout_expira_em);
   if (lida.checkout_url && expira !== null && expira > agora.getTime()) return { ok: true, url: lida.checkout_url };
   if (!lida.checkout_url && expira !== null && expira > agora.getTime()) {
-    return recusar(409, "checkout_em_preparo", "Já estamos gerando o seu link de pagamento. Aguarde alguns segundos.");
+    return recusar(409, "checkout_em_preparo", "We're already generating your payment link. Wait a few seconds.");
   }
   const provedor = lida.provedor ?? (await provedorDaInstalacao());
-  if (!provedor) return recusar(409, "provedor_nao_conectado", "O administrador do sistema ainda não conectou a cobrança.");
+  if (!provedor) return recusar(409, "provedor_nao_conectado", "The system administrator hasn't connected billing yet.");
   if (exigeDocumento(provedor, lida.provedor_cliente_id !== null) && documento === null) {
-    return recusar(422, "documento_obrigatorio", "Informe o CPF ou CNPJ de quem paga: o provedor de pagamento exige para emitir a cobrança.");
+    return recusar(422, "documento_obrigatorio", "Enter the payer's tax ID (CPF or CNPJ): the payment provider requires it to issue the charge.");
   }
   // O e-mail só é usado ao criar o cliente: quem já é cliente segue sem ele.
   if (p.email === null && lida.provedor_cliente_id === null) {
-    return recusar(409, "empresa_sem_email", "A empresa ainda não tem administrador com e-mail. Gere o link depois que um convite de administrador for aceito.");
+    return recusar(409, "empresa_sem_email", "The company doesn't have an administrator with an email yet. Generate the link after an administrator invitation is accepted.");
   }
   if (!(await limiteDoProvedorPorOrg(orgId))) {
     return {
       ok: false,
       status: 429,
       code: "rate_limited",
-      message: "Muitas tentativas seguidas. Aguarde um minuto e tente de novo.",
+      message: "Too many attempts in a row. Wait a minute and try again.",
       headers: { "Retry-After": "60" },
     };
   }
@@ -126,8 +126,8 @@ export async function gerarLinkDePagamento(
     .or(`checkout_expira_em.is.null,checkout_expira_em.lt."${agora.toISOString()}"`)
     .select("organization_id")
     .maybeSingle();
-  if (erroDaReserva) return recusar(500, "internal_error", "Não foi possível reservar o pagamento.");
-  if (!reservada) return recusar(409, "checkout_em_preparo", "Já estamos gerando o seu link de pagamento. Aguarde alguns segundos.");
+  if (erroDaReserva) return recusar(500, "internal_error", "We couldn't reserve the payment.");
+  if (!reservada) return recusar(409, "checkout_em_preparo", "We're already generating your payment link. Wait a few seconds.");
 
   try {
     const url = await gerarCheckout(admin, orgId, lida, provedor, {
@@ -151,10 +151,10 @@ export async function gerarLinkDePagamento(
         return recusar(
           409,
           "sem_link_de_pagamento",
-          "Não há cobrança aberta para pagar agora. Atualize o cartão em Gerenciar pagamento: a próxima tentativa sai sozinha.",
+          "There's no open charge to pay right now. Update the card in Manage payment: the next attempt goes out on its own.",
         );
       }
-      return recusar(409, "pagamento_em_andamento", "Você já tem um pagamento em andamento. Use o link para concluir.", { link_de_pagamento: url.vivo });
+      return recusar(409, "pagamento_em_andamento", "You already have a payment in progress. Use the link to complete it.", { link_de_pagamento: url.vivo });
     }
     return { ok: true, url: url.url };
   } catch (e) {
@@ -169,7 +169,7 @@ export async function gerarLinkDePagamento(
         motivo: e instanceof Error && e.message.startsWith("cobranca:") ? e.message : null,
         codigo: (e as { code?: unknown } | null)?.code ?? null,
       });
-      return recusar(500, "internal_error", "Não foi possível gerar o link de pagamento. Tente de novo em instantes.");
+      return recusar(500, "internal_error", "We couldn't generate the payment link. Try again in a moment.");
     }
     // Só metadados técnicos: nunca Error, description, corpo, URL ou credencial.
     logger.warn("cobranca: checkout recusado pelo provedor", {
@@ -183,7 +183,7 @@ export async function gerarLinkDePagamento(
     if (e.codigo === "invalid_cpfCnpj") {
       // Dígitos certos e o Asaas recusou (o CNPJ alfanumérico, por exemplo): é o
       // documento, e quem clicou consegue resolver. Nunca o 502 "fale com quem administra".
-      return recusar(422, "documento_recusado", "O provedor de pagamento não aceitou este CPF ou CNPJ. Confira o número ou informe outro documento.");
+      return recusar(422, "documento_recusado", "The payment provider didn't accept this tax ID (CPF or CNPJ). Check the number or enter another document.");
     }
     const r = recusaDoProvedor(e);
     return recusar(r.status, r.code, r.message);

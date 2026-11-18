@@ -47,17 +47,17 @@ const TRES_AVISOS = [
   {
     code: "silencio_sem_teto",
     message:
-      "Sem “silêncio máximo”, o fluxo alcança TODO contato calado há mais que o mínimo — inclusive quem sumiu há meses — e começa para todos eles na primeira varredura, um minuto depois de publicar.",
+      "Without a “maximum silence”, the flow reaches EVERY contact silent for longer than the minimum — including those who disappeared months ago — and starts for all of them on the first sweep, one minute after publishing.",
   },
   {
     code: "silencio_sem_limite_de_repeticoes",
     message:
-      "Sem limite de repetições, a pausa só ESPAÇA os reinícios: quem nunca responde volta a receber o fluxo a cada pausa, indefinidamente.",
+      "Without a repetition limit, the pause only SPACES OUT the restarts: someone who never replies keeps receiving the flow after each pause, indefinitely.",
   },
   {
     code: "silencio_alcanca_nao_atendido",
     message:
-      "O silêncio conta da última mensagem do CLIENTE, e mensagem da equipe não zera essa conta: quem escreveu e não foi atendido também entra no fluxo. Ligue “Só começar se a equipe já respondeu a última mensagem do cliente” se o fluxo é para quem sumiu, não para quem está esperando.",
+      "Silence is counted from the CUSTOMER's last message, and a team message doesn't reset that count: someone who wrote and wasn't helped also enters the flow. Turn on “Only start if the team has already replied to the customer's last message” if the flow is for people who went quiet, not for people who are waiting.",
   },
 ];
 
@@ -84,7 +84,7 @@ describe("avisos na publicação", () => {
   it("o «Fluxo publicado.» continua aparecendo — o aviso não substitui o sucesso", async () => {
     await publicar({ id: FLUXO, avisos: TRES_AVISOS });
 
-    expect(sucesso).toHaveBeenCalledWith("Fluxo publicado.");
+    expect(sucesso).toHaveBeenCalledWith("Flow published.");
     expect(erro).not.toHaveBeenCalled();
   });
 
@@ -100,7 +100,7 @@ describe("avisos na publicação", () => {
     await publicar({ id: FLUXO, avisos: [] });
 
     expect(aviso).not.toHaveBeenCalled();
-    expect(sucesso).toHaveBeenCalledWith("Fluxo publicado.");
+    expect(sucesso).toHaveBeenCalledWith("Flow published.");
   });
 
   it("apenas UM aviso pendente: só ele é mostrado", async () => {
@@ -114,7 +114,7 @@ describe("avisos na publicação", () => {
     await publicar({ id: FLUXO, status: "active" });
 
     expect(aviso).not.toHaveBeenCalled();
-    expect(sucesso).toHaveBeenCalledWith("Fluxo publicado.");
+    expect(sucesso).toHaveBeenCalledWith("Flow published.");
     expect(erro).not.toHaveBeenCalled();
   });
 

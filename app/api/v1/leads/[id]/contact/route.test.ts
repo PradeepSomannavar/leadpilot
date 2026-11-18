@@ -42,7 +42,7 @@ describe("criar contato no negócio · autorização", () => {
   it("ignora a organização e vínculo do corpo; usa sessão e card do path", async () => {
     const res = await POST(
       req({
-        name: "Pessoa",
+        name: "Person",
         phone_number: "+5511999998888",
         organization_id: "org-alheia",
         contact_id: "existing",
@@ -61,7 +61,7 @@ describe("criar contato no negócio · autorização", () => {
     );
   });
   it("readonly interrompe antes de criar", async () => {
-    vi.mocked(requireSupportWrite).mockResolvedValue(fail("forbidden", "Somente leitura", 403));
+    vi.mocked(requireSupportWrite).mockResolvedValue(fail("forbidden", "Read only", 403));
     expect((await POST(req({ phone_number: "+5511999998888" }), ctx)).status).toBe(403);
     expect(requireRole).not.toHaveBeenCalled();
     expect(createContactHandler).not.toHaveBeenCalled();
@@ -76,7 +76,7 @@ describe("criar contato no negócio · autorização", () => {
     expect(createContactHandler).not.toHaveBeenCalled();
   });
   it("telefone sem DDD não passa na validação", async () => {
-    expect((await POST(req({ name: "Pessoa", phone_number: "2655-9389" }), ctx)).status).toBe(422);
+    expect((await POST(req({ name: "Person", phone_number: "2655-9389" }), ctx)).status).toBe(422);
     expect(createContactHandler).not.toHaveBeenCalled();
   });
 });
@@ -88,7 +88,7 @@ describe("criar contato no negócio · dono da conversa no modo own", () => {
   const atorPassado = () => vi.mocked(createContactHandler).mock.calls[0]![1].actor;
   it("Atendente: a conversa nasce dele, e o papel do corpo é ignorado", async () => {
     const res = await POST(
-      req({ name: "Pessoa", phone_number: "+5511999998888", role: "manager" }),
+      req({ name: "Person", phone_number: "+5511999998888", role: "manager" }),
       ctx,
     );
     expect(res.status).toBe(201);
@@ -100,7 +100,7 @@ describe("criar contato no negócio · dono da conversa no modo own", () => {
       user: { id: "user-g", idioma: "pt-BR" },
       org: { orgId: "org-a", role: "manager" },
     } as never);
-    const res = await POST(req({ name: "Pessoa", phone_number: "+5511999998888" }), ctx);
+    const res = await POST(req({ name: "Person", phone_number: "+5511999998888" }), ctx);
     expect(res.status).toBe(201);
     expect(atorPassado()).toEqual({ type: "user", id: "user-g", role: "manager" });
     expect(donoDaConversaDoCadastro(atorPassado(), "own")).toBeNull();

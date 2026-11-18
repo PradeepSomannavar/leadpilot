@@ -26,8 +26,8 @@ export function AjustesDeEstilo() {
 
   return (
     <Card className="space-y-2 p-4" data-testid="ajustes-de-estilo">
-      <h3 className="text-sm font-medium">{t("Estilo de resposta")}</h3>
-      <p className="text-xs text-muted-foreground">{t("Antes de cada mensagem sair")}</p>
+      <h3 className="text-sm font-medium">{t("Response style")}</h3>
+      <p className="text-xs text-muted-foreground">{t("Before each message goes out")}</p>
       <div className="flex items-center gap-3">
         <Switch
           data-testid="ajuste-sem-travessao-longo"
@@ -41,10 +41,10 @@ export function AjustesDeEstilo() {
         <code className="rounded-md bg-muted px-2 py-1 text-xs">— → ,</code>
         <span className="text-xs text-muted-foreground">
           {consulta.isLoading
-            ? t("carregando…")
+            ? t("loading…")
             : ligado
-              ? t("Ligada por você")
-              : t("Desligada por você")}
+              ? t("Turned on by you")
+              : t("Turned off by you")}
         </span>
       </div>
     </Card>

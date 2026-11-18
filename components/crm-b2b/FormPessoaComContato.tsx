@@ -75,10 +75,10 @@ export function FormPessoaComContato({
         // cada uma com o seu literal — t() não recebe chave montada em runtime.
         const doServidor = campo || json?.error?.message;
         const traduzidas: Record<string, string> = {
-          "E-mail inválido.": t("E-mail inválido."),
-          "Já existe um contato com este telefone.": t("Já existe um contato com este telefone."),
+          "E-mail inválido.": t("Invalid email."),
+          "Já existe um contato com este telefone.": t("A contact with this phone number already exists."),
         };
-        setErro(doServidor ? (traduzidas[doServidor] ?? doServidor) : t("Não foi possível salvar."));
+        setErro(doServidor ? (traduzidas[doServidor] ?? doServidor) : t("Couldn't save."));
         return;
       }
       onSalvo();
@@ -90,7 +90,7 @@ export function FormPessoaComContato({
   return (
     <form onSubmit={(e) => void salvar(e)} className="grid gap-3">
       <div className="grid gap-1.5">
-        <Label htmlFor="pc-nome">{t("Nome")}</Label>
+        <Label htmlFor="pc-nome">{t("Name")}</Label>
         <Input
           id="pc-nome"
           autoFocus
@@ -101,7 +101,7 @@ export function FormPessoaComContato({
       </div>
       <CamposDoVinculo valor={vinculo} onChange={setVinculo} />
       <div className="grid gap-1.5">
-        <Label htmlFor="pc-telefone">{t("Telefone / WhatsApp")}</Label>
+        <Label htmlFor="pc-telefone">{t("Phone / WhatsApp")}</Label>
         <Input
           id="pc-telefone"
           inputMode="tel"
@@ -111,7 +111,7 @@ export function FormPessoaComContato({
         />
       </div>
       <div className="grid gap-1.5">
-        <Label htmlFor="pc-email">{t("E-mail")}</Label>
+        <Label htmlFor="pc-email">{t("Email")}</Label>
         <Input
           id="pc-email"
           type="email"
@@ -120,7 +120,7 @@ export function FormPessoaComContato({
         />
       </div>
       <p className="text-xs text-muted-foreground">
-        {t("Sem telefone nem e-mail, só a pessoa é cadastrada, ligada à empresa.")}
+        {t("Without a phone or email, only the person is registered, linked to the company.")}
       </p>
       {erro ? (
         <p className="text-sm text-destructive" role="alert">
@@ -132,7 +132,7 @@ export function FormPessoaComContato({
           {rotuloSecundario}
         </Button>
         <Button type="submit" disabled={salvando || !nome.trim()}>
-          {salvando ? t("Salvando…") : t("Salvar")}
+          {salvando ? t("Saving…") : t("Save")}
         </Button>
       </div>
     </form>

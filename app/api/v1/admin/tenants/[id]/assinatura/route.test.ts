@@ -108,7 +108,7 @@ describe.each([
     expect(h.banco.cadeias).toEqual([]);
   });
   it("support_readonly → 403 forbidden_scope", async () => {
-    h.escrita.mockRejectedValueOnce(new EscritaDePlatformAdminNegada("forbidden_scope", "somente leitura"));
+    h.escrita.mockRejectedValueOnce(new EscritaDePlatformAdminNegada("forbidden_scope", "read-only"));
     const res = await handler(pedido(metodo, corpo), ctx());
     expect(res.status).toBe(403);
     expect((await res.json()).error.code).toBe("forbidden_scope");

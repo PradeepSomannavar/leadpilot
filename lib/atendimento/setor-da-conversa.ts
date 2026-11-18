@@ -225,7 +225,7 @@ export async function definirSetorDaConversa(entrada: EntradaDoSetor): Promise<R
     return { ok: false, motivo: "falha_ao_gravar", mensagem: erroConversa.message };
   }
   if (!conversaCrua) {
-    return { ok: false, motivo: "conversa_nao_encontrada", mensagem: "Conversa não encontrada." };
+    return { ok: false, motivo: "conversa_nao_encontrada", mensagem: "Conversation not found." };
   }
   const conversa = conversaCrua as ConversaDoSetor;
 
@@ -236,7 +236,7 @@ export async function definirSetorDaConversa(entrada: EntradaDoSetor): Promise<R
     return {
       ok: false,
       motivo: "conversa_encerrada",
-      mensagem: "A conversa está encerrada e não aceita mais setor.",
+      mensagem: "The conversation is closed and no longer accepts a department.",
     };
   }
 
@@ -266,7 +266,7 @@ export async function definirSetorDaConversa(entrada: EntradaDoSetor): Promise<R
       return { ok: false, motivo: "falha_ao_gravar", mensagem: erroSetor.message };
     }
     if (!setor) {
-      return { ok: false, motivo: "setor_inexistente", mensagem: "Setor inexistente nesta organização." };
+      return { ok: false, motivo: "setor_inexistente", mensagem: "Department doesn't exist in this organization." };
     }
   }
 

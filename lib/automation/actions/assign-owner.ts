@@ -455,7 +455,7 @@ async function executarDestinoDinamico(
       detail: {
         destino: destino.motivo,
         explicacao:
-          "Ninguém pôde receber este negócio: o responsável e a carteira do cliente não existem ou estão fora da equipe, e o fallback também não pôde atender. O negócio ficou sem responsável.",
+          "Nobody could receive this deal: the owner and the customer's portfolio don't exist or are off the team, and the fallback couldn't take it either. The deal was left without an owner.",
         ...(destino.descartes.length > 0 ? { descartes: destino.descartes } : {}),
       },
     };

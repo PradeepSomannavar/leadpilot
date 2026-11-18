@@ -65,7 +65,7 @@ test("F0/F1 — o painel abre agrupado, explica os pontos e diz a origem", async
   await page.goto("/app/ai/providers");
   await page.waitForSelector('[data-testid="painel-de-provedores"]', { timeout: 30_000 });
 
-  await expect(page.getByRole("heading", { name: "Provedores de IA" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "AI providers" })).toBeVisible();
   // A frase de abertura conta ao operador a dimensão do que ele controla — e o
   // número vem do REGISTRO, não cravado aqui.
   //
@@ -86,7 +86,7 @@ test("F0/F1 — o painel abre agrupado, explica os pontos e diz a origem", async
   await page.click('[data-testid="avancado-entender"]');
   const cartao = page.locator('[data-testid="ponto-stage_classifier"]');
   await expect(cartao).toBeVisible();
-  await expect(cartao).toContainText("Se falhar:");
+  await expect(cartao).toContainText("If it fails:");
   await expect(page.locator('[data-testid="origem-stage_classifier"]')).toContainText(
     /padrão da organização|painel|instalação|agente/i,
   );
@@ -243,14 +243,14 @@ test("F1/F3 — a catraca RECUSA modelo sem ferramentas no ponto que cria o lead
 
   const cartao = page.locator('[data-testid="ponto-operator_turn"]');
   await expect(cartao).toBeVisible();
-  await expect(cartao).toContainText("precisa de ferramentas");
+  await expect(cartao).toContainText("needs tools");
   await page.screenshot({ path: "evidence/provedores/06-exige-ferramentas.png", fullPage: true });
 });
 
 test("F2 — a tela de execuções abre e responde 'está tudo bem?'", async ({ page }) => {
   await page.goto("/app/ai/runs");
   await page.waitForSelector('[data-testid="execucoes-de-ia"]', { timeout: 30_000 });
-  await expect(page.getByRole("heading", { name: "Execuções de IA" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "AI runs" })).toBeVisible();
   // O resumo vem ANTES da lista — é o que a tela responde primeiro.
   await expect(page.locator('[data-testid="resumo"]')).toBeVisible();
   await expect(page.locator('[data-testid="filtro-erros"]')).toBeVisible();
@@ -347,9 +347,9 @@ test("o follow-up tem modelo próprio — está em 'Atender o cliente', aceita e
   const cartao = page.locator('[data-testid="ponto-followup_turn"]');
   await expect(cartao).toBeVisible();
   // Dentro do grupo certo, com o nome que a pessoa reconhece.
-  await expect(page.locator('[data-testid="papel-atender"]')).toContainText("Escrever o follow-up");
-  await expect(cartao).toContainText("precisa de ferramentas");
-  await expect(cartao).toContainText("Se falhar:");
+  await expect(page.locator('[data-testid="papel-atender"]')).toContainText("Write the follow-up");
+  await expect(cartao).toContainText("needs tools");
+  await expect(cartao).toContainText("If it fails:");
   await page.screenshot({ path: "evidence/modelo-do-follow-up/01-ponto-no-painel.png", fullPage: true });
 
   await page.click('[data-testid="provider-followup_turn"]');

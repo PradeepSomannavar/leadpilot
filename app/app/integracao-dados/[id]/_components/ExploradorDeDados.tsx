@@ -286,21 +286,21 @@ export function ExploradorDeDados({ connectionId, soLiberadas = false }: Props) 
     <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-[280px_1fr]">
       {/* ─── Árvore de tabelas ─── */}
       <aside className="flex min-h-0 flex-col rounded-md border">
-        <div className="border-b px-3 py-2 text-sm font-medium">{t("Tabelas")}</div>
+        <div className="border-b px-3 py-2 text-sm font-medium">{t("Tables")}</div>
         <div className="min-h-0 flex-1 overflow-y-auto p-2">
           {catalogo.isLoading && (
             <div className="flex items-center gap-2 p-3 text-sm text-muted-foreground">
-              <CircleNotch size={16} className="animate-spin" aria-hidden /> {t("Lendo o catálogo…")}
+              <CircleNotch size={16} className="animate-spin" aria-hidden /> {t("Reading the catalog…")}
             </div>
           )}
           {catalogo.isError && (
-            <p className="p-3 text-sm text-destructive">{t("Não foi possível ler o catálogo.")}</p>
+            <p className="p-3 text-sm text-destructive">{t("Couldn't read the catalog.")}</p>
           )}
           {catalogo.isSuccess && porSchema.length === 0 && (
             <p className="p-3 text-sm text-muted-foreground">
               {soLiberadas
-                ? t("Nenhuma tabela liberada ainda. Marque acima, em “O que o assistente pode ver”, as que podem ser lidas.")
-                : t("Este banco não tem tabelas visíveis.")}
+                ? t("No table allowed yet. Check above, in “What the assistant can see”, the ones that can be read.")
+                : t("This database has no visible tables.")}
             </p>
           )}
           {porSchema.map(([schema, tabelas]) => (
@@ -335,7 +335,7 @@ export function ExploradorDeDados({ connectionId, soLiberadas = false }: Props) 
       <section className="flex min-h-0 flex-col rounded-md border">
         {!selecionada && (
           <div className="flex flex-1 items-center justify-center p-10 text-center text-sm text-muted-foreground">
-            {t("Escolha uma tabela à esquerda para ver os dados.")}
+            {t("Choose a table on the left to see the data.")}
           </div>
         )}
 
@@ -347,7 +347,7 @@ export function ExploradorDeDados({ connectionId, soLiberadas = false }: Props) 
                   {selecionada.schema}.{selecionada.nome}
                 </span>
                 <span className="text-muted-foreground">
-                  ~{selecionada.estimativaLinhas.toLocaleString()} {t("linhas (estimativa)")}
+                  ~{selecionada.estimativaLinhas.toLocaleString()} {t("rows (estimate)")}
                 </span>
               </div>
               <div className="flex items-center gap-2">
@@ -358,13 +358,13 @@ export function ExploradorDeDados({ connectionId, soLiberadas = false }: Props) 
                     setOffset(0);
                   }}
                 >
-                  <SelectTrigger className="h-8 w-[110px]" aria-label={t("Linhas por página")}>
+                  <SelectTrigger className="h-8 w-[110px]" aria-label={t("Rows per page")}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
                     {TAMANHOS.map((tam) => (
                       <SelectItem key={tam} value={String(tam)}>
-                        {tam} / {t("pág.")}
+                        {tam} / {t("p.")}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -375,7 +375,7 @@ export function ExploradorDeDados({ connectionId, soLiberadas = false }: Props) 
                   className="h-8 w-8"
                   disabled={offset === 0}
                   onClick={() => setOffset(Math.max(0, offset - limite))}
-                  aria-label={t("Página anterior")}
+                  aria-label={t("Previous page")}
                 >
                   <CaretLeft size={14} aria-hidden />
                 </Button>
@@ -385,7 +385,7 @@ export function ExploradorDeDados({ connectionId, soLiberadas = false }: Props) 
                   className="h-8 w-8"
                   disabled={linhas.length < limite}
                   onClick={() => setOffset(offset + limite)}
-                  aria-label={t("Próxima página")}
+                  aria-label={t("Next page")}
                 >
                   <CaretRight size={14} aria-hidden />
                 </Button>
@@ -395,18 +395,18 @@ export function ExploradorDeDados({ connectionId, soLiberadas = false }: Props) 
             <div className="min-h-0 flex-1 overflow-auto">
               {dados.isLoading && (
                 <div className="flex items-center gap-2 p-6 text-sm text-muted-foreground">
-                  <CircleNotch size={16} className="animate-spin" aria-hidden /> {t("Carregando dados…")}
+                  <CircleNotch size={16} className="animate-spin" aria-hidden /> {t("Loading data…")}
                 </div>
               )}
 
               {dados.isError && !dados.isLoading && (
                 <p className="p-6 text-sm text-destructive">
-                  {t("Não foi possível consultar esta tabela agora.")}
+                  {t("Couldn't query this table right now.")}
                 </p>
               )}
 
               {!dados.isLoading && !dados.isError && linhas.length === 0 && (
-                <p className="p-6 text-sm text-muted-foreground">{t("Nenhuma linha retornada.")}</p>
+                <p className="p-6 text-sm text-muted-foreground">{t("No rows returned.")}</p>
               )}
 
               {linhas.length > 0 && (
@@ -431,7 +431,7 @@ export function ExploradorDeDados({ connectionId, soLiberadas = false }: Props) 
                               type="button"
                               onClick={() => ordenarPor(coluna)}
                               className="inline-flex max-w-full items-center gap-1 hover:underline"
-                              title={ehPk ? t("Chave primária") : undefined}
+                              title={ehPk ? t("Primary key") : undefined}
                             >
                               {ehPk && (
                                 <span className="rounded-md bg-surface-elevated px-1 text-[10px] font-semibold text-text-muted">
@@ -449,8 +449,8 @@ export function ExploradorDeDados({ connectionId, soLiberadas = false }: Props) 
                             <span
                               role="separator"
                               aria-orientation="vertical"
-                              aria-label={t("Ajustar largura da coluna")}
-                              title={t("Arraste para ajustar a largura")}
+                              aria-label={t("Adjust column width")}
+                              title={t("Drag to adjust the width")}
                               tabIndex={0}
                               onPointerDown={(evento) =>
                                 iniciarRedimensionamentoColuna(evento, coluna)
@@ -494,8 +494,8 @@ export function ExploradorDeDados({ connectionId, soLiberadas = false }: Props) 
                               <span
                                 role="separator"
                                 aria-orientation="horizontal"
-                                aria-label={t("Ajustar altura da linha")}
-                                title={t("Arraste para ajustar a altura")}
+                                aria-label={t("Adjust row height")}
+                                title={t("Drag to adjust the height")}
                                 tabIndex={0}
                                 onPointerDown={(evento) =>
                                   iniciarRedimensionamentoLinha(evento, chaveLinha)
@@ -518,7 +518,7 @@ export function ExploradorDeDados({ connectionId, soLiberadas = false }: Props) 
             <div className="border-t px-3 py-2 text-xs text-muted-foreground">
               {linhas.length > 0
                 ? `${offset + 1}–${offset + linhas.length}`
-                : t("nada a mostrar")}
+                : t("nothing to show")}
             </div>
           </>
         )}

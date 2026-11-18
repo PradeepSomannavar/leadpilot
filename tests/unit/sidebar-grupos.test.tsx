@@ -77,7 +77,7 @@ describe("Sidebar agrupado", () => {
       .filter(Boolean);
     // Organização não tem título aqui: seu hub (Configurações) vive no rodapé
     // fixo, fora da área que rola — medido, ele caía fora da dobra até em 1080px.
-    expect(titulos).toEqual(["Atendimento", "CRM", "Agente de IA", "Canais", "Análise"]);
+    expect(titulos).toEqual(["Support", "CRM", "AI agent", "Channels", "Analytics"]);
   });
 
   it("leva às Etapas do funil pelo CRM, e não por Configurações", () => {
@@ -93,7 +93,7 @@ describe("Sidebar agrupado", () => {
     // ela desemboca na tela é o e2e `navegacao.spec.ts` que percorre, clicando.
     const hub = screen.getByRole("link", { name: /Ver tudo em CRM/ });
     expect(hub).toHaveAttribute("href", "/app/crm");
-    expect(screen.queryByRole("link", { name: "Etapas do funil" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Pipeline stages" })).toBeNull();
   });
 
   it("o número de Casos mora no item de Casos, o da Fila no de Inbox e o de Tarefas no de Tarefas", () => {
@@ -111,7 +111,7 @@ describe("Sidebar agrupado", () => {
     // é do item que leva à tela de Tarefas (#3938).
     expect(tarefas[0]!.closest("a")).toHaveAttribute("href", "/app/tasks");
     // Roteadores saiu do menu para Casos caber (a folga era menos de uma linha).
-    expect(screen.queryByRole("link", { name: "Roteadores" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Routers" })).toBeNull();
     cleanup();
     // Recolhido, o contador vira ponto — é o componente que decide, com esta dica.
     render(<Sidebar collapsed />);
@@ -122,7 +122,7 @@ describe("Sidebar agrupado", () => {
   it("e os dois itens de funil não disputam o mesmo nome", () => {
     comoPapel("admin");
     render(<Sidebar collapsed={false} />);
-    expect(screen.getByRole("link", { name: "Funis" })).toHaveAttribute("href", "/app/kanban");
+    expect(screen.getByRole("link", { name: "Pipelines" })).toHaveAttribute("href", "/app/kanban");
   });
 
   it("desenterra Audit Log — e Nuvemshop ficou de fora, por escolha", () => {
@@ -161,7 +161,7 @@ describe("Sidebar agrupado", () => {
     const config = screen.getByRole("link", { name: /Configurações/ });
     expect(config).toHaveAttribute("href", "/app/settings");
     // Fora da <nav> que rola.
-    const nav = screen.getByRole("navigation", { name: "Navegação principal" });
+    const nav = screen.getByRole("navigation", { name: "Main navigation" });
     expect(nav.contains(config)).toBe(false);
   });
 
@@ -170,8 +170,8 @@ describe("Sidebar agrupado", () => {
     comoPapel("agent");
     render(<Sidebar collapsed={false} />);
     const titulos = screen.getAllByRole("heading").map((el) => el.textContent?.trim());
-    expect(titulos).not.toContain("Canais");
-    expect(titulos).toContain("Atendimento");
+    expect(titulos).not.toContain("Channels");
+    expect(titulos).toContain("Support");
   });
 
   it("oferece o hub dos grupos que têm um", () => {
@@ -192,7 +192,7 @@ describe("Sidebar agrupado", () => {
     render(<Sidebar collapsed={false} />);
     expect(screen.getByRole("link", { name: /Inbox/ })).toHaveAttribute("aria-current", "page");
     // "Kanban" saiu da interface; o item da mesma URL agora se chama "Funis".
-    expect(screen.getByRole("link", { name: "Funis" })).not.toHaveAttribute("aria-current");
+    expect(screen.getByRole("link", { name: "Pipelines" })).not.toHaveAttribute("aria-current");
   });
 
   /**

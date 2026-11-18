@@ -75,7 +75,7 @@ export async function DELETE(req: NextRequest): Promise<Response> {
   const bruto = await req.json().catch(() => ({}));
   const lido = corpo.safeParse(bruto);
   if (!lido.success) {
-    return fail("validation_failed", t("Corpo inválido para desconectar."), 422, { requestId });
+    return fail("validation_failed", t("Invalid body to disconnect."), 422, { requestId });
   }
   if (lido.data.user_id && lido.data.user_id !== user.id) {
     // Desconectar a agenda de OUTRA pessoa é ato de gestão, não de uso.
@@ -103,7 +103,7 @@ export async function DELETE(req: NextRequest): Promise<Response> {
   if (!conexoes || conexoes.length === 0) {
     // 404 e não 200: dizer "desconectei" sobre o que não existe é a mesma
     // família de mentira que o "Marcado ✓" sem linha no banco.
-    return fail("not_found", t("Não há agenda do Google conectada para esta pessoa."), 404, {
+    return fail("not_found", t("This person doesn't have a Google Calendar connected."), 404, {
       requestId,
     });
   }

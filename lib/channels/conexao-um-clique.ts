@@ -102,7 +102,7 @@ async function chaveOuRecusa(): Promise<string> {
   const chave = await chaveDaInstalacao();
   if (!chave) {
     throw new ErroDaConexaoUmClique(
-      "Esta instalação não tem conta no provedor para conectar com um clique. Use a sua própria chave.",
+      "This installation doesn't have a provider account for one-click connection. Use your own key.",
       404,
       "not_found",
     );
@@ -147,7 +147,7 @@ async function conferirVagaDoPlano(
 function recusarSeHaChavePropria(existente: PartnerSession | null): void {
   if (existente && !existente.archivedAt && !existente.pelaInstalacao) {
     throw new ErroDaConexaoUmClique(
-      "Este número foi conectado com a chave própria da organização. Para conectar pela instalação, exclua a conexão atual em Conexões antes.",
+      "This number was connected with the organization's own key. To connect through the installation, delete the current connection in Connections first.",
       409,
       "state_conflict",
     );
@@ -173,7 +173,7 @@ async function gravarConexao(
   const segredoCifrado = await encryptWebhookSecret(admin, segredo);
   if (!segredoCifrado) {
     throw new ErroDaConexaoUmClique(
-      "cifra indisponível nesta instalação — a conexão não foi gravada",
+      "encryption unavailable in this installation — the connection wasn't saved",
     );
   }
   const displayName = existente?.displayName || conta.nome || PARTNER_CHANNEL_LABEL;
@@ -270,7 +270,7 @@ export async function concluirConexaoUmClique(
   const estado = verificarEstadoDaVolta(volta.estado, { segredo: ctx.segredo, agora: ctx.agora });
   if (!estado || estado.organizationId !== ctx.organizationId) {
     throw new ErroDaConexaoUmClique(
-      "Esta volta da conexão não é válida ou expirou. Conecte de novo.",
+      "This connection callback isn't valid or has expired. Connect again.",
       400,
     );
   }
@@ -281,7 +281,7 @@ export async function concluirConexaoUmClique(
     volta.profileId !== estado.profileId
   ) {
     throw new ErroDaConexaoUmClique(
-      "Esta volta da conexão não é válida ou expirou. Conecte de novo.",
+      "This connection callback isn't valid or has expired. Connect again.",
       400,
     );
   }
@@ -289,7 +289,7 @@ export async function concluirConexaoUmClique(
   const conta = await contaConectadaNoPerfil(chave, estado.profileId, volta.accountId);
   if (!conta) {
     throw new ErroDaConexaoUmClique(
-      "O provedor não confirmou este número no perfil da organização. Conecte de novo.",
+      "The provider didn't confirm this number on the organization's profile. Connect again.",
     );
   }
   const existente = await findPartnerSession(admin, ctx.organizationId);

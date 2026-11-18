@@ -64,7 +64,7 @@ describe("Connect rate na tela", () => {
     expect(rotulos).toHaveLength(16);
     expect(rotulos[11]).toBe("Connect rate");
     expect(rotulos[10]).toBe("CTR");
-    expect(rotulos[12]).toBe("Frequência");
+    expect(rotulos[12]).toBe("Frequency");
   });
 
   it("leva a fórmula no `title`, como o Hook Rate leva o numerador", () => {
@@ -74,7 +74,7 @@ describe("Connect rate na tela", () => {
       .getAllByRole("columnheader")
       .find((th) => (th.textContent ?? "").includes("Connect rate"));
 
-    expect(coluna?.getAttribute("title")).toBe("Visualizações da página ÷ cliques no link");
+    expect(coluna?.getAttribute("title")).toBe("Page views ÷ link clicks");
   });
 
   it("formata o percentual como as colunas de porcentagem vizinhas", () => {

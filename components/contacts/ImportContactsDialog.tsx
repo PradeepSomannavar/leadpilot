@@ -43,14 +43,14 @@ export function ImportContactsDialog({ open, onOpenChange }: Props) {
     try {
       const r = await importar.mutateAsync(file);
       setResumo(r);
-      if (r.imported > 0) toast.success(`${r.imported} ${t("contato(s) importado(s)")}`);
-      if (r.errors.length > 0) toast.warning(`${r.errors.length} ${t("linha(s) com problema")}`);
+      if (r.imported > 0) toast.success(`${r.imported} ${t("contact(s) imported")}`);
+      if (r.errors.length > 0) toast.warning(`${r.errors.length} ${t("row(s) with issues")}`);
     } catch (err) {
       // Falha de requisição (arquivo grande, formato errado…): mostra no rodapé.
       const msg =
         err instanceof Error && err.message
           ? t(err.message)
-          : t("Não foi possível importar o arquivo.");
+          : t("Couldn't import the file.");
       toast.error(msg);
     }
   }
@@ -65,10 +65,10 @@ export function ImportContactsDialog({ open, onOpenChange }: Props) {
     >
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t("Importar contatos de planilha")}</DialogTitle>
+          <DialogTitle>{t("Import contacts from spreadsheet")}</DialogTitle>
           <DialogDescription>
             {t(
-              "Envie um arquivo .csv com cabeçalho — colunas reconhecidas: nome, telefone, email, cpf, nascimento, tags. Excel: use “Salvar como” → “CSV UTF-8”. Máximo de 500 linhas por arquivo.",
+              "Upload a .csv file with a header row — recognized columns: name, phone, email, cpf, birthdate, tags. Excel: use “Save As” → “CSV UTF-8”. Maximum of 500 rows per file.",
             )}
           </DialogDescription>
         </DialogHeader>
@@ -77,7 +77,7 @@ export function ImportContactsDialog({ open, onOpenChange }: Props) {
           {!resumo && (
             <>
               <div className="space-y-2">
-                <Label htmlFor="csv-file">{t("Arquivo CSV")}</Label>
+                <Label htmlFor="csv-file">{t("CSV file")}</Label>
                 <Input
                   id="csv-file"
                   ref={inputRef}
@@ -98,10 +98,10 @@ export function ImportContactsDialog({ open, onOpenChange }: Props) {
                   onClick={() => onOpenChange(false)}
                   disabled={importar.isPending}
                 >
-                  {t("Cancelar")}
+                  {t("Cancel")}
                 </Button>
                 <Button type="submit" disabled={!file || importar.isPending}>
-                  {importar.isPending ? t("Importando…") : t("Importar")}
+                  {importar.isPending ? t("Importing…") : t("Import")}
                 </Button>
               </DialogFooter>
             </>
@@ -111,19 +111,19 @@ export function ImportContactsDialog({ open, onOpenChange }: Props) {
             <div className="space-y-3">
               <div className="flex flex-wrap gap-2 text-sm">
                 <span className="rounded-md bg-surface px-2 py-1">
-                  {resumo.total_linhas} {t("linha(s) lidas")}
+                  {resumo.total_linhas} {t("row(s) read")}
                 </span>
                 <span className="rounded-md px-2 py-1 font-medium">
-                  {resumo.imported} {t("importado(s)")}
+                  {resumo.imported} {t("imported")}
                 </span>
                 {resumo.skipped_duplicates > 0 && (
                   <span className="rounded-md bg-surface px-2 py-1">
-                    {resumo.skipped_duplicates} {t("já existente(s)")}
+                    {resumo.skipped_duplicates} {t("already existing")}
                   </span>
                 )}
                 {resumo.errors.length > 0 && (
                   <span className="rounded-md px-2 py-1 font-medium">
-                    {resumo.errors.length} {t("com erro")}
+                    {resumo.errors.length} {t("with error")}
                   </span>
                 )}
               </div>
@@ -132,7 +132,7 @@ export function ImportContactsDialog({ open, onOpenChange }: Props) {
                 <div className="max-h-48 space-y-1 overflow-y-auto rounded-md border border-border p-2 text-sm">
                   {resumo.errors.map((err) => (
                     <p key={err.linha}>
-                      {t("Linha")} {err.linha}: {err.motivo}
+                      {t("Row")} {err.linha}: {err.motivo}
                     </p>
                   ))}
                 </div>
@@ -140,10 +140,10 @@ export function ImportContactsDialog({ open, onOpenChange }: Props) {
 
               <DialogFooter>
                 <Button type="button" variant="ghost" onClick={reset}>
-                  {t("Importar outro arquivo")}
+                  {t("Import another file")}
                 </Button>
                 <Button type="button" onClick={() => onOpenChange(false)}>
-                  {t("Concluir")}
+                  {t("Finish")}
                 </Button>
               </DialogFooter>
             </div>

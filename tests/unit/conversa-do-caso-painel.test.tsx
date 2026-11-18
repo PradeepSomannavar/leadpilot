@@ -89,11 +89,11 @@ describe("CaseChatPanel — os rótulos que NÃO podem colidir com os e2e obriga
     comChat(dados());
     pintar();
 
-    expect(screen.getByRole("button", { name: "Perguntar" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Enviar" })).not.toBeInTheDocument();
-    expect(screen.getByPlaceholderText("Pergunte à IA sobre este caso…")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Ask" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Send" })).not.toBeInTheDocument();
+    expect(screen.getByPlaceholderText("Ask the AI about this case…")).toBeInTheDocument();
     expect(
-      screen.queryByPlaceholderText("Escreva sua resposta para a IA..."),
+      screen.queryByPlaceholderText("Write your response for the AI..."),
     ).not.toBeInTheDocument();
   });
 });
@@ -107,7 +107,7 @@ describe("CaseChatPanel — o que a tela promete sobre si mesma", () => {
     pintar();
     expect(
       screen.getByText(
-        "Conversa interna. O cliente não vê nada disto, e a IA aqui não envia mensagem nem muda o caso.",
+        "Internal conversation. The client doesn't see any of this, and the AI here doesn't send messages or change the case.",
       ),
     ).toBeInTheDocument();
   });
@@ -118,7 +118,7 @@ describe("CaseChatPanel — o que a tela promete sobre si mesma", () => {
     comChat(dados());
     pintar();
     expect(
-      screen.getByText("As perguntas dos colegas aparecem aqui em alguns segundos."),
+      screen.getByText("Your colleagues' questions appear here within a few seconds."),
     ).toBeInTheDocument();
   });
 });
@@ -128,10 +128,10 @@ describe("CaseChatPanel — vazio", () => {
     comChat(dados({ mensagens: [] }));
     pintar();
 
-    expect(screen.getByText("Pergunte antes de decidir.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Por que a IA não resolveu sozinha?" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "O que o cliente já tentou?" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "O que muda se eu concluir agora?" })).toBeInTheDocument();
+    expect(screen.getByText("Ask before deciding.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Why didn't the AI resolve this on its own?" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "What has the client already tried?" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "What changes if I close this now?" })).toBeInTheDocument();
   });
 
   it("a sugestão PREENCHE o campo e não gasta uma chamada paga", async () => {
@@ -140,10 +140,10 @@ describe("CaseChatPanel — vazio", () => {
     comChat(dados({ mensagens: [] }));
     pintar();
 
-    await userEvent.click(screen.getByRole("button", { name: "O que o cliente já tentou?" }));
+    await userEvent.click(screen.getByRole("button", { name: "What has the client already tried?" }));
 
-    expect(screen.getByPlaceholderText("Pergunte à IA sobre este caso…")).toHaveValue(
-      "O que o cliente já tentou?",
+    expect(screen.getByPlaceholderText("Ask the AI about this case…")).toHaveValue(
+      "What has the client already tried?",
     );
     expect(mutateMock).not.toHaveBeenCalled();
   });
@@ -159,18 +159,18 @@ describe("CaseChatPanel — instalação fresca, sem chave de IA", () => {
     comChat(dados({ estado: { ...ESTADO_BOM, ia_configurada: false } }));
     pintar();
 
-    expect(screen.queryByPlaceholderText("Pergunte à IA sobre este caso…")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Perguntar" })).not.toBeInTheDocument();
+    expect(screen.queryByPlaceholderText("Ask the AI about this case…")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Ask" })).not.toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: "Por que a IA não resolveu sozinha?" }),
+      screen.queryByRole("button", { name: "Why didn't the AI resolve this on its own?" }),
     ).not.toBeInTheDocument();
 
     expect(
       screen.getByText(
-        "Nenhum provedor de IA está configurado. Peça a quem administra para configurar em IA › Provedores.",
+        "No AI provider is configured. Ask an admin to configure it in AI › Providers.",
       ),
     ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Abrir IA › Provedores" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Open AI › Providers" })).toHaveAttribute(
       "href",
       "/app/ai/providers",
     );
@@ -182,10 +182,10 @@ describe("CaseChatPanel — recusas e avisos sobre o contato", () => {
     comChat(dados({ estado: { ...ESTADO_BOM, contato_anonimizado: true } }));
     pintar();
 
-    expect(screen.queryByPlaceholderText("Pergunte à IA sobre este caso…")).not.toBeInTheDocument();
+    expect(screen.queryByPlaceholderText("Ask the AI about this case…")).not.toBeInTheDocument();
     expect(
       screen.getByText(
-        "Este contato foi anonimizado a pedido dele. A IA não responde sobre casos de contato anonimizado.",
+        "This contact was anonymized at their request. The AI doesn't answer about cases with an anonymized contact.",
       ),
     ).toBeInTheDocument();
   });
@@ -196,11 +196,11 @@ describe("CaseChatPanel — recusas e avisos sobre o contato", () => {
 
     expect(
       screen.getByText(
-        "Este contato pediu para não receber mensagens. Dá para entender o caso aqui, mas nada pode ser enviado a ele.",
+        "This contact asked not to receive messages. You can review the case here, but nothing can be sent to them.",
       ),
     ).toBeInTheDocument();
     // Bloqueado NÃO é recusa: perguntar continua valendo.
-    expect(screen.getByRole("button", { name: "Perguntar" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Ask" })).toBeInTheDocument();
   });
 });
 
@@ -233,7 +233,7 @@ describe("CaseChatPanel — o atendimento mudou debaixo do caso", () => {
     pintar();
     expect(
       screen.getByText(
-        "O atendimento que originou este caso já foi encerrado e reaberto. A conversa abaixo pode não ser a que gerou o caso.",
+        "The conversation that originated this case has already been closed and reopened. The conversation below may not be the one that generated the case.",
       ),
     ).toBeInTheDocument();
   });
@@ -244,7 +244,7 @@ describe("CaseChatPanel — o atendimento mudou debaixo do caso", () => {
     // afirmar o que ninguém mediu.
     comChat(dados({ estado: { ...ESTADO_BOM, caso_obsoleto: null } }));
     pintar();
-    expect(screen.getByText("Não deu para conferir se o atendimento mudou.")).toBeInTheDocument();
+    expect(screen.getByText("Couldn't check whether the conversation changed.")).toBeInTheDocument();
   });
 });
 
@@ -254,16 +254,16 @@ describe("CaseChatPanel — conversa de outra pessoa", () => {
     // existência). Aqui o caso JÁ está na tela, então o 404 do chat significa
     // "a conversa é de outra pessoa" — e a frase diz o que fazer.
     comChat(undefined, {
-      error: new ApiError(404, "not_found", undefined, "req-1", "Caso não encontrado."),
+      error: new ApiError(404, "not_found", undefined, "req-1", "Case not found."),
     });
     pintar();
 
     expect(
       screen.getByText(
-        "Este atendimento é de outra pessoa. Peça para ela, ou para quem administra, se precisar acompanhar.",
+        "This conversation belongs to someone else. Ask them, or an admin, if you need to follow up.",
       ),
     ).toBeInTheDocument();
-    expect(screen.queryByPlaceholderText("Pergunte à IA sobre este caso…")).not.toBeInTheDocument();
+    expect(screen.queryByPlaceholderText("Ask the AI about this case…")).not.toBeInTheDocument();
   });
 });
 
@@ -274,7 +274,7 @@ describe("CaseChatPanel — a thread", () => {
       turn_id: "t-1",
       author_kind: "human",
       author_user_id: "u-1",
-      body: "Por que a IA não resolveu sozinha?",
+      body: "Why didn't the AI resolve this on its own?",
       error_code: null,
       agent_id: null,
       service_stale: false,
@@ -301,8 +301,8 @@ describe("CaseChatPanel — a thread", () => {
 
     const thread = screen.getByRole("log");
     expect(thread).toHaveAttribute("aria-live", "polite");
-    expect(within(thread).getByText("Pergunta da equipe")).toBeInTheDocument();
-    expect(within(thread).getByText("Por que a IA não resolveu sozinha?")).toBeInTheDocument();
+    expect(within(thread).getByText("Team question")).toBeInTheDocument();
+    expect(within(thread).getByText("Why didn't the AI resolve this on its own?")).toBeInTheDocument();
     // O nome da persona identifica QUEM respondeu — a promessa da feature.
     expect(within(thread).getByText("Ana")).toBeInTheDocument();
     expect(
@@ -343,7 +343,7 @@ describe("CaseChatPanel — a thread", () => {
 
     expect(
       screen.getByText(
-        "Nenhum provedor de IA está configurado. Peça a quem administra para configurar em IA › Provedores.",
+        "No AI provider is configured. Ask an admin to configure it in AI › Providers.",
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText("llm_not_configured")).not.toBeInTheDocument();
@@ -360,7 +360,7 @@ describe("CaseChatPanel — a thread", () => {
       }),
     );
     pintar();
-    expect(screen.getByText("Mensagem apagada a pedido do contato.")).toBeInTheDocument();
+    expect(screen.getByText("Message deleted at the contact's request.")).toBeInTheDocument();
   });
 });
 
@@ -370,8 +370,8 @@ describe("CaseChatPanel — pensando", () => {
     comChat(dados());
     pintar();
 
-    expect(screen.getByText("A IA está lendo o caso…")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Perguntando…" })).toBeDisabled();
+    expect(screen.getByText("The AI is reading the case…")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Asking…" })).toBeDisabled();
   });
 });
 
@@ -382,14 +382,14 @@ describe("CaseChatPanel — falhas da pergunta", () => {
       "orcamento_esgotado",
       undefined,
       "req-42",
-      "A IA parou porque o gasto do mês atingiu o limite definido. Ajuste em Uso de IA › Orçamento.",
+      "The AI stopped because this month's spend hit the defined limit. Adjust it in AI Usage › Budget.",
     );
     comChat(dados());
     pintar();
 
     expect(
       screen.getByText(
-        "A IA parou porque o gasto do mês atingiu o limite definido. Ajuste em Uso de IA › Orçamento.",
+        "The AI stopped because this month's spend hit the defined limit. Adjust it in AI Usage › Budget.",
       ),
     ).toBeInTheDocument();
     // O id é ANEXO, não a mensagem: quem lê não sabe o que é um uuid.
@@ -402,13 +402,13 @@ describe("CaseChatPanel — falhas da pergunta", () => {
       "rate_limited",
       undefined,
       "req-9",
-      "Muitas perguntas seguidas. Tente em um minuto.",
+      "Too many questions in a row. Try again in a minute.",
     );
     comChat(dados());
     pintar();
 
     expect(
-      screen.getByText("Você fez muitas perguntas seguidas. Tente de novo em um minuto."),
+      screen.getByText("You've asked too many questions in a row. Try again in a minute."),
     ).toBeInTheDocument();
   });
 
@@ -419,7 +419,7 @@ describe("CaseChatPanel — falhas da pergunta", () => {
 
     expect(
       screen.getByText(
-        "Não deu para responder agora. Tente de novo; se continuar, mande este código para quem instalou o sistema.",
+        "Couldn't respond right now. Try again; if it keeps happening, send this code to whoever installed the system.",
       ),
     ).toBeInTheDocument();
   });
@@ -432,7 +432,7 @@ describe("CaseChatPanel — mandar a pergunta", () => {
     comChat(dados());
     pintar();
 
-    const campo = screen.getByPlaceholderText("Pergunte à IA sobre este caso…");
+    const campo = screen.getByPlaceholderText("Ask the AI about this case…");
     await userEvent.click(campo);
     await userEvent.keyboard("Por que travou?");
     await userEvent.keyboard("{Enter}");
@@ -452,8 +452,8 @@ describe("CaseChatPanel — mandar a pergunta", () => {
     comChat(dados());
     pintar();
 
-    expect(screen.getByRole("button", { name: "Perguntar" })).toBeDisabled();
-    await userEvent.type(screen.getByPlaceholderText("Pergunte à IA sobre este caso…"), "oi?");
-    expect(screen.getByRole("button", { name: "Perguntar" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Ask" })).toBeDisabled();
+    await userEvent.type(screen.getByPlaceholderText("Ask the AI about this case…"), "oi?");
+    expect(screen.getByRole("button", { name: "Ask" })).toBeEnabled();
   });
 });

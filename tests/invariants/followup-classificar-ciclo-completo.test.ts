@@ -72,12 +72,12 @@ const P = { x: 0, y: 0 };
 const CLASSIFICAR = {
   id: "c1",
   type: "ai_classify" as const,
-  label: "Classificar resposta",
+  label: "Classify reply",
   position: P,
   config: { classes: ["quer", "não quer"], grace_timeout_ms: CARENCIA_MS, target: "last_reply" as const },
 };
 const INICIO_E_ENVIO: FlowGraph["nodes"] = [
-  { id: "t1", type: "trigger", label: "Início", position: P, config: {} },
+  { id: "t1", type: "trigger", label: "Start", position: P, config: {} },
   { id: "a1", type: "action", label: "Oferta", position: P, config: { mode: "text", body: ENVIO } },
   CLASSIFICAR,
 ];
@@ -91,7 +91,7 @@ const GRAFO: FlowGraph = {
     ...INICIO_E_ENVIO,
     { id: "e_quer", type: "end", label: "Quer", position: P, config: { outcome: "converted" } },
     { id: "e_nao", type: "end", label: "Não quer", position: P, config: { outcome: "exhausted" } },
-    { id: "e_sem", type: "end", label: "Sem resposta", position: P, config: { outcome: "exhausted" } },
+    { id: "e_sem", type: "end", label: "No response", position: P, config: { outcome: "exhausted" } },
     { id: "e_outros", type: "end", label: "Outros", position: P, config: { outcome: "exhausted" } },
   ],
   edges: [
@@ -492,7 +492,7 @@ describe("classificar a resposta: o ciclo inteiro", () => {
     expect(new Date(String(espera[0]!.payload.until)).getTime()).toBe(new Date(depois.next_eval_at!).getTime());
     // E o dossiê o diz em português, pela mesma função que a tela chama.
     const lido = descreveEvento(espera[0]!, {}, "pt-BR");
-    expect(lido.titulo).toBe("Esperando a resposta do cliente");
+    expect(lido.titulo).toBe("Waiting for the client's reply");
     expect(lido.detalhe).toMatch(/^se ele não responder até .+, o fluxo segue sem a resposta$/);
     expect(promptsAoModelo).toHaveLength(0);
   });
@@ -553,7 +553,7 @@ describe("classificar a resposta: o ciclo inteiro", () => {
     expect((await enrollment(c.enrollmentId)).current_node_id).toBe("e_sem");
     const saida = (await eventos(c.enrollmentId)).filter((e) => e.node_id === "c1" && e.event_type === "node_advanced");
     expect(saida.map((e) => e.payload)).toEqual([{ next_node_id: "e_sem", class: "no_reply" }]);
-    expect(descreveEvento(saida[0]!, {}, "pt-BR").titulo).toBe("O cliente não respondeu dentro do prazo");
+    expect(descreveEvento(saida[0]!, {}, "pt-BR").titulo).toBe("The client didn't reply within the time limit");
     expect(await jobsPendentes(c.enrollmentId)).toHaveLength(0);
     expect(promptsAoModelo).toHaveLength(0);
   });

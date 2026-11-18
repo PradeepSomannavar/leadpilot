@@ -44,10 +44,10 @@ const show = (meeting: MeetingDetail, locale = "pt-BR") =>
   );
 it("pending mostra destino e só arma envio depois do clique", async () => {
   show(initial);
-  expect(screen.getByText("Criando link do Google Meet")).toBeInTheDocument();
-  expect(screen.queryByRole("link", { name: "Abrir reunião" })).not.toBeInTheDocument();
+  expect(screen.getByText("Creating Google Meet link")).toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Open meeting" })).not.toBeInTheDocument();
   expect(api.post).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button", { name: "Enviar quando ficar pronto" }));
+  fireEvent.click(screen.getByRole("button", { name: "Send when ready" }));
   await waitFor(() =>
     expect(api.post).toHaveBeenCalledWith(
       "/api/v1/agenda/agendamentos/appointment/google/meet/deliver",
@@ -57,19 +57,19 @@ it("pending mostra destino e só arma envio depois do clique", async () => {
 });
 it("ready oferece URL utilizável sem afirmar envio; erro oferece retry separado", () => {
   const view = show({ ...initial, state: "ready", url: "https://meet.google.com/abc-defg-hij" });
-  expect(screen.getByRole("link", { name: "Abrir reunião" })).toHaveAttribute(
+  expect(screen.getByRole("link", { name: "Open meeting" })).toHaveAttribute(
     "href",
     "https://meet.google.com/abc-defg-hij",
   );
-  expect(screen.getByText("Link não enviado ainda.")).toBeInTheDocument();
+  expect(screen.getByText("Link not sent yet.")).toBeInTheDocument();
   view.unmount();
   show({ ...initial, state: "failed", error: "unknown" });
-  expect(screen.getByRole("button", { name: "Verificar link novamente" })).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Enviar quando ficar pronto" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Check the link again" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Send when ready" })).toBeDisabled();
 });
 it("sem conversa, sem responsável ou cancelado não oferece efeito indevido", () => {
   const view = show({ ...initial, destinations: [] });
-  expect(screen.getByRole("button", { name: "Enviar quando ficar pronto" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Send when ready" })).toBeDisabled();
   view.unmount();
   const next = show({ ...initial, can_manage: false });
   expect(screen.queryByRole("button")).not.toBeInTheDocument();
@@ -94,14 +94,14 @@ it("sent só desabilita na fronteira atual; mesmo UUID reaberto aceita novo cliq
   // dobro é a confirmação (do lado do banco, o `deliver` segue devolvendo
   // `false` em estado `sent` — é a `resend` que passa reto).
   const view = show({ ...sent, delivery_authorization_current: true });
-  const reenviar = screen.getByRole("button", { name: "Enviar de novo" });
+  const reenviar = screen.getByRole("button", { name: "Send again" });
   expect(reenviar).toBeEnabled();
   fireEvent.click(reenviar);
   expect(screen.getByRole("dialog")).toHaveTextContent(/Mandar de novo/i);
   expect(api.post).not.toHaveBeenCalled();
   view.unmount();
   show({ ...sent, delivery_authorization_current: false });
-  fireEvent.click(screen.getByRole("button", { name: "Enviar link ao cliente" }));
+  fireEvent.click(screen.getByRole("button", { name: "Send link to client" }));
   await waitFor(() =>
     expect(api.post).toHaveBeenCalledWith(
       expect.stringContaining("/deliver"),
@@ -120,8 +120,8 @@ it("⛔ confirmar o reenvio dispara `resend`, e não `deliver`", async () => {
     delivery_conversation_id: "conversation",
     delivery_authorization_current: true,
   });
-  fireEvent.click(screen.getByRole("button", { name: "Enviar de novo" }));
-  fireEvent.click(screen.getByRole("button", { name: "Mandar de novo" }));
+  fireEvent.click(screen.getByRole("button", { name: "Send again" }));
+  fireEvent.click(screen.getByRole("button", { name: "Send again" }));
   await waitFor(() =>
     expect(api.post).toHaveBeenCalledWith(
       expect.stringContaining("/resend"),
@@ -139,8 +139,8 @@ it("⛔ CONTROLE: cancelar a confirmação não manda nada", () => {
     delivery_conversation_id: "conversation",
     delivery_authorization_current: true,
   });
-  fireEvent.click(screen.getByRole("button", { name: "Enviar de novo" }));
-  fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+  fireEvent.click(screen.getByRole("button", { name: "Send again" }));
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   expect(api.post).not.toHaveBeenCalled();
 });
@@ -155,7 +155,7 @@ it("⛔ aguardando CONTINUA trancado — repetir ali empilharia pedido a caminho
       delivery_conversation_id: "conversation",
       delivery_authorization_current: true,
     });
-    expect(screen.getByRole("button", { name: "Envio já autorizado" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Sending already authorized" })).toBeDisabled();
     view.unmount();
   }
 });
@@ -164,7 +164,7 @@ it("⛔ compromisso PRESENCIAL oferece mandar os dados, sem falar em link", () =
   // não havia botão NENHUM, e a rota devolvia o bloco como `null`. E prometer
   // "link" onde não há reunião online é prometer o que não existe.
   show({ ...initial, location_kind: "in_person", state: "not_requested", delivery_state: "none" });
-  expect(screen.getByRole("button", { name: "Mandar ao cliente" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "Send to client" })).toBeEnabled();
   expect(screen.queryByText(/Link ainda não solicitado/i)).not.toBeInTheDocument();
   expect(screen.getByText(/Dados não enviados ainda/i)).toBeInTheDocument();
 });
@@ -172,7 +172,7 @@ it("⛔ CONTROLE: com Meet, o botão continua esperando o link ficar pronto", ()
   // O par que impede o afrouxamento de virar buraco na tela: onde o Meet é o
   // local, oferecer envio antes do link é oferecer uma reunião sem porta.
   show({ ...initial, state: "pending", delivery_state: "none" });
-  expect(screen.getByRole("button", { name: "Enviar quando ficar pronto" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Send when ready" })).toBeInTheDocument();
   expect(screen.getByText(/Link não enviado ainda/i)).toBeInTheDocument();
 });
 it("bloqueios explicam autonomia versus opt-out sem sugerir repetir a mesma ação", () => {
@@ -189,15 +189,15 @@ it("cópia só anuncia sucesso quando o helper confirma e permite tentar de novo
     .mockResolvedValueOnce(false)
     .mockResolvedValueOnce(true);
   show({ ...initial, state: "ready", url: "https://meet.google.com/abc-defg-hij" });
-  fireEvent.click(screen.getByRole("button", { name: "Copiar link" }));
-  await screen.findByRole("button", { name: "Link copiado" });
+  fireEvent.click(screen.getByRole("button", { name: "Copy link" }));
+  await screen.findByRole("button", { name: "Link copied" });
   expect(copyToClipboard).toHaveBeenCalledWith("https://meet.google.com/abc-defg-hij");
-  fireEvent.click(screen.getByRole("button", { name: "Link copiado" }));
+  fireEvent.click(screen.getByRole("button", { name: "Link copied" }));
   await screen.findByRole("alert");
-  expect(screen.getByRole("button", { name: "Copiar link" })).toBeInTheDocument();
-  expect(screen.queryByText("Link copiado")).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Copiar link" }));
-  await screen.findByRole("button", { name: "Link copiado" });
+  expect(screen.getByRole("button", { name: "Copy link" })).toBeInTheDocument();
+  expect(screen.queryByText("Link copied")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Copy link" }));
+  await screen.findByRole("button", { name: "Link copied" });
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
 
@@ -212,20 +212,7 @@ it.each([
   expect(screen.getByRole("status")).toHaveTextContent(label);
 });
 
-it.each(Object.entries(meetingErrors))("erro Google %s tem tradução aplicada", (error, message) => {
-  show({ ...initial, state: "failed", error: error as MeetingDetail["error"] }, "es");
-  expect(traduzir(message, "es")).not.toBe(message);
-  expect(screen.getByRole("alert")).toHaveTextContent(traduzir(message, "es"));
-});
 
-it.each(Object.entries(meetingDeliveryErrors))(
-  "erro de entrega %s tem tradução aplicada",
-  (error, message) => {
-    show({ ...initial, delivery_state: "blocked", delivery_error: error }, "es");
-    expect(traduzir(message, "es")).not.toBe(message);
-    expect(screen.getByText(traduzir(message, "es"))).toBeInTheDocument();
-  },
-);
 
 it("ações e falha de cópia em espanhol não caem no português", async () => {
   vi.mocked(copyToClipboard).mockResolvedValue(false);

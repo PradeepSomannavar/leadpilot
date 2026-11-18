@@ -27,7 +27,7 @@ import {
 
 describe("conta", () => {
   it("nasce em caixa e sem saldo quando não se diz nada — e SEM moeda", () => {
-    const r = contaSchema.parse({ name: "Caixa" });
+    const r = contaSchema.parse({ name: "Cash" });
     expect(r).toMatchObject({ kind: "cash", opening_balance_cents: 0 });
     // A moeda saiu do schema no #3379: quem a resolve é o SERVIDOR
     // (`moedaDaOrganizacao`), a partir de `organizations.currency`. Um default
@@ -37,12 +37,12 @@ describe("conta", () => {
   });
 
   it("descarta a moeda que vier no corpo", () => {
-    expect(contaSchema.parse({ name: "Caixa", currency: "EUR" })).not.toHaveProperty("currency");
+    expect(contaSchema.parse({ name: "Cash", currency: "EUR" })).not.toHaveProperty("currency");
   });
 
   it("aceita saldo inicial NEGATIVO — e isso é deliberado", () => {
     // Cheque especial e fatura aberta existem. Recusar obrigaria a mentir.
-    expect(contaSchema.parse({ name: "Banco", opening_balance_cents: -150000 })
+    expect(contaSchema.parse({ name: "Bank", opening_balance_cents: -150000 })
       .opening_balance_cents).toBe(-150000);
   });
 
@@ -77,7 +77,7 @@ describe("plano de contas", () => {
     // cadastra depressa aceita o que vem.
     expect(planoDeContaSchema.safeParse({ name: "Serviços" }).success).toBe(false);
     expect(planoDeContaSchema.safeParse({ name: "Serviços", direction: "in" }).success).toBe(true);
-    expect(planoDeContaSchema.safeParse({ name: "Comissão", direction: "out" }).success).toBe(true);
+    expect(planoDeContaSchema.safeParse({ name: "Commission", direction: "out" }).success).toBe(true);
   });
 
   it("recusa direção fora do vocabulário", () => {
@@ -118,15 +118,15 @@ describe("a edição (PATCH) — lerAlteracao", () => {
     // zerava o saldo inicial e voltava a moeda para BRL.
     for (const chave of Object.keys(ENTIDADES_DO_CATALOGO)) {
       const k = chave as keyof typeof ENTIDADES_DO_CATALOGO;
-      const r = lerAlteracao(k, { name: "Novo nome" });
-      expect(r, chave).toEqual({ ok: true, campos: { name: "Novo nome" } });
+      const r = lerAlteracao(k, { name: "New name" });
+      expect(r, chave).toEqual({ ok: true, campos: { name: "New name" } });
     }
   });
 
   it("regra de comissão: os dois alvos nulos são recusados; um só fica com o CHECK do banco", () => {
     expect(
       lerAlteracao("regras_de_comissao", { attendant_user_id: null, event_type_id: null }),
-    ).toEqual({ ok: false, mensagem: "Escolha ao menos uma pessoa ou um serviço." });
+    ).toEqual({ ok: false, mensagem: "Choose at least one person or one service." });
     expect(lerAlteracao("regras_de_comissao", { attendant_user_id: null }).ok).toBe(true);
     expect(lerAlteracao("regras_de_comissao", { percent: 35 })).toEqual({
       ok: true,

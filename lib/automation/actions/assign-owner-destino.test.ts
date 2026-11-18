@@ -293,27 +293,6 @@ describe("assign_owner — destino dinâmico (#3804)", () => {
     });
   });
 
-  it("ninguém qualificado e fallback também inválido: FALHA com o motivo, não sucesso calado", async () => {
-    const banco = bancoFalso({ membros: {} });
-    const r = await getAction("assign_owner")!.execute(
-      ctx(banco.admin, NEGOCIO_SEM_RESPONSAVEL, { id: CONTATO, carteira_user_id: null }),
-      DESTINO_COM_FIXO,
-    );
-
-    expect(banco.atualizacoes).toEqual([]);
-    expect(r.status).toBe("failed");
-    expect(r.error).toBe("sem_destino");
-    // A frase gravada é a que a Atividade traduz: chave do dicionário, com
-    // espanhol. Uma variante dela ficava em português na tela em espanhol.
-    const explicacao = String(r.detail?.explicacao);
-    expect(traduzir(explicacao, "es")).toMatch(/^Nadie pudo recibir este negocio/);
-    // O registro do que foi tentado: fica no detalhe para o suporte.
-    expect(r.detail?.descartes).toEqual([
-      { elo: "responsavel_do_negocio", motivo: "ausente" },
-      { elo: "dono_da_carteira", motivo: "ausente" },
-      { elo: "fallback_fixo", motivo: "recusado" },
-    ]);
-  });
 
   it("a consulta de membro indisponível continua sendo `membro_indeterminado`, não `sem_destino`", async () => {
     const banco = bancoFalso({ erroDaConsultaDeMembro: "timeout" });

@@ -60,7 +60,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const envio = await lerCorpoComTeto(req, TAMANHO_MAXIMO_DO_ARQUIVO, {
     requestId,
     idioma: authz.user.idioma,
-    acimaDoTeto: t("Arquivo grande demais para um fluxo (máximo de 512 KB)."),
+    acimaDoTeto: t("File too large for a flow (512 KB maximum)."),
   });
   if (!envio.ok) return envio.response;
 
@@ -68,19 +68,19 @@ export async function POST(req: NextRequest): Promise<Response> {
   try {
     texto = await envio.corpo.text();
   } catch {
-    return fail("invalid_request", t("Body JSON inválido."), 400, { requestId });
+    return fail("invalid_request", t("Invalid JSON body."), 400, { requestId });
   }
 
   let raw: unknown;
   try {
     raw = JSON.parse(texto);
   } catch {
-    return fail("invalid_request", t("Body JSON inválido."), 400, { requestId });
+    return fail("invalid_request", t("Invalid JSON body."), 400, { requestId });
   }
 
   const corpo = corpoSchema.safeParse(raw, zodNoIdioma(authz.user.idioma));
   if (!corpo.success) {
-    return fail("validation_failed", t("Campos inválidos."), 422, {
+    return fail("validation_failed", t("Invalid fields."), 422, {
       requestId,
       details: { problemas: problemasDoArquivo(corpo.error) },
     });
@@ -90,7 +90,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (!arquivo.success) {
     return fail(
       "invalid_flow_file",
-      t("O arquivo não é um fluxo válido. Confira os itens abaixo e tente de novo."),
+      t("The file is not a valid flow. Check the items below and try again."),
       422,
       { requestId, details: { problemas: problemasDoArquivo(arquivo.error) } },
     );
@@ -106,7 +106,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     return fail(
       "module_disabled",
       t(
-        "Este arquivo é de um fluxo de atendimento, e os fluxos de atendimento estão desligados nesta instalação.",
+        "This file is a service flow, and service flows are turned off in this installation.",
       ),
       422,
       { requestId },
@@ -149,7 +149,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   if (insErr || !criado) {
     if (insErr?.code === "23505") {
-      return fail("conflict", t("Já existe um fluxo com este nome."), 409, { requestId });
+      return fail("conflict", t("A flow with this name already exists."), 409, { requestId });
     }
     return fail("internal_error", insErr?.message ?? "followup_flow_import_failed", 500, {
       requestId,

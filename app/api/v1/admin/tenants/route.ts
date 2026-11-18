@@ -129,7 +129,7 @@ export async function POST(req: NextRequest) {
   // Doc 321: a habilitação de agência só existe com o módulo `agencias` ligado.
   // Recusada com nome, como o `plano_id` acima (a função SQL também a recusa).
   if (parsed.data.agencia !== undefined && !(await moduloLigado(admin, "agencias"))) {
-    return fail("validation_error", "A gestão de agências está desligada nesta instalação.", 422, {
+    return fail("validation_error", "Agency management is turned off on this installation.", 422, {
       requestId,
     });
   }
@@ -155,7 +155,7 @@ export async function POST(req: NextRequest) {
       );
     }
     if (error.code === "22023" && (error.message ?? "").includes("agencias_desligado")) {
-      return fail("validation_error", "A gestão de agências está desligada nesta instalação.", 422, {
+      return fail("validation_error", "Agency management is turned off on this installation.", 422, {
         requestId,
       });
     }
@@ -196,7 +196,7 @@ export async function POST(req: NextRequest) {
           orgName: org.display_name,
           inviterId: adminCtx.user.id,
           inviterName:
-            adminCtx.user.user_metadata?.full_name ?? adminCtx.user.email ?? "Administrador",
+            adminCtx.user.user_metadata?.full_name ?? adminCtx.user.email ?? "Administrator",
           requestId,
           inviteId: org.invite_id,
           issuedAt: org.issued_at,

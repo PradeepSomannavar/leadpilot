@@ -70,7 +70,7 @@ export function useCloseConversation() {
       if (devolucao.motivo === "contato_sempre_humano") {
         toast.info(
           t(
-            "Conversa encerrada. A IA não voltou neste contato: ele está marcado como sempre atendimento humano, e a marca continua mandando. Para a IA atender, remova a marca na ficha do contato.",
+            "Conversation closed. The AI didn't come back for this contact: they're marked as always human support, and the mark still applies. For the AI to serve them, remove the mark on the contact record.",
           ),
         );
         return;
@@ -81,14 +81,14 @@ export function useCloseConversation() {
       if (devolucao.motivo === "conversa_de_outro_atendente") {
         toast.info(
           t(
-            "Conversa encerrada. A IA não voltou neste contato: a conversa é de outro atendente, e só um gerente pode devolvê-la ao automático.",
+            "Conversation closed. The AI didn't come back for this contact: the conversation belongs to another agent, and only a manager can return it to automatic.",
           ),
         );
         return;
       }
       toast.warning(
         t(
-          "Conversa encerrada, mas não consegui devolver o atendimento ao automático — a trava continua. Use Devolver ao automático na conversa para tentar de novo.",
+          "Conversation closed, but I couldn't return support to automatic — the lock remains. Use Return to automatic in the conversation to try again.",
         ),
       );
     },

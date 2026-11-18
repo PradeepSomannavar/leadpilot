@@ -84,7 +84,7 @@ function Bloco({ bloco, prefixo, tom }: { bloco: BlocoDaPrevia; prefixo: string;
             bloco.midia.formato === "image" ? (
               <img
                 src={bloco.midia.link}
-                alt={t("Prévia da mídia do cabeçalho")}
+                alt={t("Header media preview")}
                 className={`max-h-36 w-full rounded-md border object-cover ${cor.borda}`}
               />
             ) : bloco.midia.formato === "video" ? (
@@ -108,7 +108,7 @@ function Bloco({ bloco, prefixo, tom }: { bloco: BlocoDaPrevia; prefixo: string;
             // Sem link não há o que desenhar. Dizer isso é melhor que um
             // retângulo de imagem quebrada — e o campo acima é onde ele entra.
             <p className={`text-xs ${cor.rotulo}`}>
-              {t("Cole o link da mídia para ver a prévia aqui.")}
+              {t("Paste the media link to see the preview here.")}
             </p>
           )}
         </div>
@@ -173,11 +173,11 @@ export function PreviaDoModelo({ previa, tom = "aviso" }: { previa: PreviaDaMens
     <div
       data-testid="previa-modelo"
       role="group"
-      aria-label={t("Prévia da mensagem")}
+      aria-label={t("Message preview")}
       className={`mt-2 flex flex-col gap-1.5 rounded-md border p-2.5 ${cor.moldura}`}
     >
       <span className={`text-[10px] font-medium tracking-wide uppercase ${cor.rotulo}`}>
-        {t("Prévia da mensagem")}
+        {t("Message preview")}
       </span>
 
       <Bloco bloco={previa} prefixo="previa-" tom={tom} />
@@ -196,7 +196,7 @@ export function PreviaDoModelo({ previa, tom = "aviso" }: { previa: PreviaDaMens
           className={`flex flex-col gap-1.5 rounded-md border border-dashed p-1.5 ${cor.tracejado}`}
         >
           <span className={`text-[10px] font-medium tracking-wide uppercase ${cor.rotulo}`}>
-            {t("Item do carrossel")} {card.indice + 1}
+            {t("Carousel item")} {card.indice + 1}
           </span>
           <Bloco bloco={card} prefixo={`previa-card-${card.indice}-`} tom={tom} />
           <Botoes bloco={card} prefixo={`previa-card-${card.indice}-`} tom={tom} />

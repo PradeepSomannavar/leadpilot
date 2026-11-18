@@ -62,11 +62,11 @@ const sufixo = String(Date.now()).slice(-6);
 
 /** Os textos da tela, em pt-BR, como o admin os lê (`CartaoDoJev.tsx` e `TAREFA_DO_FOLLOWUP`). */
 const NAO_RODA_SEM_FLUXO =
-  "Não roda agora: nenhum follow-up publicado tem o passo “Classificar (IA)” com duas saídas ou mais. O Jev só lê a resposta do cliente onde a sua IA de sempre escolhe entre saídas — publique, em Follow-ups, um fluxo com esse passo.";
+  "Doesn't run right now: no published follow-up has the “Classify (AI)” step with two or more outputs. Jev only reads the client's reply where your usual AI chooses between outputs — publish a flow with that step in Follow-ups.";
 const POR_QUE_SO_OBSERVA =
-  "Nesta versão, o Jev só observa esta tarefa: quem escolhe a saída do fluxo é sempre a sua IA de sempre, e não há como deixar o Jev decidir. A saída escolhida muda o caminho do cliente no fluxo, então primeiro se mede, com respostas de verdade, o quanto os dois concordam.";
+  "In this version, Jev only observes this task: the flow output is always chosen by your usual AI, and there is no way to let Jev decide. The chosen output changes the client's path through the flow, so first we measure, with real replies, how often the two agree.";
 const CONCORDANCIA_VAZIA =
-  "Ainda não há mensagens medidas pelos dois. A comparação aparece aqui assim que houver.";
+  "There are no messages measured by both yet. The comparison will appear here as soon as there are.";
 
 const { url, serviceRole } = credenciaisSupabaseDeTeste();
 const admin = createClient(url, serviceRole, { auth: { persistSession: false } });
@@ -101,16 +101,16 @@ function grafoQueClassifica(saidas: readonly string[]): object {
   const P = { x: 0, y: 0 };
   return {
     nodes: [
-      { id: "trigger-1", type: "trigger", label: "Início", position: P, config: {} },
+      { id: "trigger-1", type: "trigger", label: "Start", position: P, config: {} },
       {
         id: "classify-1",
         type: "ai_classify",
-        label: "Classificar resposta",
+        label: "Classify reply",
         position: P,
         config: { classes: [...saidas], grace_timeout_ms: 86_400_000 },
       },
       ...saidas.map((s) => ({ id: `end-${s}`, type: "end", label: s, position: P, config: { outcome: "converted" } })),
-      { id: "end-sem-resposta", type: "end", label: "Sem resposta", position: P, config: { outcome: "exhausted" } },
+      { id: "end-sem-resposta", type: "end", label: "No response", position: P, config: { outcome: "exhausted" } },
       { id: "end-outros", type: "end", label: "Outros", position: P, config: { outcome: "exhausted" } },
     ],
     edges: [
@@ -264,22 +264,22 @@ test.describe("Jev — a resposta ao follow-up, pela tela", () => {
       // Ligado e medindo — sem a IA de sempre do seed validada, "sozinho" no clima.
       await expect(cartao).toHaveAttribute("data-estado", /^(observando|sozinho)$/);
       const linha = cartao.getByTestId("jev-tarefa-followup");
-      await expect(linha).toContainText("Ler a resposta ao follow-up");
+      await expect(linha).toContainText("Read the follow-up reply");
       // Não é pausa: o estado é o de observar, e quem a para é a falta do passo.
       await expect(linha).toHaveAttribute("data-estado", "observando");
       // O selo (a frase abaixo também começa com "Não roda agora").
-      await expect(linha.getByText("Não roda", { exact: true })).toBeVisible();
-      await expect(linha).not.toContainText("Só observa");
+      await expect(linha.getByText("Doesn't run", { exact: true })).toBeVisible();
+      await expect(linha).not.toContainText("Only observes");
       await expect(cartao.getByTestId("jev-sem-fluxo-followup")).toContainText(NAO_RODA_SEM_FLUXO);
       await expect(
-        cartao.getByTestId("jev-sem-fluxo-followup").getByRole("link", { name: "Abrir os follow-ups" }),
+        cartao.getByTestId("jev-sem-fluxo-followup").getByRole("link", { name: "Open follow-ups" }),
       ).toHaveAttribute("href", "/app/ai/followups");
       // Parada, ela não observa nada: sem a frase de só observar e sem concordância.
       await expect(cartao.getByTestId("jev-so-observa-followup")).toHaveCount(0);
       await expect(cartao.getByTestId("jev-concordancia-followup")).toHaveCount(0);
       // Controle: a linha tem botões (a pessoa pode editar) — a ausência abaixo não é da tela inteira.
-      await expect(linha.getByRole("button", { name: "Pausar esta tarefa" })).toBeVisible();
-      await expect(linha.getByRole("button", { name: "Deixar o Jev decidir" })).toHaveCount(0);
+      await expect(linha.getByRole("button", { name: "Pause this task" })).toBeVisible();
+      await expect(linha.getByRole("button", { name: "Let Jev decide" })).toHaveCount(0);
     }
 
     await test.step("sem follow-up com Classificar: 'Não roda', o porquê e a porta para Follow-ups", async () => {
@@ -297,17 +297,17 @@ test.describe("Jev — a resposta ao follow-up, pela tela", () => {
       const cartao = await abrirOCartao(page);
       const linha = cartao.getByTestId("jev-tarefa-followup");
       await expect(linha).toHaveAttribute("data-estado", "observando");
-      await expect(linha.getByText("Só observa", { exact: true })).toBeVisible();
-      await expect(linha).not.toContainText("Não roda");
+      await expect(linha.getByText("Only observes", { exact: true })).toBeVisible();
+      await expect(linha).not.toContainText("Doesn't run");
       await expect(cartao.getByTestId("jev-sem-fluxo-followup")).toHaveCount(0);
       await expect(cartao.getByTestId("jev-so-observa-followup")).toHaveText(POR_QUE_SO_OBSERVA);
       // "Nova" sem prometer o botão que não há.
       await expect(cartao.getByTestId("jev-nova-followup")).toHaveText(
-        "Começou sozinha, só observando: nada muda para o cliente.",
+        "Started on its own, only observing: nothing changes for the client.",
       );
       await expect(cartao.getByTestId("jev-concordancia-followup")).toHaveText(CONCORDANCIA_VAZIA);
-      await expect(linha.getByRole("button", { name: "Pausar esta tarefa" })).toBeVisible();
-      await expect(linha.getByRole("button", { name: "Deixar o Jev decidir" })).toHaveCount(0);
+      await expect(linha.getByRole("button", { name: "Pause this task" })).toBeVisible();
+      await expect(linha.getByRole("button", { name: "Let Jev decide" })).toHaveCount(0);
       await page.screenshot({ path: "evidence/jev/followup-so-observa.png", fullPage: true });
     });
   });

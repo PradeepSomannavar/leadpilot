@@ -46,7 +46,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   if (leadId) q = q.eq("lead_id", leadId);
 
   const { data, error } = await q;
-  if (error) return fail("internal_error", "Falha ao listar propostas.", 500, { requestId });
+  if (error) return fail("internal_error", "Could not list proposals.", 500, { requestId });
   return ok(data ?? [], { requestId });
 }
 
@@ -67,7 +67,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const parsed = propostaCreateSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return fail("validation_failed", t("Campos inválidos."), 422, { requestId, details: parsed.error.flatten() });
+    return fail("validation_failed", t("Invalid fields."), 422, { requestId, details: parsed.error.flatten() });
   }
   const input = parsed.data;
   const supabase = await createClient();

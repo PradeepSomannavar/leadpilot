@@ -37,21 +37,21 @@ import { EmptyContacts } from "@/components/empty";
 import type { ContactOrderBy } from "@/lib/schemas/contacts";
 
 const SOURCE_OPTIONS = [
-  { value: undefined, label: "Todas as origens" },
+  { value: undefined, label: "All sources" },
   { value: "manual", label: "Manual" },
   { value: "whatsapp", label: "WhatsApp" },
-  { value: "site", label: "Site (landing page)" },
+  { value: "site", label: "Website (landing page)" },
   { value: "nuvemshop", label: "Nuvemshop" },
-  { value: "import_csv", label: "Importado (CSV)" },
-  { value: ORIGEM_AGENDA_DO_CELULAR, label: "Agenda do celular" },
+  { value: "import_csv", label: "Imported (CSV)" },
+  { value: ORIGEM_AGENDA_DO_CELULAR, label: "Phone contacts" },
   // Os dois valores que a atribuição de anúncio grava em `contacts.source`
   // (`PlataformaDeAnuncio` em lib/leads/atribuicao-de-anuncio.ts). Sem eles, o
   // contato que veio de um clique em anúncio existe no banco e não é
   // alcançável por nenhum filtro desta tela. O handler aceita qualquer valor
   // (`_handler.ts:167` faz `eq("source", q.source)`), então a lista é a única
   // porta — e ela estava incompleta desde que a atribuição passou a existir.
-  { value: "meta_ads", label: "Anúncio da Meta" },
-  { value: "google_ads", label: "Anúncio do Google" },
+  { value: "meta_ads", label: "Meta ad" },
+  { value: "google_ads", label: "Google ad" },
 ];
 
 const PAGE_SIZE_OPTIONS = [25, 50, 100] as const;
@@ -188,9 +188,9 @@ export function ContactsListClient() {
     <div className="space-y-4 md:p-6">
       <header className="flex flex-wrap items-center justify-between gap-3 sm:gap-4">
         <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight">{t("Contatos")}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{t("Contacts")}</h1>
           <p className="text-sm text-muted-foreground">
-            {t("Customer 360 — busque, filtre e gerencie contatos.")}
+            {t("Customer 360 — search, filter, and manage contacts.")}
           </p>
         </div>
         {/*
@@ -213,11 +213,11 @@ export function ContactsListClient() {
           */}
           <Button variant="outline" onClick={() => setDuplicadosOpen(true)}>
             <UsersThree size={16} weight="bold" aria-hidden />
-            <span>{t("Duplicados")}</span>
+            <span>{t("Duplicates")}</span>
           </Button>
           <Button variant="outline" onClick={() => setImportOpen(true)}>
             <UploadSimple size={16} weight="bold" aria-hidden />
-            <span>{t("Importar CSV")}</span>
+            <span>{t("Import CSV")}</span>
           </Button>
           {/*
             O lado de cá do mesmo gesto (#2736): a base que a equipe já tem
@@ -228,7 +228,7 @@ export function ContactsListClient() {
           */}
           <Button variant="outline" onClick={() => setSyncOpen(true)}>
             <ArrowsClockwise size={16} weight="bold" aria-hidden />
-            <span>{t("Sincronizar agenda")}</span>
+            <span>{t("Sync contacts")}</span>
           </Button>
           {/*
             A porta de VOLTA do mesmo dado: importar sem exportar deixava o CRM
@@ -242,22 +242,22 @@ export function ContactsListClient() {
               <DropdownMenuTrigger asChild>
                 <Button variant="outline">
                   <DownloadSimple size={16} weight="bold" aria-hidden />
-                  <span>{t("Exportar")}</span>
+                  <span>{t("Export")}</span>
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuItem onClick={() => exportar("csv")}>
-                  {t("Exportar CSV")}
+                  {t("Export CSV")}
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => exportar("vcf")}>
-                  {t("Exportar vCard")}
+                  {t("Export vCard")}
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           )}
           <Button onClick={() => setCreateOpen(true)}>
             <Plus size={16} weight="bold" aria-hidden />
-            <span>{t("Novo contato")}</span>
+            <span>{t("New contact")}</span>
           </Button>
         </div>
       </header>
@@ -271,7 +271,7 @@ export function ContactsListClient() {
           />
           <Input
             type="search"
-            placeholder={t("Buscar por nome, email ou telefone…")}
+            placeholder={t("Search by name, email, or phone…")}
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             className="h-9 w-full pl-8"
@@ -286,7 +286,7 @@ export function ContactsListClient() {
                   origem ao lado. Uma etiqueta mostra o nome; duas mostram a
                   primeira e o resto em contagem. */}
               {tags.length === 0
-                ? `${t("Tag")}: ${t("todas")}`
+                ? `${t("Tag")}: ${t("all")}`
                 : tags.length === 1
                   ? `${t("Tag")}: ${tags[0]}`
                   : `${t("Tag")}: ${tags[0]} +${tags.length - 1}`}
@@ -301,7 +301,7 @@ export function ContactsListClient() {
                 setTagMode(undefined);
               }}
             >
-              {t("Todas")}
+              {t("All")}
             </DropdownMenuItem>
             {/* O E/OU so aparece com DUAS etiquetas: com uma so o parametro nao
                 muda o resultado, e um controle que nao muda nada e pior do que
@@ -313,8 +313,8 @@ export function ContactsListClient() {
                   value={tagMode === "ou" ? "ou" : "e"}
                   onValueChange={(modo) => setTagMode(modo === "ou" ? "ou" : undefined)}
                 >
-                  <DropdownMenuRadioItem value="e">{t("Todas (E)")}</DropdownMenuRadioItem>
-                  <DropdownMenuRadioItem value="ou">{t("Qualquer uma (OU)")}</DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="e">{t("All (AND)")}</DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="ou">{t("Any (OR)")}</DropdownMenuRadioItem>
                 </DropdownMenuRadioGroup>
               </>
             )}
@@ -349,7 +349,7 @@ export function ContactsListClient() {
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="outline" size="sm">
-              {t(SOURCE_OPTIONS.find((s) => s.value === source)?.label ?? "Origem")}
+              {t(SOURCE_OPTIONS.find((s) => s.value === source)?.label ?? "Source")}
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start">
@@ -371,17 +371,17 @@ export function ContactsListClient() {
           aria-pressed={soPessoais}
           onClick={() => setSoPessoais((v) => !v)}
         >
-          {t("Pessoais")}
+          {t("Personal")}
         </Button>
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="outline" size="sm">
-              {limit} {t("por página")}
+              {limit} {t("per page")}
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start">
-            <DropdownMenuLabel>{t("Itens por página")}</DropdownMenuLabel>
+            <DropdownMenuLabel>{t("Items per page")}</DropdownMenuLabel>
             <DropdownMenuSeparator />
             {PAGE_SIZE_OPTIONS.map((n) => (
               <DropdownMenuItem key={n} onClick={() => setLimit(n)}>
@@ -404,7 +404,7 @@ export function ContactsListClient() {
               setSoPessoais(false);
             }}
           >
-            {t("Limpar filtros")}
+            {t("Clear filters")}
           </Button>
         )}
       </div>
@@ -434,14 +434,14 @@ export function ContactsListClient() {
         </div>
       ) : q.isError ? (
         <Card className="p-6 text-center">
-          <p className="text-sm text-error-fg">{t("Erro ao carregar contatos.")}</p>
+          <p className="text-sm text-error-fg">{t("Error loading contacts.")}</p>
           <Button
             size="sm"
             variant="outline"
             className="mt-2"
             onClick={() => q.refetch()}
           >
-            {t("Tentar novamente")}
+            {t("Try again")}
           </Button>
         </Card>
       ) : allContacts.length === 0 ? (
@@ -459,7 +459,7 @@ export function ContactsListClient() {
               className="md:hidden"
               onClick={() => selecao.selecionarTodos(allContacts.map((c) => c.id))}
             >
-              {t("Selecionar todos os contatos visíveis")}
+              {t("Select all visible contacts")}
             </Button>
           )}
           <Card className="overflow-hidden">
@@ -482,8 +482,8 @@ export function ContactsListClient() {
           </Card>
           <div className="flex flex-col items-center gap-2 sm:flex-row sm:justify-between">
             <p className="text-sm text-muted-foreground">
-              {allContacts.length} {allContacts.length === 1 ? t("contato") : t("contatos")}
-              {q.hasNextPage ? ` ${t("carregados — há mais resultados")}` : ""}
+              {allContacts.length} {allContacts.length === 1 ? t("contact") : t("contacts")}
+              {q.hasNextPage ? ` ${t("loaded — more results available")}` : ""}
             </p>
             {q.hasNextPage && (
               <Button
@@ -492,7 +492,7 @@ export function ContactsListClient() {
                 onClick={() => q.fetchNextPage()}
                 disabled={q.isFetchingNextPage}
               >
-                {q.isFetchingNextPage ? t("Carregando…") : t("Carregar mais")}
+                {q.isFetchingNextPage ? t("Loading…") : t("Load more")}
               </Button>
             )}
           </div>

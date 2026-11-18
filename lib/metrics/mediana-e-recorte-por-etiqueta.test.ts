@@ -71,7 +71,7 @@ describe("normalizarEtiqueta — a porta da rota", () => {
   });
 
   it("a caixa é PRESERVADA aqui — quem compara em caixa baixa é o predicado", () => {
-    expect(normalizarEtiqueta("Fornecedor")).toBe("Fornecedor");
+    expect(normalizarEtiqueta("Supplier")).toBe("Supplier");
   });
 });
 

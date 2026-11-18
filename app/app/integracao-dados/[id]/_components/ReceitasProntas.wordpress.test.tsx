@@ -56,13 +56,13 @@ const INSTANCIA_WORDPRESS: InstanciaDeReceita = {
     prefixo: "wp_",
     post_type: "imovel",
     campos: [
-      { chave: "preco", rotulo: "Preço de venda", meta_key: "preco", tipo: "preco", filtro: "maximo" },
-      { chave: "quartos", rotulo: "Quartos", meta_key: "quartos", tipo: "numero", filtro: "minimo" },
+      { chave: "preco", rotulo: "Selling price", meta_key: "preco", tipo: "preco", filtro: "maximo" },
+      { chave: "quartos", rotulo: "Bedrooms", meta_key: "quartos", tipo: "numero", filtro: "minimo" },
     ],
     categorias: [
       {
         chave: "bairro",
-        rotulo: "Bairro",
+        rotulo: "Neighborhood",
         taxonomia: "localizacao",
         nivel: "filho",
         filtro: "contem",
@@ -82,7 +82,7 @@ function renderComQuery(receitas: InstanciaDeReceita[], canWrite = true) {
   });
   deps.salvarReceitas.mockResolvedValue({ receitas });
   deps.previewReceita.mockResolvedValue({
-    instancia: { id: "inst-1", receita: "wordpress-conteudo", rotulo: "Conteúdo" },
+    instancia: { id: "inst-1", receita: "wordpress-conteudo", rotulo: "Content" },
     colunas: ["id", "titulo"],
     linhas: [{ id: "1", titulo: "Apê" }],
     linhas_devolvidas: 1,
@@ -129,7 +129,7 @@ describe("Receitas prontas — escolher a receita ao adicionar", () => {
       fireEvent.click(screen.getByRole("button", { name: /Adicionar receita/i }));
     });
 
-    expect(screen.getByText("Qual receita você quer usar?")).toBeInTheDocument();
+    expect(screen.getByText("Which recipe do you want to use?")).toBeInTheDocument();
     // As duas receitas do registro aparecem, com o rótulo e a descrição.
     expect(screen.getByRole("button", { name: /Conteúdo do WordPress/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Produtos da loja WooCommerce/ })).toBeInTheDocument();
@@ -141,18 +141,18 @@ describe("Receitas prontas — escolher a receita ao adicionar", () => {
     renderComQuery([], true);
     await adicionarReceita("wordpress");
 
-    expect(screen.getByLabelText("Tipo de post")).toBeInTheDocument();
-    expect(screen.getByText("Campos do site")).toBeInTheDocument();
-    expect(screen.getByText("Categorias do site")).toBeInTheDocument();
-    expect(screen.getByText("Esconder itens")).toBeInTheDocument();
+    expect(screen.getByLabelText("Post type")).toBeInTheDocument();
+    expect(screen.getByText("Site fields")).toBeInTheDocument();
+    expect(screen.getByText("Site categories")).toBeInTheDocument();
+    expect(screen.getByText("Hide items")).toBeInTheDocument();
   });
 
   it("escolher o WooCommerce NÃO abre o formulário do WordPress", async () => {
     renderComQuery([], true);
     await adicionarReceita("woocommerce");
 
-    expect(screen.queryByLabelText("Tipo de post")).toBeNull();
-    expect(screen.queryByText("Campos do site")).toBeNull();
+    expect(screen.queryByLabelText("Post type")).toBeNull();
+    expect(screen.queryByText("Site fields")).toBeNull();
     // E o PUT leva a receita escolhida.
     const fixos = await salvarEObterFixos();
     expect(fixos.prefixo).toBe("wp_");
@@ -165,10 +165,10 @@ describe("Receitas prontas — escolher a receita ao adicionar", () => {
       fireEvent.click(screen.getByRole("button", { name: /Editar/i }));
     });
 
-    expect(screen.queryByText("Qual receita você quer usar?")).toBeNull();
+    expect(screen.queryByText("Which recipe do you want to use?")).toBeNull();
     // E o que estava salvo volta na tela.
-    expect(screen.getByLabelText("Tipo de post")).toHaveValue("imovel");
-    expect(screen.getByRole("group", { name: "Preço de venda" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Post type")).toHaveValue("imovel");
+    expect(screen.getByRole("group", { name: "Selling price" })).toBeInTheDocument();
   });
 });
 
@@ -178,20 +178,20 @@ describe("Receitas prontas — o modelo Imóveis", () => {
     await adicionarReceita("wordpress");
 
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Imóveis" }));
+      fireEvent.click(screen.getByRole("button", { name: "Properties" }));
     });
 
     // Os campos do cadastro de imobiliária.
-    for (const rotulo of ["Código", "Preço de venda", "Aluguel", "Quartos", "Vagas", "Área"]) {
+    for (const rotulo of ["Code", "Selling price", "Rent", "Bedrooms", "Parking spaces", "Area"]) {
       expect(screen.getByRole("group", { name: rotulo })).toBeInTheDocument();
     }
     // As categorias.
-    for (const rotulo of ["Bairro", "Cidade", "Tipo", "Finalidade"]) {
+    for (const rotulo of ["Neighborhood", "City", "Type", "Purpose"]) {
       expect(screen.getByRole("group", { name: rotulo })).toBeInTheDocument();
     }
     // E o que esconder.
-    expect(screen.getByLabelText("Campo a esconder")).toHaveValue("status_imovel");
-    expect(screen.getByLabelText("Valores a esconder")).toHaveValue("vendido, alugado");
+    expect(screen.getByLabelText("Field to hide")).toHaveValue("status_imovel");
+    expect(screen.getByLabelText("Values to hide")).toHaveValue("vendido, alugado");
   });
 
   it("o modelo traz o tipo de post e a configuração no PUT", async () => {
@@ -199,10 +199,10 @@ describe("Receitas prontas — o modelo Imóveis", () => {
     await adicionarReceita("wordpress");
 
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Imóveis" }));
+      fireEvent.click(screen.getByRole("button", { name: "Properties" }));
     });
 
-    expect(screen.getByLabelText("Tipo de post")).toHaveValue("imovel");
+    expect(screen.getByLabelText("Post type")).toHaveValue("imovel");
 
     const fixos = await salvarEObterFixos();
     expect(fixos.post_type).toBe("imovel");
@@ -218,14 +218,14 @@ describe("Receitas prontas — o modelo Imóveis", () => {
     renderComQuery([], true);
     await adicionarReceita("wordpress");
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Imóveis" }));
+      fireEvent.click(screen.getByRole("button", { name: "Properties" }));
     });
 
     // Com o modelo já aplicado, trocar apaga o que está preenchido.
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Em branco" }));
+      fireEvent.click(screen.getByRole("button", { name: "Blank" }));
     });
-    expect(screen.getByText("Trocar de modelo apaga o que você preencheu. Quer continuar?")).toBeInTheDocument();
+    expect(screen.getByText("Switching templates erases what you filled in. Do you want to continue?")).toBeInTheDocument();
   });
 
   it("aplicar o modelo com o TIPO DE POST digitado pergunta antes de trocar", async () => {
@@ -235,16 +235,16 @@ describe("Receitas prontas — o modelo Imóveis", () => {
     renderComQuery([], true);
     await adicionarReceita("wordpress");
     await act(async () => {
-      fireEvent.input(screen.getByLabelText("Tipo de post"), { target: { value: "imovel_venda" } });
+      fireEvent.input(screen.getByLabelText("Post type"), { target: { value: "imovel_venda" } });
     });
 
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Imóveis" }));
+      fireEvent.click(screen.getByRole("button", { name: "Properties" }));
     });
 
-    expect(screen.getByText("Trocar de modelo apaga o que você preencheu. Quer continuar?")).toBeInTheDocument();
+    expect(screen.getByText("Switching templates erases what you filled in. Do you want to continue?")).toBeInTheDocument();
     // E nada foi trocado sem a resposta: o tipo digitado continua.
-    expect(screen.getByLabelText("Tipo de post")).toHaveValue("imovel_venda");
+    expect(screen.getByLabelText("Post type")).toHaveValue("imovel_venda");
   });
 });
 
@@ -260,7 +260,7 @@ describe("Receitas prontas — a lista de campos", () => {
     });
     expect(screen.getAllByRole("group")).toHaveLength(2);
 
-    const remover = screen.getAllByRole("button", { name: "Remover campo" });
+    const remover = screen.getAllByRole("button", { name: "Remove field" });
     await act(async () => {
       fireEvent.click(remover[remover.length - 1]!);
     });
@@ -276,7 +276,7 @@ describe("Receitas prontas — a lista de campos", () => {
     });
     expect(screen.getAllByRole("group")).toHaveLength(2);
 
-    const remover = screen.getAllByRole("button", { name: "Remover categoria" });
+    const remover = screen.getAllByRole("button", { name: "Remove category" });
     await act(async () => {
       fireEvent.click(remover[0]!);
     });
@@ -287,9 +287,9 @@ describe("Receitas prontas — a lista de campos", () => {
     renderComQuery([], true);
     await adicionarReceita("wordpress");
 
-    const grupo = screen.getByRole("group", { name: "Campo" });
+    const grupo = screen.getByRole("group", { name: "Field" });
     await act(async () => {
-      fireEvent.input(within(grupo).getByLabelText("Rótulo"), {
+      fireEvent.input(within(grupo).getByLabelText("Label"), {
         target: { value: "Quilometragem" },
       });
     });
@@ -298,7 +298,7 @@ describe("Receitas prontas — a lista de campos", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: /Chaves \(avançado\)/i }));
     });
-    expect(screen.getByLabelText("Chave")).toHaveValue("quilometragem");
+    expect(screen.getByLabelText("Key")).toHaveValue("quilometragem");
   });
 
   it("a chave RESERVADA da saída não nasce do rótulo (o 'Título' vira 'titulo_2')", async () => {
@@ -307,15 +307,15 @@ describe("Receitas prontas — a lista de campos", () => {
     renderComQuery([], true);
     await adicionarReceita("wordpress");
 
-    const grupo = screen.getByRole("group", { name: "Campo" });
+    const grupo = screen.getByRole("group", { name: "Field" });
     await act(async () => {
-      fireEvent.input(within(grupo).getByLabelText("Rótulo"), { target: { value: "Título" } });
+      fireEvent.input(within(grupo).getByLabelText("Label"), { target: { value: "Title" } });
     });
 
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: /Chaves \(avançado\)/i }));
     });
-    expect(screen.getByLabelText("Chave")).toHaveValue("titulo_2");
+    expect(screen.getByLabelText("Key")).toHaveValue("titulo_2");
   });
 
   it("um rótulo que NÃO vira chave recusa a gravação, dizendo o que escrever", async () => {
@@ -324,16 +324,16 @@ describe("Receitas prontas — a lista de campos", () => {
     renderComQuery([], true);
     await adicionarReceita("wordpress");
     await act(async () => {
-      fireEvent.input(screen.getByLabelText("Tipo de post"), { target: { value: "imovel" } });
+      fireEvent.input(screen.getByLabelText("Post type"), { target: { value: "imovel" } });
     });
 
-    const grupo = screen.getByRole("group", { name: "Campo" });
+    const grupo = screen.getByRole("group", { name: "Field" });
     await act(async () => {
-      fireEvent.input(within(grupo).getByLabelText("Rótulo"), { target: { value: "!!!" } });
+      fireEvent.input(within(grupo).getByLabelText("Label"), { target: { value: "!!!" } });
     });
     const grupoDoCampo = screen.getByRole("group", { name: "!!!" });
     await act(async () => {
-      fireEvent.input(within(grupoDoCampo).getByLabelText("Campo no site"), {
+      fireEvent.input(within(grupoDoCampo).getByLabelText("Field on the site"), {
         target: { value: "chave" },
       });
     });
@@ -344,7 +344,7 @@ describe("Receitas prontas — a lista de campos", () => {
 
     expect(deps.salvarReceitas).not.toHaveBeenCalled();
     expect(vi.mocked(toast.error)).toHaveBeenCalledWith(
-      "Um dos rótulos não virou uma chave. Escreva o rótulo com letras ou números.",
+      "One of the labels didn't become a key. Write the label with letters or numbers.",
     );
   });
 });
@@ -355,39 +355,39 @@ describe("Receitas prontas — o que vai para o PUT", () => {
     await adicionarReceita("wordpress");
 
     await act(async () => {
-      fireEvent.input(screen.getByLabelText("Tipo de post"), { target: { value: "veiculo" } });
+      fireEvent.input(screen.getByLabelText("Post type"), { target: { value: "veiculo" } });
     });
     // O rótulo primeiro: é dele que nasce a chave ("ano").
-    const grupo = screen.getByRole("group", { name: "Campo" });
+    const grupo = screen.getByRole("group", { name: "Field" });
     await act(async () => {
-      fireEvent.input(within(grupo).getByLabelText("Rótulo"), { target: { value: "Ano" } });
+      fireEvent.input(within(grupo).getByLabelText("Label"), { target: { value: "Ano" } });
     });
     const grupoDoAno = screen.getByRole("group", { name: "Ano" });
     await act(async () => {
-      fireEvent.input(within(grupoDoAno).getByLabelText("Campo no site"), {
+      fireEvent.input(within(grupoDoAno).getByLabelText("Field on the site"), {
         target: { value: "ano" },
       });
     });
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: /Adicionar categoria/i }));
     });
-    const grupoCat = screen.getByRole("group", { name: "Categoria" });
+    const grupoCat = screen.getByRole("group", { name: "Category" });
     await act(async () => {
-      fireEvent.input(within(grupoCat).getByLabelText("Rótulo"), { target: { value: "Marca" } });
+      fireEvent.input(within(grupoCat).getByLabelText("Label"), { target: { value: "Branding" } });
     });
-    const grupoDaMarca = screen.getByRole("group", { name: "Marca" });
+    const grupoDaMarca = screen.getByRole("group", { name: "Branding" });
     await act(async () => {
-      fireEvent.input(within(grupoDaMarca).getByLabelText("Categoria no site"), {
+      fireEvent.input(within(grupoDaMarca).getByLabelText("Category on the site"), {
         target: { value: "marca_veiculo" },
       });
     });
     await act(async () => {
-      fireEvent.input(screen.getByLabelText("Campo a esconder"), {
+      fireEvent.input(screen.getByLabelText("Field to hide"), {
         target: { value: "status_veiculo" },
       });
     });
     await act(async () => {
-      fireEvent.input(screen.getByLabelText("Valores a esconder"), {
+      fireEvent.input(screen.getByLabelText("Values to hide"), {
         target: { value: "vendido" },
       });
     });
@@ -406,13 +406,13 @@ describe("Receitas prontas — o que vai para o PUT", () => {
   it("sem o tipo de post, a tela não grava (e diz o que falta)", async () => {
     renderComQuery([], true);
     await adicionarReceita("wordpress");
-    const grupo = screen.getByRole("group", { name: "Campo" });
+    const grupo = screen.getByRole("group", { name: "Field" });
     await act(async () => {
-      fireEvent.input(within(grupo).getByLabelText("Rótulo"), { target: { value: "Ano" } });
+      fireEvent.input(within(grupo).getByLabelText("Label"), { target: { value: "Ano" } });
     });
     const grupoDoAno = screen.getByRole("group", { name: "Ano" });
     await act(async () => {
-      fireEvent.input(within(grupoDoAno).getByLabelText("Campo no site"), {
+      fireEvent.input(within(grupoDoAno).getByLabelText("Field on the site"), {
         target: { value: "ano" },
       });
     });
@@ -423,7 +423,7 @@ describe("Receitas prontas — o que vai para o PUT", () => {
 
     expect(deps.salvarReceitas).not.toHaveBeenCalled();
     // E a tela diz o que falta, em vez de falhar em silêncio.
-    expect(vi.mocked(toast.error)).toHaveBeenCalledWith("Escreva o tipo de post do site.");
+    expect(vi.mocked(toast.error)).toHaveBeenCalledWith("Write the site's post type.");
   });
 
   it("campo apagado e não preenchido não grava: a tela recusa e diz o que falta", async () => {
@@ -432,9 +432,9 @@ describe("Receitas prontas — o que vai para o PUT", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: /Editar/i }));
     });
-    const grupo = screen.getByRole("group", { name: "Preço de venda" });
+    const grupo = screen.getByRole("group", { name: "Selling price" });
     await act(async () => {
-      fireEvent.input(within(grupo).getByLabelText("Campo no site"), { target: { value: "" } });
+      fireEvent.input(within(grupo).getByLabelText("Field on the site"), { target: { value: "" } });
     });
 
     await act(async () => {
@@ -445,7 +445,7 @@ describe("Receitas prontas — o que vai para o PUT", () => {
     expect(deps.salvarReceitas).not.toHaveBeenCalled();
     // E a tela diz o que falta, em vez de falhar em silêncio.
     expect(vi.mocked(toast.error)).toHaveBeenCalledWith(
-      "Preencha o rótulo e o nome do campo de todos os dados.",
+      "Fill in the label and field name for all data.",
     );
   });
 });
@@ -457,13 +457,13 @@ describe("Receitas prontas — o filtro de campo do WordPress", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: /Editar/i }));
     });
-    const grupo = screen.getByRole("group", { name: "Quartos" });
+    const grupo = screen.getByRole("group", { name: "Bedrooms" });
     await act(async () => {
-      fireEvent.change(within(grupo).getByLabelText("Tipo"), { target: { value: "texto" } });
+      fireEvent.change(within(grupo).getByLabelText("Type"), { target: { value: "texto" } });
     });
 
     const opcoes = Array.from(
-      (within(grupo).getByLabelText("Filtro") as HTMLSelectElement).options,
+      (within(grupo).getByLabelText("Filter") as HTMLSelectElement).options,
     ).map((o) => o.value);
     expect(opcoes).toEqual(["nenhum", "contem"]);
   });

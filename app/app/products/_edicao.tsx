@@ -61,13 +61,13 @@ export function EdicaoDoProduto({
       return;
     }
     if (Object.keys(corpo).length === 0) {
-      toast.error(t("Nada para alterar."));
+      toast.error(t("Nothing to change."));
       return;
     }
     setSalvando(true);
     try {
       await apiClient.patch(`/api/v1/products/${produto.id}`, corpo);
-      toast.success(t("Produto atualizado"));
+      toast.success(t("Product updated"));
       aoFechar();
       router.refresh();
     } catch (e) {
@@ -84,14 +84,14 @@ export function EdicaoDoProduto({
           className="mb-3 rounded-md border border-warning bg-warning-bg p-3 text-sm text-warning-fg"
           data-testid="aviso-sincronizado"
         >
-          {t("Sincronizado de")} {produto.origem}.{" "}
-          {t("Edite na origem: o que você mudar aqui é sobrescrito na próxima sincronização.")}
+          {t("Synced from")} {produto.origem}.{" "}
+          {t("Edit at the source: what you change here is overwritten on the next sync.")}
         </p>
       ) : null}
 
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="text-sm">
-          {t("Código")}
+          {t("Code")}
           <input
             value={rascunho.codigo}
             onChange={(e) => setRascunho({ ...rascunho, codigo: e.target.value })}
@@ -101,7 +101,7 @@ export function EdicaoDoProduto({
           />
         </label>
         <label className="text-sm">
-          {t("Nome")}
+          {t("Name")}
           <input
             value={rascunho.nome}
             onChange={(e) => setRascunho({ ...rascunho, nome: e.target.value })}
@@ -111,7 +111,7 @@ export function EdicaoDoProduto({
           />
         </label>
         <label className="text-sm sm:col-span-2">
-          {t("Descrição")}
+          {t("Description")}
           <textarea
             value={rascunho.descricao}
             onChange={(e) => setRascunho({ ...rascunho, descricao: e.target.value })}
@@ -122,7 +122,7 @@ export function EdicaoDoProduto({
           />
         </label>
         <label className="text-sm">
-          {t("Marca")}
+          {t("Branding")}
           <input
             value={rascunho.marca}
             onChange={(e) => setRascunho({ ...rascunho, marca: e.target.value })}
@@ -132,7 +132,7 @@ export function EdicaoDoProduto({
           />
         </label>
         <label className="text-sm">
-          {t("Categoria")}
+          {t("Category")}
           <input
             value={rascunho.categoria}
             onChange={(e) => setRascunho({ ...rascunho, categoria: e.target.value })}
@@ -143,11 +143,11 @@ export function EdicaoDoProduto({
         </label>
         {capacidadeLigada ? (
           <label className="text-sm">
-            {t("Capacidade")}
+            {t("Capacity")}
             <input
               value={rascunho.capacidade}
               onChange={(e) => setRascunho({ ...rascunho, capacidade: e.target.value })}
-              placeholder={t("Ex.: 128GB")}
+              placeholder={t("E.g.: 128GB")}
               maxLength={60}
               className="mt-1 h-9 w-full rounded-md border px-3"
               disabled={desabilitado}
@@ -156,7 +156,7 @@ export function EdicaoDoProduto({
           </label>
         ) : null}
         <label className="text-sm">
-          {t("Preço de venda")}
+          {t("Selling price")}
           <input
             value={rascunho.preco}
             onChange={(e) => setRascunho({ ...rascunho, preco: e.target.value })}
@@ -167,7 +167,7 @@ export function EdicaoDoProduto({
           />
         </label>
         <label className="text-sm">
-          {t("Custo")} <span className="text-muted-foreground">{t("(opcional)")}</span>
+          {t("Cost")} <span className="text-muted-foreground">{t("(optional)")}</span>
           <input
             value={rascunho.custo}
             onChange={(e) => setRascunho({ ...rascunho, custo: e.target.value })}
@@ -187,11 +187,11 @@ export function EdicaoDoProduto({
           disabled={desabilitado}
           data-testid="edicao-controla-estoque"
         />
-        {t("Controlar estoque deste produto")}
+        {t("Track inventory for this product")}
       </label>
       {rascunho.controla_estoque ? (
         <label className="mt-2 block text-sm">
-          {t("Quantidade")}
+          {t("Quantity")}
           <input
             value={rascunho.quantidade}
             onChange={(e) => setRascunho({ ...rascunho, quantidade: e.target.value })}
@@ -207,11 +207,11 @@ export function EdicaoDoProduto({
       <div className="mt-4 flex items-center gap-2">
         {somenteLeitura ? null : (
           <Button onClick={() => void salvar()} disabled={salvando} data-testid="salvar-edicao">
-            {t(salvando ? "Salvando…" : "Salvar alterações")}
+            {t(salvando ? "Saving…" : "Save changes")}
           </Button>
         )}
         <Button variant="ghost" onClick={aoFechar} data-testid="fechar-edicao">
-          {t("Cancelar")}
+          {t("Cancel")}
         </Button>
       </div>
     </div>

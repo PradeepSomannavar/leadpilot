@@ -26,7 +26,7 @@ export async function GET(_req: NextRequest, { params }: Context): Promise<Respo
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) return fail("validation_failed", "Canal inválido.", 422, { requestId });
   const valor = await lerAcervoDoCanal(createAdminClient(), auth.org.orgId, id);
-  if (valor === null) return fail("not_found", "Canal não encontrado.", 404, { requestId });
+  if (valor === null) return fail("not_found", "Channel not found.", 404, { requestId });
   return ok({ guardar_historico: valor }, { requestId });
 }
 
@@ -44,7 +44,7 @@ export async function PATCH(req: NextRequest, { params }: Context): Promise<Resp
   // opção segue salva e vale na próxima subida da sessão: escolha do operador
   // não depende de o transporte estar de pé para ser lembrada.
   const salvo = await salvarAcervoDoCanal(createAdminClient(), auth.org.orgId, id, parsed.data.guardar_historico);
-  if (!salvo) return fail("not_found", "Canal não encontrado.", 404, { requestId });
+  if (!salvo) return fail("not_found", "Channel not found.", 404, { requestId });
   void audit({
     action: "channel.acervo_updated",
     actorUserId: auth.user.id,

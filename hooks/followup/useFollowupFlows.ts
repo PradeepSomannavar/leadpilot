@@ -72,7 +72,7 @@ export function useCreateFollowupFlow() {
       // Invalidate (não setQueryData): a lista agora é por superfície, e o hook
       // de criação não sabe qual recorte está na tela. Refetch resolve os dois.
       void qc.invalidateQueries({ queryKey: followupFlowsListQueryKey });
-      toast.success(t("Fluxo criado."));
+      toast.success(t("Flow created."));
     },
     onError: (err) => {
       showApiError(err);
@@ -93,7 +93,7 @@ export function useDuplicateFollowupFlow() {
       qc.setQueryData<FollowupFlowPointerRow[]>(followupFlowsListQueryKey, (prev) =>
         prev ? [created, ...prev] : [created],
       );
-      toast.success(t("Fluxo duplicado."));
+      toast.success(t("Flow duplicated."));
     },
     onError: (err) => {
       showApiError(err);
@@ -126,7 +126,7 @@ export function useExportFollowupFlow() {
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
-      toast.success(t("Fluxo exportado."));
+      toast.success(t("Flow exported."));
     },
     onError: (err) => {
       showApiError(err);
@@ -163,7 +163,7 @@ export function useImportFollowupFlow() {
     },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: followupFlowsListQueryKey });
-      toast.success(t("Fluxo importado como rascunho."));
+      toast.success(t("Flow imported as a draft."));
     },
   });
 }

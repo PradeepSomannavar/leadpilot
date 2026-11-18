@@ -85,10 +85,10 @@ function montar(opcoes: { expandirHref?: string; onOpenChange?: (v: boolean) => 
       lead={LEAD}
       pipelineId="funil-1"
       fieldDefs={[]}
-      stageName="Novo"
+      stageName="New"
       etapas={[
-        { id: "etapa-1", name: "Novo" },
-        { id: "etapa-2", name: "Fechado" },
+        { id: "etapa-1", name: "New" },
+        { id: "etapa-2", name: "Closed" },
       ]}
       onMudarEtapa={() => undefined}
       expandirHref={opcoes.expandirHref}
@@ -103,7 +103,7 @@ describe("o botão Expandir (#4151)", () => {
 
     const link = screen.getByTestId("dossie-expandir");
     expect(link).toHaveAttribute("href", href);
-    expect(link).toHaveTextContent("Expandir");
+    expect(link).toHaveTextContent("Expand");
   });
 
   it("NÃO aparece sem endereço — a lista e o calendário seguem só com o painel", () => {
@@ -123,9 +123,9 @@ describe("o drawer continua abrindo e fechando (#4151, regressão)", () => {
     const painel = await screen.findByRole("dialog");
     expect(painel).toHaveTextContent("Viagem Rio");
     // E o conteúdo montou dentro dela — não sumiu na variante "painel".
-    expect(screen.getByText("Dados do negócio")).toBeInTheDocument();
+    expect(screen.getByText("Deal details")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Fechar" }));
+    await user.click(screen.getByRole("button", { name: "Close" }));
 
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });

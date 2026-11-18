@@ -67,7 +67,7 @@ const bodySchema = z
     expected_duration_hours: z.number().int().min(1).max(8760).nullable().optional(),
   })
   .strict()
-  .refine((b) => Object.keys(b).length > 0, { message: "Nada para alterar." });
+  .refine((b) => Object.keys(b).length > 0, { message: "Nothing to change." });
 
 export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const supportDenied = await requireSupportWrite();
@@ -84,12 +84,12 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   try {
     json = await req.json();
   } catch {
-    return fail("invalid_request", t("Corpo não é JSON válido."), 400, { requestId });
+    return fail("invalid_request", t("Body is not valid JSON."), 400, { requestId });
   }
 
   const parsed = bodySchema.safeParse(json);
   if (!parsed.success) {
-    return fail("unprocessable_entity", t("Não entendi o que mudar nesta etapa."), 422, {
+    return fail("unprocessable_entity", t("I didn't understand what to change in this stage."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });

@@ -114,11 +114,11 @@ export function OndeOTextoEProcessado({ provedor, enderecoProprio = null, classN
       data-testid="onde-o-texto-e-processado"
       data-situacao={situacao}
     >
-      <span className="font-medium">{t("Para onde o texto vai:")}</span>{" "}
+      <span className="font-medium">{t("Where the text goes:")}</span>{" "}
       {situacao === "declarado" && nome ? (
         <>
           <span>{nome}</span>
-          {!provedor.fonteDoPais && <span> {t("(sede do provedor)")}</span>}
+          {!provedor.fonteDoPais && <span> {t("(provider headquarters)")}</span>}
           {provedor.fonteDoPais && (
             <>
               {" · "}
@@ -128,21 +128,21 @@ export function OndeOTextoEProcessado({ provedor, enderecoProprio = null, classN
                 target="_blank"
                 rel="noreferrer"
               >
-                {t("fonte: política do provedor")}
+                {t("source: provider policy")}
               </a>
               <span>
                 {", "}
-                {t("consultada em")} {dataDaConsulta(provedor.fonteDoPais.consultadoEm)}
+                {t("checked on")} {dataDaConsulta(provedor.fonteDoPais.consultadoEm)}
               </span>
             </>
           )}
         </>
       ) : situacao === "operador" ? (
-        <span>{t("Neste servidor — nada sai da instalação")}</span>
+        <span>{t("On this server — nothing leaves the installation")}</span>
       ) : situacao === "endereco_proprio" ? (
-        <span>{t("Endereço definido por você — o CRM não sabe onde ele fica")}</span>
+        <span>{t("Address set by you — the CRM doesn't know where it is")}</span>
       ) : (
-        <span>{t("O provedor não declara o país; consulte a política dele")}</span>
+        <span>{t("The provider doesn't declare the country; check its policy")}</span>
       )}
     </p>
   );

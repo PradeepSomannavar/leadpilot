@@ -36,7 +36,7 @@ function req() {
   return new NextRequest("http://localhost/api/v1/messages", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ conversation_id: conversationId, type: "text", body: "Resposta" }),
+    body: JSON.stringify({ conversation_id: conversationId, type: "text", body: "Reply" }),
   });
 }
 
@@ -49,7 +49,7 @@ beforeEach(() => {
     actor: { type: "user", id: userId },
     // Exercitamos a rota real com somente o banco dublado.
     supabase: { rpc, from } as never,
-    idioma: "pt-BR",
+    idioma: "en",
   });
   vi.mocked(sendMessageHandler).mockResolvedValue({
     id: "message-1",

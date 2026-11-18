@@ -98,7 +98,7 @@ export function validarNomeDeEtapa(
   etapaId: string | null,
 ): Resultado {
   if (!nome.trim()) {
-    return { ok: false, erro: "Dê um nome à etapa — é o que aparece no topo da coluna." };
+    return { ok: false, erro: "Give the stage a name — it's what appears at the top of the column." };
   }
 
   const chave = chaveDeNome(nome);
@@ -221,7 +221,7 @@ export function validarMarcacao(
 ): Resultado {
   const etapa = etapas.find((e) => e.id === etapaId);
   if (!etapa) {
-    return { ok: false, erro: "Essa etapa não faz parte deste funil. Recarregue a página e tente de novo." };
+    return { ok: false, erro: "That stage isn't part of this pipeline. Reload the page and try again." };
   }
 
   const desejado: Record<PassoDeDesfecho, boolean> = {
@@ -238,7 +238,7 @@ export function validarMarcacao(
 
   for (const passo of ["won", "lost"] as const) {
     const campo = CAMPO_DO_PASSO[passo];
-    const desfecho = passo === "won" ? "de ganho" : "de perda";
+    const desfecho = passo === "won" ? "de ganho" : "lost stage";
 
     if (!desejado[passo] && etapa[campo]) {
       return {
@@ -360,7 +360,7 @@ export function validarArquivamento(
 ): ResultadoDeArquivamento {
   const etapa = etapas.find((e) => e.id === etapaId);
   if (!etapa) {
-    return { ok: false, erro: "Essa etapa não faz parte deste funil. Recarregue a página e tente de novo." };
+    return { ok: false, erro: "That stage isn't part of this pipeline. Reload the page and try again." };
   }
 
   const restantes = ativas(etapas).filter((e) => e.id !== etapaId);
@@ -375,7 +375,7 @@ export function validarArquivamento(
 
   for (const passo of ["won", "lost"] as const) {
     if (etapa[CAMPO_DO_PASSO[passo]]) {
-      const desfecho = passo === "won" ? "de ganho" : "de perda";
+      const desfecho = passo === "won" ? "de ganho" : "lost stage";
       return {
         ok: false,
         erro:
@@ -420,7 +420,7 @@ export function validarArquivamento(
     // português. Arquivar uma etapa é organizar o quadro, não fechar negócio.
     for (const passo of ["won", "lost"] as const) {
       if (destino[CAMPO_DO_PASSO[passo]]) {
-        const desfecho = passo === "won" ? "de ganho" : "de perda";
+        const desfecho = passo === "won" ? "de ganho" : "lost stage";
         return {
           ok: false,
           erro:

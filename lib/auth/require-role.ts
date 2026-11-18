@@ -45,7 +45,7 @@ export type RoleCheck =
   | { ok: false; response: NextResponse<ApiError> };
 
 const MENSAGEM_DE_MFA =
-  "Confirme o código do aplicativo de verificação para continuar.";
+  "Confirm the code from your authenticator app to continue.";
 
 interface RequireRoleOpts {
   /** Correlaciona a resposta e o audit com o X-Request-Id da rota. */
@@ -74,7 +74,7 @@ interface RequireRoleOpts {
 
 /** O 403 da org não operante — o MESMO em `requireRole` e em `orgAtivaDaApi`. */
 function orgSuspensa(user: AuthUser, requestId?: string): NextResponse<ApiError> {
-  return fail("org_suspended", traduzir("A conta desta empresa está suspensa.", user.idioma), 403, {
+  return fail("org_suspended", traduzir("This company's account is suspended.", user.idioma), 403, {
     requestId,
   });
 }
@@ -183,7 +183,7 @@ export async function requireRole(min: Role, opts: RequireRoleOpts = {}): Promis
   if (!org) {
     return {
       ok: false,
-      response: fail("forbidden_tenant", t("Sem organização ativa."), 403, { requestId }),
+      response: fail("forbidden_tenant", t("No active organization."), 403, { requestId }),
     };
   }
 
@@ -236,7 +236,7 @@ export async function requireRole(min: Role, opts: RequireRoleOpts = {}): Promis
         ok: false,
         response: fail(
           CODIGO_ORG_DIVERGENTE,
-          t("Esta aba está numa organização diferente da sessão. Recarregar?"),
+          t("This tab is on a different organization than the session. Reload?"),
           409,
           {
             requestId,

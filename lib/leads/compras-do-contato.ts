@@ -106,7 +106,7 @@ export function valorLegivel(
     const partes = valor.map((v) => valorLegivel(v, opcoes)).filter((v): v is string => !!v);
     return partes.length > 0 ? partes.join(", ") : null;
   }
-  if (typeof valor === "boolean") return valor ? "Sim" : "Não";
+  if (typeof valor === "boolean") return valor ? "Yes" : "No";
   if (typeof valor === "number") return String(valor);
   if (typeof valor === "string") {
     const texto = valor.trim();

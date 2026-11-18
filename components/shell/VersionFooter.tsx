@@ -27,8 +27,8 @@ export function VersionFooter({
   const label = data.current_version.replace(/^v/i, "");
   const personalizada = data.identity?.customized === true;
   const titulo = label
-    ? `${t("Versão")} ${label}${personalizada ? ` · ${t("Personalizada")}` : ""}`
-    : t("Versão ainda não confirmada");
+    ? `${t("Version")} ${label}${personalizada ? ` · ${t("Custom")}` : ""}`
+    : t("Version not confirmed yet");
   // Só acende quando existe versão nova de verdade. `off_release` sozinho não
   // conta: uma instalação de desenvolvimento sem versão publicada mais nova
   // ficava com o ponto pulsando pra sempre, e o texto "Nova versão · " com o
@@ -42,7 +42,7 @@ export function VersionFooter({
     >
       {collapsed && label ? label.split(".").slice(0, 2).join(".") : titulo}
       {data.identity && data.identity.status !== "confirmed" && (
-        <span className="block text-[10px]">{t("Execução não confirmada")}</span>
+        <span className="block text-[10px]">{t("Execution not confirmed")}</span>
       )}
     </p>
   );
@@ -55,7 +55,7 @@ export function VersionFooter({
       <Link
         href="/app/settings/atualizacao"
         onClick={onNavigate}
-        title={`${t("Nova versão")} ${novo} ${t("disponível")}`}
+        title={`${t("New version")} ${novo} ${t("available")}`}
         className={cn(
           "flex items-center gap-2 rounded-md px-3 py-2 text-xs text-foreground hover:bg-accent/50",
           collapsed && "justify-center px-2",
@@ -67,7 +67,7 @@ export function VersionFooter({
         </span>
         {!collapsed && (
           <span className="truncate">
-            {t("Nova versão")}
+            {t("New version")}
             {novo ? ` · ${novo}` : ""}
           </span>
         )}

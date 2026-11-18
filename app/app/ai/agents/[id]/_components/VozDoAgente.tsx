@@ -92,8 +92,8 @@ export function VozDoAgente({ agentId, inicial, disabled }: Props) {
       });
       toast.success(
         nova === ""
-          ? t("Voz deste agente: passa a usar a voz da organização.")
-          : `${t("Voz deste agente salva:")} ${nova}`,
+          ? t("This agent's voice: now uses the organization's voice.")
+          : `${t("This agent's voice saved:")} ${nova}`,
       );
     } catch (err) {
       setVozDoAgente(anterior);
@@ -109,20 +109,20 @@ export function VozDoAgente({ agentId, inicial, disabled }: Props) {
   // (voz apagada no ElevenLabs): o seletor mostra o que está SALVO em vez de
   // abrir em branco e fingir que ninguém escolheu.
   const opcoes = [...new Set([...(vozDaOrg ? [vozDaOrg] : []), ...(vozDoAgente ? [vozDoAgente] : []), ...vozes])];
-  const contrato = vozDaOrg === "" ? t("Voz da organização") : `${t("Voz da organização")} (${vozDaOrg})`;
+  const contrato = vozDaOrg === "" ? t("Organization voice") : `${t("Organization voice")} (${vozDaOrg})`;
 
   return (
     <Card className="space-y-3 p-4">
       <div>
-        <h3 className="text-sm font-medium">{t("Voz deste agente")}</h3>
+        <h3 className="text-sm font-medium">{t("This agent's voice")}</h3>
         <p className="text-xs text-muted-foreground">
           {t(
-            "Só vale com “Enviar nota de voz” ligado. Sem escolha própria, o agente fala com a voz da organização.",
+            "Only applies with “Send a voice note” on. Without its own choice, the agent speaks with the organization's voice.",
           )}
         </p>
       </div>
       <div className="min-w-64 space-y-1">
-        <Label htmlFor="voz_voice_id">{t("Qual voz este agente usa")}</Label>
+        <Label htmlFor="voz_voice_id">{t("Which voice this agent uses")}</Label>
         <Select
           value={vozDoAgente === "" ? HERDA : vozDoAgente}
           onValueChange={(v) => void escolher(v)}

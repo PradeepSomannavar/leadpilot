@@ -27,11 +27,11 @@ vi.mock("@/app/actions/settings/updateTenant", () => ({
 }));
 
 const BASE: TenantInput = {
-  display_name: "Empresa",
+  display_name: "Business",
   legal_name: "Empresa Lda",
   cnpj: null,
   timezone: "Europe/Lisbon",
-  locale: "pt-BR",
+  locale: "en",
   currency: "EUR",
   media_retention_days: 90,
   media_retention_enforced: false,
@@ -47,9 +47,9 @@ function tela(locale: "pt-BR" | "es" = "pt-BR", enforced = false) {
   );
 }
 
-const FRASE_CONFIRM = "Ao ligar, a mídia de mensagem e o anexo de nota interna com mais de {n} dias começarão a ser apagados.";
-const FRASE_DESLIGADO = "Desligado: a mídia das conversas e os anexos de nota interna não são apagados por idade.";
-const FRASE_LIGADO = "Ligado: apaga a mídia e o anexo de nota interna com mais de {n} dias.";
+const FRASE_CONFIRM = "When you turn this on, message media and internal-note attachments older than {n} days will start being deleted.";
+const FRASE_DESLIGADO = "Off: conversation media and internal-note attachments are not deleted by age.";
+const FRASE_LIGADO = "On: deletes media and internal-note attachments older than {n} days.";
 
 describe("a confirmação de ligar a limpeza cita o anexo de nota interna", () => {
   it("o confirm menciona a nota interna, não só a mídia de mensagem", () => {
@@ -90,11 +90,6 @@ describe("a confirmação de ligar a limpeza cita o anexo de nota interna", () =
     expect(paragrafo).toContain("nota interna");
   });
 
-  it("em espanhol as três frases citam a nota interna", () => {
-    expect(traduzir(FRASE_CONFIRM, "es")).toContain("notas internas");
-    expect(traduzir(FRASE_DESLIGADO, "es")).toContain("notas internas");
-    expect(traduzir(FRASE_LIGADO, "es")).toContain("notas internas");
-  });
 
   it("o catálogo en tem as três chaves novas", () => {
     const caminho = join(__dirname, "..", "..", "lib", "i18n", "traducoes", "en.json");

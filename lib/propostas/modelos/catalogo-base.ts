@@ -49,7 +49,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "content",
-        "title": "Conteúdo",
+        "title": "Content",
         "titleEs": null,
         "body": "Materiais do cliente: {{scope.content.client_provided_list}}. Conteúdos do fornecedor: {{scope.content.provider_provided_list}}.",
         "bodyEs": null,
@@ -85,7 +85,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "integrations",
-        "title": "Integrações",
+        "title": "Integrations",
         "titleEs": null,
         "body": "Integrações previstas: {{scope.integrations_list}}.",
         "bodyEs": null,
@@ -112,7 +112,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "schedule",
-        "title": "Prazo",
+        "title": "Deadline",
         "titleEs": null,
         "body": "O prazo estimado é de {{schedule.estimated_days}} dias úteis, condicionado à aprovação, pagamento inicial quando aplicável e recebimento dos materiais necessários.",
         "bodyEs": null,
@@ -130,7 +130,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "included",
-        "title": "O que está incluído",
+        "title": "What's included",
         "titleEs": null,
         "body": "{{included.list}}",
         "bodyEs": null,
@@ -139,7 +139,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "excluded",
-        "title": "O que não está incluído",
+        "title": "What's not included",
         "titleEs": null,
         "body": "{{excluded.list}}",
         "bodyEs": null,
@@ -282,7 +282,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "conversion",
-        "title": "Conversão",
+        "title": "Conversion",
         "titleEs": null,
         "body": "Elementos de conversão: {{scope.features_conversion_list}}.",
         "bodyEs": null,
@@ -309,7 +309,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "schedule",
-        "title": "Prazo",
+        "title": "Deadline",
         "titleEs": null,
         "body": "O prazo estimado é de {{schedule.estimated_days}} dias úteis, condicionado à aprovação, pagamento inicial quando aplicável e recebimento dos materiais necessários.",
         "bodyEs": null,
@@ -327,7 +327,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "included",
-        "title": "O que está incluído",
+        "title": "What's included",
         "titleEs": null,
         "body": "{{included.list}}",
         "bodyEs": null,
@@ -336,7 +336,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "excluded",
-        "title": "O que não está incluído",
+        "title": "What's not included",
         "titleEs": null,
         "body": "{{excluded.list}}",
         "bodyEs": null,
@@ -425,7 +425,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "catalog",
-        "title": "Catálogo",
+        "title": "Catalog",
         "titleEs": null,
         "body": "Campos e recursos de produtos: {{scope.product_catalog_fields}}.",
         "bodyEs": null,
@@ -470,7 +470,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "integrations",
-        "title": "Integrações",
+        "title": "Integrations",
         "titleEs": null,
         "body": "{{scope.integrations_list}}.",
         "bodyEs": null,
@@ -497,7 +497,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "security",
-        "title": "Segurança",
+        "title": "Security",
         "titleEs": null,
         "body": "Serão aplicadas as práticas de segurança disponíveis na tecnologia escolhida.",
         "bodyEs": null,
@@ -515,7 +515,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "schedule",
-        "title": "Prazo",
+        "title": "Deadline",
         "titleEs": null,
         "body": "O prazo estimado é de {{schedule.estimated_days}} dias úteis, condicionado à aprovação, pagamento inicial quando aplicável e recebimento dos materiais necessários.",
         "bodyEs": null,
@@ -533,7 +533,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "included",
-        "title": "O que está incluído",
+        "title": "What's included",
         "titleEs": null,
         "body": "{{included.list}}",
         "bodyEs": null,
@@ -542,7 +542,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "excluded",
-        "title": "O que não está incluído",
+        "title": "What's not included",
         "titleEs": null,
         "body": "{{excluded.list}}",
         "bodyEs": null,
@@ -688,7 +688,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "integrations",
-        "title": "Integrações",
+        "title": "Integrations",
         "titleEs": null,
         "body": "{{scope.integrations_list}}. Integrações com portais ou CRMs só entram quando expressamente previstas.",
         "bodyEs": null,
@@ -733,7 +733,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "schedule",
-        "title": "Prazo",
+        "title": "Deadline",
         "titleEs": null,
         "body": "O prazo estimado é de {{schedule.estimated_days}} dias úteis, condicionado à aprovação, pagamento inicial quando aplicável e recebimento dos materiais necessários.",
         "bodyEs": null,
@@ -751,7 +751,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "included",
-        "title": "O que está incluído",
+        "title": "What's included",
         "titleEs": null,
         "body": "{{included.list}}",
         "bodyEs": null,
@@ -760,7 +760,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "excluded",
-        "title": "O que não está incluído",
+        "title": "What's not included",
         "titleEs": null,
         "body": "{{excluded.list}}",
         "bodyEs": null,
@@ -888,7 +888,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "contact",
-        "title": "Contato",
+        "title": "Contact",
         "titleEs": null,
         "body": "Canais: {{scope.integrations_list}}.",
         "bodyEs": null,
@@ -933,7 +933,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "content",
-        "title": "Conteúdo",
+        "title": "Content",
         "titleEs": null,
         "body": "Cliente: {{scope.content.client_provided_list}}. Fornecedor: {{scope.content.provider_provided_list}}.",
         "bodyEs": null,
@@ -951,7 +951,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "schedule",
-        "title": "Prazo",
+        "title": "Deadline",
         "titleEs": null,
         "body": "O prazo estimado é de {{schedule.estimated_days}} dias úteis, condicionado à aprovação, pagamento inicial quando aplicável e recebimento dos materiais necessários.",
         "bodyEs": null,
@@ -969,7 +969,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "included",
-        "title": "O que está incluído",
+        "title": "What's included",
         "titleEs": null,
         "body": "{{included.list}}",
         "bodyEs": null,
@@ -978,7 +978,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "excluded",
-        "title": "O que não está incluído",
+        "title": "What's not included",
         "titleEs": null,
         "body": "{{excluded.list}}",
         "bodyEs": null,
@@ -1097,7 +1097,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "workflows",
-        "title": "Fluxos",
+        "title": "Flows",
         "titleEs": null,
         "body": "Fluxos principais: {{scope.workflows}}.",
         "bodyEs": null,
@@ -1115,7 +1115,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "integrations",
-        "title": "Integrações",
+        "title": "Integrations",
         "titleEs": null,
         "body": "{{scope.integrations_list}}.",
         "bodyEs": null,
@@ -1124,7 +1124,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "security",
-        "title": "Segurança",
+        "title": "Security",
         "titleEs": null,
         "body": "Serão aplicadas práticas compatíveis com a arquitetura escolhida.",
         "bodyEs": null,
@@ -1169,7 +1169,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "schedule",
-        "title": "Prazo",
+        "title": "Deadline",
         "titleEs": null,
         "body": "O prazo estimado é de {{schedule.estimated_days}} dias úteis, condicionado à aprovação, pagamento inicial quando aplicável e recebimento dos materiais necessários.",
         "bodyEs": null,
@@ -1187,7 +1187,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "included",
-        "title": "O que está incluído",
+        "title": "What's included",
         "titleEs": null,
         "body": "{{included.list}}",
         "bodyEs": null,
@@ -1196,7 +1196,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "excluded",
-        "title": "O que não está incluído",
+        "title": "What's not included",
         "titleEs": null,
         "body": "{{excluded.list}}",
         "bodyEs": null,
@@ -1287,7 +1287,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "workflow",
-        "title": "Fluxo",
+        "title": "Flow",
         "titleEs": null,
         "body": "Fluxo principal: {{scope.workflow}}.",
         "bodyEs": null,
@@ -1305,7 +1305,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "actions",
-        "title": "Ações",
+        "title": "Actions",
         "titleEs": null,
         "body": "{{scope.actions}}.",
         "bodyEs": null,
@@ -1314,7 +1314,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "integrations",
-        "title": "Integrações",
+        "title": "Integrations",
         "titleEs": null,
         "body": "{{scope.integrations_list}}.",
         "bodyEs": null,
@@ -1359,7 +1359,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "schedule",
-        "title": "Prazo",
+        "title": "Deadline",
         "titleEs": null,
         "body": "O prazo estimado é de {{schedule.estimated_days}} dias úteis, condicionado à aprovação, pagamento inicial quando aplicável e recebimento dos materiais necessários.",
         "bodyEs": null,
@@ -1377,7 +1377,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "included",
-        "title": "O que está incluído",
+        "title": "What's included",
         "titleEs": null,
         "body": "{{included.list}}",
         "bodyEs": null,
@@ -1386,7 +1386,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "excluded",
-        "title": "O que não está incluído",
+        "title": "What's not included",
         "titleEs": null,
         "body": "{{excluded.list}}",
         "bodyEs": null,
@@ -1522,7 +1522,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "integrations",
-        "title": "Integrações",
+        "title": "Integrations",
         "titleEs": null,
         "body": "{{scope.integrations_list}}.",
         "bodyEs": null,
@@ -1531,7 +1531,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "assumptions",
-        "title": "Premissas",
+        "title": "Assumptions",
         "titleEs": null,
         "body": "{{scope.assumptions}}.",
         "bodyEs": null,
@@ -1576,7 +1576,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "schedule",
-        "title": "Prazo",
+        "title": "Deadline",
         "titleEs": null,
         "body": "O prazo estimado é de {{schedule.estimated_days}} dias úteis, condicionado à aprovação, pagamento inicial quando aplicável e recebimento dos materiais necessários.",
         "bodyEs": null,
@@ -1594,7 +1594,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "included",
-        "title": "O que está incluído",
+        "title": "What's included",
         "titleEs": null,
         "body": "{{included.list}}",
         "bodyEs": null,
@@ -1603,7 +1603,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "excluded",
-        "title": "O que não está incluído",
+        "title": "What's not included",
         "titleEs": null,
         "body": "{{excluded.list}}",
         "bodyEs": null,

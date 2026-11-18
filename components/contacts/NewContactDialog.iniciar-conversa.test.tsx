@@ -191,12 +191,12 @@ describe("NewContactDialog · salvar e iniciar conversa (#3483)", () => {
     const fetchMock = rotear({ canais: 1 });
     const user = userEvent.setup();
     envolver(<ContactsListClient />);
-    await user.click(screen.getByRole("button", { name: "Novo contato" }));
-    const cadastro = screen.getByRole("dialog", { name: "Novo contato" });
+    await user.click(screen.getByRole("button", { name: "New contact" }));
+    const cadastro = screen.getByRole("dialog", { name: "New contact" });
     await user.type(within(cadastro).getByLabelText(/Telefone/i), "+5511987654321");
-    await user.click(within(cadastro).getByRole("button", { name: "Salvar e iniciar conversa" }));
+    await user.click(within(cadastro).getByRole("button", { name: "Save and start conversation" }));
     await waitFor(() => expect(pushMock).toHaveBeenCalledWith("/app/inbox?id=conv-1"));
-    expect(screen.queryByRole("dialog", { name: "Novo contato" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "New contact" })).not.toBeInTheDocument();
     expect(caminhos(fetchMock)).toEqual([
       "/api/v1/contacts",
       "/api/v1/conversations/open-with-contact",
@@ -208,12 +208,12 @@ describe("NewContactDialog · salvar e iniciar conversa (#3483)", () => {
     const fetchMock = rotear({ canais: 1 });
     const user = userEvent.setup();
     envolver(<ContactsListClient />);
-    await user.click(screen.getByRole("button", { name: "Novo contato" }));
-    const cadastro = screen.getByRole("dialog", { name: "Novo contato" });
+    await user.click(screen.getByRole("button", { name: "New contact" }));
+    const cadastro = screen.getByRole("dialog", { name: "New contact" });
     await user.type(within(cadastro).getByLabelText(/Telefone/i), "+5511987654321");
     const cpf = within(cadastro).getByLabelText(/CPF/i);
     await user.type(cpf, "123.456.789-00");
-    await user.click(within(cadastro).getByRole("button", { name: "Salvar e iniciar conversa" }));
+    await user.click(within(cadastro).getByRole("button", { name: "Save and start conversation" }));
     expect(await within(cadastro).findByRole("alert")).toHaveTextContent("CPF inválido");
     expect(cpf).toHaveAttribute("aria-invalid", "true");
     expect(fetchMock.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
@@ -223,7 +223,7 @@ describe("NewContactDialog · salvar e iniciar conversa (#3483)", () => {
     await user.type(cpf, "529.982.247-25");
     await user.tab();
     await waitFor(() => expect(within(cadastro).queryByRole("alert")).not.toBeInTheDocument());
-    await user.click(within(cadastro).getByRole("button", { name: "Salvar e iniciar conversa" }));
+    await user.click(within(cadastro).getByRole("button", { name: "Save and start conversation" }));
     await waitFor(() => expect(pushMock).toHaveBeenCalledWith("/app/inbox?id=conv-1"));
     expect(caminhos(fetchMock)).toEqual([
       "/api/v1/contacts",
@@ -248,17 +248,17 @@ describe("NewContactDialog · salvar e iniciar conversa (#3483)", () => {
         />,
       );
       await user.type(screen.getByLabelText(/Telefone/i), "+5511987654321");
-      await user.click(screen.getByRole("button", { name: "Salvar e iniciar conversa" }));
+      await user.click(screen.getByRole("button", { name: "Save and start conversation" }));
       if (canais === 2) {
         const seletor = await screen.findByRole("dialog", {
-          name: "Escolha o canal para iniciar a conversa",
+          name: "Choose the channel to start the conversation",
         });
         expect(
           fetchMock.mock.calls.some(([url]) => String(url).includes("/open-with-contact")),
         ).toBe(false);
         await user.click(within(seletor).getByRole("radio", { name: /Canal 2/ }));
         await user.click(
-          within(seletor).getByRole("button", { name: "Iniciar conversa" }),
+          within(seletor).getByRole("button", { name: "Start conversation" }),
         );
       }
       await waitFor(() => expect(pushMock).toHaveBeenCalledWith("/app/inbox?id=conv-1"));
@@ -277,12 +277,12 @@ describe("NewContactDialog · salvar e iniciar conversa (#3483)", () => {
     envolver(<VinculoDaMarcacao contactId="" conversationId="" onChange={mudou} />);
     await user.type(screen.getByRole("combobox", { name: /Quem será atendido/ }), "Joana");
     await user.click(await screen.findByRole("button", { name: /Criar/ }));
-    const cadastro = screen.getByRole("dialog", { name: "Novo contato" });
+    const cadastro = screen.getByRole("dialog", { name: "New contact" });
     expect(
-      within(cadastro).queryByRole("button", { name: "Salvar e iniciar conversa" }),
+      within(cadastro).queryByRole("button", { name: "Save and start conversation" }),
     ).not.toBeInTheDocument();
     await user.type(within(cadastro).getByLabelText(/Telefone/i), "+5511987654321");
-    await user.click(within(cadastro).getByRole("button", { name: "Criar contato" }));
+    await user.click(within(cadastro).getByRole("button", { name: "Create contact" }));
     await waitFor(() => expect(mudou).toHaveBeenCalledWith("ct-77", ""));
     expect(caminhos(fetchMock)).toEqual(["/api/v1/contacts"]);
     expect(pushMock).not.toHaveBeenCalled();
@@ -296,9 +296,9 @@ describe("NewContactDialog · salvar e iniciar conversa (#3483)", () => {
     const busca = screen.getByRole("combobox", { name: /Quem será atendido/ });
     await user.type(busca, "Joana");
     await user.click(await screen.findByRole("button", { name: /Criar/ }));
-    const cadastro = screen.getByRole("dialog", { name: "Novo contato" });
+    const cadastro = screen.getByRole("dialog", { name: "New contact" });
     await user.type(within(cadastro).getByLabelText(/Telefone/i), "+5511987654321");
-    await user.click(within(cadastro).getByRole("button", { name: "Criar contato" }));
+    await user.click(within(cadastro).getByRole("button", { name: "Create contact" }));
     await waitFor(() => expect(showApiErrorMock).toHaveBeenCalled());
     expect(cadastro).toBeVisible();
     expect(within(cadastro).getByLabelText(/Telefone/i)).toHaveValue("+5511987654321");
@@ -314,7 +314,7 @@ describe("NewContactDialog · salvar e iniciar conversa (#3483)", () => {
     envolver(<NewContactDialog open onOpenChange={vi.fn()} nomeInicial="Joana Prado" />);
 
     await user.type(screen.getByLabelText(/Telefone/i), "+5511987654321");
-    await user.click(screen.getByRole("button", { name: "Salvar e iniciar conversa" }));
+    await user.click(screen.getByRole("button", { name: "Save and start conversation" }));
 
     await waitFor(() => expect(pushMock).toHaveBeenCalledWith("/app/inbox?id=conv-1"));
 
@@ -331,7 +331,7 @@ describe("NewContactDialog · salvar e iniciar conversa (#3483)", () => {
     expect(corpoDo(fetchMock, "/open-with-contact")).toMatchObject({ contact_id: "ct-77" });
     // O claim do Inbox: "assuma se estiver livre".
     expect(corpoDo(fetchMock, "/claim")).toEqual({ expected_assignee: null });
-    expect(toastMock.success).toHaveBeenCalledWith("Contato criado");
+    expect(toastMock.success).toHaveBeenCalledWith("Contact created");
   });
 
   it("o botão de sempre ('Criar contato') continua sem abrir conversa nenhuma", async () => {
@@ -340,9 +340,9 @@ describe("NewContactDialog · salvar e iniciar conversa (#3483)", () => {
     envolver(<NewContactDialog open onOpenChange={vi.fn()} nomeInicial="Joana Prado" />);
 
     await user.type(screen.getByLabelText(/Telefone/i), "+5511987654321");
-    await user.click(screen.getByRole("button", { name: "Criar contato" }));
+    await user.click(screen.getByRole("button", { name: "Create contact" }));
 
-    await waitFor(() => expect(toastMock.success).toHaveBeenCalledWith("Contato criado"));
+    await waitFor(() => expect(toastMock.success).toHaveBeenCalledWith("Contact created"));
     // A conversa não nasce de um clique que não a pediu: quem só quer cadastrar
     // não pode ganhar um atendimento aberto no Inbox.
     expect(caminhos(fetchMock)).toEqual(["/api/v1/contacts"]);
@@ -359,14 +359,14 @@ describe("NewContactDialog · salvar e iniciar conversa (#3483)", () => {
     envolver(<NewContactDialog open onOpenChange={vi.fn()} nomeInicial="Joana Prado" />);
 
     await user.type(screen.getByLabelText(/Telefone/i), "+5511987654321");
-    await user.click(screen.getByRole("button", { name: "Salvar e iniciar conversa" }));
+    await user.click(screen.getByRole("button", { name: "Save and start conversation" }));
 
     await waitFor(() => expect(toastMock.error).toHaveBeenCalledWith("Sem permissão."));
     // Sem conversa aberta não há o que assumir, e sem conversa não há para onde
     // navegar — e o cadastro JÁ foi feito: ele não é desfeito pela recusa.
     expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith("/claim"))).toBe(false);
     expect(pushMock).not.toHaveBeenCalled();
-    expect(toastMock.success).toHaveBeenCalledWith("Contato criado");
+    expect(toastMock.success).toHaveBeenCalledWith("Contact created");
   });
 
   it("contato salvo sem telefone: não abre conversa e diz o motivo", async () => {
@@ -376,11 +376,11 @@ describe("NewContactDialog · salvar e iniciar conversa (#3483)", () => {
     envolver(<NewContactDialog open onOpenChange={vi.fn()} nomeInicial="Joana Prado" />);
 
     await user.type(screen.getByLabelText(/Email/i), "joana@exemplo.com");
-    await user.click(screen.getByRole("button", { name: "Salvar e iniciar conversa" }));
+    await user.click(screen.getByRole("button", { name: "Save and start conversation" }));
 
     await waitFor(() =>
       expect(toastMock.info).toHaveBeenCalledWith(
-        "Contato salvo. Cadastre um telefone para abrir a conversa.",
+        "Contact saved. Add a phone to open the conversation.",
       ),
     );
     // A régua é o telefone GRAVADO, não o digitado: quem decide é o servidor.

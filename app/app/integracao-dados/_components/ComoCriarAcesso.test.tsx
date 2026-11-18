@@ -11,7 +11,7 @@ describe("ComoCriarAcesso", () => {
   it("no MySQL mostra o guia com os dois blocos de comando", () => {
     const { container } = render(<ComoCriarAcesso motor="mysql" />);
     expect(screen.getByTestId("como-criar-acesso")).toBeTruthy();
-    expect(screen.getByText("Como criar um acesso só de leitura (guia rápido)")).toBeTruthy();
+    expect(screen.getByText("How to create read-only access (quick guide)")).toBeTruthy();
     expect(container.textContent).toContain(SQL_MYSQL_CRIAR_USUARIO);
     expect(container.textContent).toContain(SQL_MYSQL_CRIAR_E_LIBERAR_VIEW);
   });

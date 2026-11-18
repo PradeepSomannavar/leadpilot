@@ -74,7 +74,7 @@ vi.mock("@/app/app/kanban/_components/ImportarLeads", () => ({ ImportarLeads: ()
  */
 const PADRAO: FunilDaLista = {
   id: "f-padrao",
-  name: "Pedidos",
+  name: "Orders",
   slug: "pedidos",
   description: null,
   position: 1,
@@ -178,16 +178,16 @@ describe("linha do funil — o nome não some e os botões não vazam (#3127)", 
     abrir();
 
     // (a) o nome está no documento...
-    expect(screen.getByText("Pedidos")).toBeTruthy();
+    expect(screen.getByText("Orders")).toBeTruthy();
     expect(screen.getByText("Comercial")).toBeTruthy();
     // ...dentro da COLUNA do nome (o `Link`), que é quem ganhou o piso.
-    expect(colunaDoNome(PADRAO.id)).toContainElement(screen.getByText("Pedidos"));
+    expect(colunaDoNome(PADRAO.id)).toContainElement(screen.getByText("Orders"));
 
     // Os dois selos, no funil que é padrão E de clientes — inteiros no documento
     // (o jsdom não mede se estão sobrepostos; mede-se no navegador).
     const linhaPadrao = colunaDoNome(PADRAO.id);
-    expect(linhaPadrao).toHaveTextContent("Padrão");
-    expect(linhaPadrao).toHaveTextContent("Clientes");
+    expect(linhaPadrao).toHaveTextContent("Default");
+    expect(linhaPadrao).toHaveTextContent("Clients");
   });
 
   it("os QUATRO botões de ação existem e estão DENTRO do cartão, no mesmo grupo", () => {

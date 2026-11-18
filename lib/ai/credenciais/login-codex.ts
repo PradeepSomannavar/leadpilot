@@ -46,7 +46,7 @@ import type { createAdminClient } from "@/lib/supabase/admin";
 type Admin = ReturnType<typeof createAdminClient>;
 
 /** O rótulo da linha — fixo, porque é uma por empresa. */
-export const ROTULO_DO_LOGIN_CODEX = "Assinatura do ChatGPT";
+export const ROTULO_DO_LOGIN_CODEX = "ChatGPT subscription";
 
 /**
  * A janela da trava de renovação no BANCO. Quem vence o `UPDATE` condicional

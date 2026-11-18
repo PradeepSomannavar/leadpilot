@@ -142,7 +142,7 @@ async function preencheLogin(page: Page, email: string): Promise<void> {
   await expect(page.locator("#email")).toBeVisible({ timeout: ESPERA });
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(creds.password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
 }
 
 /** Ver o comentário do helper homônimo em `aviso-de-caso-no-whatsapp.spec.ts`:
@@ -262,7 +262,7 @@ test.describe("o aviso de caso chega no WhatsApp da equipe", () => {
       await drena(page);
       await drena(page);
       await page.goto("/app/ai/cases/avisos");
-      await expect(page.getByRole("heading", { name: "Aviso no WhatsApp" })).toBeVisible({
+      await expect(page.getByRole("heading", { name: "WhatsApp alert" })).toBeVisible({
         timeout: ESPERA,
       });
       // Com endereço público, o alerta bloqueante NÃO aparece.
@@ -284,11 +284,11 @@ test.describe("o aviso de caso chega no WhatsApp da equipe", () => {
       await page.locator("#telefone").fill(NUMERO_DA_EQUIPE);
       await page.locator("#rotulo").fill("Plantão E2E");
       // Agora o interruptor DESTRAVA — é a contraparte medida da spec do CI.
-      const interruptor = page.getByRole("switch", { name: "Receber avisos no WhatsApp" });
+      const interruptor = page.getByRole("switch", { name: "Receive alerts on WhatsApp" });
       await expect(interruptor).toBeEnabled();
       await interruptor.click();
       await page.getByRole("button", { name: /^Salvar$/ }).click();
-      await expect(page.getByText("Aviso salvo.").first()).toBeVisible({ timeout: ESPERA });
+      await expect(page.getByText("Alert saved.").first()).toBeVisible({ timeout: ESPERA });
       await captura(page, "70-configurado-e-ligado");
 
       const antesDoTeste = textosEnviados().length;
@@ -308,8 +308,8 @@ test.describe("o aviso de caso chega no WhatsApp da equipe", () => {
       const textoDoTeste = textosEnviados().at(-1)!;
       // O teste NÃO imita um caso: se imitasse, a equipe aprenderia a ler o
       // cabeçalho de caso como ruído e ignoraria o primeiro de verdade.
-      expect(textoDoTeste).toContain("teste de aviso");
-      expect(textoDoTeste).not.toContain("novo caso esperando você");
+      expect(textoDoTeste).toContain("test alert");
+      expect(textoDoTeste).not.toContain("new case waiting for you");
       expect(textoDoTeste).toContain(`${urlPublica}/app/ai/cases`);
       expect(textoDoTeste).toContain("Responder aqui não chega ao cliente");
       // A chave vai no CABEÇALHO, nunca na URL (ela vaza em log de proxy).
@@ -438,7 +438,7 @@ test.describe("o aviso de caso chega no WhatsApp da equipe", () => {
       // ── 6. e na linha do tempo do caso, para quem atende ───────────────
       await page.goto(`/app/ai/cases?caso=${casoId}`);
       await expect(
-        page.getByText("Avisamos o suporte no WhatsApp").first(),
+        page.getByText("We notified support on WhatsApp").first(),
         "quem abre o caso precisa saber que a equipe já foi avisada",
       ).toBeVisible({ timeout: ESPERA });
       await captura(page, "73-linha-do-tempo-do-caso");

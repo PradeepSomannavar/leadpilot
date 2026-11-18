@@ -28,7 +28,7 @@ function montar(config: ConfigOf<"wait">) {
 describe("WaitForm — horário da espera", () => {
   it("ligar o horário grava o padrão de dias úteis; desligar tira a chave", () => {
     const { ultima } = montar({ mode: "fixed", duration_ms: 24 * H });
-    const chave = screen.getByRole("switch", { name: "Só terminar a espera em horário comercial" });
+    const chave = screen.getByRole("switch", { name: "Only end the wait during business hours" });
 
     fireEvent.click(chave);
     expect(ultima()).toEqual({
@@ -44,11 +44,11 @@ describe("WaitForm — horário da espera", () => {
   it("edita horas e dias do horário que já vinha no nó", () => {
     const { ultima } = montar({ mode: "fixed", duration_ms: 24 * H, ate_o_horario: COMERCIAL });
 
-    fireEvent.change(screen.getByLabelText("Fim"), { target: { value: "16:00" } });
+    fireEvent.change(screen.getByLabelText("End"), { target: { value: "16:00" } });
     expect(horarioDe(ultima())).toEqual({ ...COMERCIAL, end: "16:00" });
 
     // Sábado (6) sai; os outros dias ficam.
-    fireEvent.click(screen.getByRole("button", { name: "Sáb" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sat" }));
     expect(horarioDe(ultima())).toEqual({ start: "07:30", end: "16:00", weekdays: [1, 2, 3, 4, 5] });
   });
 });
@@ -57,7 +57,7 @@ describe("WaitForm — o que o painel não edita, ele conserva", () => {
   it("mudar a duração mantém o horário e a imunidade", () => {
     const { ultima } = montar({ mode: "fixed", duration_ms: 24 * H, immune_to_reply: true, ate_o_horario: COMERCIAL });
 
-    fireEvent.change(screen.getByLabelText("Duração (minutos)"), { target: { value: "2880" } });
+    fireEvent.change(screen.getByLabelText("Duration (minutes)"), { target: { value: "2880" } });
 
     expect(ultima()).toEqual({ mode: "fixed", duration_ms: 48 * H, immune_to_reply: true, ate_o_horario: COMERCIAL });
   });

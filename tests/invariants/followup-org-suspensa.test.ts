@@ -312,7 +312,7 @@ describe("o turno de envio que já RODAVA no instante da suspensão", () => {
 
     expect(await descartar(turno)).toBe(true);
     expect(await descartar(turno), "idempotente: o 2º registro não duplica o evento").toBe(false);
-    await cancelJob(pool, turno, "w1", "A conta desta empresa está suspensa.");
+    await cancelJob(pool, turno, "w1", "This company's account is suspended.");
 
     await reativar(ORG_SUSPENSA);
     await vencer(inscricao);
@@ -328,7 +328,7 @@ describe("o turno de envio que já RODAVA no instante da suspensão", () => {
 
   it("controle: sem o evento, a mesma sequência mata a inscrição (o defeito que o registro fecha)", async () => {
     const { inscricao, turno } = await ateOTurnoRodarNaSuspensao();
-    await cancelJob(pool, turno, "w1", "A conta desta empresa está suspensa.");
+    await cancelJob(pool, turno, "w1", "This company's account is suspended.");
 
     await reativar(ORG_SUSPENSA);
     await vencer(inscricao);

@@ -39,11 +39,11 @@ export async function POST(req: NextRequest): Promise<Response> {
     const texto = await req.text();
     if (texto.trim()) bruto = JSON.parse(texto);
   } catch {
-    return fail("invalid_request", t("Body JSON inválido."), 400, { requestId });
+    return fail("invalid_request", t("Invalid JSON body."), 400, { requestId });
   }
   const parsed = postSchema.safeParse(bruto);
   if (!parsed.success) {
-    return fail("validation_failed", t("Essa não parece uma chave do Google: confira se copiou a chave inteira."), 422, {
+    return fail("validation_failed", t("This doesn't look like a Google key: check that you copied the whole key."), 422, {
       requestId,
     });
   }
@@ -51,7 +51,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const admin = createAdminClient();
   const chave = parsed.data.api_key ?? (await lerChaveDeMapas(admin, authz.org.orgId));
   if (!chave) {
-    return fail("validation_failed", t("Cole uma chave para testar, ou grave uma antes."), 422, { requestId });
+    return fail("validation_failed", t("Paste a key to test, or save one first."), 422, { requestId });
   }
 
   const r = await testarChaveDeMapas(admin, authz.org.orgId, chave, PONTO_DE_TESTE);

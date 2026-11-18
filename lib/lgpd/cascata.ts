@@ -69,7 +69,7 @@ export const STATUS_DA_REGUA_VIVA = [
  * O motivo gravado em `cancel_reason` — curto, sem PII, e greppável na
  * auditoria, no mesmo vocabulário de `nono_digito_merge`.
  */
-export const MOTIVO_CANCELAMENTO_POR_LGPD = "Contato anonimizado (LGPD)";
+export const MOTIVO_CANCELAMENTO_POR_LGPD = "Anonymized contact (LGPD)";
 
 export function jaRedigida(titulo: string | null): boolean {
   return (titulo ?? "").endsWith(SUFIXO_ANONIMIZADO);

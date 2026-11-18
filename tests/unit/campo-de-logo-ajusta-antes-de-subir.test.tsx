@@ -46,7 +46,7 @@ const LIMITE = TAMANHO_MAXIMO_DO_LOGO;
 
 /** A frase que a ROTA responde quando o arquivo passa de 512 KB. */
 const RAZAO_DA_ROTA =
-  "O logo precisa ter até 512 KB. Arquivo maior vai inteiro para o navegador em toda página.";
+  "The logo needs to be up to 512 KB. A larger file goes entirely to the browser on every page.";
 
 const fetchMock = vi.fn();
 

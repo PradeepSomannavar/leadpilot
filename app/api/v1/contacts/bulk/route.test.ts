@@ -298,14 +298,14 @@ describe("POST /api/v1/contacts/bulk", () => {
         id: CONTATO_B,
         feito: false,
         codigo: "not_found",
-        motivo: "Contato não encontrado.",
+        motivo: "Contact not found.",
         request_id: expect.any(String),
       },
       {
         id: CONTATO_FANTASMA,
         feito: false,
         codigo: "not_found",
-        motivo: "Contato não encontrado.",
+        motivo: "Contact not found.",
         request_id: expect.any(String),
       },
     ]);

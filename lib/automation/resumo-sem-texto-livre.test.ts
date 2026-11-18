@@ -178,8 +178,8 @@ async function textoDoEmail(): Promise<string> {
 
 /** Os únicos rótulos que uma linha pode ter. Linha fora daqui é campo novo não decidido. */
 const ROTULOS = [
-  "Resumo automático",
-  "Resumo do lead para a equipe",
+  "Automatic summary",
+  "Lead summary for the team",
   "Regra: ",
   "Cliente: ",
   "Telefone: ",

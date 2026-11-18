@@ -139,7 +139,7 @@ test.describe("Proteção de envio: o Switch sabe dizer 'não mexi'", () => {
 
     // O gesto do defeito: salvar a ficha SEM tocar no Switch.
     await page.getByTestId("anti-ban-save").click();
-    await expect(page.getByText("Proteção de envio atualizada.")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText("Sending protection updated.")).toBeVisible({ timeout: 15_000 });
 
     // ── DEPOIS: `null`, e não `true`. É a diferença entre herdar e congelar.
     await expect
@@ -167,7 +167,7 @@ test.describe("Proteção de envio: o Switch sabe dizer 'não mexi'", () => {
     await expect(sw).toHaveAttribute("data-state", "unchecked");
 
     await page.getByTestId("anti-ban-save").click();
-    await expect(page.getByText("Proteção de envio atualizada.")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText("Sending protection updated.")).toBeVisible({ timeout: 15_000 });
 
     // `false`, não `null`: quem escolheu desligar precisa continuar desligado.
     await expect

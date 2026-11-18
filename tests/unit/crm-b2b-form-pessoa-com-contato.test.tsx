@@ -28,7 +28,7 @@ function montar() {
   render(
     <FormPessoaComContato
       empresaId="emp-1"
-      rotuloSecundario="Pular por agora"
+      rotuloSecundario="Skip for now"
       onSecundario={onSecundario}
       onSalvo={onSalvo}
     />,
@@ -46,9 +46,9 @@ describe("FormPessoaComContato", () => {
   it("grava pela rota da empresa e avisa quem chamou", async () => {
     fetchFalso.mockResolvedValue(resposta(201, { data: {} }));
     const { onSalvo } = montar();
-    fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "Ana Souza" } });
-    fireEvent.change(screen.getByLabelText("Telefone / WhatsApp"), { target: { value: "11999998888" } });
-    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Ana Souza" } });
+    fireEvent.change(screen.getByLabelText("Phone / WhatsApp"), { target: { value: "11999998888" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(() => expect(onSalvo).toHaveBeenCalledTimes(1));
     const [url, init] = fetchFalso.mock.calls[0] as [string, RequestInit];
@@ -60,33 +60,33 @@ describe("FormPessoaComContato", () => {
     fetchFalso.mockResolvedValue(
       resposta(422, {
         error: {
-          message: "Dados inválidos.",
+          message: "Invalid data.",
           details: { issues: [{ message: "Telefone deve ter DDD + número." }] },
         },
       }),
     );
     const { onSalvo } = montar();
-    fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "Ana" } });
-    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Ana" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Telefone deve ter DDD + número.");
     expect(onSalvo).not.toHaveBeenCalled();
   });
 
   it("telefone repetido (409): mostra a mensagem do servidor e não conclui", async () => {
-    fetchFalso.mockResolvedValue(resposta(409, { error: { message: "Já existe um contato com este telefone." } }));
+    fetchFalso.mockResolvedValue(resposta(409, { error: { message: "A contact with this phone number already exists." } }));
     const { onSalvo } = montar();
-    fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "Ana" } });
-    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Ana" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Já existe um contato com este telefone.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("A contact with this phone number already exists.");
     expect(onSalvo).not.toHaveBeenCalled();
   });
 
   it("o botão secundário não grava nada e sem nome o Salvar fica desligado", () => {
     const { onSecundario } = montar();
-    expect(screen.getByRole("button", { name: "Salvar" })).toBeDisabled();
-    fireEvent.click(screen.getByRole("button", { name: "Pular por agora" }));
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Skip for now" }));
     expect(onSecundario).toHaveBeenCalledTimes(1);
     expect(fetchFalso).not.toHaveBeenCalled();
   });

@@ -8,11 +8,11 @@ import { useT } from "@/hooks/i18n/useT";
 import { ABAS_DA_COBRANCA, type AbaDaCobranca } from "./_abas-lista";
 
 const ROTULO: Record<AbaDaCobranca, string> = {
-  "visao-geral": "Visão geral",
-  conexao: "Conexão",
-  regua: "Régua",
-  planos: "Planos",
-  clientes: "Clientes",
+  "visao-geral": "Overview",
+  conexao: "Connection",
+  regua: "Dunning schedule",
+  planos: "Plans",
+  clientes: "Clients",
 };
 
 /** As abas de /admin/cobranca. `key` remonta quando `?aba=` muda (link do checklist). */

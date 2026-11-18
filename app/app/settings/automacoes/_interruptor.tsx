@@ -19,10 +19,10 @@ import { traduzir } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
 const ERRO: Record<string, string> = {
-  unauthenticated: "Sua sessão expirou. Entre de novo.",
-  forbidden_tenant: "Você não está em nenhuma organização ativa.",
-  forbidden_role: "Só um gerente ou administrador da organização pode mudar esta configuração.",
-  mfa_required: "Confirme o segundo fator para salvar esta mudança.",
+  unauthenticated: "Your session expired. Sign in again.",
+  forbidden_tenant: "You're not in any active organization.",
+  forbidden_role: "Only a manager or administrator of the organization can change this setting.",
+  mfa_required: "Confirm your second factor to save this change.",
 };
 
 export function InterruptorAiDecide({ ligado, idioma }: { ligado: boolean; idioma: Idioma }) {
@@ -36,12 +36,12 @@ export function InterruptorAiDecide({ ligado, idioma }: { ligado: boolean; idiom
     startTransition(async () => {
       const r = await definirAiDecideDaEmpresa(novo);
       if (r.ok) {
-        toast.success(t("Configuração salva."));
+        toast.success(t("Configuration saved."));
         router.refresh();
         return;
       }
       setValor(!novo);
-      toast.error(t(ERRO[r.error] ?? "Não consegui salvar agora."));
+      toast.error(t(ERRO[r.error] ?? "I couldn't save right now."));
     });
   }
 
@@ -49,10 +49,10 @@ export function InterruptorAiDecide({ ligado, idioma }: { ligado: boolean; idiom
     <Card className="p-6">
       <div className="flex items-start justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <Label htmlFor="ai_decide_empresa">{t("A IA pode decidir entre as opções de uma regra")}</Label>
+          <Label htmlFor="ai_decide_empresa">{t("The AI can decide among a rule's options")}</Label>
           <p className="max-w-2xl text-xs text-muted-foreground">
             {t(
-              "Com o interruptor desligado, nenhuma regra consulta o modelo: o passo a IA decide é pulado e o motivo aparece na aba Atividade. As regras sem esse passo continuam rodando igual. O padrão é ligado, para não quebrar regra já gravada.",
+              "With the switch off, no rule consults the model: the AI-decides step is skipped and the reason appears in the Activity tab. Rules without that step keep running the same. The default is on, so as not to break rules already saved.",
             )}
           </p>
         </div>

@@ -93,11 +93,11 @@ export function NovoMaterialDialog({ aberto, onFechar, onCriado, podeIndexar }: 
   async function criar(): Promise<void> {
     const nomeLimpo = nome.trim();
     if (nomeLimpo.length < 2) {
-      toast.error(t("Dê um nome ao material — é assim que você o encontra depois."));
+      toast.error(t("Give the material a name — that's how you'll find it later."));
       return;
     }
     if (!arquivo && conteudo.trim().length === 0) {
-      toast.error(t("Envie um arquivo ou cole o conteúdo."));
+      toast.error(t("Upload a file or paste the content."));
       return;
     }
 
@@ -113,7 +113,7 @@ export function NovoMaterialDialog({ aberto, onFechar, onCriado, podeIndexar }: 
         });
         const json = (await res.json()) as { error?: { message?: string } };
         if (!res.ok) {
-          toast.error(json.error?.message ? t(json.error.message) : t("Não consegui guardar o arquivo."));
+          toast.error(json.error?.message ? t(json.error.message) : t("I couldn't save the file."));
           return;
         }
       } else {
@@ -126,8 +126,8 @@ export function NovoMaterialDialog({ aberto, onFechar, onCriado, podeIndexar }: 
 
       toast.success(
         podeIndexar
-          ? t("Material cadastrado. Estou preparando — em instantes o agente já sabe.")
-          : t("Material cadastrado. Ele fica esperando uma chave de embedding para ser preparado."),
+          ? t("Material added. I'm preparing it — in a few moments the agent will know.")
+          : t("Material registered. It stays waiting for an embedding key to be prepared."),
       );
       limpar();
       onCriado();
@@ -149,15 +149,15 @@ export function NovoMaterialDialog({ aberto, onFechar, onCriado, podeIndexar }: 
           não se envia. */}
       <DialogContent className="flex max-h-[85vh] flex-col sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>{t("Ensinar algo novo ao agente")}</DialogTitle>
+          <DialogTitle>{t("Teach the agent something new")}</DialogTitle>
           <DialogDescription>
-            {t("Ele consulta este material antes de responder sobre o seu negócio.")}
+            {t("It checks this material before answering about your business.")}
           </DialogDescription>
         </DialogHeader>
 
         <div className="flex-1 space-y-4 overflow-y-auto pr-1">
           <div className="space-y-2">
-            <Label>{t("Que tipo de material é")}</Label>
+            <Label>{t("What type of material this is")}</Label>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" data-testid="material-tipos">
               {/* `tf`, e não `t`: o `t` do `useT()` já ocupa o nome aqui. */}
               {TIPOS_DE_FONTE.map((tf) => {
@@ -188,11 +188,11 @@ export function NovoMaterialDialog({ aberto, onFechar, onCriado, podeIndexar }: 
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="material-nome">{t("Nome do material")}</Label>
+            <Label htmlFor="material-nome">{t("Material name")}</Label>
             <Input
               id="material-nome"
               data-testid="material-nome"
-              placeholder={tipo === "faq" ? t("Perguntas frequentes da loja") : t("Política de troca")}
+              placeholder={tipo === "faq" ? t("Store FAQ") : t("Exchange policy")}
               value={nome}
               onChange={(e) => setNome(e.target.value)}
               disabled={enviando || porRotina}
@@ -201,7 +201,7 @@ export function NovoMaterialDialog({ aberto, onFechar, onCriado, podeIndexar }: 
 
           {aceitaArquivo(tipo) ? (
             <div className="space-y-2">
-              <Label htmlFor="material-arquivo">{t("Arquivo (opcional)")}</Label>
+              <Label htmlFor="material-arquivo">{t("File (optional)")}</Label>
               <Input
                 id="material-arquivo"
                 data-testid="material-arquivo"
@@ -213,7 +213,7 @@ export function NovoMaterialDialog({ aberto, onFechar, onCriado, podeIndexar }: 
               />
               <p className="text-xs text-text-muted">
                 {t(
-                  "PDF, Markdown, CSV ou texto, até 20 MB. Um PDF só de imagens escaneadas não tem letra nenhuma para ler — envie uma versão com texto selecionável. Planilha Excel? Salve como CSV primeiro.",
+                  "PDF, Markdown, CSV, or text, up to 20 MB. A PDF made only of scanned images has no text at all to read — upload a version with selectable text. Excel spreadsheet? Save it as CSV first.",
                 )}
               </p>
             </div>
@@ -222,7 +222,7 @@ export function NovoMaterialDialog({ aberto, onFechar, onCriado, podeIndexar }: 
           {!porRotina && !arquivo ? (
             <div className="space-y-2">
               <Label htmlFor="material-conteudo">
-                {aceitaArquivo(tipo) ? t("…ou cole o texto aqui") : t("Conteúdo")}
+                {aceitaArquivo(tipo) ? t("…or paste the text here") : t("Content")}
               </Label>
               <Textarea
                 id="material-conteudo"
@@ -235,8 +235,8 @@ export function NovoMaterialDialog({ aberto, onFechar, onCriado, podeIndexar }: 
               />
               {ePerguntaEResposta(tipo) ? (
                 <p className="text-xs text-text-muted">
-                  {t("Uma linha")} <code>## Pergunta:</code> {t("e uma")}{" "}
-                  <code>## Resposta:</code> {t("por item, separados por uma linha em branco.")}
+                  {t("One line")} <code>## Pergunta:</code> {t("and one")}{" "}
+                  <code>## Resposta:</code> {t("per item, separated by a blank line.")}
                 </p>
               ) : null}
             </div>
@@ -245,7 +245,7 @@ export function NovoMaterialDialog({ aberto, onFechar, onCriado, podeIndexar }: 
           {!podeIndexar ? (
             <p className="text-xs text-warning-fg" data-testid="material-aviso-sem-chave">
               {t(
-                "Sem uma chave de embedding, o material fica guardado e esperando — o agente só passa a conhecê-lo depois que a chave for cadastrada.",
+                "Without an embedding key, the material stays stored and waiting — the agent only gets to know it once the key is registered.",
               )}
             </p>
           ) : null}
@@ -253,10 +253,10 @@ export function NovoMaterialDialog({ aberto, onFechar, onCriado, podeIndexar }: 
 
         <DialogFooter>
           <Button variant="outline" onClick={onFechar} disabled={enviando}>
-            {t("Cancelar")}
+            {t("Cancel")}
           </Button>
           <Button onClick={criar} disabled={enviando || porRotina} data-testid="material-criar">
-            {enviando ? t("Guardando…") : t("Adicionar ao acervo")}
+            {enviando ? t("Saving…") : t("Add to the library")}
           </Button>
         </DialogFooter>
       </DialogContent>

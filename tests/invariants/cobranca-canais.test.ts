@@ -25,7 +25,7 @@ const PLANO_5 = uuid(P, 902);
 const PLANO_SEM_TETO = uuid(P, 903);
 
 beforeAll(() => {
-  criarPlano({ id: PLANO_1, nome: "Um número", maxCanais: 1 });
+  criarPlano({ id: PLANO_1, nome: "One number", maxCanais: 1 });
   criarPlano({ id: PLANO_5, nome: "Cinco números", maxCanais: 5 });
   criarPlano({ id: PLANO_SEM_TETO, nome: "Sem teto" });
   for (let n = 1; n <= 10; n++) criarOrg(org(n), `cob-canais-${n}`);

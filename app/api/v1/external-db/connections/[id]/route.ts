@@ -67,7 +67,7 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
   if (error) {
     return fail("internal_error", "Erro ao consultar a conexão.", 500, { requestId });
   }
-  if (!data) return fail("not_found", "Conexão não encontrada.", 404, { requestId });
+  if (!data) return fail("not_found", "Connection not found.", 404, { requestId });
   return ok(data, { requestId });
 }
 
@@ -87,7 +87,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const limite = await checkRateLimit(`external-db:write:${activeOrg.orgId}`, 30, 60);
   if (!limite.allowed) {
-    return fail("rate_limited", t("Muitas alterações em pouco tempo. Tente de novo em instantes."), 429, {
+    return fail("rate_limited", t("Too many changes in a short time. Try again in a moment."), 429, {
       requestId,
     });
   }
@@ -96,12 +96,12 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   try {
     rawBody = await req.json();
   } catch {
-    return fail("invalid_request", t("Body JSON inválido."), 400, { requestId });
+    return fail("invalid_request", t("Invalid JSON body."), 400, { requestId });
   }
 
   const parsed = atualizarConexaoSchema.safeParse(rawBody);
   if (!parsed.success) {
-    return fail("validation_failed", t("Campos inválidos."), 422, {
+    return fail("validation_failed", t("Invalid fields."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });
@@ -148,7 +148,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
     }
     return fail("internal_error", "Erro ao atualizar a conexão.", 500, { requestId });
   }
-  if (!atualizado) return fail("not_found", t("Conexão não encontrada."), 404, { requestId });
+  if (!atualizado) return fail("not_found", t("Connection not found."), 404, { requestId });
 
   // Trocar host/porta/tls/senha cria uma conexão DIFERENTE: o pool antigo tem de
   // morrer, senão a próxima leitura usa a credencial velha que ainda está viva.
@@ -205,7 +205,7 @@ export async function DELETE(_req: NextRequest, ctx: Ctx): Promise<Response> {
   if (error) {
     return fail("internal_error", "Erro ao remover a conexão.", 500, { requestId });
   }
-  if (!removido) return fail("not_found", t("Conexão não encontrada."), 404, { requestId });
+  if (!removido) return fail("not_found", t("Connection not found."), 404, { requestId });
 
   await fecharPool(id);
 

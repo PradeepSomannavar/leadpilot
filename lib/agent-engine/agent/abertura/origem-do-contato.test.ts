@@ -76,7 +76,7 @@ describe("buildOrigemBlock — a leitura nunca derruba o turno", () => {
     const db = { query: async (_sql: string, params: unknown[]) => { chamadas.push(params); return { rows: [anuncio] }; } };
     const bloco = await buildOrigemBlock(db as never, "org-1", "contato-1", AGORA);
     expect(chamadas[0]).toEqual(["org-1", "contato-1"]);
-    expect(bloco).toContain("Lisboa");
+    expect(bloco).toContain("Lisbon");
   });
 
   it("lê o anúncio do CONTATO (onde a entrada da mensagem o estampa), não do negócio", async () => {

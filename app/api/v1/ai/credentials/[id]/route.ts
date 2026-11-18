@@ -147,12 +147,12 @@ export async function PATCH(
   try {
     rawBody = await req.json();
   } catch {
-    return fail("invalid_request", t("Body JSON inválido."), 400, { requestId });
+    return fail("invalid_request", t("Invalid JSON body."), 400, { requestId });
   }
 
   const parsed = patchSchema.safeParse(rawBody);
   if (!parsed.success) {
-    return fail("validation_failed", t("Campos inválidos."), 422, {
+    return fail("validation_failed", t("Invalid fields."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });
@@ -170,10 +170,10 @@ export async function PATCH(
     .maybeSingle();
 
   if (fetchErr) {
-    return fail("internal_error", "Erro ao consultar credential.", 500, { requestId });
+    return fail("internal_error", "Error querying credential.", 500, { requestId });
   }
   if (!cred || cred.organization_id !== activeOrg.orgId) {
-    return fail("not_found", t("Credential não encontrada."), 404, { requestId });
+    return fail("not_found", t("Credential not found."), 404, { requestId });
   }
 
   // O RAMO DO LOGIN POR ASSINATURA (#1672, item 3): esta linha guarda o par
@@ -184,7 +184,7 @@ export async function PATCH(
     return fail(
       "validation_failed",
       t(
-        "Esta credencial guarda o login por assinatura da empresa, não uma chave de API. Use Conectar ou Desconectar na tela de Credenciais.",
+        "This credential stores the company's subscription login, not an API key. Use Connect or Disconnect on the Credentials screen.",
       ),
       422,
       { requestId },
@@ -206,15 +206,15 @@ export async function PATCH(
     if (resultado.motivo === "label_em_uso") {
       return fail(
         "label_already_used",
-        t("Já existe uma chave deste provedor com este nome. Dê outro nome a ela."),
+        t("A key from this provider with this name already exists. Give it a different name."),
         409,
         { requestId },
       );
     }
     if (resultado.motivo === "nao_encontrada") {
-      return fail("not_found", t("Credential não encontrada."), 404, { requestId });
+      return fail("not_found", t("Credential not found."), 404, { requestId });
     }
-    return fail("internal_error", "Erro ao atualizar credential.", 500, { requestId });
+    return fail("internal_error", "Error updating credential.", 500, { requestId });
   }
 
   // Como no POST: a resposta sai da view segura, que nunca expõe campo cifrado.
@@ -251,10 +251,10 @@ export async function DELETE(
     .maybeSingle();
 
   if (fetchErr) {
-    return fail("internal_error", "Erro ao consultar credential.", 500, { requestId });
+    return fail("internal_error", "Error querying credential.", 500, { requestId });
   }
   if (!cred || cred.organization_id !== activeOrg.orgId) {
-    return fail("not_found", t("Credential não encontrada."), 404, { requestId });
+    return fail("not_found", t("Credential not found."), 404, { requestId });
   }
 
   // O que a FK `ON DELETE RESTRICT` enxerga: QUALQUER versão que aponte para a
@@ -270,7 +270,7 @@ export async function DELETE(
     .eq("organization_id", activeOrg.orgId);
 
   if (linkErr) {
-    return fail("internal_error", "Erro ao verificar uso da credential.", 500, { requestId });
+    return fail("internal_error", "Error verifying credential usage.", 500, { requestId });
   }
 
   const bloqueiam = versoesQueBloqueiam((linked ?? []) as unknown as VersaoVinculada[])[id] ?? [];
@@ -313,7 +313,7 @@ export async function DELETE(
         { requestId },
       );
     }
-    return fail("internal_error", "Erro ao deletar credential.", 500, { requestId });
+    return fail("internal_error", "Error deleting credential.", 500, { requestId });
   }
 
   await audit({

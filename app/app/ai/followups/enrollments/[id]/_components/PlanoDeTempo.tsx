@@ -32,9 +32,9 @@ export function PlanoDeTempoBloco({ plano, nos, decididoRelativo }: Props) {
   return (
     <section className="rounded-md border border-border p-4" data-testid="dossie-plano-de-tempo">
       <header className="mb-3">
-        <h2 className="text-sm font-medium">{t("O tempo que o agente escolheu")}</h2>
+        <h2 className="text-sm font-medium">{t("The time the agent chose")}</h2>
         <p className="text-xs text-text-muted">
-          {t("Decidido")} {decididoRelativo ?? t("no início do follow-up")}
+          {t("Decided")} {decididoRelativo ?? t("at the start of the follow-up")}
           {plano.modelo ? ` · ${plano.modelo}` : ""}
         </p>
       </header>
@@ -45,10 +45,10 @@ export function PlanoDeTempoBloco({ plano, nos, decididoRelativo }: Props) {
             <li key={nodeId} className="flex flex-col gap-0.5" data-testid="dossie-espera">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-sm text-text">{porId[nodeId]?.rotulo ?? nodeId}</span>
-                <span className="text-sm font-medium text-text">{t("esperar")} {d.escolhido}</span>
+                <span className="text-sm font-medium text-text">{t("wait")} {d.escolhido}</span>
                 {espera.clampado && (
                   <Badge variant="warning" data-testid="dossie-espera-clampada">
-                    {t("bateu no seu limite")}
+                    {t("hit its limit")}
                   </Badge>
                 )}
               </div>
@@ -60,7 +60,7 @@ export function PlanoDeTempoBloco({ plano, nos, decididoRelativo }: Props) {
               */}
               {d.pedido && (
                 <p className="text-xs text-warning-fg" data-testid="dossie-espera-pedido">
-                  {t("a IA pediu")} {d.pedido}
+                  {t("the AI asked")} {d.pedido}
                 </p>
               )}
               <p className="text-xs text-text-muted">{d.motivo}</p>

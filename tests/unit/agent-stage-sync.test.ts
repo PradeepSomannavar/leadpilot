@@ -24,9 +24,9 @@ vi.mock("@/lib/leads/activity-emitter", async (orig) => ({
  * sobre "Avaliação" ou "Aguardando pagamento" — só sobre o hint.
  */
 const clinica: EstagioCandidato[] = [
-  { id: "c1", name: "Primeiro contato", agent_stage_hint: "contacted", is_archived: false },
+  { id: "c1", name: "First contact", agent_stage_hint: "contacted", is_archived: false },
   { id: "c2", name: "Avaliação", agent_stage_hint: "qualifying", is_archived: false },
-  { id: "c3", name: "Proposta enviada", agent_stage_hint: "negotiating", is_archived: false },
+  { id: "c3", name: "Sent proposal", agent_stage_hint: "negotiating", is_archived: false },
   { id: "c4", name: "Tratamento fechado", agent_stage_hint: "won", is_archived: false },
 ];
 const ecommerce: EstagioCandidato[] = [
@@ -40,7 +40,7 @@ describe("resolveDestinoDoAgente", () => {
   it("cenário 26: o mesmo passo cai em nomes diferentes por nicho", () => {
     const naClinica = resolveDestinoDoAgente(clinica, "negotiating", "c1");
     const noEcommerce = resolveDestinoDoAgente(ecommerce, "negotiating", "e1");
-    expect(naClinica).toEqual({ move: true, stageId: "c3", stageName: "Proposta enviada" });
+    expect(naClinica).toEqual({ move: true, stageId: "c3", stageName: "Sent proposal" });
     expect(noEcommerce).toEqual({ move: true, stageId: "e2", stageName: "Aguardando pagamento" });
   });
 
@@ -69,7 +69,7 @@ describe("resolveDestinoDoAgente", () => {
     // Mandar um negócio vivo para um estágio arquivado o esconderia do board —
     // desaparecer é pior que não se mover.
     const comArquivado: EstagioCandidato[] = [
-      { id: "x1", name: "Ativo", agent_stage_hint: null, is_archived: false },
+      { id: "x1", name: "Active", agent_stage_hint: null, is_archived: false },
       { id: "x2", name: "Antigo", agent_stage_hint: "qualifying", is_archived: true },
     ];
     expect(resolveDestinoDoAgente(comArquivado, "qualifying", "x1")).toEqual({
@@ -128,8 +128,8 @@ const ORG = "org-1";
 const CONTATO = "contato-1";
 const LEAD = { id: "lead-1", organization_id: ORG, pipeline_id: "pipe-1", stage_id: "s1", status: "open", created_at: "2026-01-01T00:00:00Z", last_activity_at: null };
 const STAGES = [
-  { id: "s1", name: "Primeiro contato", agent_stage_hint: "contacted", is_archived: false },
-  { id: "s2", name: "Proposta enviada", agent_stage_hint: "negotiating", is_archived: false },
+  { id: "s1", name: "First contact", agent_stage_hint: "contacted", is_archived: false },
+  { id: "s2", name: "Sent proposal", agent_stage_hint: "negotiating", is_archived: false },
 ];
 
 function cenario(over: Partial<Cenario> = {}): Cenario {
@@ -190,8 +190,8 @@ function fakeAdmin(c: Cenario, rpcs: ChamadaRpc[] = []) {
             tabela === "crm_leads" && b._topo
               ? (c.topo ?? { data: null, error: null })
               : tabela === "crm_pipelines"
-              ? (c.funil ?? { data: { name: "Funil" }, error: null })
-              : { data: { name: "Primeiro contato" }, error: null },
+              ? (c.funil ?? { data: { name: "Pipeline" }, error: null })
+              : { data: { name: "First contact" }, error: null },
           ),
         then(onF: (v: unknown) => unknown, onR?: (e: unknown) => unknown) {
           const r = b._update
@@ -229,7 +229,7 @@ describe("sincronizaEstagioDoAgente", () => {
 
   it("caminho feliz: move e emite UMA atividade", async () => {
     const r = await sincroniza(cenario());
-    expect(r).toMatchObject({ moveu: true, motivo: "movido", stageName: "Proposta enviada" });
+    expect(r).toMatchObject({ moveu: true, motivo: "movido", stageName: "Sent proposal" });
     expect(vi.mocked(emitLeadActivity)).toHaveBeenCalledTimes(1);
   });
 
@@ -403,12 +403,12 @@ describe("o assistente move pela MESMA régua dos outros caminhos (#1536)", () =
       motivo: "campos_obrigatorios",
       detalhe: "Preencha os campos obrigatórios antes de continuar: Concorrente.",
       etapaDeDestino: "negotiating",
-      etapaDoFunil: "Proposta enviada",
+      etapaDoFunil: "Sent proposal",
     });
 
     expect(aviso).not.toBeNull();
     expect(aviso!.body).toContain("Concorrente");
-    expect(aviso!.body).toContain("Proposta enviada");
+    expect(aviso!.body).toContain("Sent proposal");
     // Nada quebrou: não é o aviso de incidente.
     expect(aviso!.body).not.toContain("Reconcilie");
     expect(aviso!.dedupe).toBe("kind_ref_e_titulo");

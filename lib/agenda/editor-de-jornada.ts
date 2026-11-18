@@ -22,7 +22,7 @@ import type { ScheduleWindow } from "@/lib/schemas/routing";
 export const DIAS_UTEIS = [1, 2, 3, 4, 5] as const;
 
 /** Rótulos curtos da semana — os MESMOS que a coluna Horário já usa. */
-export const ROTULOS_DOS_DIAS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"] as const;
+export const ROTULOS_DOS_DIAS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
 
 /**
  * Mesmo número do `.max(50)` de `availabilityScheduleSchema.windows`
@@ -79,7 +79,7 @@ export function podeCopiarParaDiasUteis(windows: ScheduleWindow[]): boolean {
  * intervalo — `Seg, Qui` tem de aparecer como `Seg, Qui`, nunca como `Seg–Qui`.
  */
 export function resumoDaJornada(windows: ScheduleWindow[], t: Tradutor): string[] {
-  if (windows.length === 0) return [t("Não publicado")];
+  if (windows.length === 0) return [t("Not published")];
 
   const diasPorFaixa = new Map<string, Set<number>>();
   for (const w of windows) {

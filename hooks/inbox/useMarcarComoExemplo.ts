@@ -54,8 +54,8 @@ export function useMarcarComoExemplo() {
       // não ter feito nada no instante em que mais importa.
       toast.success(
         args.enabled
-          ? t("Conversa marcada como exemplo para a IA.")
-          : t("A conversa deixou de ser exemplo para a IA."),
+          ? t("Conversation marked as an example for the AI.")
+          : t("This conversation is no longer an example for the AI."),
       );
     },
   });

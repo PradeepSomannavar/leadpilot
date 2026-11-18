@@ -58,7 +58,7 @@ beforeEach(() => {
     id: "regra",
     stage_id: ETAPA,
     event_name: "QualifiedLead",
-    label: "Lead qualificado",
+    label: "Qualified lead",
     google_action_id: "42",
     category: "QUALIFIED_LEAD",
     included_in_conversions: true,

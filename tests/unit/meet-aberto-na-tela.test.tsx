@@ -87,7 +87,7 @@ describe("a opção 'Google Meet com acesso aberto' na tela de configurações",
     render(<MeetComAcessoAberto ligadoInicial={false} podeMudar={false} />);
 
     expect(screen.getByTestId("meet-acesso-aberto-interruptor")).toBeDisabled();
-    expect(screen.getByText("Só um gerente ou administrador pode mudar essa regra.")).toBeTruthy();
+    expect(screen.getByText("Only a manager or administrator can change this rule.")).toBeTruthy();
     expect(definir).not.toHaveBeenCalled();
   });
 
@@ -120,7 +120,7 @@ describe("a opção 'Google Meet com acesso aberto' na tela de configurações",
 
     await waitFor(() =>
       expect(screen.getByTestId("meet-acesso-aberto-erro")).toHaveTextContent(
-        "Confirme a verificação em duas etapas.",
+        "Confirm two-step verification.",
       ),
     );
     expect(screen.getByTestId("meet-acesso-aberto-interruptor")).toHaveAttribute(

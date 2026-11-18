@@ -138,7 +138,7 @@ const CLASSIFY_GRAPH: FlowGraph = {
 /** Acionamento → espera adaptativa → fim. O grafo do ciclo do plano de tempo. */
 const SMART_WAIT_GRAPH: FlowGraph = {
   nodes: [
-    { id: "t1", type: "trigger", label: "Início", position: { x: 0, y: 0 }, config: {} },
+    { id: "t1", type: "trigger", label: "Start", position: { x: 0, y: 0 }, config: {} },
     {
       id: "w1",
       type: "wait",
@@ -157,7 +157,7 @@ const SMART_WAIT_GRAPH: FlowGraph = {
 /** Mesmo fluxo, mas com a espera FIXA: o acionamento não pode pagar planejamento. */
 const FIXED_WAIT_GRAPH: FlowGraph = {
   nodes: [
-    { id: "t1", type: "trigger", label: "Início", position: { x: 0, y: 0 }, config: {} },
+    { id: "t1", type: "trigger", label: "Start", position: { x: 0, y: 0 }, config: {} },
     {
       id: "w1",
       type: "wait",

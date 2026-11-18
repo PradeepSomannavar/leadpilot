@@ -149,7 +149,7 @@ export async function connectSocialInbox(
   publicBase: string,
 ) {
   const integration = await readSocialIntegration(db, org);
-  if (!integration) throw new SocialError("Configure a integração primeiro.", 422);
+  if (!integration) throw new SocialError("Set up the integration first.", 422);
   const accounts = await listSocialAccounts(integration.key, integration.profileId);
   const account = accounts.find((a) => a._id === accountId);
   if (!account || !account.isActive)
@@ -191,7 +191,7 @@ export async function connectSocialInbox(
       throw new SocialError("Não foi possível recuperar a conexão pendente.", 500);
     const savedSecret = await decryptWebhookSecret(db, data.webhook_secret_encrypted as string);
     if (!savedSecret || !data.webhook_path_token)
-      throw new SocialError("Não foi possível recuperar a assinatura da conexão.", 422);
+      throw new SocialError("We couldn't retrieve the connection's subscription.", 422);
     token = data.webhook_path_token as string;
     secret = savedSecret;
   }
@@ -239,7 +239,7 @@ export async function connectSocialInbox(
     const found = list.webhooks.find((w) => w.url === webhookUrl);
     if (found && !found.isActive)
       throw new SocialError(
-        "O webhook foi desativado pelo provedor. Reative-o após corrigir a falha.",
+        "The webhook was deactivated by the provider. Reactivate it after fixing the failure.",
         409,
       );
     const webhookId =
@@ -327,9 +327,9 @@ export async function ressincronizarAssinaturaSocial(
   publicBase: string,
 ): Promise<{ channel_id: string; resynced: boolean }> {
   const integration = await readSocialIntegration(db, org);
-  if (!integration) throw new SocialError("Configure a integração primeiro.", 422);
+  if (!integration) throw new SocialError("Set up the integration first.", 422);
   const canal = (await socialChannels(db, org)).find((c) => c.accountId === accountId);
-  if (!canal) throw new SocialError("Nenhum canal social para ressincronizar.", 404);
+  if (!canal) throw new SocialError("No social channel to resync.", 404);
   const { data, error } = await db
     .from("channel_sessions")
     .select("webhook_path_token")
@@ -337,10 +337,10 @@ export async function ressincronizarAssinaturaSocial(
     .eq("id", canal.id)
     .maybeSingle();
   if (error)
-    throw new SocialError("Não foi possível ler o canal para ressincronizar o webhook.", 500);
+    throw new SocialError("We couldn't read the channel to resync the webhook.", 500);
   const token = data?.webhook_path_token;
   if (typeof token !== "string" || token.length === 0)
-    throw new SocialError("Não foi possível recuperar a assinatura da conexão.", 422);
+    throw new SocialError("We couldn't retrieve the connection's subscription.", 422);
   const caminho = `/api/v1/webhooks/channel/${token}`;
   const assinaturas = async () =>
     z
@@ -349,12 +349,12 @@ export async function ressincronizarAssinaturaSocial(
       })
       .parse(await socialRequest(integration.key, "webhooks/settings")).webhooks;
   const achada = (await assinaturas()).find((w) => w.url.endsWith(caminho));
-  if (!achada) throw new SocialError("Não há assinatura de webhook para ressincronizar.", 422);
+  if (!achada) throw new SocialError("There's no webhook subscription to resync.", 422);
   const url = `${publicBase}${caminho}`;
   if (achada.url === url) {
     if (!achada.isActive)
       throw new SocialError(
-        "O webhook foi desativado pelo provedor. Reative-o após corrigir a falha.",
+        "The webhook was deactivated by the provider. Reactivate it after fixing the failure.",
         409,
       );
     return { channel_id: canal.id, resynced: false };
@@ -370,7 +370,7 @@ export async function ressincronizarAssinaturaSocial(
   // ainda desligada. A prova é reler a assinatura pelo id e ver as duas coisas.
   const relida = (await assinaturas()).find((w) => w._id === achada._id);
   if (relida?.url !== url || !relida.isActive)
-    throw new SocialError("O provedor não confirmou o novo endereço do webhook.", 502);
+    throw new SocialError("The provider didn't confirm the new webhook address.", 502);
   return { channel_id: canal.id, resynced: true };
 }
 /** 404 on a provider DELETE means a previous attempt already removed it; retries must converge. */
@@ -502,7 +502,7 @@ export async function disconnectSocialAccount(
   removeAccount: boolean,
 ) {
   const integration = await readSocialIntegration(db, org);
-  if (!integration) throw new SocialError("Configure a integração primeiro.", 422);
+  if (!integration) throw new SocialError("Set up the integration first.", 422);
   const listed = (await listSocialAccounts(integration.key, integration.profileId)).some(
     (a) => a._id === accountId,
   );

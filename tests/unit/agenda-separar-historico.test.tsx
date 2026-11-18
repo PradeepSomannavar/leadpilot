@@ -66,12 +66,12 @@ function ag(
   const duracao = opcoes.duracao ?? 30;
   return {
     id,
-    titulo: "Consulta",
+    titulo: "Consultation",
     quemSeraAtendido: `Paciente ${id}`,
     responsavelId: "ana",
     comeca: instante(comecaEmMinutos),
     termina: instante(comecaEmMinutos + duracao),
-    tipo: "Consulta",
+    tipo: "Consultation",
     origem: "ui",
     situacao: opcoes.situacao ?? "confirmed",
   };

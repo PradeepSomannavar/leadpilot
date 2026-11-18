@@ -18,10 +18,10 @@ describe("idioma das fotografias reais", () => {
     vi.stubEnv("CURSO_SAIDA", "");
     expect(idiomaDaCaptura()).toBe("pt-BR");
     expect(pastaDaSaida()).toMatch(/curso\/saida$/);
-    expect(textoDaInterface("Assumir")).toBe("Assumir");
+    expect(textoDaInterface("Take over")).toBe("Take over");
     vi.stubEnv("CURSO_IDIOMA", "es");
     expect(pastaDaSaida()).toMatch(/curso\/saida\/es$/);
-    expect(textoDaInterface("Assumir")).toBe("Asumir");
+    expect(textoDaInterface("Take over")).toBe("Asumir");
   });
   it("recusa idiomas que o app não serve e commit sem proveniência", () => {
     vi.stubEnv("CURSO_IDIOMA", "en");
@@ -39,12 +39,12 @@ describe("idioma das fotografias reais", () => {
     vi.stubEnv("CURSO_IDIOMA", "es");
     const alvo = {
       role: "button",
-      nome: "Assumir",
+      nome: "Take over",
       exato: true,
       dentro: { testid: "conversation-header" },
     };
     expect(alvoNoIdioma(alvo)).toEqual({ ...alvo, nome: "Asumir" });
-    expect(alvo.nome).toBe("Assumir");
+    expect(alvo.nome).toBe("Take over");
     expect(textoDoAlvo("Helena Prado")).toBe("Helena Prado");
     expect(textoDoAlvo("^Fila", true)).toBe("^Cola");
     expect(seletorNoIdioma('button[aria-label="Assumir"]:has-text("Fechar")')).toBe(
@@ -78,11 +78,11 @@ describe("idioma das fotografias reais", () => {
     vi.stubEnv("CURSO_IDIOMA", "es");
     const alvo = {
       role: "button",
-      nome: "Editar",
+      nome: "Edit",
       dentro: { css: 'li:has-text("Profissional")', literal: true },
     };
-    expect(alvoNoIdioma(alvo)).toEqual({ ...alvo, nome: "Editar" });
+    expect(alvoNoIdioma(alvo)).toEqual({ ...alvo, nome: "Edit" });
     expect(seletorNoIdioma(alvo.dentro.css)).toBe('li:has-text("Profesional")');
-    expect(alvoNoIdioma({ ...alvo, nome: "Salvar" })).toEqual({ ...alvo, nome: "Guardar" });
+    expect(alvoNoIdioma({ ...alvo, nome: "Save" })).toEqual({ ...alvo, nome: "Guardar" });
   });
 });

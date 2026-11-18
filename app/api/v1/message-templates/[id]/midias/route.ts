@@ -82,7 +82,7 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
     });
     return fail("internal_error", "Erro ao ler o template.", 500, { requestId });
   }
-  if (!linha) return fail("not_found", t("Template não encontrado."), 404, { requestId });
+  if (!linha) return fail("not_found", t("Template not found."), 404, { requestId });
 
   const { owner_user_id: owner, midias } = linha as {
     owner_user_id: string | null;
@@ -91,13 +91,13 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
   // O schema atual exige array não nulo. Um dado fora desse contrato não
   // pode virar uma lista vazia e autorizar um upload sobre outra versão.
   if (!snapshotDeMidiasSchema.safeParse(midias).success) {
-    return fail("conflict", t("As mídias mudaram. Recarregue a página."), 409, { requestId });
+    return fail("conflict", t("The media changed. Reload the page."), 409, { requestId });
   }
   const atuais = midias as MidiaDeTemplate[];
   // A MESMA régua do POST de criação: compartilhado só por manager+. A RLS
   // barraria de qualquer forma; isto dá o erro claro ANTES de subir o arquivo.
   if (owner === null && !roleAtLeast(org.role, "manager")) {
-    return fail("forbidden", t("Só manager+ altera template compartilhado."), 403, { requestId });
+    return fail("forbidden", t("Only manager+ can change the shared template."), 403, { requestId });
   }
   // O teto daqui é o MAIOR dos dois (áudio, 16 MB) mais a folga do multipart:
   // o tipo ainda não foi farejado, e o teto por tipo é conferido abaixo, sobre
@@ -105,22 +105,22 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
   const corpo = await lerCorpoComTeto(req, TAMANHO_MAXIMO_DO_AUDIO + 1_048_576, {
     requestId,
     idioma: authz.user.idioma,
-    acimaDoTeto: t("A mídia passou do tamanho máximo aceito."),
+    acimaDoTeto: t("The media exceeded the maximum accepted size."),
   });
   if (!corpo.ok) return corpo.response;
   const form = await corpo.corpo.formData().catch(() => null);
   const file = form?.get("file");
   if (!(file instanceof File)) {
-    return fail("validation_failed", t("Campo 'file' (multipart) obrigatório."), 422, { requestId });
+    return fail("validation_failed", t("'file' field (multipart) is required."), 422, { requestId });
   }
   const snapshot = form?.get("midias_esperadas");
   let esperado: unknown = undefined;
   if (snapshot !== null && snapshot !== undefined) {
-    if (typeof snapshot !== "string") return fail("validation_failed", t("Dados inválidos."), 422, { requestId });
+    if (typeof snapshot !== "string") return fail("validation_failed", t("Invalid data."), 422, { requestId });
     try {
       esperado = JSON.parse(snapshot) as unknown;
     } catch {
-      return fail("validation_failed", t("Dados inválidos."), 422, { requestId });
+      return fail("validation_failed", t("Invalid data."), 422, { requestId });
     }
   }
   const substituir = form?.get("substituir_audio");
@@ -128,28 +128,28 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
     ...(substituir === null || substituir === undefined ? {} : { substituir_audio: substituir }),
     ...(esperado === undefined ? {} : { midias_esperadas: esperado }),
   });
-  if (!campos.success) return fail("validation_failed", t("Dados inválidos."), 422, { requestId });
+  if (!campos.success) return fail("validation_failed", t("Invalid data."), 422, { requestId });
   if (campos.data.midias_esperadas !== undefined && !isDeepStrictEqual(atuais, campos.data.midias_esperadas)) {
-    return fail("conflict", t("As mídias mudaram. Recarregue a página."), 409, { requestId });
+    return fail("conflict", t("The media changed. Reload the page."), 409, { requestId });
   }
   const referencia = campos.data.substituir_audio;
   const indice = referencia === undefined ? -1 : atuais.findIndex((m) => m.storage_path === referencia);
   if (referencia !== undefined && (indice < 0 || atuais.filter((m) => m.storage_path === referencia).length !== 1)) {
-    return fail("conflict", t("As mídias mudaram. Recarregue a página."), 409, { requestId });
+    return fail("conflict", t("The media changed. Reload the page."), 409, { requestId });
   }
   const anterior = indice < 0 ? undefined : atuais[indice];
   if (anterior && (!midiaPertenceAoTemplate(anterior.storage_path, org.orgId, id) || !ehMidiaDeAudio(anterior))) {
-    return fail("validation_failed", t("Dados inválidos."), 422, { requestId });
+    return fail("validation_failed", t("Invalid data."), 422, { requestId });
   }
   if (!anterior && atuais.length >= MAXIMO_DE_MIDIAS) {
-    return fail("validation_failed", t("Cada resposta rápida tem no máximo 5 mídias."), 422, { requestId });
+    return fail("validation_failed", t("Each quick reply has at most 5 media items."), 422, { requestId });
   }
   const bytes = new Uint8Array(await file.arrayBuffer());
   const tipo = farejarTipoDeMidia(bytes);
   if (!tipo) {
     return fail(
       "unsupported_media_type",
-      t("A mídia precisa ser JPG, PNG ou áudio (OGG, MP3, AAC, AMR ou WAV)."),
+      t("The media must be JPG, PNG or audio (OGG, MP3, AAC, AMR or WAV)."),
       415,
       {
         requestId,
@@ -158,7 +158,7 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
     );
   }
   if (anterior && !tipo.startsWith("audio/")) {
-    return fail("validation_failed", t("O arquivo precisa ser de áudio."), 422, { requestId });
+    return fail("validation_failed", t("The file must be audio."), 422, { requestId });
   }
   // O teto é do TIPO já farejado: 5 MB para imagem, 16 MB para áudio — o teto de
   // imagem não serve para áudio, e é aqui que a diferença morde.
@@ -166,8 +166,8 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
     return fail(
       "payload_too_large",
       tipo.startsWith("audio/")
-        ? t("O áudio precisa ter até 16 MB.")
-        : t("A imagem precisa ter até 5 MB."),
+        ? t("The audio must be up to 16 MB.")
+        : t("The image must be under 5 MB."),
       413,
       { requestId },
     );
@@ -207,12 +207,12 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
     // pode já ter ligado o objeto novo: conservar eventual órfão é preferível
     // a apagar os bytes de uma referência válida. Não há reconciliação por SELECT.
     logger.error("[message-templates/midias] gravação não confirmada", { requestId });
-    return fail("internal_error", t("Não foi possível confirmar a gravação. Recarregue a página antes de tentar de novo."), 500, { requestId });
+    return fail("internal_error", t("We couldn't confirm the save. Reload the page before trying again."), 500, { requestId });
   }
   if (!gravada) {
     // Só zero linhas confirmado pelo PostgREST permite limpar o upload próprio.
     await apagarMidiasDoTemplate([caminho], requestId);
-    return fail("conflict", t("As mídias mudaram. Recarregue a página."), 409, { requestId });
+    return fail("conflict", t("The media changed. Reload the page."), 409, { requestId });
   }
 
   // O arquivo anterior continua disponível até a nova referência persistir.

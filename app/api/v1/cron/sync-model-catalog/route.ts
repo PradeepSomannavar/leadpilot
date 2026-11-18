@@ -142,7 +142,7 @@ async function buscarDaOpenRouter(): Promise<ModeloDaOpenRouter[]> {
 async function handler(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   if (!autorizaCron(req)) {
-    return fail("unauthorized", "cron secret ausente ou inválido", 401, { requestId });
+    return fail("unauthorized", "cron secret missing or invalid", 401, { requestId });
   }
   try {
     const admin = createAdminClient();

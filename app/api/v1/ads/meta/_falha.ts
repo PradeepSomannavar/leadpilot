@@ -72,7 +72,7 @@ export function respostaDeFalha(
       // `video_3_sec_watched_actions` entre a v21 e a v22.
       return fail(
         "ads_campo_invalido",
-        "A plataforma recusou um campo desta consulta. Isso é um problema do sistema, não da sua conta — avise quem mantém a instalação.",
+        "The platform rejected a field in this query. This is a system issue, not your account's — let whoever maintains the installation know.",
         502,
         { requestId, details: detalhe },
       );
@@ -80,7 +80,7 @@ export function respostaDeFalha(
     case "transitorio":
       return fail(
         "upstream_unavailable",
-        "Não consegui falar com a plataforma agora. Tente atualizar em instantes.",
+        "I couldn't reach the platform right now. Try refreshing again shortly.",
         502,
         { requestId, details: detalhe },
       );
@@ -98,7 +98,7 @@ export function respostaSemConexao(
     // `credenciais.ts` documenta para o eixo de conversões.
     return fail(
       "ads_cifra_indisponivel",
-      "A chave de criptografia da instalação não está disponível, então o token guardado não pode ser lido. Isso é configuração do servidor.",
+      "The installation's encryption key isn't available, so the saved token can't be read. This is a server configuration issue.",
       503,
       { requestId },
     );

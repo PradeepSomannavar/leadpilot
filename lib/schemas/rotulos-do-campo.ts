@@ -18,19 +18,19 @@ import type { CustomFieldDef } from "@/lib/schemas/settings";
  * duplicada.
  */
 export const ROTULOS_DO_TIPO: Record<CustomFieldDef["type"], string> = {
-  text: "Texto curto",
-  textarea: "Texto longo",
-  number: "Número",
-  currency: "Moeda (BRL)",
-  date: "Data",
-  select: "Lista de uma escolha",
-  multiselect: "Lista de várias escolhas",
-  searchable_select: "Lista pesquisável",
-  boolean: "Sim ou não",
-  email: "E-mail",
-  phone: "Telefone",
+  text: "Short text",
+  textarea: "Long text",
+  number: "Number",
+  currency: "Currency (BRL)",
+  date: "Date",
+  select: "Single-choice list",
+  multiselect: "Multiple-choice list",
+  searchable_select: "Searchable list",
+  boolean: "Yes or no",
+  email: "Email",
+  phone: "Phone",
   url: "Link (URL)",
-  file: "Arquivo",
+  file: "File",
 };
 
 /**
@@ -44,6 +44,6 @@ export const ROTULOS_DO_TIPO: Record<CustomFieldDef["type"], string> = {
  * — « Moeda (EUR) » numa empresa em euro. Sem ela, o rótulo de antes.
  */
 export function rotuloDoTipo(tipo: CustomFieldDef["type"], t: (texto: string) => string, moeda?: string): string {
-  if (tipo === "currency" && moeda) return `${t("Moeda")} (${moeda})`;
+  if (tipo === "currency" && moeda) return `${t("Currency")} (${moeda})`;
   return t(ROTULOS_DO_TIPO[tipo]);
 }

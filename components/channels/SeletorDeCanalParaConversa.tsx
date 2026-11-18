@@ -161,13 +161,13 @@ export function SeletorDeCanalParaConversa({
     <Dialog open onOpenChange={(aberto) => { if (!aberto) aoCancelar(); }}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>{t("Escolha o canal para iniciar a conversa")}</DialogTitle>
+          <DialogTitle>{t("Choose the channel to start the conversation")}</DialogTitle>
           <DialogDescription>
-            {t("A conversa fica vinculada ao canal escolhido, e as próximas mensagens saem por ele.")}
+            {t("The conversation is bound to the chosen channel, and the next messages go out through it.")}
           </DialogDescription>
         </DialogHeader>
 
-        <div role="radiogroup" aria-label={t("Canais disponíveis")} className="space-y-2">
+        <div role="radiogroup" aria-label={t("Available channels")} className="space-y-2">
           {candidatos.map((canal) => (
             <OpcaoDeCanal
               key={canal.id}
@@ -181,14 +181,14 @@ export function SeletorDeCanalParaConversa({
 
         <DialogFooter>
           <Button variant="outline" onClick={aoCancelar} disabled={abrindo}>
-            {t("Cancelar")}
+            {t("Cancel")}
           </Button>
           <Button
             onClick={() => { if (ativo) aoEscolher(ativo); }}
             disabled={!ativo || abrindo}
             aria-busy={abrindo}
           >
-            {abrindo ? t("Abrindo…") : t("Iniciar conversa")}
+            {abrindo ? t("Opening…") : t("Start conversation")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -246,11 +246,11 @@ export function useConversaNovaComEscolhaDeCanal(opts: {
         error?: { message?: string };
       };
       if (!res.ok || !json.data?.conversation_id) {
-        throw new Error(json.error?.message ?? t("Não foi possível abrir a conversa."));
+        throw new Error(json.error?.message ?? t("Couldn't open the conversation."));
       }
       await opts.aoAbrir(json.data.conversation_id);
     } catch (err) {
-      toast.error(err instanceof Error ? t(err.message) : t("Não foi possível abrir a conversa."));
+      toast.error(err instanceof Error ? t(err.message) : t("Couldn't open the conversation."));
     }
   }
 

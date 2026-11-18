@@ -31,18 +31,18 @@ import { tipoDeFalha } from "@/lib/api/retentativa";
 export function textoDaFalhaDaLista(err: unknown, t: (texto: string) => string): string {
   switch (tipoDeFalha(err)) {
     case "tempo_esgotado":
-      return t("A consulta das conversas excedeu o tempo limite.");
+      return t("The conversations query timed out.");
     case "sem_conexao":
-      return t("Não foi possível falar com o servidor. Verifique a conexão.");
+      return t("We couldn't reach the server. Check your connection.");
     case "servidor":
-      return t("O servidor não respondeu agora.");
+      return t("The server didn't respond just now.");
     case "sessao":
-      return t("Sua sessão expirou. Entre de novo.");
+      return t("Your session expired. Sign in again.");
     case "permissao":
-      return t("Você não tem permissão para ver estas conversas.");
+      return t("You don't have permission to see these conversations.");
     case "pedido_recusado":
-      return t("O pedido da lista de conversas foi recusado.");
+      return t("The conversation list request was rejected.");
     case "desconhecida":
-      return t("Erro ao carregar conversas.");
+      return t("Error loading conversations.");
   }
 }

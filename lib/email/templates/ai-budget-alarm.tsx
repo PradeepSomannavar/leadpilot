@@ -43,9 +43,9 @@ export function buildBudgetAlarmEmail(opts: BudgetAlarmEmailOptions): {
   // O nome do produto continua AQUI, no arquivo que já é a dívida D1 da marca
   // (`tests/unit/branding.test.ts`) — não no dicionário, onde viraria ocorrência
   // nova de marca num arquivo novo. Tradução não é o lugar de resolver marca.
-  const subject = `${t("Alerta IA: orçamento atingiu {pct}", { pct: pctStr })} — DeskcommCRM`;
+  const subject = `${t("AI alert: budget reached {pct}", { pct: pctStr })} — DeskcommCRM`;
   const orgLine = opts.orgName
-    ? `<p style="margin:0 0 16px;font-size:14px;color:#57534e">${escapeHtml(t("Organização:"))} <strong>${escapeHtml(opts.orgName)}</strong></p>`
+    ? `<p style="margin:0 0 16px;font-size:14px;color:#57534e">${escapeHtml(t("Organization:"))} <strong>${escapeHtml(opts.orgName)}</strong></p>`
     : "";
 
   const html = `<!doctype html>
@@ -53,29 +53,29 @@ export function buildBudgetAlarmEmail(opts: BudgetAlarmEmailOptions): {
 <body style="margin:0;padding:0;background:#f5f5f4;font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#1c1917">
   <div style="max-width:560px;margin:0 auto;padding:32px 24px">
     <h1 style="font-size:22px;line-height:1.3;margin:0 0 16px;color:#0c0a09">
-      ${escapeHtml(t("Orçamento mensal de IA atingiu {pct}", { pct: pctStr }))}
+      ${escapeHtml(t("Monthly AI budget reached {pct}", { pct: pctStr }))}
     </h1>
     ${orgLine}
     <p style="margin:0 0 12px;font-size:15px;line-height:1.5">
-      ${escapeHtml(t("Consumo no mês:"))} <strong>${escapeHtml(fmt(opts.consumedCents))}</strong>
-      ${escapeHtml(t("de"))} <strong>${escapeHtml(fmt(opts.limitCents))}</strong>.
+      ${escapeHtml(t("Usage this month:"))} <strong>${escapeHtml(fmt(opts.consumedCents))}</strong>
+      ${escapeHtml(t("of"))} <strong>${escapeHtml(fmt(opts.limitCents))}</strong>.
     </p>
     <p style="margin:0 0 16px;font-size:14px;color:#57534e">
       ${escapeHtml(
         t(
-          "Ao atingir 100%, o bot de IA será automaticamente pausado ou desabilitado conforme a política configurada. Atendimento humano segue normalmente.",
+          "When it reaches 100%, the AI bot will be automatically paused or disabled according to the configured policy. Human support continues normally.",
         ),
       )}
     </p>
     <p style="margin:24px 0">
       <a href="${opts.dashboardUrl}" style="display:inline-block;padding:12px 24px;background:#0ea5e9;color:#ffffff;border-radius:6px;text-decoration:none;font-weight:600">
-        ${escapeHtml(t("Ver dashboard de uso"))}
+        ${escapeHtml(t("View usage dashboard"))}
       </a>
     </p>
     <p style="margin:24px 0 0;font-size:12px;color:#78716c">
       ${escapeHtml(
         t(
-          "Este alerta é enviado automaticamente uma vez a cada 24h enquanto o consumo permanecer acima do limite configurado.",
+          "This alert is sent automatically once every 24h while usage stays above the configured limit.",
         ),
       )}
     </p>
@@ -84,9 +84,9 @@ export function buildBudgetAlarmEmail(opts: BudgetAlarmEmailOptions): {
 </html>`;
 
   const text = [
-    t("Orçamento mensal de IA atingiu {pct}.", { pct: pctStr }),
-    opts.orgName ? t("Organização: {organizacao}", { organizacao: opts.orgName }) : "",
-    t("Consumo: {gasto} de {limite}.", {
+    t("Monthly AI budget reached {pct}.", { pct: pctStr }),
+    opts.orgName ? t("Organization: {organizacao}", { organizacao: opts.orgName }) : "",
+    t("Usage: {gasto} of {limite}.", {
       gasto: fmt(opts.consumedCents),
       limite: fmt(opts.limitCents),
     }),

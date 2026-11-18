@@ -73,8 +73,8 @@ export function ReplyReviewPanel({
       // saída do bloco, e é onde as outras confirmações da tela já moram.
       toast.success(
         action === "approve"
-          ? t("Resposta aprovada. Acompanhe o envio aqui.")
-          : t("Sugestão rejeitada. O feedback será usado na próxima sugestão."),
+          ? t("Reply approved. Track the send here.")
+          : t("Suggestion rejected. Your feedback will be used for the next suggestion."),
       );
       await qc.invalidateQueries({ queryKey: key });
     } catch (e) {
@@ -82,7 +82,7 @@ export function ReplyReviewPanel({
       setNotice({
         draftId: draft.id,
         message: t(
-          "Sua edição foi preservada. Confira se a conversa mudou antes de aprovar novamente.",
+          "Your edit was preserved. Check whether the conversation changed before approving again.",
         ),
       });
       await qc.invalidateQueries({ queryKey: key });
@@ -91,23 +91,23 @@ export function ReplyReviewPanel({
     }
   }
   const statuses: Record<string, string> = {
-    generating: "Preparando sugestão…",
-    pending: "Sugestão para revisar",
-    approved: "Resposta aprovada: aguardando envio",
-    sending: "Enviando resposta aprovada…",
-    sent: "Resposta aprovada enviada",
-    dismissed: "Sugestão rejeitada",
-    stale: "Sugestão obsoleta: a conversa mudou",
-    failed: "Não foi possível concluir a sugestão ou o envio",
+    generating: "Preparing suggestion…",
+    pending: "Suggestion to review",
+    approved: "Reply approved: waiting to send",
+    sending: "Sending approved reply…",
+    sent: "Approved reply sent",
+    dismissed: "Suggestion rejected",
+    stale: "Suggestion outdated: the conversation changed",
+    failed: "Couldn't complete the suggestion or the send",
   };
   return (
     <section
       className="mb-3 space-y-2 rounded-md border bg-muted/30 p-3"
-      aria-label={t("Assistência do agente")}
+      aria-label={t("Agent assistance")}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm font-medium">
-          {t(draft ? (statuses[draft.status] ?? "Assistência do agente") : "Assistência do agente")}
+          {t(draft ? (statuses[draft.status] ?? "Agent assistance") : "Agent assistance")}
         </p>
         <Button
           type="button"
@@ -116,19 +116,19 @@ export function ReplyReviewPanel({
           disabled={disabled || busy}
           onClick={generate}
         >
-          {t(busy ? "Preparando…" : "Sugerir resposta")}
+          {t(busy ? "Preparing…" : "Suggest reply")}
         </Button>
       </div>
       {draft && (
         <>
           <p className="text-xs text-muted-foreground">
             {t(
-              "Aprovar envia somente este texto. Não altera dados, agenda ou a autonomia do agente.",
+              "Approving only sends this text. It doesn't change data, the calendar, or the agent's autonomy.",
             )}
           </p>
           {barrada?.causa && (
             <p className="text-xs text-muted-foreground">
-              {t("Uma versão anterior desta sugestão foi barrada: {causa}. Confira antes de enviar.").replace(
+              {t("An earlier version of this suggestion was blocked: {causa}. Check it before sending.").replace(
                 "{causa}",
                 t(barrada.causa),
               )}
@@ -136,7 +136,7 @@ export function ReplyReviewPanel({
           )}
           {body && (
             <Textarea
-              aria-label={t("Resposta sugerida")}
+              aria-label={t("Suggested reply")}
               value={body}
               onChange={(e) => setEdits({ ...edits, [draft.id]: e.target.value })}
               disabled={disabled || busy || draft.status !== "pending"}
@@ -145,8 +145,8 @@ export function ReplyReviewPanel({
           )}
           {draft.proposals.length > 0 && (
             <details className="text-xs">
-              <summary>{t("Ações propostas: precisam de autorização separada")}</summary>
-              <p>{t("Abra a ação correspondente no CRM ou na agenda para confirmar.")}</p>
+              <summary>{t("Proposed actions: need separate authorization")}</summary>
+              <p>{t("Open the corresponding action in the CRM or calendar to confirm.")}</p>
               <ul>
                 {draft.proposals.map((p, i) => (
                   <li key={i}>{p.tool}</li>
@@ -157,8 +157,8 @@ export function ReplyReviewPanel({
           {draft.status === "pending" && (
             <>
               <Input
-                aria-label={t("Feedback para a próxima sugestão")}
-                placeholder={t("Feedback para a próxima sugestão")}
+                aria-label={t("Feedback for the next suggestion")}
+                placeholder={t("Feedback for the next suggestion")}
                 value={feedback}
                 onChange={(e) => setFeedback(e.target.value)}
                 maxLength={1000}
@@ -170,7 +170,7 @@ export function ReplyReviewPanel({
                   disabled={disabled || busy || !body.trim()}
                   onClick={() => decide("approve")}
                 >
-                  {t("Aprovar e enviar")}
+                  {t("Approve and send")}
                 </Button>
                 <Button
                   type="button"
@@ -179,7 +179,7 @@ export function ReplyReviewPanel({
                   disabled={disabled || busy}
                   onClick={() => decide("reject")}
                 >
-                  {t("Rejeitar")}
+                  {t("Reject")}
                 </Button>
               </div>
             </>
@@ -188,7 +188,7 @@ export function ReplyReviewPanel({
             <p className="text-xs">
               {motivo
                 ? t(motivo.texto)
-                : t("Confira a configuração do agente e tente gerar novamente.")}
+                : t("Check the agent's settings and try generating again.")}
             </p>
           )}
         </>

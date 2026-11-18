@@ -73,7 +73,7 @@ async function entrar(page: Page, quem: keyof typeof usuarios): Promise<void> {
   await page.goto("/login");
   await page.getByLabel(/e-?mail/i).fill(usuarios[quem].email);
   await page.getByLabel(/senha/i).fill(SENHA);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app(?:\/|$)/, { timeout: ESPERA });
 }
 
@@ -128,35 +128,35 @@ test("a gestora troca o som, o arquivo que não é áudio é recusado, e volta a
 
   const secao = page.getByTestId("sons-dos-avisos");
   await expect(secao).toBeVisible({ timeout: ESPERA });
-  await expect(secao).toContainText("Etapa que avisa");
-  await expect(secao).toContainText("Precisa de uma pessoa");
-  await expect(page.getByTestId("som-pessoa-estado")).toHaveText("Som do sistema");
+  await expect(secao).toContainText("Stage that notifies");
+  await expect(secao).toContainText("Needs a person");
+  await expect(page.getByTestId("som-pessoa-estado")).toHaveText("System sound");
 
   // Um arquivo de texto com nome .mp3: recusado pelos bytes, nada muda.
   await page.getByTestId("som-pessoa-arquivo").setInputFiles({
     name: "nao-e-audio.mp3", mimeType: "audio/mpeg", buffer: Buffer.from("isto não é áudio nenhum, só texto"),
   });
-  await expect(page.getByText("O som precisa ser MP3, OGG ou WAV.")).toBeVisible({ timeout: ESPERA });
-  await expect(page.getByTestId("som-pessoa-estado")).toHaveText("Som do sistema");
+  await expect(page.getByText("The sound must be MP3, OGG, or WAV.")).toBeVisible({ timeout: ESPERA });
+  await expect(page.getByTestId("som-pessoa-estado")).toHaveText("System sound");
   expect(await sonsGravados()).toEqual({});
 
   // Um WAV de verdade: entra, sob a pasta da organização.
   await page.getByTestId("som-pessoa-arquivo").setInputFiles({ name: "campainha.wav", mimeType: "audio/wav", buffer: wav() });
-  await expect(page.getByTestId("som-pessoa-estado")).toHaveText("Som personalizado", { timeout: ESPERA });
+  await expect(page.getByTestId("som-pessoa-estado")).toHaveText("Custom sound", { timeout: ESPERA });
   const gravado = (await sonsGravados()).pessoa;
   expect(gravado).toMatch(new RegExp(`^${orgId}/pessoa-[0-9a-f-]{36}\\.wav$`));
   expect(await arquivosNoBucket()).toEqual([gravado]);
   await page.screenshot({ path: path.join(EVIDENCIA, "01-som-personalizado.png"), fullPage: true });
 
   // Volta ao do sistema: a chave sai e o arquivo também.
-  await page.getByTestId("som-pessoa").getByRole("button", { name: "Usar o do sistema" }).click();
-  await expect(page.getByTestId("som-pessoa-estado")).toHaveText("Som do sistema", { timeout: ESPERA });
+  await page.getByTestId("som-pessoa").getByRole("button", { name: "Use the system one" }).click();
+  await expect(page.getByTestId("som-pessoa-estado")).toHaveText("System sound", { timeout: ESPERA });
   expect(await sonsGravados()).toEqual({});
   expect(await arquivosNoBucket()).toEqual([]);
 
   // Deixa um som escolhido para o próximo teste medir a campainha.
   await page.getByTestId("som-pessoa-arquivo").setInputFiles({ name: "campainha.wav", mimeType: "audio/wav", buffer: wav() });
-  await expect(page.getByTestId("som-pessoa-estado")).toHaveText("Som personalizado", { timeout: ESPERA });
+  await expect(page.getByTestId("som-pessoa-estado")).toHaveText("Custom sound", { timeout: ESPERA });
 });
 
 test("a visualizadora ouve, mas não vê como trocar", async ({ page }) => {
@@ -165,10 +165,10 @@ test("a visualizadora ouve, mas não vê como trocar", async ({ page }) => {
   await page.goto("/app/settings/notifications");
   const linha = page.getByTestId("som-pessoa");
   await expect(linha).toBeVisible({ timeout: ESPERA });
-  await expect(page.getByTestId("som-pessoa-estado")).toHaveText("Som personalizado");
-  await expect(linha.getByRole("button", { name: "Ouvir" })).toBeVisible();
-  await expect(linha.getByText("Trocar som")).toHaveCount(0);
-  await expect(linha.getByRole("button", { name: "Usar o do sistema" })).toHaveCount(0);
+  await expect(page.getByTestId("som-pessoa-estado")).toHaveText("Custom sound");
+  await expect(linha.getByRole("button", { name: "Listen" })).toBeVisible();
+  await expect(linha.getByText("Change sound")).toHaveCount(0);
+  await expect(linha.getByRole("button", { name: "Use the system one" })).toHaveCount(0);
   await page.screenshot({ path: path.join(EVIDENCIA, "02-visualizadora.png"), fullPage: true });
 });
 
@@ -240,14 +240,14 @@ test("atribuição, ganho e perda sem histórico chegam do banco e aparecem no a
   }
   const funil = await inserir("crm_pipelines", { organization_id: orgId, name: "Avisos sem histórico", slug: `avisos-${randomUUID().replaceAll("-", "")}` });
   const etapas = {
-    open: await inserir("crm_stages", { organization_id: orgId, pipeline_id: funil, name: "Entrada", slug: "entrada", position: 1 }),
-    won: await inserir("crm_stages", { organization_id: orgId, pipeline_id: funil, name: "Ganho", slug: "ganho", position: 2, is_won: true }),
+    open: await inserir("crm_stages", { organization_id: orgId, pipeline_id: funil, name: "Income", slug: "entrada", position: 1 }),
+    won: await inserir("crm_stages", { organization_id: orgId, pipeline_id: funil, name: "Won", slug: "ganho", position: 2, is_won: true }),
     lost: await inserir("crm_stages", { organization_id: orgId, pipeline_id: funil, name: "Perda", slug: "perda", position: 3, is_lost: true }),
   };
   const criados: string[] = [];
   await entrar(page, "manager");
   try {
-    for (const [status, titulo] of [["open", "Lead atribuído a você"], ["won", "Lead ganho"], ["lost", "Lead perdido"]] as const) {
+    for (const [status, titulo] of [["open", "Lead assigned to you"], ["won", "Lead won"], ["lost", "Lead lost"]] as const) {
       const nome = `Primeira mudança ${status} ${randomUUID().slice(0, 8)}`;
       const lead = await inserir("crm_leads", {
         organization_id: orgId, pipeline_id: funil, stage_id: etapas.open, title: nome,

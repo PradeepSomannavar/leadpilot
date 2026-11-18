@@ -67,7 +67,7 @@ export async function medirOfertasNoTurno(pool: pg.Pool, bruto: Entrada) {
   };
   const direto = leituraSchema.parse(await crmGetProspectingSiteAudit.handler({}, ctx));
   const contexto = await prospectingConversationContext(pool, input.org, input.conversation);
-  const rotulos = ["Site profissional", "Automação do atendimento (CRM)", "Automações e integrações (N8N)"];
+  const rotulos = ["Professional website", "Support automation (CRM)", "Automations and integrations (N8N)"];
   if (!isDeepStrictEqual(direto.ofertas_da_campanha, rotulos) || !direto.estrategia_de_abordagem.complementar ||
       !contexto.includes(`O que esta campanha vende, em ordem: ${rotulos.join("; ")}.`)) {
     throw new Error("A configuração real não chegou ao contexto e à ferramenta.");

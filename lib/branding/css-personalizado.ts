@@ -122,24 +122,24 @@ export function validarCssPersonalizado(
   const fonte = entrada.trim();
   if (!fonte) return { css: null, erro: null, regras: 0, declaracoes: 0 };
   if (new TextEncoder().encode(fonte).byteLength > CSS_PERSONALIZADO_MAX_BYTES) {
-    return recusar("O CSS passou do limite de 16 KB.");
+    return recusar("The CSS exceeded the 16 KB limit.");
   }
   if (CARACTERES_NAO_PERMITIDOS.test(fonte)) {
-    return recusar("Remova escapes, caracteres de controle e sinais de HTML (< ou >).");
+    return recusar("Remove escapes, control characters and HTML signs (< or >).");
   }
 
   // Antes do parse, e no texto inteiro: dentro do valor ou do seletor o PostCSS
   // não cria nó de comentário — esconde o texto cru em `raws`, e é o cru que
   // sai no `toString()`.
   if (fonte.includes("/*")) {
-    return recusar("Use apenas regras CSS simples; comentários e diretivas @ não são aceitos.");
+    return recusar("Use only simple CSS rules; comments and @ directives aren't accepted.");
   }
 
   let raiz: Root;
   try {
     raiz = postcss.parse(fonte, { from: undefined });
   } catch {
-    return recusar("O CSS tem sintaxe inválida. Confira chaves, seletores e declarações.");
+    return recusar("The CSS has invalid syntax. Check braces, selectors and declarations.");
   }
 
   let regras = 0;
@@ -148,24 +148,24 @@ export function validarCssPersonalizado(
 
   raiz.each((no) => {
     if (no.type !== "rule") {
-      erro = "Use apenas regras CSS simples; comentários e diretivas @ não são aceitos.";
+      erro = "Use only simple CSS rules; comments and @ directives aren't accepted.";
       return false;
     }
     regras += 1;
     if (regras > 100) {
-      erro = "O CSS pode ter no máximo 100 regras.";
+      erro = "The CSS can have at most 100 rules.";
       return false;
     }
 
     const seletores = no.selector.split(",").map((seletor) => seletor.trim());
     if (seletores.length === 0 || seletores.some((seletor) => !SELETOR_VISUAL.test(seletor))) {
       erro =
-        "Use seletores formados por classes, como .text-muted-foreground ou .rounded-md:hover.";
+        "Use selectors made of classes, like .text-muted-foreground or .rounded-md:hover.";
       return false;
     }
 
     if (no.nodes.length === 0) {
-      erro = "Cada regra precisa ter ao menos uma declaração visual.";
+      erro = "Each rule needs at least one visual declaration.";
       return false;
     }
     for (const filho of no.nodes) {
@@ -175,11 +175,11 @@ export function validarCssPersonalizado(
       }
       declaracoes += 1;
       if (declaracoes > 500) {
-        erro = "O CSS pode ter no máximo 500 declarações.";
+        erro = "The CSS can have at most 500 declarations.";
         return false;
       }
       if (!PROPRIEDADES_VISUAIS.has(filho.prop.toLowerCase())) {
-        erro = "Essa propriedade não é permitida; use apenas propriedades visuais.";
+        erro = "That property isn't allowed; use only visual properties.";
         return false;
       }
       if (
@@ -187,11 +187,11 @@ export function validarCssPersonalizado(
         !VALOR_CSS_SEGURO.test(filho.value) ||
         !soFuncoesPermitidas(filho.value)
       ) {
-        erro = "Valor CSS recusado. URLs, funções dinâmicas e !important não são permitidos.";
+        erro = "CSS value rejected. URLs, dynamic functions and !important aren't allowed.";
         return false;
       }
       if (filho.value.length > 256) {
-        erro = "Cada valor CSS pode ter no máximo 256 caracteres.";
+        erro = "Each CSS value can have at most 256 characters.";
         return false;
       }
     }
@@ -199,7 +199,7 @@ export function validarCssPersonalizado(
   });
 
   if (erro) return recusar(erro);
-  if (regras === 0) return recusar("Informe ao menos uma regra CSS.");
+  if (regras === 0) return recusar("Enter at least one CSS rule.");
 
   // A especificidade reforçada deixa os ajustes visuais da instalação vencerem
   // utilitários de tema sem depender da ordem dos estilos emitidos pelo Next.

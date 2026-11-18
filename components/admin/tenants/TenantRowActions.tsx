@@ -57,7 +57,7 @@ export function TenantRowActions({ row }: TenantRowActionsProps) {
           href={`/admin/tenants/${row.id}`}
           className="text-xs font-medium text-accent hover:underline"
         >
-          {t("Ver")}
+          {t("View")}
         </Link>
       </div>
     );
@@ -68,14 +68,14 @@ export function TenantRowActions({ row }: TenantRowActionsProps) {
   const porCobranca = suspenso && row.suspended_kind === "cobranca";
   // Chaves com `{nome}` (o padrão do repo: `t()` traduz, `.replace()` cola o
   // dado) — o rótulo precisa dizer QUEM, numa lista de 30 linhas iguais.
-  const saude = t("Acompanhar a saúde de {nome}").replace("{nome}", nome);
-  const edicao = t("Editar os dados de {nome}").replace("{nome}", nome);
+  const saude = t("Check the health of {nome}").replace("{nome}", nome);
+  const edicao = t("Edit the data of {nome}").replace("{nome}", nome);
   // Mesmo espaço na linha, rótulo que muda com o estado: suspender um tenant já
   // suspenso (ou reativar um ativo) é o defeito que esta linha existe para
   // impedir. "Reativar" é chave solta, do dicionário, e devolve "Reativar X".
   const ciclo = suspenso
-    ? `${t("Reativar")} ${nome}`
-    : t("Suspender {nome}").replace("{nome}", nome);
+    ? `${t("Reactivate")} ${nome}`
+    : t("Suspend {nome}").replace("{nome}", nome);
 
   return (
     <>
@@ -104,8 +104,8 @@ export function TenantRowActions({ row }: TenantRowActionsProps) {
           <Button variant="ghost" size="icon" className="h-8 w-8" asChild>
             <Link
               href={`/admin/tenants/${row.id}`}
-              title={`${t("Suspensa por falta de pagamento")} — ${nome}`}
-              aria-label={`${t("Suspensa por falta de pagamento")} — ${nome}`}
+              title={`${t("Suspended for non-payment")} — ${nome}`}
+              aria-label={`${t("Suspended for non-payment")} — ${nome}`}
             >
               <Receipt size={16} weight="regular" aria-hidden />
             </Link>

@@ -18,9 +18,9 @@ export async function POST(req: NextRequest) {
   const auth = await resolveAuthDual(req, { requestId, resource: "agenda", role: "agent", scope: "mcp:write" });
   if (!auth.ok) return auth.response;
   const ceiling = await tetoDeEscritaDoToken(auth, "agenda", requestId); if (ceiling) return ceiling;
-  const t = (s: string) => traduzir(s, auth.idioma ?? "pt-BR");
+  const t = (s: string) => traduzir(s, auth.idioma ?? "en");
   const body = z.object({ event_type_id: z.uuid() }).strict().safeParse(await req.json().catch(() => null));
-  if (!body.success) return fail("validation_failed", t("Consulta inválida."), 422, { requestId });
+  if (!body.success) return fail("validation_failed", t("Invalid query."), 422, { requestId });
   const db = createAdminClient(); const ctx = { organization_id: auth.organizationId, actor: auth.actor, requestId };
   try {
     // Revalidar ator atual antes de qualquer rede. Não aceitar ator/org do body.
@@ -31,6 +31,6 @@ export async function POST(req: NextRequest) {
     return ok(result, { requestId });
   } catch (e) {
     if (e instanceof ApiError) return fail(e.code, t(e.message), e.status, { requestId });
-    return fail("internal_error", t("Não foi possível atualizar as fontes. O horário continua sem confirmação de disponibilidade."), 500, { requestId });
+    return fail("internal_error", t("We couldn't refresh the sources. The time slot still has no availability confirmation."), 500, { requestId });
   }
 }

@@ -87,7 +87,7 @@ const NEGOCIO = negocio("l-1", ETAPA, {
 
 function montar(leads = [NEGOCIO], conversas = [CONVERSA, CONVERSA_DE_FORA]) {
   return makeDb({
-    pipelines: [funilRow({ id: PIPE, name: "Pedidos", settings: {} })],
+    pipelines: [funilRow({ id: PIPE, name: "Orders", settings: {} })],
     stages: [],
     leads,
     contacts: [CONTATO_ANA],
@@ -208,7 +208,7 @@ describe("GET /board — o payload do card (fatia 1 do #3945)", () => {
     );
 
     const dbPequeno = makeDb({
-      pipelines: [funilRow({ id: PIPE, name: "Pedidos", settings: {} })],
+      pipelines: [funilRow({ id: PIPE, name: "Orders", settings: {} })],
       leads: dois,
       contacts: [],
       conversations: [],
@@ -217,7 +217,7 @@ describe("GET /board — o payload do card (fatia 1 do #3945)", () => {
     const consultasPequeno = [...dbPequeno.leituras];
 
     const dbGrande = makeDb({
-      pipelines: [funilRow({ id: PIPE, name: "Pedidos", settings: {} })],
+      pipelines: [funilRow({ id: PIPE, name: "Orders", settings: {} })],
       leads: doze,
       contacts: [],
       conversations: [],

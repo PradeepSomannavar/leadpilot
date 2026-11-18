@@ -113,7 +113,7 @@ describe("clicar num bloco vazio", () => {
 describe("compromisso cancelado não tranca o horário que ele liberou", () => {
   const cancelado: Agendamento = {
     id: "c1",
-    titulo: "Consulta",
+    titulo: "Consultation",
     responsavelId: "p1",
     comeca: `${DIA}T14:00:00`,
     termina: `${DIA}T14:30:00`,
@@ -162,7 +162,7 @@ describe("o bloco recusado DIZ por quê — a razão sai da mesma conta que o ap
     montar({ interacao: interacao({ horariosPorDia: {}, motivo: "sem-jornada" }) });
     expect(screen.getByTestId(`bloco-${DIA}-09:00`)).toHaveAttribute(
       "aria-label",
-      expect.stringContaining("você ainda não publicou seus horários"),
+      expect.stringContaining("you haven't published your hours yet"),
     );
   });
 
@@ -172,14 +172,14 @@ describe("o bloco recusado DIZ por quê — a razão sai da mesma conta que o ap
     montar({ interacao: interacao({ horariosPorDia: {}, motivo: "erro" }) });
     expect(screen.getByTestId(`bloco-${DIA}-09:00`)).toHaveAttribute(
       "aria-label",
-      expect.stringContaining("não consegui carregar os horários"),
+      expect.stringContaining("I couldn't load the time slots"),
     );
   });
 
   it("horário tomado por um compromisso diz isso, e não 'fora dos horários'", () => {
     const compromisso: Agendamento = {
       id: "a1",
-      titulo: "Consulta",
+      titulo: "Consultation",
       responsavelId: "p1",
       comeca: `${DIA}T11:00:00`,
       termina: `${DIA}T11:30:00`,
@@ -189,7 +189,7 @@ describe("o bloco recusado DIZ por quê — a razão sai da mesma conta que o ap
     montar({ interacao: interacao(), agendamentos: [compromisso] });
     expect(screen.getByTestId(`bloco-${DIA}-11:00`)).toHaveAttribute(
       "aria-label",
-      expect.stringContaining("já há um compromisso neste horário"),
+      expect.stringContaining("there's already an appointment at this time"),
     );
   });
 
@@ -219,7 +219,7 @@ describe("a geometria é a régua da grade, e o teste mede contra ela", () => {
 describe("remarcar pelo TECLADO — o mesmo mecanismo do arraste", () => {
   const compromisso: Agendamento = {
     id: "a1",
-    titulo: "Consulta",
+    titulo: "Consultation",
     responsavelId: "p1",
     comeca: `${DIA}T14:00:00`,
     termina: `${DIA}T14:30:00`,
@@ -288,7 +288,7 @@ describe("remarcar pelo TECLADO — o mesmo mecanismo do arraste", () => {
     expect(onArrastarPara).toHaveBeenCalledWith({
       id: "a1",
       instante: null,
-      razao: "fora dos horários que você publicou",
+      razao: "outside the hours you published",
     });
   });
 

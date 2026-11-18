@@ -258,7 +258,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     limite: url.searchParams.get("limite") ?? undefined,
   });
   if (!parsed.success) {
-    return fail("validation_failed", t("Consulta inválida."), 422, {
+    return fail("validation_failed", t("Invalid query."), 422, {
       details: parsed.error.flatten().fieldErrors as Record<string, unknown>,
       requestId,
     });
@@ -364,7 +364,7 @@ export async function GET(req: NextRequest): Promise<Response> {
         // Rótulo, NUNCA o título do evento: a tabela tem a coluna `title` e esta
         // resposta não o lê. Despejar o conteúdo da agenda pessoal na tela de
         // trabalho é o que a consulta da semente também recusa.
-        titulo: "Ocupado",
+        titulo: "Busy",
         donoId: e.donoId,
         iniciaEm: e.iniciaEm,
         terminaEm: e.terminaEm,
@@ -467,7 +467,7 @@ async function despachar<T>(
 
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return fail("validation_failed", t("Dados inválidos."), 422, {
+    return fail("validation_failed", t("Invalid data."), 422, {
       details: (parsed.error as z.ZodError).flatten().fieldErrors as Record<string, unknown>,
       requestId,
     });

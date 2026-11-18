@@ -68,14 +68,14 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   if (!authz.ok) return authz.response;
   const t = (texto: string) => traduzir(texto, authz.user.idioma);
   if (await mfaEmDivida()) {
-    return fail("mfa_required", t("Confirme a verificação em duas etapas."), 403, {
+    return fail("mfa_required", t("Confirm two-step verification."), 403, {
       requestId,
       headers,
     });
   }
   const parsed = corpoSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return fail("validation_failed", t("Confira os dados da conexão."), 400, {
+    return fail("validation_failed", t("Check the connection details."), 400, {
       requestId,
       headers,
     });
@@ -83,7 +83,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   const orgId = authz.org.orgId;
   const limite = await checkRateLimit(`partner-um-clique:${orgId}`, 20, 60);
   if (!limite.allowed) {
-    return fail("rate_limited", t("Aguarde um minuto antes de tentar novamente."), 429, {
+    return fail("rate_limited", t("Wait a minute before trying again."), 429, {
       requestId,
       headers: { ...headers, "Retry-After": "60" },
     });
@@ -98,7 +98,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   if (!publicBase) {
     return fail(
       "base_publica_nao_configurada",
-      t("O endereço público desta instalação não está configurado. Quem administra a instalação precisa definir NEXT_PUBLIC_APP_URL com o endereço pelo qual ela é acessada."),
+      t("This installation's public address isn't configured. Whoever manages the installation needs to set NEXT_PUBLIC_APP_URL to the address it's accessed by."),
       503,
       { requestId, headers },
     );
@@ -171,7 +171,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     });
     return fail(
       "upstream_unavailable",
-      t("Não foi possível concluir a conexão. Tente novamente."),
+      t("We couldn't complete the connection. Try again."),
       502,
       {
         requestId,

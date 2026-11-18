@@ -92,7 +92,7 @@ describe("pedido humano: uma recuperação só para silêncio inicial sem oferta
 
 describe("a instrução pede somente a mensagem destinada ao cliente", () => {
   it("identifica o clique e conserva as regras de conteúdo e a aprovação", () => {
-    expect(INSTRUCAO_DO_PEDIDO_HUMANO).toContain("Sugerir resposta");
+    expect(INSTRUCAO_DO_PEDIDO_HUMANO).toContain("Suggest reply");
     expect(INSTRUCAO_DO_PEDIDO_HUMANO).toContain("pediu um texto para esta conversa");
     expect(INSTRUCAO_DO_PEDIDO_HUMANO).toMatch(/regras de conteúdo/);
     expect(INSTRUCAO_DO_PEDIDO_HUMANO).toMatch(/cadeia de envio/);

@@ -50,22 +50,22 @@ export function BotaoMarcarSemInteresse({
           className={cn("shrink-0", compacto && "h-11 px-2 text-xs lg:h-7", className)}
           data-testid="marcar-sem-interesse"
         >
-          <span>{t("Marcar sem interesse")}</span>
+          <span>{t("Mark as not interested")}</span>
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{t("Marcar este contato como sem interesse?")}</AlertDialogTitle>
+          <AlertDialogTitle>{t("Mark this contact as not interested?")}</AlertDialogTitle>
           <AlertDialogDescription>
             {t(
-              "O contato sai da prospecção e das campanhas. Os negócios da prospecção que ainda estão abertos vão para Perdido, e o follow-up da prospecção é encerrado. A conversa não é bloqueada: a equipe continua respondendo normalmente. Só um administrador desfaz, na aba LGPD.",
+              "The contact leaves prospecting and campaigns. Prospecting deals that are still open move to Lost, and the prospecting follow-up is ended. The conversation is not blocked: the team keeps replying as usual. Only an administrator can undo it, in the LGPD tab.",
             )}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>{t("Cancelar")}</AlertDialogCancel>
+          <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
           <AlertDialogAction onClick={() => marcar.mutate(undefined, { onSuccess: () => onMarcado?.() })}>
-            {t("Marcar sem interesse")}
+            {t("Mark as not interested")}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

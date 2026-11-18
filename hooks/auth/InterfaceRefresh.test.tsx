@@ -113,7 +113,7 @@ it("#2335 — a sessão mudou em outra aba: AVISA, sem refresh silencioso nem re
   expect(mensagem).toContain("organização diferente da sessão");
   expect(mensagem).toContain("(A → B)");
   expect(opcoes.id).toBe("org-divergente");
-  expect(opcoes.action.label).toBe("Recarregar");
+  expect(opcoes.action.label).toBe("Reload");
   // Recarregar aqui apagaria o formulário em edição (#2313): nada de refresh
   // RSC mandando dados da outra organização para dentro desta tela, e nada de
   // location.reload()/assign() sem o pedido de quem está na tela.

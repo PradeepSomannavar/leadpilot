@@ -28,7 +28,7 @@ function leadRow(id: string, tags: string[] | null) {
   return {
     id, title: "Felipe", status: "open", value_cents: null, currency: null,
     updated_at: "2026-09-15T12:00:00Z", pipeline_id: `p-${id}`, custom_fields: {}, field_defs: [],
-    funil_nome: "Vendas", etapa_nome: "Proposta enviada", tags,
+    funil_nome: "Sales", etapa_nome: "Sent proposal", tags,
   };
 }
 

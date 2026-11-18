@@ -112,27 +112,27 @@ export async function POST(req: NextRequest): Promise<Response> {
   const corpo = await lerCorpoComTeto(req, TAMANHO_MAXIMO_DO_SOM + 64 * 1024, {
     requestId,
     idioma: authz.user.idioma,
-    acimaDoTeto: t("O som pode ter no máximo 1 MB."),
+    acimaDoTeto: t("The sound can be at most 1 MB."),
   });
   if (!corpo.ok) return corpo.response;
   const form = await corpo.corpo.formData().catch(() => null);
   const tipo = form?.get("tipo");
   const arquivo = form?.get("arquivo");
   if (!ehTipo(tipo) || !(arquivo instanceof File)) {
-    return fail("invalid_request", t("Escolha o aviso e o arquivo de som."), 400, { requestId });
+    return fail("invalid_request", t("Choose the alert and the sound file."), 400, { requestId });
   }
   if (arquivo.size > TAMANHO_MAXIMO_DO_SOM) {
-    return fail("payload_too_large", t("O som pode ter no máximo 1 MB."), 413, { requestId });
+    return fail("payload_too_large", t("The sound can be at most 1 MB."), 413, { requestId });
   }
   const bytes = new Uint8Array(await arquivo.arrayBuffer());
   const tipoReal = farejarAudio(bytes);
   if (!tipoReal) {
-    return fail("unsupported_media_type", t("O som precisa ser MP3, OGG ou WAV."), 415, { requestId });
+    return fail("unsupported_media_type", t("The sound must be MP3, OGG, or WAV."), 415, { requestId });
   }
 
   // Lê a configuração ANTES de subir: falhar aqui não deixa arquivo órfão.
   const atual = await lerConfiguracao(orgId);
-  if (!atual) return fail("internal_error", t("Erro ao salvar o som."), 500, { requestId });
+  if (!atual) return fail("internal_error", t("Error saving the sound."), 500, { requestId });
 
   const caminho = `${orgId}/${tipo}-${randomUUID()}.${extensaoDoAudio(tipoReal)}`;
   const admin = createAdminClient();
@@ -141,14 +141,14 @@ export async function POST(req: NextRequest): Promise<Response> {
     .upload(caminho, Buffer.from(bytes), { contentType: tipoReal, upsert: false });
   if (erroUp) {
     logger.error("[settings/sons] upload falhou", { detail: erroUp.message, requestId });
-    return fail("internal_error", t("Erro ao subir o som."), 500, { requestId });
+    return fail("internal_error", t("Error uploading the sound."), 500, { requestId });
   }
 
   const { settings, sons } = atual;
   const anterior = sons[tipo];
   if (!(await gravarSons(orgId, settings, { ...sons, [tipo]: caminho }))) {
     await admin.storage.from(BUCKET_DOS_SONS).remove([caminho]);
-    return fail("internal_error", t("Erro ao salvar o som."), 500, { requestId });
+    return fail("internal_error", t("Error saving the sound."), 500, { requestId });
   }
   // O arquivo anterior sai DEPOIS de o novo estar gravado: falhar aqui deixa um
   // órfão pequeno, nunca um aviso sem som.
@@ -177,16 +177,16 @@ export async function DELETE(req: NextRequest): Promise<Response> {
   const orgId = authz.org.orgId;
 
   const tipo = new URL(req.url).searchParams.get("tipo");
-  if (!ehTipo(tipo)) return fail("invalid_request", t("Aviso desconhecido."), 400, { requestId });
+  if (!ehTipo(tipo)) return fail("invalid_request", t("Unknown alert."), 400, { requestId });
 
   const atual = await lerConfiguracao(orgId);
-  if (!atual) return fail("internal_error", t("Erro ao salvar o som."), 500, { requestId });
+  if (!atual) return fail("internal_error", t("Error saving the sound."), 500, { requestId });
   const { settings, sons } = atual;
   const caminho = sons[tipo];
   const resto = { ...sons };
   delete resto[tipo];
   if (!(await gravarSons(orgId, settings, resto))) {
-    return fail("internal_error", t("Erro ao salvar o som."), 500, { requestId });
+    return fail("internal_error", t("Error saving the sound."), 500, { requestId });
   }
   if (caminho) await createAdminClient().storage.from(BUCKET_DOS_SONS).remove([caminho]);
 

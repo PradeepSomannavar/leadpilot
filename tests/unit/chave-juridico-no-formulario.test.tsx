@@ -205,9 +205,9 @@ describe("o interruptor de assunto jurídico na tela", () => {
   });
 
   it("as duas strings têm tradução nos DOIS catálogos", () => {
-    const rotulo = "Passar para uma pessoa quando o cliente falar de assunto jurídico (Procon, advogado, processo)";
+    const rotulo = "Pass to a person when the customer brings up a legal matter (Procon, lawyer, lawsuit)";
     const ajuda =
-      "Desligue se assunto jurídico é o trabalho normal deste agente. Quem pede para falar com uma pessoa continua sendo passado.";
+      "Turn this off if legal matters are this agent's normal work. Anyone who asks for a person is still passed on.";
 
     const dicionario = readFileSync(join(process.cwd(), "lib/i18n/dicionario.ts"), "utf8");
     for (const chave of [rotulo, ajuda]) {

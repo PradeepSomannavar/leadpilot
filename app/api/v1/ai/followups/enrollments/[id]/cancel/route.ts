@@ -64,10 +64,10 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
     .eq("organization_id", activeOrg.orgId)
     .maybeSingle();
   if (fetchErr) return fail("internal_error", fetchErr.message, 500, { requestId });
-  if (!existing) return fail("not_found", t("Enrollment não encontrado."), 404, { requestId });
+  if (!existing) return fail("not_found", t("Enrollment not found."), 404, { requestId });
 
   if (!statusCancelavel(existing.status)) {
-    return fail("already_terminal", t("Enrollment já está encerrado."), 409, { requestId });
+    return fail("already_terminal", t("Enrollment is already closed."), 409, { requestId });
   }
 
   const { data: updated, error: updErr } = await supabase

@@ -103,9 +103,9 @@ function lead(id: string, stageId: string, pos: number, extra: Partial<Lead> = {
 }
 
 const ETAPAS = [
-  etapa("s-1", "Entrada", 0),
-  etapa("s-2", "Contato", 1),
-  etapa("s-3", "Perdido", 2, { is_lost: true }),
+  etapa("s-1", "Income", 0),
+  etapa("s-2", "Contact", 1),
+  etapa("s-3", "Lost", 2, { is_lost: true }),
 ];
 const MOVIDO = lead("l-1", "s-1", 1000);
 const VISIVEL_NO_CONTATO = lead("l-2", "s-2", 1000);
@@ -149,10 +149,10 @@ function montar(visiveis: Lead[] = [MOVIDO, VISIVEL_NO_CONTATO]) {
 async function abrirMenuDoMovido(user: ReturnType<typeof userEvent.setup>, alvo: Lead = MOVIDO) {
   const card = screen.getByRole("group", { name: `Negócio: ${alvo.title}` });
   const botao = Array.from(card.querySelectorAll("button")).find(
-    (b) => b.getAttribute("aria-label") === "Ações do negócio",
+    (b) => b.getAttribute("aria-label") === "Deal actions",
   )!;
   await user.click(botao);
-  await screen.findByRole("menuitem", { name: "Editar" });
+  await screen.findByRole("menuitem", { name: "Edit" });
 }
 
 beforeEach(() => {
@@ -177,9 +177,9 @@ describe("Mover para… no menu do card", () => {
     montar();
     await abrirMenuDoMovido(user);
 
-    expect(screen.getByText("Mover para…")).toBeTruthy();
-    expect(screen.queryByRole("menuitem", { name: "Entrada" })).toBeNull();
-    await user.click(screen.getByRole("menuitem", { name: "Contato" }));
+    expect(screen.getByText("Move to…")).toBeTruthy();
+    expect(screen.queryByRole("menuitem", { name: "Income" })).toBeNull();
+    await user.click(screen.getByRole("menuitem", { name: "Contact" }));
 
     await waitFor(() => expect(movesEnviados()).toHaveLength(1));
     const [move] = movesEnviados();
@@ -195,14 +195,14 @@ describe("Mover para… no menu do card", () => {
     const user = userEvent.setup();
     montar();
     await abrirMenuDoMovido(user);
-    await user.click(screen.getByRole("menuitem", { name: "Perdido" }));
+    await user.click(screen.getByRole("menuitem", { name: "Lost" }));
 
-    const janela = await screen.findByRole("dialog", { name: "Marcar como perdido" });
+    const janela = await screen.findByRole("dialog", { name: "Mark as lost" });
     expect(movesEnviados()).toHaveLength(0);
 
     const motivo = janela.querySelector<HTMLInputElement>('input[type="radio"]')!;
     await user.click(motivo);
-    await user.click(screen.getByRole("button", { name: "Confirmar" }));
+    await user.click(screen.getByRole("button", { name: "Confirm" }));
 
     await waitFor(() => expect(movesEnviados()).toHaveLength(1));
     expect(movesEnviados()[0]?.corpo).toMatchObject({ stage_id: "s-3", lost_reason: motivo.value });
@@ -223,9 +223,9 @@ describe("Mover para… no menu do card", () => {
     const user = userEvent.setup();
     montar();
     await abrirMenuDoMovido(user);
-    await user.click(screen.getByRole("menuitem", { name: "Contato" }));
+    await user.click(screen.getByRole("menuitem", { name: "Contact" }));
 
-    expect(await screen.findByRole("dialog", { name: "Campos obrigatórios" })).toBeTruthy();
+    expect(await screen.findByRole("dialog", { name: "Required fields" })).toBeTruthy();
   });
 
   it("quem não pode mover o card não vê a lista de etapas", async () => {
@@ -234,8 +234,8 @@ describe("Mover para… no menu do card", () => {
     montar();
     await abrirMenuDoMovido(user);
 
-    expect(screen.queryByText("Mover para…")).toBeNull();
-    expect(screen.queryByRole("menuitem", { name: "Contato" })).toBeNull();
+    expect(screen.queryByText("Move to…")).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: "Contact" })).toBeNull();
   });
 
   it("arrastar para a etapa de perda também pede o motivo, em vez de mandar o move sem ele", async () => {
@@ -253,7 +253,7 @@ describe("Mover para… no menu do card", () => {
       });
     });
 
-    expect(await screen.findByRole("dialog", { name: "Marcar como perdido" })).toBeTruthy();
+    expect(await screen.findByRole("dialog", { name: "Mark as lost" })).toBeTruthy();
     expect(movesEnviados()).toHaveLength(0);
   });
 
@@ -265,9 +265,9 @@ describe("Mover para… no menu do card", () => {
     const user = userEvent.setup();
     montar([MOVIDO, VISIVEL_NO_CONTATO, reaberto]);
     await abrirMenuDoMovido(user, reaberto);
-    await user.click(screen.getByRole("menuitem", { name: "Perdido" }));
+    await user.click(screen.getByRole("menuitem", { name: "Lost" }));
 
-    expect(await screen.findByRole("dialog", { name: "Marcar como perdido" })).toBeTruthy();
+    expect(await screen.findByRole("dialog", { name: "Mark as lost" })).toBeTruthy();
     expect(movesEnviados()).toHaveLength(0);
   });
 
@@ -289,7 +289,7 @@ describe("Mover para… no menu do card", () => {
     });
 
     await waitFor(() => expect(movesEnviados()).toHaveLength(1));
-    expect(screen.queryByRole("dialog", { name: "Marcar como perdido" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Mark as lost" })).toBeNull();
     expect(movesEnviados()[0]?.corpo).not.toHaveProperty("lost_reason");
   });
 
@@ -297,18 +297,18 @@ describe("Mover para… no menu do card", () => {
     const user = userEvent.setup();
     montar();
     await abrirMenuDoMovido(user);
-    await user.click(screen.getByRole("menuitem", { name: "Perdido" }));
-    const janela = await screen.findByRole("dialog", { name: "Marcar como perdido" });
+    await user.click(screen.getByRole("menuitem", { name: "Lost" }));
+    const janela = await screen.findByRole("dialog", { name: "Mark as lost" });
     await user.click(janela.querySelector<HTMLInputElement>('input[type="radio"]')!);
-    await user.click(screen.getByRole("button", { name: "Cancelar" }));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Marcar como perdido" })).toBeNull());
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Mark as lost" })).toBeNull());
     expect(movesEnviados()).toHaveLength(0);
 
     await abrirMenuDoMovido(user, VISIVEL_NO_CONTATO);
-    await user.click(screen.getByRole("menuitem", { name: "Perdido" }));
-    const outra = await screen.findByRole("dialog", { name: "Marcar como perdido" });
+    await user.click(screen.getByRole("menuitem", { name: "Lost" }));
+    const outra = await screen.findByRole("dialog", { name: "Mark as lost" });
     expect(Array.from(outra.querySelectorAll<HTMLInputElement>('input[type="radio"]')).some((r) => r.checked)).toBe(false);
-    expect((screen.getByRole("button", { name: "Confirmar" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Confirm" }) as HTMLButtonElement).disabled).toBe(true);
     expect(movesEnviados()).toHaveLength(0);
   });
 
@@ -330,15 +330,15 @@ describe("Mover para… no menu do card", () => {
     const user = userEvent.setup();
     montar();
     await abrirMenuDoMovido(user);
-    await user.click(screen.getByRole("menuitem", { name: "Perdido" }));
-    const janela = await screen.findByRole("dialog", { name: "Marcar como perdido" });
+    await user.click(screen.getByRole("menuitem", { name: "Lost" }));
+    const janela = await screen.findByRole("dialog", { name: "Mark as lost" });
     const motivo = janela.querySelector<HTMLInputElement>('input[type="radio"]')!;
     await user.click(motivo);
-    await user.click(screen.getByRole("button", { name: "Confirmar" }));
+    await user.click(screen.getByRole("button", { name: "Confirm" }));
 
-    await screen.findByRole("dialog", { name: "Campos obrigatórios" });
+    await screen.findByRole("dialog", { name: "Required fields" });
     await user.type(screen.getByRole("textbox", { name: "CPF" }), "123");
-    await user.click(screen.getByRole("button", { name: "Mover agora" }));
+    await user.click(screen.getByRole("button", { name: "Move now" }));
 
     await waitFor(() => expect(movesEnviados()).toHaveLength(2));
     expect(movesEnviados()[0]?.corpo).toMatchObject({ lost_reason: motivo.value });

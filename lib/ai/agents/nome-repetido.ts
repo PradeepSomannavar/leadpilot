@@ -63,14 +63,14 @@ export const INDICE_NOME_DE_AGENTE = "ai_agents_name_unique";
 export const CODIGO_NOME_DE_AGENTE_EM_USO = "agent_name_taken";
 
 /** A frase em português — a CHAVE do dicionário. `traduzir`/`t` resolvem o resto. */
-export const NOME_DE_AGENTE_EM_USO = "Já existe um agente com esse nome.";
+export const NOME_DE_AGENTE_EM_USO = "An agent with this name already exists.";
 
 /**
  * O complemento do "Salvar rascunho": o rascunho entrou, o nome do cadastro não.
  * Também é CHAVE do dicionário — o formulário traduz; o servidor só a devolve
  * em `message` para quem consome a Action sem tela.
  */
-export const RASCUNHO_SALVO_NOME_NAO_MUDOU = "O rascunho foi salvo; o nome do agente não mudou.";
+export const RASCUNHO_SALVO_NOME_NAO_MUDOU = "The draft was saved; the agent's name did not change.";
 
 type ErroDoBanco = {
   code?: unknown;

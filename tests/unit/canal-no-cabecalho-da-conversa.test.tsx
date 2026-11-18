@@ -154,7 +154,7 @@ describe("o rótulo É o da página /channels", () => {
     // amigável o NÚMERO é o que separa uma da outra — e o nome, quando existe,
     // é o que o operador lê primeiro.
     const pecas = { display_name: "Peças", phone_number: "+55179991111" };
-    const vendas = { display_name: "Vendas", phone_number: "+55179992222" };
+    const vendas = { display_name: "Sales", phone_number: "+55179992222" };
     const semApelido = { display_name: null, phone_number: "+55179993333" };
 
     expect(rotuloDoCanalDaConversa(pecas)).toBe("Peças");

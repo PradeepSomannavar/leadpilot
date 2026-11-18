@@ -76,8 +76,8 @@ export function AcervoClient({ initialSources, initialChave, agentes }: Props) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-text-muted">
           {lista.length === 0
-            ? t("Nenhum material ainda.")
-            : `${lista.length} ${lista.length === 1 ? t("material") : t("materiais")} ${t("no acervo.")}`}
+            ? t("No material yet.")
+            : `${lista.length} ${lista.length === 1 ? t("material") : t("materials")} ${t("in the library.")}`}
         </p>
         <div className="flex flex-wrap items-center gap-2">
           {lista.length > 0 ? (
@@ -91,12 +91,12 @@ export function AcervoClient({ initialSources, initialChave, agentes }: Props) {
                 className={`mr-2 h-4 w-4 ${reindexAll.isPending ? "animate-spin" : ""}`}
                 aria-hidden
               />
-              {reindexAll.isPending ? t("Preparando…") : t("Preparar tudo de novo")}
+              {reindexAll.isPending ? t("Preparing…") : t("Prepare everything again")}
             </Button>
           ) : null}
           <Button onClick={() => setNovoAberto(true)} data-testid="acervo-adicionar">
             <Plus className="mr-2 h-4 w-4" aria-hidden />
-            {t("Adicionar material")}
+            {t("Add material")}
           </Button>
         </div>
       </div>
@@ -113,10 +113,10 @@ export function AcervoClient({ initialSources, initialChave, agentes }: Props) {
           className="rounded-lg border border-dashed border-border p-8 text-center"
           data-testid="acervo-vazio"
         >
-          <p className="text-sm font-medium">{t("O agente ainda não conhece o seu negócio")}</p>
+          <p className="text-sm font-medium">{t("The agent doesn't know your business yet")}</p>
           <p className="mx-auto mt-1 max-w-prose text-sm text-text-muted">
             {t(
-              "Comece pelo que ele mais vai precisar: as perguntas que se repetem, e a política que você mais explica. Ele passa a consultar isso antes de responder, em vez de improvisar.",
+              "Start with what it will need most: the questions that keep coming up, and the policy you explain most. It will start checking this before answering, instead of improvising.",
             )}
           </p>
         </div>
@@ -144,11 +144,11 @@ export function AcervoClient({ initialSources, initialChave, agentes }: Props) {
         <details className="rounded-lg border border-border p-4" data-testid="acervo-arquivados">
           <summary className="cursor-pointer text-sm font-medium">
             {arquivados.length}{" "}
-            {arquivados.length === 1 ? t("arquivado") : t("arquivados")}
+            {arquivados.length === 1 ? t("archived") : t("archived")}
           </summary>
           <p className="mt-2 text-xs text-text-muted">
             {t(
-              "Material arquivado não é consultado por nenhum assistente, e não é apagado — o histórico do que o agente já soube continua existindo.",
+              "Archived material isn't checked by any assistant, and it isn't deleted — the history of what the agent already knew keeps existing.",
             )}
           </p>
           <ul className="mt-3 space-y-1 text-sm">

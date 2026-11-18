@@ -42,7 +42,7 @@ beforeEach(() => {
   vi.mocked(requireSupportWrite).mockResolvedValue(null);
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
-    user: { id: ORG, idioma: "pt-BR" },
+    user: { id: ORG, idioma: "en" },
     org: { orgId: ORG, role: "agent" },
   } as Awaited<ReturnType<typeof requireRole>>);
   // A rota lê o dono da conversa antes de devolver (#3436): aqui a conversa não

@@ -78,43 +78,43 @@ export function Recorrencias({
 
   return (
     <section className="space-y-3 rounded-xl border p-4">
-      <h2 className="font-semibold">{t("Todo mês")}</h2>
+      <h2 className="font-semibold">{t("Every month")}</h2>
       <p className="text-sm text-text-muted">
-        {t("Aluguel, internet, contador. O sistema abre a conta no dia certo.")}
+        {t("Rent, internet, accountant. The system opens the bill on the right day.")}
       </p>
       <p className="text-xs text-text-muted">
         {t(
-          "Nasce como conta a pagar, nunca como paga: o sistema sabe que vence, não sabe se você pagou.",
+          "It's created as a bill to pay, never as paid: the system knows when it's due, not whether you've paid it.",
         )}
       </p>
 
       {podeEditar ? (
         <div className="flex flex-wrap items-end gap-2">
           <input
-            aria-label={t("Nome do lançamento")}
+            aria-label={t("Entry name")}
             className="min-h-11 rounded-md border p-2"
-            placeholder={t("Ex.: Aluguel")}
+            placeholder={t("E.g.: Rent")}
             value={nome}
             onChange={(e) => setNome(e.target.value)}
           />
 
           <select
-            aria-label={t("Entrada ou saída")}
+            aria-label={t("Income or expense")}
             className="min-h-11 rounded-md border p-2"
             value={direcao}
             onChange={(e) => setDirecao(e.target.value as "in" | "out")}
           >
-            <option value="out">{t("Saída")}</option>
-            <option value="in">{t("Entrada")}</option>
+            <option value="out">{t("Expense")}</option>
+            <option value="in">{t("Income")}</option>
           </select>
 
           <select
-            aria-label={t("Conta")}
+            aria-label={t("Account")}
             className="min-h-11 rounded-md border p-2"
             value={contaId}
             onChange={(e) => setContaId(e.target.value)}
           >
-            <option value="">{t("Escolha a conta")}</option>
+            <option value="">{t("Choose the account")}</option>
             {contas.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
@@ -123,7 +123,7 @@ export function Recorrencias({
           </select>
 
           <input
-            aria-label={t("Valor")}
+            aria-label={t("Value")}
             className="min-h-11 w-28 rounded-md border p-2"
             placeholder="0,00"
             inputMode="decimal"
@@ -132,7 +132,7 @@ export function Recorrencias({
           />
 
           <label className="flex flex-col gap-1 text-xs text-text-muted">
-            {t("Dia do mês")}
+            {t("Day of the month")}
             <input
               className="min-h-11 w-20 rounded-md border p-2"
               inputMode="numeric"
@@ -156,11 +156,11 @@ export function Recorrencias({
               else onCriar(corpo);
             }}
           >
-            {editandoId ? t("Salvar") : t("Adicionar")}
+            {editandoId ? t("Save") : t("Add")}
           </Button>
           {editandoId ? (
             <Button variant="ghost" className="min-h-11" onClick={limpar}>
-              {t("Cancelar")}
+              {t("Cancel")}
             </Button>
           ) : null}
 
@@ -171,16 +171,16 @@ export function Recorrencias({
           */}
           {diaValido && diaNumero > 28 ? (
             <p className="w-full text-xs text-text-muted">
-              {t("Nos meses mais curtos, cai no último dia do mês.")}
+              {t("In shorter months, it falls on the last day of the month.")}
             </p>
           ) : null}
         </div>
       ) : null}
 
       {carregando ? (
-        <p className="text-sm text-text-muted">{t("Carregando...")}</p>
+        <p className="text-sm text-text-muted">{t("Loading...")}</p>
       ) : recorrencias.length === 0 ? (
-        <p className="text-sm text-text-muted">{t("Nenhum lançamento recorrente.")}</p>
+        <p className="text-sm text-text-muted">{t("No recurring entries.")}</p>
       ) : (
         <ul className="space-y-1">
           {recorrencias.map((r) => (
@@ -189,8 +189,8 @@ export function Recorrencias({
               className="flex items-center justify-between rounded-md border border-border p-2 text-sm"
             >
               <span>
-                {r.name} · {r.direction === "out" ? t("Saída") : t("Entrada")} ·{" "}
-                {formatCents(r.amount_cents, r.currency)} · {t("dia")} {r.day_of_month}
+                {r.name} · {r.direction === "out" ? t("Expense") : t("Income")} ·{" "}
+                {formatCents(r.amount_cents, r.currency)} · {t("day")} {r.day_of_month}
               </span>
               {podeEditar ? (
                 <span className="flex items-center gap-1">
@@ -208,11 +208,11 @@ export function Recorrencias({
                       setEditandoId(r.id);
                     }}
                   >
-                    {t("Editar")}
+                    {t("Edit")}
                   </Button>
                   <button
                     type="button"
-                    aria-label={t("Remover lançamento recorrente")}
+                    aria-label={t("Remove recurring entry")}
                     onClick={() => onInativar(r.id)}
                     className="text-text-muted hover:text-text"
                   >

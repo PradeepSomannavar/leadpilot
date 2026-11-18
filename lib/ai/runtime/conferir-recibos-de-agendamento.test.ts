@@ -119,7 +119,7 @@ describe("conferência atual dos recibos, sem repetir a gravação", () => {
     efeitos.iniciarAgendamento();
     auxiliar.reject(new Error("falha sintética do auxiliar"));
     await expect(pendente).resolves.toMatchObject({ isPromise: true });
-    await expect(revisar("sem mudança")).rejects.toThrow("falha sintética do auxiliar");
+    await expect(revisar("no change")).rejects.toThrow("falha sintética do auxiliar");
   });
 
   it("uma mutação paralela não veta mensagem neutra revisada sem recibo operacional", async () => {

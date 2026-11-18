@@ -16,7 +16,7 @@ export function FaixaDoModoDeTeste({ modo, idioma }: { modo: string | null; idio
   return (
     <p role="alert" className="rounded-md border border-warning/40 bg-warning-bg p-3 text-sm text-warning-fg">
       {traduzir(
-        "Modo de teste: suas empresas reais ainda não conseguem pagar. Quando a compra de teste der certo, troque para a chave de produção em Conexão.",
+        "Test mode: your real companies can't pay yet. When the test purchase works, switch to the production key in Connection.",
         idioma,
       )}
     </p>
@@ -45,27 +45,27 @@ export function VisaoGeral({
   const atrasada = leituraAtrasada(dados.ultimaLeituraEm, agora, 7);
   const asaas = dados.provedor === "asaas";
   const problemas = [
-    [dados.problemas.credencialInvalida, (dados.problemas.credencialInvalida === 1 ? t("{n} cliente com leitura falhando: a chave não funciona mais. Conecte de novo na aba Conexão.") : t("{n} clientes com leitura falhando: a chave não funciona mais. Conecte de novo na aba Conexão."))],
-    [dados.problemas.cobrancaDupla, (dados.problemas.cobrancaDupla === 1 ? t("{n} cliente com duas assinaturas ativas. Cancele uma no painel do provedor.") : t("{n} clientes com duas assinaturas ativas. Cancele uma de cada no painel do provedor."))],
-    [dados.problemas.pagouCancelada, (dados.problemas.pagouCancelada === 1 ? t("{n} pagamento de assinatura já cancelada. Dê prazo à empresa ou estorne no provedor.") : t("{n} pagamentos de assinatura já cancelada. Dê prazo às empresas ou estorne no provedor."))],
+    [dados.problemas.credencialInvalida, (dados.problemas.credencialInvalida === 1 ? t("{n} customer with failing reads: the key no longer works. Connect again on the Connection tab.") : t("{n} customers with failing reads: the key no longer works. Connect again on the Connection tab."))],
+    [dados.problemas.cobrancaDupla, (dados.problemas.cobrancaDupla === 1 ? t("{n} customer with two active subscriptions. Cancel one in the provider's dashboard.") : t("{n} customers with two active subscriptions. Cancel one of each in the provider's dashboard."))],
+    [dados.problemas.pagouCancelada, (dados.problemas.pagouCancelada === 1 ? t("{n} payment for an already canceled subscription. Give the company an extension or refund it at the provider.") : t("{n} payments for already canceled subscriptions. Give the companies an extension or refund them at the provider."))],
     [
       dados.problemas.avisosComErro,
-      (dados.problemas.avisosComErro === 1 ? t("{n} aviso do provedor sem empresa correspondente nos últimos 90 dias.") : t("{n} avisos do provedor sem empresa correspondente nos últimos 90 dias.")) +
+      (dados.problemas.avisosComErro === 1 ? t("{n} provider notification with no matching company in the last 90 days.") : t("{n} provider notifications with no matching company in the last 90 days.")) +
         // O aviso do Asaas assina TODOS os pagamentos da conta: os de outras vendas também chegam aqui.
-        (asaas ? ` ${t("Se você usa esta conta do Asaas para outras vendas, estes avisos são delas e podem ser ignorados.")}` : ""),
+        (asaas ? ` ${t("If you use this Asaas account for other sales, these notifications are from those and can be ignored.")}` : ""),
     ],
     [
       dados.problemas.avisosRecusados,
       asaas
-        ? (dados.problemas.avisosRecusados === 1 ? t("{n} aviso do Asaas recusado nas últimas 24 h: o token do aviso cadastrado no Asaas não é o do sistema. Conecte de novo na aba Conexão; se o aviso foi cadastrado à mão, troque nele o token pelo novo.") : t("{n} avisos do Asaas recusados nas últimas 24 h: o token do aviso cadastrado no Asaas não é o do sistema. Conecte de novo na aba Conexão; se o aviso foi cadastrado à mão, troque nele o token pelo novo."))
-        : (dados.problemas.avisosRecusados === 1 ? t("{n} aviso de pagamento recusado nas últimas 24 h: a assinatura não confere. Conecte a chave de novo na aba Conexão.") : t("{n} avisos de pagamento recusados nas últimas 24 h: a assinatura não confere. Conecte a chave de novo na aba Conexão.")),
+        ? (dados.problemas.avisosRecusados === 1 ? t("{n} Asaas notification rejected in the last 24 h: the token of the notification registered in Asaas isn't the system's. Connect again on the Connection tab; if the notification was registered by hand, replace its token with the new one.") : t("{n} Asaas notifications rejected in the last 24 h: the token of the notification registered in Asaas isn't the system's. Connect again on the Connection tab; if the notification was registered by hand, replace its token with the new one."))
+        : (dados.problemas.avisosRecusados === 1 ? t("{n} payment notification rejected in the last 24 h: the signature doesn't match. Connect the key again on the Connection tab.") : t("{n} payment notifications rejected in the last 24 h: the signature doesn't match. Connect the key again on the Connection tab.")),
     ],
   ] as const;
 
   return (
     <div className="space-y-6">
       <Card className="space-y-3 p-6">
-        <h2 className="text-base font-semibold">{t("Primeira cobrança: o que falta")}</h2>
+        <h2 className="text-base font-semibold">{t("First charge: what's missing")}</h2>
         <ol className="space-y-3">
           {checklist.map((p) => (
             <li key={p.id} data-passo={p.id} data-feito={String(p.feito)} className="flex gap-3">
@@ -77,7 +77,7 @@ export function VisaoGeral({
                 {!p.feito && <p className="text-sm text-muted-foreground">{t(p.comoFazer)}</p>}
                 {p === proximo && p.href && (
                   <Link href={p.href} className="text-sm font-medium underline">
-                    {t("Fazer agora")}
+                    {t("Do it now")}
                   </Link>
                 )}
               </div>
@@ -88,23 +88,23 @@ export function VisaoGeral({
 
       <Card className="space-y-2 p-6">
         <div className="flex items-center gap-2">
-          <h2 className="text-base font-semibold">{t("Situação da cobrança")}</h2>
-          {dados.modo && <Badge variant={dados.modo === "producao" ? "success" : "warning"}>{t(dados.modo === "producao" ? "PRODUÇÃO" : "MODO DE TESTE")}</Badge>}
+          <h2 className="text-base font-semibold">{t("Billing status")}</h2>
+          {dados.modo && <Badge variant={dados.modo === "producao" ? "success" : "warning"}>{t(dados.modo === "producao" ? "PRODUCTION" : "TEST MODE")}</Badge>}
         </div>
         <p className="text-sm">
-          {t("Último aviso do provedor:")}{" "}
-          {dados.ultimoAvisoEm ? quando.format(new Date(dados.ultimoAvisoEm)) : t("nenhum nos últimos 90 dias")}
+          {t("Last provider notification:")}{" "}
+          {dados.ultimoAvisoEm ? quando.format(new Date(dados.ultimoAvisoEm)) : t("none in the last 90 days")}
         </p>
         <p className={atrasada ? "text-sm text-error-fg" : "text-sm"}>
-          {t("Última leitura bem-sucedida:")}{" "}
-          {dados.ultimaLeituraEm ? quando.format(new Date(dados.ultimaLeituraEm)) : t("nenhuma ainda")}
-          {atrasada && ` — ${t("mais de 7 horas: confira se o agendador está rodando.")}`}
+          {t("Last successful read:")}{" "}
+          {dados.ultimaLeituraEm ? quando.format(new Date(dados.ultimaLeituraEm)) : t("none yet")}
+          {atrasada && ` — ${t("more than 7 hours: check that the scheduler is running.")}`}
         </p>
       </Card>
 
       {problemas.some(([n]) => n > 0) && (
-        <Card className="space-y-2 p-6" role="region" aria-label={t("Problemas para resolver")}>
-          <h2 className="text-base font-semibold">{t("Problemas para resolver")}</h2>
+        <Card className="space-y-2 p-6" role="region" aria-label={t("Problems to solve")}>
+          <h2 className="text-base font-semibold">{t("Problems to solve")}</h2>
           <ul className="list-disc space-y-1 pl-5 text-sm">
             {problemas
               .filter(([n]) => n > 0)

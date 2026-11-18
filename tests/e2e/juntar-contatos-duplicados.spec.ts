@@ -107,7 +107,7 @@ async function login(page: Page, email: string, senha: string): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(senha);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app/, { timeout: 60_000 });
 }
 
@@ -543,17 +543,17 @@ test.describe("Contatos duplicados — juntar pela tela", () => {
     await page.goto("/app/contacts");
     await page.getByRole("button", { name: /duplicados/i }).click();
     const dialogo = page.getByRole("dialog");
-    await expect(dialogo.getByText("Parecidos — confira")).toBeVisible({ timeout: 20_000 });
+    await expect(dialogo.getByText("Similar — check")).toBeVisible({ timeout: 20_000 });
     await expect(dialogo.getByText(NOME_SORRISO_A, { exact: true }).first()).toBeVisible();
     await expect(dialogo.getByText(NOME_SORRISO_B, { exact: true }).first()).toBeVisible();
 
     const cartao = dialogo
       .locator("div")
       .filter({ hasText: NOME_SORRISO_A })
-      .filter({ has: page.getByRole("button", { name: "Não são a mesma empresa" }) })
+      .filter({ has: page.getByRole("button", { name: "Not the same company" }) })
       .last();
-    await cartao.getByRole("button", { name: "Não são a mesma empresa" }).click();
-    await expect(page.getByText("Sugestão dispensada.")).toBeVisible({ timeout: 10_000 });
+    await cartao.getByRole("button", { name: "Not the same company" }).click();
+    await expect(page.getByText("Suggestion dismissed.")).toBeVisible({ timeout: 10_000 });
     await expect(dialogo.getByText(NOME_SORRISO_A, { exact: true })).toHaveCount(0);
 
     // No banco: a dispensa é UMA linha, descartada, com o par.
@@ -601,7 +601,7 @@ test.describe("Contatos duplicados — juntar pela tela", () => {
     await page.goto("/app/contacts");
     await page.getByRole("button", { name: /duplicados/i }).click();
     const dialogo = page.getByRole("dialog");
-    await expect(dialogo.getByText("Parecidos — confira")).toBeVisible({ timeout: 20_000 });
+    await expect(dialogo.getByText("Similar — check")).toBeVisible({ timeout: 20_000 });
     await expect(dialogo.getByText(NOME_SORRISO_A, { exact: true }).first()).toBeVisible();
     await expect(dialogo.getByText(NOME_SORRISO_B, { exact: true }).first()).toBeVisible();
     await captura(page, "08-parecidos-confira");

@@ -46,27 +46,27 @@ import { logger } from "@/lib/logger";
 
 /** A marca do aviso (chave do dicionário) — é pelo título que a dedup o reconhece. */
 export const TITULO_AVISO_DE_DESTINO_RECUSADO =
-  "Transferência para o funil da intenção recusada";
+  "Transfer to the intent's pipeline rejected";
 
 export function tituloDoAvisoDeDestinoRecusado(idioma: Idioma): string {
   return traduzir(TITULO_AVISO_DE_DESTINO_RECUSADO, idioma);
 }
 
 /** Sem PII: diz o que aconteceu com o negócio, nunca quem é o cliente. */
-export function corpoDoAvisoDeDestinoRecusado(motivo: string, idioma: Idioma = "pt-BR"): string {
+export function corpoDoAvisoDeDestinoRecusado(motivo: string, idioma: Idioma = "en"): string {
   const base = traduzir(
-    "O negócio continua ABERTO no funil de origem: a recusa não encerra nem move nada.",
+    "The deal stays OPEN in the source pipeline: the rejection doesn't close or move anything.",
     idioma,
   );
   // O motivo da régua vem como código (`required_fields_missing`) e é o caso
   // nomeado pela issue — a frase dele é a que a pessoa lê ao abrir o aviso.
   if (motivo === "required_fields_missing") {
     return `${base} ${traduzir(
-      "A etapa de destino exige campos obrigatórios que este negócio não tem. Abra o negócio, preencha o que falta e refaça a ação.",
+      "The destination stage requires mandatory fields this deal doesn't have. Open the deal, fill in what's missing and redo the action.",
       idioma,
     )}`;
   }
-  return `${base} ${traduzir("Motivo:", idioma)} ${motivo}.`;
+  return `${base} ${traduzir("Reason:", idioma)} ${motivo}.`;
 }
 
 export interface EntradaDoAvisoDeDestino {

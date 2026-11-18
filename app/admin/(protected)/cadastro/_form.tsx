@@ -33,7 +33,7 @@ export function FormularioDeCadastro({ modoInicial }: { modoInicial: ModoDeCadas
       const r = await updateSignupMode({ signup_mode: novo });
       if (!r.ok) {
         setModo(anterior);
-        setErro(t(ehRecusaDeEscrita(r.error) ? MENSAGEM_DA_RECUSA_DE_ESCRITA[r.error] : "Não deu para salvar. Tente de novo em instantes."));
+        setErro(t(ehRecusaDeEscrita(r.error) ? MENSAGEM_DA_RECUSA_DE_ESCRITA[r.error] : "Couldn't save. Try again in a moment."));
       }
     });
   }
@@ -41,10 +41,10 @@ export function FormularioDeCadastro({ modoInicial }: { modoInicial: ModoDeCadas
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t("Quem pode criar conta")}</CardTitle>
+        <CardTitle>{t("Who can create an account")}</CardTitle>
         <CardDescription>
           {t(
-            "Vale para a instalação inteira, não para uma empresa só. Quem já tem conta continua entrando normalmente.",
+            "This applies to the entire installation, not just one company. Anyone who already has an account keeps logging in normally.",
           )}
         </CardDescription>
       </CardHeader>
@@ -52,19 +52,19 @@ export function FormularioDeCadastro({ modoInicial }: { modoInicial: ModoDeCadas
         <div className="flex items-start justify-between gap-4 rounded-lg border p-4">
           <div className="space-y-1">
             <Label htmlFor="so-convite" className="text-base">
-              {t("Cadastro apenas por convite")}
+              {t("Sign-up by invite only")}
             </Label>
             <p className="text-sm text-muted-foreground">
               {modo === "so_convite"
                 ? t(
-                    "Ligado: só entra quem recebeu um convite. Quem abrir a tela de cadastro sem convite vê um aviso e é levado ao login.",
+                    "On: only people who received an invite can enter. Anyone who opens the sign-up screen without an invite sees a notice and is taken to login.",
                   )
                 : modo === "com_aprovacao"
                   ? t(
-                      "Desligado: quem chega sem convite pode criar conta, e a empresa espera a sua aprovação.",
+                      "Off: anyone who arrives without an invite can create an account, and the company waits for your approval.",
                     )
                   : t(
-                      "Desligado: qualquer pessoa pode criar uma conta e abrir a própria empresa. É como o sistema sempre funcionou.",
+                      "Off: anyone can create an account and open their own company. This is how the system has always worked.",
                     )}
             </p>
           </div>
@@ -73,7 +73,7 @@ export function FormularioDeCadastro({ modoInicial }: { modoInicial: ModoDeCadas
             checked={modo === "so_convite"}
             onCheckedChange={(ligado) => trocar(ligado ? "so_convite" : "aberto")}
             disabled={pendente}
-            aria-label={t("Cadastro apenas por convite")}
+            aria-label={t("Sign-up by invite only")}
           />
         </div>
 
@@ -83,15 +83,15 @@ export function FormularioDeCadastro({ modoInicial }: { modoInicial: ModoDeCadas
         <div className="flex items-start justify-between gap-4 rounded-lg border p-4">
           <div className="space-y-1">
             <Label htmlFor="com-aprovacao" className="text-base">
-              {t("Cadastro com aprovação")}
+              {t("Sign-up with approval")}
             </Label>
             <p className="text-sm text-muted-foreground">
               {modo === "com_aprovacao"
                 ? t(
-                    "Ligado: quem cria conta sem convite pede a empresa, e ela só é criada quando você aprova o pedido nesta tela.",
+                    "On: anyone who creates an account without an invite requests the company, and it's only created when you approve the request on this screen.",
                   )
                 : t(
-                    "Desligado: quem cria conta abre a própria empresa na hora. Ligue se você hospeda várias empresas e quer decidir quem entra.",
+                    "Off: anyone who creates an account opens their own company instantly. Turn this on if you host multiple companies and want to decide who gets in.",
                   )}
             </p>
           </div>
@@ -100,7 +100,7 @@ export function FormularioDeCadastro({ modoInicial }: { modoInicial: ModoDeCadas
             checked={modo === "com_aprovacao"}
             onCheckedChange={(ligado) => trocar(ligado ? "com_aprovacao" : "aberto")}
             disabled={pendente || modo === "so_convite"}
-            aria-label={t("Cadastro com aprovação")}
+            aria-label={t("Sign-up with approval")}
           />
         </div>
 
@@ -113,7 +113,7 @@ export function FormularioDeCadastro({ modoInicial }: { modoInicial: ModoDeCadas
         {modo === "so_convite" && (
           <p className="rounded-md border border-amber-300/60 bg-amber-50 px-4 py-3 text-sm dark:border-amber-500/30 dark:bg-amber-950/20">
             {t(
-              "Com isto ligado, a única porta de entrada é o convite — inclusive para você, se um dia precisar de uma conta nova. Convide pela tela de Equipe antes de precisar.",
+              "With this on, the only way in is an invite — including for you, if you ever need a new account. Invite from the Team screen before you need it.",
             )}
           </p>
         )}

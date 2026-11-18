@@ -14,15 +14,15 @@ import { garantirPerguntaDoRoteiro, perguntaDoRoteiroPodeSair, prepararRoteiroDo
 
 const GRAFO: FlowGraph = {
   nodes: [
-    { id: 't', type: 'trigger', label: 'Início', position: { x: 0, y: 0 }, config: {} },
+    { id: 't', type: 'trigger', label: 'Start', position: { x: 0, y: 0 }, config: {} },
     {
       id: 'c1',
       type: 'collect',
-      label: 'Nome',
+      label: 'Name',
       position: { x: 0, y: 0 },
-      config: { key: 'nome_completo', label: 'Nome completo', type: 'text', required: true, permite_correcao: true },
+      config: { key: 'nome_completo', label: 'Full name', type: 'text', required: true, permite_correcao: true },
     },
-    { id: 'e', type: 'end', label: 'Fim', position: { x: 0, y: 0 }, config: { outcome: 'converted' } },
+    { id: 'e', type: 'end', label: 'End', position: { x: 0, y: 0 }, config: { outcome: 'converted' } },
   ],
   edges: [
     { id: 'a', source: 't', target: 'c1', priority: 0, condition: { type: 'always' } },
@@ -103,7 +103,7 @@ function banco(
                 contact_id: 'ct',
                 current_node_id: 't',
                 status: 'coletando',
-                nome: 'Cadastro',
+                nome: 'Sign-up',
                 graph: GRAFO_DO_BANCO,
               },
             ],
@@ -125,7 +125,7 @@ function banco(
         rows: [
           {
             id: 'ptr-1',
-            nome: 'Cadastro',
+            nome: 'Sign-up',
             graph: GRAFO_DO_BANCO,
             ja_concluiu: false,
             ultimo_nascimento: pedeNascimento ? (nascimentos.at(-1) ?? null) : null,
@@ -549,9 +549,9 @@ describe('revisão adversarial do PR 2 — dado inventado', () => {
         {
           id: 'c1',
           type: 'collect',
-          label: 'Cidade',
+          label: 'City',
           position: { x: 0, y: 0 },
-          config: { key: 'cidade', label: 'Cidade', type: 'text', required: true, permite_correcao: false },
+          config: { key: 'cidade', label: 'City', type: 'text', required: true, permite_correcao: false },
         },
         {
           id: 'c2',

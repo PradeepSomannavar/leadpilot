@@ -30,10 +30,10 @@ export function PrevisaoPanel() {
     return (
       <Card>
         <CardHeader>
-          <CardTitle className="text-sm font-semibold">{t("Previsão")}</CardTitle>
+          <CardTitle className="text-sm font-semibold">{t("Forecast")}</CardTitle>
         </CardHeader>
         <CardContent>
-          <p className="text-sm text-muted-foreground">{t("Carregando…")}</p>
+          <p className="text-sm text-muted-foreground">{t("Loading…")}</p>
         </CardContent>
       </Card>
     );
@@ -43,10 +43,10 @@ export function PrevisaoPanel() {
     return (
       <Card>
         <CardHeader>
-          <CardTitle className="text-sm font-semibold">{t("Previsão")}</CardTitle>
+          <CardTitle className="text-sm font-semibold">{t("Forecast")}</CardTitle>
         </CardHeader>
         <CardContent>
-          <p className="text-sm text-destructive">{t("Erro ao carregar a previsão.")}</p>
+          <p className="text-sm text-destructive">{t("Error loading the forecast.")}</p>
         </CardContent>
       </Card>
     );
@@ -62,11 +62,11 @@ export function PrevisaoPanel() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-sm font-semibold">{t("Previsão")}</CardTitle>
+        <CardTitle className="text-sm font-semibold">{t("Forecast")}</CardTitle>
         <p className="text-xs text-muted-foreground">
           {data.fonte === "ia_quando_houver"
-            ? t("Chance vinda da inteligência artificial quando existe, e da etapa quando não.")
-            : t("Chance de fechamento definida em cada etapa do funil.")}
+            ? t("Chance coming from the AI when available, and from the stage when not.")
+            : t("Chance of closing set at each stage of the pipeline.")}
         </p>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -75,14 +75,14 @@ export function PrevisaoPanel() {
           // pareceria a previsão inteira (#4322).
           <p className="text-xs text-warning-fg" data-testid="previsao-truncada">
             {t(
-              "Este funil tem mais negócios abertos do que a previsão consegue ler. Os valores abaixo são parciais.",
+              "This pipeline has more open deals than the forecast can read. The values below are partial.",
             )}
           </p>
         ) : null}
 
         {vazia ? (
           <p className="text-sm text-muted-foreground">
-            {t("Nenhum negócio aberto com valor neste funil.")}
+            {t("No open deal with a value in this pipeline.")}
           </p>
         ) : null}
 
@@ -94,26 +94,26 @@ export function PrevisaoPanel() {
               <thead>
                 <tr className="border-b border-border text-left text-xs text-muted-foreground">
                   <th rowSpan={2} className="py-1 font-medium">
-                    {t("Mês")}
+                    {t("Month")}
                   </th>
                   <th rowSpan={2} className="py-1 font-medium">
-                    {t("Moeda")}
+                    {t("Currency")}
                   </th>
                   <th colSpan={2} className="py-1 text-center font-medium">
-                    {t("Valor único")}
+                    {t("One-time value")}
                   </th>
                   <th colSpan={2} className="py-1 text-center font-medium">
-                    {t("Recorrência nova (mensal)")}
+                    {t("New recurring (monthly)")}
                   </th>
                   <th rowSpan={2} className="py-1 text-right font-medium">
-                    {t("Negócios")}
+                    {t("Deals")}
                   </th>
                 </tr>
                 <tr className="border-b border-border text-left text-xs text-muted-foreground">
-                  <th className="py-1 text-right font-medium">{t("Ponderado")}</th>
-                  <th className="py-1 text-right font-medium">{t("Bruto")}</th>
-                  <th className="py-1 text-right font-medium">{t("Ponderado")}</th>
-                  <th className="py-1 text-right font-medium">{t("Bruto")}</th>
+                  <th className="py-1 text-right font-medium">{t("Weighted")}</th>
+                  <th className="py-1 text-right font-medium">{t("Gross")}</th>
+                  <th className="py-1 text-right font-medium">{t("Weighted")}</th>
+                  <th className="py-1 text-right font-medium">{t("Gross")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -140,7 +140,7 @@ export function PrevisaoPanel() {
             </table>
             <p className="pt-2 text-xs text-muted-foreground">
               {t(
-                "As duas parcelas nunca são somadas: o valor único entra uma vez e a recorrência entra todo mês.",
+                "The two parts are never added together: the one-time value counts once and the recurring value counts every month.",
               )}
             </p>
           </div>
@@ -149,18 +149,18 @@ export function PrevisaoPanel() {
         {data.sem_data.length > 0 && (
           <div className="text-sm">
             <p className="text-xs font-medium text-muted-foreground">
-              {t("Sem data prevista — entram, mas sem mês no cronograma")}
+              {t("No expected date — included, but with no month on the timeline")}
             </p>
             {data.sem_data.map((balde) => (
               <p key={`sem-data-${balde.moeda}`} className="tabular-nums">
                 {balde.moeda}: {dinheiro(balde.unico.ponderado_cents, balde.moeda)} ·{" "}
-                {t("bruto")} {dinheiro(balde.unico.bruto_cents, balde.moeda)} · {balde.n}{" "}
-                {t("negócios")}
+                {t("gross")} {dinheiro(balde.unico.bruto_cents, balde.moeda)} · {balde.n}{" "}
+                {t("deals")}
                 {balde.recorrente_mensal.bruto_cents > 0
-                  ? ` · ${t("recorrência mensal")}: ${t("Ponderado")} ${dinheiro(
+                  ? ` · ${t("monthly recurring")}: ${t("Weighted")} ${dinheiro(
                       balde.recorrente_mensal.ponderado_cents,
                       balde.moeda,
-                    )} · ${t("Bruto")} ${dinheiro(balde.recorrente_mensal.bruto_cents, balde.moeda)}`
+                    )} · ${t("Gross")} ${dinheiro(balde.recorrente_mensal.bruto_cents, balde.moeda)}`
                   : null}
               </p>
             ))}
@@ -170,14 +170,14 @@ export function PrevisaoPanel() {
         {data.sem_probabilidade.length > 0 && (
           <div className="text-sm">
             <p className="text-xs font-medium text-muted-foreground">
-              {t("Sem chance definida na etapa — falta calibrar")}
+              {t("No chance set at the stage — needs calibration")}
             </p>
             {data.sem_probabilidade.map((balde) => (
               <p key={`sem-prob-${balde.moeda}`} className="tabular-nums">
                 {balde.moeda}: {dinheiro(balde.unico.bruto_cents, balde.moeda)} · {balde.n}{" "}
-                {t("negócios")}
+                {t("deals")}
                 {balde.recorrente_mensal.bruto_cents > 0
-                  ? ` · ${t("recorrência mensal")} ${t("Bruto")} ${dinheiro(
+                  ? ` · ${t("monthly recurring")} ${t("Gross")} ${dinheiro(
                       balde.recorrente_mensal.bruto_cents,
                       balde.moeda,
                     )}`
@@ -190,12 +190,12 @@ export function PrevisaoPanel() {
         {data.recorrencia_nao_mensal.length > 0 && (
           <div className="text-sm">
             <p className="text-xs font-medium text-muted-foreground">
-              {t("Recorrência fora do mensal — não entra na projeção por mês")}
+              {t("Non-monthly recurring — not included in the monthly projection")}
             </p>
             {data.recorrencia_nao_mensal.map((balde) => (
               <p key={`fora-do-mes-${balde.moeda}`} className="tabular-nums">
                 {balde.moeda}: {dinheiro(balde.bruto_cents, balde.moeda)} · {balde.n}{" "}
-                {t("negócios")}
+                {t("deals")}
               </p>
             ))}
           </div>

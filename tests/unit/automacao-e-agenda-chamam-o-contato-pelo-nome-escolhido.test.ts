@@ -37,19 +37,19 @@ import { ORG_ID, PIPE, etapa, funilRow, makeDb } from "@/tests/helpers/stages-db
  *    duas formas têm caso.
  */
 
-const ETAPA = etapa({ id: "novo", name: "Novo", position: 1000 });
+const ETAPA = etapa({ id: "novo", name: "New", position: 1000 });
 
 async function tituloCriadoPara(contato: {
   name: string | null;
   display_name: string | null;
   phone_number: string | null;
 }): Promise<unknown> {
-  const db = makeDb({ contacts: [{ id: "contato-1", organization_id: ORG_ID }], pipelines: [funilRow({ id: PIPE, name: "Funil" })], stages: [ETAPA], leads: [] });
+  const db = makeDb({ contacts: [{ id: "contato-1", organization_id: ORG_ID }], pipelines: [funilRow({ id: PIPE, name: "Pipeline" })], stages: [ETAPA], leads: [] });
   const ctx: ActionCtx = {
     admin: db.client as unknown as ActionCtx["admin"],
     organizationId: ORG_ID,
     ruleId: "rule-1",
-    ruleName: "Primeiro contato",
+    ruleName: "First contact",
     event: {} as ActionCtx["event"],
     requestId: "req-1",
     context: { contact: { id: "contato-1", ...contato } },
@@ -80,7 +80,7 @@ describe("a automação titula o negócio pelo nome escolhido", () => {
 function agendaCom(contacts: unknown): SupabaseClient {
   const linha = {
     id: "ag-1",
-    title: "Consulta",
+    title: "Consultation",
     starts_at: "2026-09-20T13:00:00.000Z",
     ends_at: "2026-09-20T13:30:00.000Z",
     time_zone: "America/Sao_Paulo",

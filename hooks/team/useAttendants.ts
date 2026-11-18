@@ -80,7 +80,7 @@ export function useUpdateAvailability() {
       ),
     onError: (err) => showApiError(err),
     onSuccess: () => {
-      toast.success(t("Atendente atualizado."));
+      toast.success(t("Agent updated."));
       qc.invalidateQueries({ queryKey: ATTENDANTS_KEY });
     },
   });
@@ -104,7 +104,7 @@ export function useUpdateRouting() {
       apiClient.patch<{ data: RoutingConfig }>("/api/v1/settings/routing", config),
     onError: (err) => showApiError(err),
     onSuccess: () => {
-      toast.success(t("Roteamento atualizado."));
+      toast.success(t("Routing updated."));
       qc.invalidateQueries({ queryKey: ROUTING_KEY });
     },
   });

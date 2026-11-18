@@ -51,7 +51,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   const body = await req.json().catch(() => null);
   const parsed = patchSchema.safeParse(body);
   if (!parsed.success) {
-    return fail("validation_failed", t("Informe um status ou uma data de validade válidos."), 422, {
+    return fail("validation_failed", t("Enter a valid status or expiration date."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });
@@ -75,7 +75,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
     .select("id, status, valid_until")
     .single();
   if (error || !data) {
-    return fail("not_found", t("Entrada de memória não encontrada nesta organização."), 404, {
+    return fail("not_found", t("Memory entry not found in this organization."), 404, {
       requestId,
     });
   }

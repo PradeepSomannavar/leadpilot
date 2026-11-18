@@ -449,7 +449,7 @@ async function zernioEventoConferido(
         // produzia `WhatsApp "Número SUSPENSO — não é possível enviar." fora do
         // ar (FAILED)`: título quebrado que não identifica a conexão — exatamente
         // o que o apelido existe para resolver. E fica gravado na linha.
-        input.session.display_name ?? input.session.phone_number ?? "sem nome",
+        input.session.display_name ?? input.session.phone_number ?? "no name",
         // Empurrão do provedor: ele é a autoridade sobre o estado do NÚMERO, e
         // por isso a varredura não fecha o que ele abriu.
         "empurrao",

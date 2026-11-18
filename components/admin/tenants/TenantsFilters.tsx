@@ -53,25 +53,25 @@ export function TenantsFilters({ filters, onChange }: TenantsFiltersProps) {
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
       <Input
-        placeholder={t("Buscar por nome, slug ou CNPJ...")}
+        placeholder={t("Search by name, slug, or CNPJ...")}
         value={inputValue}
         onChange={(e) => handleSearch(e.target.value)}
         className="sm:w-80"
-        aria-label={t("Buscar tenants")}
+        aria-label={t("Search tenants")}
       />
       <Select
         value={filters.status ?? "all"}
         onValueChange={handleStatus}
       >
-        <SelectTrigger className="sm:w-44" aria-label={t("Filtrar por status")}>
+        <SelectTrigger className="sm:w-44" aria-label={t("Filter by status")}>
           <SelectValue placeholder={t("Status")} />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value="all">{t("Todos os status")}</SelectItem>
-          <SelectItem value="active">{t("Ativo")}</SelectItem>
+          <SelectItem value="all">{t("All statuses")}</SelectItem>
+          <SelectItem value="active">{t("Active")}</SelectItem>
           <SelectItem value="onboarding">{t("Onboarding")}</SelectItem>
-          <SelectItem value="suspended">{t("Suspenso")}</SelectItem>
-          <SelectItem value="redacted">{t("Redigido")}</SelectItem>
+          <SelectItem value="suspended">{t("Suspended")}</SelectItem>
+          <SelectItem value="redacted">{t("Anonymized")}</SelectItem>
         </SelectContent>
       </Select>
     </div>

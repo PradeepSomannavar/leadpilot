@@ -91,8 +91,8 @@ describe("menu do card — Excluir", () => {
     const user = userEvent.setup();
     renderMenu();
 
-    await user.click(screen.getByRole("button", { name: "Ações do negócio" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Excluir" }));
+    await user.click(screen.getByRole("button", { name: "Deal actions" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
 
     expect(await screen.findByText('Excluir "Proposta da ACME"?')).toBeTruthy();
     expect(post).not.toHaveBeenCalled();
@@ -100,7 +100,7 @@ describe("menu do card — Excluir", () => {
     // Excluir aparece, a mesma chave que a rota em lote cobra.
     expect(permissao).toHaveBeenCalledWith("pipeline.move_card");
 
-    await user.click(screen.getByRole("button", { name: "Excluir" }));
+    await user.click(screen.getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
     expect(post).toHaveBeenCalledWith("/api/v1/leads/bulk", {
       action: "delete",
@@ -114,8 +114,8 @@ describe("menu do card — Excluir", () => {
     const user = userEvent.setup();
     renderMenu();
 
-    await user.click(screen.getByRole("button", { name: "Ações do negócio" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Excluir" }));
+    await user.click(screen.getByRole("button", { name: "Deal actions" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
     await screen.findByText('Excluir "Proposta da ACME"?');
 
     expect(await screen.findByText(/0002\/2026/)).toBeTruthy();
@@ -126,8 +126,8 @@ describe("menu do card — Excluir", () => {
     const user = userEvent.setup();
     renderMenu();
 
-    await user.click(screen.getByRole("button", { name: "Ações do negócio" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Excluir" }));
+    await user.click(screen.getByRole("button", { name: "Deal actions" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
     await screen.findByText('Excluir "Proposta da ACME"?');
 
     expect(screen.queryByText(/continua em Propostas/)).toBeNull();
@@ -137,11 +137,11 @@ describe("menu do card — Excluir", () => {
     const user = userEvent.setup();
     renderMenu();
 
-    await user.click(screen.getByRole("button", { name: "Ações do negócio" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Excluir" }));
+    await user.click(screen.getByRole("button", { name: "Deal actions" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
     await screen.findByText('Excluir "Proposta da ACME"?');
 
-    await user.click(screen.getByRole("button", { name: "Cancelar" }));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
 
     await waitFor(() => expect(screen.queryByText('Excluir "Proposta da ACME"?')).toBeNull());
     expect(post).not.toHaveBeenCalled();
@@ -151,11 +151,11 @@ describe("menu do card — Excluir", () => {
     const user = userEvent.setup();
     renderMenu();
 
-    await user.click(screen.getByRole("button", { name: "Ações do negócio" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Excluir" }));
+    await user.click(screen.getByRole("button", { name: "Deal actions" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
     await screen.findByText('Excluir "Proposta da ACME"?');
 
-    const confirmar = screen.getByRole("button", { name: "Excluir" });
+    const confirmar = screen.getByRole("button", { name: "Delete" });
     await user.click(confirmar);
     // Segundo clique no MESMO botão: enquanto a rota não responde ele está
     // `disabled`, e excluir em dobro é o erro que não tem desfazer.
@@ -175,8 +175,8 @@ describe("menu do card — Excluir", () => {
     const user = userEvent.setup();
     renderMenu();
 
-    await user.click(screen.getByRole("button", { name: "Ações do negócio" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Excluir" }));
+    await user.click(screen.getByRole("button", { name: "Deal actions" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
     await screen.findByText('Excluir "Proposta da ACME"?');
     abrirDossie.mockReset();
 
@@ -203,9 +203,9 @@ describe("menu do card — Excluir", () => {
     const user = userEvent.setup();
     renderMenu();
 
-    await user.click(screen.getByRole("button", { name: "Ações do negócio" }));
-    await screen.findByRole("menuitem", { name: "Editar" });
-    expect(screen.queryByRole("menuitem", { name: "Excluir" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Deal actions" }));
+    await screen.findByRole("menuitem", { name: "Edit" });
+    expect(screen.queryByRole("menuitem", { name: "Delete" })).toBeNull();
   });
 
   it("sem permissão de mexer no funil, 'Levar para outro funil' também some", async () => {
@@ -213,24 +213,24 @@ describe("menu do card — Excluir", () => {
     const user = userEvent.setup();
     renderMenu();
 
-    await user.click(screen.getByRole("button", { name: "Ações do negócio" }));
-    await screen.findByRole("menuitem", { name: "Editar" });
-    expect(screen.queryByRole("menuitem", { name: "Levar para outro funil" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Deal actions" }));
+    await screen.findByRole("menuitem", { name: "Edit" });
+    expect(screen.queryByRole("menuitem", { name: "Move to another pipeline" })).toBeNull();
   });
 
   it("com permissão, 'Levar para outro funil' aparece no menu — mesmo gate do Excluir", async () => {
     const user = userEvent.setup();
     renderMenu();
 
-    await user.click(screen.getByRole("button", { name: "Ações do negócio" }));
+    await user.click(screen.getByRole("button", { name: "Deal actions" }));
     expect(
-      await screen.findByRole("menuitem", { name: "Levar para outro funil" }),
+      await screen.findByRole("menuitem", { name: "Move to another pipeline" }),
     ).toBeTruthy();
   });
 
   it("o botão do menu não depende de hover: no toque ele fica visível", () => {
     renderMenu();
-    const botao = screen.getByRole("button", { name: "Ações do negócio" });
+    const botao = screen.getByRole("button", { name: "Deal actions" });
     // Mesmo padrão de `components/inbox/MessageBubble.tsx`: visível por padrão,
     // escondido até o hover só onde existe hover.
     expect(botao.className).toContain("[@media(hover:hover)]:opacity-0");

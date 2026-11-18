@@ -56,7 +56,7 @@ describe("(a) 'Você' é de quem está logado, não de quem não deu para listar
       usuarioId: ATENDENTE,
     });
 
-    expect(pessoa.nome).not.toBe("Você");
+    expect(pessoa.nome).not.toBe("You");
     expect(pessoa.id).toBe(DONA.id);
   });
 
@@ -67,7 +67,7 @@ describe("(a) 'Você' é de quem está logado, não de quem não deu para listar
       usuarioId: ATENDENTE,
     });
 
-    expect(pessoa.nome).toBe("Você");
+    expect(pessoa.nome).toBe("You");
   });
 
   it("com a lista em mãos, o nome é o do dono da agenda", () => {
@@ -87,7 +87,7 @@ describe("(a) 'Você' é de quem está logado, não de quem não deu para listar
       usuarioId: ATENDENTE,
     });
 
-    expect(pessoa.nome).toBe("Você");
+    expect(pessoa.nome).toBe("You");
   });
 
   it("o painel da dona não escreve 'Você' em lugar nenhum", () => {
@@ -106,7 +106,7 @@ describe("(a) 'Você' é de quem está logado, não de quem não deu para listar
       />,
     );
 
-    expect(screen.getByTestId("painel-de-marcacao").textContent).not.toContain("Você");
+    expect(screen.getByTestId("painel-de-marcacao").textContent).not.toContain("You");
   });
 });
 
@@ -166,7 +166,7 @@ describe("(b) folga e jornada inexistente pedem coisas diferentes", () => {
     expect(screen.queryByTestId("encaixe")).toBeNull();
     const bloco = screen.getByTestId("sem-jornada-publicada").textContent ?? "";
 
-    expect(bloco).toContain("A jornada de atendimento ainda não foi publicada");
+    expect(bloco).toContain("The support schedule hasn't been published yet");
     expect(screen.getByTestId("painel-de-marcacao").textContent).not.toContain(
       "fora da jornada publicada",
     );
@@ -240,7 +240,7 @@ describe("(c) o Atendente lê a lista de pessoas da agenda", () => {
     expect(aviso).toContain("lista da equipe");
     expect(aviso).toContain("atendente");
     // A frase genérica do aviso de 403 é o que a issue chama de "sem motivo".
-    expect(aviso).not.toBe("Você não tem permissão para esta ação.");
+    expect(aviso).not.toBe("You don't have permission for this action.");
     expect(aviso).not.toContain("Você não tem permissão para esta ação");
 
     const hook = fonte("hooks/agenda/usePessoasDaAgenda.ts");

@@ -41,7 +41,7 @@ function envelope(mensagem: Record<string, unknown>): MetaWebhookEnvelope {
             value: {
               messaging_product: "whatsapp",
               metadata: { display_phone_number: "15550000000", phone_number_id: "phone-1" },
-              contacts: [{ profile: { name: "Cliente" }, wa_id: "5519999999999" }],
+              contacts: [{ profile: { name: "Client" }, wa_id: "5519999999999" }],
               messages: [
                 {
                   from: "5519999999999",
@@ -131,7 +131,7 @@ function evento(referral: unknown): InboundMessageEvent {
     phoneNumberId: "phone-1",
     externalId: "wamid.ANUNCIO",
     from: "5519999999999",
-    profileName: "Cliente",
+    profileName: "Client",
     sentAt: new Date("2026-09-15T12:00:00.000Z"),
     type: "text",
     text: "Olá! Quero saber mais.",

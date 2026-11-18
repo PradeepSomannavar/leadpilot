@@ -32,7 +32,7 @@ const viva = { reachable: true, status: "WORKING", detail: null };
 
 describe("quando avisar", () => {
   it("WORKING não avisa nada — é o estado normal", () => {
-    expect(avisoDaConexao(viva, "Vendas")).toBeNull();
+    expect(avisoDaConexao(viva, "Sales")).toBeNull();
   });
 
   it("STARTING não avisa — senão o sistema grita a cada reinício", () => {
@@ -43,19 +43,19 @@ describe("quando avisar", () => {
 
   it("SCAN_QR_CODE pede o QR, e diz QUAL conexão caiu", () => {
     // Com dois números ligados, "WhatsApp desconectado" obriga a adivinhar.
-    const a = avisoDaConexao({ reachable: true, status: "SCAN_QR_CODE", detail: null }, "Vendas");
+    const a = avisoDaConexao({ reachable: true, status: "SCAN_QR_CODE", detail: null }, "Sales");
     expect(a?.kind).toBe("qr_rescan");
     expect(a?.severity).toBe("critical");
-    expect(a?.title).toContain("Vendas");
+    expect(a?.title).toContain("Sales");
     expect(a?.title).toMatch(/QR/);
   });
 
   it("FAILED e STOPPED são críticos — nada entra nem sai", () => {
     for (const s of ["FAILED", "STOPPED"]) {
-      const a = avisoDaConexao({ reachable: true, status: s, detail: null }, "Vendas");
+      const a = avisoDaConexao({ reachable: true, status: s, detail: null }, "Sales");
       expect(a?.severity, s).toBe("critical");
       expect(a?.kind, s).toBe("channel_number_alert");
-      expect(a?.title, s).toContain("Vendas");
+      expect(a?.title, s).toContain("Sales");
     }
   });
 
@@ -69,7 +69,7 @@ describe("quando avisar", () => {
   it("não deu para perguntar NÃO vira 'caiu' — a ação é outra", () => {
     // Afirmar queda por uma oscilação de rede ensinaria a ignorar o aviso; e a
     // ação aqui é olhar o serviço, não escanear um QR.
-    const a = avisoDaConexao({ reachable: false, status: null, detail: "ECONNREFUSED" }, "Vendas");
+    const a = avisoDaConexao({ reachable: false, status: null, detail: "ECONNREFUSED" }, "Sales");
     expect(a?.severity).toBe("warn");
     expect(a?.title).not.toMatch(/QR/);
     expect(a?.body).toBe("ECONNREFUSED");
@@ -85,18 +85,18 @@ describe("quando avisar", () => {
     // QR, e o QR não conserta chave errada.
     const a = avisoDaConexao(
       { reachable: false, status: null, detail: DETALHE_CREDENCIAL_RECUSADA },
-      "Vendas",
+      "Sales",
     );
     expect(a?.severity).toBe("critical");
     expect(a?.episodio).toBe("CREDENCIAL_RECUSADA");
-    expect(a?.title).toContain("Vendas");
+    expect(a?.title).toContain("Sales");
     expect(a?.body).toMatch(/QR não resolve/i);
     // Episódio PRÓPRIO: se dividisse "UNREACHABLE" com o caso acima, a troca de
     // um pelo outro não abriria aviso nenhum — o dedup por episódio veria o
     // mesmo valor e ficaria calado justamente na piora.
     const oscilacao = avisoDaConexao(
       { reachable: false, status: null, detail: "ECONNREFUSED" },
-      "Vendas",
+      "Sales",
     );
     expect(a?.episodio).not.toBe(oscilacao?.episodio);
   });
@@ -165,32 +165,32 @@ beforeEach(() => {
 
 describe("avisar uma vez, e fechar quando volta", () => {
   it("abre o aviso quando cai", async () => {
-    expect(await sincronizarSaudeDaConexao(admin, sessao, caiu, "Vendas")).toBe("avisado");
+    expect(await sincronizarSaudeDaConexao(admin, sessao, caiu, "Sales")).toBe("avisado");
     const ins = ops.find((o) => o.tabela === "agent_inbox_items" && o.op === "insert");
     expect(ins?.payload).toMatchObject({ kind: "channel_number_alert", severity: "critical" });
   });
 
   it("marca o aviso com a SESSÃO — sem isso não dá para fechar o certo depois", async () => {
-    await sincronizarSaudeDaConexao(admin, sessao, caiu, "Vendas");
+    await sincronizarSaudeDaConexao(admin, sessao, caiu, "Sales");
     const ins = ops.find((o) => o.op === "insert");
     expect(ins?.payload).toMatchObject({ ref_kind: "channel_session", ref_id: "sess-1" });
   });
 
   it("NÃO repete no mesmo episódio — 12 avisos por hora tornam a Central inútil", async () => {
     escalado = "FAILED";
-    expect(await sincronizarSaudeDaConexao(admin, sessao, caiu, "Vendas")).toBe("ja_avisado");
+    expect(await sincronizarSaudeDaConexao(admin, sessao, caiu, "Sales")).toBe("ja_avisado");
     expect(ops.some((o) => o.op === "insert")).toBe(false);
   });
 
   it("mas avisa de novo se o episódio MUDA — mudou o que fazer", async () => {
     // Caiu por QR e agora está FAILED: a ação deixou de ser "escanear".
     escalado = "SCAN_QR_CODE";
-    expect(await sincronizarSaudeDaConexao(admin, sessao, caiu, "Vendas")).toBe("avisado");
+    expect(await sincronizarSaudeDaConexao(admin, sessao, caiu, "Sales")).toBe("avisado");
   });
 
   it("fecha o aviso quando a conexão volta", async () => {
     escalado = "FAILED";
-    expect(await sincronizarSaudeDaConexao(admin, sessao, viva, "Vendas")).toBe("resolvido");
+    expect(await sincronizarSaudeDaConexao(admin, sessao, viva, "Sales")).toBe("resolvido");
     const up = ops.find((o) => o.tabela === "agent_inbox_items" && o.op === "update");
     expect(up?.payload).toMatchObject({ status: "resolved" });
   });
@@ -199,20 +199,20 @@ describe("avisar uma vez, e fechar quando volta", () => {
     // O erro fácil: filtrar por organização. Com dois números ligados, a volta
     // de um apagaria o alerta do outro, que continua fora do ar.
     escalado = "FAILED";
-    await sincronizarSaudeDaConexao(admin, sessao, viva, "Vendas");
+    await sincronizarSaudeDaConexao(admin, sessao, viva, "Sales");
     const up = ops.find((o) => o.tabela === "agent_inbox_items" && o.op === "update");
     expect(Object.fromEntries(up!.filtros)).toMatchObject({ ref_id: "sess-1", status: "open" });
   });
 
   it("volta ao normal sem episódio aberto não faz nada", async () => {
-    expect(await sincronizarSaudeDaConexao(admin, sessao, viva, "Vendas")).toBe("sem_mudanca");
+    expect(await sincronizarSaudeDaConexao(admin, sessao, viva, "Sales")).toBe("sem_mudanca");
     expect(ops.some((o) => o.op === "insert" || o.op === "update")).toBe(false);
   });
 
   it("grava o episódio por UPSERT — a linha de saúde pode não existir ainda", async () => {
     // Com `update`, uma sessão sem linha de saúde não gravaria nada e o dedup
     // pararia de funcionar em silêncio: avisaria de novo a cada rodada.
-    await sincronizarSaudeDaConexao(admin, sessao, caiu, "Vendas");
+    await sincronizarSaudeDaConexao(admin, sessao, caiu, "Sales");
     const g = ops.find((o) => o.tabela === "channel_session_health" && o.op === "upsert");
     expect(g, "não gravou o episódio por upsert").toBeTruthy();
     expect(g?.payload).toMatchObject({ escalated_status: "FAILED" });
@@ -220,7 +220,7 @@ describe("avisar uma vez, e fechar quando volta", () => {
 
   it("e limpa o episódio ao resolver — senão nunca mais avisaria", async () => {
     escalado = "FAILED";
-    await sincronizarSaudeDaConexao(admin, sessao, viva, "Vendas");
+    await sincronizarSaudeDaConexao(admin, sessao, viva, "Sales");
     const g = ops.find((o) => o.tabela === "channel_session_health" && o.op === "upsert");
     expect(g?.payload).toMatchObject({ escalated_status: null });
   });

@@ -55,7 +55,7 @@ function bancoDoTeste() {
         flow_pointer_id: null,
         pipeline_id: null,
         stage_id: null,
-        agent_name: "Vendas",
+        agent_name: "Sales",
         trigger_config: null,
       },
     ],
@@ -142,7 +142,7 @@ function configDoAgente(): PublishedAgentConfig {
   return {
     agentId: AGENTE_VENDAS,
     versionId: "v-vendas",
-    agentName: "Vendas",
+    agentName: "Sales",
     systemPrompt: "prompt",
     provider: "anthropic",
     model: "claude-haiku-4-5",

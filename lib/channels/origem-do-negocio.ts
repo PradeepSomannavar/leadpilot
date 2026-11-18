@@ -37,7 +37,7 @@ import { SOCIAL_NETWORKS } from "./social/catalog";
 export const ORIGEM_DO_WHATSAPP: OrigemDoNascimento = {
   rotulo: "WhatsApp",
   source: "whatsapp",
-  motivo: "primeira mensagem recebida no WhatsApp",
+  motivo: "first message received on WhatsApp",
 };
 
 /**
@@ -59,7 +59,7 @@ export const ORIGEM_DO_WHATSAPP: OrigemDoNascimento = {
 export const ORIGEM_DO_WHATSAPP_OPERADOR: OrigemDoNascimento = {
   rotulo: "WhatsApp",
   source: "whatsapp_operador",
-  motivo: "primeira mensagem enviada pelo celular",
+  motivo: "first message sent from the phone",
 };
 
 export function origemDoNegocioPeloCanal(canal: string | null | undefined): OrigemDoNascimento {

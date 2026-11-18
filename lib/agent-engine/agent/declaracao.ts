@@ -93,14 +93,7 @@ export type DeclaracaoDoTurno = z.infer<typeof declaracaoDoTurnoSchema>;
  * a PESSOA quer e o que foi prometido a ela — vocabulário de quem atende.
  */
 export const DECLARACAO_INSTRUCTION =
-  'Inclua também o campo "declaracao", com o que você entendeu deste turno: ' +
-  '{"intencoes": [{"o_que": "…", "evidencia": "…"}], "promessas": [{"o_que": "…", "prazo": "…"|null}], ' +
-  '"nada_a_declarar": false}. ' +
-  'Em "intencoes", o que a pessoa quer, em linguagem simples ("quer remarcar", "desistiu por causa do preço"), ' +
-  'com o trecho da conversa que mostra isso. Em "promessas", tudo que você prometeu a ela — ' +
-  'inclusive "vou verificar e te aviso" — com o prazo quando houver combinado um. ' +
-  'Se o turno não teve nem intenção nem promessa, mande "nada_a_declarar": true e as duas listas vazias. ' +
-  'Nunca invente: sem trecho que sustente, não declare.';
+  'Also include the "declaracao" field, with what you understood from this turn: {"intencoes": [{"o_que": "…", "evidencia": "…"}], "promessas": [{"o_que": "…", "prazo": "…"|null}], "nada_a_declarar": false}. In "intencoes", what the person wants, in plain language ("wants to reschedule", "gave up because of the price"), with the excerpt of the conversation that shows it. In "promessas", everything you promised them — including "I\'ll check and let you know" — with the deadline when one was agreed. If the turn had neither an intent nor a promise, send "nada_a_declarar": true and both lists empty. Never make things up: without an excerpt to support it, don\'t declare it.';
 
 /**
  * A mesma instrução no idioma da organização (#4260, item 1).
@@ -109,7 +102,7 @@ export const DECLARACAO_INSTRUCTION =
  * `nada_a_declarar` são lidas por `declaracaoDoTurnoSchema` — traduzir a chave
  * mudaria o contrato, não o idioma. `pt-BR` devolve a constante acima.
  */
-export function instrucaoDeDeclaracao(idioma: Idioma = 'pt-BR'): string {
+export function instrucaoDeDeclaracao(idioma: Idioma = 'en'): string {
   return falaDoMotor(DECLARACAO_INSTRUCTION, idioma);
 }
 

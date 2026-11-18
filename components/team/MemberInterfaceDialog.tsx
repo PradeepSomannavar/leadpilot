@@ -40,7 +40,7 @@ export function MemberInterfaceDialog({
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["team"] });
       router.refresh();
-      toast.success(t("Interface atualizada."));
+      toast.success(t("Interface updated."));
       onClose();
     },
     onError: showApiError,
@@ -49,11 +49,11 @@ export function MemberInterfaceDialog({
     <Dialog open onOpenChange={(open) => !open && !save.isPending && onClose()}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{t("Interface de")} {rotuloDoMembro(member, t)}</DialogTitle>
-          <DialogDescription>{t("A alteração vale apenas nesta organização e aparece para o membro sem sair da conta.")}</DialogDescription>
+          <DialogTitle>{t("Interface for")} {rotuloDoMembro(member, t)}</DialogTitle>
+          <DialogDescription>{t("The change applies only to this organization and appears for the member without signing out.")}</DialogDescription>
         </DialogHeader>
         {lerInterface(member.interface_settings).needsAdjustment && (
-          <p role="status">{t("A seleção anterior contém áreas que não existem mais. Confira e salve novamente.")}</p>
+          <p role="status">{t("The previous selection contains areas that no longer exist. Check it and save again.")}</p>
         )}
         <InterfaceEditor
           value={settings}
@@ -69,7 +69,7 @@ export function MemberInterfaceDialog({
           }
           onClick={() => save.mutate()}
         >
-          {save.isPending ? t("Salvando…") : t("Salvar interface")}
+          {save.isPending ? t("Saving…") : t("Save interface")}
         </Button>
       </DialogContent>
     </Dialog>

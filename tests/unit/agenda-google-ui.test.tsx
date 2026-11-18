@@ -22,7 +22,7 @@ const calendar = (id: string, conn: string, write = true) => ({
   id,
   connection_id: conn,
   name: id,
-  is_destination: id === "Principal",
+  is_destination: id === "Primary",
   counts_for_conflicts: true,
   can_read: true,
   can_write: write,
@@ -36,9 +36,9 @@ const calendar = (id: string, conn: string, write = true) => ({
 const catalog: CalendarCatalog = {
   connections: [connection("one"), connection("two")],
   calendars: [
-    calendar("Principal", "one"),
+    calendar("Primary", "one"),
     calendar("Secundária", "two"),
-    calendar("Leitura", "two", false),
+    calendar("Read", "two", false),
   ],
 };
 const shared = {
@@ -90,7 +90,7 @@ describe("seleção explícita de fontes e destino", () => {
     open(<AgendasConectadas />);
     await screen.findByText("Secundária");
     const secondary = screen.getByText("Secundária").parentElement!;
-    const readonly = screen.getByText("Leitura").parentElement!;
+    const readonly = screen.getByText("Read").parentElement!;
     expect(within(readonly).getByRole("radio")).toBeDisabled();
     fireEvent.click(within(secondary).getByRole("radio"));
     fireEvent.click(within(readonly).getByRole("checkbox"));
@@ -103,10 +103,10 @@ describe("seleção explícita de fontes e destino", () => {
         })),
       }),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Salvar agendas" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save calendars" }));
     await waitFor(() =>
       expect(api.patch).toHaveBeenCalledWith("/api/v1/agenda/google/calendarios", {
-        sources: ["Principal", "Secundária"],
+        sources: ["Primary", "Secundária"],
         destination: "Secundária",
         revisions: catalog.connections.map((c) => ({
           connection_id: c.id,
@@ -134,7 +134,7 @@ describe("decisão de conflito e retry no detalhe", () => {
     open(<SincronizacaoDoCompromisso id="appointment" sync={initial} onSaved={saved} />);
     expect(screen.getByText(/Aqui/)).toBeVisible();
     expect(screen.getByText(/No Google/)).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "Usar horário do Google" }));
+    fireEvent.click(screen.getByRole("button", { name: "Use Google's time" }));
     await waitFor(() =>
       expect(api.post).toHaveBeenCalledWith(
         "/api/v1/agenda/agendamentos/appointment/google/resolver",
@@ -159,8 +159,8 @@ describe("decisão de conflito e retry no detalhe", () => {
         onSaved={() => {}}
       />,
     );
-    expect(screen.getByRole("button", { name: "Preservar campos do Google" })).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Usar horário do Google" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Preserve Google's fields" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Use Google's time" })).toBeNull();
   });
   it("presença histórica incompatível e outro dono não ganham autorização", () => {
     open(
@@ -185,7 +185,7 @@ describe("decisão de conflito e retry no detalhe", () => {
         onSaved={() => {}}
       />,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Tentar sincronizar novamente" }));
+    fireEvent.click(screen.getByRole("button", { name: "Try syncing again" }));
     await waitFor(() =>
       expect(api.post).toHaveBeenCalledWith(
         "/api/v1/agenda/agendamentos/a/google/retry",

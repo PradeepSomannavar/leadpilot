@@ -73,10 +73,10 @@ describe("quais filtros a tela nomeia", () => {
 
   it("os quatro auxiliares entram, e só quando ligados", () => {
     expect(filtrosAuxiliaresAtivos({} as ConversationsFilters)).toEqual([]);
-    expect(filtrosAuxiliaresAtivos({ unread: true } as ConversationsFilters)).toEqual(["Não lidos"]);
+    expect(filtrosAuxiliaresAtivos({ unread: true } as ConversationsFilters)).toEqual(["Unread"]);
     expect(
       filtrosAuxiliaresAtivos({ unread: true, tag: "urgente" } as ConversationsFilters),
-    ).toEqual(["Não lidos", "Etiqueta"]);
+    ).toEqual(["Unread", "Tag"]);
   });
 });
 

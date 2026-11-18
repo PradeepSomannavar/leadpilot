@@ -83,9 +83,9 @@ export function CartaoDaCarteira({ contactId }: Props) {
       <div className="flex items-start gap-3">
         <UsersThree size={20} weight="duotone" aria-hidden className="mt-0.5 text-muted-foreground" />
         <div className="min-w-0 flex-1">
-          <h2 className="text-sm font-semibold">{t("Carteira")}</h2>
+          <h2 className="text-sm font-semibold">{t("Portfolio")}</h2>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            {t("O vendedor dono deste cliente. Sem dono, o atendimento segue o fluxo de sempre.")}
+            {t("The salesperson who owns this customer. Without an owner, support follows the usual flow.")}
           </p>
 
           {!carteira.data ? (
@@ -93,25 +93,25 @@ export function CartaoDaCarteira({ contactId }: Props) {
           ) : donoAtual ? (
             <div className="mt-3 flex flex-wrap items-center gap-2" data-testid="carteira-dono">
               <span className="text-sm">
-                {t("Dono da carteira:")}{" "}
-                <strong>{nomeDoDono ?? t("Membro da equipe")}</strong>
+                {t("Portfolio owner:")}{" "}
+                <strong>{nomeDoDono ?? t("Team member")}</strong>
               </span>
               {!conta && (
                 <Badge variant="warning" data-testid="carteira-dono-inativo">
-                  {t("Não conta: saiu da equipe ou só lê")}
+                  {t("Doesn't count: left the team or is read-only")}
                 </Badge>
               )}
             </div>
           ) : (
             <p className="mt-3 text-sm text-muted-foreground" data-testid="carteira-vazio">
-              {t("Sem vendedor dono. O atendimento segue o fluxo de sempre.")}
+              {t("No owning salesperson. Support follows the usual flow.")}
             </p>
           )}
 
           {podeMudar && (
             <div className="mt-3 flex flex-wrap items-end gap-2">
               <div className="space-y-1">
-                <Label htmlFor={idDoSeletor}>{t("Escolha o vendedor dono")}</Label>
+                <Label htmlFor={idDoSeletor}>{t("Choose the owning salesperson")}</Label>
                 {/* Select NATIVO, como o das telas de cobrança e agenda: o dono é um
                     punhado de ids e o rótulo é o nome do membro — a lista não pede
                     um combobox com busca, e um `<select>` é alcançável por teclado
@@ -123,7 +123,7 @@ export function CartaoDaCarteira({ contactId }: Props) {
                   data-testid="carteira-seletor"
                   onChange={(e) => setSelecionado(e.target.value)}
                 >
-                  <option value="__sem_dono__">{t("Sem vendedor dono")}</option>
+                  <option value="__sem_dono__">{t("No owning salesperson")}</option>
                   {(membros.data ?? []).map((m) => (
                     <option key={m.user_id} value={m.user_id}>
                       {rotuloDoMembro(m, t)}
@@ -137,7 +137,7 @@ export function CartaoDaCarteira({ contactId }: Props) {
                 data-testid="carteira-salvar"
                 onClick={() => definir.mutate(selecionadoLimpo)}
               >
-                {definir.isPending ? t("Salvando...") : t("Salvar carteira")}
+                {definir.isPending ? t("Saving...") : t("Save portfolio")}
               </Button>
             </div>
           )}

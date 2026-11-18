@@ -37,14 +37,14 @@ async function fixture() {
       {
         id: "send",
         type: "action",
-        label: "Enviar",
+        label: "Send",
         position: { x: 0, y: 0 },
-        config: { mode: "ai_message", prompt_hint: "Retomar" },
+        config: { mode: "ai_message", prompt_hint: "Resume" },
       },
       {
         id: "end",
         type: "end",
-        label: "Fim",
+        label: "End",
         position: { x: 0, y: 1 },
         config: { outcome: "converted" },
       },
@@ -254,7 +254,7 @@ it("aquisição com microssegundos exige valor completo e ACL é service-only", 
 });
 it("recibo aceito sobrevive à falha do callback e nova instância não repete transporte", async () => {
   const f = await fixture();
-  const input = { tenantId: f.org, leadId: f.contact, jobId: f.job, seq: 1, body: "Retomar" };
+  const input = { tenantId: f.org, leadId: f.contact, jobId: f.job, seq: 1, body: "Resume" };
   const send = vi.fn(async (key: string, id: string) => {
     await pool.query(
       "insert into messages(id,organization_id,contact_id,conversation_id,channel_session_id,direction,type,status,body,metadata) select $1,$2,$3,conversation_id,(select channel_session_id from conversations where id=conversation_id),'outbound','text','sent','Retomar',$4 from followup_enrollments where id=$5",

@@ -186,8 +186,8 @@ function funilComDatas() {
     settings: {
       fields: [
         { key: "data_inicio", label: "Embarque", type: "date" },
-        { key: "data_fim", label: "Retorno", type: "date" },
-        { key: "observacoes", label: "Observações", type: "textarea" },
+        { key: "data_fim", label: "Follow-up", type: "date" },
+        { key: "observacoes", label: "Notes", type: "textarea" },
       ],
     },
   } as Linha;
@@ -332,7 +332,7 @@ describe("GET /api/v1/agenda/datas-dos-negocios", () => {
 
   it("campo de data que sumiu do funil: 422, para a tela esquecer a escolha", async () => {
     const semOcampo = funilComDatas();
-    semOcampo.settings = { fields: [{ key: "data_fim", label: "Retorno", type: "date" }] };
+    semOcampo.settings = { fields: [{ key: "data_fim", label: "Follow-up", type: "date" }] };
     const { cliente } = fakeDb({ pipelines: [semOcampo] });
     vi.mocked(createClient).mockResolvedValue(cliente);
 
@@ -434,8 +434,8 @@ describe("GET /api/v1/agenda/datas-dos-negocios", () => {
     expect(corpo.data.itens.map((i: { dia: string; rotulos: string[] }) => [i.dia, i.rotulos[0]])).toEqual([
       ["2026-03-10", "Embarque"],
       // #3221: o dia entre as pontas não é mais um buraco na grade.
-      ["2026-03-11", "Em andamento"],
-      ["2026-03-12", "Retorno"],
+      ["2026-03-11", "In progress"],
+      ["2026-03-12", "Follow-up"],
     ]);
   });
 

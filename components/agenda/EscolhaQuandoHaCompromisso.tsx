@@ -25,21 +25,21 @@ export const ESCOLHAS_DA_AGENDA: Array<{
 }> = [
   {
     valor: "adiar",
-    rotulo: "Adiar e enviar depois do horário",
+    rotulo: "Delay and send after the appointment",
     ajuda:
-      "A mensagem espera o atendimento terminar e sai logo depois. É o comportamento de sempre e o que continua valendo em quem nunca mexeu aqui.",
+      "The message waits for the appointment to end and goes out right after. It's the usual behavior and what still applies for anyone who never changed this.",
   },
   {
     valor: "enviar",
-    rotulo: "Enviar mesmo assim",
+    rotulo: "Send anyway",
     ajuda:
-      "A mensagem sai na hora, mesmo com atendimento marcado. Serve para o pós-atendimento e o aniversário, que perdem o sentido se esperarem.",
+      "The message goes out right away, even with an appointment booked. Useful for after-appointment and birthday messages, which lose their meaning if they wait.",
   },
   {
     valor: "nao_enviar",
-    rotulo: "Não enviar",
+    rotulo: "Don't send",
     ajuda:
-      "A mensagem não sai e o pulo fica registrado na Atividade com o motivo “contato com horário marcado”, para a equipe saber que a automação passou.",
+      "The message doesn't go out and the skip is recorded in Activity with the reason “contact with appointment booked”, so the team knows the automation passed.",
   },
 ];
 
@@ -62,10 +62,10 @@ export function EscolhaQuandoHaCompromisso({
 
   return (
     <div className="space-y-1">
-      <Label id={`${grupo}-rotulo`}>{t("Quando o contato tiver horário marcado")}</Label>
+      <Label id={`${grupo}-rotulo`}>{t("When the contact has an appointment booked")}</Label>
       <p className="text-xs text-muted-foreground">
         {t(
-          "Em qualquer das três continuam valendo o descadastro do contato, a janela de envio do número e o limite diário.",
+          "In any of the three, the contact's unsubscribe, the number's sending window and the daily limit still apply.",
         )}
       </p>
       <div role="radiogroup" aria-labelledby={`${grupo}-rotulo`} className="space-y-1">

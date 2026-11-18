@@ -55,13 +55,13 @@ export const ancoraDoMapeamento = (pipelineId: string) => `mapeamento-${pipeline
  * adivinhar o vocabulário de CRM.
  */
 const QUANDO_ACONTECE: Readonly<Record<LeadStage, string>> = {
-  new: "a pessoa acabou de chamar e ninguém respondeu ainda",
-  contacted: "o agente já respondeu pela primeira vez",
-  qualifying: "o agente está entendendo o que a pessoa precisa",
-  qualified: "o agente já entendeu a necessidade",
-  negotiating: "conversa de preço, proposta ou agendamento",
-  won: "a pessoa fechou",
-  lost: "a pessoa desistiu ou parou de responder",
+  new: "the person just reached out and no one has replied yet",
+  contacted: "the agent has already replied for the first time",
+  qualifying: "the agent is figuring out what the person needs",
+  qualified: "the agent has already understood the need",
+  negotiating: "conversation about price, proposal, or scheduling",
+  won: "the person closed",
+  lost: "the person gave up or stopped responding",
 } as const;
 
 /**
@@ -115,21 +115,21 @@ export function motivoDaListaVazia(
     // Sem direção ("acima"): o passo que segura a etapa pode estar em qualquer
     // linha, inclusive abaixo desta.
     return t(
-      "As etapas que serviriam para este passo já estão sendo usadas por outros passos. Libere uma delas para poder escolhê-la aqui.",
+      "The stages that would work for this step are already being used by other steps. Free one of them up to be able to choose it here.",
     );
   }
   if (passo === "won") {
     return t(
-      "Este funil não tem nenhuma etapa marcada como fechamento, então não há para onde levar o card quando a pessoa fecha. Marque uma etapa como «aqui o cliente fecha» em «Etapas deste funil».",
+      "This pipeline has no stage marked as closing, so there's nowhere to move the card when the person closes. Mark a stage as «this is where the client closes» in «Stages of this pipeline».",
     );
   }
   if (passo === "lost") {
     return t(
-      "Este funil não tem nenhuma etapa marcada como perda, então não há para onde levar o card quando a pessoa desiste. Marque uma etapa como «aqui o cliente desiste» em «Etapas deste funil».",
+      "This pipeline has no stage marked as lost, so there's nowhere to move the card when the person gives up. Mark a stage as «this is where the client gives up» in «Stages of this pipeline».",
     );
   }
   return t(
-    "Este funil só tem etapas de fechamento e de perda, então não há etapa comum para receber o card neste passo. Crie as etapas do meio do caminho em «Etapas deste funil».",
+    "This pipeline only has closing and lost stages, so there's no regular stage to receive the card at this step. Create the stages in between in «Stages of this pipeline».",
   );
 }
 
@@ -164,11 +164,11 @@ export function mensagemDeErro(
   if (e instanceof ApiError) {
     if (e.status === 409 || e.status === 422) return t(e.message);
     if (e.status === 401)
-      return t("Sua sessão expirou. Entre de novo para salvar suas escolhas.");
+      return t("Your session expired. Sign in again to save your choices.");
     if (e.status === 403)
-      return t("Você não tem permissão para mudar a configuração deste funil.");
+      return t("You don't have permission to change this pipeline's settings.");
   }
-  return t("Não deu para salvar agora. Tente de novo em instantes.");
+  return t("Couldn't save right now. Try again in a moment.");
 }
 
 function iguais(a: MapaDoAgente, b: MapaDoAgente): boolean {
@@ -206,14 +206,14 @@ export function AgentMappingSection({
   if (consulta.isError) {
     return (
       <p className="text-sm text-text-muted" data-testid="mapeamento-erro-leitura">
-        {t("Não foi possível carregar as etapas deste funil agora. Recarregue a página.")}
+        {t("Couldn't load this pipeline's stages right now. Reload the page.")}
       </p>
     );
   }
   if (!data || !rascunho) {
     return (
       <p className="text-sm text-text-muted" data-testid="mapeamento-carregando">
-        {t("Carregando as etapas deste funil…")}
+        {t("Loading this pipeline's stages…")}
       </p>
     );
   }
@@ -238,7 +238,7 @@ export function AgentMappingSection({
       // Sucesso em toast, igual ao resto da tela (e do app). O ERRO fica inline
       // e persistente de propósito: ele explica por que as escolhas na frente do
       // usuário mudaram sozinhas, e um toast some antes de ele ler.
-      onSuccess: () => toast.success(t("Escolhas salvas.")),
+      onSuccess: () => toast.success(t("Choices saved.")),
       onError: (e) => setErro(mensagemDeErro(e, t)),
     });
   }
@@ -254,10 +254,10 @@ export function AgentMappingSection({
             se chama Funis e trata dos funis do tenant. Duas coisas diferentes
             com o mesmo nome, na mesma tela, fazem o dono da clínica procurar um
             segundo funil que não existe. O título diz o que a seção FAZ. */}
-        <h3 className="text-sm font-semibold">{t("Para onde o card vai em cada passo")}</h3>
+        <h3 className="text-sm font-semibold">{t("Where the card goes at each step")}</h3>
         <p className="max-w-3xl text-sm leading-relaxed text-text-muted">
           {t(
-            "Quando o agente avança no atendimento, o card do cliente pode andar sozinho no seu funil. Escolha para qual etapa ele vai em cada momento. Deixar em «não mover» é uma escolha válida — o card fica onde está e o agente segue trabalhando.",
+            "When the agent moves the conversation forward, the client's card can move on its own in your pipeline. Choose which stage it goes to at each moment. Leaving it at «don't move» is a valid choice — the card stays where it is and the agent keeps working.",
           )}
         </p>
       </div>
@@ -301,7 +301,7 @@ export function AgentMappingSection({
                           href={`#${ancoraEtapas}`}
                           data-testid={`ir-para-etapas-${passo}`}
                         >
-                          {t("Ir para as etapas do funil")}
+                          {t("Go to the pipeline stages")}
                         </a>
                         .
                       </>
@@ -313,13 +313,13 @@ export function AgentMappingSection({
                     onValueChange={(v) => escolher(passo, v)}
                   >
                     <SelectTrigger
-                      aria-label={`${t("Etapa para")} «${t(ROTULO_DO_PASSO[passo])}»`}
+                      aria-label={`${t("Stage for")} «${t(ROTULO_DO_PASSO[passo])}»`}
                       data-testid={`etapa-${passo}`}
                     >
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value={SEM_ETAPA}>{t("Não mover o card")}</SelectItem>
+                      <SelectItem value={SEM_ETAPA}>{t("Don't move the card")}</SelectItem>
                       {opcoes.map((e) => (
                         <SelectItem key={e.id} value={e.id}>
                           {e.name}
@@ -343,7 +343,7 @@ export function AgentMappingSection({
           <p className="text-sm leading-relaxed">
             {erro}{" "}
             {t(
-              "As escolhas voltaram para o que está gravado agora — confira e escolha de novo.",
+              "The choices went back to what's currently saved — review and choose again.",
             )}
           </p>
         </Card>
@@ -351,7 +351,7 @@ export function AgentMappingSection({
 
       <div className="flex items-center justify-end gap-3">
         <Button onClick={enviar} disabled={!mudou || gravando} data-testid="salvar-mapeamento">
-          {gravando ? t("Salvando…") : t("Salvar estas escolhas")}
+          {gravando ? t("Saving…") : t("Save these choices")}
         </Button>
       </div>
     </div>

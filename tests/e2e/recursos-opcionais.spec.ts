@@ -68,20 +68,20 @@ test("admin da empresa acha os recursos opcionais e o Ajustar leva à tela certa
   await page.getByRole("link", { name: /Recursos opcionais/ }).first().click();
   await expect(page).toHaveURL(/\/app\/settings\/recursos$/);
 
-  await expect(page.getByRole("heading", { level: 1, name: "Recursos opcionais" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Módulos desta instalação" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Da sua empresa" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Em cada agente" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Optional features" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "This installation's modules" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your company's" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "In each agent" })).toBeVisible();
 
   const linha = page.locator('[data-recurso="conversa_fica_com_quem_atendeu"]');
-  await expect(linha).toContainText("A conversa fica com quem atendeu");
+  await expect(linha).toContainText("The conversation stays with whoever handled it");
   // O estado vem lido, não um placeholder: é um dos dois rótulos de chave da empresa.
   await expect(linha).toContainText(/Ligado|Desligado/);
   await page.screenshot({ path: evidencia("empresa.png"), fullPage: true });
 
   await linha.getByRole("link", { name: /Ajustar/ }).click();
   await expect(page).toHaveURL(/\/app\/settings\/atendimento$/);
-  await expect(page.getByRole("heading", { level: 1, name: "Distribuição de atendimento" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Conversation distribution" })).toBeVisible();
 });
 
 test("dono do servidor vê a porta Recursos opcionais e os três blocos no Admin", async ({ page }) => {
@@ -91,13 +91,13 @@ test("dono do servidor vê a porta Recursos opcionais e os três blocos no Admin
   await loginComoDono(page, lerCreds());
 
   await page.goto("/admin");
-  await page.getByRole("link", { name: "Recursos opcionais" }).first().click();
+  await page.getByRole("link", { name: "Optional features" }).first().click();
   await expect(page).toHaveURL(/\/admin\/sistema$/);
 
-  await expect(page.getByRole("heading", { level: 1, name: "Recursos opcionais" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Módulos", exact: true })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Comportamento", exact: true })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Depende do servidor" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Optional features" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Modules", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Behavior", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Depends on the server" })).toBeVisible();
 
   // Só leitura, com estado detectado — e nada que se pareça com valor de segredo.
   const email = page.locator('[data-recurso="email"]');
@@ -130,8 +130,8 @@ test("liga um módulo, a tela diz onde ele aparece, e a porta está lá no CRM",
   await afirmarDonoDoServidor(lerCreds().users.dono!.email);
   await loginComoDono(page, lerCreds());
 
-  const PORTA = "Empresas";
-  const chave = page.getByRole("switch", { name: "Empresas e pessoas (venda para empresas)" });
+  const PORTA = "Companies";
+  const chave = page.getByRole("switch", { name: "Companies and people (B2B sales)" });
 
   await test.step("a tela diz onde o módulo vai aparecer ANTES de ligar", async () => {
     await page.goto("/admin/sistema");

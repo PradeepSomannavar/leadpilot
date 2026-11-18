@@ -51,7 +51,7 @@ async function login(page: Page, email: string, senha: string): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(senha);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app/, { timeout: 60_000 });
 }
 
@@ -137,18 +137,18 @@ test.describe("Minhas tarefas no celular — o que o lembrete abre", () => {
       "o navegador precisa se apresentar como toque (pointer: coarse, hover: none)",
     ).toBe(true);
 
-    const seletor = tela.getByRole("combobox", { name: "Responsável" });
-    await expect(seletor).toContainText("Minhas");
+    const seletor = tela.getByRole("combobox", { name: "Owner" });
+    await expect(seletor).toContainText("Mine");
     const hSeletor = await altura(seletor);
     expect(hSeletor, `"Responsável" com ${hSeletor}px de altura — alvo de dedo é 44px`).toBeGreaterThanOrEqual(44);
-    for (const nome of ["Atualizar", "Nova tarefa"]) {
+    for (const nome of ["Refresh", "New task"]) {
       const h = await altura(tela.getByRole("button", { name: nome, exact: true }));
       expect(h, `"${nome}" com ${h}px de altura — alvo de dedo é 44px`).toBeGreaterThanOrEqual(44);
     }
-    await expect(tela.getByRole("button", { name: "Calendário", exact: true })).toBeHidden();
+    await expect(tela.getByRole("button", { name: "Calendar", exact: true })).toBeHidden();
 
     const minha = linha(page, MINHA);
-    const caixa = minha.getByRole("checkbox", { name: "Marcar como concluída" });
+    const caixa = minha.getByRole("checkbox", { name: "Mark as complete" });
     const alcance = await caixa.evaluate((el) => {
       const r = el.getBoundingClientRect();
       const cx = r.left + r.width / 2;
@@ -167,7 +167,7 @@ test.describe("Minhas tarefas no celular — o que o lembrete abre", () => {
     expect(alcance.desenho, "o desenho da caixa continua pequeno").toBeLessThan(24);
     expect(alcance.acertos, "a 20px do centro, o toque ainda cai na caixa").toEqual([true, true, true, true]);
 
-    const lapis = minha.getByRole("button", { name: "Editar a tarefa" });
+    const lapis = minha.getByRole("button", { name: "Edit the task" });
     const medidaDoLapis = await lapis.evaluate((el) => {
       const r = el.getBoundingClientRect();
       return { w: r.width, h: r.height, opacidade: Number(getComputedStyle(el.parentElement!).opacity) };
@@ -187,7 +187,7 @@ test.describe("Minhas tarefas no celular — o que o lembrete abre", () => {
     expect(sobraNoMain, `o conteúdo rola ${sobraNoMain}px para o lado dentro do <main>`).toBeLessThanOrEqual(1);
 
     await seletor.tap();
-    await page.getByRole("option", { name: "Todos", exact: true }).tap();
+    await page.getByRole("option", { name: "All", exact: true }).tap();
     await expect(tela.getByText(ALHEIA, { exact: true })).toBeVisible({ timeout: 30_000 });
     await expect(tela.getByText(MINHA, { exact: true })).toBeVisible();
     await captura(page, "02-todos");

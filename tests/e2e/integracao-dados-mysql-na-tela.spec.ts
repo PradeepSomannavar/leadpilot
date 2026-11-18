@@ -125,7 +125,7 @@ test.describe("Motor e aviso na tela", () => {
     creds = await loginComoAdmin(page, creds);
     await page.goto("/app/integracao-dados");
     const cartaoMysql = page.locator("div.p-4", { has: page.getByRole("link", { name: NOME_MYSQL }) });
-    await cartaoMysql.getByRole("button", { name: "Editar" }).click();
+    await cartaoMysql.getByRole("button", { name: "Edit" }).click();
     await expect(page.locator("#ext-motor")).toBeDisabled();
     await expect(page.locator("#ext-motor")).toContainText("MySQL");
     await expect(page.getByText(/O tipo de banco não muda depois de criado/)).toBeVisible();
@@ -137,7 +137,7 @@ test.describe("Motor e aviso na tela", () => {
   test("3. criar sugere a porta do motor, mas não mexe na que a pessoa digitou", async ({ page }) => {
     creds = await loginComoAdmin(page, creds);
     await page.goto("/app/integracao-dados");
-    await page.getByRole("button", { name: "Nova conexão" }).click();
+    await page.getByRole("button", { name: "New connection" }).click();
     await expect(page.locator("#ext-port")).toHaveValue("5432");
     await page.locator("#ext-motor").click();
     await page.getByRole("option", { name: "MySQL" }).click();

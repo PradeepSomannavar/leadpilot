@@ -65,7 +65,7 @@ export async function semear(c: Contexto) {
     id, title: demo(title), title_es: null, body: demo(body), body_es: null, required: true, conditional: false,
   });
   const SECOES = [
-    secao("resumo", "Resumo", "Proposta de {{project.name}} para {{client.name}}, na Clínica Bem Viver."),
+    secao("resumo", "Summary", "Proposta de {{project.name}} para {{client.name}}, na Clínica Bem Viver."),
     secao("objetivo", "Objetivo do tratamento", "{{project.objective}}"),
     secao("investimento", "Investimento", "Valor total: {{investment.total_formatted}}. Esta proposta vale {{commercial_terms.validity_days}} dias."),
   ];

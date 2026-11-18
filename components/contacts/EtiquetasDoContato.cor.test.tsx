@@ -131,9 +131,9 @@ function renderarCampo(props: Partial<Parameters<typeof EtiquetasDoContato>[0]> 
   return { onChange, onDefinirCor };
 }
 
-const campo = () => screen.getByLabelText("Adicionar etiqueta");
+const campo = () => screen.getByLabelText("Add tag");
 /** A confirmação da paleta — o rodapé do `DialogoDeNovaEtiqueta`. */
-const confirmarPaleta = () => screen.getByRole("button", { name: "Adicionar tag" });
+const confirmarPaleta = () => screen.getByRole("button", { name: "Add tag" });
 
 const CONTATO = {
   id: "ct-3235",
@@ -206,12 +206,12 @@ describe("EtiquetasDoContato — a cor na ficha (issue #3235)", () => {
     // A paleta abre com o tom que a etiqueta JÁ tem: confirmar sem mexer nele
     // não pode apagar a cor que estava lá (#2771).
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Azul" })).toHaveAttribute(
+      expect(screen.getByRole("button", { name: "Blue" })).toHaveAttribute(
         "aria-pressed",
         "true",
       ),
     );
-    await user.click(screen.getByRole("button", { name: "Roxo" }));
+    await user.click(screen.getByRole("button", { name: "Purple" }));
     await user.click(confirmarPaleta());
 
     expect(onChange).toHaveBeenCalledWith(["VIP"]);
@@ -225,7 +225,7 @@ describe("EtiquetasDoContato — a cor na ficha (issue #3235)", () => {
     const sugestao = await screen.findByTestId("sugestao-vip");
     await waitFor(() => expect(mesmaCor(sugestao, AZUL)).toBe(true));
     await user.click(sugestao);
-    await user.click(await screen.findByRole("button", { name: "Azul" }));
+    await user.click(await screen.findByRole("button", { name: "Blue" }));
     await user.click(confirmarPaleta());
 
     expect(onChange).toHaveBeenCalledWith(["VIP"]);
@@ -238,7 +238,7 @@ describe("EtiquetasDoContato — a cor na ficha (issue #3235)", () => {
 
     await user.type(campo(), "cliente diamante");
     await user.click(screen.getByTestId("criar-etiqueta"));
-    await user.click(await screen.findByRole("button", { name: "Roxo" }));
+    await user.click(await screen.findByRole("button", { name: "Purple" }));
     await user.click(confirmarPaleta());
 
     expect(onChange).toHaveBeenCalledWith(["cliente diamante"]);
@@ -251,7 +251,7 @@ describe("EtiquetasDoContato — a cor na ficha (issue #3235)", () => {
 
     await user.type(campo(), "cliente diamante");
     await user.click(screen.getByTestId("criar-etiqueta"));
-    await user.click(await screen.findByRole("button", { name: "Sem cor" }));
+    await user.click(await screen.findByRole("button", { name: "No color" }));
     await user.click(confirmarPaleta());
 
     expect(onChange).toHaveBeenCalledWith(["cliente diamante"]);
@@ -288,7 +288,7 @@ describe("EditContactDialog — a ficha entrega a paleta a quem pode mexer no vo
     );
 
     await user.click(await screen.findByRole("button", { name: "Cor da etiqueta VIP" }));
-    await user.click(await screen.findByRole("button", { name: "Roxo" }));
+    await user.click(await screen.findByRole("button", { name: "Purple" }));
 
     await waitFor(() =>
       expect(apiClient.post).toHaveBeenCalledWith("/api/v1/tags/vocabulario", {
@@ -317,7 +317,7 @@ describe("EditContactDialog — a ficha entrega a paleta a quem pode mexer no vo
     await user.click(await screen.findByTestId("sugestao-vip"));
     // Sem paleta: o chip entra na ficha, que é o comportamento de antes.
     expect(await screen.findByRole("button", { name: "Remover etiqueta VIP" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Adicionar tag" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add tag" })).toBeNull();
     expect(apiClient.post).not.toHaveBeenCalled();
   });
 });
@@ -332,9 +332,9 @@ describe("NewContactDialog — o contato novo também nasce com etiqueta colorid
     await waitFor(() => expect(mesmaCor(sugestao, AZUL)).toBe(true));
 
     await user.click(sugestao);
-    await user.click(await screen.findByRole("button", { name: "Roxo" }));
+    await user.click(await screen.findByRole("button", { name: "Purple" }));
     await user.click(confirmarPaleta());
-    await user.click(screen.getByRole("button", { name: "Criar contato" }));
+    await user.click(screen.getByRole("button", { name: "Create contact" }));
 
     await waitFor(() =>
       expect(mutateCriar).toHaveBeenCalledWith(expect.objectContaining({ tags: ["vip"] })),
@@ -354,7 +354,7 @@ describe("NewContactDialog — o contato novo também nasce com etiqueta colorid
 
     await user.type(screen.getByLabelText("Email"), "joana@exemplo.com");
     await user.type(campo(), "recompra");
-    await user.click(screen.getByRole("button", { name: "Criar contato" }));
+    await user.click(screen.getByRole("button", { name: "Create contact" }));
 
     await waitFor(() =>
       expect(mutateCriar).toHaveBeenCalledWith(expect.objectContaining({ tags: ["recompra"] })),
@@ -381,7 +381,7 @@ describe("NewContactDialog — o contato novo também nasce com etiqueta colorid
     remontar(false);
     remontar(true);
     await user.type(screen.getByLabelText("Email"), "joana@exemplo.com");
-    await user.click(screen.getByRole("button", { name: "Criar contato" }));
+    await user.click(screen.getByRole("button", { name: "Create contact" }));
 
     await waitFor(() => expect(mutateCriar).toHaveBeenCalled());
     expect(mutateCriar).toHaveBeenCalledWith(expect.not.objectContaining({ tags: expect.anything() }));

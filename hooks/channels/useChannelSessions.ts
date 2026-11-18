@@ -38,7 +38,7 @@ export function channelLabel(
   c: Pick<ChannelSession, "display_name" | "phone_number" | "waha_session_name">,
   t: (texto: string) => string = (texto) => texto,
 ): string {
-  return c.display_name || c.phone_number || c.waha_session_name || t("Número sem nome");
+  return c.display_name || c.phone_number || c.waha_session_name || t("Unnamed number");
 }
 
 /**

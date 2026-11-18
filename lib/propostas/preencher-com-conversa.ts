@@ -17,7 +17,7 @@ export interface SugestaoDeValor {
 export function linhaDaMensagem(direction: string, body: string | null): string | null {
   const texto = (body ?? "").trim();
   if (texto === "") return null;
-  const quem = direction === "inbound" ? "Cliente" : "Atendente";
+  const quem = direction === "inbound" ? "Client" : "Agent";
   return `${quem}: ${texto}`;
 }
 

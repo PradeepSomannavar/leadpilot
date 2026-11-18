@@ -75,7 +75,7 @@ const TEXTO_LONGO = "texto ".repeat(20);
 
 const MODELO_OK = {
   nome: "Portal imobiliário",
-  sections: [{ id: "resumo", title: "Resumo", titleEs: null, body: "Texto.", bodyEs: null, required: true, conditional: false }],
+  sections: [{ id: "resumo", title: "Summary", titleEs: null, body: "Texto.", bodyEs: null, required: true, conditional: false }],
   sectionOrder: ["resumo"],
 };
 

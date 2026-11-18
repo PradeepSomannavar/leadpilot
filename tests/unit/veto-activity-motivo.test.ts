@@ -29,7 +29,7 @@ describe("vetoReason — a frase da linha 'Não enviei'", () => {
   });
 
   it("os outros motivos seguem como eram", () => {
-    expect(vetoReason("stop", "opted_out")).toBe("Não enviei: o contato pediu para parar de receber mensagens");
+    expect(vetoReason("stop", "opted_out")).toBe("Didn't send: the contact asked to stop receiving messages");
     expect(vetoReason("gate_novo", "cod_x")).toBe('Não enviei: bloqueado pela regra "gate_novo" (cod_x)');
   });
 });

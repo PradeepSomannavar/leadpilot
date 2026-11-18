@@ -49,28 +49,28 @@ export function OwnerBadge({
     // Mesma geometria dos outros dois estados (disco de 24px + rótulo), para o
     // rodapé do card não mudar de altura conforme o lead tem dono ou não.
     return (
-      <div className="flex items-center gap-1.5" aria-label={t("Sem responsável")}>
+      <div className="flex items-center gap-1.5" aria-label={t("No owner")}>
         <span
           className={`${compacto ? "h-4 w-4" : "h-6 w-6"} shrink-0 rounded-full border border-dashed border-border-strong`}
           aria-hidden
         />
         <span className={`truncate text-text-muted ${compacto ? "text-[10px]" : "text-xs"}`}>
-          {t("Sem responsável")}
+          {t("No owner")}
         </span>
       </div>
     );
   }
 
   const isAgent = ownerKind === "ai";
-  const label = ownerName ?? t(isAgent ? "Agente" : "Responsável");
+  const label = ownerName ?? t(isAgent ? "Agent" : "Owner");
   const versionSuffix = isAgent && agentVersion != null ? ` · v${agentVersion}` : "";
-  const saiuSuffix = !isAgent && foraDaEquipe ? ` · ${t("Fora da equipe")}` : "";
+  const saiuSuffix = !isAgent && foraDaEquipe ? ` · ${t("No longer on the team")}` : "";
   const fullLabel = `${label}${versionSuffix}${saiuSuffix}`;
 
   return (
     <div
       className="flex items-center gap-1.5"
-      aria-label={`${t("Responsável")}: ${fullLabel}`}
+      aria-label={`${t("Owner")}: ${fullLabel}`}
       title={fullLabel}
     >
       <span

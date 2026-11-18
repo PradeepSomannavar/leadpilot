@@ -120,7 +120,7 @@ export function AudioPlayer({ messageId, isOutbound, src, mime }: Props) {
     };
   }, [podeConverter, mime]);
 
-  if (failed) return <MediaUnavailable kind="Áudio" className="h-12 w-60" />;
+  if (failed) return <MediaUnavailable kind="Audio" className="h-12 w-60" />;
 
   // ponytail: OGG streams report Infinity at loadedmetadata; self-heal when refined
   const safeDuration = Number.isFinite(duration) && duration > 0 ? duration : 0;
@@ -145,7 +145,7 @@ export function AudioPlayer({ messageId, isOutbound, src, mime }: Props) {
       // Teto de conversões (429) ou conversor ocupado (503) é espera, não
       // defeito: o botão fica, e o próximo toque tenta de novo.
       if (resposta.status === 429 || resposta.status === 503) {
-        toast.warning(t("Muitas conversões de áudio seguidas. Tente em um minuto."));
+        toast.warning(t("Too many audio conversions in a row. Try again in a minute."));
         return;
       }
       if (!resposta.ok) throw new Error(String(resposta.status));
@@ -196,7 +196,7 @@ export function AudioPlayer({ messageId, isOutbound, src, mime }: Props) {
       />
       <button
         type="button"
-        aria-label={playing ? t("Pausar áudio") : t("Reproduzir áudio")}
+        aria-label={playing ? t("Pause audio") : t("Play audio")}
         aria-busy={carregando || undefined}
         onClick={toggle}
         className={cn(
@@ -217,8 +217,8 @@ export function AudioPlayer({ messageId, isOutbound, src, mime }: Props) {
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <input
           type="range"
-          aria-label={t("Progresso do áudio")}
-          aria-valuetext={`${fmt(current)} ${t("de")} ${fmt(safeDuration)}`}
+          aria-label={t("Audio progress")}
+          aria-valuetext={`${fmt(current)} ${t("of")} ${fmt(safeDuration)}`}
           min="0"
           max={String(safeDuration || 1)}
           step="0.1"
@@ -233,7 +233,7 @@ export function AudioPlayer({ messageId, isOutbound, src, mime }: Props) {
       {/* O alvo tem 44px no toque; a pílula visível continua pequena, por dentro. */}
       <button
         type="button"
-        aria-label={`${t("Velocidade de reprodução")}: ${RATES[rateIdx]}x`}
+        aria-label={`${t("Playback speed")}: ${RATES[rateIdx]}x`}
         onClick={cycleRate}
         className="flex min-h-11 min-w-11 shrink-0 items-center justify-center lg:min-h-0 lg:min-w-0"
       >

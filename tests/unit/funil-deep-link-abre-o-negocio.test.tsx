@@ -49,10 +49,10 @@ const PIPELINE = "p-1";
 
 /** Dois negócios, em etapas diferentes — o `leadInicial` tem de escolher UM. */
 const quadro = {
-  pipeline: { id: PIPELINE, name: "Origem", settings: null },
+  pipeline: { id: PIPELINE, name: "Source", settings: null },
   stages: [
-    { id: "s-1", name: "Novo", position: 0, is_won: false, is_lost: false, is_archived: false },
-    { id: "s-2", name: "Contato", position: 1, is_won: false, is_lost: false, is_archived: false },
+    { id: "s-1", name: "New", position: 0, is_won: false, is_lost: false, is_archived: false },
+    { id: "s-2", name: "Contact", position: 1, is_won: false, is_lost: false, is_archived: false },
   ],
   leads: [
     { id: "l-0", title: "Primeiro", stage_id: "s-1", position_in_stage: 1000 },
@@ -82,7 +82,7 @@ describe("quadro do funil — `?lead=` abre o negócio certo (#3004)", () => {
     // O SEGUNDO negócio (não o primeiro da lista) e a etapa dele.
     expect(screen.getByTestId("dossie-aberto")).toHaveTextContent("l-1@Contato");
     expect(capturado.dossies).toEqual([
-      { leadId: "l-1", stageName: "Contato", pipelineId: PIPELINE },
+      { leadId: "l-1", stageName: "Contact", pipelineId: PIPELINE },
     ]);
   });
 

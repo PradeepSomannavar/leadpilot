@@ -26,10 +26,10 @@ export function PushProntoNesteEndereco() {
         data-testid="push-status-sem-https"
         className="border-amber-500/40 bg-amber-50/40 p-4 text-sm dark:bg-amber-900/10"
       >
-        <p className="font-medium">{t("Nesta instalação, os avisos só aparecem com o site aberto.")}</p>
+        <p className="font-medium">{t("In this installation, notifications only appear with the site open.")}</p>
         <p className="mt-2 text-muted-foreground">
           {t(
-            "Este endereço não usa conexão segura (https), e sem ela nenhum navegador entrega aviso com o site fechado. Quem administra o servidor pode ligar um domínio com https.",
+            "This address does not use a secure connection (https), and without it no browser delivers notifications with the site closed. Whoever administers the server can set up a domain with https.",
           )}
         </p>
       </Card>
@@ -41,7 +41,7 @@ export function PushProntoNesteEndereco() {
       className="border-amber-500/40 bg-amber-50/40 p-4 text-sm dark:bg-amber-900/10"
     >
       {t(
-        "Email ainda não está disponível. In-app (toast) e Push (Chrome) já funcionam para todas as categorias, inclusive com a aba fechada.",
+        "Email isn't available yet. In-app (toast) and Push (Chrome) already work for every category, including with the tab closed.",
       )}
     </Card>
   );

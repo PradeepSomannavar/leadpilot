@@ -166,7 +166,7 @@ export async function GET(
   const ativa = await orgAtivaDaApi(user, requestId);
   if (!ativa.ok) return ativa.response;
   const activeOrg = ativa.org;
-  if (!activeOrg) return fail("forbidden_tenant", "Nenhuma organização ativa.", 403, { requestId });
+  if (!activeOrg) return fail("forbidden_tenant", "No active organization.", 403, { requestId });
 
   const supabase = await createClient();
   const { data: session } = await supabase
@@ -175,7 +175,7 @@ export async function GET(
     .eq("organization_id", activeOrg.orgId)
     .eq("id", id)
     .maybeSingle();
-  if (!session) return fail("not_found", "Canal não encontrado.", 404, { requestId });
+  if (!session) return fail("not_found", "Channel not found.", 404, { requestId });
 
   const impact =
     req.nextUrl.searchParams.get("impact") === "1"
@@ -333,7 +333,7 @@ export async function DELETE(
   if (!authz.ok) return authz.response;
   const t = (texto: string) => traduzir(texto, authz.user.idioma);
   const { user, org: activeOrg } = authz;
-  if (await mfaEmDivida()) return fail("mfa_required", "Confirme a verificação em duas etapas.", 403, { requestId });
+  if (await mfaEmDivida()) return fail("mfa_required", "Confirm two-step verification.", 403, { requestId });
 
   const supabase = await createClient();
   const { data: session } = await supabase
@@ -344,7 +344,7 @@ export async function DELETE(
     .eq("organization_id", activeOrg.orgId)
     .eq("id", id)
     .maybeSingle();
-  if (!session) return fail("not_found", t("Canal não encontrado."), 404, { requestId });
+  if (!session) return fail("not_found", t("Channel not found."), 404, { requestId });
 
   const impact = await loadDeletionImpact(activeOrg.orgId, id);
   const arquivar = impact.outcome === "archive";
@@ -378,7 +378,7 @@ export async function DELETE(
     if (!waha) {
       return fail(
         "waha_not_configured",
-        t("O WhatsApp (WAHA) não está configurado neste ambiente (faltam WAHA_API_BASE_URL e/ou WAHA_API_KEY) — sem ele o número não pode ser desconectado do aparelho."),
+        t("WhatsApp (WAHA) isn't configured in this environment (WAHA_API_BASE_URL and/or WAHA_API_KEY are missing) — without it, the number can't be disconnected from the device."),
         503,
         { requestId },
       );
@@ -470,7 +470,7 @@ export async function DELETE(
       if (session.zernio_credencial_da_instalacao === true) {
         return fail(
           "upstream_unavailable",
-          t("O provedor não confirmou a remoção do número. A conexão continua aqui: tente excluir de novo em alguns minutos."),
+          t("The provider didn't confirm the number's removal. The connection stays here: try deleting again in a few minutes."),
           502,
           { requestId },
         );

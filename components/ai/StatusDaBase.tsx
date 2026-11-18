@@ -50,17 +50,17 @@ export function StatusDaBase({
     <Card className="space-y-2 p-4" data-testid="status-da-base">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-0.5">
-          <h3 className="text-sm font-medium">{t("Estado da base de conhecimento")}</h3>
+          <h3 className="text-sm font-medium">{t("Knowledge base status")}</h3>
           <p className="text-xs text-text-muted" data-testid="status-da-base-resumo">
-            {r.total} {t("materiais")} ·{" "}
+            {r.total} {t("materials")} ·{" "}
             <span className="text-success-fg">
-              {r.prontos} {t("prontos")}
+              {r.prontos} {t("ready")}
             </span>
             {r.preparando > 0 ? (
               <>
                 {" · "}
                 <span className="text-foreground">
-                  {r.preparando} {t("preparando")}
+                  {r.preparando} {t("preparing")}
                 </span>
               </>
             ) : null}
@@ -68,7 +68,7 @@ export function StatusDaBase({
               <>
                 {" · "}
                 <span className="text-warning-fg">
-                  {r.comErro} {t("com erro")}
+                  {r.comErro} {t("with error")}
                 </span>
               </>
             ) : null}
@@ -77,12 +77,12 @@ export function StatusDaBase({
         {r.preparando > 0 ? (
           <span className="flex items-center gap-1 text-xs text-text-muted">
             <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
-            {t("preparando o material…")}
+            {t("preparing the material…")}
           </span>
         ) : podeIndexar && r.comErro === 0 && r.prontos === r.total ? (
           <span className="flex items-center gap-1 text-xs text-success-fg">
             <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />
-            {t("tudo pronto")}
+            {t("all set")}
           </span>
         ) : null}
       </div>
@@ -91,7 +91,7 @@ export function StatusDaBase({
         <p className="flex items-start gap-1.5 text-xs text-warning-fg">
           <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
           {t(
-            "Alguns materiais falharam ao preparar. O motivo está no cartão de cada um; depois de corrigir, clique em “Preparar tudo de novo”.",
+            "Some materials failed to prepare. The reason is on each one's card; after fixing it, click “Prepare everything again”.",
           )}
         </p>
       ) : null}

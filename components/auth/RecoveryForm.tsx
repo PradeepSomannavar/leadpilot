@@ -27,9 +27,9 @@ export function RecoveryForm({ next }: RecoveryFormProps) {
     void enviar(() => submitRecoveryCode({ email, code }, next), (res) => {
       if (!res) return; // server-side redirect on success
       if (res.error === "service_unavailable") {
-        setError(t("Serviço de recuperação indisponível. Contate o administrador."));
+        setError(t("Recovery service unavailable. Contact the administrator."));
       } else {
-        setError(t("Código inválido ou já utilizado."));
+        setError(t("Invalid or already used code."));
       }
     });
   };
@@ -49,7 +49,7 @@ export function RecoveryForm({ next }: RecoveryFormProps) {
         />
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor="recovery-code">{t("Código de recuperação")}</Label>
+        <Label htmlFor="recovery-code">{t("Recovery code")}</Label>
         <Input
           id="recovery-code"
           inputMode="text"
@@ -62,7 +62,7 @@ export function RecoveryForm({ next }: RecoveryFormProps) {
           onChange={(e) => setCode(e.target.value.toUpperCase())}
         />
         <p className="text-xs text-muted-foreground">
-          {t("Use um dos 10 códigos que você salvou ao configurar a verificação em duas etapas.")}
+          {t("Use one of the 10 codes you saved when setting up two-factor verification.")}
         </p>
       </div>
 
@@ -77,7 +77,7 @@ export function RecoveryForm({ next }: RecoveryFormProps) {
       {semResposta && <AvisoSemResposta />}
 
       <Button type="submit" className="w-full" disabled={isPending}>
-        {isPending ? t("Validando…") : t("Recuperar acesso")}
+        {isPending ? t("Validating…") : t("Recover access")}
       </Button>
     </form>
   );

@@ -31,8 +31,8 @@ const CONTATO = "33333333-3333-4333-8333-333333333333";
 const CONTATO_DO_HANDLER = {
   id: CONTATO,
   organization_id: ORG,
-  name: "Cliente",
-  display_name: "Cliente",
+  name: "Client",
+  display_name: "Client",
   email: null,
   phone_number: "+5511999998888",
   tags: [],

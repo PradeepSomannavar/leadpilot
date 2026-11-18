@@ -29,10 +29,10 @@ type TipoDeFinalizacao = "nada" | "ia" | "skill" | "proximo_fluxo";
  * `EndForm.test.tsx` cobra a tradução de cada um.
  */
 export const ACOES_AO_FINALIZAR: ReadonlyArray<{ valor: TipoDeFinalizacao; rotulo: string }> = [
-  { valor: "nada", rotulo: "Nada (só encerra)" },
-  { valor: "ia", rotulo: "Devolver à IA" },
-  { valor: "skill", rotulo: "Chamar uma skill" },
-  { valor: "proximo_fluxo", rotulo: "Iniciar outro fluxo de atendimento" },
+  { valor: "nada", rotulo: "Nothing (just ends)" },
+  { valor: "ia", rotulo: "Return to AI" },
+  { valor: "skill", rotulo: "Call a skill" },
+  { valor: "proximo_fluxo", rotulo: "Start another support flow" },
 ];
 
 export function EndForm({
@@ -94,7 +94,7 @@ export function EndForm({
     };
     const parsed = endConfigSchema.safeParse(candidate);
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? t("Configuração inválida."));
+      setError(parsed.error.issues[0]?.message ?? t("Invalid configuration."));
       return;
     }
     setError(null);
@@ -107,7 +107,7 @@ export function EndForm({
     <div className="space-y-3">
       {!deRoteiro && (
         <div className="space-y-2">
-          <Label htmlFor="end-outcome">{t("Resultado")}</Label>
+          <Label htmlFor="end-outcome">{t("Result")}</Label>
           <Select
             value={outcome}
             onValueChange={(v) => {
@@ -131,7 +131,7 @@ export function EndForm({
       )}
 
       <div className="space-y-2">
-        <Label htmlFor="end-note">{t("Nota (opcional)")}</Label>
+        <Label htmlFor="end-note">{t("Note (optional)")}</Label>
         <Textarea
           id="end-note"
           maxLength={200}
@@ -145,7 +145,7 @@ export function EndForm({
 
       {deRoteiro && (
         <div className="space-y-2 border-t border-border pt-3">
-          <Label htmlFor="end-finish">{t("Ao concluir, o que fazer")}</Label>
+          <Label htmlFor="end-finish">{t("When it finishes, what to do")}</Label>
           <Select
             value={finishTipo}
             onValueChange={(v) => {
@@ -166,12 +166,12 @@ export function EndForm({
             </SelectContent>
           </Select>
           <p className="text-xs text-text-muted">
-            {t("Vale para o fluxo de atendimento: o que acontece quando o cliente completa as perguntas.")}
+            {t("Applies to the support flow: what happens when the client finishes the questions.")}
           </p>
 
           {finishTipo === "ia" && (
             <div className="space-y-2">
-              <Label htmlFor="end-finish-prompt">{t("Orientação para a IA (opcional)")}</Label>
+              <Label htmlFor="end-finish-prompt">{t("Guidance for the AI (optional)")}</Label>
               <Textarea
                 id="end-finish-prompt"
                 maxLength={1000}
@@ -186,7 +186,7 @@ export function EndForm({
 
           {finishTipo === "skill" && (
             <div className="space-y-2">
-              <Label htmlFor="end-finish-skill">{t("Nome da skill")}</Label>
+              <Label htmlFor="end-finish-skill">{t("Skill name")}</Label>
               <Input
                 id="end-finish-skill"
                 maxLength={80}
@@ -197,14 +197,14 @@ export function EndForm({
                 }}
               />
               <p className="text-xs text-text-muted">
-                {t("Ex.: fechamento-pagamento, catalogo-apresentacao.")}
+                {t("E.g.: payment-closing, catalog-presentation.")}
               </p>
             </div>
           )}
 
           {finishTipo === "proximo_fluxo" && (
             <div className="space-y-2">
-              <Label htmlFor="end-finish-fluxo">{t("Próximo fluxo")}</Label>
+              <Label htmlFor="end-finish-fluxo">{t("Next flow")}</Label>
               <Select
                 value={finishFluxo || "__none__"}
                 onValueChange={(v) => {
@@ -217,7 +217,7 @@ export function EndForm({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="__none__">{t("Escolha um fluxo")}</SelectItem>
+                  <SelectItem value="__none__">{t("Choose a flow")}</SelectItem>
                   {(fluxos.data ?? [])
                     .filter((f) => f.status === "active" && f.id !== flowId)
                     .map((f) => (
@@ -229,7 +229,7 @@ export function EndForm({
               </Select>
               <p className="text-xs text-text-muted">
                 {t(
-                  "Quando este fluxo terminar, o próximo começa sozinho — o que o cliente já respondeu segue valendo.",
+                  "When this flow finishes, the next one starts on its own — what the client already answered still applies.",
                 )}
               </p>
             </div>

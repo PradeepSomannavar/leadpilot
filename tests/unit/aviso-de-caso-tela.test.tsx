@@ -67,7 +67,7 @@ function estado(patch: Partial<EstadoDoAviso> = {}): EstadoDoAviso {
     config: {
       channel_session_id: CANAL_QR,
       telefone: "+5531998966398",
-      rotulo: "Plantão da Ana",
+      rotulo: "Ana's on-call shift",
       ligado: true,
       resposta_whatsapp_habilitada: false,
       atualizado_em: "2026-09-18T12:00:00.000Z",
@@ -116,7 +116,7 @@ describe("o seletor de conexão", () => {
     );
     // O seletor da CONEXÃO, pelo rótulo: desde o #3803 há um segundo combobox
     // na tela (o modo do destino), e `getByRole("combobox")` passou a achar dois.
-    expect(screen.getByLabelText("Conexão que envia os avisos")).toBeDisabled();
+    expect(screen.getByLabelText("Connection that sends alerts")).toBeDisabled();
   });
 });
 
@@ -151,23 +151,23 @@ describe("o número oficial com modelo aprovado (migration 9094)", () => {
     expect(screen.getByTestId("bloco-do-modelo")).toBeInTheDocument();
     expect(screen.getByTestId("previa-do-modelo").textContent).toContain("{{1}}");
     // Com o modelo que serve, o switch destrava como numa conexão de texto livre.
-    expect(screen.getByRole("switch", { name: "Receber avisos no WhatsApp" })).toBeEnabled();
-    expect(screen.getByRole("button", { name: "Salvar" })).toBeEnabled();
+    expect(screen.getByRole("switch", { name: "Receive alerts on WhatsApp" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
   });
 
   it("sem o modelo escolhido, nem liga nem salva", () => {
     montar(estado({ conexoes: [oficialComModelo], config: configOficial(null) }));
     expect(screen.getByTestId("bloco-do-modelo")).toBeInTheDocument();
     expect(screen.queryByTestId("previa-do-modelo")).toBeNull();
-    expect(screen.getByRole("switch", { name: "Receber avisos no WhatsApp" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Salvar" })).toBeDisabled();
+    expect(screen.getByRole("switch", { name: "Receive alerts on WhatsApp" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
   });
 
   it("a conexão SALVA cujo modelo saiu de vigor continua no seletor, e diz o que falta", () => {
     montar(estado({ conexoes: [{ ...oficialComModelo, modelos: [] }], config: configOficial(MODELO.id) }));
     expect(screen.getByTestId("conexao-sem-modelo").textContent).toContain("nenhum modelo aprovado");
-    expect(screen.getByRole("button", { name: "Salvar" })).toBeDisabled();
-    expect(screen.getByRole("switch", { name: "Receber avisos no WhatsApp" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    expect(screen.getByRole("switch", { name: "Receive alerts on WhatsApp" })).toBeDisabled();
   });
 
   it("a conexão de texto livre não pede modelo nenhum", () => {
@@ -277,7 +277,7 @@ describe("os avisos de estado viram frase", () => {
 describe("o switch e o botão de teste", () => {
   it("o switch fica travado quando a regra diz que não dá para ligar", () => {
     montar(estado({ pode_ligar: false, config: null }));
-    expect(screen.getByRole("switch", { name: "Receber avisos no WhatsApp" })).toBeDisabled();
+    expect(screen.getByRole("switch", { name: "Receive alerts on WhatsApp" })).toBeDisabled();
   });
 
   it("sem endereço público o switch fica travado MESMO com conexão e número salvos", () => {
@@ -289,12 +289,12 @@ describe("o switch e o botão de teste", () => {
         avisos: [{ codigo: "sem_endereco_publico", bloqueia: true }],
       }),
     );
-    expect(screen.getByRole("switch", { name: "Receber avisos no WhatsApp" })).toBeDisabled();
+    expect(screen.getByRole("switch", { name: "Receive alerts on WhatsApp" })).toBeDisabled();
   });
 
   it("com tudo em ordem o switch destrava", () => {
     montar(estado());
-    expect(screen.getByRole("switch", { name: "Receber avisos no WhatsApp" })).toBeEnabled();
+    expect(screen.getByRole("switch", { name: "Receive alerts on WhatsApp" })).toBeEnabled();
   });
 
   it("o botão de teste só fica ativo com configuração SALVA", () => {
@@ -317,7 +317,7 @@ describe("a lista de entregas", () => {
     const vazia = screen.getByTestId("entregas-vazias");
     expect(vazia.textContent).toContain("Ainda não há avisos de casos nesta lista");
     expect(vazia.textContent).toContain("inclusive se falharem");
-    expect(screen.getByRole("heading", { name: "Últimos avisos de casos" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Latest case alerts" })).toBeInTheDocument();
     expect(screen.getByText(/o resultado dos avisos de transferência para atendimento humano/i).textContent)
       .toContain("respectivo item da Central de alertas");
   });
@@ -354,8 +354,8 @@ describe("a lista de entregas", () => {
     const lista = screen.getByTestId("lista-de-entregas");
     expect(lista.textContent).toContain("••••6398");
     expect(lista.textContent).toContain("limite diário do período de aquecimento");
-    expect(lista.querySelectorAll("li")[0]?.textContent).toContain("Abertura");
-    expect(lista.querySelectorAll("li")[1]?.textContent).toContain("Resposta do cliente");
+    expect(lista.querySelectorAll("li")[0]?.textContent).toContain("Opening");
+    expect(lista.querySelectorAll("li")[1]?.textContent).toContain("Client reply");
     // O número inteiro nunca entra nesta lista: quem a lê pode ser `manager`.
     expect(lista.textContent).not.toContain("998966398");
   });
@@ -413,18 +413,18 @@ describe("a remoção do destinatário (issue #3338)", () => {
 
   it("a confirmação diz a consequência ANTES de apagar, e dá como voltar atrás", () => {
     montar(estado());
-    fireEvent.click(screen.getByRole("button", { name: "Remover destinatário" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove recipient" }));
 
     const bloco = screen.getByTestId("confirmar-remocao");
     expect(bloco.textContent).toContain("volta a ser um número comum");
     // A configuração apagada também é lida pela Agenda e pela ação "Mensagem
     // para a equipe": a confirmação tem de dizer que esses envios param junto.
-    expect(bloco.textContent).toContain("Agenda");
-    expect(bloco.textContent).toContain("Mensagem para a equipe");
-    expect(screen.getByRole("button", { name: "Manter" })).toBeInTheDocument();
+    expect(bloco.textContent).toContain("Calendar");
+    expect(bloco.textContent).toContain("Message to the team");
+    expect(screen.getByRole("button", { name: "Keep" })).toBeInTheDocument();
 
     // Desistir fecha a pergunta e não é remoção nenhuma.
-    fireEvent.click(screen.getByRole("button", { name: "Manter" }));
+    fireEvent.click(screen.getByRole("button", { name: "Keep" }));
     expect(screen.queryByTestId("confirmar-remocao")).toBeNull();
   });
 
@@ -452,7 +452,7 @@ describe("o membro da equipe que também é cliente (#3900)", () => {
         config: {
           channel_session_id: CANAL_QR,
           telefone: "+5531998966398",
-          rotulo: "Plantão da Ana",
+          rotulo: "Ana's on-call shift",
           ligado: true,
           resposta_whatsapp_habilitada: false,
           atualizado_em: "2026-09-18T12:00:00.000Z",
@@ -500,12 +500,12 @@ describe("o WhatsApp da equipe quando ainda não há configuração salva (#3935
   /** O caminho da issue: escolher a conexão, digitar o número do aviso e salvar. */
   async function preencherESalvar() {
     const user = userEvent.setup({ delay: null });
-    await user.click(screen.getByLabelText("Conexão que envia os avisos"));
+    await user.click(screen.getByLabelText("Connection that sends alerts"));
     await user.click(await screen.findByRole("option", { name: "Plantão" }));
-    fireEvent.change(screen.getByLabelText("Número que recebe os avisos"), {
+    fireEvent.change(screen.getByLabelText("Number that receives alerts"), {
       target: { value: NUMERO_DO_AVISO },
     });
-    await user.click(screen.getByRole("button", { name: "Salvar" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
   }
 
   function corpoEnviado() {
@@ -544,8 +544,8 @@ describe("o WhatsApp da equipe quando ainda não há configuração salva (#3935
 
     expect(screen.getByTestId("equipe-indisponivel").textContent).toContain("Atualize a página");
     // Sem saber quem tem número, o modo `responsavel` não se salva às cegas.
-    expect(screen.getByRole("button", { name: "Salvar" })).toBeDisabled();
-    expect(screen.queryByText("Ainda não há outras pessoas nesta organização.")).toBeNull();
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    expect(screen.queryByText("There are no other people in this organization yet.")).toBeNull();
   });
 
   it("controle: com a equipe LIDA e vazia, a frase é a de sempre e o salvar funciona", () => {
@@ -558,7 +558,7 @@ describe("o WhatsApp da equipe quando ainda não há configuração salva (#3935
     );
 
     expect(screen.queryByTestId("equipe-indisponivel")).toBeNull();
-    expect(screen.getByText("Ainda não há outras pessoas nesta organização.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Salvar" })).toBeEnabled();
+    expect(screen.getByText("There are no other people in this organization yet.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
   });
 });

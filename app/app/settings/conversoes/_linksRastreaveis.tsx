@@ -62,8 +62,8 @@ export function LinksRastreaveis({
       ? `<script defer src="${escapeAttr(origin)}/rastreio/v1.js" data-link-id="${saved.id}" data-whatsapp="${saved.whatsapp_e164.replace(/\D/g, "")}" referrerpolicy="no-referrer"></script>`
       : "";
   async function copy(value: string) {
-    if (await copyToClipboard(value)) toast.success(t("Copiado."));
-    else toast.error(t("Não foi possível copiar — selecione e copie manualmente."));
+    if (await copyToClipboard(value)) toast.success(t("Copied."));
+    else toast.error(t("Couldn't copy — select and copy manually."));
   }
   function verify() {
     cleanup.current?.();
@@ -72,7 +72,7 @@ export function LinksRastreaveis({
       target = new URL(site);
       if (target.protocol !== "https:" || target.username || target.password) throw new Error();
     } catch {
-      setVerification(t("Informe a URL HTTPS pública do seu site."));
+      setVerification(t("Enter the public HTTPS URL of your site."));
       return;
     }
     if (!saved) return;
@@ -80,7 +80,7 @@ export function LinksRastreaveis({
     target.hash = new URLSearchParams({ "rastreio-verificar": nonce }).toString();
     const popup = window.open(target.href, "_blank");
     if (!popup) {
-      setVerification(t("Permita a abertura da aba para verificar o site."));
+      setVerification(t("Allow the tab to open to verify the site."));
       return;
     }
     const listener = (event: MessageEvent) => {
@@ -96,10 +96,10 @@ export function LinksRastreaveis({
       setVerification(
         event.data.buttons > 0
           ? t(
-              "Script carregado e botão de WhatsApp reconhecido. Confira o código ao clicar no site.",
+              "Script loaded and WhatsApp button recognized. Check the code when you click on the site.",
             )
           : t(
-              "Script carregado, mas nenhum botão deste número foi encontrado na abertura da página.",
+              "Script loaded, but no button for this number was found when the page opened.",
             ),
       );
     };
@@ -108,7 +108,7 @@ export function LinksRastreaveis({
       cleanup.current?.();
       setVerification(
         t(
-          "Não foi possível confirmar automaticamente. Confira o script, o domínio e os bloqueios do navegador; este resultado não prova que o script está ausente.",
+          "We couldn't confirm this automatically. Check the script, the domain, and browser blockers; this result doesn't prove the script is missing.",
         ),
       );
     }, 20_000);
@@ -116,28 +116,28 @@ export function LinksRastreaveis({
       window.removeEventListener("message", listener);
       clearTimeout(timer);
     };
-    setVerification(t("Verificando na aba aberta. Aguarde até 20 segundos."));
+    setVerification(t("Checking in the open tab. Wait up to 20 seconds."));
   }
   return (
     <section className="space-y-5" data-testid="links-rastreaveis">
       <div>
-        <h2 className="text-lg font-semibold">{t("Links rastreáveis")}</h2>
+        <h2 className="text-lg font-semibold">{t("Trackable links")}</h2>
         <p className="text-sm text-muted-foreground">
           {t(
-            "Crie um link por campanha ou botão. O código liga o clique à mensagem enviada pelo visitante.",
+            "Create a link per campaign or button. The code links the click to the message sent by the visitor.",
           )}
         </p>
       </div>
       {metricas === null && (
         <p role="alert">
-          {t("As métricas estão indisponíveis. Atualize a página para tentar novamente.")}
+          {t("Metrics are unavailable. Refresh the page to try again.")}
         </p>
       )}
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
             <tr>
-              {[t("Nome"), t("Cliques"), t("Contatos"), t("Negócios"), t("Estado"), t("Ação")].map(
+              {[t("Name"), t("Clicks"), t("Contacts"), t("Deals"), t("Status"), t("Action")].map(
                 (h) => (
                   <th key={h} className="p-2 text-left">
                     {t(h)}
@@ -155,7 +155,7 @@ export function LinksRastreaveis({
                   <td>{metricas ? (m?.clicks ?? 0) : "—"}</td>
                   <td>{metricas ? (m?.contacts ?? 0) : "—"}</td>
                   <td>{metricas ? (m?.leads ?? 0) : "—"}</td>
-                  <td>{t(l.enabled ? "Ativo" : "Desativado")}</td>
+                  <td>{t(l.enabled ? "Active" : "Disabled")}</td>
                   <td>
                     <Button
                       variant="outline"
@@ -166,7 +166,7 @@ export function LinksRastreaveis({
                         cleanup.current?.();
                       }}
                     >
-                      {t("Editar")}
+                      {t("Edit")}
                     </Button>
                   </td>
                 </tr>
@@ -177,7 +177,7 @@ export function LinksRastreaveis({
       </div>
       <p className="text-xs text-muted-foreground">
         {t(
-          "As contagens usam os registros ainda retidos no CRM. Cliques incluem acessos repetidos; contatos e negócios são distintos por link. Não representam pessoas únicas nem o total histórico após o expurgo.",
+          "Counts use the records still retained in the CRM. Clicks include repeat visits; contacts and deals are distinct per link. They don't represent unique people or the full historical total after purging.",
         )}
       </p>
       <form
@@ -192,19 +192,19 @@ export function LinksRastreaveis({
                 return;
               }
               setForm({ ...form, id: result.id });
-              toast.success(t("Link salvo."));
+              toast.success(t("Link saved."));
               router.refresh();
             } catch {
               toast.error(
-                t("Não foi possível salvar este link. Atualize a página e tente novamente."),
+                t("We couldn't save this link. Refresh the page and try again."),
               );
             }
           });
         }}
       >
-        <h3 className="font-medium">{t(form.id ? "Editar link" : "Novo link")}</h3>
+        <h3 className="font-medium">{t(form.id ? "Edit link" : "New link")}</h3>
         <div>
-          <Label htmlFor="link-name">{t("Nome")}</Label>
+          <Label htmlFor="link-name">{t("Name")}</Label>
           <Input
             id="link-name"
             required
@@ -214,7 +214,7 @@ export function LinksRastreaveis({
           />
         </div>
         <div>
-          <Label htmlFor="link-phone">{t("WhatsApp com código do país")}</Label>
+          <Label htmlFor="link-phone">{t("WhatsApp with country code")}</Label>
           <Input
             id="link-phone"
             required
@@ -225,7 +225,7 @@ export function LinksRastreaveis({
           />
         </div>
         <div>
-          <Label htmlFor="link-message">{t("Mensagem inicial")}</Label>
+          <Label htmlFor="link-message">{t("Initial message")}</Label>
           <Input
             id="link-message"
             required
@@ -235,7 +235,7 @@ export function LinksRastreaveis({
           />
         </div>
         <div>
-          <Label htmlFor="link-use">{t("Onde será usado")}</Label>
+          <Label htmlFor="link-use">{t("Where it will be used")}</Label>
           <select
             id="link-use"
             className="w-full rounded-md border bg-background p-2"
@@ -244,16 +244,16 @@ export function LinksRastreaveis({
               setForm({ ...form, use_case: e.target.value as LinkInput["use_case"] })
             }
           >
-            <option value="site">{t("Site")}</option>
-            <option value="anuncio">{t("Anúncio")}</option>
-            <option value="organico">{t("Orgânico")}</option>
+            <option value="site">{t("Website")}</option>
+            <option value="anuncio">{t("Ad")}</option>
+            <option value="organico">{t("Organic")}</option>
           </select>
         </div>
         {(
           [
-            ["utm_source", t("Origem da campanha")],
-            ["utm_medium", t("Meio da campanha")],
-            ["utm_campaign", t("Nome da campanha")],
+            ["utm_source", t("Campaign source")],
+            ["utm_medium", t("Campaign medium")],
+            ["utm_campaign", t("Campaign name")],
           ] as const
         ).map(([key, label]) => (
           <div key={key}>
@@ -272,15 +272,15 @@ export function LinksRastreaveis({
             checked={form.enabled}
             onChange={(e) => setForm({ ...form, enabled: e.target.checked })}
           />
-          {t("Link ativo")}
+          {t("Active link")}
         </label>
         <p className="text-sm break-words">
-          {t("Prévia da mensagem")}:{" "}
+          {t("Message preview")}:{" "}
           {mensagemComRef(form.message_template).replace("{token}", "ABC234")}
         </p>
         <div className="flex gap-2">
           <Button type="submit" disabled={pending}>
-            {t(pending ? "Salvando…" : "Salvar link")}
+            {t(pending ? "Saving…" : "Save link")}
           </Button>
           <Button
             type="button"
@@ -291,7 +291,7 @@ export function LinksRastreaveis({
               cleanup.current?.();
             }}
           >
-            {t("Novo link")}
+            {t("New link")}
           </Button>
         </div>
       </form>
@@ -299,25 +299,25 @@ export function LinksRastreaveis({
         <div className="max-w-2xl space-y-4 rounded-md border p-4">
           {!saved.enabled && (
             <p role="alert">
-              {t("Este link está desativado e não abre o WhatsApp. Ative e salve para usar.")}
+              {t("This link is disabled and won't open WhatsApp. Turn it on and save to use it.")}
             </p>
           )}
-          <p className="text-sm">{t("Os códigos abaixo refletem a última configuração salva.")}</p>
+          <p className="text-sm">{t("The codes below reflect the last saved configuration.")}</p>
           <code className="block break-all">{url}</code>
           <Button variant="outline" onClick={() => copy(url)}>
-            {t("Copiar link")}
+            {t("Copy link")}
           </Button>
-          <h3 className="font-medium">{t("Script para instalar no site")}</h3>
+          <h3 className="font-medium">{t("Script to install on your site")}</h3>
           <code className="block text-xs break-all">{snippet}</code>
           <Button variant="outline" onClick={() => copy(snippet)}>
-            {t("Copiar script do site")}
+            {t("Copy site script")}
           </Button>
           <p className="text-sm">
             {t(
-              "Instale uma vez antes de fechar o head e mantenha o botão normal de WhatsApp. Use apenas um script por número. O visitante precisa enviar a mensagem com o código para a atribuição chegar ao CRM.",
+              "Install it once before closing the head, and keep the normal WhatsApp button. Use only one script per number. The visitor needs to send the message with the code for the attribution to reach the CRM.",
             )}
           </p>
-          <Label htmlFor="tracking-site">{t("URL do site")}</Label>
+          <Label htmlFor="tracking-site">{t("Site URL")}</Label>
           <Input
             id="tracking-site"
             type="url"
@@ -325,23 +325,23 @@ export function LinksRastreaveis({
             onChange={(e) => setSite(e.target.value)}
           />
           <Button variant="outline" onClick={verify}>
-            {t("Verificar instalação")}
+            {t("Check installation")}
           </Button>
           <p role="status" className="text-sm">
             {verification}
           </p>
-          <h3 className="font-medium">{t("Sufixo de URL final do Google Ads")}</h3>
+          <h3 className="font-medium">{t("Google Ads final URL suffix")}</h3>
           <code className="block text-xs break-all">{SUFIXO_GOOGLE}</code>
           <Button variant="outline" onClick={() => copy(SUFIXO_GOOGLE)}>
-            {t("Copiar sufixo")}
+            {t("Copy suffix")}
           </Button>
           <p className="text-sm">
             {t(
-              "Ative a codificação automática no Google Ads. O script preserva gclid, gbraid ou wbraid recebidos no site. UTMs sozinhas identificam a origem no CRM, mas não comprovam uma conversão no Google.",
+              "Turn on auto-tagging in Google Ads. The script preserves gclid, gbraid, or wbraid received on the site. UTMs alone identify the source in the CRM, but don't prove a conversion in Google.",
             )}
           </p>
           <p className="text-sm text-muted-foreground">
-            {t("Para distinguir contas, acrescente google_customer_id ao sufixo de cada conta e use o ID de cliente de dez dígitos. Exemplo: &google_customer_id=1234567890.")}
+            {t("To tell accounts apart, add google_customer_id to each account's suffix and use the ten-digit customer ID. Example: &google_customer_id=1234567890.")}
           </p>
         </div>
       )}

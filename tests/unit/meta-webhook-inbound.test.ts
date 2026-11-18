@@ -197,7 +197,7 @@ describe("inbound — clique em botão", () => {
   it("resposta interativa (botão e lista) entra como texto com o título", () => {
     const botao = unico({ type: "interactive", interactive: { type: "button_reply", button_reply: { id: "b1", title: "Quero ver" } } });
     expect([botao.type, botao.text]).toEqual(["text", "Quero ver"]);
-    const lista = unico({ type: "interactive", interactive: { type: "list_reply", list_reply: { id: "l1", title: "Agenda" } } });
-    expect([lista.type, lista.text]).toEqual(["text", "Agenda"]);
+    const lista = unico({ type: "interactive", interactive: { type: "list_reply", list_reply: { id: "l1", title: "Calendar" } } });
+    expect([lista.type, lista.text]).toEqual(["text", "Calendar"]);
   });
 });

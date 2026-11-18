@@ -51,26 +51,26 @@ export function PainelDoDia({ dia, fuso }: { dia: string; fuso: string }) {
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="painel-do-dia-titulo" className="font-medium">
-          {t("Painel do dia")}
+          {t("Day dashboard")}
         </h2>
         <p className="text-xs text-text-muted">
-          {t("Reservas por turma neste dia, no fuso da organização.")}
+          {t("Bookings per class on this day, in the organization's time zone.")}
         </p>
       </div>
 
       {consulta.isError ? (
         <div role="alert" className="space-y-2 pt-3">
-          <p>{t("Não foi possível ler o painel do dia.")}</p>
+          <p>{t("We couldn't read the day dashboard.")}</p>
           <Button variant="outline" size="sm" onClick={() => void consulta.refetch()}>
-            {t("Tentar novamente")}
+            {t("Try again")}
           </Button>
         </div>
       ) : null}
 
-      {consulta.isLoading ? <p className="pt-3 text-sm">{t("Carregando…")}</p> : null}
+      {consulta.isLoading ? <p className="pt-3 text-sm">{t("Loading…")}</p> : null}
 
       {painel?.vazio ? (
-        <p className="pt-3 text-sm text-text-muted">{t("Nenhuma reserva de turma neste dia.")}</p>
+        <p className="pt-3 text-sm text-text-muted">{t("No class bookings on this day.")}</p>
       ) : null}
 
       {painel && !painel.vazio ? (
@@ -80,19 +80,19 @@ export function PainelDoDia({ dia, fuso }: { dia: string; fuso: string }) {
               <thead>
                 <tr className="text-left text-text-muted">
                   <th scope="col" className="py-1 pr-3 font-medium">
-                    {t("Turma")}
+                    {t("Class")}
                   </th>
                   <th scope="col" className="py-1 pr-3 font-medium">
-                    {t("Reservas")}
+                    {t("Bookings")}
                   </th>
                   <th scope="col" className="py-1 pr-3 font-medium">
-                    {t("Pessoas esperadas")}
+                    {t("Expected people")}
                   </th>
                   <th scope="col" className="py-1 pr-3 font-medium">
-                    {t("Confirmadas")}
+                    {t("Confirmed")}
                   </th>
                   <th scope="col" className="py-1 font-medium">
-                    {t("Confirmadas (%)")}
+                    {t("Confirmed (%)")}
                   </th>
                 </tr>
               </thead>
@@ -100,14 +100,14 @@ export function PainelDoDia({ dia, fuso }: { dia: string; fuso: string }) {
                 {painel.linhas.map((linha) => (
                   <tr key={linha.turmaId} className="border-t border-border">
                     <td className="py-1 pr-3">
-                      <span className="font-medium">{linha.turma ?? t("Turma")}</span>{" "}
+                      <span className="font-medium">{linha.turma ?? t("Class")}</span>{" "}
                       <span className="text-text-muted">
                         {hora(linha.inicio)}–{hora(linha.fim)}
                       </span>
                       {linha.capacidade != null ? (
                         <span className="text-text-muted">
                           {" "}
-                          · {t("Capacidade")} {linha.capacidade}
+                          · {t("Capacity")} {linha.capacidade}
                         </span>
                       ) : null}
                     </td>
@@ -120,7 +120,7 @@ export function PainelDoDia({ dia, fuso }: { dia: string; fuso: string }) {
               </tbody>
               <tfoot>
                 <tr className="border-t border-border font-medium">
-                  <td className="py-1 pr-3">{t("Total do dia")}</td>
+                  <td className="py-1 pr-3">{t("Day total")}</td>
                   <td className="py-1 pr-3">{painel.totais.reservas}</td>
                   <td className="py-1 pr-3">{painel.totais.pessoasEsperadas}</td>
                   <td className="py-1 pr-3">{painel.totais.confirmadas}</td>
@@ -130,11 +130,11 @@ export function PainelDoDia({ dia, fuso }: { dia: string; fuso: string }) {
             </table>
           </div>
           <p className="text-xs text-text-muted">
-            {t("Pessoas esperadas soma as pessoas das reservas pendentes e confirmadas; canceladas e faltas ficam fora. Só leitura.")}
+            {t("Expected people adds up the people in pending and confirmed bookings; canceled bookings and no-shows are left out. Read-only.")}
           </p>
           {painel.truncado ? (
             <p role="status" className="text-xs">
-              {t("O dia passou do teto de 500 reservas: os totais cobrem só esta leitura.")}
+              {t("The day exceeded the cap of 500 bookings: the totals cover only this read.")}
             </p>
           ) : null}
         </div>

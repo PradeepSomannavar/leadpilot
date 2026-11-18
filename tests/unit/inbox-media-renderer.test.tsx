@@ -41,11 +41,11 @@ const UM_DIA_DEPOIS = Date.parse("2026-07-21T20:00:00.000Z") + 24 * 60 * 60_000;
 describe("MediaRenderer", () => {
   it("image → ImageMedia", () => {
     render(<MediaRenderer agora={UM_DIA_DEPOIS} message={msg({ type: "image" })} />);
-    expect(screen.getByAltText("Imagem recebida")).toBeInTheDocument();
+    expect(screen.getByAltText("Image received")).toBeInTheDocument();
   });
   it("sticker → StickerMedia", () => {
     render(<MediaRenderer agora={UM_DIA_DEPOIS} message={msg({ type: "sticker" })} />);
-    expect(screen.getByAltText("Figurinha")).toBeInTheDocument();
+    expect(screen.getByAltText("Sticker")).toBeInTheDocument();
   });
   it("audio → AudioPlayer", () => {
     render(<MediaRenderer agora={UM_DIA_DEPOIS} message={msg({ type: "audio" })} />);
@@ -91,11 +91,11 @@ describe("MediaRenderer — transcrição do áudio no balão (#2057)", () => {
 describe("MessageBubble com mídia", () => {
   it("renderiza mídia E caption juntos", () => {
     render(<MessageBubble message={msg({ type: "image", body: "olha isso" })} />);
-    expect(screen.getByAltText("Imagem recebida")).toBeInTheDocument();
+    expect(screen.getByAltText("Image received")).toBeInTheDocument();
     expect(screen.getByText("olha isso")).toBeInTheDocument();
   });
   it("mensagem só-texto não renderiza mídia", () => {
     render(<MessageBubble message={msg({ type: "text", body: "oi", media_url: null })} />);
-    expect(screen.queryByAltText("Imagem recebida")).not.toBeInTheDocument();
+    expect(screen.queryByAltText("Image received")).not.toBeInTheDocument();
   });
 });

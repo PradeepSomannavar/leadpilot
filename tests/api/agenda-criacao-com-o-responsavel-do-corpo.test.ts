@@ -73,7 +73,7 @@ const INICIO = "2026-09-21T13:00:00.000Z";
 
 const tipoDe = (donoPadrao: string | null) => ({
   id: TIPO,
-  name: "Consulta",
+  name: "Consultation",
   is_active: true,
   duration_minutes: 30,
   default_owner_user_id: donoPadrao,

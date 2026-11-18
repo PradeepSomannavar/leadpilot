@@ -88,21 +88,21 @@ describe("PainelDeFontes", () => {
     expect(screen.getByText("public.pedidos")).toBeTruthy();
     expect(screen.getByText(/pedidos dos clientes/)).toBeTruthy();
     expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
-    expect(screen.queryByRole("button", { name: "Salvar" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
     expect(useCatalogoCompletoMock).toHaveBeenCalledWith("conn-1", { enabled: false });
   });
 
   it("2. modo lista sem nenhuma fonte avisa que o assistente não enxerga nada", () => {
     preparar({ fontes: [] });
     montar();
-    expect(screen.getByText("Falta escolher o que o assistente pode ler. Até lá, ele não enxerga nada deste banco.")).toBeTruthy();
+    expect(screen.getByText("You still need to choose what the assistant can read. Until then, it doesn't see anything in this database.")).toBeTruthy();
   });
 
   it("3. marcar uma tabela e salvar manda as colunas EXPLÍCITAS", async () => {
     preparar({ fontes: [] });
     salvarMock.mockResolvedValue({ source_mode: "list", sources: [] });
     montar();
-    const salvar = screen.getByRole("button", { name: "Salvar" }) as HTMLButtonElement;
+    const salvar = screen.getByRole("button", { name: "Save" }) as HTMLButtonElement;
     expect(salvar.disabled).toBe(true);
     await userEvent.click(screen.getByRole("checkbox", { name: "Liberar public.pedidos" }));
     expect(salvar.disabled).toBe(false);
@@ -117,7 +117,7 @@ describe("PainelDeFontes", () => {
     preparar({ fontes: [] });
     montar({ colunaDoCliente: "telefone" });
     await userEvent.click(screen.getByRole("checkbox", { name: "Liberar public.pedidos" }));
-    await userEvent.click(screen.getByRole("button", { name: "Detalhes" }));
+    await userEvent.click(screen.getByRole("button", { name: "Details" }));
     const coluna = screen.getByRole("checkbox", { name: "telefone" }) as HTMLInputElement;
     expect(coluna.checked).toBe(true);
     expect(coluna.disabled).toBe(true);
@@ -127,10 +127,10 @@ describe("PainelDeFontes", () => {
     preparar({ fontes: [{ schema: "public", tabela: "pedidos", colunas: ["id", "telefone", "total"], descricao: "" }] });
     salvarMock.mockResolvedValue({ source_mode: "list", sources: [] });
     montar();
-    await userEvent.click(screen.getByRole("button", { name: "Detalhes" }));
-    await userEvent.click(screen.getByLabelText("Todas, inclusive as que forem criadas depois"));
-    expect(screen.getByText("Uma coluna nova (por exemplo, uma senha) passaria a ser lida sem ninguém marcar.")).toBeTruthy();
-    await userEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    await userEvent.click(screen.getByRole("button", { name: "Details" }));
+    await userEvent.click(screen.getByLabelText("All, including those created later"));
+    expect(screen.getByText("A new column (for example, a password) would start being read without anyone checking it.")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(salvarMock).toHaveBeenCalledWith("conn-1", {
       source_mode: "list",
       sources: [{ schema: "public", tabela: "pedidos", colunas: null, descricao: "" }],
@@ -140,9 +140,9 @@ describe("PainelDeFontes", () => {
   it("6. fonte que sumiu do banco aparece como não encontrada e pode ser removida", async () => {
     preparar({ fontes: [{ schema: "public", tabela: "apagada", colunas: ["id"], descricao: "" }] });
     montar();
-    expect(screen.getByText("Marcadas, mas não encontradas no banco")).toBeTruthy();
+    expect(screen.getByText("Checked, but not found in the database")).toBeTruthy();
     expect(screen.getByText("public.apagada")).toBeTruthy();
-    await userEvent.click(screen.getByRole("button", { name: "Remover da lista" }));
+    await userEvent.click(screen.getByRole("button", { name: "Remove from the list" }));
     expect(screen.queryByText("public.apagada")).toBeNull();
   });
 
@@ -157,27 +157,27 @@ describe("PainelDeFontes", () => {
     preparar({ fontes: [] });
     montar();
     await userEvent.click(screen.getByRole("checkbox", { name: "Liberar public.pedidos" }));
-    expect((screen.getByRole("button", { name: "Salvar" }) as HTMLButtonElement).disabled).toBe(false);
-    await userEvent.click(screen.getByRole("button", { name: "Descartar alterações" }));
-    expect((screen.getByRole("button", { name: "Salvar" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(false);
+    await userEvent.click(screen.getByRole("button", { name: "Discard changes" }));
+    expect((screen.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole("checkbox", { name: "Liberar public.pedidos" }) as HTMLInputElement).checked).toBe(false);
   });
 
   it("9. catálogo fora do ar: mensagem + Tentar de novo, e a lista salva continua visível", async () => {
     preparar({ fontes: [{ schema: "public", tabela: "pedidos", colunas: ["id"], descricao: "" }], catalogoErro: true });
     montar();
-    expect(screen.getByText("Não foi possível ler o catálogo do banco agora. Confira a conexão e tente de novo.")).toBeTruthy();
-    await userEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
+    expect(screen.getByText("We couldn't read the database catalog right now. Check the connection and try again.")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(estado.catalogo.refetch).toHaveBeenCalled();
-    expect(screen.getByText("1 tabela liberada")).toBeTruthy();
+    expect(screen.getByText("1 table allowed")).toBeTruthy();
   });
 
   it("10. tabela sem a coluna do cliente mostra aviso, não bloqueio", async () => {
     preparar({ fontes: [] });
     montar({ colunaDoCliente: "telefone" });
     await userEvent.click(screen.getByRole("checkbox", { name: "Liberar public.wp_users" }));
-    await userEvent.click(screen.getByRole("button", { name: "Detalhes" }));
+    await userEvent.click(screen.getByRole("button", { name: "Details" }));
     expect(screen.getByText(/Esta tabela não tem a coluna que identifica o cliente:/)).toBeTruthy();
-    expect((screen.getByRole("button", { name: "Salvar" }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(false);
   });
 });

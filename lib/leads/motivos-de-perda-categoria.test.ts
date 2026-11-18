@@ -33,26 +33,26 @@ describe("motivosComCategoriaDoFunil (#1537)", () => {
     expect(motivosComCategoriaDoFunil(null)).toEqual([]);
     expect(motivosComCategoriaDoFunil(undefined)).toEqual([]);
     expect(motivosComCategoriaDoFunil({})).toEqual([]);
-    expect(motivosComCategoriaDoFunil({ lost_reasons: "Preço" })).toEqual([]);
+    expect(motivosComCategoriaDoFunil({ lost_reasons: "Price" })).toEqual([]);
   });
 
   it("item sujo não derruba os bons: objeto sem label sai, categoria vazia fica só no motivo", () => {
     const settings = {
       lost_reasons: [
-        { categoria: "Cliente" },
+        { categoria: "Client" },
         { label: "   " },
         { label: "Cliente sombra", categoria: "" },
-        "Preço",
+        "Price",
       ],
     };
     expect(motivosComCategoriaDoFunil(settings)).toEqual([
       { valor: "Cliente sombra" },
-      { valor: "Preço" },
+      { valor: "Price" },
     ]);
   });
 
   it("deduplica por rótulo aparado e preserva o texto COMO ESTÁ NO BANCO", () => {
-    const settings = { lost_reasons: [" Preço ", "Preço"] };
+    const settings = { lost_reasons: [" Preço ", "Price"] };
     expect(motivosComCategoriaDoFunil(settings)).toEqual([{ valor: " Preço " }]);
   });
 
@@ -70,7 +70,7 @@ describe("categoriaDoMotivo (#1537)", () => {
   it("motivo canônico cadastrado como TEXTO PURO herda o padrão", () => {
     expect(categoriaDoMotivo("price", { lost_reasons: ["price"] })).toBe("Nós");
     expect(categoriaDoMotivo("no_response", {})).toBe("Ausência");
-    expect(categoriaDoMotivo("cancelled_by_customer", null)).toBe("Cliente");
+    expect(categoriaDoMotivo("cancelled_by_customer", null)).toBe("Client");
   });
 
   it("`other` e motivos inventados ficam SEM categoria — não se inventa fato", () => {

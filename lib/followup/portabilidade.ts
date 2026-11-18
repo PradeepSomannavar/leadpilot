@@ -223,7 +223,7 @@ export function montarArquivoDeFluxo(
     version: VERSAO_DO_FORMATO,
     exported_at: agora.toISOString(),
     flow: {
-      name: fluxo.name.trim().slice(0, MAX_FOLLOWUP_FLOW_NAME) || "Fluxo",
+      name: fluxo.name.trim().slice(0, MAX_FOLLOWUP_FLOW_NAME) || "Flow",
       ...(surface ? { surface } : {}),
       handoff_policy: handoff,
       send_when_assigned: fluxo.send_when_assigned === true,
@@ -569,8 +569,6 @@ export function nomeDoImportado(original: string, ocupados: Iterable<string>): s
 
 // `Record<Idioma, …>`: idioma novo promovido no registro obriga a escolher o locale aqui.
 const LOCALE_DO_ZOD: Record<Idioma, () => { localeError: z.core.$ZodErrorMap }> = {
-  "pt-BR": z.locales.pt,
-  es: z.locales.es,
   en: z.locales.en,
 };
 

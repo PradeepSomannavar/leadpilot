@@ -31,12 +31,12 @@ import { traduzir } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
 const ERRO: Record<string, string> = {
-  validation_failed: "Confira os campos: algum valor não está no formato esperado.",
-  unauthenticated: "Sua sessão expirou. Entre de novo.",
-  forbidden_tenant: "Você não está em nenhuma organização ativa.",
-  forbidden_role: "Só um administrador da organização pode mudar esta conexão.",
-  mfa_required: "Confirme o segundo fator para salvar esta mudança.",
-  erro_ao_gravar: "Não consegui gravar agora. Tente de novo em instantes.",
+  validation_failed: "Check the fields: some value is not in the expected format.",
+  unauthenticated: "Your session expired. Sign in again.",
+  forbidden_tenant: "You're not in any active organization.",
+  forbidden_role: "Only an organization admin can change this connection.",
+  mfa_required: "Confirm your second factor to save this change.",
+  erro_ao_gravar: "Couldn't save right now. Try again in a moment.",
 };
 
 export function IdentidadeDaConversao({
@@ -62,11 +62,11 @@ export function IdentidadeDaConversao({
         whatsapp_business_account_id: waba.trim(),
       });
       if (r.ok) {
-        toast.success(t("Identidade salva."));
+        toast.success(t("Identity saved."));
         router.refresh();
         return;
       }
-      toast.error(t(ERRO[r.error] ?? "Não consegui salvar agora."));
+      toast.error(t(ERRO[r.error] ?? "I couldn't save right now."));
     });
   }
 
@@ -75,17 +75,17 @@ export function IdentidadeDaConversao({
       <form onSubmit={salvar} className="flex flex-col gap-5">
         <div className="flex flex-col gap-1">
           <h3 className="text-sm font-semibold">
-            {t("Página e conta do WhatsApp Business das vendas de clique-para-WhatsApp")}
+            {t("Page and WhatsApp Business account for click-to-WhatsApp sales")}
           </h3>
           <p className="max-w-2xl text-xs text-muted-foreground">
             {t(
-              "Quando a venda vem de anúncio clique-para-WhatsApp, a Meta exige o ID da Página ou o ID da conta do WhatsApp Business junto do evento. Sem nenhum dos dois, ela recusa a venda e o motivo aparece na lista de pendências. Preencha o que estiver vinculado ao seu conjunto de dados.",
+              "When the sale comes from a click-to-WhatsApp ad, Meta requires the Page ID or the WhatsApp Business account ID along with the event. Without either one, it rejects the sale and the reason appears in the pending list. Fill in whichever is linked to your dataset.",
             )}
           </p>
         </div>
 
         <div className="flex flex-col gap-2">
-          <Label htmlFor="meta_page_id">{t("ID da Página")}</Label>
+          <Label htmlFor="meta_page_id">{t("Page ID")}</Label>
           <Input
             id="meta_page_id"
             inputMode="numeric"
@@ -94,12 +94,12 @@ export function IdentidadeDaConversao({
             placeholder="123456789012345"
           />
           <p className="text-xs text-muted-foreground">
-            {t("Só números. É o ID da página do Facebook que abre a conversa do anúncio.")}
+            {t("Numbers only. It's the ID of the Facebook page that opens the ad's conversation.")}
           </p>
         </div>
 
         <div className="flex flex-col gap-2">
-          <Label htmlFor="meta_waba_id">{t("ID da conta do WhatsApp Business")}</Label>
+          <Label htmlFor="meta_waba_id">{t("WhatsApp Business account ID")}</Label>
           <Input
             id="meta_waba_id"
             inputMode="numeric"
@@ -109,14 +109,14 @@ export function IdentidadeDaConversao({
           />
           <p className="text-xs text-muted-foreground">
             {t(
-              "Só números. Serve quando não há página a informar: a Meta aceita um ou outro, não os dois juntos.",
+              "Numbers only. Use it when there's no page to provide: Meta accepts one or the other, not both together.",
             )}
           </p>
         </div>
 
         <div>
           <Button type="submit" disabled={isPending}>
-            {isPending ? t("Salvando…") : t("Salvar")}
+            {isPending ? t("Saving…") : t("Save")}
           </Button>
         </div>
       </form>

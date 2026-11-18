@@ -4,7 +4,7 @@ import { faltouNomeDeContato, interpolateTemplate, MOTIVO_CURINGA_LITERAL, motiv
 
 describe("interpolateTemplate", () => {
   it("substitui nome e primeiro_nome", () => {
-    expect(interpolateTemplate("Oi {{primeiro_nome}}, tudo bem?", { name: "Rafael Melgaço" })).toBe(
+    expect(interpolateTemplate("Hi {{primeiro_nome}}, how are you?", { name: "Rafael Melgaço" })).toBe(
       "Oi Rafael, tudo bem?",
     );
     expect(interpolateTemplate("Falo com {{nome}}?", { name: "Rafael Melgaço" })).toBe(
@@ -24,7 +24,7 @@ describe("interpolateTemplate", () => {
   // podia mandar `{{nome}}` literal pro cliente.
   it("sem name → cai no displayName", () => {
     expect(
-      interpolateTemplate("Oi {{primeiro_nome}}, tudo bem?", {
+      interpolateTemplate("Hi {{primeiro_nome}}, how are you?", {
         name: null,
         displayName: "Rafael Melgaço",
       }),
@@ -78,7 +78,7 @@ describe("identificador técnico não vira nome (regra de nomeDoContato)", () =>
 
 describe("faltouNomeDeContato", () => {
   it("true: tem variável de nome e o contato não tem nenhum nome", () => {
-    expect(faltouNomeDeContato("Oi {{nome}}, tudo bem?", { name: null })).toBe(true);
+    expect(faltouNomeDeContato("Hi {{nome}}, how are you?", { name: null })).toBe(true);
     expect(faltouNomeDeContato("Oi {{primeiro_nome}}!", { name: "", displayName: null })).toBe(true);
   });
   it("false: displayName cobre a variável", () => {
@@ -102,7 +102,7 @@ describe("motivoDoCuringaLiteral (#2744)", () => {
   // repositório não tem `Composer.test.tsx`, e a lógica que barra o envio não
   // pode depender de render para ser provada.
   it("curinga de nome literal sobrevivente → o motivo fixo (barra a resposta)", () => {
-    expect(motivoDoCuringaLiteral("Oi {{nome}}, tudo bem?", { name: null })).toBe(
+    expect(motivoDoCuringaLiteral("Hi {{nome}}, how are you?", { name: null })).toBe(
       MOTIVO_CURINGA_LITERAL,
     );
     expect(

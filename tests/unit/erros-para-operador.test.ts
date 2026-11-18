@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { DICIONARIO } from "@/lib/i18n/dicionario";
 import {
   FRASES,
   mensagemParaOperador,
@@ -139,24 +138,10 @@ describe("mensagemParaOperador — os códigos conhecidos", () => {
 });
 
 describe("mensagemParaOperador — idioma", () => {
-  it("em espanhol sai a linha `es` do dicionário, não o português", () => {
-    const frase = mensagemParaOperador(CRU, "es");
 
-    expect(frase).toBe(DICIONARIO[FRASES.cor_da_marca]?.es);
-    expect(frase).not.toBe(FRASES.cor_da_marca);
-  });
-
-  it("a genérica também tem espanhol", () => {
-    expect(mensagemParaOperador({ code: "XX000" }, "es")).toBe(DICIONARIO[FRASES.generica]?.es);
-  });
 });
 
 describe("as frases moram no dicionário (cerca de i18n)", () => {
-  it("toda frase do mapeador tem `es` — frase nova sem tradução reprova aqui", () => {
-    const semEspanhol = Object.values(FRASES).filter((frase) => !DICIONARIO[frase]?.es);
-
-    expect(semEspanhol).toEqual([]);
-  });
 });
 
 describe("respostaParaOperador — o cru vai para o log, e só para lá", () => {

@@ -69,8 +69,8 @@ export function CaseList({
 
           <Tabs value={tab} onValueChange={(v) => setTab(v as "open" | "resolved")}>
             <TabsList>
-              <TabsTrigger value="open">{t("Abertos")}{data ? ` (${data.open_count})` : ""}</TabsTrigger>
-              <TabsTrigger value="resolved">{t("Concluídos")}</TabsTrigger>
+              <TabsTrigger value="open">{t("Open")}{data ? ` (${data.open_count})` : ""}</TabsTrigger>
+              <TabsTrigger value="resolved">{t("Completed")}</TabsTrigger>
             </TabsList>
           </Tabs>
 
@@ -86,14 +86,14 @@ export function CaseList({
               <div className="flex flex-1 flex-col items-center justify-center gap-2 py-16 text-center">
                 <Robot size={28} className="text-muted-foreground" aria-hidden />
                 <p className="text-sm font-medium">
-                  {tab === "open" ? t("Nenhum caso aberto") : t("Nenhum caso concluído")}
+                  {tab === "open" ? t("No open cases") : t("No completed cases")}
                 </p>
                 <p className="text-xs text-muted-foreground">
                   {tab === "open"
                     ? t(
-                        'Os casos aparecem aqui quando um agente publicado, com "Deixar o agente pedir uma tarefa a alguém e seguir conversando" ligado, pede algo a você. Conversa passada para uma pessoa vai para o Inbox.',
+                        'Cases show up here when a published agent with "Let the agent ask someone for a task and keep talking" turned on asks you for something. Conversations handed to a person go to the Inbox.',
                       )
-                    : t("Casos concluídos, cancelados ou repassados ficam aqui.")}
+                    : t("Completed, canceled, or transferred cases stay here.")}
                 </p>
               </div>
             )
@@ -111,11 +111,11 @@ export function CaseList({
           )}
         </div>
 
-        <div data-testid="case-detail" role="region" aria-label={t("Detalhes do caso")} className={cn("min-h-0 min-w-0 flex-1 flex-col gap-3", selectedId === null ? "hidden md:flex" : "flex")}>
+        <div data-testid="case-detail" role="region" aria-label={t("Case details")} className={cn("min-h-0 min-w-0 flex-1 flex-col gap-3", selectedId === null ? "hidden md:flex" : "flex")}>
           {selectedId !== null ? (
             <Button ref={backRef} variant="ghost" className="h-11 shrink-0 self-start md:hidden" onClick={() => setSelectedId(null)}>
               <CaretLeft size={18} aria-hidden />
-              {t("Voltar aos casos")}
+              {t("Back to cases")}
             </Button>
           ) : null}
           <CaseDetail caseId={selectedId} />
@@ -142,22 +142,22 @@ function VazioSemChave({ aviso }: { aviso: AvisoDeVazioDeCasos }) {
 
   const headline =
     aviso.motivo === "sem_agente"
-      ? t("Nenhum agente configurado ainda")
+      ? t("No agent configured yet")
       : aviso.motivo === "falta_publicar"
-        ? t("A opção de abrir casos está ligada, mas o agente não foi publicado")
-        : t("Nenhum agente está liberado para abrir casos");
+        ? t("The option to open cases is on, but the agent has not been published")
+        : t("No agent in this organization is allowed to open cases");
 
   const subcopy =
     aviso.motivo === "sem_agente"
       ? t(
-          "Casos são pedidos internos que o agente de IA abre quando esbarra em algo que só uma pessoa resolve. Configure um agente para que ele possa pedir ajuda por aqui.",
+          "Cases are internal requests the AI agent opens when it runs into something only a person can resolve. Configure an agent so it can ask for help here.",
         )
       : aviso.motivo === "falta_publicar"
         ? t(
-            "Ligar a opção no rascunho não basta: é a versão publicada que atende. Abra o agente e publique a versão para que a IA comece a pedir ajuda por aqui.",
+            "Turning the option on in the draft is not enough: the published version is the one that answers. Open the agent and publish the version so the AI can start asking for help here.",
           )
         : t(
-            "Esta tela fica vazia porque a opção “Deixar o agente pedir uma tarefa a alguém e seguir conversando”, no cartão “Pedir ajuda sem sair da conversa” do agente, está desligada — ela vem desligada de fábrica. Ligue a opção e publique a versão.",
+            "This screen is empty because the option “Let the agent ask someone for a task and keep talking”, in the agent’s “Ask for help without leaving the conversation” card, is turned off — it comes off by default. Turn the option on and publish the version.",
           );
 
   // Sem link para quem a página do agente recusaria: papel `agent` vê Casos mas
@@ -166,10 +166,10 @@ function VazioSemChave({ aviso }: { aviso: AvisoDeVazioDeCasos }) {
     aviso.href === null
       ? null
       : aviso.alvo === "lista"
-        ? t("Ver os agentes")
+        ? t("View the agents")
         : aviso.podeEditar
-          ? t("Abrir o agente")
-          : t("Ver o agente");
+          ? t("Open the agent")
+          : t("View the agent");
 
   return (
     <div data-testid="casos-sem-chave" className="flex flex-1 flex-col items-center justify-center">
@@ -181,7 +181,7 @@ function VazioSemChave({ aviso }: { aviso: AvisoDeVazioDeCasos }) {
       />
       {aviso.podeEditar ? null : (
         <p className="-mt-6 max-w-sm text-center text-xs text-muted-foreground">
-          {t("Só um administrador da organização pode ligar esta opção.")}
+          {t("Only an organization administrator can turn this option on.")}
         </p>
       )}
     </div>
@@ -221,7 +221,7 @@ function CaseRow({
         <p className="text-xs text-muted-foreground">
           {/* O assunto vem ANTES do nome: quem tria a fila decide por ele, e o
               nome só importa depois de escolher o caso. */}
-          {t(tipoDeCasoLabel(item.kind))} · {item.contact_name ?? t("Contato sem nome")} · {when}
+          {t(tipoDeCasoLabel(item.kind))} · {item.contact_name ?? t("Unnamed contact")} · {when}
         </p>
       </button>
     </li>

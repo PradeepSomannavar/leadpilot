@@ -30,7 +30,7 @@ function lead(over: Partial<Lead> = {}): Lead {
   } as Lead;
 }
 
-const opts = { stageName: "Proposta", ownerNames: new Map<string, string | null>() };
+const opts = { stageName: "Proposal", ownerNames: new Map<string, string | null>() };
 
 describe("o score no card", () => {
   it("score 0 RENDERIZA zero — não vira ausência", () => {

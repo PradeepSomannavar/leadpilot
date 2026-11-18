@@ -145,5 +145,5 @@ export function actorParaAtividade(actor: Actor): {
 export function stageChangeReason(fromStageName: string | null, toStageName: string | null): string {
   if (fromStageName && toStageName) return `Movido de ${fromStageName} para ${toStageName}`;
   if (toStageName) return `Movido para ${toStageName}`;
-  return "Mudou de estágio";
+  return "Changed stage";
 }

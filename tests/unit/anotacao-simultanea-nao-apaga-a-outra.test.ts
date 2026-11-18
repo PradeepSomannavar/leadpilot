@@ -69,7 +69,7 @@ const ctx: HandlerCtx = {
   organization_id: ORG,
   actor: { type: "user", id: "11111111-1111-4111-8111-111111111111" },
   requestId: "req-1",
-  idioma: "pt-BR",
+  idioma: "en",
 };
 
 /**
@@ -158,10 +158,10 @@ describe("updateLeadHandler — custom_fields", () => {
 
     await Promise.all([
       updateLeadHandler(sessao as never, ctx, LEAD, { custom_fields: { orcamento: "5000" } }),
-      updateLeadHandler(sessao as never, ctx, LEAD, { custom_fields: { prazo: "30 dias" } }),
+      updateLeadHandler(sessao as never, ctx, LEAD, { custom_fields: { prazo: "30 days" } }),
     ]);
 
-    expect(banco.customFields).toEqual({ orcamento: "5000", prazo: "30 dias" });
+    expect(banco.customFields).toEqual({ orcamento: "5000", prazo: "30 days" });
   });
 
   it("o corpo do update NUNCA carrega custom_fields — quem grava a coluna é o banco", async () => {

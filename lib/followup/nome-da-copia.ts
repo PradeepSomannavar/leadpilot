@@ -42,7 +42,7 @@ export function nomeDaCopia(
 ): string {
   const teto = opcoes.teto ?? MAX_FOLLOWUP_FLOW_NAME;
   const taken = new Set(ocupados);
-  const raiz = original.trim().replace(SUFIXO_DE_COPIA, "").trim() || opcoes.raizVazia || "Fluxo";
+  const raiz = original.trim().replace(SUFIXO_DE_COPIA, "").trim() || opcoes.raizVazia || "Flow";
   for (let n = 1; n < 1000; n++) {
     const sufixo = n === 1 ? " (cópia)" : ` (cópia ${n})`;
     const nome =

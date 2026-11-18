@@ -39,9 +39,9 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   return (
     <div className="flex h-full flex-col gap-6 p-6">
       {/* Mesmo nome do item de menu (catalogo.ts), ligada ou não. */}
-      <CabecalhoDaSubTela titulo={traduzir("Plano e cobrança", idioma)} idioma={idioma}>
+      <CabecalhoDaSubTela titulo={traduzir("Plan and billing", idioma)} idioma={idioma}>
         <p className="text-sm text-muted-foreground">
-          {traduzir("Planos, faturas e cobrança.", idioma)}
+          {traduzir("Plans, invoices, and billing.", idioma)}
         </p>
       </CabecalhoDaSubTela>
       {painel ? (
@@ -71,19 +71,19 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
         </>
       ) : (
         <Card className="max-w-xl p-6">
-          <h2 className="text-sm font-semibold">{traduzir("Em breve — Fase 2", idioma)}</h2>
+          <h2 className="text-sm font-semibold">{traduzir("Coming soon — Phase 2", idioma)}</h2>
           <p className="mt-2 text-sm text-muted-foreground">
-            {traduzir("Billing entra na Fase 2 do roadmap.", idioma)}{" "}
+            {traduzir("Billing comes in Phase 2 of the roadmap.", idioma)}{" "}
             {suporte ? (
               <>
-                {traduzir("Para questões de pagamento, contate", idioma)}{" "}
+                {traduzir("For payment questions, contact", idioma)}{" "}
                 <a className="underline" href={`mailto:${suporte}`}>
                   {suporte}
                 </a>
                 .
               </>
             ) : (
-              <>{traduzir("Para questões de pagamento, fale com quem administra este sistema.", idioma)}</>
+              <>{traduzir("For payment questions, talk to whoever administers this system.", idioma)}</>
             )}
           </p>
         </Card>

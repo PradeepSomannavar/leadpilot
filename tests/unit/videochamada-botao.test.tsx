@@ -198,7 +198,7 @@ describe("VideoCallButton", () => {
     // A trava não some: sem isto o operador só descobre a regra pelo erro da
     // plataforma (o 131047 silencioso da #1614).
     expect(screen.getByTestId("video-bloqueio").textContent).toContain(
-      "A janela de 24h fechou há",
+      "Time since the 24-hour window closed:",
     );
     // O resto continua de pé: abrir e copiar não dependem do canal.
     expect(screen.getByTestId("btn-abrir-sala")).toBeTruthy();
@@ -239,7 +239,7 @@ describe("VideoCallButton", () => {
         conversationId={CONVERSA}
         provider={CANAL_COM_JANELA}
         lastInboundAt={ultimaMensagem(1)}
-        bloqueio="Contato bloqueado — envio de mensagens desabilitado."
+        bloqueio="Contact blocked — sending messages disabled."
       />,
     );
     await abrirDialog();
@@ -265,7 +265,7 @@ describe("VideoCallButton", () => {
     expect(screen.getByTestId("btn-enviar-link-video")).toBeDisabled();
     const motivo = screen.getByTestId("video-bloqueio").textContent ?? "";
     expect(motivo).toBe(
-      "Aguarde uma nova mensagem do cliente para reabrir o atendimento nesta rede.",
+      "Wait for a new message from the client to reopen support on this network.",
     );
     expect(motivo).not.toContain("modelo aprovado");
   });

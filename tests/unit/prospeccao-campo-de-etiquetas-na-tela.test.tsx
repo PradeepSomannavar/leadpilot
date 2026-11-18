@@ -32,7 +32,7 @@ vi.mock("@/app/app/prospecting/_create-agent", () => ({
       onClick={() =>
         void props.onCreated(
           props.campaign.id,
-          { agent: { id: "55555555-5555-4555-8555-555555555555", name: "Agente" }, model_label: "m" },
+          { agent: { id: "55555555-5555-4555-8555-555555555555", name: "Agent" }, model_label: "m" },
           {
             channel_session_id: "22222222-2222-4222-8222-222222222222",
             pipeline_id: "33333333-3333-4333-8333-333333333333",
@@ -80,7 +80,7 @@ function abrir(...campanhas: ReturnType<typeof campanha>[]) {
         error: null,
         conversation_id: null,
         data: {
-          name: "Empresa",
+          name: "Business",
           phone: "+5511999990000",
           website: null,
           category: "Serviços",
@@ -92,7 +92,7 @@ function abrir(...campanhas: ReturnType<typeof campanha>[]) {
           socials: [],
         },
       })),
-      agents: [{ id: AGENTE, name: "Agente" }],
+      agents: [{ id: AGENTE, name: "Agent" }],
       channels: [{ id: CANAL, display_name: "Comercial", phone_number: null, status: "WORKING" }],
       stages: [{ id: ETAPA, name: "Novos", pipeline_id: FUNIL, pipeline_name: "Comercial" }],
     },
@@ -109,11 +109,11 @@ function abrir(...campanhas: ReturnType<typeof campanha>[]) {
 async function formularioPorConversa(nome: string) {
   fireEvent.click(await screen.findByRole("button", { name: new RegExp(nome) }));
   fireEvent.click(await screen.findByRole("button", { name: "Entregar agente" }));
-  await screen.findByRole("region", { name: "Agente selecionado" });
+  await screen.findByRole("region", { name: "Agent selected" });
 }
 
-const campo = () => screen.getByLabelText("Etiquetas do contato");
-const iniciar = () => screen.getByRole("button", { name: "Iniciar abordagens com IA" });
+const campo = () => screen.getByLabelText("Contact tags");
+const iniciar = () => screen.getByRole("button", { name: "Start AI outreach" });
 const aviso = () => screen.queryByRole("alert");
 
 beforeEach(() => vi.clearAllMocks());

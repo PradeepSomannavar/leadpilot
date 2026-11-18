@@ -81,7 +81,7 @@ describe("dossiê — os outros números do cliente", () => {
             conversa_id: "conv-ana",
           },
           // Sem conversa ainda (número ligado agora, ninguém escreveu): sem link.
-          { contact_id: "c-loja", nome: null, papel: "Loja", anonimizado: false, telefone: "+551133224455" },
+          { contact_id: "c-loja", nome: null, papel: "Store", anonimizado: false, telefone: "+551133224455" },
         ],
       },
       isLoading: false,
@@ -103,19 +103,19 @@ describe("dossiê — os outros números do cliente", () => {
     fireEvent.click(screen.getByTestId("adicionar-pelo-telefone"));
 
     const form = screen.getByTestId("formulario-do-telefone");
-    fireEvent.change(within(form).getByLabelText("Telefone"), { target: { value: " (11) 3322-4455 " } });
-    fireEvent.change(within(form).getByLabelText("Nome (opcional)"), { target: { value: "Loja Centro" } });
-    fireEvent.change(within(form).getByLabelText("Papel"), { target: { value: "Loja" } });
-    fireEvent.click(within(form).getByRole("button", { name: "Ligar ao negócio" }));
+    fireEvent.change(within(form).getByLabelText("Phone"), { target: { value: " (11) 3322-4455 " } });
+    fireEvent.change(within(form).getByLabelText("Name (optional)"), { target: { value: "Loja Centro" } });
+    fireEvent.change(within(form).getByLabelText("Role"), { target: { value: "Store" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Link to the deal" }));
 
     await waitFor(() =>
       expect(ligarPeloTelefone).toHaveBeenCalledWith({
         telefone: "(11) 3322-4455",
         nome: "Loja Centro",
-        papel: "Loja",
+        papel: "Store",
       }),
     );
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Telefone ligado ao negócio."));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Phone linked to the deal."));
     await waitFor(() => expect(screen.queryByTestId("formulario-do-telefone")).toBeNull());
   });
 
@@ -124,12 +124,12 @@ describe("dossiê — os outros números do cliente", () => {
     montar();
     fireEvent.click(screen.getByTestId("adicionar-pelo-telefone"));
     const form = screen.getByTestId("formulario-do-telefone");
-    fireEvent.change(within(form).getByLabelText("Telefone"), { target: { value: "11987654321" } });
-    fireEvent.click(within(form).getByRole("button", { name: "Ligar ao negócio" }));
+    fireEvent.change(within(form).getByLabelText("Phone"), { target: { value: "11987654321" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Link to the deal" }));
 
     await waitFor(() =>
       expect(toast.success).toHaveBeenCalledWith(
-        "O contato que já tinha este número foi ligado ao negócio.",
+        "The contact that already had this number was linked to the deal.",
       ),
     );
     expect(ligarPeloTelefone).toHaveBeenCalledWith({ telefone: "11987654321", nome: null, papel: null });
@@ -139,10 +139,10 @@ describe("dossiê — os outros números do cliente", () => {
     montar();
     fireEvent.click(screen.getByTestId("adicionar-pelo-telefone"));
     const form = screen.getByTestId("formulario-do-telefone");
-    fireEvent.click(within(form).getByRole("button", { name: "Ligar ao negócio" }));
+    fireEvent.click(within(form).getByRole("button", { name: "Link to the deal" }));
 
     expect(ligarPeloTelefone).not.toHaveBeenCalled();
-    expect(toast.error).toHaveBeenCalledWith("Digite o telefone.");
+    expect(toast.error).toHaveBeenCalledWith("Enter the phone.");
   });
 
   it("falha da API mantém o formulário aberto, com o que foi digitado", async () => {
@@ -150,12 +150,12 @@ describe("dossiê — os outros números do cliente", () => {
     montar();
     fireEvent.click(screen.getByTestId("adicionar-pelo-telefone"));
     const form = screen.getByTestId("formulario-do-telefone");
-    fireEvent.change(within(form).getByLabelText("Telefone"), { target: { value: "123" } });
-    fireEvent.click(within(form).getByRole("button", { name: "Ligar ao negócio" }));
+    fireEvent.change(within(form).getByLabelText("Phone"), { target: { value: "123" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Link to the deal" }));
 
     await waitFor(() => expect(ligarPeloTelefone).toHaveBeenCalled());
     expect(screen.getByTestId("formulario-do-telefone")).toBeInTheDocument();
-    expect(within(screen.getByTestId("formulario-do-telefone")).getByLabelText("Telefone")).toHaveValue("123");
+    expect(within(screen.getByTestId("formulario-do-telefone")).getByLabelText("Phone")).toHaveValue("123");
     expect(toast.success).not.toHaveBeenCalled();
   });
 });

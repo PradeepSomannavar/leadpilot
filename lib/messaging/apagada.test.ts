@@ -20,7 +20,7 @@ describe("na Inbox, o texto da apagada aparece?", () => {
 
 describe("o marcador da bolha diz QUEM apagou", () => {
   it("recebida é o contato; enviada é a equipe", () => {
-    expect(marcadorDaApagada("inbound")).toBe("Esta mensagem foi apagada pelo contato");
-    expect(marcadorDaApagada("outbound")).toBe("Esta mensagem foi apagada pelo atendente");
+    expect(marcadorDaApagada("inbound")).toBe("This message was deleted by the contact");
+    expect(marcadorDaApagada("outbound")).toBe("This message was deleted by the agent");
   });
 });

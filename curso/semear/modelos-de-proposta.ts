@@ -22,10 +22,10 @@ const secao = (id: string, title: string, body: string, conditional = false) => 
 });
 
 const SECOES = [
-  secao("resumo", "Resumo", "Esta proposta apresenta o {{project.name}} para {{client.name}}, com acompanhamento da Dra. Lívia Andrade, nutricionista da Clínica Bem Viver."),
+  secao("resumo", "Summary", "Esta proposta apresenta o {{project.name}} para {{client.name}}, com acompanhamento da Dra. Lívia Andrade, nutricionista da Clínica Bem Viver."),
   secao("objetivo", "Objetivo do acompanhamento", "Objetivo combinado na primeira conversa: {{project.objective}}."),
-  secao("incluido", "O que está incluído", "{{included.list}}"),
-  secao("nao_incluido", "O que não está incluído", "{{excluded.list}}", true),
+  secao("incluido", "What's included", "{{included.list}}"),
+  secao("nao_incluido", "What's not included", "{{excluded.list}}", true),
   secao("investimento", "Investimento", "Valor total: {{investment.total_formatted}}. Esta proposta vale {{commercial_terms.validity_days}} dias."),
 ];
 

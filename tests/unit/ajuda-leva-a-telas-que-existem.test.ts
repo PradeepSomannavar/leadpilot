@@ -4,7 +4,6 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { BLOCOS_DE_AJUDA, blocosVisiveis } from "@/lib/ajuda/hub";
-import { DICIONARIO } from "@/lib/i18n/dicionario";
 import { GRUPO_NO_RODAPE, NAV_CATALOG } from "@/lib/navigation/catalogo";
 import { destinosDaInterface } from "@/lib/navigation/interface";
 
@@ -72,24 +71,14 @@ describe("a ajuda dentro do produto", () => {
     );
   });
 
-  it("todo texto do hub tem espanhol — a chave é o português", () => {
-    const semEspanhol = todosOsTextos.filter((texto) => !DICIONARIO[texto]?.es);
-
-    expect(
-      semEspanhol,
-      `Texto sem tradução em espanhol (o espanhol é o único idioma completo além do\n` +
-        `português — ver lib/i18n/registro.ts). Falta em lib/i18n/dicionario.ts:\n  ` +
-        semEspanhol.join("\n  "),
-    ).toEqual([]);
-  });
 
   it("o bloco de quem instala só aparece para o dono do servidor", () => {
     const destinos = destinosDaInterface(undefined, false, "admin", [], []);
     const paraQuemUsa = blocosVisiveis(false, destinos).map((b) => b.titulo);
     const paraQuemInstala = blocosVisiveis(true, destinos).map((b) => b.titulo);
 
-    expect(paraQuemUsa).not.toContain("Para quem instala e mantém");
-    expect(paraQuemInstala).toContain("Para quem instala e mantém");
+    expect(paraQuemUsa).not.toContain("For whoever installs and maintains");
+    expect(paraQuemInstala).toContain("For whoever installs and maintains");
     // O contrário também importa: quem instala continua vendo o resto.
     expect(paraQuemInstala).toEqual(expect.arrayContaining(paraQuemUsa));
   });

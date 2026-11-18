@@ -3,7 +3,6 @@ import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ORIGEM_DO_WHATSAPP, origemDoNegocioPeloCanal } from "@/lib/channels/origem-do-negocio";
-import { DICIONARIO } from "@/lib/i18n/dicionario";
 import { SOCIAL_NETWORKS } from "@/lib/channels/social/catalog";
 import type { SocialMessage } from "@/lib/channels/social/parser";
 
@@ -26,7 +25,7 @@ describe("a origem do negócio sai do canal da conversa", () => {
     expect(origemDoNegocioPeloCanal(undefined)).toEqual({
       rotulo: "WhatsApp",
       source: "whatsapp",
-      motivo: "primeira mensagem recebida no WhatsApp",
+      motivo: "first message received on WhatsApp",
     });
     expect(origemDoNegocioPeloCanal("whatsapp").source).toBe("whatsapp");
   });
@@ -35,7 +34,7 @@ describe("a origem do negócio sai do canal da conversa", () => {
     expect(origemDoNegocioPeloCanal("instagram")).toEqual({
       rotulo: "Instagram",
       source: "instagram",
-      motivo: "primeira mensagem recebida no Instagram",
+      motivo: "first message received on Instagram",
     });
   });
 
@@ -69,14 +68,10 @@ describe("o motivo do nascimento tem tradução", () => {
     ORIGEM_DO_WHATSAPP.motivo,
     ...SOCIAL_NETWORKS.filter((r) => r.inbox).map((r) => origemDoNegocioPeloCanal(r.id).motivo),
     // `workers/voice-agent/index.ts` e o cliente que volta (`nascimento-do-lead.ts`).
-    "primeira ligação recebida",
-    "cliente conhecido voltou a escrever",
+    "first call received",
+    "a known customer wrote again",
   ];
 
-  it.each(motivos)("%s — espanhol e inglês", (motivo) => {
-    expect(DICIONARIO[motivo]?.es, `sem espanhol: ${motivo}`).toBeTruthy();
-    expect(en[motivo], `sem inglês: ${motivo}`).toBeTruthy();
-  });
 
   it("a origem padrão é UM objeto só — não uma segunda cópia do texto", () => {
     expect(origemDoNegocioPeloCanal(undefined)).toBe(ORIGEM_DO_WHATSAPP);
@@ -162,7 +157,7 @@ function mensagemSocial(platform: string): SocialMessage {
       phone: null,
       bsuid: null,
       username: "cliente",
-      displayName: "Cliente",
+      displayName: "Client",
       anchor: null,
     },
     referral: null,

@@ -61,7 +61,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
     .eq("organization_id", activeOrg.orgId)
     .maybeSingle();
   if (fetchErr) return fail("internal_error", fetchErr.message, 500, { requestId });
-  if (!pointer) return fail("not_found", t("Fluxo não encontrado."), 404, { requestId });
+  if (!pointer) return fail("not_found", t("Flow not found."), 404, { requestId });
 
   // Roteiro de atendimento: só existe com o módulo ligado (mesma resposta de
   // quem não tem a porta), e só começa por palavra-gatilho ou roteador — nunca
@@ -71,13 +71,13 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
   const surface = (pointer.surface ?? "followup") as FollowupFlowSurface;
   if (surface === "atendimento") {
     if (!(await moduloLigado(admin, "fluxos_atendimento"))) {
-      return fail("not_found", t("Fluxo não encontrado."), 404, { requestId });
+      return fail("not_found", t("Flow not found."), 404, { requestId });
     }
     const kind = (pointer.trigger_config as { kind?: string } | null)?.kind ?? "manual";
     if (kind !== "manual") {
       return fail(
         "trigger_kind_not_implemented",
-        t("Roteiro de atendimento começa por palavra-gatilho ou pelo roteador, não por gatilho de follow-up."),
+        t("The support script starts with a trigger word or the router, not a follow-up trigger."),
         422,
         { requestId },
       );
@@ -124,7 +124,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
     if (!stageId || !UUID_RX.test(stageId)) {
       return fail(
         "trigger_stage_missing",
-        t("Escolha a etapa do funil que dispara este fluxo antes de publicar."),
+        t("Choose the pipeline stage that triggers this flow before publishing."),
         422,
         { requestId },
       );
@@ -139,7 +139,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
     if (!stage) {
       return fail(
         "trigger_stage_not_found",
-        t("A etapa escolhida para o gatilho não existe mais neste funil — escolha outra."),
+        t("The stage chosen for the trigger no longer exists in this pipeline — choose another one."),
         422,
         { requestId },
       );
@@ -155,14 +155,14 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
   }
 
   if (!pointer.draft_graph) {
-    return fail("validation_failed", t("Fluxo não tem rascunho pronto para publicar."), 422, {
+    return fail("validation_failed", t("Flow has no draft ready to publish."), 422, {
       requestId,
       details: {
         errors: [
           {
             node_id: null,
             code: "no_trigger",
-            message: t("draft_graph ausente — monte o fluxo antes de publicar."),
+            message: t("draft_graph missing — build the flow before publishing."),
           },
         ],
       },
@@ -239,7 +239,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
     ...(gatilho.success ? { trigger: gatilho.data } : {}),
   });
   if (!validation.ok) {
-    return fail("validation_failed", t("Fluxo reprovado na validação de publish."), 422, {
+    return fail("validation_failed", t("Flow failed publish validation."), 422, {
       requestId,
       // `t()` degrada para o português quando a frase não tem tradução.
       details: { errors: validation.errors.map((e) => ({ ...e, message: t(e.message) })) },
@@ -254,7 +254,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
   });
   if (!result.ok) {
     if (result.code === "pointer_not_found") {
-      return fail("not_found", t("Fluxo não encontrado."), 404, { requestId });
+      return fail("not_found", t("Flow not found."), 404, { requestId });
     }
     return fail("internal_error", result.message, 500, { requestId });
   }

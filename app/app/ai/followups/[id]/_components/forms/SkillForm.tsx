@@ -37,7 +37,7 @@ export function SkillForm({
     setValue(nome);
     const parsed = skillConfigSchema.safeParse({ skill_name: nome });
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? t("Configuração inválida."));
+      setError(parsed.error.issues[0]?.message ?? t("Invalid configuration."));
       return;
     }
     setError(null);
@@ -47,17 +47,17 @@ export function SkillForm({
   return (
     <div className="space-y-3">
       <div className="space-y-2">
-        <Label htmlFor="skill-name">{t("Skill a puxar neste passo")}</Label>
+        <Label htmlFor="skill-name">{t("Skill to pull in this step")}</Label>
         {isLoading ? (
-          <p className="text-xs text-text-muted">{t("Carregando suas skills…")}</p>
+          <p className="text-xs text-text-muted">{t("Loading your skills…")}</p>
         ) : isError || !data?.installed?.length ? (
           <p className="text-xs text-text-muted">
-            {t("Você ainda não tem skills instaladas. Instale em IA → Skills.")}
+            {t("You don't have any skills installed yet. Install them in AI → Skills.")}
           </p>
         ) : (
           <Select value={value} onValueChange={commit}>
             <SelectTrigger id="skill-name">
-              <SelectValue placeholder={t("Escolha uma skill")} />
+              <SelectValue placeholder={t("Choose a skill")} />
             </SelectTrigger>
             <SelectContent>
               {data.installed.map((s) => (

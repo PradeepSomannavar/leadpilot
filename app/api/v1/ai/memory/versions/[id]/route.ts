@@ -36,10 +36,10 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
     .eq("organization_id", org.orgId)
     .maybeSingle();
   if (error) {
-    return fail("internal_error", t("Erro ao carregar a versão da memória."), 500, { requestId });
+    return fail("internal_error", t("Error loading the memory version."), 500, { requestId });
   }
   if (!data) {
-    return fail("not_found", t("Versão não encontrada nesta organização."), 404, { requestId });
+    return fail("not_found", t("Version not found in this organization."), 404, { requestId });
   }
 
   return ok(data, { requestId });

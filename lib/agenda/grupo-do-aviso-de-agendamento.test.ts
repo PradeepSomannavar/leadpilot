@@ -26,7 +26,7 @@ function deps(opts: { canalFora?: boolean } = {}): DepsDeGrupos {
     },
     listGroups: vi.fn(async () => {
       if (opts.canalFora) throw new Error("timeout");
-      return [{ chatId: DA_CONEXAO, subject: "Equipe" }];
+      return [{ chatId: DA_CONEXAO, subject: "Team" }];
     }),
     setGroupIntake: vi.fn(async () => true),
     audit: vi.fn(async () => {}),

@@ -117,7 +117,7 @@ describe("mensagem de SAÍDA — enviada de fora do CRM", () => {
     payload(
       {
         event: "message.sent",
-        conversation: { id: "conv", participantId: "595985321822", participantName: "Cliente" },
+        conversation: { id: "conv", participantId: "595985321822", participantName: "Client" },
         ...extra,
       },
       {
@@ -143,7 +143,7 @@ describe("mensagem de SAÍDA — enviada de fora do CRM", () => {
     // A entrada traz `+595991733685`; a conversa traz o MESMO número sem o `+`.
     // Sem normalizar, uma âncora seria `phone:+595…` e a outra `phone:595…`.
     const entrada = parseZernioInbound(
-      payload({}, { sender: { phoneNumber: "+595985321822", name: "Cliente" } }),
+      payload({}, { sender: { phoneNumber: "+595985321822", name: "Client" } }),
     );
     const saidaR = parseZernioInbound(saida());
     expect(saidaR?.identity.anchor?.value).toBe(entrada?.identity.anchor?.value);

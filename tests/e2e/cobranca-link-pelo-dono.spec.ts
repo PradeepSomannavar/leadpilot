@@ -47,7 +47,7 @@ async function linkDaLinha(org: string): Promise<{ checkout_url: string | null; 
 async function gerarDeNovo(page: Page, org: string): Promise<{ status: number; url: string | undefined }> {
   const [resposta] = await Promise.all([
     page.waitForResponse((r) => r.request().method() === "POST" && r.url().endsWith(`/api/v1/admin/tenants/${org}/assinatura/checkout`)),
-    page.getByRole("button", { name: "Gerar link de pagamento" }).click(),
+    page.getByRole("button", { name: "Generate payment link" }).click(),
   ]);
   const corpo = (await resposta.json()) as { data?: { url?: string } };
   return { status: resposta.status(), url: corpo.data?.url };
@@ -107,34 +107,34 @@ test("[P0] o dono gera o link de pagamento pelo card do tenant (Asaas) e a empre
     // ── 1. Conectar o Asaas pela tela (o webhook nasce no dublê) ────────────
     await entrar(page, dono.email);
     await page.goto("/admin/cobranca");
-    await page.getByRole("tab", { name: "Conexão" }).click();
-    await page.getByLabel("Provedor").selectOption("asaas");
-    await page.getByLabel("Chave de API do Asaas").fill(CHAVE);
-    await page.getByRole("button", { name: "Testar e conectar" }).click();
-    await expect(page.getByText("MODO DE TESTE").first()).toBeVisible();
+    await page.getByRole("tab", { name: "Connection" }).click();
+    await page.getByLabel("Provider").selectOption("asaas");
+    await page.getByLabel("Asaas API key").fill(CHAVE);
+    await page.getByRole("button", { name: "Test and connect" }).click();
+    await expect(page.getByText("TEST MODE").first()).toBeVisible();
     expect((duble.asaas.tokenDoWebhook() ?? "").length, "o webhook não nasceu pela API do dublê").toBeGreaterThanOrEqual(32);
 
     // ── 2. Card do tenant: atribuir plano, digitar CPF, gerar link ──────────
     await page.goto(`/admin/tenants/${orgB}`);
     await page.locator("#plano-da-empresa").selectOption({ label: PLANO });
-    await page.getByRole("button", { name: "Atribuir plano" }).click();
-    await expect(page.getByText("Teste grátis", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Assign plan" }).click();
+    await expect(page.getByText("Free trial", { exact: true })).toBeVisible();
     expect((await assinaturaDe(orgB)).estado).toBe("trial");
 
-    const documento = page.getByLabel("CPF ou CNPJ de quem paga");
-    const gerar = page.getByRole("button", { name: "Gerar link de pagamento" });
+    const documento = page.getByLabel("Payer's tax ID (CPF or CNPJ)");
+    const gerar = page.getByRole("button", { name: "Generate payment link" });
     await expect(documento, "sem CNPJ no cadastro, o campo nasce vazio").toHaveValue("");
     await expect(gerar, "sem documento o Asaas recusaria: o botão nasce desligado").toBeDisabled();
     await documento.fill(CPF.slice(0, 10) + String((Number(CPF.slice(10)) + 1) % 10));
-    await expect(page.getByText("Confira o CPF ou CNPJ: os dígitos não batem.")).toBeVisible();
+    await expect(page.getByText("Check the tax ID (CPF or CNPJ): the digits don't match.")).toBeVisible();
     await expect(gerar).toBeDisabled();
     expect(duble.asaas.chamadas.filter((c) => c.metodo === "POST" && c.caminho === "/v3/customers"), "documento errado chegou ao provedor").toHaveLength(0);
     await documento.fill(CPF_COM_MASCARA);
     await gerar.click();
-    const campoDoLink = page.getByLabel("Link de pagamento", { exact: true });
+    const campoDoLink = page.getByLabel("Payment link", { exact: true });
     await expect(campoDoLink).toHaveValue(/\/i\//);
     const link = await campoDoLink.inputValue();
-    await expect(page.getByRole("button", { name: "Copiar link de pagamento" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Copy payment link" })).toBeVisible();
     expect(await page.evaluate(() => document.body.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
     await page.screenshot({ path: `${EVIDENCIA}/card-link-gerado.png`, fullPage: true });
 
@@ -186,8 +186,8 @@ test("[P0] o dono gera o link de pagamento pelo card do tenant (Asaas) e a empre
     await entrar(pB, adminB.email);
     await pB.goto("/app/settings/billing");
     await expect(pB.getByText(/1ª cobrança agendada/)).toBeVisible();
-    await expect(pB.getByRole("link", { name: "Pagar agora" })).toHaveAttribute("href", link);
-    await expect(pB.getByRole("button", { name: "Assinar", exact: true })).toHaveCount(0);
+    await expect(pB.getByRole("link", { name: "Pay now" })).toHaveAttribute("href", link);
+    await expect(pB.getByRole("button", { name: "Subscribe", exact: true })).toHaveCount(0);
     await pB.screenshot({ path: `${EVIDENCIA}/empresa-ve-o-mesmo-link.png`, fullPage: true });
     // O "Assinar" da empresa, se ela o chamasse, converge no mesmo link, sem 2ª assinatura.
     const daEmpresa = await pB.request.post("/api/v1/cobranca/assinatura/checkout", { data: {} });

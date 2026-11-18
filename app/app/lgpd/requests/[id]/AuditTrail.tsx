@@ -17,7 +17,7 @@ export function AuditTrail({ entries }: AuditTrailProps) {
   if (entries.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">
-        {t("Nenhuma entrada de auditoria registrada para esta solicitação.")}
+        {t("No audit entry recorded for this request.")}
       </p>
     );
   }
@@ -38,7 +38,7 @@ export function AuditTrail({ entries }: AuditTrailProps) {
                 {format(new Date(entry.created_at), "dd/MM/yyyy HH:mm:ss", { locale: localeDaData })}
                 {entry.actor_user_id && (
                   <span className="ml-2 opacity-60">
-                    {t("por")} {entry.actor_user_id.slice(0, 8)}…
+                    {t("per")} {entry.actor_user_id.slice(0, 8)}…
                   </span>
                 )}
               </p>
@@ -55,7 +55,7 @@ export function AuditTrailSkeleton() {
   return (
     <div className="flex items-center gap-2 text-sm text-muted-foreground">
       <ClockCountdown size={16} aria-hidden />
-      {t("Carregando auditoria…")}
+      {t("Loading audit…")}
     </div>
   );
 }

@@ -37,7 +37,7 @@ export async function POST(
     .eq("organization_id", activeOrg.orgId)
     .maybeSingle();
   if (fetchErr) return fail("internal_error", fetchErr.message, 500, { requestId });
-  if (!token) return fail("not_found", t("Token não encontrado."), 404, { requestId });
+  if (!token) return fail("not_found", t("Token not found."), 404, { requestId });
   if (token.revoked_at) {
     return ok({ id, already_revoked: true }, { requestId });
   }

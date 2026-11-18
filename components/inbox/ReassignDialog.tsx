@@ -55,8 +55,8 @@ interface Props {
 }
 
 const ROLE_LABEL: Record<string, string> = {
-  agent: "Atendente",
-  manager: "Gestor",
+  agent: "Agent",
+  manager: "Manager",
   admin: "Admin",
 };
 
@@ -71,7 +71,7 @@ function rotuloDaConversa(c: ConversaDoContato, t: (texto: string) => string): s
   if (telefone) return telefone;
   const nome = c.channel_sessions?.display_name?.trim();
   if (nome) return nome;
-  return t("Sem número");
+  return t("No number");
 }
 
 /**
@@ -124,12 +124,12 @@ export function ReassignDialog({
   const donoDoNegocio = negocio?.dono_user_id ?? null;
   const nomeDeQuemFica =
     donoDoNegocio === null
-      ? t("outro atendente")
+      ? t("another agent")
       : donoDoNegocio === user.id
-        ? t("você")
+        ? t("you")
         : (() => {
             const membro = (members.data ?? []).find((m) => m.user_id === donoDoNegocio);
-            return membro ? rotuloDoMembro(membro, t) : t("outro atendente");
+            return membro ? rotuloDoMembro(membro, t) : t("another agent");
           })();
   const numeros = numero ? outrosNumerosDoContato(sessoes, numero.channelSessionId) : [];
   const temAbaNumero = numero != null && numeros.length > 0;
@@ -166,10 +166,10 @@ export function ReassignDialog({
     <Dialog open={open} onOpenChange={close}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{t("Transferir conversa")}</DialogTitle>
+          <DialogTitle>{t("Transfer conversation")}</DialogTitle>
           <DialogDescription>
             {t(
-              "A transferência é imediata: o atendente escolhido vira o responsável agora e a mudança fica registrada no histórico.",
+              "The transfer is immediate: the chosen agent becomes the owner now, and the change is recorded in the history.",
             )}
           </DialogDescription>
         </DialogHeader>
@@ -177,9 +177,9 @@ export function ReassignDialog({
         {temAbaNumero && (
           <Tabs value={abaAtual} onValueChange={(v) => setAba(v as AbaDeTransferencia)}>
             <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="atendente">{t("Atendente")}</TabsTrigger>
+              <TabsTrigger value="atendente">{t("Agent")}</TabsTrigger>
               <TabsTrigger value="numero" data-testid="aba-transferir-numero">
-                {t("Número")}
+                {t("Number")}
               </TabsTrigger>
             </TabsList>
           </Tabs>
@@ -188,17 +188,17 @@ export function ReassignDialog({
         {abaAtual === "numero" && numero ? (
           <div className="space-y-4">
             <div className="space-y-1.5">
-              <Label htmlFor="reassign-numero">{t("Continuar pelo número")}</Label>
+              <Label htmlFor="reassign-numero">{t("Continue on the number")}</Label>
               <Select value={paraSessao} onValueChange={setParaSessao}>
                 <SelectTrigger id="reassign-numero" className="w-full" data-testid="select-outro-numero">
-                  <SelectValue placeholder={t("Escolha o número")} />
+                  <SelectValue placeholder={t("Choose the number")} />
                 </SelectTrigger>
                 <SelectContent>
                   {numeros.map((n) => (
                     <SelectItem key={n.id} value={n.id} disabled={!n.conectado}>
                       {channelLabel(n, t)}
                       <span className="ml-1 text-muted-foreground">
-                        · {n.conectado ? t("Conectado") : t("Desconectado")}
+                        · {n.conectado ? t("Connected") : t("Disconnected")}
                       </span>
                     </SelectItem>
                   ))}
@@ -208,23 +208,23 @@ export function ReassignDialog({
             {numero.contactPhone ? (
               <p className="text-xs text-muted-foreground">
                 {t(
-                  "O cliente passa a receber as mensagens pelo número escolhido. Se a conversa lá estiver livre, você fica como responsável. O histórico deste número continua nesta conversa.",
+                  "The client now receives messages through the chosen number. If the conversation there is free, you become the owner. This number's history stays in this conversation.",
                 )}
               </p>
             ) : (
               <p className="text-xs text-destructive" role="status">
-                {t("Este contato não tem telefone salvo, então não dá para falar com ele por outro número.")}
+                {t("This contact has no saved phone number, so you can't reach them on another number.")}
               </p>
             )}
           </div>
         ) : (
         <div className="space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="reassign-target">{t("Transferir para")}</Label>
+            <Label htmlFor="reassign-target">{t("Transfer to")}</Label>
             <Select value={toUserId} onValueChange={setToUserId}>
               <SelectTrigger id="reassign-target" className="w-full">
                 <SelectValue
-                  placeholder={members.isLoading ? t("Carregando atendentes…") : t("Escolha o atendente")}
+                  placeholder={members.isLoading ? t("Loading agents…") : t("Choose the agent")}
                 />
               </SelectTrigger>
               <SelectContent>
@@ -246,19 +246,19 @@ export function ReassignDialog({
             </Select>
             {!members.isLoading && options.length === 0 && (
               <p className="text-xs text-muted-foreground">
-                {t("Nenhum outro atendente disponível nesta organização.")}
+                {t("No other agent available in this organization.")}
               </p>
             )}
             {numeroNovo && destino && (
               <p className="text-xs text-muted-foreground" role="status" data-testid="aviso-numero-da-transferencia">
-                {t("A conversa vai continuar pelo número de {nome} ({numero}).")
+                {t("The conversation will continue on {nome}'s number ({numero}).")
                   .replace("{nome}", rotuloDoMembro(destino, t))
                   .replace("{numero}", numeroNovo.phone_number?.trim() || nomeDoCanal(numeroNovo, t))}
               </p>
             )}
             {negocio && destino && previa.isSuccess && negocio.leva && (
               <p className="text-xs text-muted-foreground" role="status" data-testid="aviso-negocio-acompanha">
-                {t("O negócio aberto deste contato vai junto com a conversa.")}
+                {t("This contact's open deal goes along with the conversation.")}
               </p>
             )}
             {negocio && destino && previa.isSuccess && !negocio.leva && (
@@ -266,8 +266,8 @@ export function ReassignDialog({
                 {donoDoNegocio === null
                   ? // Card sem responsável humano (ou com um agente de IA): não
                     // há "outro atendente" a nomear, e dizer que há seria falso.
-                    t("O negócio aberto deste contato fica onde está — a conversa vai sem ele.")
-                  : t("O negócio aberto deste contato continua com {nome} — a conversa vai sem ele.").replace(
+                    t("This contact's open deal stays where it is — the conversation goes without it.")
+                  : t("This contact's open deal stays with {nome} — the conversation goes without it.").replace(
                       "{nome}",
                       nomeDeQuemFica,
                     )}
@@ -276,19 +276,19 @@ export function ReassignDialog({
             {!numeroNovo && destino && previa.isSuccess && (
               <p className="text-xs text-muted-foreground" role="status" data-testid="aviso-numero-atual-da-transferencia">
                 {t(
-                  "A conversa continua no número em que está: o destino não tem número conectado do mesmo canal, ou o contato já tem conversa no número dele.",
+                  "The conversation continues on its current number: the destination has no connected number on the same channel, or the contact already has a conversation on their number.",
                 )}
               </p>
             )}
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="reassign-reason">{t("Motivo (opcional)")}</Label>
+            <Label htmlFor="reassign-reason">{t("Reason (optional)")}</Label>
             <Textarea
               id="reassign-reason"
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              placeholder={t("Ex.: cliente pediu falar com o financeiro")}
+              placeholder={t("E.g.: client asked to speak with finance")}
               maxLength={500}
               rows={2}
             />
@@ -300,11 +300,11 @@ export function ReassignDialog({
               a mesma decisão. */}
           {numero?.contactId && abaAtual === "atendente" && (
             <div className="space-y-1.5" data-testid="conversas-do-contato">
-              <Label>{t("Conversas deste contato")}</Label>
+              <Label>{t("Conversations with this contact")}</Label>
               {outrasConversas.isSuccess &&
                 (outrasConversas.data ?? []).filter((c) => c.id !== conversationId).length === 0 && (
                   <p className="text-xs text-muted-foreground" data-testid="conversas-do-contato-vazio">
-                    {t("Este contato não tem outra conversa.")}
+                    {t("This contact has no other conversation.")}
                   </p>
                 )}
               <ul className="space-y-1">
@@ -329,7 +329,7 @@ export function ReassignDialog({
                           numero?.onAbrirConversa?.(c.id);
                         }}
                       >
-                        {t("Abrir")}
+                        {t("Open")}
                       </Button>
                     </li>
                   ))}
@@ -341,7 +341,7 @@ export function ReassignDialog({
 
         <DialogFooter>
           <Button variant="ghost" onClick={() => close(false)}>
-            {t("Cancelar")}
+            {t("Cancel")}
           </Button>
           {abaAtual === "numero" ? (
             <Button
@@ -349,7 +349,7 @@ export function ReassignDialog({
               onClick={continuarPeloNumero}
               data-testid="btn-continuar-pelo-numero"
             >
-              {continuar.isPending ? t("Abrindo…") : t("Continuar por este número")}
+              {continuar.isPending ? t("Opening…") : t("Continue on this number")}
             </Button>
           ) : (
           <Button
@@ -365,7 +365,7 @@ export function ReassignDialog({
               )
             }
           >
-            {transfer.isPending ? t("Transferindo…") : t("Transferir")}
+            {transfer.isPending ? t("Transferring…") : t("Transfer")}
           </Button>
           )}
         </DialogFooter>

@@ -47,24 +47,24 @@ const DESFECHOS: Record<string, { code: string; status: number; message: string 
   selecao_de_mesclagem_invalida: {
     code: "validation_failed",
     status: 422,
-    message: "Seleção inválida: escolha um contato principal e ao menos um a ser absorvido.",
+    message: "Invalid selection: choose a primary contact and at least one to merge in.",
   },
   secundario_repetido: {
     code: "validation_failed",
     status: 422,
-    message: "O mesmo contato aparece duas vezes na seleção.",
+    message: "The same contact appears twice in the selection.",
   },
   contato_principal_indisponivel: {
     code: "not_found",
     status: 404,
     message:
-      "O contato principal não está disponível — ele pode ter sido anonimizado ou já mesclado em outro.",
+      "The primary contact isn't available — it may have been anonymized or already merged into another.",
   },
   contato_secundario_indisponivel: {
     code: "not_found",
     status: 404,
     message:
-      "Um dos contatos selecionados não está disponível — ele pode ter sido anonimizado ou já mesclado em outro.",
+      "One of the selected contacts isn't available — it may have been anonymized or already merged into another.",
   },
 };
 

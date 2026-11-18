@@ -88,10 +88,10 @@ describe("#4459 — a empresa SEM site leva os outros sinais para a 1ª mensagem
     expect(dados["Redes"]).toBe("Instagram: https://instagram.com/clinicasorriso");
     expect(ficha).toContain("Instagram");
     // O tipo de telefone, com a conferência do canal datada.
-    expect(dados["Telefone"]).toBe("celular — com WhatsApp (conferido em 03/11/2026)");
+    expect(dados["Phone"]).toBe("celular — com WhatsApp (conferido em 03/11/2026)");
     expect(ficha).toContain("Telefone: celular");
     // Sem site continua sendo dito — como FATO medido, na linha da auditoria.
-    expect(dados["Auditoria"]).toBe("Sem site próprio (verificado em 12/11/2026)");
+    expect(dados["Audit"]).toBe("Sem site próprio (verificado em 12/11/2026)");
   });
 
   it("a instrução autoriza UM desses fatos como motivo, e por nome", () => {
@@ -129,7 +129,7 @@ describe("#4459 — a empresa SEM site leva os outros sinais para a 1ª mensagem
     expect(prompt).toMatch(/abra pela rotina do negócio/);
     expect(prompt).toMatch(/sem fingir que pesquisou/);
     // O telefone FIXO, esse sim, é fato — e é material de conversa.
-    expect(dados["Telefone"]).toBe("fixo");
+    expect(dados["Phone"]).toBe("fixo");
   });
 
   it("telefone fixo SEM WhatsApp é o ângulo mais forte: sai com a data da conferência", () => {
@@ -138,7 +138,7 @@ describe("#4459 — a empresa SEM site leva os outros sinais para a 1ª mensagem
       phone: "+551133334444",
       whatsapp: { existe: false, verificado_em: "2026-11-01T08:00:00.000Z" },
     };
-    expect(promptDe(p).dados["Telefone"]).toBe(
+    expect(promptDe(p).dados["Phone"]).toBe(
       "fixo — sem WhatsApp (conferido em 01/11/2026)",
     );
   });

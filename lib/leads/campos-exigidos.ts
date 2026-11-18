@@ -304,7 +304,7 @@ export function validaCamposExigidos(entrada: EntradaDeCampos): VereditoDeCampos
     settings.won_reason_required === true &&
     !valorPreenchido(entrada.motivoDeGanho ?? entrada.lead.won_reason)
   ) {
-    faltando.push({ chave: "won_reason", rotulo: "Motivo do ganho" });
+    faltando.push({ chave: "won_reason", rotulo: "Win reason" });
   }
 
   return { faltando };
@@ -322,13 +322,13 @@ export function recusaDeCamposObrigatorios(
   // Só o rótulo nativo tem tradução; o de campo personalizado é texto do funil.
   const nomes = faltando
     .map((c) =>
-      c.chave === "won_reason" ? traduzir("Motivo do ganho", idioma ?? IDIOMA_PADRAO) : c.rotulo,
+      c.chave === "won_reason" ? traduzir("Win reason", idioma ?? IDIOMA_PADRAO) : c.rotulo,
     )
     .join(", ");
   return {
     codigo: "required_fields_missing",
     mensagem: traduzir(
-      "Preencha os campos obrigatórios antes de continuar: {campos}.",
+      "Fill in the required fields before continuing: {campos}.",
       idioma ?? IDIOMA_PADRAO,
     ).replace("{campos}", nomes),
   };
@@ -365,7 +365,7 @@ export function recusaDeMotivoDoGanho(input: {
   return {
     codigo: "won_reason_invalid",
     mensagem: traduzir(
-      "Este motivo de ganho não está na lista do funil. Escolha um dos motivos cadastrados.",
+      "This win reason isn't on the pipeline's list. Choose one of the registered reasons.",
       input.idioma ?? IDIOMA_PADRAO,
     ),
   };

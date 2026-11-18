@@ -46,7 +46,7 @@ describe("crm_consultar_receita listar: tipos dos parâmetros (Zod 4)", () => {
       {
         id: INSTANCIA,
         receita: "woocommerce-produtos",
-        rotulo: "Produtos da loja WooCommerce",
+        rotulo: "WooCommerce store products",
         descricao: "",
         fixos: { prefixo: "wp_" },
         ativa: true,
@@ -77,13 +77,13 @@ describe("crm_consultar_receita listar: os filtros de cada instância", () => {
           post_type: "veiculo",
           campos: [
             { chave: "ano", rotulo: "Ano", meta_key: "ano", tipo: "numero", filtro: "minimo" },
-            { chave: "preco", rotulo: "Preço", meta_key: "preco", tipo: "preco", filtro: "maximo" },
+            { chave: "preco", rotulo: "Price", meta_key: "preco", tipo: "preco", filtro: "maximo" },
             { chave: "cambio", rotulo: "Câmbio", meta_key: "cambio", tipo: "texto", filtro: "nenhum" },
           ],
           categorias: [
             {
               chave: "marca",
-              rotulo: "Marca",
+              rotulo: "Branding",
               taxonomia: "marca_veiculo",
               nivel: "qualquer",
               filtro: "contem",
@@ -113,13 +113,13 @@ describe("crm_consultar_receita listar: os filtros de cada instância", () => {
       {
         id: INSTANCIA,
         receita: "wordpress-conteudo",
-        rotulo: "Conteúdo",
+        rotulo: "Content",
         descricao: "",
         fixos: {
           prefixo: "wp_",
           post_type: "imovel",
           campos: [
-            { chave: "codigo", rotulo: "Código", meta_key: "codigo", tipo: "texto", filtro: "nenhum" },
+            { chave: "codigo", rotulo: "Code", meta_key: "codigo", tipo: "texto", filtro: "nenhum" },
           ],
           categorias: [],
         },

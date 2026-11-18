@@ -140,7 +140,7 @@ export function LeadFieldsForm({ lead, pipelineId, fieldDefs = [], onSaved, onCa
       // que decide se a vírgula é decimal ou separador de milhar (#3331).
       valueCents = parseReaisToCents(reais, moedaDoValor);
       if (valueCents === null) {
-        form.setError("valueReais", { message: t("Valor inválido") });
+        form.setError("valueReais", { message: t("Invalid value") });
         return;
       }
     }
@@ -162,10 +162,10 @@ export function LeadFieldsForm({ lead, pipelineId, fieldDefs = [], onSaved, onCa
       form.setError(leitura.campo === "valor" ? "valorRecorrenteReais" : "recorrenciaMeses", {
         message:
           leitura.motivo === "valor_invalido"
-            ? t("Valor inválido")
+            ? t("Invalid value")
             : leitura.motivo === "duracao_invalida"
-              ? t("Duração inválida")
-              : t("Informe a mensalidade para usar a duração"),
+              ? t("Invalid duration")
+              : t("Enter the monthly fee to use the duration"),
       });
       return;
     }
@@ -185,7 +185,7 @@ export function LeadFieldsForm({ lead, pipelineId, fieldDefs = [], onSaved, onCa
     const parsed = updateLeadSchema.safeParse(patch);
     if (!parsed.success) {
       const first = parsed.error.issues[0];
-      toast.error(first?.message ?? t("Dados inválidos"));
+      toast.error(first?.message ?? t("Invalid data"));
       return;
     }
 
@@ -197,7 +197,7 @@ export function LeadFieldsForm({ lead, pipelineId, fieldDefs = [], onSaved, onCa
       // O que acabou de gravar vira a nova régua: o segundo salvamento não
       // reenvia o primeiro, e uma limpeza alheia no intervalo não é atropelada.
       setCamposCarregados({ ...customFields });
-      toast.success(t("Negócio atualizado"));
+      toast.success(t("Deal updated"));
       onSaved?.();
     } catch {
       // toast already shown
@@ -208,7 +208,7 @@ export function LeadFieldsForm({ lead, pipelineId, fieldDefs = [], onSaved, onCa
   return (
     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
         <div className="space-y-2">
-          <Label htmlFor="title">{t("Título")}</Label>
+          <Label htmlFor="title">{t("Title")}</Label>
           <Input
             id="title"
             {...form.register("title", { required: true, minLength: 2 })}
@@ -216,7 +216,7 @@ export function LeadFieldsForm({ lead, pipelineId, fieldDefs = [], onSaved, onCa
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="description">{t("Descrição")}</Label>
+          <Label htmlFor="description">{t("Description")}</Label>
           <Textarea id="description" rows={descricaoAlta ? 10 : 3} {...form.register("description")} />
         </div>
 
@@ -224,7 +224,7 @@ export function LeadFieldsForm({ lead, pipelineId, fieldDefs = [], onSaved, onCa
           <div className="space-y-2">
             {/* O rótulo segue a moeda do NEGÓCIO (a organização é a reserva):
                   `R$` em duro mentia para quem opera em euro. */}
-            <Label htmlFor="valueReais">{t("Valor")} ({simboloDaMoeda(moedaDoValor)})</Label>
+            <Label htmlFor="valueReais">{t("Value")} ({simboloDaMoeda(moedaDoValor)})</Label>
             <Input
               id="valueReais"
               inputMode="decimal"
@@ -239,7 +239,7 @@ export function LeadFieldsForm({ lead, pipelineId, fieldDefs = [], onSaved, onCa
             )}
           </div>
           <div className="space-y-2">
-            <Label htmlFor="expected_close_date">{t("Fechamento previsto")}</Label>
+            <Label htmlFor="expected_close_date">{t("Expected close date")}</Label>
             <Input
               id="expected_close_date"
               type="date"
@@ -255,7 +255,7 @@ export function LeadFieldsForm({ lead, pipelineId, fieldDefs = [], onSaved, onCa
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-2">
             <Label htmlFor="valorRecorrenteReais">
-              {t("Valor recorrente (mensal)")} ({simboloDaMoeda(moedaDoValor)})
+              {t("Recurring value (monthly)")} ({simboloDaMoeda(moedaDoValor)})
             </Label>
             <Input
               id="valorRecorrenteReais"
@@ -275,11 +275,11 @@ export function LeadFieldsForm({ lead, pipelineId, fieldDefs = [], onSaved, onCa
             )}
           </div>
           <div className="space-y-2">
-            <Label htmlFor="recorrenciaMeses">{t("Duração (meses)")}</Label>
+            <Label htmlFor="recorrenciaMeses">{t("Duration (months)")}</Label>
             <Input
               id="recorrenciaMeses"
               inputMode="numeric"
-              placeholder={t("sem prazo")}
+              placeholder={t("no end date")}
               {...form.register("recorrenciaMeses")}
             />
             {form.formState.errors.recorrenciaMeses && (
@@ -295,7 +295,7 @@ export function LeadFieldsForm({ lead, pipelineId, fieldDefs = [], onSaved, onCa
               na OUTRA caixa — `crm_leads.tags` por `PATCH /api/v1/leads/{id}`,
               nunca o perfil do contato. Ele grava na hora; por isso o dossiê
               não carrega mais o campo de texto livre que substituía a lista. */}
-          <p className="text-sm font-medium">{t("Tags do negócio")}</p>
+          <p className="text-sm font-medium">{t("Deal tags")}</p>
           <ContactTagsEditor
             entityType="lead"
             entityId={lead.id}
@@ -307,7 +307,7 @@ export function LeadFieldsForm({ lead, pipelineId, fieldDefs = [], onSaved, onCa
 
         {fieldDefs.length > 0 && (
           <div className="space-y-2 border-t border-border pt-4">
-            <p className="text-sm font-medium">{t("Campos do funil")}</p>
+            <p className="text-sm font-medium">{t("Pipeline fields")}</p>
             <CustomFieldsEditor
               fields={fieldDefs}
               value={customFields}
@@ -321,11 +321,11 @@ export function LeadFieldsForm({ lead, pipelineId, fieldDefs = [], onSaved, onCa
       <div className="flex justify-end gap-2">
         {onCancel && (
           <Button type="button" variant="ghost" onClick={onCancel} disabled={edit.isPending}>
-            {t("Cancelar")}
+            {t("Cancel")}
           </Button>
         )}
         <Button type="submit" disabled={edit.isPending}>
-          {edit.isPending ? t("Salvando…") : t("Salvar")}
+          {edit.isPending ? t("Saving…") : t("Save")}
         </Button>
       </div>
     </form>

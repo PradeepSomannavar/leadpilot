@@ -18,11 +18,11 @@ vi.mock("@/app/actions/settings/updateTenant", () => ({
 }));
 
 const BASE: TenantInput = {
-  display_name: "Empresa",
+  display_name: "Business",
   legal_name: "Empresa Lda",
   cnpj: null,
   timezone: "Europe/Lisbon",
-  locale: "pt-BR",
+  locale: "en",
   currency: "EUR",
   media_retention_days: 365,
   media_retention_enforced: true,

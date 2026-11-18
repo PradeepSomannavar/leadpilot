@@ -96,7 +96,7 @@ export function CanalVozClient({ wacallsConfigured }: { wacallsConfigured: boole
           setPareando(false);
           // O QR que talvez já tenha chegado é de uma sessão que a rota desfez.
           setQrDataUrl(null);
-          toast.error(errMsg(err, "Não foi possível iniciar o pareamento.", t));
+          toast.error(errMsg(err, "Pairing couldn't be started.", t));
           // Recarrega SEMPRE: o 409 `voice_already_paired` é justamente o caso
           // em que a rota acabou de corrigir o banco (o WaCalls já estava
           // pareado), e sem reler a tela seguia "Não pareado" com o botão.
@@ -112,13 +112,13 @@ export function CanalVozClient({ wacallsConfigured }: { wacallsConfigured: boole
           esRef.current = null;
           setPareando(false);
           setQrDataUrl(null);
-          toast.error(t("O código de pareamento venceu. Clique em parear para gerar outro."));
+          toast.error(t("The pairing code expired. Click Pair to generate another one."));
         } else if (payload.type === "paired") {
           es.close();
           esRef.current = null;
           setPareando(false);
           setQrDataUrl(null);
-          toast.success(t("Chamada de voz pareada!"));
+          toast.success(t("Voice calling paired!"));
           void carregar();
         }
       };
@@ -129,12 +129,12 @@ export function CanalVozClient({ wacallsConfigured }: { wacallsConfigured: boole
         // Sem a stream não chega "venceu" nem "pareado": um QR que ficasse na
         // tela seria um código morto, e o botão de tentar de novo não voltaria.
         setQrDataUrl(null);
-        toast.error(t("Não foi possível receber o código de pareamento. Tente novamente."));
+        toast.error(t("The pairing code couldn't be received. Try again."));
         // A pessoa pode ter escaneado antes de a conexão cair.
         void carregar();
       };
     } catch (err) {
-      toast.error(errMsg(err, "Não foi possível iniciar o pareamento.", t));
+      toast.error(errMsg(err, "Pairing couldn't be started.", t));
       setPareando(false);
     }
   };
@@ -142,11 +142,11 @@ export function CanalVozClient({ wacallsConfigured }: { wacallsConfigured: boole
   if (!wacallsConfigured) {
     return (
       <div className="rounded-md border border-warning bg-warning-bg p-4 text-sm text-warning-fg">
-        <p className="font-medium">{t("A chamada de voz não está configurada.")}</p>
+        <p className="font-medium">{t("Voice calling isn't set up.")}</p>
         <p className="mt-1">
-          {t("Falta o endereço do serviço (")}
+          {t("The service address is missing (")}
           <code>WACALLS_API_BASE_URL</code>
-          {t(") nas variáveis de ambiente desta instalação.")}
+          {t(") from this installation's environment variables.")}
         </p>
       </div>
     );
@@ -155,10 +155,10 @@ export function CanalVozClient({ wacallsConfigured }: { wacallsConfigured: boole
   if (vozLigada === false) {
     return (
       <div className="rounded-md border border-border bg-surface p-4 text-sm">
-        <p className="font-medium">{t("A chamada de voz está desligada nesta empresa.")}</p>
+        <p className="font-medium">{t("Voice calling is off in this company.")}</p>
         <p className="mt-1 text-muted-foreground">
           {t(
-            "Conectar o aparelho exige ligá-la antes, em Configurações › Segurança — é lá que está o aviso sobre o risco de o WhatsApp bloquear a conta, e quem liga precisa ter lido.",
+            "Connecting the device requires turning it on first, in Settings › Security — that's where the warning about the risk of WhatsApp blocking the account is, and whoever turns it on needs to have read it.",
           )}
         </p>
       </div>
@@ -171,23 +171,23 @@ export function CanalVozClient({ wacallsConfigured }: { wacallsConfigured: boole
     <Card className="flex flex-col gap-4 p-4">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h3 className="text-sm font-semibold">{t("Chamada de voz por WhatsApp")}</h3>
+          <h3 className="text-sm font-semibold">{t("WhatsApp voice call")}</h3>
           <p className="text-xs text-muted-foreground">
             {t(
-              "Um segundo aparelho vinculado ao mesmo número já conectado, só para ligar e atender chamadas. Escaneie uma vez para ativar.",
+              "A second device linked to the same already-connected number, just for making and answering calls. Scan once to activate it.",
             )}
           </p>
         </div>
         {conectado ? (
-          <Badge variant="secondary">{t("Conectado")}</Badge>
+          <Badge variant="secondary">{t("Connected")}</Badge>
         ) : (
-          <Badge variant="outline">{t("Não pareado")}</Badge>
+          <Badge variant="outline">{t("Not paired")}</Badge>
         )}
       </div>
 
       {conectado && (
         <div className="rounded-md border border-border bg-muted/40 p-3 text-sm">
-          <p className="font-medium">{estado?.jid ?? t("Aparelho pareado")}</p>
+          <p className="font-medium">{estado?.jid ?? t("Device paired")}</p>
         </div>
       )}
 
@@ -195,37 +195,37 @@ export function CanalVozClient({ wacallsConfigured }: { wacallsConfigured: boole
         <div className="flex flex-col items-center gap-3 py-2">
           <p className="text-xs text-muted-foreground">
             {t(
-              "No celular: WhatsApp → Aparelhos conectados → Conectar um aparelho → escaneie o código.",
+              "On your phone: WhatsApp → Linked devices → Link a device → scan the code.",
             )}
           </p>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={qrDataUrl}
-            alt={t("QR Code para parear chamada de voz")}
+            alt={t("QR code to pair voice calling")}
             className="h-64 w-64 rounded-md border bg-white p-2"
           />
         </div>
       ) : pareando ? (
         <div className="flex flex-col items-center gap-2 py-6 text-sm text-muted-foreground">
           <CircleNotch size={28} className="animate-spin" aria-hidden />
-          {t("Preparando o código…")}
+          {t("Preparing the code…")}
         </div>
       ) : !conectado ? (
         <div>
           <Button size="sm" onClick={parear} disabled={pareando}>
             <Phone size={14} aria-hidden />
-            {t("Parear chamada de voz")}
+            {t("Pair voice calling")}
           </Button>
           <p className="mt-1.5 text-xs text-muted-foreground">
             {t(
-              "Risco aceito: um segundo aparelho vinculado ao mesmo número pode ser sinalizado pelo WhatsApp.",
+              "Risk accepted: WhatsApp may flag a second device linked to the same number.",
             )}
           </p>
         </div>
       ) : (
         <div className="flex items-center gap-2 text-sm font-medium text-success-fg">
           <CheckCircle size={18} weight="fill" aria-hidden />
-          {t("Pronto para ligar — o botão de chamar aparece nos contatos com telefone.")}
+          {t("Ready to call — the call button appears on contacts with a phone number.")}
         </div>
       )}
     </Card>

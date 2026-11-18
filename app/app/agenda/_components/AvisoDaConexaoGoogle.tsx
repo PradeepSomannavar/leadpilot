@@ -52,8 +52,8 @@ const DESFECHOS: Record<string, Desfecho> = {
   // ---- o único sucesso ----
   agenda_conectada: {
     formato: "nota",
-    titulo: "Agenda do Google conectada.",
-    corpo: "Os compromissos que já estão lá aparecem aqui, e o que você marcar vai para lá.",
+    titulo: "Google Calendar connected.",
+    corpo: "Appointments already there show up here, and what you book here goes there too.",
   },
 
   // ---- NÃO É ERRO: a pessoa clicou "Cancelar" na tela do Google ----
@@ -62,21 +62,21 @@ const DESFECHOS: Record<string, Desfecho> = {
   // avisos que, nas outras vezes, são verdadeiros.
   conexao_cancelada: {
     formato: "nota",
-    titulo: "Você cancelou a conexão.",
-    corpo: "Nada mudou. Quando quiser, é só conectar de novo.",
+    titulo: "You canceled the connection.",
+    corpo: "Nothing changed. Connect again whenever you want.",
   },
 
   // ---- da INSTALAÇÃO, não da pessoa: ela não tem o que fazer sozinha ----
   google_nao_configurado: {
     formato: "aviso",
-    titulo: "Esta instalação ainda não tem a conexão com o Google configurada",
+    titulo: "This installation doesn't have the Google connection set up yet",
     corpo:
       "Não é nada que você tenha feito. Quem instalou o sistema precisa cadastrar as credenciais do Google — até lá, a agenda funciona normalmente, só não sincroniza.",
     acao: "falar_com_quem_instalou",
   },
   cifra_indisponivel: {
     formato: "aviso",
-    titulo: "Não consegui guardar a conexão com segurança",
+    titulo: "I couldn't securely save the connection",
     corpo:
       "Falta uma chave de segurança nesta instalação, e sem ela eu prefiro não guardar seus dados de acesso. Quem instalou o sistema resolve isso.",
     acao: "falar_com_quem_instalou",
@@ -85,27 +85,27 @@ const DESFECHOS: Record<string, Desfecho> = {
   // ---- transitórios: tentar de novo costuma resolver ----
   retorno_nao_verificavel: {
     formato: "aviso",
-    titulo: "A conexão demorou demais e expirou",
-    corpo: "Isso acontece quando a página fica aberta muito tempo. Conectar de novo resolve.",
+    titulo: "The connection took too long and expired",
+    corpo: "This happens when the page stays open too long. Connecting again fixes it.",
     acao: "reconectar",
   },
   retorno_incompleto: {
     formato: "aviso",
-    titulo: "O Google devolveu uma resposta incompleta",
-    corpo: "Não deu para concluir a conexão. Tentar de novo costuma resolver.",
+    titulo: "Google returned an incomplete response",
+    corpo: "The connection couldn't be completed. Trying again usually fixes it.",
     acao: "reconectar",
   },
   troca_de_codigo_falhou: {
     formato: "aviso",
-    titulo: "O Google não confirmou a conexão",
+    titulo: "Google didn't confirm the connection",
     corpo:
       "A autorização foi dada, mas o Google não devolveu o acesso. Tente de novo; se repetir, pode ser instabilidade do lado deles.",
     acao: "reconectar",
   },
   conta_indisponivel: {
     formato: "aviso",
-    titulo: "Não consegui ler os dados da conta do Google",
-    corpo: "A conexão foi autorizada, mas o Google não respondeu quem é a conta. Tente de novo.",
+    titulo: "I couldn't read the Google account data",
+    corpo: "The connection was authorized, but Google didn't say which account it is. Try again.",
     acao: "reconectar",
   },
   /**
@@ -130,7 +130,7 @@ const DESFECHOS: Record<string, Desfecho> = {
   },
   nao_consegui_guardar: {
     formato: "aviso",
-    titulo: "A conexão funcionou, mas não consegui salvar",
+    titulo: "The connection worked, but I couldn't save it",
     corpo:
       "O Google autorizou, e o problema foi ao gravar aqui. Tente de novo — se repetir, avise quem cuida do sistema.",
     acao: "reconectar",
@@ -139,9 +139,9 @@ const DESFECHOS: Record<string, Desfecho> = {
   // ---- a pessoa precisa refazer marcando as caixas ----
   permissao_incompleta: {
     formato: "aviso",
-    titulo: "Faltou permissão para ler e escrever na sua agenda",
+    titulo: "Permission to read and write to your calendar is missing",
     corpo:
-      "Na tela do Google, algumas permissões ficaram desmarcadas. Sem elas eu não consigo ver seus horários ocupados nem enviar os agendamentos. Conecte de novo e mantenha as caixas marcadas.",
+      "On the Google screen, some permissions were left unchecked. Without them, I can't see your busy times or send appointments. Connect again and keep the boxes checked.",
     acao: "reconectar",
   },
 };
@@ -155,8 +155,8 @@ const DESFECHOS: Record<string, Desfecho> = {
  */
 const DESCONHECIDO: Desfecho = {
   formato: "aviso",
-  titulo: "Não consegui conectar sua agenda do Google",
-  corpo: "O resto da agenda continua funcionando normalmente. Tentar de novo costuma resolver.",
+  titulo: "I couldn't connect your Google Calendar",
+  corpo: "The rest of the calendar keeps working normally. Trying again usually fixes it.",
   acao: "reconectar",
 };
 
@@ -233,12 +233,12 @@ export function AvisoDaConexaoGoogle() {
       </div>
       {faixa.acao === "reconectar" && (
         <Button variant="outline" size="sm" data-testid="reconectar" className="shrink-0">
-          {t("Conectar de novo")}
+          {t("Connect again")}
         </Button>
       )}
       <button
         type="button"
-        aria-label={t("Fechar aviso")}
+        aria-label={t("Close alert")}
         data-testid="fechar-aviso-google"
         onClick={() => setFaixa(null)}
         className="shrink-0 rounded-sm p-1 text-text-muted transition-colors hover:bg-surface hover:text-text"

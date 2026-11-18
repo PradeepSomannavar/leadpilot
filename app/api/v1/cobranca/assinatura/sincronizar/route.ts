@@ -33,7 +33,7 @@ export async function POST() {
     return fail("rate_limited", "Aguarde alguns segundos para conferir de novo.", 429, { requestId, headers: { "Retry-After": "30" } });
   }
   const r = await sincronizar(admin, orgId);
-  if (r.tipo === "isenta") return fail("not_found", "Sua empresa não tem plano de cobrança.", 404, { requestId });
+  if (r.tipo === "isenta") return fail("not_found", "Your company has no billing plan.", 404, { requestId });
   if (r.tipo === "falhou" && !r.transitorio) {
     // Chave inválida ou leitura inválida é do dono do sistema: esperar não resolve.
     return fail("provedor_recusou", "O provedor de pagamento recusou a conferência. Fale com quem administra o sistema.", 502, { requestId });

@@ -36,9 +36,9 @@ describe("o painel de conexão da empresa", () => {
     expect(screen.getByTestId("aviso-login-codex").textContent).toContain(
       "termos e limites de uso da assinatura",
     );
-    expect(screen.getByLabelText("Endereço em que o navegador parou")).toBeTruthy();
+    expect(screen.getByLabelText("Address where the browser stopped")).toBeTruthy();
     expect(screen.getByTestId("estado-login-codex").textContent).toContain(
-      "Nenhuma conta conectada nesta empresa ainda.",
+      "No account connected in this company yet.",
     );
     cleanup();
   });
@@ -50,7 +50,7 @@ describe("o painel de conexão da empresa", () => {
     expect(screen.getByTestId("estado-login-codex").textContent).toContain(
       "Conta conectada nesta empresa",
     );
-    expect(screen.getByRole("button", { name: "Desconectar" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Disconnect" })).toBeTruthy();
     cleanup();
   });
 
@@ -68,13 +68,13 @@ describe("o painel de conexão da empresa", () => {
     render(
       <PainelDeLoginCodex url="u" codeVerifier={"v".repeat(60)} conectado={true} validada={true} siwcAutorizado={true} />,
     );
-    await userEvent.type(screen.getByLabelText("Endereço em que o navegador parou"), "abc");
-    await userEvent.click(screen.getByRole("button", { name: "Conectar" }));
+    await userEvent.type(screen.getByLabelText("Address where the browser stopped"), "abc");
+    await userEvent.click(screen.getByRole("button", { name: "Connect" }));
     await vi.waitFor(() => expect(conectar).toHaveBeenCalled());
     const chamada = conectar.mock.calls[0]![0] as { codeVerifier: string };
     expect(chamada.codeVerifier).toHaveLength(60);
 
-    await userEvent.click(screen.getByRole("button", { name: "Desconectar" }));
+    await userEvent.click(screen.getByRole("button", { name: "Disconnect" }));
     await vi.waitFor(() => expect(desconectar).toHaveBeenCalled());
     cleanup();
   });

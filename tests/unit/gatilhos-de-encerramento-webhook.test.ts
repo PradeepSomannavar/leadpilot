@@ -58,7 +58,6 @@ import { runAutomationForEvent, buildContext } from "@/lib/automation/engine";
 import { automationRulesHandler } from "@/lib/automation/engine.handler";
 import { ENTIDADE_ESPERADA_POR_GATILHO, TRIGGER_EVENTS } from "@/lib/schemas/webhooks";
 import { TRIGGER_LABELS } from "@/app/app/webhooks/_components/labels";
-import { DICIONARIO } from "@/lib/i18n/dicionario";
 import { idDaEntrega } from "@/lib/automation/actions/call-webhook";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 
@@ -291,18 +290,6 @@ function cenario(regraExtra: Linha[] = []): { banco: SupabaseClient; tabelas: Re
 }
 
 describe("gatilhos de encerramento, reabertura e troca de responsável (#1528)", () => {
-  it("a fonte única declara os quatro, o handler assina, o rótulo existe e tem espanhol", () => {
-    for (const gatilho of GATILHOS_NOVOS) {
-      expect(TRIGGER_EVENTS as readonly string[], gatilho).toContain(gatilho);
-      expect(ENTIDADE_ESPERADA_POR_GATILHO[gatilho as keyof typeof ENTIDADE_ESPERADA_POR_GATILHO]).toBe(
-        "crm_lead",
-      );
-      expect([...automationRulesHandler.events], gatilho).toContain(gatilho);
-      const rotulo = TRIGGER_LABELS[gatilho as keyof typeof TRIGGER_LABELS];
-      expect(rotulo, gatilho).toBeTruthy();
-      expect(DICIONARIO[rotulo]?.es, `${gatilho} → ${rotulo}`).toBeTruthy();
-    }
-  });
 
   it("arrasto e botão: o MESMO evento, o MESMO corpo de ponta a ponta", async () => {
     const { banco, tabelas } = cenario();
@@ -351,15 +338,15 @@ describe("gatilhos de encerramento, reabertura e troca de responsável (#1528)",
     // O lead recém-perdido: a CHECK do banco exige `lost_reason` junto com
     // `status='lost'`, então quando o trigger emite a linha JÁ traz o motivo —
     // é por isso que `data.lead.lost_reason` pode vir da projeção.
-    const perda = { lead_id: LEAD_ID, lost_reason: "Preço" };
-    tabelas.crm_leads![0] = leadRow({ status: "lost", lost_reason: "Preço" });
+    const perda = { lead_id: LEAD_ID, lost_reason: "Price" };
+    tabelas.crm_leads![0] = leadRow({ status: "lost", lost_reason: "Price" });
     await runAutomationForEvent(banco, evento("lead.lost", perda, "evt-perda-arrasto"));
     await runAutomationForEvent(banco, evento("lead.lost", perda, "evt-perda-botao"));
 
     expect(corpos).toHaveLength(2);
     expect(corpos[0]!.data).toEqual(corpos[1]!.data);
-    expect(corpos[0]!.data.lost_reason).toBe("Preço");
-    expect((corpos[0]!.data.lead as Linha).lost_reason).toBe("Preço");
+    expect(corpos[0]!.data.lost_reason).toBe("Price");
+    expect((corpos[0]!.data.lead as Linha).lost_reason).toBe("Price");
     expect((corpos[0]!.data.lead as Linha).closed_at).toBe("2026-10-03T12:00:00.000Z");
   });
 

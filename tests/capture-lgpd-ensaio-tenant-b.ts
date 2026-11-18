@@ -171,7 +171,7 @@ async function main(): Promise<void> {
 
   // --- lado A: o que TEM de sumir ---
   record(
-    "contato anonimizado",
+    "anonymized contact",
     depois.contato.is_anonymized === true,
     `is_anonymized=${depois.contato.is_anonymized} name="${depois.contato.name}"`,
   );

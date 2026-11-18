@@ -123,35 +123,35 @@ export function BarraDeContatosEmLote({
     <div
       className="flex flex-wrap items-center gap-1.5 border-b border-border bg-surface-elevated px-3 py-2"
       role="toolbar"
-      aria-label={t("Ações em lote")}
+      aria-label={t("Bulk actions")}
       data-testid="barra-de-contatos-em-lote"
     >
       <span className="mr-1 text-xs font-medium text-foreground">
         {quantidade === 1
-          ? t("1 contato selecionado")
-          : `${quantidade} ${t("contatos selecionados")}`}
+          ? t("1 contact selected")
+          : `${quantidade} ${t("contacts selected")}`}
       </span>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button size="sm" variant="outline" disabled={pendente} data-testid="lote-mais-acoes">
-            {t("Mais ações")}
+            {t("More actions")}
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start">
-          <DropdownMenuLabel>{t("Ações em lote")}</DropdownMenuLabel>
+          <DropdownMenuLabel>{t("Bulk actions")}</DropdownMenuLabel>
           <DropdownMenuItem
             onSelect={() => setEtiquetaAberta("add")}
             data-testid="lote-adicionar-etiqueta"
           >
             <Tag size={14} className="mr-2" aria-hidden />
-            {t("Adicionar etiqueta")}
+            {t("Add tag")}
           </DropdownMenuItem>
           <DropdownMenuItem
             onSelect={() => setEtiquetaAberta("remove")}
             data-testid="lote-remover-etiqueta"
           >
             <Tag size={14} className="mr-2" aria-hidden />
-            {t("Remover etiqueta")}
+            {t("Remove tag")}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           {onMudarResponsavel && (
@@ -160,7 +160,7 @@ export function BarraDeContatosEmLote({
               data-testid="lote-mudar-responsavel"
             >
               <Users size={14} className="mr-2" aria-hidden />
-              {t("Mudar responsável")}
+              {t("Change owner")}
             </DropdownMenuItem>
           )}
           <DropdownMenuItem
@@ -168,7 +168,7 @@ export function BarraDeContatosEmLote({
             data-testid="lote-preencher-campo"
           >
             <PencilSimple size={14} className="mr-2" aria-hidden />
-            {t("Preencher campo personalizado")}
+            {t("Fill in custom field")}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -177,7 +177,7 @@ export function BarraDeContatosEmLote({
         variant="ghost"
         onClick={onLimpar}
         className="ml-auto"
-        aria-label={t("Limpar seleção")}
+        aria-label={t("Clear selection")}
         data-testid="lote-limpar"
       >
         <X size={14} aria-hidden />
@@ -192,16 +192,16 @@ export function BarraDeContatosEmLote({
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              {etiquetaAberta === "remove" ? t("Remover etiqueta") : t("Adicionar etiqueta")}
+              {etiquetaAberta === "remove" ? t("Remove tag") : t("Add tag")}
             </DialogTitle>
             <DialogDescription>
               {etiquetaAberta === "remove"
-                ? t("A etiqueta sai dos contatos selecionados pelo mesmo caminho da edição individual, com auditoria por contato.")
-                : t("A etiqueta entra nos contatos selecionados pelo mesmo caminho da edição individual, com auditoria por contato.")}
+                ? t("The tag is removed from the selected contacts the same way as individual editing, with an audit per contact.")
+                : t("The tag is added to the selected contacts the same way as individual editing, with an audit per contact.")}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-1.5">
-            <Label htmlFor="lote-tag">{t("Etiqueta")}</Label>
+            <Label htmlFor="lote-tag">{t("Tag")}</Label>
             <Input
               id="lote-tag"
               value={tag}
@@ -212,7 +212,7 @@ export function BarraDeContatosEmLote({
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={fecharEtiqueta}>
-              {t("Cancelar")}
+              {t("Cancel")}
             </Button>
             <Button
               onClick={confirmarEtiqueta}
@@ -220,7 +220,7 @@ export function BarraDeContatosEmLote({
               data-testid="lote-tag-confirmar"
             >
               <Check size={14} className="mr-1.5" aria-hidden />
-              {etiquetaAberta === "remove" ? t("Remover") : t("Adicionar")}
+              {etiquetaAberta === "remove" ? t("Remove") : t("Add")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -234,16 +234,16 @@ export function BarraDeContatosEmLote({
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{t("Mudar responsável")}</DialogTitle>
+            <DialogTitle>{t("Change owner")}</DialogTitle>
             <DialogDescription>
-              {t("Cada contato é posto na carteira pelo mesmo caminho da ficha, e o dono é validado um a um.")}
+              {t("Each contact is put into the portfolio the same way as from the record, and the owner is validated one by one.")}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-1.5">
-            <Label htmlFor="lote-responsavel">{t("Para quem")}</Label>
+            <Label htmlFor="lote-responsavel">{t("For whom")}</Label>
             <Select value={destino} onValueChange={setDestino}>
               <SelectTrigger id="lote-responsavel">
-                <SelectValue placeholder={t("Escolha um atendente")} />
+                <SelectValue placeholder={t("Choose an agent")} />
               </SelectTrigger>
               <SelectContent>
                 {lista.map((m) => (
@@ -254,12 +254,12 @@ export function BarraDeContatosEmLote({
               </SelectContent>
             </Select>
             {!membros.isLoading && lista.length === 0 && (
-              <p className="text-xs text-text-subtle">{t("Nenhum atendente disponível.")}</p>
+              <p className="text-xs text-text-subtle">{t("No agent available.")}</p>
             )}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={fecharResponsavel}>
-              {t("Cancelar")}
+              {t("Cancel")}
             </Button>
             <Button
               onClick={confirmarResponsavel}
@@ -267,7 +267,7 @@ export function BarraDeContatosEmLote({
               data-testid="lote-responsavel-confirmar"
             >
               <Check size={14} className="mr-1.5" aria-hidden />
-              {t("Aplicar")}
+              {t("Apply")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -281,14 +281,14 @@ export function BarraDeContatosEmLote({
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{t("Preencher campo personalizado")}</DialogTitle>
+            <DialogTitle>{t("Fill in custom field")}</DialogTitle>
             <DialogDescription>
-              {t("O campo é gravado no mesmo caminho da edição individual; os outros campos do contato permanecem.")}
+              {t("The field is saved the same way as individual editing; the contact's other fields stay.")}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
             <div className="space-y-1.5">
-              <Label htmlFor="lote-campo-chave">{t("Campo")}</Label>
+              <Label htmlFor="lote-campo-chave">{t("Field")}</Label>
               <Input
                 id="lote-campo-chave"
                 value={chave}
@@ -298,7 +298,7 @@ export function BarraDeContatosEmLote({
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="lote-campo-valor">{t("Valor")}</Label>
+              <Label htmlFor="lote-campo-valor">{t("Value")}</Label>
               <Input
                 id="lote-campo-valor"
                 value={valor}
@@ -310,7 +310,7 @@ export function BarraDeContatosEmLote({
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={fecharCampo}>
-              {t("Cancelar")}
+              {t("Cancel")}
             </Button>
             <Button
               onClick={confirmarCampo}
@@ -318,7 +318,7 @@ export function BarraDeContatosEmLote({
               data-testid="lote-campo-confirmar"
             >
               <Check size={14} className="mr-1.5" aria-hidden />
-              {t("Aplicar")}
+              {t("Apply")}
             </Button>
           </DialogFooter>
         </DialogContent>

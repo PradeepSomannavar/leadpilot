@@ -145,7 +145,7 @@ function faltaParaEnviar(c: CampanhaCarregada): Recusa | null {
       ok: false,
       codigo: "campanha_conteudo_invalido",
       mensagem:
-        "Campanha de e-mail ainda não é enviada: esta entrega guarda o assunto, o corpo e o público. O envio entra na fatia seguinte.",
+        "Email campaigns aren't sent yet: this delivery stores the subject, body and audience. Sending comes in the next slice.",
       status: 422,
     };
   }
@@ -154,7 +154,7 @@ function faltaParaEnviar(c: CampanhaCarregada): Recusa | null {
       return {
         ok: false,
         codigo: "campanha_conteudo_invalido",
-        mensagem: "Escolha o modelo aprovado antes de preparar a campanha.",
+        mensagem: "Choose the approved template before preparing the campaign.",
         status: 422,
       };
     }
@@ -195,7 +195,7 @@ export async function modeloDaCampanha(
     return {
       ok: false,
       codigo: "campanha_canal_indisponivel",
-      mensagem: "Campanha com modelo aprovado exige o número oficial que tem o modelo.",
+      mensagem: "A campaign with an approved template requires the official number that has the template.",
       status: 409,
     };
   }
@@ -204,7 +204,7 @@ export async function modeloDaCampanha(
     return {
       ok: false,
       codigo: "campanha_modelo_variaveis",
-      mensagem: "O mapa de variáveis do modelo está ilegível. Escolha as origens de novo.",
+      mensagem: "The template's variable map is unreadable. Choose the sources again.",
       status: 422,
     };
   }

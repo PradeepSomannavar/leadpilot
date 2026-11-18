@@ -54,8 +54,8 @@ const NEGOCIACAO = "bbbbbbbb-2222-4222-8222-222222222222";
 const ETAPA_DE_OUTRO_FUNIL = "cccccccc-3333-4333-8333-333333333333";
 
 const ETAPAS: EtapaDeGatilho[] = [
-  { stageId: ORCAMENTO, stageName: "Orçamento enviado", pipelineId: "funil-1", pipelineName: "Vendas", isPerda: false, settingsDoFunil: null },
-  { stageId: NEGOCIACAO, stageName: "Negociação", pipelineId: "funil-1", pipelineName: "Vendas", isPerda: false, settingsDoFunil: null },
+  { stageId: ORCAMENTO, stageName: "Orçamento enviado", pipelineId: "funil-1", pipelineName: "Sales", isPerda: false, settingsDoFunil: null },
+  { stageId: NEGOCIACAO, stageName: "Negociação", pipelineId: "funil-1", pipelineName: "Sales", isPerda: false, settingsDoFunil: null },
   { stageId: ETAPA_DE_OUTRO_FUNIL, stageName: "Triagem", pipelineId: "funil-2", pipelineName: "Suporte", isPerda: false, settingsDoFunil: null },
 ];
 
@@ -95,9 +95,9 @@ describe("a opção «quando o cliente responder, mover o card» (#3974)", () =>
     montar(GATILHO_DE_ETAPA);
     await abrirPainel(user);
 
-    expect(screen.getByLabelText("Quando o cliente responder, mover o card para")).toBeInTheDocument();
+    expect(screen.getByLabelText("When the customer replies, move the card to")).toBeInTheDocument();
     // A opção antiga continua na mesma janela.
-    expect(screen.getByLabelText("Cancelar se o lead responder")).toBeInTheDocument();
+    expect(screen.getByLabelText("Cancel if the lead replies")).toBeInTheDocument();
   });
 
   it("nasce em «não mover»: o gatilho de hoje não ganha comportamento novo ao ser reaberto", async () => {
@@ -105,7 +105,7 @@ describe("a opção «quando o cliente responder, mover o card» (#3974)", () =>
     montar(GATILHO_DE_ETAPA);
     await abrirPainel(user);
 
-    expect(screen.getByTestId("trigger-move-on-reply")).toHaveTextContent("Não mover o card");
+    expect(screen.getByTestId("trigger-move-on-reply")).toHaveTextContent("Don't move the card");
   });
 
   it("escolher a etapa e salvar grava `move_to_stage_on_reply` no gatilho", async () => {
@@ -132,7 +132,7 @@ describe("a opção «quando o cliente responder, mover o card» (#3974)", () =>
     await abrirPainel(user);
 
     // Mexe em outra coisa para o «Salvar» habilitar.
-    await user.click(screen.getByLabelText("Cancelar se o lead responder"));
+    await user.click(screen.getByLabelText("Cancel if the lead replies"));
     await user.click(screen.getByTestId("trigger-config-save"));
 
     await waitFor(() => expect(patchMock).toHaveBeenCalledTimes(1));

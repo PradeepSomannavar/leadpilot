@@ -12,7 +12,7 @@ const ESTILO: Record<Saude, string> = {
   problema: "border-destructive/40 bg-destructive/10",
 };
 
-const ROTULO: Record<Saude, string> = { ok: "OK", atencao: "Atenção", problema: "Problema" };
+const ROTULO: Record<Saude, string> = { ok: "OK", atencao: "Warning", problema: "Issue" };
 
 export function DiagnosticoGoogle({
   itens,
@@ -24,7 +24,7 @@ export function DiagnosticoGoogle({
   const t = (texto: string) => traduzir(texto, idioma);
   return (
     <section className="flex flex-col gap-3" data-testid="diagnostico-google">
-      <h2 className="text-lg font-semibold">{t("Saúde da integração com o Google Ads")}</h2>
+      <h2 className="text-lg font-semibold">{t("Google Ads integration health")}</h2>
       <ul className="grid gap-3 md:grid-cols-2">
         {itens.map((item) => (
           <li

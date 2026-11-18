@@ -81,7 +81,7 @@ describe("condição 'Contato tem follow-up vivo'", () => {
 });
 
 describe("condição 'Contato tem horário marcado'", () => {
-  const horario = (iso: string, tipo: string | null = "Consulta"): Horario => ({
+  const horario = (iso: string, tipo: string | null = "Consultation"): Horario => ({
     starts_at: iso,
     tipo,
   });
@@ -112,7 +112,7 @@ describe("condição 'Contato tem horário marcado'", () => {
       avalia(cond, fatos({ horarios: [horario("2026-11-06T09:00:00.000Z", "manutencao")] })),
     ).toBe(true);
     expect(
-      avalia(cond, fatos({ horarios: [horario("2026-11-06T09:00:00.000Z", "Consulta")] })),
+      avalia(cond, fatos({ horarios: [horario("2026-11-06T09:00:00.000Z", "Consultation")] })),
     ).toBe(false);
   });
 

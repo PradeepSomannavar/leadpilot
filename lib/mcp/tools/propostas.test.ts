@@ -311,7 +311,7 @@ describe("crm_draft_proposal", () => {
         lead_id: mundo.leadId,
         titulo: "Orçamento site",
         conversation_id: mundo.conversationId,
-        itens: [{ descricao: "Site", quantidade: 1, preco_unitario_cents: 500000 }],
+        itens: [{ descricao: "Website", quantidade: 1, preco_unitario_cents: 500000 }],
         briefing: briefingCompleto(),
       },
       mundo.ctx,
@@ -336,7 +336,7 @@ describe("crm_draft_proposal", () => {
           lead_id: mundo.leadId,
           titulo: "x",
           conversation_id: mundo.conversationId,
-          itens: [{ descricao: "Site", quantidade: 1, preco_unitario_cents: 500000 }],
+          itens: [{ descricao: "Website", quantidade: 1, preco_unitario_cents: 500000 }],
           briefing: briefingCompleto(),
         },
         mundo.ctx,
@@ -380,7 +380,7 @@ describe("crm_draft_proposal", () => {
   it("item sem product_id e sem preco_unitario_cents: cria como 'a definir' (missing)", async () => {
     const mundo = montarMundoDeFerramenta();
     const r = await crmDraftProposal.handler(
-      { lead_id: mundo.leadId, titulo: "A definir", conversation_id: mundo.conversationId, itens: [{ descricao: "x", quantidade: 1 }], briefing: briefingCompleto() },
+      { lead_id: mundo.leadId, titulo: "To be defined", conversation_id: mundo.conversationId, itens: [{ descricao: "x", quantidade: 1 }], briefing: briefingCompleto() },
       mundo.ctx,
     );
     expect((r as { error?: string }).error).toBeUndefined();
@@ -561,7 +561,7 @@ describe("crm_draft_proposal", () => {
       {
         lead_id: mundo.leadId,
         conversation_id: mundo.conversationId,
-        titulo: "Orçamento",
+        titulo: "Budget",
         itens: [{ descricao: "Item", quantidade: 1 }],
         briefing: briefingCompleto(),
       },
@@ -581,7 +581,7 @@ describe("crm_draft_proposal", () => {
       {
         lead_id: mundo.leadId,
         conversation_id: mundo.conversationId,
-        titulo: "Proposta",
+        titulo: "Proposal",
         itens: [{ descricao: "Site institucional", quantidade: 1, produto_codigo: "SITE-BASICO" }],
         briefing: briefingCompleto(),
       } as never,
@@ -597,7 +597,7 @@ describe("crm_draft_proposal", () => {
       {
         lead_id: mundo.leadId,
         conversation_id: mundo.conversationId,
-        titulo: "Proposta",
+        titulo: "Proposal",
         itens: [{ descricao: "Site institucional", quantidade: 1, produto_codigo: "NAO-EXISTE" }],
         briefing: briefingCompleto(),
       } as never,
@@ -613,7 +613,7 @@ describe("crm_draft_proposal", () => {
       {
         lead_id: mundo.leadId,
         conversation_id: mundo.conversationId,
-        titulo: "Proposta",
+        titulo: "Proposal",
         itens: [{ descricao: "Site institucional", quantidade: 1, product_id: mundo.productId, produto_codigo: "OUTRO-CODIGO" }],
         briefing: briefingCompleto(),
       } as never,
@@ -632,7 +632,7 @@ describe("crm_draft_proposal", () => {
       {
         lead_id: mundo.leadId,
         conversation_id: mundo.conversationId,
-        titulo: "Proposta",
+        titulo: "Proposal",
         itens: [{ descricao: "Site institucional", quantidade: 1 }],
         briefing,
       } as never,
@@ -649,8 +649,8 @@ describe("crm_draft_proposal", () => {
       {
         lead_id: mundo.leadId,
         conversation_id: mundo.conversationId,
-        titulo: "Proposta",
-        itens: [{ descricao: "Site", quantidade: 1 }],
+        titulo: "Proposal",
+        itens: [{ descricao: "Website", quantidade: 1 }],
         briefing,
       } as never,
       mundo.ctx,
@@ -668,8 +668,8 @@ describe("crm_draft_proposal", () => {
       {
         lead_id: mundo.leadId,
         conversation_id: mundo.conversationId,
-        titulo: "Proposta",
-        itens: [{ descricao: "Site", quantidade: 1 }],
+        titulo: "Proposal",
+        itens: [{ descricao: "Website", quantidade: 1 }],
       },
       mundo.ctx,
     )) as { error?: string; motivo?: string; faltando?: string[] };
@@ -687,15 +687,15 @@ describe("crm_draft_proposal", () => {
       {
         lead_id: mundo.leadId,
         conversation_id: mundo.conversationId,
-        titulo: "Proposta",
-        itens: [{ descricao: "Site", quantidade: 1 }],
+        titulo: "Proposal",
+        itens: [{ descricao: "Website", quantidade: 1 }],
         briefing: { ...briefing, nucleo },
       } as never,
       mundo.ctx,
     )) as { error?: string; motivo?: string; faltando?: string[] };
     expect(r.motivo).toBe("briefing_incompleto");
     expect(r.faltando).toEqual(["prazo", "referencia"]);
-    expect(r.error).toContain("Prazo");
+    expect(r.error).toContain("Deadline");
     expect(r.error).toContain("Referência");
     expect(mundo.propostaCriada).toBeNull();
   });
@@ -707,8 +707,8 @@ describe("crm_draft_proposal", () => {
       {
         lead_id: mundo.leadId,
         conversation_id: mundo.conversationId,
-        titulo: "Proposta",
-        itens: [{ descricao: "Site", quantidade: 1 }],
+        titulo: "Proposal",
+        itens: [{ descricao: "Website", quantidade: 1 }],
         briefing: semConfirmacao,
       } as never,
       mundo.ctx,
@@ -754,8 +754,8 @@ describe("crm_draft_proposal", () => {
       {
         lead_id: mundo.leadId,
         conversation_id: mundo.conversationId,
-        titulo: "Proposta",
-        itens: [{ descricao: "Site", quantidade: 1 }],
+        titulo: "Proposal",
+        itens: [{ descricao: "Website", quantidade: 1 }],
         briefing: briefingCompleto(),
       } as never,
       mundo.ctx,
@@ -795,8 +795,8 @@ describe("crm_draft_proposal", () => {
       {
         lead_id: mundo.leadId,
         conversation_id: mundo.conversationId,
-        titulo: "Proposta",
-        itens: [{ descricao: "Site", quantidade: 1 }],
+        titulo: "Proposal",
+        itens: [{ descricao: "Website", quantidade: 1 }],
         briefing: briefingCompleto(),
       } as never,
       mundo.ctx,
@@ -853,8 +853,8 @@ describe("crm_draft_proposal", () => {
         {
           lead_id: mundo.leadId,
           conversation_id: mundo.conversationId,
-          titulo: "Proposta",
-          itens: [{ descricao: "Site", quantidade: 1 }],
+          titulo: "Proposal",
+          itens: [{ descricao: "Website", quantidade: 1 }],
           briefing: briefingCompleto(),
         } as never,
         mundo.ctx,
@@ -910,8 +910,8 @@ describe("crm_draft_proposal", () => {
       {
         lead_id: mundo.leadId,
         conversation_id: mundo.conversationId,
-        titulo: "Proposta",
-        itens: [{ descricao: "Site", quantidade: 1 }],
+        titulo: "Proposal",
+        itens: [{ descricao: "Website", quantidade: 1 }],
         briefing: briefingCompleto(),
       } as never,
       mundo.ctx,
@@ -943,8 +943,8 @@ describe("crm_draft_proposal — prazo do briefing", () => {
       {
         lead_id: mundo.leadId,
         conversation_id: mundo.conversationId,
-        titulo: "Proposta",
-        itens: [{ descricao: "Site", quantidade: 1, preco_unitario_cents: 500000 }],
+        titulo: "Proposal",
+        itens: [{ descricao: "Website", quantidade: 1, preco_unitario_cents: 500000 }],
         briefing: { ...briefing, nucleo: { ...briefing.nucleo, prazo } },
       } as never,
       mundo.ctx,
@@ -1029,9 +1029,9 @@ describe("crm_preparar_proposta", () => {
     const r = (await crmPrepararProposta.handler({ template_slug: "site_institucional" }, mundo.ctx)) as {
       campos_do_modelo?: string[];
     };
-    expect(r.campos_do_modelo).toContain("Lista de páginas");
-    expect(r.campos_do_modelo).toContain("Objetivo do projeto");
-    for (const calculado of ["Investimento total", "Validade da proposta (dias)", "Data da aprovação", "Nome do cliente", "Empresa ou nome do cliente"]) {
+    expect(r.campos_do_modelo).toContain("Page list");
+    expect(r.campos_do_modelo).toContain("Project goal");
+    for (const calculado of ["Total investment", "Proposal validity (days)", "Approval date", "Client's name", "Client's company or name"]) {
       expect(r.campos_do_modelo).not.toContain(calculado);
     }
     expect(new Set(r.campos_do_modelo).size).toBe(r.campos_do_modelo?.length);

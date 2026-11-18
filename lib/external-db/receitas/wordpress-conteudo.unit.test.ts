@@ -40,21 +40,21 @@ const FIXOS_IMOVEIS = {
   prefixo: "wp_",
   post_type: "imovel",
   campos: [
-    { chave: "codigo", rotulo: "Código", meta_key: "codigo", tipo: "texto", filtro: "nenhum" },
-    { chave: "preco", rotulo: "Preço de venda", meta_key: "preco", tipo: "preco", filtro: "maximo" },
-    { chave: "quartos", rotulo: "Quartos", meta_key: "quartos", tipo: "numero", filtro: "minimo" },
+    { chave: "codigo", rotulo: "Code", meta_key: "codigo", tipo: "texto", filtro: "nenhum" },
+    { chave: "preco", rotulo: "Selling price", meta_key: "preco", tipo: "preco", filtro: "maximo" },
+    { chave: "quartos", rotulo: "Bedrooms", meta_key: "quartos", tipo: "numero", filtro: "minimo" },
   ],
   categorias: [
     {
       chave: "bairro",
-      rotulo: "Bairro",
+      rotulo: "Neighborhood",
       taxonomia: "localizacao",
       nivel: "filho",
       filtro: "contem",
     },
     {
       chave: "finalidade",
-      rotulo: "Finalidade",
+      rotulo: "Purpose",
       taxonomia: "finalidade",
       nivel: "qualquer",
       filtro: "igual",
@@ -70,13 +70,13 @@ const FIXOS_VEICULOS = {
   campos: [
     { chave: "ano", rotulo: "Ano", meta_key: "ano", tipo: "numero", filtro: "minimo" },
     { chave: "km", rotulo: "Quilometragem", meta_key: "km", tipo: "numero", filtro: "maximo" },
-    { chave: "preco", rotulo: "Preço", meta_key: "preco", tipo: "preco", filtro: "maximo" },
+    { chave: "preco", rotulo: "Price", meta_key: "preco", tipo: "preco", filtro: "maximo" },
     { chave: "cambio", rotulo: "Câmbio", meta_key: "cambio", tipo: "texto", filtro: "contem" },
   ],
   categorias: [
     {
       chave: "marca",
-      rotulo: "Marca",
+      rotulo: "Branding",
       taxonomia: "marca_veiculo",
       nivel: "qualquer",
       filtro: "contem",
@@ -134,7 +134,7 @@ describe("receita wordpress-conteudo (unit, sem MySQL)", () => {
         ...FIXOS_IMOVEIS,
         campos: [
           ...FIXOS_IMOVEIS.campos,
-          { chave: "bairro", rotulo: "Outro", meta_key: "bairro2", tipo: "texto", filtro: "nenhum" },
+          { chave: "bairro", rotulo: "Other", meta_key: "bairro2", tipo: "texto", filtro: "nenhum" },
         ],
       });
       expect(parseado.success).toBe(false);
@@ -172,7 +172,7 @@ describe("receita wordpress-conteudo (unit, sem MySQL)", () => {
       const parseado = RECEITA_WORDPRESS_CONTEUDO.parametrosFixos.safeParse({
         ...FIXOS_IMOVEIS,
         campos: [
-          { chave: "cor", rotulo: "Cor", meta_key: "cor", tipo: "texto", filtro: "minimo" },
+          { chave: "cor", rotulo: "Color", meta_key: "cor", tipo: "texto", filtro: "minimo" },
         ],
       });
       expect(parseado.success).toBe(false);
@@ -205,7 +205,7 @@ describe("receita wordpress-conteudo (unit, sem MySQL)", () => {
         categorias: [
           {
             chave: "bairro",
-            rotulo: "Bairro",
+            rotulo: "Neighborhood",
             taxonomia: "Localizacao",
             nivel: "filho",
             filtro: "contem",
@@ -217,7 +217,7 @@ describe("receita wordpress-conteudo (unit, sem MySQL)", () => {
       const chaveRuim = RECEITA_WORDPRESS_CONTEUDO.parametrosFixos.safeParse({
         ...FIXOS_IMOVEIS,
         campos: [
-          { chave: "Preço", rotulo: "Preço", meta_key: "preco", tipo: "texto", filtro: "nenhum" },
+          { chave: "Price", rotulo: "Price", meta_key: "preco", tipo: "texto", filtro: "nenhum" },
         ],
       });
       expect(chaveRuim.success).toBe(false);
@@ -404,13 +404,13 @@ describe("receita wordpress-conteudo (unit, sem MySQL)", () => {
         prefixo: "wp_",
         post_type: "imovel",
         campos: [
-          { chave: "codigo", rotulo: "Código", meta_key: "cod_x9", tipo: "texto", filtro: "nenhum" },
-          { chave: "preco", rotulo: "Preço", meta_key: "preco_x9", tipo: "preco", filtro: "maximo" },
+          { chave: "codigo", rotulo: "Code", meta_key: "cod_x9", tipo: "texto", filtro: "nenhum" },
+          { chave: "preco", rotulo: "Price", meta_key: "preco_x9", tipo: "preco", filtro: "maximo" },
         ],
         categorias: [
           {
             chave: "bairro",
-            rotulo: "Bairro",
+            rotulo: "Neighborhood",
             taxonomia: "loc_x9",
             nivel: "filho",
             filtro: "contem",
@@ -539,12 +539,12 @@ describe("receita wordpress-conteudo (unit, sem MySQL)", () => {
         post_type: "imovel",
         campos: [
           { chave: "key", rotulo: "Chave do anúncio", meta_key: "chave_imovel", tipo: "texto", filtro: "nenhum" },
-          { chave: "order", rotulo: "Ordem", meta_key: "ordem_imovel", tipo: "numero", filtro: "nenhum" },
+          { chave: "order", rotulo: "Order", meta_key: "ordem_imovel", tipo: "numero", filtro: "nenhum" },
         ],
         categorias: [
           {
             chave: "rank",
-            rotulo: "Posição",
+            rotulo: "Position",
             taxonomia: "posicao",
             nivel: "qualquer",
             filtro: "contem",
@@ -627,8 +627,8 @@ describe("receita wordpress-conteudo (unit, sem MySQL)", () => {
 
   describe("a chave gerada do rótulo", () => {
     it("tira o acento, baixa e troca o espaço por underscore", () => {
-      expect(chaveDoRotulo("Preço de venda")).toBe("preco_de_venda");
-      expect(chaveDoRotulo("Área")).toBe("area");
+      expect(chaveDoRotulo("Selling price")).toBe("preco_de_venda");
+      expect(chaveDoRotulo("Area")).toBe("area");
       expect(chaveDoRotulo("Quilometragem")).toBe("quilometragem");
     });
 

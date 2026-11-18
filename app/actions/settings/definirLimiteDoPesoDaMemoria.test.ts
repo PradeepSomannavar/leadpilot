@@ -127,7 +127,7 @@ describe("definirLimiteDoPesoDaMemoria", () => {
   });
 
   it("acompanhamento somente leitura é recusado", async () => {
-    mocks.supportWriteError.mockReturnValue("somente leitura");
+    mocks.supportWriteError.mockReturnValue("read-only");
     expect(await definirLimiteDoPesoDaMemoria(3_000)).toEqual({ ok: false, erro: "somente_leitura" });
     expect(mocks.createAdminClient).not.toHaveBeenCalled();
   });

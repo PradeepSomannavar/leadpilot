@@ -92,7 +92,7 @@ describe("decideRegistrationRequest", () => {
   });
 
   it("⭐ o plano escolhido no cadastro chega à empresa aprovada (#2846) — e só ele, não a metadata inteira", async () => {
-    banco({ metadata: { cobranca_plan_id: "55555555-5555-4555-8555-555555555555", org_name: "Nome do cliente", invite_token: "x" } });
+    banco({ metadata: { cobranca_plan_id: "55555555-5555-4555-8555-555555555555", org_name: "Client's name", invite_token: "x" } });
     const { decideRegistrationRequest } = await import("./decide");
 
     await expect(decideRegistrationRequest({ requestId: PEDIDO.id, decision: "approve" })).resolves.toEqual({ ok: true });

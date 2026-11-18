@@ -66,7 +66,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
       : undefined,
   );
   if (!parsed.success) {
-    return fail("validation_failed", t("Dados inválidos."), 422, {
+    return fail("validation_failed", t("Invalid data."), 422, {
       requestId,
       // `flatten().fieldErrors` desta rota é array (o schema raiz é uma lista),
       // então o caminho vira string: "0.titulo" → "o item 0, campo titulo".

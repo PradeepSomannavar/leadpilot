@@ -106,7 +106,7 @@ const GRAFO_MINIMO = {
     {
       id: "w1",
       type: "wait",
-      label: "Espera",
+      label: "Wait",
       position: { x: 0, y: 0 },
       // 300_000 é o MÍNIMO que `graph-schema.ts` aceita (`too_small` abaixo
       // disso) — regra de produto anti-ban, não número escolhido aqui. Foi
@@ -117,7 +117,7 @@ const GRAFO_MINIMO = {
     {
       id: "e1",
       type: "end",
-      label: "Fim",
+      label: "End",
       position: { x: 0, y: 0 },
       config: { outcome: "converted" },
     },

@@ -169,7 +169,7 @@ export async function sugerirFunil(ctx: ContextoDoNegocio, gerar: Gerar): Promis
 
   const bruta = extrairJson(texto);
   if (!bruta || typeof bruta !== "object") {
-    return { origem: "pacote", pacote: exemplo, porque: "a resposta não veio no formato esperado" };
+    return { origem: "pacote", pacote: exemplo, porque: "the response didn't come in the expected format" };
   }
 
   const proposta = normalizarProposta(bruta as { nome?: unknown; etapas?: unknown });

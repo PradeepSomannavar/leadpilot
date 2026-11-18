@@ -55,7 +55,7 @@ const STAGE: Stage = {
   id: ETAPA,
   organization_id: "org-1",
   pipeline_id: FUNIL,
-  name: "Novo",
+  name: "New",
   slug: "novo",
   position: 0,
   color: null,
@@ -137,17 +137,17 @@ describe("D1 — o Novo negócio reaberto sem recarregar nasce sem a mensalidade
     const user = userEvent.setup();
     comQuery(<Pai />);
 
-    await user.type(screen.getByLabelText("Título"), "Plano clínica");
+    await user.type(screen.getByLabelText("Title"), "Plano clínica");
     await user.type(screen.getByLabelText(/^Valor recorrente \(mensal\)/), "500");
-    await user.type(screen.getByLabelText("Duração (meses)"), "12");
-    await user.click(screen.getByRole("button", { name: "Criar negócio" }));
-    await waitFor(() => expect(toastMock.success).toHaveBeenCalledWith("Negócio criado"));
-    await waitFor(() => expect(screen.queryByLabelText("Título")).not.toBeInTheDocument());
+    await user.type(screen.getByLabelText("Duration (months)"), "12");
+    await user.click(screen.getByRole("button", { name: "Create deal" }));
+    await waitFor(() => expect(toastMock.success).toHaveBeenCalledWith("Deal created"));
+    await waitFor(() => expect(screen.queryByLabelText("Title")).not.toBeInTheDocument());
 
     await user.click(screen.getByRole("button", { name: "reabrir" }));
 
     expect(await screen.findByLabelText(/^Valor recorrente \(mensal\)/)).toHaveValue("");
-    expect(screen.getByLabelText("Duração (meses)")).toHaveValue("");
+    expect(screen.getByLabelText("Duration (months)")).toHaveValue("");
   });
 });
 
@@ -168,7 +168,7 @@ describe("D2 — apagar a mensalidade leva a duração junto", () => {
       recurring_period: null,
       recurring_months: null,
     });
-    expect(screen.queryByText("Informe a mensalidade para usar a duração")).not.toBeInTheDocument();
+    expect(screen.queryByText("Enter the monthly fee to use the duration")).not.toBeInTheDocument();
   });
 
   it.each([
@@ -178,10 +178,10 @@ describe("D2 — apagar a mensalidade leva a duração junto", () => {
     const user = userEvent.setup();
     comQuery(montar());
 
-    await user.type(screen.getByLabelText("Duração (meses)"), "12");
+    await user.type(screen.getByLabelText("Duration (months)"), "12");
     await user.click(screen.getByRole("button", { name: /Salvar/ }));
 
-    expect(await screen.findByText("Informe a mensalidade para usar a duração")).toBeInTheDocument();
+    expect(await screen.findByText("Enter the monthly fee to use the duration")).toBeInTheDocument();
     expect(editar.mutateAsync).not.toHaveBeenCalled();
   });
 });

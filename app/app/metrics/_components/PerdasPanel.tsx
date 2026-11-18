@@ -52,13 +52,13 @@ function Bloco({
     <div className="space-y-2">
       <h3 className="text-sm font-semibold">{t(titulo)}</h3>
       {linhas.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t("Nenhuma perda na janela.")}</p>
+        <p className="text-sm text-muted-foreground">{t("No losses in the window.")}</p>
       ) : (
         <Table>
           <TableHeader>
             <TableRow>
               <TableHead>{t(coluna)}</TableHead>
-              <TableHead className="text-right">{t("Negócios")}</TableHead>
+              <TableHead className="text-right">{t("Deals")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -80,42 +80,42 @@ function Bloco({
 export function PerdasPanel() {
   const t = useT();
   const { data, isLoading, isError } = usePerdasMetrics();
-  if (isLoading) return <p className="text-sm text-muted-foreground">{t("Carregando…")}</p>;
+  if (isLoading) return <p className="text-sm text-muted-foreground">{t("Loading…")}</p>;
   if (isError || !data)
-    return <p className="text-sm text-destructive">{t("Erro ao carregar o relatório de perdas.")}</p>;
+    return <p className="text-sm text-destructive">{t("Error loading the loss report.")}</p>;
 
   const relatorio = data.data;
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">{t("Perdas")}</CardTitle>
+        <CardTitle className="text-base">{t("Losses")}</CardTitle>
         <p className="text-xs text-muted-foreground">
-          {t("Por motivo, categoria e etapa de saída — quantidade e valor por moeda.")}
-          {relatorio.truncado ? ` ${t("Cortado no limite de leitura.")}` : ""}
+          {t("By reason, category, and exit stage — quantity and value by currency.")}
+          {relatorio.truncado ? ` ${t("Cut off at the read limit.")}` : ""}
         </p>
       </CardHeader>
       <CardContent className="grid gap-6 md:grid-cols-3">
         <Bloco
-          titulo="Por motivo"
+          titulo="By reason"
           linhas={relatorio.porMotivo}
-          coluna="Motivo"
+          coluna="Reason"
           rotulo={(motivo) => {
             const canonico = rotuloDoMotivoDePerda(motivo);
             return canonico === motivo ? motivo : t(canonico);
           }}
         />
-        <Bloco titulo="Por categoria" linhas={relatorio.porCategoria} coluna="Categoria" />
-        <Bloco titulo="Por etapa de saída" linhas={relatorio.porEtapa} coluna="Etapa" />
+        <Bloco titulo="By category" linhas={relatorio.porCategoria} coluna="Category" />
+        <Bloco titulo="By exit stage" linhas={relatorio.porEtapa} coluna="Stage" />
 
         <div className="space-y-2 md:col-span-3">
-          <h3 className="text-sm font-semibold">{t("Valor por moeda")}</h3>
+          <h3 className="text-sm font-semibold">{t("Value by currency")}</h3>
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>{t("Moeda")}</TableHead>
-                <TableHead className="text-right">{t("Negócios")}</TableHead>
-                <TableHead className="text-right">{t("Valor")}</TableHead>
+                <TableHead>{t("Currency")}</TableHead>
+                <TableHead className="text-right">{t("Deals")}</TableHead>
+                <TableHead className="text-right">{t("Value")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -131,7 +131,7 @@ export function PerdasPanel() {
             </TableBody>
           </Table>
           <p className="text-xs text-muted-foreground">
-            {t("Moedas nunca são somadas entre si: cada balde é o total da própria moeda.")}
+            {t("Currencies are never added together: each bucket is the total for its own currency.")}
           </p>
         </div>
       </CardContent>

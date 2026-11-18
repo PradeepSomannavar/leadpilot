@@ -76,7 +76,7 @@ export const PROVEDORES_DE_SERVICO = [
     sede: null,
     paisDeclarado: null,
     quandoUsar:
-      "Para o agente ouvir o áudio que o cliente manda com mais precisão (inclusive diferenciando quem fala) e para responder falando, em nota de voz, quando fizer sentido.",
+      "So the agent can hear the audio the customer sends more accurately (including telling speakers apart) and reply by speaking, in a voice note, when it makes sense.",
     ondePegarAChave: "https://elevenlabs.io/app/settings/api-keys",
     prefixoDaChave: "sk_…",
     fonteDoPais: null,

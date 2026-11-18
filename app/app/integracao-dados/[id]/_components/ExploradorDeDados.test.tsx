@@ -64,13 +64,13 @@ function larguraDaColuna(indice: number): number {
 }
 
 function alcaDeColuna(indice: number): HTMLElement {
-  const alca = screen.getAllByRole("separator", { name: "Ajustar largura da coluna" })[indice];
+  const alca = screen.getAllByRole("separator", { name: "Adjust column width" })[indice];
   if (!alca) throw new Error(`alça da coluna ${indice} não renderizou`);
   return alca;
 }
 
 function alcaDaLinha(indice: number): HTMLElement {
-  const alca = screen.getAllByRole("separator", { name: "Ajustar altura da linha" })[indice];
+  const alca = screen.getAllByRole("separator", { name: "Adjust row height" })[indice];
   if (!alca) throw new Error(`alça da linha ${indice} não renderizou`);
   return alca;
 }

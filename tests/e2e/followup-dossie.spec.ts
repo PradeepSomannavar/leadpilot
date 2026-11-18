@@ -88,7 +88,7 @@ async function login(page: Page, email: string): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(creds.password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app\//);
 }
 
@@ -125,7 +125,7 @@ async function montaCenario(page: Page, tag: string, grafo?: object): Promise<Ce
 
   const graph = grafo ?? {
     nodes: [
-      { id: "trigger-1", type: "trigger", label: "Início", position: { x: 0, y: 0 }, config: {} },
+      { id: "trigger-1", type: "trigger", label: "Start", position: { x: 0, y: 0 }, config: {} },
       {
         id: "wait-1",
         type: "wait",
@@ -133,7 +133,7 @@ async function montaCenario(page: Page, tag: string, grafo?: object): Promise<Ce
         position: { x: 0, y: 120 },
         config: { mode: "fixed", duration_ms: 14_400_000 },
       },
-      { id: "end-1", type: "end", label: "Fim", position: { x: 0, y: 240 }, config: { outcome: "exhausted" } },
+      { id: "end-1", type: "end", label: "End", position: { x: 0, y: 240 }, config: { outcome: "exhausted" } },
     ],
     edges: [
       { id: "edge-1", source: "trigger-1", target: "wait-1", priority: 0, condition: { type: "always" } },
@@ -205,8 +205,8 @@ test.describe("dossiê do follow-up — ler a história e intervir", () => {
 
     // --- 1. da fila para o dossiê, pelo clique ---
     await page.goto("/app/ai/followups");
-    await page.getByRole("tab", { name: "Fila" }).click();
-    await page.getByLabel("Buscar contato").fill(cenario.contactName);
+    await page.getByRole("tab", { name: "Queue" }).click();
+    await page.getByLabel("Search contact").fill(cenario.contactName);
     // Espera a RESPOSTA da fila, não um relógio: o debounce é de 250ms e o
     // servidor sob carga leva mais que o timeout padrão de 5s do expect —
     // asserção que expira antes da resposta chegar mede a máquina, não a tela.
@@ -220,13 +220,13 @@ test.describe("dossiê do follow-up — ler a história e intervir", () => {
     await page.waitForURL(new RegExp(`/app/ai/followups/enrollments/${cenario.enrollmentId}`));
 
     await expect(page.getByRole("heading", { name: cenario.contactName })).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByTestId("dossie-status")).toHaveText("Ativo", { timeout: 30_000 });
+    await expect(page.getByTestId("dossie-status")).toHaveText("Active", { timeout: 30_000 });
     await expect(page.getByTestId("dossie-onde-esta")).toContainText("Deixa esfriar");
 
     // --- 2. a história do motor, em português ---
     const timeline = page.getByTestId("dossie-timeline");
-    await expect(timeline).toContainText("Seguiu em frente");
-    await expect(timeline).toContainText("Começou a esperar");
+    await expect(timeline).toContainText("Moved forward");
+    await expect(timeline).toContainText("Started waiting");
     // O que a tradução existe para impedir: identificador de máquina na tela.
     await expect(timeline).not.toContainText("node_advanced");
     await expect(timeline).not.toContainText("wait_started");
@@ -234,10 +234,10 @@ test.describe("dossiê do follow-up — ler a história e intervir", () => {
 
     // --- 3. pausar ---
     await page.getByTestId("dossie-pausar").click();
-    await expect(page.getByText("Follow-up pausado.")).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByTestId("dossie-status")).toHaveText("Pausado por uma pessoa");
-    await expect(page.getByTestId("dossie-proximo-passo")).toContainText("Parado até alguém retomar");
-    await expect(timeline).toContainText("Pausado por uma pessoa da equipe");
+    await expect(page.getByText("Follow-up paused.")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("dossie-status")).toHaveText("Paused by a person");
+    await expect(page.getByTestId("dossie-proximo-passo")).toContainText("Stopped until someone resumes it");
+    await expect(timeline).toContainText("Paused by a team member");
     await page.screenshot({ path: path.join(ARTIFACTS_DIR, "02-pausado.png"), fullPage: true });
 
     // Pausado NÃO oferece adiar nem pular: mexer no relógio de quem está fora
@@ -247,9 +247,9 @@ test.describe("dossiê do follow-up — ler a história e intervir", () => {
 
     // --- 4. retomar ---
     await page.getByTestId("dossie-retomar").click();
-    await expect(page.getByText("Follow-up retomado.")).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByTestId("dossie-status")).toHaveText("Ativo", { timeout: 30_000 });
-    await expect(timeline).toContainText("Retomado por uma pessoa da equipe");
+    await expect(page.getByText("Follow-up resumed.")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("dossie-status")).toHaveText("Active", { timeout: 30_000 });
+    await expect(timeline).toContainText("Resumed by a team member");
 
     // --- 5. adiar para uma data escolhida ---
     await page.getByTestId("dossie-adiar").click();
@@ -261,18 +261,18 @@ test.describe("dossiê do follow-up — ler a história e intervir", () => {
         `${daquiUmMes.getFullYear()}-${p(daquiUmMes.getMonth() + 1)}-${p(daquiUmMes.getDate())}T${p(daquiUmMes.getHours())}:${p(daquiUmMes.getMinutes())}`,
       );
     await page.getByTestId("dossie-adiar-confirmar").click();
-    await expect(page.getByText("Follow-up adiado.")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText("Follow-up postponed.")).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId("dossie-proximo-passo")).toContainText(
       `${p(daquiUmMes.getDate())}/${p(daquiUmMes.getMonth() + 1)}/${daquiUmMes.getFullYear()}`,
     );
-    await expect(timeline).toContainText("Adiado por uma pessoa da equipe");
+    await expect(timeline).toContainText("Postponed by a team member");
     await page.screenshot({ path: path.join(ARTIFACTS_DIR, "03-adiado.png"), fullPage: true });
 
     // --- 6. pular o passo (a espera tem saída única: segue sem perguntar) ---
     await page.getByTestId("dossie-pular").click();
-    await expect(page.getByText("Passo pulado.")).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByTestId("dossie-onde-esta")).toContainText("Fim");
-    await expect(timeline).toContainText("Passo pulado por uma pessoa da equipe");
+    await expect(page.getByText("Step skipped.")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("dossie-onde-esta")).toContainText("End");
+    await expect(timeline).toContainText("Step skipped by a team member");
     await page.screenshot({ path: path.join(ARTIFACTS_DIR, "04-pulado.png"), fullPage: true });
 
     // --- 7. a intervenção existe FORA do follow-up: no negócio ---
@@ -284,8 +284,8 @@ test.describe("dossiê do follow-up — ler a história e intervir", () => {
     await card.getByRole("button", { name: cenario.contactName }).click();
     // O dossiê do negócio é um Sheet — `role=dialog` no Radix.
     const dossieDoNegocio = page.getByRole("dialog");
-    await expect(dossieDoNegocio).toContainText("Follow-up pausado");
-    await expect(dossieDoNegocio).toContainText("Follow-up retomado");
+    await expect(dossieDoNegocio).toContainText("Follow-up paused");
+    await expect(dossieDoNegocio).toContainText("Follow-up resumed");
     await page.screenshot({ path: path.join(ARTIFACTS_DIR, "05-timeline-do-negocio.png"), fullPage: true });
 
     await limpa(page, cenario);
@@ -335,7 +335,7 @@ test.describe("dossiê do follow-up — ler a história e intervir", () => {
 
     const graph = {
       nodes: [
-        { id: "trigger-1", type: "trigger", label: "Início", position: { x: 0, y: 0 }, config: {} },
+        { id: "trigger-1", type: "trigger", label: "Start", position: { x: 0, y: 0 }, config: {} },
         {
           id: "wait-1",
           type: "wait",
@@ -344,7 +344,7 @@ test.describe("dossiê do follow-up — ler a história e intervir", () => {
           // 10 min a 12h: o teto que a IA vai estourar de propósito.
           config: { mode: "smart", min_ms: 600_000, max_ms: 43_200_000, guidance: "o cliente pediu calma" },
         },
-        { id: "end-1", type: "end", label: "Fim", position: { x: 0, y: 240 }, config: { outcome: "exhausted" } },
+        { id: "end-1", type: "end", label: "End", position: { x: 0, y: 240 }, config: { outcome: "exhausted" } },
       ],
       edges: [
         { id: "edge-1", source: "trigger-1", target: "wait-1", priority: 0, condition: { type: "always" } },
@@ -390,8 +390,8 @@ test.describe("dossiê do follow-up — ler a história e intervir", () => {
     // turno de PLANEJAMENTO se anunciava como "escrever a mensagem". Os dois
     // ficam vigiados aqui, onde apareceram.
     const historia = page.getByTestId("dossie-timeline");
-    await expect(historia).toContainText("O agente decidiu quanto esperar em cada passo");
-    await expect(historia).toContainText("Pediu ao agente para planejar os tempos de espera");
+    await expect(historia).toContainText("The agent decided how long to wait at each step");
+    await expect(historia).toContainText("Asked the agent to plan the wait times");
     await expect(historia).not.toContainText("timing_plan_decidido");
     await expect(historia).not.toContainText("escrever a mensagem");
     await page.screenshot({ path: path.join(ARTIFACTS_DIR, "07-plano-de-tempo.png"), fullPage: true });
@@ -406,16 +406,16 @@ test.describe("dossiê do follow-up — ler a história e intervir", () => {
     const P = { x: 0, y: 0 };
     const cenario = await montaCenario(page, "classificar", {
       nodes: [
-        { id: "trigger-1", type: "trigger", label: "Início", position: P, config: {} },
+        { id: "trigger-1", type: "trigger", label: "Start", position: P, config: {} },
         {
           id: "classify-1",
           type: "ai_classify",
-          label: "Classificar resposta",
+          label: "Classify reply",
           position: P,
           config: { classes: ["quer"], grace_timeout_ms: 86_400_000 },
         },
         { id: "end-quer", type: "end", label: "Quer", position: P, config: { outcome: "converted" } },
-        { id: "end-sem-resposta", type: "end", label: "Sem resposta", position: P, config: { outcome: "exhausted" } },
+        { id: "end-sem-resposta", type: "end", label: "No response", position: P, config: { outcome: "exhausted" } },
         { id: "end-outros", type: "end", label: "Outros", position: P, config: { outcome: "exhausted" } },
       ],
       edges: [
@@ -448,8 +448,8 @@ test.describe("dossiê do follow-up — ler a história e intervir", () => {
 
     // --- da fila para o dossiê, pelo clique ---
     await page.goto("/app/ai/followups");
-    await page.getByRole("tab", { name: "Fila" }).click();
-    await page.getByLabel("Buscar contato").fill(cenario.contactName);
+    await page.getByRole("tab", { name: "Queue" }).click();
+    await page.getByLabel("Search contact").fill(cenario.contactName);
     await page.waitForResponse(
       (r) => r.url().includes("/api/v1/ai/followups/queue") && r.url().includes("q=") && r.status() === 200,
       { timeout: 60_000 },
@@ -461,8 +461,8 @@ test.describe("dossiê do follow-up — ler a história e intervir", () => {
 
     // A espera e o porquê da saída, em português — nem "travado", nem "Seguiu em frente".
     const historia = page.getByTestId("dossie-timeline");
-    await expect(historia).toContainText("Esperando a resposta do cliente", { timeout: 30_000 });
-    await expect(historia).toContainText("O cliente não respondeu dentro do prazo");
+    await expect(historia).toContainText("Waiting for the client's reply", { timeout: 30_000 });
+    await expect(historia).toContainText("The client didn't reply within the time limit");
     await expect(historia).toContainText("foi para Sem resposta");
     await expect(historia).not.toContainText("classify_waiting");
     await expect(historia).not.toContainText("no_reply");

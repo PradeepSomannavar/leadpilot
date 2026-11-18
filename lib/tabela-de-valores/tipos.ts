@@ -47,14 +47,14 @@ export type MotivoDeRecusa = (typeof MOTIVOS_DE_RECUSA)[number];
  * não um `catch` no meio do caminho: a tela traduz esta frase.
  */
 export const TEXTO_DO_MOTIVO: Record<MotivoDeRecusa, string> = {
-  sem_codigo: "Sem o código do procedimento.",
-  sem_descricao: "Sem a descrição do procedimento.",
-  sem_valor: "Sem valor de partida em US nem em reais.",
-  valor_invalido: "Valor não é um número válido.",
-  faixa_incompleta: "Tem valor de partida sem valor limite (ou o contrário).",
-  limite_menor_que_partida: "O valor limite é menor que o valor de partida.",
-  repetido_na_planilha: "O código do procedimento se repete na planilha.",
-  ja_existe_na_tabela: "Este procedimento já está na tabela.",
+  sem_codigo: "Missing the procedure code.",
+  sem_descricao: "Missing the procedure description.",
+  sem_valor: "No starting value in US or in reais.",
+  valor_invalido: "The value is not a valid number.",
+  faixa_incompleta: "Has a starting value without a limit value (or the other way around).",
+  limite_menor_que_partida: "The limit value is lower than the starting value.",
+  repetido_na_planilha: "The procedure code is repeated in the spreadsheet.",
+  ja_existe_na_tabela: "This procedure is already in the table.",
 };
 
 /** Um procedimento como ele fica na tabela. Dinheiro em centavos; nulo = moeda não cotada. */

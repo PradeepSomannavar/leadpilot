@@ -18,7 +18,7 @@
 import type { Idioma } from "./idiomas";
 import en from "./traducoes/en.json";
 
-// O inglês é o único idioma de catálogo visível (turco e chinês seguem em construção).
+// Rede para texto antigo em português: chave em português → frase em inglês.
 const CATALOGOS: Partial<Record<Idioma, Readonly<Record<string, string>>>> = { en };
 
 /** Os idiomas cujo texto vem de um catálogo, e não de coluna do dicionário. */

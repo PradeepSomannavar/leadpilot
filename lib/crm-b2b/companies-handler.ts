@@ -68,7 +68,7 @@ export async function getCompanyHandler(supabase: SB, ctx: HandlerCtx, id: strin
     .eq("id", id)
     .maybeSingle();
   if (error) err(ctx, 500, "internal_error", error.message);
-  if (!data) err(ctx, 404, "not_found", "Empresa não encontrada.");
+  if (!data) err(ctx, 404, "not_found", "Company not found.");
 
   const { data: links } = await supabase
     .from("company_people")
@@ -186,7 +186,7 @@ export async function patchCompanyHandler(
     .select(SELECT)
     .maybeSingle();
   if (error) err(ctx, 500, "internal_error", error.message);
-  if (!data) err(ctx, 404, "not_found", "Empresa não encontrada.");
+  if (!data) err(ctx, 404, "not_found", "Company not found.");
 
   await audit({
     organizationId: ctx.organization_id,
@@ -286,7 +286,7 @@ export async function deleteCompanyHandler(
     .eq("id", id)
     .maybeSingle();
   if (loadErr) err(ctx, 500, "internal_error", loadErr.message);
-  if (!existing) err(ctx, 404, "not_found", "Empresa não encontrada.");
+  if (!existing) err(ctx, 404, "not_found", "Company not found.");
 
   // company_people aponta para companies com ON DELETE CASCADE: o banco nunca
   // devolve 23503 aqui, ele apaga os vínculos (cargo, decisor) em silêncio.

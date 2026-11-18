@@ -86,7 +86,7 @@ describe("lançamentos recorrentes", () => {
     render(
       <Recorrencias
         recorrencias={[
-          recorrencia("r-brl", "BRL", "Aluguel"),
+          recorrencia("r-brl", "BRL", "Rent"),
           recorrencia("r-eur", "EUR", "Licença anual"),
         ]}
         contas={[]}

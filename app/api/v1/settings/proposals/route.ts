@@ -65,7 +65,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   if (desligado) return desligado;
   const t = (texto: string) => traduzir(texto, authz.user.idioma);
   const parsed = patchSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return fail("validation_failed", t("Campos inválidos."), 422, { requestId });
+  if (!parsed.success) return fail("validation_failed", t("Invalid fields."), 422, { requestId });
 
   // ADMIN CLIENT, nao createClient() — RLS de organizations so permite
   // UPDATE a platform_admin; um manager comum casaria 0 linhas em silencio
@@ -81,7 +81,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   const settingsMesclado = { ...settingsAtual, proposals: { ...proposalsAtual, ...parsed.data } };
 
   const { error } = await supabase.from("organizations").update({ settings: settingsMesclado }).eq("id", authz.org.orgId);
-  if (error) return fail("internal_error", t("Falha ao salvar."), 500, { requestId });
+  if (error) return fail("internal_error", t("Could not save."), 500, { requestId });
 
   void audit({
     action: "proposals.config_changed", actorUserId: authz.user.id, organizationId: authz.org.orgId,

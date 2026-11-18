@@ -36,7 +36,7 @@ const CAMPOS: CustomFieldDef[] = [
     key: "outro_servico",
     label: "Outro serviço (qual?)",
     type: "text",
-    mostrar_quando: { campo: "tipo_servico", contem: "Outro" },
+    mostrar_quando: { campo: "tipo_servico", contem: "Other" },
   },
 ];
 
@@ -91,13 +91,13 @@ describe("CustomFieldsEditor — campos com mostrar_quando", () => {
   it("sem condição nenhuma, os campos seguem aparecendo como sempre (controle)", () => {
     render(
       <CustomFieldsEditor
-        fields={[{ key: "segmento", label: "Segmento", type: "text" }]}
+        fields={[{ key: "segmento", label: "Segment", type: "text" }]}
         value={{}}
         onChange={vi.fn()}
         mode="lead"
       />,
     );
-    expect(screen.getByLabelText("Segmento")).toBeTruthy();
+    expect(screen.getByLabelText("Segment")).toBeTruthy();
   });
 });
 
@@ -120,11 +120,11 @@ describe("CustomFieldsEditor — lista pesquisável recusa o que não está na l
     fireEvent.blur(input);
 
     expect(onChange).not.toHaveBeenCalledWith(expect.objectContaining({ destino: "Recife" }));
-    expect(screen.getByText("Esse valor não está na lista. Escolha uma das opções.")).toBeTruthy();
+    expect(screen.getByText("That value isn't in the list. Choose one of the options.")).toBeTruthy();
 
     // A próxima digitação limpa o aviso: ele fala do texto recusado, não do novo.
     fireEvent.change(input, { target: { value: "mace" } });
-    expect(screen.queryByText("Esse valor não está na lista. Escolha uma das opções.")).toBeNull();
+    expect(screen.queryByText("That value isn't in the list. Choose one of the options.")).toBeNull();
   });
 });
 
@@ -144,7 +144,7 @@ describe("CustomFieldsEditor — lista pesquisável mostra o que a busca acha (#
       ],
     },
   ];
-  const AVISO = "Esse valor não está na lista. Escolha uma das opções.";
+  const AVISO = "That value isn't in the list. Choose one of the options.";
 
   function montar() {
     const onChange = vi.fn();
@@ -333,7 +333,7 @@ describe("CustomFieldsEditor — lista pesquisável com MÚLTIPLA ESCOLHA (#3182
       ],
     },
   ];
-  const AVISO = "Esse valor não está na lista. Escolha uma das opções.";
+  const AVISO = "That value isn't in the list. Choose one of the options.";
 
   /** Um harness CONTROLADO: é o registro que volta para a tela a cada escolha. */
   function Harness({ inicial }: { inicial?: unknown }) {
@@ -460,7 +460,7 @@ describe("CustomFieldsEditor — múltipla escolha compacta (#2979)", () => {
   const TIPO: CustomFieldDef[] = [
     { key: "tipo_servico", label: "Tipo de serviço", type: "multiselect", options: SERVICOS },
   ];
-  const AVISO = "Esse valor não está na lista. Escolha uma das opções.";
+  const AVISO = "That value isn't in the list. Choose one of the options.";
 
   function Harness({
     inicial,
@@ -531,6 +531,6 @@ describe("CustomFieldsEditor — múltipla escolha compacta (#2979)", () => {
     expect(fireEvent.keyDown(input, { key: "Enter" })).toBe(false);
     expect(screen.getByText(AVISO)).toBeTruthy();
     expect(aoGravar).not.toHaveBeenCalled();
-    expect(screen.queryByText("Este campo aceita um valor novo, fora da lista.")).toBeNull();
+    expect(screen.queryByText("This field accepts a new value, outside the list.")).toBeNull();
   });
 });

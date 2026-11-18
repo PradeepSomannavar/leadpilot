@@ -33,19 +33,19 @@ export function FollowupFlowPicker({ value, onChange, disabled }: Props) {
   }
 
   if (query.isLoading) {
-    return <p className="text-sm text-muted-foreground">{t("Carregando fluxos publicados…")}</p>;
+    return <p className="text-sm text-muted-foreground">{t("Loading published flows…")}</p>;
   }
   if (query.isError) {
-    return <p className="text-sm text-destructive">{t("Erro ao carregar fluxos.")}</p>;
+    return <p className="text-sm text-destructive">{t("Error loading flows.")}</p>;
   }
   if (publishedFlows.length === 0) {
     return (
       <p className="text-xs text-muted-foreground">
-        {t("Nenhum fluxo publicado ainda.")}{" "}
+        {t("No published flows yet.")}{" "}
         <Link href="/app/ai/followups" className="underline underline-offset-2 hover:text-foreground">
-          {t("Publique um fluxo de follow-up")}
+          {t("Publish a follow-up flow")}
         </Link>{" "}
-        {t("para vinculá-lo.")}
+        {t("to link it.")}
       </p>
     );
   }
@@ -53,7 +53,7 @@ export function FollowupFlowPicker({ value, onChange, disabled }: Props) {
   return (
     <fieldset className="space-y-2 rounded-md border border-border/60 p-3">
       <legend className="px-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-        {t("Fluxos publicados")}
+        {t("Published flows")}
       </legend>
       {publishedFlows.map((f) => {
         const checked = value.includes(f.id);
@@ -75,7 +75,7 @@ export function FollowupFlowPicker({ value, onChange, disabled }: Props) {
         );
       })}
       {value.length > 20 ? (
-        <p className="text-xs text-destructive">{t("Máximo de 20 fluxos por agente.")}</p>
+        <p className="text-xs text-destructive">{t("Maximum of 20 flows per agent.")}</p>
       ) : null}
     </fieldset>
   );

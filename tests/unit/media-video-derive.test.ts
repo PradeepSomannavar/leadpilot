@@ -68,7 +68,7 @@ describe("deriveVideoText", () => {
       }),
     });
     const out = await deriveVideoText(Buffer.from([9]), d);
-    expect(out).not.toContain("Transcrição");
+    expect(out).not.toContain("Transcript");
     expect(out).toContain("Cenas do vídeo:");
   });
 

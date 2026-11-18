@@ -34,7 +34,7 @@ export async function GET(
   const { name: rawName } = await ctx.params;
   const nameParsed = nameSchema.safeParse(decodeURIComponent(rawName));
   if (!nameParsed.success) {
-    return fail("validation_failed", t("Nome de skill inválido."), 422, { requestId });
+    return fail("validation_failed", t("Invalid skill name."), 422, { requestId });
   }
   const name = nameParsed.data;
 

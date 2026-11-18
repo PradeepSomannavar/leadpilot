@@ -54,7 +54,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     tokenRole: "admin",
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.idioma ?? "pt-BR");
+  const t = (texto: string) => traduzir(texto, authz.idioma ?? "en");
   const { organizationId, supabase } = authz;
 
   const { data, error } = await supabase
@@ -65,10 +65,10 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .maybeSingle();
 
   if (error) {
-    return fail("internal_error", "Erro ao buscar agent.", 500, { requestId });
+    return fail("internal_error", "Error fetching agent.", 500, { requestId });
   }
   if (!data) {
-    return fail("not_found", t("Agent não encontrado."), 404, { requestId });
+    return fail("not_found", t("Agent not found."), 404, { requestId });
   }
 
   return ok(data, { requestId });
@@ -97,7 +97,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
     tokenRole: "admin",
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.idioma ?? "pt-BR");
+  const t = (texto: string) => traduzir(texto, authz.idioma ?? "en");
   const { organizationId, actor } = authz;
 
   const teto = await tetoDeEscritaDoToken(authz, "ai_agents", requestId);
@@ -107,7 +107,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   try {
     rawBody = await req.json();
   } catch {
-    return fail("invalid_request", t("Body JSON inválido."), 400, { requestId });
+    return fail("invalid_request", t("Invalid JSON body."), 400, { requestId });
   }
 
   // Extract priority (mcp_agent-only) before strict-schema parse so we don't
@@ -121,7 +121,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
       p < 0 ||
       p > 1000
     ) {
-      return fail("validation_failed", t("priority inválido (0..1000)."), 422, { requestId });
+      return fail("validation_failed", t("Invalid priority (0..1000)."), 422, { requestId });
     }
     priorityPatch = p;
     delete (rawBody as Record<string, unknown>).priority;
@@ -129,7 +129,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
 
   const parsed = agentPatchSchema.safeParse(rawBody);
   if (!parsed.success) {
-    return fail("validation_failed", t("Campos inválidos."), 422, {
+    return fail("validation_failed", t("Invalid fields."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });
@@ -147,10 +147,10 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
     .maybeSingle();
 
   if (loadErr) {
-    return fail("internal_error", "Erro ao carregar agent.", 500, { requestId });
+    return fail("internal_error", "Error loading agent.", 500, { requestId });
   }
   if (!existing) {
-    return fail("not_found", t("Agent não encontrado."), 404, { requestId });
+    return fail("not_found", t("Agent not found."), 404, { requestId });
   }
 
   // ─── CONTEÚDO DE VERSÃO PUBLICADA NÃO SE EDITA PELO CADASTRO ───────────
@@ -233,7 +233,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
     if (ehNomeDeAgenteRepetido(updErr)) {
       return fail(CODIGO_NOME_DE_AGENTE_EM_USO, t(NOME_DE_AGENTE_EM_USO), 409, { requestId });
     }
-    return fail("internal_error", "Erro ao atualizar agent.", 500, { requestId });
+    return fail("internal_error", "Error updating agent.", 500, { requestId });
   }
 
   // Pausar e alterar o agente que atende clientes, por token ou pela sessão,
@@ -275,7 +275,7 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
     tokenRole: "admin",
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.idioma ?? "pt-BR");
+  const t = (texto: string) => traduzir(texto, authz.idioma ?? "en");
   const { organizationId, actor } = authz;
 
   const teto = await tetoDeEscritaDoToken(authz, "ai_agents", requestId);
@@ -292,15 +292,15 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
     .maybeSingle();
 
   if (loadErr) {
-    return fail("internal_error", "Erro ao carregar agent.", 500, { requestId });
+    return fail("internal_error", "Error loading agent.", 500, { requestId });
   }
   if (!existing) {
-    return fail("not_found", t("Agent não encontrado."), 404, { requestId });
+    return fail("not_found", t("Agent not found."), 404, { requestId });
   }
   if (existing.is_default) {
     return fail(
       "state_conflict",
-      t("Não é possível desativar o agent default da organização."),
+      t("You can't disable the organization's default agent."),
       409,
       { requestId },
     );
@@ -320,7 +320,7 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
     .eq("organization_id", organizationId);
 
   if (updErr) {
-    return fail("internal_error", "Erro ao desativar agent.", 500, { requestId });
+    return fail("internal_error", "Error deactivating agent.", 500, { requestId });
   }
 
   void audit({

@@ -58,7 +58,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
   }
   const v = parsed.data;
   if (!horarioNoFuturo(v.scheduled_at)) {
-    return fail("validation_failed", "Escolha um horário no futuro.", 422, { requestId, details: { motivo: "horario_no_passado" } });
+    return fail("validation_failed", "Choose a time in the future.", 422, { requestId, details: { motivo: "horario_no_passado" } });
   }
 
   const orgId = auth.org.orgId;
@@ -118,7 +118,7 @@ export async function DELETE(_req: NextRequest, ctx: { params: Promise<{ id: str
     .eq("status", "agendada")
     .or(semEnvioEmCurso())
     .select("id");
-  if (error) return fail("internal_error", "Não consegui cancelar o agendamento.", 500, { requestId });
+  if (error) return fail("internal_error", "I couldn't cancel the schedule.", 500, { requestId });
   if (!data?.length) return fail("not_found", "Agendamento não encontrado, já terminado ou saindo agora.", 404, { requestId });
 
   void audit({

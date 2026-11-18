@@ -98,7 +98,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
     .eq("organization_id", org.orgId)
     .maybeSingle();
   if (erroDaLinha) {
-    return fail("internal_error", t("Não foi possível verificar a mensagem."), 500, { requestId });
+    return fail("internal_error", t("We couldn't check the message."), 500, { requestId });
   }
 
   const conversaId = (linha as LinhaDaMensagem | null)?.conversation_id ?? null;
@@ -128,7 +128,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
     .eq("id", org.orgId)
     .maybeSingle();
   if (erroDaOrg) {
-    return fail("internal_error", t("Não foi possível verificar a permissão."), 500, { requestId });
+    return fail("internal_error", t("We couldn't check the permission."), 500, { requestId });
   }
   const settings = (organizacao as { settings?: unknown } | null)?.settings ?? null;
   if (!podeVerTextoRetido(settings, org.role)) {
@@ -136,7 +136,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
     // A frase é a MESMA que o botão mostra; o corpo não tem nada além dela.
     return fail(
       "forbidden_role",
-      t("Você não tem permissão para ver este texto."),
+      t("You don't have permission to see this text."),
       403,
       { requestId },
     );
@@ -147,7 +147,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
   // mensagem viva não tem o que revelar por aqui.
   if (!linha || linha.direction !== "inbound" || !linha.revoked_at) {
     await auditar("indisponivel");
-    return fail("texto_indisponivel", t("Texto não disponível."), 409, { requestId });
+    return fail("texto_indisponivel", t("Text not available."), 409, { requestId });
   }
 
   // Só AGORA o conteúdo é lido do banco.
@@ -158,12 +158,12 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
     .eq("organization_id", org.orgId)
     .maybeSingle();
   if (erroDoCorpo) {
-    return fail("internal_error", t("Não foi possível ler o texto."), 500, { requestId });
+    return fail("internal_error", t("We couldn't read the text."), 500, { requestId });
   }
   const texto = (corpo as { body?: string | null } | null)?.body ?? null;
   if (!texto || !texto.trim()) {
     await auditar("indisponivel");
-    return fail("texto_indisponivel", t("Texto não disponível."), 409, { requestId });
+    return fail("texto_indisponivel", t("Text not available."), 409, { requestId });
   }
 
   await auditar("revelado");

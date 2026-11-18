@@ -30,16 +30,16 @@ export function EmptyPorFiltro({ filtros, onLimpar }: Props) {
     <div className="flex flex-col items-center justify-center gap-3 p-6 text-center">
       <Funnel size={28} className="text-text-subtle" weight="regular" aria-hidden />
       <p className="text-sm font-medium text-text">
-        {t("Nenhuma conversa com esses filtros")}
+        {t("No conversations with these filters")}
       </p>
       {filtros.length > 0 && (
         <p className="text-xs text-text-muted">
-          {t("Ativos:")} {filtros.map((f) => t(f)).join(" · ")}
+          {t("Active:")} {filtros.map((f) => t(f)).join(" · ")}
         </p>
       )}
       {onLimpar && (
         <Button size="sm" variant="outline" onClick={onLimpar}>
-          {t("Limpar filtros")}
+          {t("Clear filters")}
         </Button>
       )}
     </div>

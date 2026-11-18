@@ -180,7 +180,7 @@ describe("modelo do lembrete fora da janela, pela tela", () => {
     fireEvent.click(screen.getByTestId(`editar-${TIPO.id}`));
     const seletor = screen.getByTestId(`editar-lembrete-modelo-${TIPO.id}`) as HTMLSelectElement;
     expect(seletor.value).toBe("apagado");
-    expect(screen.getByText("Modelo configurado indisponível — escolha outro")).toBeTruthy();
+    expect(screen.getByText("Configured template unavailable — choose another")).toBeTruthy();
   });
 
   it("falha de leitura preserva o modelo guardado", () => {

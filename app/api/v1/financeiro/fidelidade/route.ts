@@ -98,7 +98,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const lido = movimentoSchema.safeParse(await req.json().catch(() => ({})));
   if (!lido.success) {
-    return fail("validation_failed", lido.error.issues[0]?.message ?? "corpo inválido", 422, {
+    return fail("validation_failed", lido.error.issues[0]?.message ?? "invalid body", 422, {
       requestId,
     });
   }
@@ -118,7 +118,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   if (error) {
     if (error.code === "23503") {
-      return fail("validation_failed", "Contato inválido.", 422, { requestId });
+      return fail("validation_failed", "Invalid contact.", 422, { requestId });
     }
     return fail("internal_error", error.message, 500, { requestId });
   }

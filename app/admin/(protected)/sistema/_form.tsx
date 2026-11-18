@@ -79,7 +79,7 @@ export function FormularioDeComportamento({
       const r = await updateComportamento({ ...valores, [campo]: valor });
       if (!r.ok) {
         setValores(anterior);
-        setErro(t(ehRecusaDeEscrita(r.error) ? MENSAGEM_DA_RECUSA_DE_ESCRITA[r.error] : "Não deu para salvar. Tente de novo em instantes."));
+        setErro(t(ehRecusaDeEscrita(r.error) ? MENSAGEM_DA_RECUSA_DE_ESCRITA[r.error] : "Couldn't save. Try again in a moment."));
       }
     });
   }
@@ -87,10 +87,10 @@ export function FormularioDeComportamento({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t("O que esta instalação faz")}</CardTitle>
+        <CardTitle>{t("What this installation does")}</CardTitle>
         <CardDescription>
           {t(
-            "Cada escolha vale para todas as empresas daqui. Quem cuida do servidor pode declarar um valor no arquivo de ambiente, mas ele só responde até a primeira leitura do banco: a partir daí, manda o que estiver aqui.",
+            "Each choice applies to every company here. Whoever manages the server can set a value in the environment file, but it only applies until the first read from the database — from then on, whatever is set here takes over.",
           )}
         </CardDescription>
       </CardHeader>
@@ -98,11 +98,11 @@ export function FormularioDeComportamento({
         <div className="flex items-start justify-between gap-4 rounded-lg border p-4">
           <div className="space-y-1">
             <Label htmlFor="orcamento-de-ia" className="text-base">
-              {t("Proteção de gasto de IA")}
+              {t("AI spend protection")}
             </Label>
             <p className="text-sm text-muted-foreground">
               {t(
-                "Decide o que acontece quando o gasto passa do teto que a empresa escolheu. Não liga a proteção de ninguém: só pode afrouxá-la.",
+                "Decides what happens when spend goes past the cap the company chose. It doesn't turn anyone's protection on: it can only loosen it.",
               )}
             </p>
           </div>
@@ -111,13 +111,13 @@ export function FormularioDeComportamento({
             onValueChange={(v) => trocar("orcamento_de_ia", v as ChaveDeOrcamentoDaInstalacao)}
             disabled={pendente}
           >
-            <SelectTrigger id="orcamento-de-ia" className="w-[200px]" aria-label={t("Proteção de gasto de IA")}>
+            <SelectTrigger id="orcamento-de-ia" className="w-[200px]" aria-label={t("AI spend protection")}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="on">{t("Respeita o teto de cada empresa")}</SelectItem>
-              <SelectItem value="avisar">{t("Só avisa, nunca para a IA")}</SelectItem>
-              <SelectItem value="off">{t("Desligada")}</SelectItem>
+              <SelectItem value="on">{t("Respects each company's cap")}</SelectItem>
+              <SelectItem value="avisar">{t("Only warns, never stops the AI")}</SelectItem>
+              <SelectItem value="off">{t("Off")}</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -125,44 +125,44 @@ export function FormularioDeComportamento({
         <div className="flex items-start justify-between gap-4 rounded-lg border p-4">
           <div className="space-y-1">
             <Label htmlFor="assinatura-do-webhook" className="text-base">
-              {t("Exigir assinatura nas entregas do canal")}
+              {t("Require signature on channel deliveries")}
             </Label>
             <p className="text-sm text-muted-foreground">
               {t(
-                "Ligado, toda entrega de webhook precisa vir assinada com o segredo da sessão. Desligado por padrão porque nem todo servidor de canal assina: ligar sem que ele assine corta a entrada de mensagens.",
+                "When on, every webhook delivery must arrive signed with the session secret. Off by default because not every channel server signs: turning it on without the server signing cuts off incoming messages.",
               )}
             </p>
             {assinatura && (
               <div className="space-y-1 text-sm" data-testid="assinatura-das-entregas">
                 {assinatura.assinadas === null ? (
                   <p className="text-muted-foreground">
-                    {t("Nenhuma entrega do WhatsApp na última semana para conferir a assinatura.")}
+                    {t("No WhatsApp deliveries in the last week to check the signature.")}
                   </p>
                 ) : assinatura.assinadas ? (
                   <p>
-                    {t("As últimas entregas do WhatsApp chegaram assinadas: sim (última em {momento}).").replace(
+                    {t("The latest WhatsApp deliveries arrived signed: yes (last one on {momento}).").replace(
                       MOMENTO,
                       assinatura.ultimaAssinada ?? "",
                     )}
                   </p>
                 ) : (
                   <>
-                    <p>{t("As últimas entregas do WhatsApp chegaram assinadas: não.")}</p>
+                    <p>{t("The latest WhatsApp deliveries arrived signed: no.")}</p>
                     {assinatura.ultimaAssinada && (
                       <p className="text-muted-foreground">
-                        {t("Última assinada: {momento}.").replace(MOMENTO, assinatura.ultimaAssinada)}
+                        {t("Last signed: {momento}.").replace(MOMENTO, assinatura.ultimaAssinada)}
                       </p>
                     )}
                   </>
                 )}
                 {assinatura.ultimaSemAssinatura && (
                   <p className="text-muted-foreground">
-                    {t("Última sem assinatura: {momento}.").replace(MOMENTO, assinatura.ultimaSemAssinatura)}
+                    {t("Last unsigned: {momento}.").replace(MOMENTO, assinatura.ultimaSemAssinatura)}
                   </p>
                 )}
                 {assinatura.assinadas === true && !valores.exigir_assinatura_no_webhook && (
                   <p className="font-medium" role="status">
-                    {t("Pode ligar: o WhatsApp já assina.")}
+                    {t("You can turn it on: WhatsApp already signs.")}
                   </p>
                 )}
               </div>
@@ -173,18 +173,18 @@ export function FormularioDeComportamento({
             checked={valores.exigir_assinatura_no_webhook}
             onCheckedChange={(v) => trocar("exigir_assinatura_no_webhook", v)}
             disabled={pendente}
-            aria-label={t("Exigir assinatura nas entregas do canal")}
+            aria-label={t("Require signature on channel deliveries")}
           />
         </div>
 
         <div className="flex items-start justify-between gap-4 rounded-lg border p-4">
           <div className="space-y-1">
             <Label htmlFor="divulgacao-de-pagamento" className="text-base">
-              {t("Divulgação de pagamento no atendimento")}
+              {t("Payment disclosure in support")}
             </Label>
             <p className="text-sm text-muted-foreground">
               {t(
-                "Injetar acrescenta o texto de divulgação à primeira mensagem. Vetar bloqueia o envio sem ele e devolve ao modelo a razão, para ele reescrever.",
+                "Inject adds the disclosure text to the first message. Block stops the send without it and returns the reason to the model so it can rewrite the message.",
               )}
             </p>
           </div>
@@ -198,13 +198,13 @@ export function FormularioDeComportamento({
             <SelectTrigger
               id="divulgacao-de-pagamento"
               className="w-[200px]"
-              aria-label={t("Divulgação de pagamento no atendimento")}
+              aria-label={t("Payment disclosure in support")}
             >
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="inject">{t("Injetar")}</SelectItem>
-              <SelectItem value="veto">{t("Vetar")}</SelectItem>
+              <SelectItem value="inject">{t("Inject")}</SelectItem>
+              <SelectItem value="veto">{t("Block")}</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -212,11 +212,11 @@ export function FormularioDeComportamento({
         <div className="flex items-start justify-between gap-4 rounded-lg border p-4">
           <div className="space-y-1">
             <Label htmlFor="promessa-semantica" className="text-base">
-              {t("Conferência de promessa antes de enviar")}
+              {t("Promise check before sending")}
             </Label>
             <p className="text-sm text-muted-foreground">
               {t(
-                "Ligado, cada envio passa por uma conferência de modelo para não prometer o que a empresa não cumpre. Custa uma chamada de modelo por envio.",
+                "When on, every send goes through a model check to avoid promising what the company can't deliver. Costs one model call per send.",
               )}
             </p>
           </div>
@@ -225,7 +225,7 @@ export function FormularioDeComportamento({
             checked={valores.promessa_semantica}
             onCheckedChange={(v) => trocar("promessa_semantica", v)}
             disabled={pendente}
-            aria-label={t("Conferência de promessa antes de enviar")}
+            aria-label={t("Promise check before sending")}
           />
         </div>
 
@@ -277,116 +277,116 @@ export const MODULOS_NA_TELA: ReadonlyArray<{
   {
     modulo: "banco_externo",
     id: "modulo-banco-externo",
-    rotulo: "Banco de dados externo",
+    rotulo: "External database",
     descricao:
-      "Ligado, cada empresa pode conectar o banco de outro sistema (um ERP, outro CRM) para o agente consultar. Isso guarda a senha daquele banco neste servidor e abre conexão com ele. Desligado, a tela, o menu e as ferramentas do agente somem.",
+      "When on, each company can connect another system's database (an ERP, another CRM) for the agent to query. This stores that database's password on this server and opens a connection to it. When off, the screen, the menu, and the agent's tools disappear.",
   },
   {
     modulo: "fluxos_atendimento",
     id: "modulo-fluxos-atendimento",
-    rotulo: "Fluxos de atendimento",
+    rotulo: "Support flows",
     descricao:
-      "Ligado, cada empresa pode montar roteiros de perguntas que a IA conduz durante a conversa (nome, CPF, interesse…), e as respostas aparecem na ficha do cliente. Desligado, a tela, o menu e o roteiro no atendimento da IA somem.",
+      "On, each company can build question scripts that the AI runs during the conversation (name, CPF, interest…), and the answers appear on the client's profile. Off, the screen, the menu, and the script in the AI's conversation disappear.",
   },
   {
     modulo: "propostas",
     id: "modulo-propostas",
-    rotulo: "Propostas comerciais",
+    rotulo: "Commercial proposals",
     descricao:
-      "Ligado, cada empresa ainda precisa ligar o módulo de proposta comercial nas configurações dela — o caminho aparece abaixo. A IA levanta o que o cliente precisa, monta a proposta pelos modelos da empresa e o PDF sai pelo WhatsApp. Desligado, nenhuma empresa vê a tela, o menu nem as ferramentas do agente.",
+      "When on, each company still needs to turn on the commercial proposal module in its settings — the path appears below. The AI gathers what the customer needs, builds the proposal from the company's templates and the PDF goes out over WhatsApp. When off, no company sees the screen, the menu or the agent's tools.",
   },
   {
     modulo: "crm_b2b",
     id: "modulo-crm-b2b",
-    rotulo: "Empresas e pessoas (venda para empresas)",
+    rotulo: "Companies and people (B2B sales)",
     descricao:
-      "Ligado, cada empresa ganha no CRM o cadastro de Empresas (razão social e CNPJ, com os dados públicos preenchidos pela BrasilAPI), as Pessoas que decidem dentro delas, com vários telefones, e a importação de planilha CSV ou Excel. Consultar um CNPJ manda o número para a BrasilAPI. Desligado, as telas e o menu somem.",
+      "On, every company gets the CRM's Companies record (legal name and CNPJ, with public data filled in by BrasilAPI), the People who decide within them, with multiple phone numbers, and CSV or Excel spreadsheet import. Looking up a CNPJ sends the number to BrasilAPI. Off, the screens and the menu disappear.",
   },
   {
     modulo: "cobranca",
     id: "modulo-cobranca",
-    rotulo: "Cobrança dos seus clientes",
+    rotulo: "Billing your customers",
     descricao:
-      "Ligado, você cria planos e cobra as empresas hospedadas aqui, com teste grátis e suspensão automática de quem não paga. Empresas que já existem ficam isentas; você escolhe quem passa a pagar. Desligado, os limites dos planos deixam de valer e as empresas suspensas por falta de pagamento são liberadas; nada é cancelado no provedor de pagamento.",
-    foraDoMenu: "Não cria porta no menu do CRM: a tela é Cobrança, aqui no Admin.",
+      "When on, you create plans and bill the companies hosted here, with a free trial and automatic suspension for those who don't pay. Existing companies stay exempt; you choose who starts paying. When off, plan limits stop applying and companies suspended for non-payment are released; nothing is canceled at the payment provider.",
+    foraDoMenu: "Doesn't add a door to the CRM menu: the screen is Billing, here in Admin.",
   },
   {
     modulo: "login_codex",
     id: "modulo-login-codex",
-    rotulo: "Login do Codex por assinatura",
+    rotulo: "Codex subscription login",
     descricao:
-      "Ligado, cada empresa vê em Credenciais o painel para conectar a própria conta do Codex. Desligado por padrão: sem este interruptor nada aparece para as empresas, e a reserva de chamada continua sendo a chave de API da organização.",
-    foraDoMenu: "Não cria porta no menu do CRM: ele libera um painel em",
+      "When on, each company sees in Credentials the panel to connect its own Codex account. Off by default: without this switch nothing appears to companies, and the call fallback is still the organization's API key.",
+    foraDoMenu: "Doesn't add a door to the CRM menu: it unlocks a panel in",
     painelEm: "/app/ai/credentials",
   },
   {
     modulo: "setores",
     id: "modulo-setores",
-    rotulo: "Setores de atendimento",
+    rotulo: "Service sectors",
     descricao:
-      "Ligado, cada empresa ganha na Equipe a aba Setores, para agrupar os atendentes por área, e a aba Atendimento passa a mostrar e filtrar o setor de cada um. A conversa com setor definido vai só para quem atende aquele setor, dentro do horário dele; conversa sem setor continua indo pelo número. Desligado, a aba e a coluna somem e a distribuição volta a ser a de antes; os setores já cadastrados ficam guardados.",
-    foraDoMenu: "Não cria porta no menu do CRM: ele libera uma aba em",
+      "When on, each company gets a Sectors tab in Team to group attendants by area, and the Service tab shows and filters each one's sector. A conversation with a sector goes only to whoever serves that sector, within its hours; a conversation without a sector keeps going by the number. When off, the tab and the column disappear and distribution goes back to how it was; sectors already registered are kept.",
+    foraDoMenu: "Doesn't add an entry to the CRM menu: it enables a tab in",
     painelEm: "/app/team",
   },
   {
     modulo: "avisos",
     id: "modulo-avisos",
-    rotulo: "Avisos para a equipe",
+    rotulo: "Team announcements",
     descricao:
-      "Ligado, o administrador de cada empresa pode escrever um aviso com título e texto, e ele chega como notificação nos aparelhos da equipe que ativaram as notificações. Desligado, ninguém envia avisos; os já enviados ficam guardados.",
-    foraDoMenu: "Não cria porta no menu do CRM: por enquanto o aviso é enviado pela API, em /api/v1/avisos.",
+      "When on, each company's admin can write an announcement with a title and text, and it arrives as a notification on the devices of team members who turned notifications on. When off, nobody sends announcements; the ones already sent are kept.",
+    foraDoMenu: "Doesn't add an entry to the CRM menu: for now the announcement is sent through the API, at /api/v1/avisos.",
   },  {
     modulo: "conferir_whatsapp",
     id: "modulo-conferir-whatsapp",
-    rotulo: "Conferir WhatsApp na prospecção",
+    rotulo: "Check WhatsApp in prospecting",
     descricao:
-      "Ligado, a prospecção pergunta ao WhatsApp, pela conexão por QR da empresa, se cada telefone achado numa busca tem conta, e quem não tem sai da abordagem. A pergunta sai do número da empresa, para todo telefone achado, a qualquer hora; consulta em massa assim pode chamar a atenção do WhatsApp e arriscar o número. Desligado, nada é consultado e a abordagem segue como antes.",
-    foraDoMenu: "Não cria porta no menu do CRM: a conferência aparece na lista de empresas em",
+      "When on, prospecting asks WhatsApp, through the company's QR connection, whether each phone found in a search has an account, and those without one are left out of the outreach. The question goes out from the company's number, for every phone found, at any time; bulk lookups like this can draw WhatsApp's attention and put the number at risk. When off, nothing is looked up and outreach works as before.",
+    foraDoMenu: "Doesn't add an entry to the CRM menu: the check shows up in the company list at",
     painelEm: "/app/prospecting",
   },
   {
     modulo: "mcp_por_agente",
     id: "modulo-mcp-por-agente",
-    rotulo: "Ferramentas externas por agente",
+    rotulo: "External tools per agent",
     descricao:
-      "Ligado, a tela de cada agente ganha a seção Servidores MCP, para conectar sistemas de terceiros com chave fixa ou com o login de cada cliente, que autoriza a própria conta por um link na conversa. Desligado, a seção some, o agente deixa de usar esses servidores e os links de autorização param de abrir; o que já foi cadastrado fica guardado.",
-    foraDoMenu: "Não cria porta no menu do CRM: ele libera uma seção na tela de cada agente, em",
+      "When on, each agent's screen gains the MCP servers section, to connect third-party systems with a fixed key or with each customer's login, who authorizes their own account through a link in the conversation. When off, the section disappears, the agent stops using those servers and the authorization links stop opening; whatever was already registered is kept.",
+    foraDoMenu: "Doesn't add an entry to the CRM menu: it enables a section on each agent's screen, in",
     painelEm: "/app/ai/agents",
   },
   {
     modulo: "cold_call",
     id: "modulo-cold-call",
-    rotulo: "Cold Call (fila de ligações)",
+    rotulo: "Cold Call (call queue)",
     descricao:
-      "Ligado, cada empresa ganha no CRM a tela Cold Call: um funil próprio, a importação da lista e a ligação para um lead por vez, pelo canal de voz quando ele está pareado ou pelo discador do aparelho. Quem pediu para não ser incomodado, contato pessoal e contato anonimizado não recebem ligação. Desligado, a tela e o menu somem.",
+      "When on, each company gets the Cold Call screen in the CRM: its own pipeline, list import and calling one lead at a time, through the voice channel when it's paired or through the device's dialer. Contacts who asked not to be contacted, personal contacts and anonymized contacts don't get calls. When off, the screen and the menu entry disappear.",
   },
   {
     modulo: "status_whatsapp",
     id: "modulo-status-whatsapp",
-    rotulo: "Status do WhatsApp por integração",
+    rotulo: "WhatsApp Status through integrations",
     descricao:
-      "Ligado, um sistema conectado ao servidor MCP com token de escrita pode publicar uma imagem no Status de um número conectado por QR Code. A imagem sai de verdade e some em 24 horas. Numa lista de contatos, quem pediu para não ser incomodado fica de fora. Para todos os contatos, a conexão precisa guardar o histórico, e quem vê é decidido pelo WhatsApp, inclusive quem pediu para não ser incomodado. Desligado, a ferramenta some.",
-    foraDoMenu: "Não cria porta no menu do CRM: a publicação é uma ferramenta do servidor MCP, sem tela própria.",
+      "When on, a system connected to the MCP server with a write token can post an image to the Status of a number connected by QR code. The image really goes out and disappears after 24 hours. In a contact list, people who asked not to be contacted are left out. For all contacts, the connection must keep the history, and WhatsApp decides who sees it, including people who asked not to be contacted. When off, the tool disappears.",
+    foraDoMenu: "Doesn't add an entry to the CRM menu: posting is a tool on the MCP server, with no screen of its own.",
   },
   {
     modulo: "painel_atendimento",
     id: "modulo-painel-atendimento",
-    rotulo: "Painel de atendimento",
+    rotulo: "Support dashboard",
     descricao:
-      "Ligado, cada empresa ganha em Análise a tela Painel de atendimento: quem espera resposta, quem está em atendimento e quem foi atendido hoje, por número, com o que cada pessoa já vê no Inbox. Desligado, a tela e o menu somem, e nenhuma conversa muda.",
+      "When on, each company gets the Support dashboard screen under Analytics: who's waiting for a reply, who's being served and who was served today, per number, with what each person already sees in the Inbox. When off, the screen and the menu disappear, and no conversation changes.",
   },
   {
     modulo: "reservas_de_lugar",
     id: "modulo-reservas-de-lugar",
-    rotulo: "Reservas de lugar",
+    rotulo: "Place reservations",
     descricao:
-      "Ligado, cada empresa pode cadastrar na agenda um lugar, como mesa, camarote ou quadra, com capacidade em pessoas, e a reserva passa a escolher o lugar e dizer quantas pessoas vêm. Desligado, ninguém cria lugar novo; os lugares e as reservas que já existem ficam guardados.",
-    foraDoMenu: "Não cria porta no menu do CRM: por enquanto o lugar é cadastrado e reservado pela API, em /api/v1/agenda/servicos.",
+      "When on, each company can register a place in the calendar, such as a table, box or court, with capacity in people, and the booking picks the place and says how many people are coming. When off, nobody creates a new place; existing places and bookings are kept.",
+    foraDoMenu: "Doesn't add an entry to the CRM menu: for now the place is registered and booked through the API, at /api/v1/agenda/servicos.",
   },
   {
     modulo: "link_de_pagamento",
     id: "modulo-link-de-pagamento",
-    rotulo: "Link de pagamento na conversa",
+    rotulo: "Payment link in the conversation",
     descricao:
       "Ligado, a atendente registra numa conversa o valor a cobrar e recebe um endereço de aviso, que ela cola como URL do Webhook ao criar o link de pagamento na InfinitePay. Quando o cliente paga, o aviso marca o recebimento como pago e leva o negócio para a etapa de ganho, se o valor bater com o registrado. Desligado, ninguém registra recebimento e os avisos são recusados; os recebimentos já registrados ficam guardados.",
     foraDoMenu: "Não cria porta no menu do CRM: por enquanto o recebimento é registrado pela API, em /api/v1/conversations/[id]/pagamentos.",
@@ -394,44 +394,44 @@ export const MODULOS_NA_TELA: ReadonlyArray<{
   {
     modulo: "canal_bot",
     id: "modulo-canal-bot",
-    rotulo: "Robô de mensagens (@BotFather)",
+    rotulo: "Messaging bot (@BotFather)",
     descricao:
-      "Ligado, cada empresa ganha em Conexões uma aba para conectar um robô criado no @BotFather, colando o token dele. As conversas privadas com o robô chegam ao Inbox e a resposta sai pelo mesmo robô; grupos e campanhas não passam por ele. Desligado, a aba some e ninguém conecta um robô novo; um robô já conectado segue atendendo, e para desconectá-lo basta ligar o módulo de novo.",
-    foraDoMenu: "Não cria porta no menu do CRM: ele libera uma aba em",
+      "When on, each company gets a tab in Connections to connect a bot created with @BotFather, by pasting its token. Private conversations with the bot arrive in the Inbox and replies go out through the same bot; groups and campaigns don't go through it. When off, the tab disappears and nobody connects a new bot; a bot already connected keeps serving, and to disconnect it just turn the module on again.",
+    foraDoMenu: "Doesn't add an entry to the CRM menu: it enables a tab in",
     painelEm: "/app/connections",
   },
   {
     modulo: "campanha_por_email",
     id: "modulo-campanha-por-email",
-    rotulo: "Campanha por e-mail (em construção)",
+    rotulo: "Email campaign (under construction)",
     descricao:
-      "Este interruptor ainda não pode ser ligado: a campanha por e-mail guarda o assunto, o corpo e o público, mas esta versão não envia o e-mail nem tem o descadastro e a lista de quem pediu para não receber. Se ele já estiver ligado, dá para desligar: a opção E-mail some da nova campanha e as campanhas já criadas ficam guardadas.",
-    foraDoMenu: "Não cria porta no menu do CRM: a opção E-mail aparece dentro de Campanhas, ao criar uma nova.",
+      "This switch can't be turned on yet: email campaigns store the subject, body and audience, but this version doesn't send the email or have unsubscribe and the list of people who asked not to receive it. If it's already on, you can turn it off: the Email option disappears from new campaigns and campaigns already created are kept.",
+    foraDoMenu: "Doesn't add a door to the CRM menu: the Email option appears inside Campaigns, when creating a new one.",
   },
   {
     modulo: "revisao_por_km",
     id: "modulo-revisao-por-km",
-    rotulo: "Revisão por quilometragem",
+    rotulo: "Mileage-based service",
     descricao:
-      "Ligado, o funil que declarar a régua de revisão por quilometragem passa a calcular a data prevista da próxima revisão quando o km do negócio é informado, pelo card, pela API, pelo MCP ou pela resposta do roteiro, e grava essa data no campo de data que o funil escolheu. Desligado, o km continua sendo gravado e nenhuma data é calculada; as datas já gravadas ficam como estão.",
-    foraDoMenu: "Não cria porta no menu do CRM: a régua é declarada por funil, em pipelines.settings.revisao_por_km, e ainda não há tela para declará-la.",
+      "When on, a pipeline that declares the mileage-based service rule calculates the expected date of the next service when the deal's mileage is entered, through the card, the API, MCP or a script answer, and saves that date in the date field the pipeline chose. When off, the mileage is still saved and no date is calculated; dates already saved stay as they are.",
+    foraDoMenu: "Doesn't add an entry to the CRM menu: the rule is declared per pipeline, in pipelines.settings.revisao_por_km, and there is no screen to declare it yet.",
   },
   {
     modulo: "agencias",
     id: "modulo-agencias",
-    rotulo: "Agências administram clientes",
+    rotulo: "Agencies manage clients",
     descricao:
-      "Ligado, a empresa que você habilitar como agência, no painel dela em Empresas, cria as empresas dos clientes dela e entra nelas para administrar, por até uma hora de cada vez e sempre com o nome da agência na auditoria. Só quem é administrador da agência entra, e só nas empresas que a própria agência criou. Desligado, ninguém entra pela agência, as telas somem e as sessões abertas param na hora; as empresas criadas e os vínculos ficam guardados.",
-    foraDoMenu: "Não cria porta no menu do CRM: a empresa habilitada como agência ganha a tela Organizações clientes, em",
+      "When on, the company you enable as an agency, in its panel under Companies, creates its clients' companies and enters them to manage, for up to one hour at a time and always with the agency's name in the audit log. Only the agency's administrators enter, and only the companies the agency itself created. When off, nobody enters through the agency, the screens disappear and open sessions stop immediately; the companies created and the links stay stored.",
+    foraDoMenu: "Doesn't add an entry to the CRM menu: the company enabled as an agency gets the Client organizations screen, at",
     painelEm: "/app/settings/organizacoes",
   },
   {
     modulo: "catalogo_por_feed",
     id: "modulo-catalogo-por-feed",
-    rotulo: "Catálogo sincronizado por feed",
+    rotulo: "Catalog synced by feed",
     descricao:
-      "Ligado, a tela de Produtos de cada empresa ganha a seção Catálogo por feed, onde se cadastra o endereço do feed que o sistema de estoque da revenda publica. A cada 2 horas o servidor busca esse endereço, cria o produto novo, atualiza preço e estoque do que mudou e desativa o que saiu do feed, sem apagar nada. Desligado, a seção some, nenhum feed é buscado e nada no catálogo muda; os endereços já cadastrados ficam guardados.",
-    foraDoMenu: "Não cria porta no menu do CRM: ele libera uma seção na tela de Produtos, em",
+      "When on, each company's Products screen gets the Catalog by feed section, where you register the address of the feed the reseller's inventory system publishes. Every 2 hours the server fetches that address, creates new products, updates price and stock for what changed and deactivates what left the feed, without deleting anything. When off, the section disappears, no feed is fetched and nothing in the catalog changes; addresses already registered are kept.",
+    foraDoMenu: "Doesn't add a door to the CRM menu: it unlocks a section on the Products screen, in",
     painelEm: "/app/products",
   },
 ];
@@ -490,7 +490,7 @@ function OndeAparece({
 
   return (
     <p className="text-sm text-muted-foreground wrap-anywhere">
-      {t(ligado ? "Aparece no menu em:" : "Ao ligar, aparece no menu em:")}{" "}
+      {t(ligado ? "Appears in the menu under:" : "When turned on, appears in the menu under:")}{" "}
       {portas.map((porta, i) => (
         <span key={porta.href}>
           {i > 0 && ", "}
@@ -548,8 +548,8 @@ export function FormularioDeModulos({
             ehRecusaDeEscrita(r.error)
               ? MENSAGEM_DA_RECUSA_DE_ESCRITA[r.error]
               : r.error === "liberacao_falhou"
-                ? "A cobrança continua ligada: não deu para liberar as empresas suspensas por falta de pagamento, e nada foi mudado. Tente desligar de novo em instantes."
-                : "Não deu para salvar. Tente de novo em instantes.",
+                ? "Billing stays on: we couldn't release the companies suspended for non-payment, and nothing was changed. Try turning it off again in a moment."
+                : "Couldn't save. Try again in a moment.",
           ),
         );
       }
@@ -559,10 +559,10 @@ export function FormularioDeModulos({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t("Módulos opcionais")}</CardTitle>
+        <CardTitle>{t("Optional modules")}</CardTitle>
         <CardDescription>
           {t(
-            "Recursos que a maioria das instalações não usa. Desligados, eles não aparecem para nenhuma empresa daqui.",
+            "Features most installations don't use. When off, they don't appear for any company here.",
           )}
         </CardDescription>
       </CardHeader>
@@ -591,8 +591,8 @@ export function FormularioDeModulos({
               {m.modulo === "cobranca" && estado.has("cobranca") && suspensasPorCobranca !== 0 && (
                 <p className="text-sm text-warning-fg">
                   {suspensasPorCobranca === null
-                    ? t("Não deu para contar as empresas suspensas por falta de pagamento. Desligar libera todas.")
-                    : `${t("Empresas suspensas por falta de pagamento que serão liberadas ao desligar:")} ${suspensasPorCobranca}`}
+                    ? t("We couldn't count the companies suspended for non-payment. Turning off releases all of them.")
+                    : `${t("Companies suspended for non-payment that will be released when turning off:")} ${suspensasPorCobranca}`}
                 </p>
               )}
             </div>

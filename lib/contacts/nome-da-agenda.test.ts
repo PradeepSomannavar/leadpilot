@@ -72,14 +72,14 @@ describe("o que gravar", () => {
     expect(patchDoNome({ name: null, display_name: null }, { agenda: null, perfil: "Jose Nunes" })).toEqual({
       display_name: "Jose Nunes",
     });
-    expect(patchDoNome({ name: null, display_name: "Jose Nunes" }, { agenda: null, perfil: "Outro" })).toEqual(
+    expect(patchDoNome({ name: null, display_name: "Jose Nunes" }, { agenda: null, perfil: "Other" })).toEqual(
       {},
     );
   });
 
   it("nome já digitado no CRM não é substituído", () => {
     expect(
-      patchDoNome({ name: "Nome da ficha", display_name: null }, { agenda: "Agenda", perfil: "Perfil" }),
+      patchDoNome({ name: "Nome da ficha", display_name: null }, { agenda: "Calendar", perfil: "Profile" }),
     ).toEqual({});
   });
 });

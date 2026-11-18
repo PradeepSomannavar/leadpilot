@@ -102,7 +102,7 @@ describe("paleta ao lado da tag presente (#2771)", () => {
     // RED: o gatilho ainda não existe fora de Settings.
     const gatilho = await screen.findByRole("button", { name: "Cor da etiqueta vip" }, { timeout: 5000 });
     fireEvent.click(gatilho);
-    fireEvent.click(await screen.findByRole("button", { name: "Âmbar" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Amber" }));
 
     await waitFor(() =>
       expect(posts).toHaveBeenCalledWith("/api/v1/tags/vocabulario", {
@@ -127,7 +127,7 @@ describe("paleta ao lado da tag presente (#2771)", () => {
 
     const gatilho = await screen.findByRole("button", { name: "Cor da etiqueta vip" }, { timeout: 5000 });
     fireEvent.click(gatilho);
-    fireEvent.click(await screen.findByRole("button", { name: "Índigo" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Indigo" }));
 
     await waitFor(() =>
       expect(posts).toHaveBeenCalledWith("/api/v1/tags/vocabulario", {

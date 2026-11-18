@@ -62,7 +62,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const t = (texto: string) => traduzir(texto, authz.user.idioma);
 
   const parsed = postSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return fail("validation_failed", t("Campos inválidos."), 422, { requestId });
+  if (!parsed.success) return fail("validation_failed", t("Invalid fields."), 422, { requestId });
   const admin = createAdminClient();
   const orgId = authz.org.orgId;
 
@@ -93,7 +93,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     const settingsMesclado = { ...settingsAtual, proposals: { ...proposalsAtual, modelos_ocultos: lista } };
 
     const { error } = await admin.from("organizations").update({ settings: settingsMesclado }).eq("id", orgId);
-    if (error) return fail("internal_error", t("Falha ao salvar."), 500, { requestId });
+    if (error) return fail("internal_error", t("Could not save."), 500, { requestId });
 
     void audit({
       action: parsed.data.acao === "ocultar" ? "proposal_template.hidden" : "proposal_template.shown",
@@ -110,7 +110,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   let linha: Record<string, unknown>;
   if (parsed.data.acao === "personalizar") {
     const slug = parsed.data.base_slug;
-    if (!Object.hasOwn(MODELOS_BASE, slug)) return fail("not_found", t("Modelo da plataforma não encontrado."), 404, { requestId });
+    if (!Object.hasOwn(MODELOS_BASE, slug)) return fail("not_found", t("Platform template not found."), 404, { requestId });
     const { data: ativa } = await admin
       .from("proposal_templates")
       .select("id")
@@ -118,7 +118,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       .eq("slug", slug)
       .eq("is_active", true)
       .maybeSingle();
-    if (ativa) return fail("state_conflict", t("Este modelo já foi personalizado."), 409, { requestId });
+    if (ativa) return fail("state_conflict", t("This template has already been customized."), 409, { requestId });
     const base = MODELOS_BASE[slug]!;
     linha = {
       organization_id: orgId,
@@ -143,7 +143,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       sectionOrder,
     });
     if (erros.length > 0) {
-      return fail("validation_failed", t("O modelo tem problemas."), 422, { requestId, details: { erros } });
+      return fail("validation_failed", t("The template has problems."), 422, { requestId, details: { erros } });
     }
     let slug = slugDaEmpresa(nome);
     for (let n = 2; n <= 9; n++) {
@@ -172,13 +172,13 @@ export async function POST(req: NextRequest): Promise<Response> {
   } else {
     // Inalcançável pelo schema — ocultar/mostrar já retornou acima. O else
     // existe para o TS estreitar o union no ramo "novo".
-    return fail("validation_failed", t("Campos inválidos."), 422, { requestId });
+    return fail("validation_failed", t("Invalid fields."), 422, { requestId });
   }
 
   const { error } = await admin.from("proposal_templates").insert({ ...linha, organization_id: orgId });
   if (error) {
-    if ((error as { code?: string }).code === "23505") return fail("state_conflict", t("Já existe um modelo ativo com este nome."), 409, { requestId });
-    return fail("internal_error", t("Falha ao salvar o modelo."), 500, { requestId });
+    if ((error as { code?: string }).code === "23505") return fail("state_conflict", t("An active template with this name already exists."), 409, { requestId });
+    return fail("internal_error", t("Could not save the template."), 500, { requestId });
   }
 
   void audit({

@@ -11,14 +11,14 @@ import * as navegacao from "@/lib/navigation/interface";
 const authRef: {
   user: Pick<AuthUser, "is_platform_admin" | "support" | "idioma">;
   activeOrg: ActiveOrg | null;
-} = { user: { is_platform_admin: false, idioma: "pt-BR" }, activeOrg: null };
+} = { user: { is_platform_admin: false, idioma: "en" }, activeOrg: null };
 
 // Só o contexto de entrada é sintético. Componente, dicionário, montador dos
 // blocos e filtro canônico são reais; isto não prova Auth ou UI de navegador.
 vi.mock("@/hooks/auth/AuthProvider", () => ({ useAuth: () => authRef }));
 
 beforeEach(() => {
-  authRef.user = { is_platform_admin: false, idioma: "pt-BR" };
+  authRef.user = { is_platform_admin: false, idioma: "en" };
   authRef.activeOrg = { orgId: "org-a", name: "Organização sintética", role: "manager" };
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
@@ -67,7 +67,7 @@ describe("conteúdo da Ajuda acompanha o contexto do menu", () => {
   it("sem atalhos visíveis mantém a página e omite as seções vazias", () => {
     authRef.activeOrg!.interface_settings = { preset: "completa", destinos: ["/app/ajuda"] };
     render(<AjudaConteudo />);
-    expect(screen.getByRole("heading", { level: 1, name: "Ajuda" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Help" })).toBeInTheDocument();
     // O título do bloco do papel não é seção do índice: a asserção é sobre
     // seções vazias do ÍNDICE, e o papel (aqui `manager`) sempre tem a sua.
     const secoesDoIndice = screen
@@ -79,7 +79,7 @@ describe("conteúdo da Ajuda acompanha o contexto do menu", () => {
 
   it("não usa o bypass de plataforma em suporte; preserva a leitura do instalador", () => {
     const id = "11111111-1111-4111-8111-111111111111";
-    authRef.user = { is_platform_admin: true, idioma: "pt-BR", support: {
+    authRef.user = { is_platform_admin: true, idioma: "en", support: {
       id, organization_id: id, actor_user_id: id, auth_session_id: id,
       previous_organization_id: null, expires_at: "2099-01-01T00:00:00Z",
       name: "Acompanhamento sintético", locale: "pt-BR", access_mode: "support_readonly", status: "active",
@@ -91,16 +91,4 @@ describe("conteúdo da Ajuda acompanha o contexto do menu", () => {
     expect(urls()).toEqual(["/app/contacts", "/app/inbox", "/app/kanban", "/app/settings/atualizacao", "/app/team"]);
   });
 
-  it("o idioma do provider muda o conteúdo antes de mudar user.idioma", () => {
-    function SeletorSintetico() {
-      const aplicar = useAplicarIdioma();
-      return <button onClick={() => aplicar("es")}>Trocar idioma no teste</button>;
-    }
-    render(<IdiomaProvider locale="pt-BR"><SeletorSintetico /><AjudaConteudo /></IdiomaProvider>);
-    fireEvent.click(screen.getByRole("button", { name: "Trocar idioma no teste" }));
-    expect(authRef.user.idioma).toBe("pt-BR");
-    expect(screen.getByRole("heading", { level: 1, name: "Ayuda" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Enseñarle lo que debe saber/ })).toHaveAttribute("href", "/app/ai/knowledge/sources");
-    expect(screen.queryByText("Ensinar o que ele deve saber")).not.toBeInTheDocument();
-  });
 });

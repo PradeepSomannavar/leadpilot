@@ -167,17 +167,17 @@ async function login(page: Page, f: Fixture) {
   await page.goto("/login");
   await page.getByLabel(/e-?mail/i).fill(f.email);
   await page.getByLabel(/senha/i).fill(password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app(?:\/|$)/, { timeout: 60_000 });
 }
 async function book(page: Page, f: Fixture) {
   await inbound(f, "Quero marcar minha reunião");
   await login(page, f);
   await page.goto(`/app/inbox/${f.conversation}`);
-  await page.getByRole("link", { name: "Marcar compromisso", exact: true }).click();
+  await page.getByRole("link", { name: "Schedule appointment", exact: true }).click();
   await expect(page.getByTestId("painel-de-marcacao")).toBeVisible();
   await expect(page.getByTestId("quem-sera-atendido")).toHaveAttribute("data-contact-id", f.contact);
-  await expect(page.getByLabel("Conversa vinculada (opcional)")).toHaveValue(f.conversation);
+  await expect(page.getByLabel("Linked conversation (optional)")).toHaveValue(f.conversation);
   await page.keyboard.press("Escape");
   const days = await irParaASemanaSeguinte(page);
   await page.getByRole("button", { name: /novo agendamento/i }).click();
@@ -412,31 +412,31 @@ test("marca Meet, copia link, autoriza em atendimento humano e entrega novamente
   try {
     const id = await book(page, f);
     await detail(page, id);
-    await expect(meet(page).getByText("Criando link do Google Meet")).toBeVisible();
-    await expect(meet(page).getByText("Link não enviado ainda.")).toBeVisible();
+    await expect(meet(page).getByText("Creating Google Meet link")).toBeVisible();
+    await expect(meet(page).getByText("Link not sent yet.")).toBeVisible();
     await expect(meet(page).getByRole("link")).toHaveCount(0);
-    await capture(page, info, "pending-desktop", "Enviar quando ficar pronto");
+    await capture(page, info, "pending-desktop", "Send when ready");
     await page.setViewportSize({ width: 390, height: 844 });
-    await capture(page, info, "pending-mobile", "Enviar quando ficar pronto");
+    await capture(page, info, "pending-mobile", "Send when ready");
     await page.setViewportSize({ width: 1440, height: 1000 });
     expect(await google.run(f, id)).toBe("processed");
     expect((await row(f, id)).meeting_received_at).toBeTruthy();
     google.state("success");
     await pollGoogle(f, id, google);
     await detail(page, id);
-    await expect(meet(page).getByRole("link", { name: "Abrir reunião" })).toHaveAttribute(
+    await expect(meet(page).getByRole("link", { name: "Open meeting" })).toHaveAttribute(
       "href",
       link,
     );
     expect((await row(f, id)).meeting_delivery.state).toBe("none");
     expect(channel.bodies).toHaveLength(0);
     await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
-    await meet(page).getByRole("button", { name: "Copiar link" }).click();
-    await expect(meet(page).getByRole("button", { name: "Link copiado" })).toBeVisible();
+    await meet(page).getByRole("button", { name: "Copy link" }).click();
+    await expect(meet(page).getByRole("button", { name: "Link copied" })).toBeVisible();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
-    await capture(page, info, "ready-desktop", "Enviar link ao cliente");
+    await capture(page, info, "ready-desktop", "Send link to client");
     await page.setViewportSize({ width: 390, height: 844 });
-    await capture(page, info, "ready-mobile", "Enviar link ao cliente");
+    await capture(page, info, "ready-mobile", "Send link to client");
     await page.setViewportSize({ width: 1440, height: 1000 });
     await expect(meet(page).getByRole("combobox")).toContainText("Maria Meet");
     const before = (
@@ -449,7 +449,7 @@ test("marca Meet, copia link, autoriza em atendimento humano e entrega novamente
     ).data;
     expect(before).toMatchObject({ assignee_kind: "user", assigned_to_user_id: f.user, bot_silenced_until: "infinity" });
     const beforeSend = await row(f, id);
-    const sentRequest = await action(page, "Enviar link ao cliente", "deliver");
+    const sentRequest = await action(page, "Send link to client", "deliver");
     expect(sentRequest.revision).toBe(String(beforeSend.revision));
     expect(sentRequest.conversation_id).toBe(f.conversation);
     const firstJob = await deliver(f, id, pool);
@@ -461,16 +461,16 @@ test("marca Meet, copia link, autoriza em atendimento humano e entrega novamente
     // ⛔ ESTA LINHA ERA `"Link já enviado"` + `toBeDisabled()`, e era o defeito:
     // o botão ficava preso PARA SEMPRE depois do primeiro envio, e quem
     // precisava reenviar não tinha caminho nenhum pelo produto.
-    await expect(meet(page).getByRole("button", { name: "Enviar de novo" })).toBeEnabled();
+    await expect(meet(page).getByRole("button", { name: "Send again" })).toBeEnabled();
     // E o destravamento NÃO abre porta para envio em dobro: o clique pede
     // confirmação. É o que substitui, na tela, o `return false` que o banco dá
     // ao `deliver` em estado `sent` — e é por isso que a `resend` passa reto lá.
-    await meet(page).getByRole("button", { name: "Enviar de novo" }).click();
-    const confirmacao = page.getByRole("dialog", { name: "Confirmar reenvio" });
+    await meet(page).getByRole("button", { name: "Send again" }).click();
+    const confirmacao = page.getByRole("dialog", { name: "Confirm resend" });
     await expect(
-      confirmacao.getByText("Mandar de novo o link desta reunião para o cliente?"),
+      confirmacao.getByText("Send this meeting's link to the client again?"),
     ).toBeVisible();
-    await confirmacao.getByRole("button", { name: "Cancelar" }).click();
+    await confirmacao.getByRole("button", { name: "Cancel" }).click();
     await expect(confirmacao).toHaveCount(0);
     // CONTROLE: cancelar não mexeu no estado da entrega.
     expect((await row(f, id)).meeting_delivery.state).toBe("sent");
@@ -484,7 +484,7 @@ test("marca Meet, copia link, autoriza em atendimento humano e entrega novamente
     ).data;
     expect(after).toEqual(before);
     expect((await db.from("contacts").select("force_human,ai_authorized_at").eq("organization_id",f.org).eq("id",f.contact).single()).data).toEqual({force_human:true,ai_authorized_at:null});
-    await capture(page, info, "sent-desktop", "Enviar de novo");
+    await capture(page, info, "sent-desktop", "Send again");
     const noOp = await page.request.post(`/api/v1/agenda/agendamentos/${id}/google/meet/deliver`, {
       data: sentRequest,
     });
@@ -508,10 +508,10 @@ test("marca Meet, copia link, autoriza em atendimento humano e entrega novamente
     // tema) — é o `AlertDialog` da casa. O botão que abre e o que confirma
     // têm o MESMO rótulo "Fechar"; o segundo clique escopado ao
     // `alertdialog` é o que desambigua.
-    await page.getByRole("button", { name: "Fechar", exact: true }).click();
+    await page.getByRole("button", { name: "Close", exact: true }).click();
     await page
       .getByRole("alertdialog")
-      .getByRole("button", { name: "Fechar", exact: true })
+      .getByRole("button", { name: "Close", exact: true })
       .click();
     await expect
       .poll(
@@ -530,11 +530,11 @@ test("marca Meet, copia link, autoriza em atendimento humano e entrega novamente
       .not.toBe("closed");
     expect((await row(f, id)).meeting_delivery).toEqual(original);
     await detail(page, id);
-    await expect(meet(page).getByRole("button", { name: "Enviar link ao cliente" })).toBeEnabled();
+    await expect(meet(page).getByRole("button", { name: "Send link to client" })).toBeEnabled();
     await page.setViewportSize({ width: 390, height: 844 });
-    await capture(page, info, "reopened-mobile", "Enviar link ao cliente");
+    await capture(page, info, "reopened-mobile", "Send link to client");
     const beforeResend = await row(f, id);
-    const resentRequest = await action(page, "Enviar link ao cliente", "deliver");
+    const resentRequest = await action(page, "Send link to client", "deliver");
     expect(resentRequest.revision).toBe(String(beforeResend.revision));
     expect((await row(f, id)).meeting_delivery.generation).not.toBe(original.generation);
     expect(await deliver(f, id, pool)).not.toBe(firstJob);
@@ -552,7 +552,7 @@ test("marca Meet, copia link, autoriza em atendimento humano e entrega novamente
     expect((await pool.query("select * from job_queue where organization_id=$1 and id=$2", [f.org, firstJob])).rows).toEqual(oldJob);
     await detail(page, id);
     // Mesma troca da primeira ocorrência: o botão destrava em vez de morrer.
-    await expect(meet(page).getByRole("button", { name: "Enviar de novo" })).toBeEnabled();
+    await expect(meet(page).getByRole("button", { name: "Send again" })).toBeEnabled();
     expect(google.requests.filter((r) => r.method === "POST")).toHaveLength(1);
   } finally {
     await page.close();
@@ -574,11 +574,11 @@ test("falha chega à Central, navegação conserva aviso e retry humano mantém 
     await pollGoogle(f, id, google);
     await page.goto("/app/ai/inbox");
     // A Central resolve o destino no servidor e não liquida o aviso ao navegar.
-    const destination = page.getByRole("link", { name: "Abrir compromisso", exact: true });
+    const destination = page.getByRole("link", { name: "Open appointment", exact: true });
     await expect(destination).toHaveAttribute("href", `/app/agenda?compromisso=${id}`);
     await destination.click();
     await expect(
-      meet(page).getByText("O Google não conseguiu criar o link. Tente criar novamente."),
+      meet(page).getByText("Google couldn't create the link. Try creating it again."),
     ).toBeVisible();
     const notices = await db
       .from("agent_inbox_items")
@@ -587,11 +587,11 @@ test("falha chega à Central, navegação conserva aviso e retry humano mantém 
       .eq("ref_id", id);
     expect(notices.error).toBeNull();
     expect(notices.data?.some((n) => n.status === "open")).toBe(true);
-    await capture(page, info, "failure-desktop", "Tentar criar link novamente");
+    await capture(page, info, "failure-desktop", "Try creating the link again");
     await page.setViewportSize({ width: 390, height: 844 });
-    await capture(page, info, "failure-mobile", "Tentar criar link novamente");
+    await capture(page, info, "failure-mobile", "Try creating the link again");
     const beforeRetry = await row(f, id);
-    const request = await action(page, "Tentar criar link novamente", "retry");
+    const request = await action(page, "Try creating the link again", "retry");
     expect(request.revision).toBe(String(beforeRetry.revision));
     expect(request.request_id).toBe(pending.meeting_request_id);
     const retry = await row(f, id);
@@ -602,11 +602,11 @@ test("falha chega à Central, navegação conserva aviso e retry humano mantém 
     google.state("success");
     await pollGoogle(f, id, google);
     await detail(page, id);
-    await expect(meet(page).getByRole("link", { name: "Abrir reunião" })).toHaveAttribute(
+    await expect(meet(page).getByRole("link", { name: "Open meeting" })).toHaveAttribute(
       "href",
       link,
     );
-    await capture(page, info, "retry-ready-mobile", "Enviar link ao cliente");
+    await capture(page, info, "retry-ready-mobile", "Send link to client");
     expect((await row(f, id)).meeting_delivery.state).toBe("none");
   } finally {
     await page.close();

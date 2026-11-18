@@ -88,7 +88,7 @@ const ROTULO_DE_ANUNCIO: Record<string, string> = {
   // #924: a origem de site/landing page. Sem esta linha o contato fica com
   // `source = "site"` e o CARD nasce sem rótulo nenhum — o dado sobrevive no
   // contato, que é justamente onde ninguém olha.
-  site: "Site",
+  site: "Website",
 };
 
 /**
@@ -688,7 +688,7 @@ export async function garantirLeadDaConversa(
       pelaVenda.cliente && pelaVenda.motivo
         ? pelaVenda.motivo
         : ehCliente
-          ? "cliente conhecido voltou a escrever"
+          ? "a known customer wrote again"
           : origem.motivo,
     payload: {
       conversation_id: conversationId,

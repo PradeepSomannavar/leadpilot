@@ -189,10 +189,10 @@ function pct(fraction: number): string {
  * texto antigo não dizia que nada saía. Traduzido pelo idioma da organização
  * (título e corpo saem do banco como foram gravados, nunca por `t()` na tela).
  */
-export const TITULO_DO_GO_LIVE = 'Número novo aguardando liberação (go-live)';
+export const TITULO_DO_GO_LIVE = 'New number awaiting release (go-live)';
 // Uma linha só, sem `+`: a catraca do espanhol só resolve const de topo literal.
 export const CORPO_DO_GO_LIVE =
-  'Os retornos automáticos deste número estão parados até você liberar. Eles esperam na fila, nada é perdido, e voltam espaçados ao longo das horas seguintes. Responder quem te escreveu continua funcionando normalmente. Marque este item como resolvido quando o número estiver pronto para disparar.';
+  'Automatic follow-ups from this number are paused until you release it. They wait in the queue, nothing is lost, and they resume spaced out over the following hours. Replying to whoever wrote to you keeps working normally. Mark this item as resolved when the number is ready to send.';
 
 export function textoDoGoLive(idioma: Idioma): { title: string; body: string } {
   return { title: traduzir(TITULO_DO_GO_LIVE, idioma), body: traduzir(CORPO_DO_GO_LIVE, idioma) };

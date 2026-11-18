@@ -61,7 +61,7 @@ const CLASSIFY_GRAPH: FlowGraph = {
 /** Acionamento → duas esperas adaptativas: o plano decide as DUAS de uma vez. */
 const PLAN_GRAPH: FlowGraph = {
   nodes: [
-    { id: "t1", type: "trigger", label: "Início", position: { x: 0, y: 0 }, config: {} },
+    { id: "t1", type: "trigger", label: "Start", position: { x: 0, y: 0 }, config: {} },
     {
       id: "w1",
       type: "wait",
@@ -153,7 +153,7 @@ describe("completeTurnForEnrollment — 'sent' (action)", () => {
         {
           id: "m_name",
           type: "match_reply",
-          label: "Nome",
+          label: "Name",
           position: { x: 0, y: 0 },
           config: {
             branches: [{ id: "ok", label: "Ok", op: "eq", pattern: "sim" }],
@@ -213,7 +213,7 @@ describe("completeTurnForEnrollment — 'classified' (ai_classify)", () => {
             target: "last_reply",
           },
         },
-        { id: "no-quente", type: "end", label: "Quente", position: { x: 0, y: 0 }, config: { outcome: "converted" } },
+        { id: "no-quente", type: "end", label: "Hot", position: { x: 0, y: 0 }, config: { outcome: "converted" } },
         { id: "escape", type: "end", label: "Escape", position: { x: 0, y: 0 }, config: { outcome: "exhausted" } },
       ],
       edges: [

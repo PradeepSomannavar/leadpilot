@@ -80,7 +80,7 @@ export function EnderecoDaMarcacao({
   return (
     <div>
       <label className="block" htmlFor="endereco-do-compromisso">
-        {t("Endereço")} <span className="font-normal opacity-70">({t("opcional")})</span>
+        {t("Address")} <span className="font-normal opacity-70">({t("optional")})</span>
       </label>
       <div className="relative">
         <input
@@ -106,7 +106,7 @@ export function EnderecoDaMarcacao({
           onKeyDown={aoTeclar}
           onBlur={() => setAberto(false)}
           className="mt-1 w-full rounded-md border bg-surface p-2 outline-hidden"
-          placeholder={t("Rua, número, sala")}
+          placeholder={t("Street, number, suite")}
           aria-describedby="ajuda-do-endereco"
         />
         {mostraLista ? (
@@ -148,22 +148,22 @@ export function EnderecoDaMarcacao({
                   if (!salvar.isPending) salvar.mutate(termo);
                 }}
               >
-                {t("Salvar para os próximos agendamentos")}
+                {t("Save for future appointments")}
                 <span className="mt-0.5 block text-xs opacity-70">“{termo}”</span>
               </li>
             ) : null}
             {lista.isError || salvar.isError ? (
               <li role="alert" className="px-3 py-2 text-sm text-error-fg">
                 {salvar.isError
-                  ? t("Não foi possível salvar o endereço. Tente novamente.")
-                  : t("Não foi possível carregar os endereços. Tente novamente.")}
+                  ? t("Couldn't save the address. Try again.")
+                  : t("Couldn't load the addresses. Try again.")}
               </li>
             ) : null}
           </ul>
         ) : null}
       </div>
       <p id="ajuda-do-endereco" className="mt-1 text-xs text-text-muted">
-        {t("Onde o atendimento acontece. Digite para filtrar ou salvar para a próxima vez.")}
+        {t("Where the appointment takes place. Type to filter or save it for next time.")}
       </p>
     </div>
   );

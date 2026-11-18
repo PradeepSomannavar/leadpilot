@@ -127,10 +127,10 @@ beforeEach(() => {
     user: {
       id: USER,
       email: "operador@example.com",
-      full_name: "Operador",
+      full_name: "Operator",
       avatar_url: null,
       is_platform_admin: false,
-      idioma: "pt-BR",
+      idioma: "en",
       organizations: [{ organization_id: ORG, organization_name: "Org", role: "agent" }],
     },
     org: { orgId: ORG, name: "Org", role: "agent" },
@@ -205,7 +205,7 @@ describe("POST /api/v1/contacts/import — desfecho por linha", () => {
 
     expect(resumo).toEqual({ total_linhas: 2, imported: 1, skipped_duplicates: 1, errors: [] });
     expect(db.tentativas).toHaveLength(1);
-    expect(db.tentativas[0]).toMatchObject({ name: "Nova", email: "nova@example.com" });
+    expect(db.tentativas[0]).toMatchObject({ name: "New", email: "nova@example.com" });
   });
 
   it("conta cada linha que repete um contato já presente no banco", async () => {

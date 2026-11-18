@@ -125,7 +125,7 @@ function mensagemDoBrasil(args: SendArgs, shortId: string): Mensagem {
   // o art. 18 da LGPD é um DIREITO do titular, não uma base legal (esta fica
   // nos arts. 7 e 11). O Brasil declara "Direito exercido"; o `??` cobre só
   // payload construído à mão em teste — este caminho é o do perfil padrão.
-  const rotulo = args.perfil.lei?.rotuloNoDocumento ?? "Base legal";
+  const rotulo = args.perfil.lei?.rotuloNoDocumento ?? "Legal basis";
   const expiresFmt = args.expiresAt.toLocaleString("pt-BR", {
     timeZone: "America/Sao_Paulo",
   });

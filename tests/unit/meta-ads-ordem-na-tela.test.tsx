@@ -75,7 +75,7 @@ describe("a tabela de campanhas abre na campanha mais recente", () => {
   it("o controle existe, com as três ordens", () => {
     render(<TabelaDeCampanhas linhas={LINHAS_NA_ORDEM_DA_API} moeda="BRL" />);
 
-    const seletor = screen.getByLabelText("Ordenar por") as HTMLSelectElement;
+    const seletor = screen.getByLabelText("Sort by") as HTMLSelectElement;
     expect(seletor.value).toBe("mais_recentes");
     expect([...seletor.options].map((o) => o.value)).toEqual([
       "mais_recentes",
@@ -87,7 +87,7 @@ describe("a tabela de campanhas abre na campanha mais recente", () => {
   it("trocar para `mais_antigas` reordena o que está desenhado", () => {
     render(<TabelaDeCampanhas linhas={LINHAS_NA_ORDEM_DA_API} moeda="BRL" />);
 
-    fireEvent.change(screen.getByLabelText("Ordenar por"), { target: { value: "mais_antigas" } });
+    fireEvent.change(screen.getByLabelText("Sort by"), { target: { value: "mais_antigas" } });
 
     const [primeira] = nomesNaTela();
     expect(primeira).toContain("Captação: janeiro");
@@ -97,7 +97,7 @@ describe("a tabela de campanhas abre na campanha mais recente", () => {
   it("trocar para `status` põe quem está entregando primeiro", () => {
     render(<TabelaDeCampanhas linhas={LINHAS_NA_ORDEM_DA_API} moeda="BRL" />);
 
-    fireEvent.change(screen.getByLabelText("Ordenar por"), { target: { value: "status" } });
+    fireEvent.change(screen.getByLabelText("Sort by"), { target: { value: "status" } });
 
     const [primeira] = nomesNaTela();
     // Só a de agosto está ACTIVE; as outras duas estão pausadas.

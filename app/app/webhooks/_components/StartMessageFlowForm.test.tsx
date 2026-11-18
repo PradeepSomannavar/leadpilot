@@ -35,7 +35,7 @@ function montar(config: { flow_pointer_id: string; replace_live_flow?: boolean }
 describe("ação «Iniciar fluxo» — tirar o contato de outro fluxo", () => {
   it("⭐ desligada por padrão; ligar grava replace_live_flow e mantém o fluxo", () => {
     const onChange = montar({ flow_pointer_id: FLUXO });
-    expect(screen.getByText("Tirar o contato de outro fluxo")).toBeInTheDocument();
+    expect(screen.getByText("Remove the contact from another flow")).toBeInTheDocument();
     const chave = screen.getByRole("switch");
     expect(chave).toHaveAttribute("aria-checked", "false");
 

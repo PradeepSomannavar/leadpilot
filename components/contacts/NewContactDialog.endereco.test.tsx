@@ -147,30 +147,30 @@ describe("cadastro com endereço", () => {
     const user = userEvent.setup();
     envolver(<NewContactDialog open onOpenChange={vi.fn()} nomeInicial="Joana Prado" />);
 
-    for (const rotulo of ["CEP", "UF", "Logradouro", "Número", "Complemento", "Bairro", "Cidade"]) {
+    for (const rotulo of ["Postal code", "State", "Street", "Number", "Address line 2", "Neighborhood", "City"]) {
       expect(screen.getByLabelText(rotulo)).toBeInTheDocument();
     }
 
-    await user.type(screen.getByLabelText("CEP"), "80000-000");
+    await user.type(screen.getByLabelText("Postal code"), "80000-000");
     await user.tab();
 
     await waitFor(() =>
-      expect(screen.getByLabelText("Logradouro")).toHaveValue("Rua XV de Novembro"),
+      expect(screen.getByLabelText("Street")).toHaveValue("Rua XV de Novembro"),
     );
-    expect(screen.getByLabelText("Bairro")).toHaveValue("Centro");
-    expect(screen.getByLabelText("Cidade")).toHaveValue("Curitiba");
-    expect(screen.getByLabelText("UF")).toHaveValue("PR");
+    expect(screen.getByLabelText("Neighborhood")).toHaveValue("Centro");
+    expect(screen.getByLabelText("City")).toHaveValue("Curitiba");
+    expect(screen.getByLabelText("State")).toHaveValue("PR");
   });
 
   it("manda o endereço digitado no corpo do cadastro", async () => {
     const user = userEvent.setup();
     envolver(<NewContactDialog open onOpenChange={vi.fn()} nomeInicial="Joana Prado" />);
 
-    await user.type(screen.getByLabelText("CEP"), "80000-000");
+    await user.type(screen.getByLabelText("Postal code"), "80000-000");
     await user.tab();
-    await waitFor(() => expect(screen.getByLabelText("Cidade")).toHaveValue("Curitiba"));
-    await user.type(screen.getByLabelText("Número"), "120");
-    await user.type(screen.getByLabelText("Complemento"), "apto 42");
+    await waitFor(() => expect(screen.getByLabelText("City")).toHaveValue("Curitiba"));
+    await user.type(screen.getByLabelText("Number"), "120");
+    await user.type(screen.getByLabelText("Address line 2"), "apto 42");
     await user.click(screen.getByRole("button", { name: /Criar contato/i }));
 
     await waitFor(() => expect(corpoDoPost).not.toBeNull());
@@ -210,10 +210,10 @@ describe("cadastro com endereço", () => {
     const user = userEvent.setup();
     envolver(<NewContactDialog open onOpenChange={vi.fn()} nomeInicial="Joana Prado" />);
 
-    await user.type(screen.getByLabelText("CEP"), "8000000");
+    await user.type(screen.getByLabelText("Postal code"), "8000000");
     await user.tab();
 
-    expect(await screen.findByText("CEP deve ter 8 dígitos.")).toBeInTheDocument();
+    expect(await screen.findByText("Postal code must have 8 digits.")).toBeInTheDocument();
     expect(chamadasDeCep).toBe(0);
 
     await user.click(screen.getByRole("button", { name: /Criar contato/i }));
@@ -226,7 +226,7 @@ describe("cadastro com endereço", () => {
     const user = userEvent.setup();
     envolver(<NewContactDialog open onOpenChange={vi.fn()} nomeInicial="Joana Prado" />);
 
-    await user.type(screen.getByLabelText("CEP"), "12345678");
+    await user.type(screen.getByLabelText("Postal code"), "12345678");
     await user.tab();
     await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
 
@@ -241,19 +241,19 @@ describe("cadastro com endereço", () => {
     const user = userEvent.setup();
     envolver(<JanelaDoCadastro />);
 
-    await user.type(screen.getByLabelText("CEP"), "80000-000");
+    await user.type(screen.getByLabelText("Postal code"), "80000-000");
     await user.tab();
     await waitFor(() => expect(chamadasDeCep).toBe(1));
-    await user.click(screen.getByRole("button", { name: "Cancelar" }));
-    await waitFor(() => expect(screen.queryByLabelText("CEP")).not.toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByLabelText("Postal code")).not.toBeInTheDocument());
 
     soltarCep();
     await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
     await user.click(screen.getByRole("button", { name: "Abrir de novo" }));
 
-    expect(await screen.findByLabelText("CEP")).toHaveValue("");
-    expect(screen.getByLabelText("Logradouro")).toHaveValue("");
-    expect(screen.getByLabelText("Cidade")).toHaveValue("");
+    expect(await screen.findByLabelText("Postal code")).toHaveValue("");
+    expect(screen.getByLabelText("Street")).toHaveValue("");
+    expect(screen.getByLabelText("City")).toHaveValue("");
   });
 
   it("resposta de um CEP que a pessoa já trocou não sobrescreve o que ela digita", async () => {
@@ -261,16 +261,16 @@ describe("cadastro com endereço", () => {
     const user = userEvent.setup();
     envolver(<NewContactDialog open onOpenChange={vi.fn()} nomeInicial="Joana Prado" />);
 
-    await user.type(screen.getByLabelText("CEP"), "80000-000");
+    await user.type(screen.getByLabelText("Postal code"), "80000-000");
     await user.tab();
     await waitFor(() => expect(chamadasDeCep).toBe(1));
-    await user.clear(screen.getByLabelText("CEP"));
-    await user.type(screen.getByLabelText("CEP"), "80100");
+    await user.clear(screen.getByLabelText("Postal code"));
+    await user.type(screen.getByLabelText("Postal code"), "80100");
 
     soltarCep();
     await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
 
-    expect(screen.getByLabelText("CEP")).toHaveValue("80100");
-    expect(screen.getByLabelText("Logradouro")).toHaveValue("");
+    expect(screen.getByLabelText("Postal code")).toHaveValue("80100");
+    expect(screen.getByLabelText("Street")).toHaveValue("");
   });
 });

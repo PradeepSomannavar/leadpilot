@@ -124,7 +124,7 @@ const DO_CLIENTE = texto("inbound", "quero um orçamento de camiseta", 3);
 const HISTORICO = [texto("outbound", "Oi! Como posso ajudar?", 0), DO_CLIENTE];
 
 const LINHA_DO_CONTATO = {
-  name: "Cliente",
+  name: "Client",
   display_name: null,
   email: null,
   phone_number: "5511999999999",

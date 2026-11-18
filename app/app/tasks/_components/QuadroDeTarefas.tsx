@@ -153,23 +153,23 @@ export function QuadroDeTarefas({
   }
 
   const rotuloDaPrioridade: Record<PrioridadeDaTarefa, string> = {
-    low: t("Baixa"),
-    medium: t("Média"),
-    high: t("Alta"),
-    urgent: t("Urgente"),
+    low: t("Low"),
+    medium: t("Medium"),
+    high: t("High"),
+    urgent: t("Urgent"),
   };
 
   const rotuloDaColuna: Record<ColunaDoQuadro, string> = {
-    pending: t("Pendente"),
-    in_progress: t("Em andamento"),
-    done: t("Concluída"),
-    cancelled: t("Cancelada"),
-    sem_situacao: t("Sem situação"),
+    pending: t("Pending"),
+    in_progress: t("In progress"),
+    done: t("Completed"),
+    cancelled: t("Canceled"),
+    sem_situacao: t("No status"),
   };
 
   function nomeDoResponsavel(tarefa: Tarefa): string | null {
     if (!tarefa.assigned_to) return null;
-    if (tarefa.assigned_to === usuario.id) return t("Eu");
+    if (tarefa.assigned_to === usuario.id) return t("Me");
     return nomes.get(tarefa.assigned_to) ?? null;
   }
 
@@ -177,14 +177,14 @@ export function QuadroDeTarefas({
     return (
       <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-6 text-center">
         <p className="text-sm font-medium text-destructive">
-          {t("Não foi possível carregar as tarefas.")}
+          {t("Couldn't load the tasks.")}
         </p>
         <button
           type="button"
           onClick={() => void recarregar()}
           className="mt-3 rounded-md border px-3 py-1.5 text-xs font-medium hover:bg-muted"
         >
-          {t("Tentar novamente")}
+          {t("Try again")}
         </button>
       </div>
     );
@@ -214,7 +214,7 @@ export function QuadroDeTarefas({
           role="status"
           className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300"
         >
-          {t("Só as primeiras tarefas aparecem aqui — use os filtros para ver as demais.")}
+          {t("Only the first tasks show up here — use the filters to see the rest.")}
           <span className="ml-2 text-muted-foreground tabular-nums">
             {tarefas.length}/{LIMITE_DO_QUADRO}
           </span>
@@ -312,7 +312,7 @@ export function QuadroDeTarefas({
                                       hour: "2-digit",
                                       minute: "2-digit",
                                     })
-                                  : t("Sem prazo")}
+                                  : t("No deadline")}
                               </span>
                               {nomeDoResponsavel(tarefa) ? (
                                 <span className="flex items-center gap-1 text-muted-foreground">
@@ -355,7 +355,7 @@ export function QuadroDeTarefas({
                     {provided.placeholder}
                     {daColuna.length === 0 && !snapshot.isDraggingOver && (
                       <div className="flex h-16 items-center justify-center text-[11px] text-muted-foreground">
-                        {t("vazio")}
+                        {t("empty")}
                       </div>
                     )}
                   </div>

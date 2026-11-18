@@ -79,7 +79,7 @@ const cred = {
   id,
   organization_id: org,
   provider: "anthropic",
-  label: "Produção",
+  label: "Production",
   api_key_last4: "old1",
 };
 
@@ -88,7 +88,7 @@ const segura = {
   id,
   organization_id: org,
   provider: "anthropic",
-  label: "Produção",
+  label: "Production",
   api_key_last4: "ABCD",
   validated_at: null,
   validation_error: null,
@@ -111,7 +111,7 @@ beforeEach(() => {
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
     org: { orgId: org, role: "admin", name: "Org" },
-    user: { id: "actor", idioma: "pt-BR" },
+    user: { id: "actor", idioma: "en" },
   } as Awaited<ReturnType<typeof requireRole>>);
 });
 
@@ -195,7 +195,7 @@ describe("PATCH /api/v1/ai/credentials/:id", () => {
     });
     vi.mocked(createAdminClient).mockReturnValue(fake as unknown as ReturnType<typeof createAdminClient>);
 
-    const res = await invocar({ label: "Produção" });
+    const res = await invocar({ label: "Production" });
     expect(res.status).toBe(409);
     expect((await res.json()).error.code).toBe("label_already_used");
     expect(audit).not.toHaveBeenCalled();

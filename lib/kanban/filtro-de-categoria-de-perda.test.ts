@@ -22,11 +22,11 @@ import type { Lead } from "@/lib/types/leads";
 const SETTINGS = {
   lost_reasons: [
     "É fornecedor",
-    { label: "Possível fraude", categoria: "Risco" },
+    { label: "Possível fraude", categoria: "Risk" },
     { label: "Sem perfil", categoria: "Mérito" },
   ],
   // "Mérito" foi escondida da lista, mas o motivo continua sendo dela.
-  lost_reason_categories: ["Cliente", "Risco"],
+  lost_reason_categories: ["Client", "Risk"],
 };
 
 const contexto = { categoriaDo: (motivo: string) => categoriaDoMotivo(motivo, SETTINGS) };
@@ -58,7 +58,7 @@ const filtrar = (lostCategory: string) =>
 
 describe("filtro por categoria de perda (#4437)", () => {
   it("categoria do funil acha os motivos dela", () => {
-    expect(filtrar("Risco")).toEqual(["fraude"]);
+    expect(filtrar("Risk")).toEqual(["fraude"]);
   });
 
   it("categoria ESCONDIDA continua achando quem já é dela", () => {
@@ -74,7 +74,7 @@ describe("filtro por categoria de perda (#4437)", () => {
   });
 
   it("categoria que ninguém usa devolve vazio, sem cair no balde dos sem categoria", () => {
-    expect(filtrar("Cliente")).toEqual([]);
+    expect(filtrar("Client")).toEqual([]);
     expect(filtrar("Concorrência")).toEqual([]);
   });
 
@@ -95,7 +95,7 @@ describe("filtro por categoria de perda (#4437)", () => {
     // Sem a configuração do funil não há categoria nenhuma; o sentinela então
     // pega todo motivo existente (menos o negócio SEM motivo, que é outro caso).
     expect(
-      applyFilters(leads, { lostCategory: "Risco" } as Parameters<typeof applyFilters>[1]).length,
+      applyFilters(leads, { lostCategory: "Risk" } as Parameters<typeof applyFilters>[1]).length,
     ).toBe(0);
     expect(
       applyFilters(

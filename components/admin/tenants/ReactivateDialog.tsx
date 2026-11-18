@@ -20,7 +20,7 @@ import { useT } from "@/hooks/i18n/useT";
 // Schema
 // ---------------------------------------------------------------------------
 
-const reasonSchema = z.string().min(10, "Mínimo 10 caracteres").max(500, "Máximo 500 caracteres");
+const reasonSchema = z.string().min(10, "Minimum 10 characters").max(500, "Maximum 500 characters");
 
 // ---------------------------------------------------------------------------
 // Props
@@ -59,7 +59,7 @@ export function ReactivateDialog({
   function handleConfirm() {
     const parsed = reasonSchema.safeParse(reason);
     if (!parsed.success) {
-      setError(t(parsed.error.issues[0]?.message ?? "Razão inválida"));
+      setError(t(parsed.error.issues[0]?.message ?? "Invalid reason"));
       return;
     }
     reactivate.mutate(
@@ -85,27 +85,27 @@ export function ReactivateDialog({
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>
-            {t("Reativar tenant")}
+            {t("Reactivate tenant")}
             {/* O alvo da reativação, escrito na linha de cima (#2778). */}
             {displayName ? <span className="font-normal"> {displayName}</span> : null}
           </AlertDialogTitle>
           <AlertDialogDescription>
             {t(
-              "A reativação restabelece o acesso dos usuários deste tenant à plataforma. Informe o motivo da reativação para o registro de auditoria.",
+              "Reactivation restores this tenant’s users’ access to the platform. Provide the reason for the reactivation for the audit log.",
             )}
           </AlertDialogDescription>
         </AlertDialogHeader>
 
         <div className="space-y-2 py-2">
           <Label htmlFor="reactivate-reason">
-            {t("Motivo da reativação")}{" "}
+            {t("Reason for reactivation")}{" "}
             <span className="text-muted-foreground text-xs font-normal">
               ({reason.length}/500)
             </span>
           </Label>
           <Textarea
             id="reactivate-reason"
-            placeholder={t("Descreva o motivo da reativação (mínimo 10 caracteres)...")}
+            placeholder={t("Describe the reason for the reactivation (minimum 10 characters)...")}
             value={reason}
             onChange={(e) => {
               setReason(e.target.value);
@@ -123,13 +123,13 @@ export function ReactivateDialog({
         </div>
 
         <AlertDialogFooter>
-          <AlertDialogCancel onClick={handleClose}>{t("Cancelar")}</AlertDialogCancel>
+          <AlertDialogCancel onClick={handleClose}>{t("Cancel")}</AlertDialogCancel>
           <Button
             variant="default"
             onClick={handleConfirm}
             disabled={!isValid || reactivate.isPending}
           >
-            {reactivate.isPending ? t("Reativando...") : t("Confirmar reativação")}
+            {reactivate.isPending ? t("Reactivating...") : t("Confirm reactivation")}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

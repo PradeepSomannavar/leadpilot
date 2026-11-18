@@ -89,7 +89,7 @@ describe("TemplatesClient — link da mídia salvo no modelo", () => {
 
     await userEvent.clear(campo);
     const botao = screen.getByTestId("btn-salvar-link");
-    expect(botao).toHaveTextContent("Remover link");
+    expect(botao).toHaveTextContent("Remove link");
     await userEvent.click(botao);
 
     expect(mutateAsync).toHaveBeenCalledWith({

@@ -69,7 +69,7 @@ function montarMundo() {
       ({
         ok: true,
         user: { id: USER, idioma: "pt-BR" },
-        org: { orgId: ORG, name: "Loja", role: "manager" },
+        org: { orgId: ORG, name: "Store", role: "manager" },
       }) as never,
   );
 

@@ -119,7 +119,7 @@ function inscricao(over: Partial<EnrollmentRow> = {}): EnrollmentRow {
   };
 }
 const lead = (over: Partial<LeadFacts> = {}): LeadFacts => ({ lead_stage: null, tags: [], steps_taken: 3, last_outcome: null, fuso: SP, ...over });
-const espera = (config: Record<string, unknown>) => ({ id: "espera", type: "wait", label: "Espera", position: { x: 0, y: 0 }, config }) as unknown as FlowNode;
+const espera = (config: Record<string, unknown>) => ({ id: "espera", type: "wait", label: "Wait", position: { x: 0, y: 0 }, config }) as unknown as FlowNode;
 const ARESTAS: FlowEdge[] = [{ id: "e", source: "espera", target: "envio", priority: 0, condition: { type: "always" } }];
 
 describe("processNode — espera com horário", () => {
@@ -214,7 +214,7 @@ describe("motor — o fuso da organização chega à espera com horário", () =>
         return SP;
       },
       loadEnrollmentEvents: async () => [],
-      loadFlowPointerName: async () => "Fluxo",
+      loadFlowPointerName: async () => "Flow",
       insertEnrollmentEvent: async () => ({ inserted: true }),
       updateEnrollment: async (_id: string, _org: string, patch: Record<string, unknown>) => {
         patches.push(patch);
@@ -256,10 +256,10 @@ describe("esquema — o rascunho aceita, a publicação exige", () => {
   const grafo = (horario: HorarioDaEspera) =>
     flowGraphSchema.parse({
       nodes: [
-        { id: "inicio", type: "trigger", label: "Início", position: { x: 0, y: 0 }, config: {} },
-        { id: "espera", type: "wait", label: "Espera", position: { x: 1, y: 0 }, config: { mode: "fixed", duration_ms: 24 * H, ate_o_horario: horario } },
+        { id: "inicio", type: "trigger", label: "Start", position: { x: 0, y: 0 }, config: {} },
+        { id: "espera", type: "wait", label: "Wait", position: { x: 1, y: 0 }, config: { mode: "fixed", duration_ms: 24 * H, ate_o_horario: horario } },
         { id: "envio", type: "action", label: "Envio", position: { x: 2, y: 0 }, config: { mode: "text", body: "oi" } },
-        { id: "fim", type: "end", label: "Fim", position: { x: 3, y: 0 }, config: { outcome: "exhausted" } },
+        { id: "fim", type: "end", label: "End", position: { x: 3, y: 0 }, config: { outcome: "exhausted" } },
       ],
       edges: [
         { id: "e1", source: "inicio", target: "espera", priority: 0, condition: { type: "always" } },

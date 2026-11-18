@@ -354,7 +354,7 @@ export async function listContactsHandler(
         "invalid_cursor",
         undefined,
         ctx.requestId,
-        traduzir("Cursor inválido.", ctx.idioma ?? "pt-BR"),
+        traduzir("Invalid cursor.", ctx.idioma ?? "en"),
       );
     }
     const op = asc ? "gt" : "lt";
@@ -478,7 +478,7 @@ export async function getContactHandler(
       "not_found",
       undefined,
       ctx.requestId,
-      traduzir("Contato não encontrado.", ctx.idioma ?? "pt-BR"),
+      traduzir("Contact not found.", ctx.idioma ?? "en"),
     );
   }
   const contact = fichaDaResposta(data as LinhaDeContato);
@@ -576,7 +576,7 @@ async function erroDeConflitoUnico(
   excluirId?: string,
 ): Promise<ApiError | null> {
   if (erro.code !== "23505") return null;
-  const idioma = ctx.idioma ?? "pt-BR";
+  const idioma = ctx.idioma ?? "en";
 
   // 1) CPF e e-mail — só quando o erro NOMEIA o índice (#3084). Vem ANTES do
   //    telefone: o PATCH da tela reenvia o telefone do PRÓPRIO contato, e a
@@ -592,7 +592,7 @@ async function erroDeConflitoUnico(
           "contact_exists",
           { contact_id: existente.id },
           ctx.requestId,
-          traduzir("Já existe um contato com este CPF.", idioma),
+          traduzir("A contact with this CPF already exists.", idioma),
         );
       }
     }
@@ -607,7 +607,7 @@ async function erroDeConflitoUnico(
           "contact_exists",
           { contact_id: existente.id },
           ctx.requestId,
-          traduzir("Já existe um contato com este e-mail.", idioma),
+          traduzir("A contact with this email already exists.", idioma),
         );
       }
     }
@@ -627,7 +627,7 @@ async function erroDeConflitoUnico(
         "contact_exists",
         { contact_id: existente.id },
         ctx.requestId,
-        traduzir("Já existe um contato com este telefone.", idioma),
+        traduzir("A contact with this phone number already exists.", idioma),
       );
     }
   }
@@ -731,7 +731,7 @@ export async function createContactHandler(
         "conflict",
         undefined,
         ctx.requestId,
-        traduzir("Este negócio já tem contato vinculado. Atualize a ficha.", ctx.idioma ?? "pt-BR"),
+        traduzir("Este negócio já tem contato vinculado. Atualize a ficha.", ctx.idioma ?? "en"),
       );
     if (insErr.code === "42501") throw new ApiError(403, "forbidden", undefined, ctx.requestId);
     // 409 quando o dado já pertence a um contato vivo desta organização (#3084).
@@ -892,7 +892,7 @@ export async function patchContactHandler(
       "not_found",
       undefined,
       ctx.requestId,
-      traduzir("Contato não encontrado.", ctx.idioma ?? "pt-BR"),
+      traduzir("Contact not found.", ctx.idioma ?? "en"),
     );
   }
   if (existing.is_anonymized) {
@@ -901,7 +901,7 @@ export async function patchContactHandler(
       "lgpd_anonymization_irreversible",
       undefined,
       ctx.requestId,
-      traduzir("Contato anonimizado — edição bloqueada (LGPD).", ctx.idioma ?? "pt-BR"),
+      traduzir("Anonymized contact — editing blocked (LGPD).", ctx.idioma ?? "en"),
     );
   }
 
@@ -1001,8 +1001,8 @@ export async function patchContactHandler(
         { campo: "consent.marketing" },
         ctx.requestId,
         traduzir(
-          "Este contato disse que não tem interesse. Só um administrador desfaz essa recusa, na aba LGPD da ficha do contato.",
-          ctx.idioma ?? "pt-BR",
+          "This contact said they are not interested. Only an administrator can undo this refusal, in the LGPD tab of the contact record.",
+          ctx.idioma ?? "en",
         ),
       );
     }
@@ -1022,7 +1022,7 @@ export async function patchContactHandler(
       "invalid_request",
       undefined,
       ctx.requestId,
-      traduzir("Nenhum campo para atualizar.", ctx.idioma ?? "pt-BR"),
+      traduzir("No field to update.", ctx.idioma ?? "en"),
     );
   }
 
@@ -1045,7 +1045,7 @@ export async function patchContactHandler(
         "primary_phone_has_extras",
         undefined,
         ctx.requestId,
-        traduzir("Torne outro número principal antes de remover este.", ctx.idioma ?? "pt-BR"),
+        traduzir("Make another number primary before removing this one.", ctx.idioma ?? "en"),
       );
     }
   }
@@ -1078,7 +1078,7 @@ export async function patchContactHandler(
       "not_found",
       undefined,
       ctx.requestId,
-      traduzir("Contato não encontrado após update.", ctx.idioma ?? "pt-BR"),
+      traduzir("Contact not found after update.", ctx.idioma ?? "en"),
     );
   }
 
@@ -1199,7 +1199,7 @@ export async function patchContactHandler(
 function throwOnDbError(
   err: { code?: string; message: string } | null,
   requestId: string,
-  idioma: Idioma = "pt-BR",
+  idioma: Idioma = "en",
 ): void {
   if (!err) return;
   // conversations/messages apontam para contacts com ON DELETE RESTRICT.
@@ -1209,7 +1209,7 @@ function throwOnDbError(
       "state_conflict",
       undefined,
       requestId,
-      traduzir("Não foi possível excluir: o contato ainda tem registros vinculados.", idioma),
+      traduzir("Couldn't delete: the contact still has linked records.", idioma),
     );
   }
   throw new ApiError(500, "internal_error", undefined, requestId, err.message);
@@ -1263,7 +1263,7 @@ async function contatoExistente(supabase: SB, ctx: HandlerCtx, contactId: string
       "not_found",
       undefined,
       ctx.requestId,
-      traduzir("Contato não encontrado.", ctx.idioma ?? "pt-BR"),
+      traduzir("Contact not found.", ctx.idioma ?? "en"),
     );
   }
 }
@@ -1355,8 +1355,8 @@ export async function deleteContactHandler(
       { vinculos, por_tabela },
       ctx.requestId,
       traduzir(
-        "Não foi possível excluir: o contato ainda tem registros vinculados.",
-        ctx.idioma ?? "pt-BR",
+        "Couldn't delete: the contact still has linked records.",
+        ctx.idioma ?? "en",
       ),
     );
   }
@@ -1423,7 +1423,7 @@ export async function deleteContactHandler(
       "not_found",
       undefined,
       ctx.requestId,
-      traduzir("Contato não encontrado.", ctx.idioma ?? "pt-BR"),
+      traduzir("Contact not found.", ctx.idioma ?? "en"),
     );
   }
 

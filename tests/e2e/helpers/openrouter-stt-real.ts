@@ -102,7 +102,7 @@ export async function provarTranscricaoOpenRouter(page: Page, info: TestInfo): P
     await page.goto("/login");
     await page.locator("#email").fill(email);
     await page.locator("#password").fill(senha);
-    await page.getByRole("button", { name: "Entrar", exact: true }).click();
+    await page.getByRole("button", { name: "Log in", exact: true }).click();
     await page.waitForURL(/\/app\//);
     await page.goto("/app/ai/providers");
     await expect(page.getByTestId("painel-de-provedores")).toBeVisible();
@@ -111,7 +111,7 @@ export async function provarTranscricaoOpenRouter(page: Page, info: TestInfo): P
     await expect(cartao).toBeVisible();
     await expect(cartao).toContainText("openai/whisper-large-v3");
     await expect(page.getByTestId(`origem-${PONTO_TRANSCRICAO_DE_AUDIO}`)).toContainText(
-      "o provedor de conversa desta organização é a OpenRouter, que transcreve na própria API com a mesma chave",
+      "this organization's conversation provider is OpenRouter, which transcribes in its own API with the same key",
     );
     await expect(page.getByTestId(`provider-${PONTO_TRANSCRICAO_DE_AUDIO}`)).toHaveCount(0);
     await cartao.scrollIntoViewIfNeeded();

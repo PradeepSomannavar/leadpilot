@@ -44,7 +44,6 @@ import { createContactHandler, patchContactHandler } from "@/app/api/v1/contacts
 import { createLeadHandler, updateLeadHandler } from "@/app/api/v1/leads/_handler";
 import { ApiError } from "@/lib/api/types";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
-import { DICIONARIO } from "@/lib/i18n/dicionario";
 import {
   MENSAGEM_DE_FORA_DO_PADRAO,
   MENSAGEM_DE_PADRAO_INVALIDO,
@@ -77,7 +76,7 @@ const ctx: HandlerCtx = {
   organization_id: ORG,
   actor: { type: "user", id: USUARIO },
   requestId: "req-1",
-  idioma: "pt-BR",
+  idioma: "en",
 };
 
 /** `custom_fields` sem nenhuma definição de padrão — o campo livre de sempre. */
@@ -161,7 +160,7 @@ function bancoDeLeads(
     organization_id: ORG,
     pipeline_id: FUNIL,
     stage_id: ETAPA,
-    title: "Aluguel",
+    title: "Rent",
     tags: [],
     custom_fields: (opcoes.gravados ?? {}) as Record<string, unknown>,
     updated_at: "2026-09-15T12:00:00.000Z",
@@ -204,7 +203,7 @@ function bancoDeLeads(
               id: "lead-1",
               pipeline_id: FUNIL,
               stage_id: ETAPA,
-              title: "Aluguel",
+              title: "Rent",
             }
           : null,
       error: null,
@@ -300,26 +299,6 @@ describe("POST /api/v1/contacts — o valor fora do padrão não nasce", () => {
     expect(inserts).toHaveLength(0);
   });
 
-  it("sem `mensagem_padrao`, a genérica sai JÁ TRADUZIDA pelo idioma do contexto", async () => {
-    const { cliente } = bancoDeContatos([
-      { key: "idades", label: "Idades", type: "text", padrao: "^\\d+$", escopo: "contato" },
-    ]);
-
-    const erro = await recusa(
-      createContactHandler(
-        cliente,
-        { ...ctx, idioma: "es" },
-        {
-          name: "Ana",
-          source: "manual",
-          custom_fields: { idades: "abc" },
-        },
-      ),
-    );
-
-    expect(DICIONARIO[MENSAGEM_DE_FORA_DO_PADRAO]?.es).toBeTruthy();
-    expect(erro.message).toBe(DICIONARIO[MENSAGEM_DE_FORA_DO_PADRAO]?.es);
-  });
 });
 
 describe("PATCH /api/v1/contacts/{id} — a mesma régua na edição", () => {
@@ -356,11 +335,11 @@ describe("POST /api/v1/leads — a criação pergunta o mesmo", () => {
     const erro = await recusa(
       createLeadHandler(
         cliente,
-        { organization_id: ORG, actor: ctx.actor, requestId: "req-1", idioma: "pt-BR" },
+        { organization_id: ORG, actor: ctx.actor, requestId: "req-1", idioma: "en" },
         {
           pipeline_id: FUNIL,
           stage_id: ETAPA,
-          title: "Aluguel",
+          title: "Rent",
           tags: [],
           source: "manual",
           custom_fields: { idades: "dois" },
@@ -379,11 +358,11 @@ describe("POST /api/v1/leads — a criação pergunta o mesmo", () => {
 
     await createLeadHandler(
       cliente,
-      { organization_id: ORG, actor: ctx.actor, requestId: "req-1", idioma: "pt-BR" },
+      { organization_id: ORG, actor: ctx.actor, requestId: "req-1", idioma: "en" },
       {
         pipeline_id: FUNIL,
         stage_id: ETAPA,
-        title: "Aluguel",
+        title: "Rent",
         tags: [],
         source: "manual",
         custom_fields: { idades: "2,9" },
@@ -584,8 +563,8 @@ describe("criação que herda ou capta: quem não digitou não é barrado", () =
   const criar = (cliente: never, extra: Record<string, unknown>, opcoes = {}) =>
     createLeadHandler(
       cliente,
-      { organization_id: ORG, actor: ctx.actor, requestId: "req-1", idioma: "pt-BR" },
-      { pipeline_id: FUNIL, stage_id: ETAPA, title: "Aluguel", tags: [], source: "manual", ...extra },
+      { organization_id: ORG, actor: ctx.actor, requestId: "req-1", idioma: "en" },
+      { pipeline_id: FUNIL, stage_id: ETAPA, title: "Rent", tags: [], source: "manual", ...extra },
       opcoes,
     );
 

@@ -59,7 +59,7 @@ export function montarEscada(spec: EscadaSpec): FlowGraph {
   const FIM_RESPONDEU = "fim-respondeu";
   const FIM_ESGOTOU = "fim-esgotou";
 
-  nodes.push({ id: INICIO, type: "trigger", label: "Início", position: { x: x(), y: 0 }, config: {} });
+  nodes.push({ id: INICIO, type: "trigger", label: "Start", position: { x: x(), y: 0 }, config: {} });
 
   spec.toques.forEach((toque, i) => {
     const n = i + 1;

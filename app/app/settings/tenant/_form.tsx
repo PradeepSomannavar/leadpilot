@@ -57,16 +57,16 @@ export function TenantForm({ initial, onSave, onSaved }: Props) {
     e.preventDefault();
     const parsed = tenantSchema.safeParse(form);
     if (!parsed.success) {
-      toast.error(t("Dados inválidos."));
+      toast.error(t("Invalid data."));
       return;
     }
     startTransition(async () => {
       const r = await (onSave ?? updateTenant)(parsed.data);
       if (r.ok) {
-        toast.success(t("Organização atualizada."));
+        toast.success(t("Organization updated."));
         onSaved?.();
       } else if (r.error === "mfa_required") irAoDesafioDeMfa();
-      else toast.error(`${t("Erro")}: ${r.error}`);
+      else toast.error(`${t("Error")}: ${r.error}`);
     });
   }
 
@@ -75,7 +75,7 @@ export function TenantForm({ initial, onSave, onSaved }: Props) {
       <Card className="space-y-4 p-6">
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-2">
-            <Label htmlFor="display_name">{t("Nome de exibição")}</Label>
+            <Label htmlFor="display_name">{t("Display name")}</Label>
             <Input
               id="display_name"
               value={form.display_name}
@@ -110,7 +110,7 @@ export function TenantForm({ initial, onSave, onSaved }: Props) {
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="timezone">{t("Fuso horário")}</Label>
+            <Label htmlFor="timezone">{t("Time zone")}</Label>
             <Select value={form.timezone} onValueChange={(v) => set("timezone", v)}>
               <SelectTrigger id="timezone">
                 <SelectValue />
@@ -124,26 +124,28 @@ export function TenantForm({ initial, onSave, onSaved }: Props) {
               </SelectContent>
             </Select>
           </div>
+          {IDIOMAS_VISIVEIS.length > 1 && (
+            <div className="space-y-2">
+              <Label htmlFor="locale">{t("Language")}</Label>
+              <Select
+                value={form.locale}
+                onValueChange={(v) => set("locale", v as Locale)}
+              >
+                <SelectTrigger id="locale">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {IDIOMAS_VISIVEIS.map(({ codigo, nomeNativo }) => (
+                    <SelectItem key={codigo} value={codigo}>
+                      {nomeNativo}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
           <div className="space-y-2">
-            <Label htmlFor="locale">{t("Idioma")}</Label>
-            <Select
-              value={form.locale}
-              onValueChange={(v) => set("locale", v as Locale)}
-            >
-              <SelectTrigger id="locale">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {IDIOMAS_VISIVEIS.map(({ codigo, nomeNativo }) => (
-                  <SelectItem key={codigo} value={codigo}>
-                    {nomeNativo}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="currency">{t("Moeda")}</Label>
+            <Label htmlFor="currency">{t("Currency")}</Label>
             <Select
               value={form.currency}
               onValueChange={(v) => set("currency", v as MoedaServida)}
@@ -160,11 +162,11 @@ export function TenantForm({ initial, onSave, onSaved }: Props) {
               </SelectContent>
             </Select>
             <p className="text-xs text-muted-foreground">
-              {t("Vale para todo preço do catálogo. Produto já cadastrado guarda a moeda com que nasceu.")}
+              {t("Applies to every price in the catalog. A product that's already registered keeps the currency it was created with.")}
             </p>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="country">{t("País")}</Label>
+            <Label htmlFor="country">{t("Country")}</Label>
             <Select
               value={form.country ?? "BR"}
               onValueChange={(v) => {
@@ -190,7 +192,7 @@ export function TenantForm({ initial, onSave, onSaved }: Props) {
             </Select>
             <p className="text-xs text-muted-foreground">
               {t(
-                "De onde saem o documento do contato, a lei citada no documento de acesso e o prazo em dias úteis. Só aparecem países com a lei revisada — a lista é curta de propósito.",
+                "This is where the contact's document, the law cited in the access document, and the deadline in business days come from. Only countries with the law reviewed appear — the list is short on purpose.",
               )}
             </p>
             {/* Quem responde pelo documento precisa saber que a revisão foi
@@ -203,13 +205,13 @@ export function TenantForm({ initial, onSave, onSaved }: Props) {
                 className="rounded-md border border-warning bg-warning-bg p-3 text-xs text-warning-fg"
               >
                 {t(
-                  "A citação do RGPD (artigo 15.º do Regulamento (UE) 2016/679) foi conferida contra o texto oficial numa revisão feita por IA, sem advogado em Portugal. Os prazos do sistema (7 e 15 dias úteis) são mais curtos que o prazo legal de um mês, e o relatório de acesso ainda não traz todas as informações do art. 15.º. Trocar o país muda a regra do documento do contato: a partir daí, CPF enviado por API, importação ou integração é recusado como NIF inválido. O sistema não substitui o seu encarregado da proteção de dados: confirme com ele os textos enviados aos titulares, sobretudo nas campanhas de marketing, que em Portugal, em regra, exigem consentimento prévio (Lei 41/2004, art. 13.º-A).",
+                  "The GDPR citation (Article 15 of Regulation (EU) 2016/679) was checked against the official text in an AI-made review, with no lawyer in Portugal. The system's deadlines (7 and 15 business days) are shorter than the legal deadline of one month, and the access report does not yet include all the information required by Article 15. Changing the country changes the rule for the contact's document: from then on, a CPF sent via API, import, or integration is rejected as an invalid NIF. The system does not replace your data protection officer: confirm with them the texts sent to data subjects, especially in marketing campaigns, which in Portugal generally require prior consent (Law 41/2004, art. 13-A).",
                 )}
               </p>
             )}
           </div>
           <div className="space-y-2">
-            <Label htmlFor="media_retention_days">{t("Retenção de mídia (dias)")}</Label>
+            <Label htmlFor="media_retention_days">{t("Media retention (days)")}</Label>
             <Input
               id="media_retention_days"
               type="number"
@@ -222,15 +224,15 @@ export function TenantForm({ initial, onSave, onSaved }: Props) {
           <div className="flex items-center justify-between rounded-lg border p-3">
             <div>
               <Label htmlFor="media_retention_enforced">
-                {t("Limpeza automática de mídia antiga")}
+                {t("Automatic cleanup of old media")}
               </Label>
               <p className="text-xs text-muted-foreground">
                 {form.media_retention_enforced
-                  ? t("Ligado: apaga a mídia e o anexo de nota interna com mais de {n} dias.").replace(
+                  ? t("On: deletes media and internal-note attachments older than {n} days.").replace(
                       "{n}",
                       String(form.media_retention_days),
                     )
-                  : t("Desligado: a mídia das conversas e os anexos de nota interna não são apagados por idade.")}
+                  : t("Off: conversation media and internal-note attachments are not deleted by age.")}
               </p>
             </div>
             <Switch
@@ -238,7 +240,7 @@ export function TenantForm({ initial, onSave, onSaved }: Props) {
               checked={form.media_retention_enforced}
               onCheckedChange={(v) => {
                 if (v && !form.media_retention_enforced) {
-                  if (window.confirm(t("Ao ligar, a mídia de mensagem e o anexo de nota interna com mais de {n} dias começarão a ser apagados.").replace("{n}", String(form.media_retention_days)))) {
+                  if (window.confirm(t("When you turn this on, message media and internal-note attachments older than {n} days will start being deleted.").replace("{n}", String(form.media_retention_days)))) {
                     set("media_retention_enforced", true);
                   }
                 } else {
@@ -248,7 +250,7 @@ export function TenantForm({ initial, onSave, onSaved }: Props) {
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="privacy_policy_url">{t("URL política de privacidade")}</Label>
+            <Label htmlFor="privacy_policy_url">{t("Privacy policy URL")}</Label>
             <Input
               id="privacy_policy_url"
               type="url"
@@ -260,7 +262,7 @@ export function TenantForm({ initial, onSave, onSaved }: Props) {
 
         <div className="flex sm:justify-end">
           <Button type="submit" disabled={isPending} className="w-full sm:w-auto">
-            {isPending ? t("Salvando…") : t("Salvar")}
+            {isPending ? t("Saving…") : t("Save")}
           </Button>
         </div>
       </Card>

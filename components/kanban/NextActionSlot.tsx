@@ -41,7 +41,7 @@ export function NextActionSlot({
   return (
     <>
       <span className="min-w-0 flex-1 truncate text-accent" title={label}>
-        {t("Propõe:")} {label}
+        {t("Proposes:")} {label}
       </span>
       <span className="flex shrink-0 items-center gap-1">
         <button
@@ -50,27 +50,27 @@ export function NextActionSlot({
           onClick={(e) => decide(e, "approve")}
           // O rótulo curto cabe no card; o acessível diz DE QUE proposta se
           // trata — "Aprovar" sozinho, lido fora de contexto, não decide nada.
-          aria-label={`${t("Aprovar:")} ${label}`}
+          aria-label={`${t("Approve:")} ${label}`}
           className={cn(
             "rounded-md px-1.5 py-0.5 text-[11px] font-medium transition-colors",
             "bg-accent/10 text-accent hover:bg-accent/20",
             "disabled:opacity-50",
           )}
         >
-          {t("Aprovar")}
+          {t("Approve")}
         </button>
         <button
           type="button"
           disabled={decidir.isPending}
           onClick={(e) => decide(e, "dismiss")}
-          aria-label={`${t("Ignorar:")} ${label}`}
+          aria-label={`${t("Ignore:")} ${label}`}
           className={cn(
             "rounded-md px-1.5 py-0.5 text-[11px] transition-colors",
             "text-text-muted hover:bg-surface-elevated hover:text-text",
             "disabled:opacity-50",
           )}
         >
-          {t("Ignorar")}
+          {t("Ignore")}
         </button>
       </span>
     </>

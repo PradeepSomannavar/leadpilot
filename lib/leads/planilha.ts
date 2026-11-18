@@ -116,7 +116,7 @@ export function lerPlanilhaDeLeads(
 ): ResultadoDaLeitura | { erro: string } {
   const _t = t || ((x) => x);
   const linhas = parseCsv(conteudo).filter((l) => l.some((c) => c.trim() !== ""));
-  if (linhas.length === 0) return { erro: _t("A planilha está vazia.") };
+  if (linhas.length === 0) return { erro: _t("The spreadsheet is empty.") };
 
   const cabecalho = linhas[0]!;
   const mapa = new Map<number, string>();
@@ -133,8 +133,8 @@ export function lerPlanilhaDeLeads(
   if (!campos.has("titulo") && !campos.has("contato")) {
     return {
       erro:
-        _t("A planilha precisa de uma coluna com o nome do negócio ou do contato. Encontrei: ") +
-        (cabecalho.filter((c) => c.trim()).join(", ") || _t("nenhuma coluna")) +
+        _t("The spreadsheet needs a column with the deal's or contact's name. Found: ") +
+        (cabecalho.filter((c) => c.trim()).join(", ") || _t("no column")) +
         ".",
     };
   }
@@ -156,7 +156,7 @@ export function lerPlanilhaDeLeads(
     // com o mesmo título — indistinguíveis no funil, que é onde eles vivem.
     const title = (valor("titulo").replace(/\s+/g, " ") || nomeDoContato).slice(0, 200);
     if (title.length < 2) {
-      erros.push({ linha: numeroNaPlanilha, motivo: _t("sem nome do negócio nem do contato") });
+      erros.push({ linha: numeroNaPlanilha, motivo: _t("no deal name and no contact name") });
       continue;
     }
 
@@ -167,7 +167,7 @@ export function lerPlanilhaDeLeads(
       erros.push({
         linha: numeroNaPlanilha,
         motivo:
-          _t("valor não reconhecido (") + `"${valorTexto}"` + ")" + _t(" — escreva assim: 1.200,00"),
+          _t("unrecognized value (") + `"${valorTexto}"` + ")" + _t(" — write it like this: 1,200.00"),
       });
       continue;
     }
@@ -181,10 +181,10 @@ export function lerPlanilhaDeLeads(
       erros.push({
         linha: numeroNaPlanilha,
         motivo:
-          _t("telefone não reconhecido (") +
+          _t("unrecognized phone number (") +
           `"${telefoneTexto}"` +
           ")" +
-          _t(" — o negócio entrou sem contato"),
+          _t(" — the deal was created without a contact"),
       });
     }
 

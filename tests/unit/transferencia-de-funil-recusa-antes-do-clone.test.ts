@@ -209,7 +209,7 @@ function responde(
   if (c.tabela === "crm_stages" && c.metodo === "maybeSingle") {
     if (c.selecao === "id") return { data: { id: ETAPA_PERDA_A }, error: null };
     if (c.selecao === "id, name") {
-      return { data: { id: ETAPA_PERDA_A, name: "Perdido" }, error: null };
+      return { data: { id: ETAPA_PERDA_A, name: "Lost" }, error: null };
     }
     if (c.selecao === "id, pipeline_id, organization_id") {
       return {

@@ -26,10 +26,10 @@ import { traduzir } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
 const ERRO: Record<string, string> = {
-  unauthenticated: "Sua sessão expirou. Entre de novo.",
-  forbidden_tenant: "Você não está em nenhuma organização ativa.",
-  forbidden_role: "Só um administrador da organização pode mudar esta opção.",
-  mfa_required: "Confirme o segundo fator para salvar esta mudança.",
+  unauthenticated: "Your session expired. Sign in again.",
+  forbidden_tenant: "You're not in any active organization.",
+  forbidden_role: "Only an organization administrator can change this option.",
+  mfa_required: "Confirm your second factor to save this change.",
 };
 
 export function DuplicadosPorNome({
@@ -53,12 +53,12 @@ export function DuplicadosPorNome({
       const r = await definirDuplicadosPorNome(novo);
       if (r.ok) {
         setValor(r.ligado);
-        toast.success(t("Opção salva."));
+        toast.success(t("Option saved."));
         router.refresh();
         return;
       }
       setValor(!novo);
-      toast.error(t(ERRO[r.error] ?? "Não consegui salvar agora."));
+      toast.error(t(ERRO[r.error] ?? "I couldn't save right now."));
     });
   }
 
@@ -67,21 +67,21 @@ export function DuplicadosPorNome({
       <div className="flex items-start justify-between gap-4">
         <div className="flex flex-col gap-1">
           <Label htmlFor="duplicados_por_nome">
-            {t("Sugerir contatos duplicados pelo nome")}
+            {t("Suggest duplicate contacts by name")}
           </Label>
           <p className="max-w-2xl text-xs text-muted-foreground">
             {t(
-              "Ligada, a tela Contatos › Duplicados mostra a seção \"Parecidos — confira\": fichas cujo NOME se parece o bastante para valer uma conferência, com os dados lado a lado. É sugestão, não prova: nada é juntado sozinho, e juntar continua sendo um clique de gestor. Nunca aparece o par com CPFs diferentes. Vem desligada porque, em base de pessoa física, o nome repete e a sugestão vira ruído.",
+              "When on, the Contacts › Duplicates screen shows the \"Similar — check\" section: records whose NAME is similar enough to be worth checking, with the data side by side. It's a suggestion, not proof: nothing is merged on its own, and merging is still a manager's click. A pair with different tax IDs (CPF) never appears. It comes off because, in a base of individuals, names repeat and the suggestion becomes noise.",
             )}
           </p>
           <p className="max-w-2xl text-xs" data-testid="duplicados-por-nome-estado">
             {valor
-              ? t("Ligado: a seção \"Parecidos — confira\" aparece na tela de duplicados, depois dos motivos fortes.")
-              : t("Desligado: a tela de duplicados mostra só os motivos fortes — telefone, e-mail e CPF.")}
+              ? t("On: the \"Similar — check\" section appears on the duplicates screen, after the strong reasons.")
+              : t("Off: the duplicates screen shows only the strong reasons — phone, email and tax ID (CPF).")}
           </p>
           {!podeMudar && (
             <p className="text-xs text-muted-foreground">
-              {t("Só um administrador da organização pode mudar esta opção.")}
+              {t("Only an organization administrator can change this option.")}
             </p>
           )}
         </div>

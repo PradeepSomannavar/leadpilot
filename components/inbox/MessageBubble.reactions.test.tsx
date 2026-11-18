@@ -21,13 +21,13 @@ it("mostra os cinco mais usados antes do modal e atualiza após reagir", async (
   const user = userEvent.setup();
   const onReagir = vi.fn(async () => undefined);
   const { unmount } = render(<MessageBubble message={message} onReagir={onReagir} />);
-  await user.click(screen.getByRole("button", { name: "Opções da mensagem" }));
+  await user.click(screen.getByRole("button", { name: "Message options" }));
   expect(screen.getAllByRole("menuitem", { name: /^Reagir com / })).toHaveLength(5);
-  await user.click(screen.getByRole("menuitem", { name: "Mais emojis" }));
+  await user.click(screen.getByRole("menuitem", { name: "More emojis" }));
   await user.click(await screen.findByRole("button", { name: "Escolher 🤩" }));
   unmount();
   render(<MessageBubble message={message} onReagir={onReagir} />);
-  await user.click(screen.getByRole("button", { name: "Opções da mensagem" }));
+  await user.click(screen.getByRole("button", { name: "Message options" }));
   expect(screen.getAllByRole("menuitem", { name: /^Reagir com / })[0]).toHaveAccessibleName("Reagir com 🤩");
 });
 
@@ -36,13 +36,13 @@ it("abre seletor completo e só exibe emoji após confirmação do servidor", as
   let confirmar!: () => void;
   const onReagir = vi.fn(() => new Promise<void>((resolve) => { confirmar = resolve; }));
   const { rerender } = render(<MessageBubble message={message} onReagir={onReagir} />);
-  await user.click(screen.getByRole("button", { name: "Opções da mensagem" }));
+  await user.click(screen.getByRole("button", { name: "Message options" }));
   expect(screen.getAllByRole("menuitem", { name: /^Reagir com / })).toHaveLength(5);
-  await user.click(screen.getByRole("menuitem", { name: "Mais emojis" }));
-  expect(screen.getByRole("dialog", { name: "Escolha uma reação" })).toBeInTheDocument();
+  await user.click(screen.getByRole("menuitem", { name: "More emojis" }));
+  expect(screen.getByRole("dialog", { name: "Choose a reaction" })).toBeInTheDocument();
   await user.click(await screen.findByRole("button", { name: "Escolher 🤩" }));
   expect(onReagir).toHaveBeenCalledWith("🤩");
-  expect(screen.queryByRole("dialog", { name: "Escolha uma reação" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("dialog", { name: "Choose a reaction" })).not.toBeInTheDocument();
   expect(screen.queryByTestId("message-reactions")).not.toBeInTheDocument();
   await act(async () => { confirmar(); });
   rerender(<MessageBubble message={message} onReagir={onReagir} reacoes={[{ emoji: "🤩", direction: "outbound" }]} />);

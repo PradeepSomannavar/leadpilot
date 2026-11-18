@@ -10,12 +10,12 @@ export const EXTENSION_ERROR_CODES = [
 export type ExtensionErrorCode = (typeof EXTENSION_ERROR_CODES)[number];
 
 const PUBLIC_MESSAGES: Record<ExtensionErrorCode, string> = {
-  extension_invalid_package: "O pacote de extensão é inválido.",
-  extension_incompatible: "A extensão não é compatível com esta instalação.",
-  extension_download_failed: "Não foi possível baixar o pacote de extensão.",
-  extension_unsafe_origin: "A origem do catálogo não é permitida.",
-  extension_digest_mismatch: "O pacote baixado não corresponde ao catálogo admitido.",
-  extension_payload_too_large: "O arquivo da extensão excede o limite permitido.",
+  extension_invalid_package: "The extension package is invalid.",
+  extension_incompatible: "The extension isn't compatible with this installation.",
+  extension_download_failed: "We couldn't download the extension package.",
+  extension_unsafe_origin: "The catalog source isn't allowed.",
+  extension_digest_mismatch: "The downloaded package doesn't match the admitted catalog.",
+  extension_payload_too_large: "The extension file exceeds the allowed limit.",
 };
 
 /** Erro estável de domínio. A mensagem pública nunca incorpora bytes ou texto do pacote. */

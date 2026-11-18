@@ -52,7 +52,7 @@ export function SeletorDeIdioma() {
       const r = await trocarIdioma(novo);
       if (!r.ok) {
         aplicar(anterior);
-        toast.error(t("Não foi possível trocar o idioma. Tente de novo."));
+        toast.error(t("Couldn't change the language. Try again."));
         return;
       }
       // ⚠️ RECARGA INTEIRA, e não `router.refresh()` — os dois foram MEDIDOS.
@@ -86,7 +86,7 @@ export function SeletorDeIdioma() {
           variant="ghost"
           size="icon"
           disabled={salvando}
-          aria-label={`${t("Idioma")}: ${emVigor.rotuloCurto} — ${emVigor.nomeNativo}`}
+          aria-label={`${t("Language")}: ${emVigor.rotuloCurto} — ${emVigor.nomeNativo}`}
           data-testid="seletor-de-idioma"
         >
           <span className="text-xs font-semibold tabular-nums">

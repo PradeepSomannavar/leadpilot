@@ -258,7 +258,7 @@ async function handle(req: NextRequest): Promise<Response> {
           .eq("organization_id", s.organization_id);
       }
 
-      const apelido = s.display_name ?? s.phone_number ?? "sem nome";
+      const apelido = s.display_name ?? s.phone_number ?? "no name";
       const desfecho = await sincronizarSaudeDaConexao(
         admin,
         { id: s.id, organization_id: s.organization_id, status: statusFinal, status_reason: s.status_reason },
@@ -268,7 +268,7 @@ async function handle(req: NextRequest): Promise<Response> {
         // O aviso do número de pé com defeito sai no idioma da organização. A
         // leitura só acontece nesse caso, que é raro — a rodada comum não paga
         // uma consulta a mais por sessão.
-        defeitoDoNumero(saude.detail) ? await idiomaDaOrganizacao(admin, s.organization_id) : "pt-BR",
+        defeitoDoNumero(saude.detail) ? await idiomaDaOrganizacao(admin, s.organization_id) : "en",
       );
       desfechos[desfecho] = (desfechos[desfecho] ?? 0) + 1;
     } catch (err) {

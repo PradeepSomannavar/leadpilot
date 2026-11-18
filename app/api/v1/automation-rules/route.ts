@@ -62,7 +62,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
   const parsed = createAutomationRuleSchema.safeParse(raw);
   if (!parsed.success) {
-    return fail("invalid_request", t("Dados inválidos."), 400, {
+    return fail("invalid_request", t("Invalid data."), 400, {
       requestId,
       details: parsed.error.flatten(),
     });
@@ -73,7 +73,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (safeActions === null) {
     return fail(
       "encryption_unavailable",
-      t("Não foi possível guardar o segredo do webhook com segurança: a chave de cifra desta instalação não está ativa. Quem administra o servidor resolve rodando o update.sh, que gera e ativa a chave. Enquanto isso, você pode criar a ação sem segredo."),
+      t("Couldn't securely save the webhook secret: this installation's encryption key isn't active. Whoever administers the server can fix it by running update.sh, which generates and activates the key. In the meantime, you can create the action without a secret."),
       422,
       { requestId },
     );
@@ -109,7 +109,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       .maybeSingle();
     if (sourceError) return fail("internal_error", sourceError.message, 500, { requestId });
     if (!source) {
-      return fail("invalid_request", t("A fonte escolhida não pertence a esta empresa."), 422, { requestId });
+      return fail("invalid_request", t("The selected source does not belong to this company."), 422, { requestId });
     }
   }
   const campoDeData = await campoDoGatilhoDeDataEhDoContato(

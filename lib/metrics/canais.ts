@@ -103,5 +103,5 @@ export function formatarDuracao(seconds: number | null): string {
  */
 export function rotuloCanal(linha: LinhaCanal, t: (texto: string) => string): string {
   if (linha.channel_name) return linha.channel_name;
-  return `${t("Canal")} ${linha.channel_session_id.slice(0, 8)}`;
+  return `${t("Channel")} ${linha.channel_session_id.slice(0, 8)}`;
 }

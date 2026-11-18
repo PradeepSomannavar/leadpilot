@@ -76,7 +76,7 @@ async function login(page: Page, email: string): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(creds.password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app\//);
 }
 
@@ -88,12 +88,12 @@ test("importa uma planilha sem escolher etapa (não há esse seletor) e o negóc
 
   await page.getByTestId("abrir-importar-leads").click();
 
-  const dialogo = page.getByRole("dialog", { name: "Importar leads de uma planilha" });
+  const dialogo = page.getByRole("dialog", { name: "Import leads from a spreadsheet" });
   await expect(dialogo).toBeVisible();
 
   // ⚠️ NÃO há campo de etapa nesta tela — só o de funil. O form real do
   // produto nunca manda `stage_id`; é exatamente o que este spec reproduz.
-  await expect(dialogo.getByLabel("Funil de destino")).toBeVisible();
+  await expect(dialogo.getByLabel("Destination pipeline")).toBeVisible();
   await expect(dialogo.getByText(/há escolha de etapa|escolha de etapa/i)).toHaveCount(0);
 
   const csv = `nome\n${NOME_DO_NEGOCIO}\n`;
@@ -108,7 +108,7 @@ test("importa uma planilha sem escolher etapa (não há esse seletor) e o negóc
   const resumo = dialogo.getByTestId("resumo-da-importacao");
   await expect(resumo).toBeVisible({ timeout: 15_000 });
   await expect(resumo).toContainText("1");
-  await expect(resumo).toContainText("leads criados");
+  await expect(resumo).toContainText("leads created");
   await captura(page, "resumo-da-importacao");
 
   // A confirmação no BANCO, relida — não o que o toast prometeu.
@@ -144,7 +144,7 @@ test("CNPJ informado inválido falha pela API antes de criar empresa, pessoa ou 
       file: { name: "cnpj-invalido.csv", mimeType: "text/csv", buffer: Buffer.from(
         `Empresa,CNPJ,Pessoa,Telefone\n${nome},11.222.333/0001-00,${pessoa},+5511999017101\n${nome},22.222.222/0001-00,${pessoa},+5511999017102\n`,
       ) },
-      mapping: JSON.stringify({ company_name: "Empresa", cnpj: "CNPJ", person_name: "Pessoa", phone: "Telefone" }),
+      mapping: JSON.stringify({ company_name: "Business", cnpj: "CNPJ", person_name: "Person", phone: "Phone" }),
       enrich: "false",
     } });
     expect(resposta.status()).toBe(201);

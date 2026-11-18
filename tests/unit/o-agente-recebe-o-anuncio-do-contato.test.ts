@@ -19,7 +19,7 @@ const CONTATO = "33333333-3333-4333-8333-333333333333";
 const CONVERSA = "55555555-5555-4555-8555-555555555555";
 const TITULO = "Lisboa a partir de R$ 2.370";
 const ORIGEM = `Este contato chegou por um ANÚNCIO pago. ${TITULO}`;
-const contexto = { contact: { name: "Cliente", email: null }, messages: [] } as never;
+const contexto = { contact: { name: "Client", email: null }, messages: [] } as never;
 
 describe("o bloco de origem chega ao ritual de abertura", () => {
   it("ritualBlocks com origem ⇒ cabeçalho e conteúdo", () => {
@@ -81,7 +81,7 @@ describe("o turno inbound lê o anúncio e o entrega à abertura", () => {
         return { rows: [{ source: "meta_ads", title: TITULO, body: "Saídas em outubro", created_at: new Date() }] };
       }
       if (/from contacts where organization_id = \$1 and id = \$2/.test(sql)) {
-        return { rows: [{ name: "Cliente", display_name: null, email: null, phone_number: "5511999999999", tags: [], is_blocked: false, is_personal: false, source: "meta_ads", consent: null, is_anonymized: false }] };
+        return { rows: [{ name: "Client", display_name: null, email: null, phone_number: "5511999999999", tags: [], is_blocked: false, is_personal: false, source: "meta_ads", consent: null, is_anonymized: false }] };
       }
       if (sql.includes("from conversations") && sql.includes("is_group = false")) return { rows: [{ id: CONVERSA }] };
       if (sql.includes("playbook_pointers")) return { rows: [{ layer: "platform", version_id: "v1", content: "p" }] };

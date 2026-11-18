@@ -110,7 +110,7 @@ export function varrer(nomeDoArquivo: string, sql: string): Indice[] {
       {
         arquivo: nomeDoArquivo,
         linha,
-        nome: /create unique index(?: if not exists)? ([a-z0-9_]+)/.exec(n)?.[1] ?? "(sem nome)",
+        nome: /create unique index(?: if not exists)? ([a-z0-9_]+)/.exec(n)?.[1] ?? "(no name)",
         ignoraMesclado: n.includes("is_merged_into is null"),
       },
     ];

@@ -91,8 +91,8 @@ describe("relatório por etiqueta na tela", () => {
     montar();
 
     // As DUAS abas existem no menu da tela — a nova não é um link solto.
-    expect(screen.getByRole("tab", { name: "Atividades" })).toBeTruthy();
-    expect(screen.getByRole("tab", { name: "Por etiqueta" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Activities" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "By tag" })).toBeTruthy();
 
     await screen.findByTestId("tabela-por-etiqueta");
 
@@ -134,7 +134,7 @@ describe("relatório por etiqueta na tela", () => {
     });
     montar();
 
-    expect(await screen.findByText("Nenhuma conversa com etiqueta neste período")).toBeTruthy();
+    expect(await screen.findByText("No tagged conversations in this period")).toBeTruthy();
     expect(screen.queryByTestId("tabela-por-etiqueta")).toBeNull();
   });
 
@@ -148,7 +148,7 @@ describe("relatório por etiqueta na tela", () => {
     });
     montar();
 
-    expect(await screen.findByText("Nenhuma etiqueta em uso")).toBeTruthy();
+    expect(await screen.findByText("No tags in use")).toBeTruthy();
   });
 
   it("corte da rota avisa que os NÚMEROS contam só as conversas mais recentes", async () => {
@@ -158,7 +158,7 @@ describe("relatório por etiqueta na tela", () => {
     // A tabela é agregada: não há "lista" que mostre só os recentes. O que o
     // corte faz é deixar de fora da CONTA as conversas mais antigas do período.
     expect(await screen.findByTestId("aviso-de-corte")).toHaveTextContent(
-      "O período passou do limite de leitura: os números contam só as conversas mais recentes.",
+      "The period exceeded the read limit: the numbers count only the most recent conversations.",
     );
   });
 
@@ -176,7 +176,7 @@ describe("relatório por etiqueta na tela", () => {
     const rotulos = Array.from(linha!.querySelectorAll("td"))
       .map((td) => td.getAttribute("data-rotulo"))
       .filter((r) => r !== null);
-    expect(rotulos).toEqual(["Conversas", "Abertas", "Resolvidas", "Espera média"]);
+    expect(rotulos).toEqual(["Conversations", "Open", "Resolved", "Average wait"]);
     expect(rotulos).toEqual(cabecalhos.slice(1, 5));
 
     const classes = (el: Element) => (el.getAttribute("class") ?? "").split(/\s+/);
@@ -191,7 +191,7 @@ describe("relatório por etiqueta na tela", () => {
     vi.mocked(apiClient.get).mockRejectedValue(new Error("boom"));
     montar();
 
-    expect(await screen.findByText("Erro ao carregar o relatório.")).toBeTruthy();
+    expect(await screen.findByText("Error loading the report.")).toBeTruthy();
     expect(screen.queryByTestId("tabela-por-etiqueta")).toBeNull();
   });
 });

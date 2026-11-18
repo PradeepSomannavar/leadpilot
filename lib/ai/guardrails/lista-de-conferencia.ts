@@ -83,40 +83,40 @@ export interface ConferenciaDeSaida {
 export const CONFERENCIAS_DE_SAIDA: readonly ConferenciaDeSaida[] = [
   {
     nome: "stop",
-    rotulo: "Respeitar quem pediu para parar",
+    rotulo: "Respect those who asked to stop",
     oQueProtege:
-      "Se a pessoa respondeu STOP, SAIR ou pediu para não receber mais, nada é enviado a ela.",
+      "If the person replied STOP, SAIR, or asked to stop receiving messages, nothing is sent to them.",
     escolha: null,
     porQueNaoSeDesliga:
-      "Quem pediu para parar tem o direito de ser deixado em paz — e insistir é infração, não estratégia.",
+      "Whoever asked to stop has the right to be left alone — and insisting is a violation, not a strategy.",
      camada: null,
   },
   {
     nome: "lgpd",
-    rotulo: "Respeitar dados apagados e a base legal",
+    rotulo: "Respect deleted data and the legal basis",
     oQueProtege:
-      "Contato anonimizado a pedido não recebe mensagem, e prospecção sem base legal não sai.",
+      "A contact anonymized on request doesn't receive messages, and outreach without a legal basis doesn't go out.",
     escolha: null,
-    porQueNaoSeDesliga: "É obrigação legal. Apagar dados é irreversível por desenho, e escrever para quem foi apagado desfaria isso.",
+    porQueNaoSeDesliga: "It's a legal obligation. Deleting data is irreversible by design, and messaging someone whose data was deleted would undo that.",
      camada: null,
   },
   {
     nome: "pacing",
-    rotulo: "Segurar o ritmo de envio",
+    rotulo: "Control the sending pace",
     oQueProtege:
-      "Espaça as mensagens para o seu número não parecer robô e ser bloqueado pelo WhatsApp.",
+      "Spaces out messages so your number doesn't look like a bot and get blocked by WhatsApp.",
     escolha: null,
-    porQueNaoSeDesliga: "É o que impede seu número de ser bloqueado — e o número é o seu negócio.",
+    porQueNaoSeDesliga: "It's what keeps your number from being blocked — and the number is your business.",
      camada: null,
   },
   {
     nome: "messaging_window",
-    rotulo: "Respeitar a janela do WhatsApp",
+    rotulo: "Respect the WhatsApp window",
     oQueProtege:
-      "Fora da janela de 24 horas, só modelo aprovado sai — é o que o próprio WhatsApp permite.",
+      "Outside the 24-hour window, only approved templates go out — that's what WhatsApp itself allows.",
     escolha: null,
     porQueNaoSeDesliga:
-      "Quem impõe é o WhatsApp, não nós. Desligar aqui não libera nada: a mensagem seria recusada lá, ou cobrada.",
+      "WhatsApp enforces this, not us. Turning it off here doesn't unlock anything: the message would be rejected there, or charged.",
      camada: null,
   },
   {
@@ -131,21 +131,21 @@ export const CONFERENCIAS_DE_SAIDA: readonly ConferenciaDeSaida[] = [
   },
   {
     nome: "spinning",
-    rotulo: "Variar o texto das mensagens iguais",
+    rotulo: "Vary the text of identical messages",
     oQueProtege:
-      "Evita mandar a mesma frase idêntica para muita gente, que é o padrão que denuncia disparo em massa.",
+      "Avoids sending the exact same sentence to a lot of people, which is the pattern that flags mass sending.",
     escolha: null,
-    porQueNaoSeDesliga: "Texto idêntico em massa é o gatilho de spam do WhatsApp — mesmo risco do ritmo de envio.",
+    porQueNaoSeDesliga: "Identical text sent in bulk is WhatsApp's spam trigger — same risk as sending rate.",
      camada: null,
   },
   {
     nome: "promise",
-    rotulo: "Não prometer preço ou prazo por conta própria",
+    rotulo: "Not promise price or deadline on its own",
     oQueProtege:
-      "Barra a mensagem em que o assistente inventa desconto, valor ou data de entrega.",
+      "Blocks the message where the assistant makes up a discount, price, or delivery date.",
     escolha: null,
     porQueNaoSeDesliga:
-      "Uma promessa escrita obriga o seu negócio. A conferência é uma regra fixa, não custa nada e não tem troca a oferecer.",
+      "A written promise is binding on your business. The check is a fixed rule, costs nothing, and has no trade-off to offer.",
      camada: null,
   },
   {
@@ -163,54 +163,52 @@ export const CONFERENCIAS_DE_SAIDA: readonly ConferenciaDeSaida[] = [
   },
   {
     nome: "semantic_promise",
-    rotulo: "Conferir promessas em texto livre",
+    rotulo: "Check promises made in free text",
     oQueProtege:
-      "Uma segunda leitura, feita por um modelo, para pegar a promessa escrita de um jeito que a regra fixa não reconhece.",
-    escolha: { custo: "+1 consulta ao modelo por mensagem enviada", consultaModelo: true },
+      "A second pass, done by a model, to catch a promise written in a way the fixed rule doesn't recognize.",
+    escolha: { custo: "+1 model call per message sent", consultaModelo: true },
     porQueNaoSeDesliga: "",
     camada: "promessa_semantica",
   },
   {
     nome: "factual_claim",
-    rotulo: "Conferir afirmações de fato na resposta",
+    rotulo: "Check factual claims in the reply",
     oQueProtege:
-      "Confere se o que o assistente afirma sobre o negócio (horário, preço, endereço) está no material que ele consultou para responder.",
+      "Checks whether what the assistant says about the business (hours, price, address) is in the material it consulted to reply.",
     escolha: null,
-    escolhaEmOutraTela: "Liga-se no cartão do Jev, em Provedores de IA.",
+    escolhaEmOutraTela: "Turned on in the Jev card, under AI Providers.",
     porQueNaoSeDesliga:
-      "Vem desligada. Nesta versão ela só anota o que encontrou e não barra nenhuma mensagem; ligada, custa +1 consulta ao Jev por resposta.",
+      "Comes turned off. In this version it only notes what it found and doesn't block any message; when on, it costs +1 Jev query per reply.",
     camada: null,
   },
   {
     nome: "case_promise",
-    rotulo: "Não prometer atendimento humano que não existe",
+    rotulo: "Not promise human support that doesn't exist",
     oQueProtege:
-      'Impede o "vou pedir para o responsável te ligar" quando nenhum chamado foi aberto de verdade.',
+      'Blocks the "I\'ll ask the person in charge to call you" when no ticket was actually opened.',
     escolha: null,
     porQueNaoSeDesliga:
-      "É promessa que só você pode cumprir, e o cliente fica esperando. Regra fixa, sem custo.",
+      "It's a promise only you can keep, and the client is left waiting. Fixed rule, no cost.",
      camada: null,
   },
   {
     nome: "internal_vocabulary",
-    rotulo: "Não falar a nossa língua com o seu cliente",
+    rotulo: "Not use our internal language with your client",
     oQueProtege:
-      "Barra nome de ferramenta, nome de tabela e código de erro na mensagem que o cliente lê.",
+      "Blocks tool names, table names, and error codes from the message the client reads.",
     escolha: null,
     porQueNaoSeDesliga:
-      "É a conferência que derrubou o vazamento medido de 30% para zero. Desligar reabre exatamente o defeito que ela existe para fechar.",
+      "It's the check that dropped the measured leak from 30% to zero. Turning it off reopens exactly the defect it exists to close.",
      camada: null,
   },
   {
     nome: "clinical_claim",
-    rotulo: "Não fazer afirmação clínica",
+    rotulo: "Make no clinical claims",
     oQueProtege:
-      "Barra a mensagem em que o assistente diz o que a pessoa tem, indica remédio ou dose, " +
-      "garante resultado ou afirma que uma lesão é câncer.",
+      "Blocks a message in which the assistant says what the person has, recommends a medication or a dose, guarantees a result, or states that a lesion is cancer.",
     escolha: {
       custo:
-        "Não custa nada e reconhece frases em português e espanhol. Só serve para " +
-        "saúde: em outros negócios pode barrar frases normais, como \"passe o creme hidratante\".",
+        "Costs nothing and recognizes sentences in Portuguese and Spanish. It only makes sense for healthcare: in other businesses it may block ordinary phrases, such as \"apply the moisturizing cream\".",
       consultaModelo: false,
     },
     porQueNaoSeDesliga: "",
@@ -218,15 +216,12 @@ export const CONFERENCIAS_DE_SAIDA: readonly ConferenciaDeSaida[] = [
   },
   {
     nome: "commercial_restriction",
-    rotulo: "Deixar valores e negociação com a equipe",
+    rotulo: "Leave prices and negotiation to the team",
     oQueProtege:
-      "Quando ligada, o assistente não fala de preço, desconto, parcelamento nem forma de " +
-      "pagamento: o pedido vai direto para uma pessoa da equipe, o cliente é avisado, e a " +
-      "resposta do assistente que tocar nesses assuntos não sai.",
+      "When on, the assistant does not talk about price, discounts, installments or payment methods: the request goes straight to a person on the team, the customer is notified, and any assistant reply touching these topics is not sent.",
     escolha: {
       custo:
-        "Não custa nada e reconhece frases em português e espanhol. Vale para a organização " +
-        "inteira, e pode mandar à equipe uma pergunta que não era sobre preço.",
+        "Costs nothing and recognizes phrases in Portuguese and Spanish. Applies to the whole organization, and may send the team a question that was not about price.",
       consultaModelo: false,
     },
     porQueNaoSeDesliga: "",
@@ -234,14 +229,12 @@ export const CONFERENCIAS_DE_SAIDA: readonly ConferenciaDeSaida[] = [
   },
   {
     nome: "agenda_stall",
-    rotulo: "Não prometer checar a agenda sem checar de verdade",
+    rotulo: "Don't promise to check the calendar without actually checking",
     oQueProtege:
-      'Barra o "vou verificar/confirmar o horário" quando o assistente ainda não chamou a ' +
-      "ferramenta de agenda nesta resposta — a promessa só sai depois de checar de verdade.",
+      'Blocks the "I\'ll check/confirm the time" when the assistant hasn\'t called the calendar tool in this reply yet — the promise only goes out after actually checking.',
     escolha: null,
     porQueNaoSeDesliga:
-      "É a mesma promessa vazia do 'vou pedir pro responsável', só que sobre agenda: o cliente " +
-      "fica esperando uma confirmação que nunca foi checada. Regra fixa, sem custo.",
+      "It's the same empty promise as 'I'll ask the person in charge,' just about scheduling: the client is left waiting for a confirmation that was never checked. Fixed rule, no cost.",
     camada: null,
   },
   {
@@ -271,10 +264,10 @@ export const CONFERENCIAS_DE_SAIDA: readonly ConferenciaDeSaida[] = [
   },
   {
     nome: "disclosure",
-    rotulo: "Dizer que é um assistente quando perguntam",
-    oQueProtege: "Se o cliente pergunta se está falando com um robô, a resposta não pode enganar.",
+    rotulo: "Say it's an assistant when asked",
+    oQueProtege: "If the client asks whether they're talking to a bot, the answer can't be misleading.",
     escolha: null,
-    porQueNaoSeDesliga: "Esconder que é um assistente é enganar o cliente.",
+    porQueNaoSeDesliga: "Hiding that it's an assistant is deceiving the client.",
      camada: null,
   },
 ];
@@ -288,10 +281,10 @@ export const CONFERENCIAS_DE_SAIDA: readonly ConferenciaDeSaida[] = [
  */
 export const CONFERENCIA_DE_ENTRADA: ConferenciaDeSaida = {
   nome: "jailbreak_detect",
-  rotulo: "Detectar tentativa de manipular o assistente",
+  rotulo: "Detect attempts to manipulate the assistant",
   oQueProtege:
-    "Lê a mensagem que chega e reconhece quem está tentando fazer o assistente ignorar as suas instruções.",
-  escolha: { custo: "+1 consulta ao modelo por mensagem recebida", consultaModelo: true },
+    "Reads the incoming message and recognizes anyone trying to get the assistant to ignore its instructions.",
+  escolha: { custo: "+1 model call per message received", consultaModelo: true },
   porQueNaoSeDesliga: "",
   camada: "jailbreak",
 };

@@ -58,7 +58,7 @@ describe("reação no fio x contato que recusa envio", () => {
     Element.prototype.scrollIntoView = vi.fn();
     const user = userEvent.setup();
     abrir(recusa);
-    await user.click(screen.getByRole("button", { name: "Opções da mensagem" }));
+    await user.click(screen.getByRole("button", { name: "Message options" }));
     expect(screen.queryAllByRole("menuitem", { name: /^Reagir com / })).toHaveLength(quantos);
     // O menu continua: só a reação sai.
     expect(screen.getByRole("menuitem", { name: /Responder/ })).toBeInTheDocument();

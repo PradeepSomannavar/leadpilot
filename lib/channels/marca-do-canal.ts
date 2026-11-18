@@ -72,7 +72,7 @@ const MARCAS: Record<CanalConhecido, MarcaDeCanal> = {
  */
 const SEM_MARCA: MarcaDeCanal = {
   id: "unknown",
-  rotulo: "Canal",
+  rotulo: "Channel",
   cor: "var(--color-text-muted)",
   Icone: null,
 };
@@ -94,5 +94,5 @@ export function marcaDoCanal(canal?: string | null): MarcaDeCanal {
 export function rotuloAcessivelDoCanal(marca: MarcaDeCanal, idioma: Idioma): string {
   const nome = traduzir(marca.rotulo, idioma);
   if (marca.id === "unknown") return nome;
-  return `${traduzir("Canal", idioma)}: ${nome}`;
+  return `${traduzir("Channel", idioma)}: ${nome}`;
 }

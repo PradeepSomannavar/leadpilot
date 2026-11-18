@@ -46,14 +46,14 @@ export async function semear(c: Contexto) {
 
   semErro(await db.from("payment_methods").upsert([
     { id: id(2, 1), organization_id: org, name: "Pix", account_id: CONTA.banco, is_active: true },
-    { id: id(2, 2), organization_id: org, name: "Dinheiro", account_id: CONTA.caixa, is_active: true },
+    { id: id(2, 2), organization_id: org, name: "Money", account_id: CONTA.caixa, is_active: true },
     { id: id(2, 3), organization_id: org, name: "Cartão de crédito", account_id: null, is_active: true },
   ], { onConflict: "id" }), "formas de pagamento");
 
   semErro(await db.from("account_plans").upsert([
     { id: id(3, 1), organization_id: org, name: "Consultas e sessões", direction: "in", is_active: true },
     { id: id(3, 2), organization_id: org, name: "Convênios", direction: "in", is_active: true },
-    { id: id(3, 3), organization_id: org, name: "Aluguel", direction: "out", is_active: true },
+    { id: id(3, 3), organization_id: org, name: "Rent", direction: "out", is_active: true },
     { id: id(3, 4), organization_id: org, name: "Material de consumo", direction: "out", is_active: true },
   ], { onConflict: "id" }), "planos de contas");
 

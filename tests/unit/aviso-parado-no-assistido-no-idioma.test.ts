@@ -62,8 +62,8 @@ describe("aviso de automação parada no assistido", () => {
   });
 
   it("organização em português (ou sem idioma): o texto de antes", async () => {
-    await avisarAcoesParadas(admin(null), { ...entrada, ruleName: "Proposta enviada", tipos: ["send_email"] });
-    expect(inseridos[0]!.title).toBe("Automação esperando aprovação para falar com o cliente");
+    await avisarAcoesParadas(admin(null), { ...entrada, ruleName: "Sent proposal", tipos: ["send_email"] });
+    expect(inseridos[0]!.title).toBe("Automation waiting for approval to talk to the customer");
     expect(inseridos[0]!.body).toBe(
       'Uma ação da IA no modo assistido disparou a automação "Proposta enviada", e o que fala com o cliente ficou parado (e-mail). O resto da automação já rodou. Dispare se quiser que a mensagem saia; marque como resolvido para descartar.',
     );
@@ -81,7 +81,7 @@ describe("aviso de sequência parada no assistido", () => {
 
   it("organização em português: o texto de antes", async () => {
     await avisarSequenciaParada(admin("pt-BR"), { organizationId: ORG, leadId: "lead-1", quantas: 2 });
-    expect(inseridos[0]!.title).toBe("Sequência esperando aprovação para falar com o cliente");
+    expect(inseridos[0]!.title).toBe("Sequence waiting for approval to talk to the customer");
     expect(String(inseridos[0]!.body)).toContain("em 2 sequências de follow-up");
   });
 });

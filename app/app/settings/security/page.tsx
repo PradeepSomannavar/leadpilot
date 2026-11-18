@@ -77,10 +77,10 @@ export default async function SecurityPage() {
 
   return (
     <div className="flex h-full flex-col gap-6 p-6">
-      <CabecalhoDaSubTela titulo={traduzir("Segurança", idioma)} idioma={idioma}>
+      <CabecalhoDaSubTela titulo={traduzir("Security", idioma)} idioma={idioma}>
         <p className="text-sm text-muted-foreground">
           {traduzir(
-            "A verificação em duas etapas da sua conta, os códigos de recuperação e as sessões abertas.",
+            "Your account's two-step verification, recovery codes, and open sessions.",
             idioma,
           )}
         </p>

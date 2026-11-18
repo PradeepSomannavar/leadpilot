@@ -105,18 +105,18 @@ describe("MetaDoMesPanel", () => {
     });
     expect(container.querySelector('[data-meta="percentual"]')?.textContent).toBe("150%");
     expect(container.querySelector('[data-meta="falta"]')).toBeNull();
-    expect(container.textContent).toContain("Meta atingida.");
+    expect(container.textContent).toContain("Goal reached.");
     const barra = container.querySelector('[data-meta="barra"]') as HTMLElement | null;
     expect(barra!.style.width).toBe("100%");
   });
 
   it("sem meta: explica e oferece a porta do cadastro (nunca um zero mudo)", () => {
     const { container } = renderizar({ estado: "vazio", metas: [], periodo: null });
-    expect(container.textContent).toContain("Nenhuma meta cadastrada para este mês.");
+    expect(container.textContent).toContain("No goal registered for this month.");
     expect(container.textContent).toContain("Configurações › Meta de vendas");
     expect(container.querySelector('[data-meta="realizado"]')).toBeNull();
     expect(container.querySelector('[data-meta="alvo"]')).toBeNull();
-    const porta = screen.getByRole("link", { name: "Definir a meta" });
+    const porta = screen.getByRole("link", { name: "Set the goal" });
     expect(porta.getAttribute("href")).toBe("/app/settings/metas");
   });
 
@@ -127,8 +127,8 @@ describe("MetaDoMesPanel", () => {
       periodo: null,
       podeConfigurar: false,
     });
-    expect(screen.queryByRole("link", { name: "Definir a meta" })).toBeNull();
-    expect(container.textContent).toContain("Só quem administra a empresa define a meta.");
+    expect(screen.queryByRole("link", { name: "Set the goal" })).toBeNull();
+    expect(container.textContent).toContain("Only whoever manages the company sets the goal.");
   });
 
   it("carregando: a silhueta anuncia a espera em vez de um traço vazio", () => {
@@ -159,8 +159,8 @@ describe("MetaDoMesPanel", () => {
     expect(
       container.querySelector('[data-valores="recorrente-mensal"]')?.textContent,
     ).toContain("500,00");
-    expect(container.textContent).toContain("Vendido único");
-    expect(container.textContent).toContain("Recorrência nova (mensal)");
+    expect(container.textContent).toContain("One-time sold");
+    expect(container.textContent).toContain("New recurring (monthly)");
     expect(container.textContent).toContain("1 negócio com recorrência");
     // A fronteira: 3.500 não existe em lugar nenhum do painel.
     expect(container.textContent).not.toContain("3.500");

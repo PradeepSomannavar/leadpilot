@@ -53,7 +53,7 @@ function aviso(motivo: "perda_sem_motivo" | "fora_do_escopo") {
   const a = avisoDoEspelhoRecusado({
     motivo,
     detalhe: "detalhe",
-    etapaDeDestino: "Perdido",
+    etapaDeDestino: "Lost",
   });
   if (!a) throw new Error(`esperava aviso para ${motivo}`);
   return a;

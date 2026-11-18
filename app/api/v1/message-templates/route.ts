@@ -48,7 +48,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
     .order("ordem", { ascending: true })
     .order("updated_at", { ascending: false })
     .order("id", { ascending: true });
-  if (error) return fail("internal_error", "Erro ao listar templates.", 500, { requestId });
+  if (error) return fail("internal_error", "Error listing templates.", 500, { requestId });
   return ok(data ?? [], { requestId });
 }
 
@@ -65,7 +65,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const raw = await req.json().catch(() => null);
   const parsed = createTemplateSchema.safeParse(raw);
   if (!parsed.success) {
-    return fail("validation_failed", t("Dados inválidos."), 422, {
+    return fail("validation_failed", t("Invalid data."), 422, {
       requestId,
       details: parsed.error.flatten().fieldErrors as Record<string, unknown>,
     });
@@ -75,7 +75,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   // banco em org.role — reusar em vez de uma 2ª chamada/RPC. A RLS with_check
   // barra de qualquer forma; isto só dá um erro claro antes do insert.
   if (shared && !roleAtLeast(org.role, "manager")) {
-    return fail("forbidden", t("Só manager+ cria template compartilhado."), 403, { requestId });
+    return fail("forbidden", t("Only manager+ can create a shared template."), 403, { requestId });
   }
   // Idempotency-Key, quando vem, tem de ser UUID — mesma régua de
   // `admin/tenants` e do contrato (spec 01 §7.3). Chave malformada não vira
@@ -92,13 +92,13 @@ export async function POST(req: NextRequest): Promise<Response> {
   // devolve 422 dizendo QUAL campo está errado.
   try {
     if (!(await grupoDaOrganizacao(supabase, org.orgId, grupo_id))) {
-      return fail("validation_failed", t("Dados inválidos."), 422, {
+      return fail("validation_failed", t("Invalid data."), 422, {
         requestId,
-        details: { grupo_id: [t("Grupo que não pertence a esta organização.")] },
+        details: { grupo_id: [t("Group that doesn't belong to this organization.")] },
       });
     }
   } catch {
-    return fail("internal_error", "Erro ao criar template.", 500, { requestId });
+    return fail("internal_error", "Error creating template.", 500, { requestId });
   }
 
   /**
@@ -118,7 +118,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       .order("ordem", { ascending: true })
       .limit(1)
       .maybeSingle();
-    if (erroPrimeira) throw new Error("Erro ao criar template.");
+    if (erroPrimeira) throw new Error("Error creating template.");
     const menor = (primeira as { ordem: number } | null)?.ordem ?? null;
     // `posicaoEntre(null, x)` nunca é `null`: só o empate entre DUAS vizinhas é.
     const ordem = posicaoEntre(null, menor)!;
@@ -148,7 +148,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       })
       .select(COLS)
       .single();
-    if (error || !data) throw new Error("Erro ao criar template.");
+    if (error || !data) throw new Error("Error creating template.");
 
     void audit({
       action: "template.created",
@@ -168,7 +168,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     try {
       return ok(await criar(), { requestId, status: 201 });
     } catch {
-      return fail("internal_error", "Erro ao criar template.", 500, { requestId });
+      return fail("internal_error", "Error creating template.", 500, { requestId });
     }
   }
 
@@ -185,7 +185,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     if (desfecho.tipo === "conflito")
       return fail(
         "idempotency_conflict",
-        t("Esta chave de idempotência já foi usada com outro conteúdo."),
+        t("This idempotency key has already been used with different content."),
         409,
         { requestId },
       );
@@ -198,7 +198,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     if (desfecho.tipo === "em_curso")
       return fail(
         "idempotency_in_progress",
-        t("A mesma requisição ainda está em curso. Tente de novo em instantes."),
+        t("The same request is still in progress. Try again in a moment."),
         409,
         { requestId },
       );
@@ -210,6 +210,6 @@ export async function POST(req: NextRequest): Promise<Response> {
     // rotas por causa de uma.
     return ok(desfecho.resposta, { requestId, status: 201 });
   } catch {
-    return fail("internal_error", "Erro ao criar template.", 500, { requestId });
+    return fail("internal_error", "Error creating template.", 500, { requestId });
   }
 }

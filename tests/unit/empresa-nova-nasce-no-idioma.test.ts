@@ -227,7 +227,7 @@ describe("ensureTenantForUser — a empresa nasce com o perfil", () => {
       id: "u-2",
       email: "dono@loja.com.br",
       user_metadata: {
-        org_name: "Loja",
+        org_name: "Store",
         idioma_do_cadastro: "pt-BR",
         fuso_do_cadastro: "Europe/Madrid",
       },

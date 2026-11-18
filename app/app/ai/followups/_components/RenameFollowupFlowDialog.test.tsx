@@ -46,10 +46,10 @@ function montar() {
 async function envia(nome: string): Promise<HTMLElement> {
   const user = userEvent.setup({ delay: null });
   montar();
-  const campo = screen.getByLabelText("Nome");
+  const campo = screen.getByLabelText("Name");
   await user.clear(campo);
   await user.type(campo, nome);
-  await user.click(screen.getByRole("button", { name: "Salvar" }));
+  await user.click(screen.getByRole("button", { name: "Save" }));
   return campo;
 }
 
@@ -57,11 +57,11 @@ describe("RenameFollowupFlowDialog — o PATCH que falha não pode sumir", () =>
   beforeEach(() => renomear.mockReset());
 
   it("mostra a mensagem do servidor e mantém o nome digitado", async () => {
-    respondeCom((opts) => opts.onError?.(new Error("Já existe um fluxo com este nome.")));
+    respondeCom((opts) => opts.onError?.(new Error("A flow with this name already exists.")));
 
     const campo = await envia("Outro nome");
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Já existe um fluxo com este nome.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("A flow with this name already exists.");
     expect(campo).toHaveValue("Outro nome");
   });
 
@@ -71,7 +71,7 @@ describe("RenameFollowupFlowDialog — o PATCH que falha não pode sumir", () =>
     await envia("Qualquer coisa");
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Não consegui renomear o fluxo. Tente de novo.",
+      "Couldn't rename the flow. Try again.",
     );
   });
 

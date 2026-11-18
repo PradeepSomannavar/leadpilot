@@ -193,7 +193,7 @@ describe("blueprint de respostas rápidas: ida e volta", () => {
         id: "b",
         organization_id: ORIGEM,
         owner_user_id: null,
-        title: "Preço",
+        title: "Price",
         body: "R$ 100",
         shortcut: null,
         mostrar_na_barra: false,
@@ -205,7 +205,7 @@ describe("blueprint de respostas rápidas: ida e volta", () => {
         id: "c",
         organization_id: ORIGEM,
         owner_user_id: null,
-        title: "Endereço",
+        title: "Address",
         body: "Rua X",
         shortcut: "end",
         mostrar_na_barra: true,
@@ -240,8 +240,8 @@ describe("blueprint de respostas rápidas: ida e volta", () => {
     const arquivo = await respostaDoExport.json();
     expect(arquivo.itens.map((item: { titulo: string }) => item.titulo)).toEqual([
       "Boas-vindas",
-      "Preço",
-      "Endereço",
+      "Price",
+      "Address",
     ]);
 
     // ── VOLTA: o destino é outra organização, e está vazia ───────────────────
@@ -252,7 +252,7 @@ describe("blueprint de respostas rápidas: ida e volta", () => {
 
     // ── O QUE O DESTINO LISTA ────────────────────────────────────────────────
     const doDestino = linhas.filter((linha) => linha.organization_id === DESTINO);
-    expect(doDestino.map((linha) => linha.title)).toEqual(["Boas-vindas", "Preço", "Endereço"]);
+    expect(doDestino.map((linha) => linha.title)).toEqual(["Boas-vindas", "Price", "Address"]);
     expect(doDestino.map((linha) => linha.body)).toEqual(["Olá!", "R$ 100", "Rua X"]);
     expect(doDestino.map((linha) => linha.shortcut)).toEqual(["bv", null, "end"]);
     expect(doDestino.map((linha) => linha.mostrar_na_barra)).toEqual([true, false, true]);

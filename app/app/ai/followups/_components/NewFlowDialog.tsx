@@ -51,7 +51,7 @@ export function NewFlowDialog({ open, onOpenChange, surface }: Props) {
         setErro(
           err instanceof Error && err.message
             ? t(err.message)
-            : t("Não consegui criar o fluxo. Tente de novo."),
+            : t("Couldn't create the flow. Try again."),
         );
       },
     });
@@ -71,22 +71,22 @@ export function NewFlowDialog({ open, onOpenChange, surface }: Props) {
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
-            {deAtendimento ? t("Novo fluxo de atendimento") : t("Novo fluxo de follow-up")}
+            {deAtendimento ? t("New support flow") : t("New follow-up flow")}
           </DialogTitle>
           <DialogDescription>
             {deAtendimento
-              ? t("Nasce como rascunho. Você cadastra as perguntas e a finalização no editor em seguida.")
-              : t("Nasce como rascunho. Você monta as etapas no editor visual em seguida.")}
+              ? t("Starts as a draft. You add the questions and the closing step in the editor next.")
+              : t("It starts as a draft. You'll build the stages in the visual editor next.")}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={onSubmit} className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="flow-name">{t("Nome")}</Label>
+            <Label htmlFor="flow-name">{t("Name")}</Label>
             <Input
               id="flow-name"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder={t("Ex: Recuperação de carrinho abandonado")}
+              placeholder={t("E.g.: Abandoned cart recovery")}
               maxLength={80}
               required
               autoFocus
@@ -104,10 +104,10 @@ export function NewFlowDialog({ open, onOpenChange, surface }: Props) {
               onClick={() => onOpenChange(false)}
               disabled={create.isPending}
             >
-              {t("Cancelar")}
+              {t("Cancel")}
             </Button>
             <Button type="submit" disabled={create.isPending || name.trim().length === 0}>
-              {create.isPending ? t("Criando…") : t("Criar fluxo")}
+              {create.isPending ? t("Creating…") : t("Create flow")}
             </Button>
           </DialogFooter>
         </form>

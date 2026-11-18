@@ -313,14 +313,14 @@ describe("POST /api/v1/conversations/bulk", () => {
         id: CONV_B,
         feito: false,
         codigo: "not_found",
-        motivo: "Conversa não encontrada.",
+        motivo: "Conversation not found.",
         request_id: expect.any(String),
       },
       {
         id: CONV_FANTASMA,
         feito: false,
         codigo: "not_found",
-        motivo: "Conversa não encontrada.",
+        motivo: "Conversation not found.",
         request_id: expect.any(String),
       },
     ]);
@@ -536,7 +536,7 @@ describe("POST /api/v1/conversations/bulk", () => {
     expect(corpo.data.resultados?.[0]).toMatchObject({
       feito: false,
       codigo: "not_found",
-      motivo: "Conversa não encontrada.",
+      motivo: "Conversation not found.",
     });
   });
 

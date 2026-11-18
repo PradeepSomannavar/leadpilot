@@ -50,13 +50,13 @@ export function ConfiguracaoDeCampanhas() {
           className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-text"
         >
           <ArrowBendUpLeft size={14} aria-hidden />
-          {t("Campanhas")}
+          {t("Campaigns")}
         </Link>
       </div>
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">{t("Configuração de campanhas")}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("Campaign settings")}</h1>
         <p className="text-sm text-muted-foreground">
-          {t("O que vale para todas as campanhas, e não para uma só.")}
+          {t("What applies to all campaigns, not just one.")}
         </p>
       </header>
 
@@ -96,14 +96,14 @@ function Padroes() {
   return (
     <Card className="space-y-4 p-4">
       <div>
-        <h2 className="font-medium">{t("Padrões desta organização")}</h2>
+        <h2 className="font-medium">{t("This organization's defaults")}</h2>
         <p className="text-sm text-muted-foreground">
-          {t("Campo vazio significa herdar o número. Toda campanha nova nasce com estes valores e pode ficar mais devagar, nunca mais rápida.")}
+          {t("An empty field means it inherits from the number. Every new campaign starts with these values and can only get slower, never faster.")}
         </p>
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="atribuicao">{t("Contar como resposta até (horas depois do envio)")}</Label>
+        <Label htmlFor="atribuicao">{t("Count as a reply for up to (hours after sending)")}</Label>
         <Input
           id="atribuicao"
           type="number"
@@ -113,23 +113,23 @@ function Padroes() {
           onChange={(e) => setAtribuicao(e.target.value)}
         />
         <p className="text-sm text-muted-foreground">
-          {t("Uma mensagem que chega depois desse prazo é conversa nova, não resposta à campanha. Isso muda o número de respostas que a tela mostra, inclusive das campanhas já enviadas.")}
+          {t("A message that arrives after this deadline is a new conversation, not a reply to the campaign. This changes the number of replies the screen shows, including for campaigns already sent.")}
         </p>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <Campo id="p-intervalo" rotulo={t("Intervalo mínimo entre mensagens (segundos)")} valor={intervalo} onChange={setIntervalo} />
-        <Campo id="p-dia" rotulo={t("Máximo por dia")} valor={tetoDia} onChange={setTetoDia} />
-        <Campo id="p-hora" rotulo={t("Máximo por hora")} valor={tetoHora} onChange={setTetoHora} />
+        <Campo id="p-intervalo" rotulo={t("Minimum interval between messages (seconds)")} valor={intervalo} onChange={setIntervalo} />
+        <Campo id="p-dia" rotulo={t("Maximum per day")} valor={tetoDia} onChange={setTetoDia} />
+        <Campo id="p-hora" rotulo={t("Maximum per hour")} valor={tetoHora} onChange={setTetoHora} />
         <div />
-        <Campo id="p-inicio" rotulo={t("Enviar só a partir das (hora)")} valor={inicio} onChange={setInicio} />
-        <Campo id="p-fim" rotulo={t("Parar de enviar às (hora)")} valor={fim} onChange={setFim} />
+        <Campo id="p-inicio" rotulo={t("Send only starting at (time)")} valor={inicio} onChange={setInicio} />
+        <Campo id="p-fim" rotulo={t("Stop sending at (time)")} valor={fim} onChange={setFim} />
       </div>
 
       <p className="text-sm text-muted-foreground">
-        {t("A proteção do número — ritmo, janela e aquecimento que valem para tudo que sai por ele — fica em")}{" "}
+        {t("The number's protection — pace, window, and warm-up that apply to everything sent through it — lives in")}{" "}
         <Link href="/app/connections" className="underline">
-          {t("Conexões › Proteção de envio")}
+          {t("Connections › Send protection")}
         </Link>
         .
       </p>
@@ -149,10 +149,10 @@ function Padroes() {
             })
           }
         >
-          {salvar.isPending ? t("Salvando…") : t("Salvar padrões")}
+          {salvar.isPending ? t("Saving…") : t("Save defaults")}
         </Button>
         {salvar.isSuccess && !salvar.isPending && (
-          <span className="text-sm text-success-fg">{t("Padrões salvos.")}</span>
+          <span className="text-sm text-success-fg">{t("Defaults saved.")}</span>
         )}
       </div>
     </Card>
@@ -170,16 +170,16 @@ function TextosSalvos() {
   return (
     <Card className="space-y-4 p-4">
       <div>
-        <h2 className="font-medium">{t("Textos salvos")}</h2>
+        <h2 className="font-medium">{t("Saved texts")}</h2>
         <p className="text-sm text-muted-foreground">
-          {t("Copy que você reusa entre campanhas. Mudar um texto aqui não muda mensagem que já foi preparada nem que já foi enviada.")}
+          {t("Copy you reuse across campaigns. Changing a text here doesn't change a message that's already been prepared or already sent.")}
         </p>
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="t-nome">{t("Nome")}</Label>
-        <Input id="t-nome" value={nome} onChange={(e) => setNome(e.target.value)} placeholder={t("Ex.: Primeiro contato — produtor")} />
-        <Label htmlFor="t-corpo">{t("Texto")}</Label>
+        <Label htmlFor="t-nome">{t("Name")}</Label>
+        <Input id="t-nome" value={nome} onChange={(e) => setNome(e.target.value)} placeholder={t("E.g.: First contact — producer")} />
+        <Label htmlFor="t-corpo">{t("Text")}</Label>
         <Textarea id="t-corpo" rows={4} value={corpo} onChange={(e) => setCorpo(e.target.value)} />
         <Button
           size="sm"
@@ -190,7 +190,7 @@ function TextosSalvos() {
             setCorpo("");
           }}
         >
-          {salvar.isPending ? t("Salvando…") : t("Salvar texto")}
+          {salvar.isPending ? t("Saving…") : t("Save text")}
         </Button>
       </div>
 
@@ -202,12 +202,12 @@ function TextosSalvos() {
               <p className="truncate text-sm text-muted-foreground">{texto.body}</p>
             </div>
             <Button size="sm" variant="outline" disabled={apagar.isPending} onClick={() => apagar.mutate(texto.id)}>
-              {t("Apagar")}
+              {t("Delete")}
             </Button>
           </div>
         ))}
         {(q.data ?? []).length === 0 && !q.isLoading && (
-          <p className="py-2 text-sm text-muted-foreground">{t("Nenhum texto salvo ainda.")}</p>
+          <p className="py-2 text-sm text-muted-foreground">{t("No saved text yet.")}</p>
         )}
       </div>
     </Card>
@@ -226,19 +226,19 @@ function ListaDeExclusao() {
   return (
     <Card className="space-y-4 p-4">
       <div>
-        <h2 className="font-medium">{t("Lista de exclusão")}</h2>
+        <h2 className="font-medium">{t("Exclusion list")}</h2>
         <p className="text-sm text-muted-foreground">
-          {t("Números que nenhuma campanha alcança. Diferente de quem pediu para parar: aqui o atendimento continua normal se a pessoa escrever — isto é uma decisão sua, não dela.")}
+          {t("Numbers that no campaign reaches. Different from someone who asked to stop: here, support continues normally if the person writes in — this is your decision, not theirs.")}
         </p>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-2">
-          <Label htmlFor="x-tel">{t("Telefone com DDI e DDD")}</Label>
+          <Label htmlFor="x-tel">{t("Phone with country and area code")}</Label>
           <Input id="x-tel" value={telefone} onChange={(e) => setTelefone(e.target.value)} placeholder={telefoneExemplo} />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="x-motivo">{t("Motivo (opcional)")}</Label>
+          <Label htmlFor="x-motivo">{t("Reason (optional)")}</Label>
           <Input id="x-motivo" value={motivo} onChange={(e) => setMotivo(e.target.value)} />
         </div>
       </div>
@@ -251,7 +251,7 @@ function ListaDeExclusao() {
           setMotivo("");
         }}
       >
-        {excluir.isPending ? t("Salvando…") : t("Excluir das campanhas")}
+        {excluir.isPending ? t("Saving…") : t("Exclude from campaigns")}
       </Button>
 
       <div className="divide-y divide-border">
@@ -259,16 +259,16 @@ function ListaDeExclusao() {
           <div key={e.id} className="flex items-center justify-between gap-3 py-2 text-sm">
             <span>
               {/* Só os últimos dígitos: o número inteiro não volta do servidor. */}
-              {t("termina em")} {e.address_tail ?? "—"}
+              {t("ends in")} {e.address_tail ?? "—"}
               {e.reason ? ` · ${e.reason}` : ""}
             </span>
             <Button size="sm" variant="outline" disabled={tirar.isPending} onClick={() => tirar.mutate(e.id)}>
-              {t("Tirar da lista")}
+              {t("Remove from list")}
             </Button>
           </div>
         ))}
         {(q.data ?? []).length === 0 && !q.isLoading && (
-          <p className="py-2 text-sm text-muted-foreground">{t("Nenhum número excluído.")}</p>
+          <p className="py-2 text-sm text-muted-foreground">{t("No numbers excluded.")}</p>
         )}
       </div>
     </Card>

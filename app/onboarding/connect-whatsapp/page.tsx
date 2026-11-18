@@ -31,16 +31,16 @@ export default async function ConnectWhatsappPage() {
   return (
     <div className="space-y-6">
       <header>
-        <h2 className="text-2xl font-semibold tracking-tight">{traduzir("Dê um telefone a ele", idioma)}</h2>
+        <h2 className="text-2xl font-semibold tracking-tight">{traduzir("Give it a phone number", idioma)}</h2>
         <p className="text-sm text-muted-foreground">
           {traduzir(
-            "É por este número que ele vai atender seus clientes. Se você conecta pelo celular, tenha ele por perto.",
+            "This is the number it'll use to reach your clients. If you're connecting from your phone, keep it nearby.",
             idioma,
           )}
         </p>
       </header>
       <p className="text-sm text-muted-foreground">
-        {traduzir("Novos canais começam em modo de teste. Após concluir a configuração, abra Conexões para autorizar seus números de teste ou liberar o público.", idioma)}
+        {traduzir("New channels start in test mode. After finishing setup, open Connections to authorize your test numbers or open it to the public.", idioma)}
       </p>
       <ConnectWhatsappClient
         wahaConfigured={wahaConfigured}

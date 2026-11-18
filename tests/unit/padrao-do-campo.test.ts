@@ -46,7 +46,7 @@ const IDADES = {
 describe("validaPadraoDoCampo — sem padrão, o campo é o de sempre", () => {
   it("ausência de `padrao` deixa o valor livre, seja ele qual for", () => {
     expect(
-      validaPadraoDoCampo({ key: "obs", label: "Observações" }, "qualquer coisa digitada"),
+      validaPadraoDoCampo({ key: "obs", label: "Notes" }, "qualquer coisa digitada"),
     ).toEqual({
       ok: true,
     });
@@ -153,7 +153,7 @@ describe("mensagemDaRecusa — a frase é DO CAMPO, nunca a genérica", () => {
 describe("recusasDePadrao — o lote que a API e a IA mandam", () => {
   it("só as chaves ESCREVÍDAS e COM definição são avaliadas", () => {
     expect(recusasDePadrao([], { idades: "dois" })).toEqual([]);
-    expect(recusasDePadrao([{ key: "outro", label: "Outro" }], { idades: "dois" })).toEqual([]);
+    expect(recusasDePadrao([{ key: "outro", label: "Other" }], { idades: "dois" })).toEqual([]);
     expect(recusasDePadrao([IDADES], { outro: "dois" })).toEqual([]);
     // Chave sem valor na escrita não é avaliada (o PATCH manda só o que mudou).
     expect(recusasDePadrao([IDADES], {})).toEqual([]);

@@ -63,19 +63,19 @@ type CodigoDeRecusa =
  * tentarem de novo — o único que não conserta nenhum dos três.
  */
 export const MENSAGEM_DA_RECUSA: Record<CodigoDeRecusa, string> = {
-  unauthenticated: "Sua sessão expirou. Entre de novo para continuar.",
-  forbidden_role: "Só o dono da instalação cadastra o servidor externo desta empresa.",
-  forbidden_tenant: "Não foi possível identificar a empresa ativa desta sessão.",
-  mfa_required: "Esta ação exige a verificação em duas etapas.",
-  validation_failed: "Confira o endereço e a chave: um dos dois passou do tamanho aceito.",
+  unauthenticated: "Your session expired. Sign in again to continue.",
+  forbidden_role: "Only the installation owner registers this company's external server.",
+  forbidden_tenant: "Could not identify the active company for this session.",
+  mfa_required: "This action requires two-step verification.",
+  validation_failed: "Check the address and the key: one of them exceeded the accepted length.",
   endpoint_inseguro:
-    "Endereço recusado por segurança: informe um servidor público em https, sem rede interna, sem localhost e sem segredo colado no endereço.",
+    "Address rejected for security: enter a public https server, with no internal network, no localhost and no secret pasted into the address.",
   curinga_nao_aceito:
-    "Curinga não é aceito. Escreva o nome de cada ferramenta de escrita que pode rodar: * ou all liberariam também as ferramentas que o servidor ainda nem anuncia.",
-  upstream_unavailable: "Não foi possível falar com o servidor.",
-  erro_ao_gravar: "Não foi possível salvar. Tente de novo em instantes.",
+    "Wildcards aren't accepted. Write the name of each write tool that can run: * or all would also allow tools the server doesn't even announce yet.",
+  upstream_unavailable: "Couldn't reach the server.",
+  erro_ao_gravar: "We couldn't save. Try again in a moment.",
   sem_servidor:
-    "Nenhum servidor externo respondeu. Salve o endereço e a chave e teste de novo.",
+    "No external server responded. Save the address and key and test again.",
 };
 
 interface FerramentaAnunciada {
@@ -123,7 +123,7 @@ export function CadastroDoServidorMcpExterno({ liberadasIniciais = "" }: { liber
     // com um dos dois em branco removeria o registro e anunciaria "salva".
     // Apagar tem botão próprio; aqui o vazio é recusa de formulário.
     if (endpoint.trim() === "" || chave.trim() === "") {
-      setErro(t("Preencha o endereço e a chave para salvar. Para apagar o registro, use Remover."));
+      setErro(t("Fill in the address and key to save. To delete the record, use Remove."));
       return;
     }
     iniciar(async () => {
@@ -141,7 +141,7 @@ export function CadastroDoServidorMcpExterno({ liberadasIniciais = "" }: { liber
       // chave sobreviver na tela sem que ninguém tenha pedido.
       setChaveCriada(r.chaveUltimos4);
       setChave("");
-      setAviso(t("Configuração salva. Teste a conexão para ver o que o servidor oferece."));
+      setAviso(t("Configuration saved. Test the connection to see what the server offers."));
     });
   }
 
@@ -159,7 +159,7 @@ export function CadastroDoServidorMcpExterno({ liberadasIniciais = "" }: { liber
       setChave("");
       // A liberação de escrita continua gravada (é decisão separada do
       // cadastro): sem servidor registrado, ela não alcança nada.
-      setAviso(t("Servidor externo removido. A IA desta empresa não alcança mais o sistema de fora."));
+      setAviso(t("External server removed. This company's AI can no longer reach the outside system."));
     });
   }
 
@@ -182,16 +182,16 @@ export function CadastroDoServidorMcpExterno({ liberadasIniciais = "" }: { liber
     <div className="flex max-w-2xl flex-col gap-6">
       <Card>
         <CardHeader>
-          <CardTitle>{t("Endereço e chave")}</CardTitle>
+          <CardTitle>{t("Address and key")}</CardTitle>
           <CardDescription>
             {t(
-              "O endereço precisa ser um servidor público em https. Rede interna, localhost e segredo colado no endereço são recusados na hora de salvar.",
+              "The address must be a public https server. Internal networks, localhost and secrets pasted into the address are rejected when saving.",
             )}
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="mcp-endpoint">{t("Endereço do servidor MCP")}</Label>
+            <Label htmlFor="mcp-endpoint">{t("MCP server address")}</Label>
             <Input
               id="mcp-endpoint"
               data-testid="endpoint"
@@ -202,7 +202,7 @@ export function CadastroDoServidorMcpExterno({ liberadasIniciais = "" }: { liber
             />
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="mcp-chave">{t("Chave de acesso")}</Label>
+            <Label htmlFor="mcp-chave">{t("Access key")}</Label>
             <Input
               id="mcp-chave"
               data-testid="chave"
@@ -213,17 +213,17 @@ export function CadastroDoServidorMcpExterno({ liberadasIniciais = "" }: { liber
             />
             <p className="text-xs text-muted-foreground">
               {t(
-                "A chave é gravada cifrada e não é mostrada de novo: depois de salvar, a tela revela só os quatro últimos caracteres.",
+                "The key is stored encrypted and isn't shown again: after saving, the screen reveals only the last four characters.",
               )}
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
             <Button onClick={salvar} disabled={pendente} data-testid="salvar">
-              {pendente ? t("Salvando…") : t("Salvar")}
+              {pendente ? t("Saving…") : t("Save")}
             </Button>
             <Button variant="outline" onClick={testar} disabled={pendente} data-testid="testar">
-              {pendente ? t("Testando…") : t("Testar conexão")}
+              {pendente ? t("Testing…") : t("Test connection")}
             </Button>
           </div>
           {/*
@@ -233,7 +233,7 @@ export function CadastroDoServidorMcpExterno({ liberadasIniciais = "" }: { liber
           */}
           <p className="text-xs text-muted-foreground">
             {t(
-              "Remover apaga o endereço e a chave desta empresa: a IA deixa de alcançar o servidor de fora.",
+              "Removing deletes this company's address and key: the AI can no longer reach the outside server.",
             )}
           </p>
           <Button
@@ -243,7 +243,7 @@ export function CadastroDoServidorMcpExterno({ liberadasIniciais = "" }: { liber
             disabled={pendente}
             data-testid="remover"
           >
-            {t("Remover")}
+            {t("Remove")}
           </Button>
         </CardContent>
       </Card>
@@ -253,16 +253,16 @@ export function CadastroDoServidorMcpExterno({ liberadasIniciais = "" }: { liber
           pode ALTERAR nele durante uma conversa. */}
       <Card>
         <CardHeader>
-          <CardTitle>{t("Ferramentas de escrita liberadas")}</CardTitle>
+          <CardTitle>{t("Write tools allowed")}</CardTitle>
           <CardDescription>
             {t(
-              "A liberação nasce vazia: enquanto esta lista estiver em branco, nenhuma ferramenta de escrita roda durante o atendimento — a IA consulta, mas não altera nada no sistema de fora. Deixar em branco e salvar revoga as liberações.",
+              "The allowlist starts empty: while this list is blank, no write tool runs during support — the AI queries, but doesn't change anything in the outside system. Leaving it blank and saving revokes the permissions.",
             )}
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="mcp-escrita-conexao">{t("Só para esta conexão (servidor compartilhado)")}</Label>
+            <Label htmlFor="mcp-escrita-conexao">{t("Only for this connection (shared server)")}</Label>
             <Textarea
               id="mcp-escrita-conexao"
               data-testid="escritas-conexao"
@@ -274,7 +274,7 @@ export function CadastroDoServidorMcpExterno({ liberadasIniciais = "" }: { liber
             />
             <p className="text-xs text-muted-foreground">
               {t(
-                "Uma ferramenta por linha, com o nome exato que o servidor anuncia. A lista é explícita: curinga (*, all, todos) não é aceito.",
+                "One tool per line, with the exact name the server announces. The list is explicit: wildcards (*, all, todos) aren't accepted.",
               )}
             </p>
           </div>
@@ -288,7 +288,7 @@ export function CadastroDoServidorMcpExterno({ liberadasIniciais = "" }: { liber
           role="status"
           className="rounded-md border border-border bg-muted/30 p-3 text-sm"
         >
-          {t("Chave gravada. Ela aparece só agora, na criação — termina em")}{" "}
+          {t("Key saved. It appears only now, on creation — it ends in")}{" "}
           <code className="font-semibold">{chaveCriada}</code>
         </p>
       ) : null}
@@ -308,9 +308,9 @@ export function CadastroDoServidorMcpExterno({ liberadasIniciais = "" }: { liber
       {teste ? (
         <Card>
           <CardHeader>
-            <CardTitle>{t("O que o servidor oferece")}</CardTitle>
+            <CardTitle>{t("What the server offers")}</CardTitle>
             <CardDescription>
-              {t("O servidor respondeu com {n} ferramentas.").replace(
+              {t("The server responded with {n} tools.").replace(
                 "{n}",
                 String(teste.ferramentas.length),
               )}
@@ -318,7 +318,7 @@ export function CadastroDoServidorMcpExterno({ liberadasIniciais = "" }: { liber
           </CardHeader>
           <CardContent className="flex flex-col gap-2">
             <p className="text-xs text-muted-foreground">
-              {t("Endereço consultado:")} <code>{teste.host}</code>
+              {t("Address queried:")} <code>{teste.host}</code>
             </p>
             {/*
               Nome e descrição vêm do SERVIDOR REMOTO: são dado de terceiro, não

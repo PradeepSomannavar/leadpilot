@@ -50,7 +50,7 @@ const RECURSOS = [
   {
     id: TEXTO_ID,
     title: "Boas vindas",
-    body: "Oi {{primeiro_nome}}, tudo bem?",
+    body: "Hi {{primeiro_nome}}, how are you?",
     shortcut: null,
     owner_user_id: null,
     midias: [],
@@ -233,7 +233,7 @@ describe("Composer + recursos pré-prontos", () => {
     expect(within(fila).getByRole("img")).toBeInTheDocument();
     // O corpo interpolado entra como LEGENDA, não no campo: o texto não pode
     // estar nos dois lugares, senão a mensagem sairia duplicada.
-    expect(within(fila).getByLabelText("Legenda")).toHaveValue("Olha a tabela, Ana");
+    expect(within(fila).getByLabelText("Caption")).toHaveValue("Olha a tabela, Ana");
     expect(screen.getByLabelText(/mensagem/i)).toHaveValue("");
     expect(fetchMock).toHaveBeenCalledWith(`/api/v1/message-templates/${IMAGEM_ID}/midias/0`);
     // E o clique não enviou nada.
@@ -261,7 +261,7 @@ describe("Composer + recursos pré-prontos", () => {
 
     escolher();
     const fila = await screen.findByRole("dialog");
-    fireEvent.click(within(fila).getByRole("button", { name: "Cancelar" }));
+    fireEvent.click(within(fila).getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("dialog")).toBeNull();
 
     fireEvent.change(screen.getByLabelText(/mensagem/i), { target: { value: "/boas" } });
@@ -402,7 +402,7 @@ describe("BarraDeRecursos — marcação e recolhimento na tela (#3282)", () => 
  * ══════════════════════════════════════════════════════════════════════════════ */
 describe("Composer + recursos pré-prontos: o rascunho que já está no campo (#3354)", () => {
   const RASCUNHO = "Oi Ana, já confirmo o horário com a equipe";
-  const DICA_DE_SEMPRE = "Prepara no compositor — você revisa e envia";
+  const DICA_DE_SEMPRE = "Prepares in the composer — you review and send";
 
   function escrever(valor: string) {
     const campo = screen.getByLabelText(/mensagem/i);
@@ -508,7 +508,7 @@ describe("Composer + recursos: o clique injeta, e o operador decide o resto (#28
     // Editar não é enviar: quem manda é o botão, um clique humano depois.
     expect(sendMock).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole("button", { name: "Enviar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
 
     expect(sendMock).toHaveBeenCalledTimes(1);
     // O corpo é o do CAMPO, não o do recurso: o ajuste do operador é o que sai.
@@ -520,7 +520,7 @@ describe("Composer + recursos: o clique injeta, e o operador decide o resto (#28
 
     fireEvent.click(screen.getByRole("button", { name: /áudio preço/i }));
     const fila = await screen.findByRole("dialog");
-    fireEvent.click(within(fila).getByRole("button", { name: "Cancelar" }));
+    fireEvent.click(within(fila).getByRole("button", { name: "Cancel" }));
 
     // Desistir fecha a prévia sem mandar nada — nem mensagem, nem upload.
     expect(screen.queryByRole("dialog")).toBeNull();

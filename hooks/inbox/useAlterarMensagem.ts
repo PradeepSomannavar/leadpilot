@@ -18,7 +18,7 @@ export function useAlterarMensagem(conversationId: string | null) {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["messages", conversationId] });
       qc.invalidateQueries({ queryKey: ["conversations"] });
-      toast.success(t("Mensagem editada."));
+      toast.success(t("Message edited."));
     },
     onError: showApiError,
   });
@@ -27,7 +27,7 @@ export function useAlterarMensagem(conversationId: string | null) {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["messages", conversationId] });
       qc.invalidateQueries({ queryKey: ["conversations"] });
-      toast.success(t("Mensagem apagada para todos."));
+      toast.success(t("Message deleted for everyone."));
     },
     onError: showApiError,
   });
@@ -36,7 +36,7 @@ export function useAlterarMensagem(conversationId: string | null) {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["messages", conversationId] });
       qc.invalidateQueries({ queryKey: ["conversations"] });
-      toast.success(t("Mensagem ocultada no CRM."));
+      toast.success(t("Message hidden in the CRM."));
     },
     onError: showApiError,
   });
@@ -45,7 +45,7 @@ export function useAlterarMensagem(conversationId: string | null) {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["messages", conversationId] });
       qc.invalidateQueries({ queryKey: ["conversations"] });
-      toast.success(t("Mensagem restaurada no CRM."));
+      toast.success(t("Message restored in the CRM."));
     },
     onError: showApiError,
   });
@@ -74,7 +74,7 @@ export function useAlterarMensagem(conversationId: string | null) {
     onSuccess: (res) => {
       const msg = res?.data;
       if (msg?.status !== "failed") return;
-      toast.error(t("A mensagem não saiu de novo."), { description: motivoDaFalhaDaMensagem(msg, t) });
+      toast.error(t("The message didn't go out again."), { description: motivoDaFalhaDaMensagem(msg, t) });
     },
     onSettled: () => {
       qc.invalidateQueries({ queryKey: ["messages", conversationId] });

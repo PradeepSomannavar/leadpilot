@@ -40,7 +40,7 @@ async function login(page: Page) {
   await page.goto("/login");
   await page.getByLabel(/e-?mail/i).fill(usuario.email);
   await page.getByLabel(/senha/i).fill(password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app(?:\/|$)/, { timeout: 60_000 });
 }
 
@@ -120,13 +120,13 @@ test("um clique fecha os abertos da minha organização e não encosta na vizinh
   await expect(page.getByTestId("inbox-item")).toHaveCount(QUANTOS);
   await evidencia(page, info, "antes");
 
-  await page.getByRole("button", { name: "Marcar todos resolvidos" }).click();
+  await page.getByRole("button", { name: "Mark all resolved" }).click();
 
-  await expect(page.getByText("Nenhum aviso em aberto")).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByRole("button", { name: "Marcar todos resolvidos" })).toHaveCount(0);
+  await expect(page.getByText("No open notifications")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "Mark all resolved" })).toHaveCount(0);
   await evidencia(page, info, "depois");
 
-  await page.getByRole("tab", { name: "Resolvidos" }).click();
+  await page.getByRole("tab", { name: "Resolved" }).click();
   await expect(page.getByTestId("inbox-item")).toHaveCount(QUANTOS);
 
   // O que o service role NÃO podia alcançar: a organização vizinha.

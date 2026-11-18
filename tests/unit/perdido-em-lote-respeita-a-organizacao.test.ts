@@ -114,7 +114,7 @@ function clienteStub(estado: Estado) {
           return c;
         },
         maybeSingle: () =>
-          Promise.resolve({ data: { id: PERDIDO_ID, name: "Perdido", is_lost: true }, error: null }),
+          Promise.resolve({ data: { id: PERDIDO_ID, name: "Lost", is_lost: true }, error: null }),
         then(onF: (v: unknown) => unknown) {
           return Promise.resolve({ data: null, error: null }).then(onF);
         },
@@ -157,10 +157,10 @@ function sessao(estado: Estado) {
     full_name: null,
     avatar_url: null,
     is_platform_admin: false,
-    idioma: "pt-BR" as const,
+    idioma: "en" as const,
     organizations: [
       { organization_id: ORG_SESSAO, organization_name: "Org", role: "manager" as Role },
-      { organization_id: ORG_OUTRA, organization_name: "Outra", role: "manager" as Role },
+      { organization_id: ORG_OUTRA, organization_name: "Other", role: "manager" as Role },
     ],
   };
   vi.mocked(requireRole).mockImplementation(async () => ({

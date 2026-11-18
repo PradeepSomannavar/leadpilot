@@ -59,7 +59,7 @@ function ParCard({ par }: { par: Par }) {
         {/* O custo disso. Mesmo cartão, sempre. */}
         <div className="min-w-0 flex-1 border-t pt-3 sm:border-l sm:border-t-0 sm:pl-6 sm:pt-0">
           <p className="mb-1 text-xs uppercase tracking-wide text-muted-foreground">
-            {t("O que isso custou")}
+            {t("What that cost")}
           </p>
           {par.danos.map((d) => (
             <MedidaLinha key={d.chave} m={d} />
@@ -87,24 +87,24 @@ function ReguaAbandono({ horas, padrao, podeEditar }: { horas: number; padrao: n
   if (!podeEditar) {
     return (
       <p className="text-xs text-muted-foreground">
-        {t("Uma conversa conta como perdida no silêncio após")} <strong>{horas}h</strong>{" "}
-        {t("sem resposta")}
-        {horas === padrao ? ` ${t("(padrão do sistema)")}` : ""}.
+        {t("A conversation counts as lost due to silence after")} <strong>{horas}h</strong>{" "}
+        {t("without a reply")}
+        {horas === padrao ? ` ${t("(system default)")}` : ""}.
       </p>
     );
   }
 
   return (
     <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-      <span>{t("Contar como perdida no silêncio após")}</span>
+      <span>{t("Count as lost due to silence after")}</span>
       <Input
         className="h-7 w-20 text-xs"
         value={valor}
         inputMode="numeric"
-        aria-label={t("Horas de silêncio até considerar a conversa perdida")}
+        aria-label={t("Hours of silence before considering the conversation lost")}
         onChange={(e) => setValor(e.target.value)}
       />
-      <span>{t("horas sem resposta.")}</span>
+      <span>{t("hours without a reply.")}</span>
       {sujo ? (
         <Button
           size="sm"
@@ -113,18 +113,18 @@ function ReguaAbandono({ horas, padrao, podeEditar }: { horas: number; padrao: n
           disabled={!valido || salvar.isPending}
           onClick={() => salvar.mutate(n)}
         >
-          {salvar.isPending ? t("Salvando…") : t("Salvar")}
+          {salvar.isPending ? t("Saving…") : t("Save")}
         </Button>
       ) : null}
       {sujo && !valido ? (
-        <span className="text-destructive">{t("Use um número inteiro entre 1 e 2160.")}</span>
+        <span className="text-destructive">{t("Use a whole number between 1 and 2160.")}</span>
       ) : null}
       {/* Falha VISÍVEL: sem isto, um erro de escrita deixaria a tela mostrando o
           valor digitado como se tivesse sido salvo. */}
       {salvar.isError ? (
-        <span className="text-destructive">{t("Não foi possível salvar. Tente de novo.")}</span>
+        <span className="text-destructive">{t("Couldn't save. Try again.")}</span>
       ) : null}
-      {horas === padrao && !sujo ? <span>{t("(padrão do sistema)")}</span> : null}
+      {horas === padrao && !sujo ? <span>{t("(system default)")}</span> : null}
     </div>
   );
 }
@@ -134,12 +134,12 @@ export function AtritoPanel({ podeEditarRegua }: { podeEditarRegua: boolean }) {
   const { data, isLoading, isError } = useAtritoMetrics();
 
   if (isLoading) {
-    return <p className="text-sm text-muted-foreground">{t("Carregando o índice de atrito…")}</p>;
+    return <p className="text-sm text-muted-foreground">{t("Loading the friction index…")}</p>;
   }
   // Falha aberta na informação: dizer que não carregou é melhor que sumir com a
   // seção — seção ausente lê-se como "não há atrito" (doutrina cap. 4.5).
   if (isError || !data) {
-    return <p className="text-sm text-destructive">{t("Erro ao carregar o índice de atrito.")}</p>;
+    return <p className="text-sm text-destructive">{t("Error loading the friction index.")}</p>;
   }
 
   const { escopo, pares, regua } = data.data;
@@ -150,16 +150,16 @@ export function AtritoPanel({ podeEditarRegua }: { podeEditarRegua: boolean }) {
   return (
     <section className="flex flex-col gap-3">
       <div>
-        <h2 className="text-base font-medium">{t("Atrito")}</h2>
+        <h2 className="text-base font-medium">{t("Friction")}</h2>
         <p className="text-sm text-muted-foreground">
-          {t("O que o resultado custou para os dois lados.")}{" "}
+          {t("What the outcome cost both sides.")}{" "}
           {escopo.demandas === 0 ? (
-            <>{t("Nenhuma demanda encerrada no período — os números abaixo ainda não têm base.")}</>
+            <>{t("No closed cases in the period — the numbers below don't have a baseline yet.")}</>
           ) : (
             <>
-              {t("Base:")} {escopo.demandas}{" "}
-              {escopo.demandas === 1 ? t("demanda encerrada") : t("demandas encerradas")}{" "}
-              {t("nos últimos 30 dias, e")} {escopo.demandas_abertas} {t("ainda abertas.")}
+              {t("Baseline:")} {escopo.demandas}{" "}
+              {escopo.demandas === 1 ? t("closed case") : t("closed cases")}{" "}
+              {t("in the last 30 days, and")} {escopo.demandas_abertas} {t("still open.")}
             </>
           )}
         </p>
@@ -185,7 +185,7 @@ export function AtritoPanel({ podeEditarRegua }: { podeEditarRegua: boolean }) {
           não está na tela é ruído, e ruído compete com o que importava. */}
       {temMedidaAusente ? (
         <p className="text-xs text-muted-foreground">
-          {t('"—" significa que não houve dado suficiente para medir, e não que o valor seja zero.')}
+          {t('“—” means there wasn\'t enough data to measure, not that the value is zero.')}
         </p>
       ) : null}
     </section>

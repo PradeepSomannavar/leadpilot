@@ -5,7 +5,7 @@ import { traduzir } from "@/lib/i18n/dicionario";
 import { Relatorios } from "./_components/Relatorios";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Atividades" };
+export const metadata: Metadata = { title: "Activities" };
 
 /**
  * As duas abas são endereçáveis, como em `/app/team`: quem mandar o link da
@@ -32,9 +32,9 @@ export default async function ActivitiesReportPage({
   return (
     <div className="flex h-full flex-col gap-6 md:p-6">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">{t("Atividades")}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("Activities")}</h1>
         <p className="text-sm text-muted-foreground">
-          {t("O que aconteceu na operação no período — e quanto disso foi a equipe.")}
+          {t("What happened in the operation during the period — and how much of it was the team.")}
         </p>
       </header>
 

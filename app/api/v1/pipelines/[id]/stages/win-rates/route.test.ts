@@ -304,7 +304,7 @@ describe("GET /api/v1/pipelines/[id]/stages/win-rates", () => {
     const db = makeDb({
       stages: [
         etapa({ id: "e3", name: "Pago", slug: "pago", position: 1000, is_won: true }),
-        etapa({ id: "e4", name: "Cancelado", slug: "cancelado", position: 2000, is_lost: true }),
+        etapa({ id: "e4", name: "Canceled", slug: "cancelado", position: 2000, is_lost: true }),
       ],
     });
     db.tabelas.crm_leads.push({ ...negocio("g1", "e3") });

@@ -65,11 +65,11 @@ export async function PUT(req: NextRequest): Promise<Response> {
   try {
     raw = await req.json();
   } catch {
-    return fail("invalid_request", t("Body JSON inválido."), 400, { requestId });
+    return fail("invalid_request", t("Invalid JSON body."), 400, { requestId });
   }
   const parsed = corpoSchema.safeParse(raw);
   if (!parsed.success) {
-    return fail("validation_failed", t("Campos inválidos."), 422, {
+    return fail("validation_failed", t("Invalid fields."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });
@@ -84,7 +84,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
     // Sem saber de onde a base parte, a troca não decide nada nem grava nada.
     return fail(
       "upstream_unavailable",
-      t("Não consegui confirmar agora com que provedor a base é preparada. Tente de novo em instantes."),
+      t("I couldn't confirm right now which provider prepares the knowledge base. Try again shortly."),
       503,
       { requestId },
     );
@@ -104,9 +104,9 @@ export async function PUT(req: NextRequest): Promise<Response> {
     return fail(
       "sem_chave_do_provedor",
       provedor === "google"
-        ? t("Cadastre e valide uma chave do Google em IA › Credenciais antes de trocar.")
+        ? t("Register and validate a Google key in AI › Credentials before switching.")
         : t(
-            "Cadastre e valide uma chave da OpenAI ou OpenRouter em IA › Credenciais antes de trocar.",
+            "Register and validate an OpenAI or OpenRouter key in AI › Credentials before switching.",
           ),
       422,
       { requestId },
@@ -143,7 +143,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
       error: escritaErr?.message ?? "nenhuma_linha",
       requestId,
     });
-    return fail("internal_error", t("Não foi possível trocar o provedor."), 500, { requestId });
+    return fail("internal_error", t("Could not switch the provider."), 500, { requestId });
   }
 
   // A troca já valeu; a fila é o que refaz a base. Se ela falhar, o botão

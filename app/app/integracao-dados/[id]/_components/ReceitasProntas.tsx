@@ -210,17 +210,17 @@ function problemaDoEditorTabelaDireta(
   editor: EditorTabelaDireta | null,
 ): string | null {
   if (!editor) return null;
-  if (editor.tabela.trim().length === 0) return t("Escreva o nome da tabela.");
-  if (editor.colunaId.trim().length === 0) return t("Escreva a coluna do id.");
-  if (editor.colunaTitulo.trim().length === 0) return t("Escreva a coluna do título.");
-  if (editor.campos.length === 0) return t("Mapeie pelo menos um dado da tabela.");
+  if (editor.tabela.trim().length === 0) return t("Write the table name.");
+  if (editor.colunaId.trim().length === 0) return t("Write the id column.");
+  if (editor.colunaTitulo.trim().length === 0) return t("Write the title column.");
+  if (editor.campos.length === 0) return t("Map at least one piece of data from the table.");
   for (const campo of editor.campos) {
     if (campo.rotulo.trim().length === 0 || campo.coluna.trim().length === 0) {
-      return t("Preencha o rótulo e a coluna de todos os dados.");
+      return t("Fill in the label and column for all data.");
     }
     if (campo.chave.trim().length === 0) {
       return t(
-        "Um dos rótulos não virou uma chave. Escreva o rótulo com letras ou números.",
+        "One of the labels didn't become a key. Write the label with letters or numbers.",
       );
     }
   }
@@ -416,28 +416,28 @@ function problemaDoEditor(
   postType: string,
 ): string | null {
   if (!editor) return null;
-  if (postType.trim().length === 0) return t("Escreva o tipo de post do site.");
-  if (editor.campos.length === 0) return t("Mapeie pelo menos um campo do site.");
+  if (postType.trim().length === 0) return t("Write the site's post type.");
+  if (editor.campos.length === 0) return t("Map at least one site field.");
   for (const campo of editor.campos) {
     if (campo.rotulo.trim().length === 0 || campo.meta_key.trim().length === 0) {
-      return t("Preencha o rótulo e o nome do campo de todos os dados.");
+      return t("Fill in the label and field name for all data.");
     }
     // O rótulo que não vira chave (só símbolos) deixaria o dado sem nome na
     // saída — e o servidor recusaria com um erro de validação que a pessoa
     // não entende. A tela recusa antes, dizendo o que escrever.
     if (campo.chave.trim().length === 0) {
       return t(
-        "Um dos rótulos não virou uma chave. Escreva o rótulo com letras ou números.",
+        "One of the labels didn't become a key. Write the label with letters or numbers.",
       );
     }
   }
   for (const categoria of editor.categorias) {
     if (categoria.rotulo.trim().length === 0 || categoria.taxonomia.trim().length === 0) {
-      return t("Preencha o rótulo e o nome da categoria de todos os dados.");
+      return t("Fill in the label and category name for all data.");
     }
     if (categoria.chave.trim().length === 0) {
       return t(
-        "Um dos rótulos não virou uma chave. Escreva o rótulo com letras ou números.",
+        "One of the labels didn't become a key. Write the label with letters or numbers.",
       );
     }
   }
@@ -460,23 +460,23 @@ function receitasDisponiveis(motor: "mysql" | "postgres"): DefinicaoDeReceita[] 
 function rotulosDoErro(t: (texto: string) => string): Record<string, string> {
   return {
     // A instância.
-    descricao: t("Descrição"),
-    rotulo: t("Nome da receita"),
+    descricao: t("Description"),
+    rotulo: t("Recipe name"),
     // Os "fixos" da receita.
-    prefixo: t("Prefixo das tabelas"),
-    post_type: t("Tipo de post"),
-    campos: t("Campos do site"),
-    categorias: t("Categorias do site"),
-    esconder: t("Esconder itens"),
-    "esconder.meta_key": t("Campo a esconder"),
-    "esconder.valores": t("Valores a esconder"),
+    prefixo: t("Table prefix"),
+    post_type: t("Post type"),
+    campos: t("Site fields"),
+    categorias: t("Site categories"),
+    esconder: t("Hide items"),
+    "esconder.meta_key": t("Field to hide"),
+    "esconder.valores": t("Values to hide"),
     // Os últimos pedaços de um caminho com índice ("campos.1.chave").
-    chave: t("Chave"),
-    filtro: t("Filtro"),
-    meta_key: t("Campo no site"),
-    taxonomia: t("Categoria no site"),
-    nivel: t("Nível"),
-    tipo: t("Tipo"),
+    chave: t("Key"),
+    filtro: t("Filter"),
+    meta_key: t("Field on the site"),
+    taxonomia: t("Category on the site"),
+    nivel: t("Level"),
+    tipo: t("Type"),
   };
 }
 
@@ -560,7 +560,7 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
     }
     try {
       await salvarReceitas(connectionId, lista);
-      toast.success(t("Salvo."));
+      toast.success(t("Saved."));
       setRascunho(null);
       setEditor(null);
       setEscolhendo(false);
@@ -582,7 +582,7 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
           const rotulos = rotulosDoErro(t);
           const label = rotuloDoCaminho(rotulos, campo);
           toast.error(
-            t("O campo {campo} não pôde ser salvo: {motivo}")
+            t("The field {campo} couldn't be saved: {motivo}")
               .replace("{campo}", label)
               .replace("{motivo}", t(motivo ?? "")),
           );
@@ -920,9 +920,9 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
   if (query.isError) {
     return (
       <div className="text-sm text-muted-foreground">
-        {t("Não foi possível carregar as receitas.")}{" "}
+        {t("We couldn't load the recipes.")}{" "}
         <Button size="sm" onClick={() => query.refetch()}>
-          {t("Tentar de novo")}
+          {t("Try again")}
         </Button>
       </div>
     );
@@ -931,20 +931,20 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
   return (
     <Card className="border border-border">
       <CardHeader className="flex flex-row items-center justify-between gap-2">
-        <CardTitle className="text-sm font-semibold">{t("Receitas prontas")}</CardTitle>
+        <CardTitle className="text-sm font-semibold">{t("Ready-made recipes")}</CardTitle>
         {/* Só depois que a lista chegou: salvar troca a lista INTEIRA, e uma
             receita adicionada antes disso apagaria as que já estavam salvas. */}
         {canWrite && query.data && opcoes.length > 0 && (
           <Button size="sm" onClick={() => setEscolhendo(true)}>
-            {t("Adicionar receita")}
+            {t("Add recipe")}
           </Button>
         )}
       </CardHeader>
       <CardContent className="space-y-3">
-        {!query.data && <p className="text-sm text-muted-foreground">{t("Carregando receitas…")}</p>}
+        {!query.data && <p className="text-sm text-muted-foreground">{t("Loading recipes…")}</p>}
         {query.data && receitas.length === 0 && canWrite && (
           <p className="text-sm text-muted-foreground">
-            {t("Nenhuma receita cadastrada ainda. Adicione uma para o assistente consultar o banco de origem.")}
+            {t("No recipes yet. Add one for the assistant to query the source database.")}
           </p>
         )}
 
@@ -952,7 +952,7 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
         {escolhendo && canWrite && (
           <Card className="border border-border p-3">
             <p className="text-xs font-medium text-muted-foreground mb-2">
-              {t("Qual receita você quer usar?")}
+              {t("Which recipe do you want to use?")}
             </p>
             <div className="space-y-2">
               {opcoes.map((opcao) => (
@@ -970,7 +970,7 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
               ))}
             </div>
             <Button size="sm" variant="outline" className="mt-2" onClick={() => setEscolhendo(false)}>
-              {t("Cancelar")}
+              {t("Cancel")}
             </Button>
           </Card>
         )}
@@ -1017,7 +1017,7 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
                   <div className="col-span-1 md:col-span-2">
                     <Label htmlFor={idInputRotulo} className="text-xs text-muted-foreground">
-                      {t("Nome da receita")}
+                      {t("Recipe name")}
                     </Label>
                     <Input
                       id={idInputRotulo}
@@ -1031,7 +1031,7 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                   </div>
                   <div>
                     <Label htmlFor={idInputDescricao} className="text-xs text-muted-foreground">
-                      {t("Descrição")}
+                      {t("Description")}
                     </Label>
                     <Input
                       id={idInputDescricao}
@@ -1045,7 +1045,7 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                   </div>
                   <div>
                     <Label htmlFor={idInputPrefixo} className="text-xs text-muted-foreground">
-                      {t("Prefixo das tabelas")}
+                      {t("Table prefix")}
                     </Label>
                     <Input
                       id={idInputPrefixo}
@@ -1058,13 +1058,13 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                       }}
                     />
                     <p className="text-xs text-muted-foreground">
-                      {t("O prefixo aparece antes de _posts no banco do WordPress (padrão wp_).")}
+                      {t("The prefix appears before _posts in the WordPress database (default wp_).")}
                     </p>
                   </div>
                   {ehWordpress && (
                     <div>
                       <Label htmlFor={idInputPostType} className="text-xs text-muted-foreground">
-                        {t("Tipo de post")}
+                        {t("Post type")}
                       </Label>
                       <Input
                         id={idInputPostType}
@@ -1080,7 +1080,7 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                         }}
                       />
                       <p className="text-xs text-muted-foreground">
-                        {t("Qual tipo de post do WordPress (por exemplo, imovel, veiculo, produto).")}
+                        {t("Which WordPress post type (for example, property, vehicle, product).")}
                       </p>
                     </div>
                   )}
@@ -1092,7 +1092,7 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                         setRascunho(prox);
                       }}
                     />
-                    <Label className="text-xs ml-2 text-muted-foreground">{t("Ativa")}</Label>
+                    <Label className="text-xs ml-2 text-muted-foreground">{t("Active")}</Label>
                   </div>
                 </div>
 
@@ -1101,10 +1101,10 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                     {/* ── Modelos ─────────────────────────────────────────────── */}
                     <div>
                       <p className="text-xs font-medium text-muted-foreground mb-1">
-                        {t("Começar de um modelo")}
+                        {t("Start from a template")}
                       </p>
                       <p className="text-xs text-muted-foreground mb-2">
-                        {t("O modelo só preenche esta tela com uma configuração que serve ao seu site.")}
+                        {t("The template only fills in this screen with settings that suit your site.")}
                       </p>
                       <div className="flex flex-wrap gap-2">
                         {MODELOS_WORDPRESS.map((modelo) => (
@@ -1121,18 +1121,18 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                       {confirmandoModelo && (
                         <div className="mt-2 rounded-md border p-2">
                           <p className="text-xs text-muted-foreground mb-1">
-                            {t("Trocar de modelo apaga o que você preencheu. Quer continuar?")}
+                            {t("Switching templates erases what you filled in. Do you want to continue?")}
                           </p>
                           <div className="flex gap-2">
                             <Button size="sm" onClick={() => aplicarModelo(confirmandoModelo)}>
-                              {t("Sim")}
+                              {t("Yes")}
                             </Button>
                             <Button
                               size="sm"
                               variant="outline"
                               onClick={() => setConfirmandoModelo(null)}
                             >
-                              {t("Não")}
+                              {t("No")}
                             </Button>
                           </div>
                         </div>
@@ -1142,10 +1142,10 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                     {/* ── Campos ──────────────────────────────────────────────── */}
                     <div>
                       <p className="text-xs font-medium text-muted-foreground mb-1">
-                        {t("Campos do site")}
+                        {t("Site fields")}
                       </p>
                       <p className="text-xs text-muted-foreground mb-2">
-                        {t("O nome do campo no ACF ou no JetEngine, e o que ele guarda.")}
+                        {t("The field name in ACF or JetEngine, and what it stores.")}
                       </p>
                       <div className="space-y-2">
                         {editorDaInstancia.campos.map((campo, i) => {
@@ -1158,12 +1158,12 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                             <div
                               key={`campo-${i}`}
                               role="group"
-                              aria-label={campo.rotulo || t("Campo")}
+                              aria-label={campo.rotulo || t("Field")}
                               className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 items-end"
                             >
                               <div>
                                 <Label htmlFor={idRotulo} className="text-xs text-muted-foreground">
-                                  {t("Rótulo")}
+                                  {t("Label")}
                                 </Label>
                                 <Input
                                   id={idRotulo}
@@ -1174,7 +1174,7 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                               </div>
                               <div>
                                 <Label htmlFor={idMeta} className="text-xs text-muted-foreground">
-                                  {t("Campo no site")}
+                                  {t("Field on the site")}
                                 </Label>
                                 <Input
                                   id={idMeta}
@@ -1188,7 +1188,7 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                               </div>
                               <div>
                                 <Label htmlFor={idTipo} className="text-xs text-muted-foreground">
-                                  {t("Tipo")}
+                                  {t("Type")}
                                 </Label>
                                 <select
                                   id={idTipo}
@@ -1198,14 +1198,14 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                                   }
                                   className="mt-1 block w-full rounded-md border bg-background p-2 text-sm"
                                 >
-                                  <option value="texto">{t("Texto")}</option>
-                                  <option value="numero">{t("Número")}</option>
-                                  <option value="preco">{t("Preço")}</option>
+                                  <option value="texto">{t("Text")}</option>
+                                  <option value="numero">{t("Number")}</option>
+                                  <option value="preco">{t("Price")}</option>
                                 </select>
                               </div>
                               <div>
                                 <Label htmlFor={idFiltro} className="text-xs text-muted-foreground">
-                                  {t("Filtro")}
+                                  {t("Filter")}
                                 </Label>
                                 <select
                                   id={idFiltro}
@@ -1215,16 +1215,16 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                                   }
                                   className="mt-1 block w-full rounded-md border bg-background p-2 text-sm"
                                 >
-                                  <option value="nenhum">{t("Nenhum")}</option>
+                                  <option value="nenhum">{t("None")}</option>
                                   {/* Sem "Igual": o schema da receita WordPress só aceita
                                       "contem" em campo de texto; "Igual" é da tabela direta. */}
                                   {campo.tipo === "texto" && (
-                                    <option value="contem">{t("Contém")}</option>
+                                    <option value="contem">{t("Contains")}</option>
                                   )}
                                   {campo.tipo !== "texto" && (
                                     <>
-                                      <option value="minimo">{t("Mínimo")}</option>
-                                      <option value="maximo">{t("Máximo")}</option>
+                                      <option value="minimo">{t("Minimum")}</option>
+                                      <option value="maximo">{t("Maximum")}</option>
                                     </>
                                   )}
                                 </select>
@@ -1232,7 +1232,7 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                               {mostrandoChaves && (
                                 <div>
                                   <Label htmlFor={idChave} className="text-xs text-muted-foreground">
-                                    {t("Chave")}
+                                    {t("Key")}
                                   </Label>
                                   <Input
                                     id={idChave}
@@ -1250,9 +1250,9 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                                   size="sm"
                                   variant="destructive"
                                   onClick={() => removerCampo(i)}
-                                  aria-label={t("Remover campo")}
+                                  aria-label={t("Remove field")}
                                 >
-                                  {t("Remover")}
+                                  {t("Remove")}
                                 </Button>
                               </div>
                             </div>
@@ -1261,14 +1261,14 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                       </div>
                       <div className="mt-2 flex flex-wrap gap-2">
                         <Button size="sm" variant="outline" onClick={adicionarCampo}>
-                          {t("Adicionar campo")}
+                          {t("Add field")}
                         </Button>
                         <Button
                           size="sm"
                           variant="ghost"
                           onClick={() => setMostrandoChaves((v) => !v)}
                         >
-                          {mostrandoChaves ? t("Esconder as chaves") : t("Chaves (avançado)")}
+                          {mostrandoChaves ? t("Hide the keys") : t("Keys (advanced)")}
                         </Button>
                       </div>
                     </div>
@@ -1276,10 +1276,10 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                     {/* ── Categorias ──────────────────────────────────────────── */}
                     <div>
                       <p className="text-xs font-medium text-muted-foreground mb-1">
-                        {t("Categorias do site")}
+                        {t("Site categories")}
                       </p>
                       <p className="text-xs text-muted-foreground mb-2">
-                        {t("As categorias do WordPress: a taxonomia e o nome do termo.")}
+                        {t("WordPress categories: the taxonomy and the term name.")}
                       </p>
                       <div className="space-y-2">
                         {editorDaInstancia.categorias.map((categoria, i) => {
@@ -1292,12 +1292,12 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                             <div
                               key={`categoria-${i}`}
                               role="group"
-                              aria-label={categoria.rotulo || t("Categoria")}
+                              aria-label={categoria.rotulo || t("Category")}
                               className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 items-end"
                             >
                               <div>
                                 <Label htmlFor={idRotulo} className="text-xs text-muted-foreground">
-                                  {t("Rótulo")}
+                                  {t("Label")}
                                 </Label>
                                 <Input
                                   id={idRotulo}
@@ -1308,7 +1308,7 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                               </div>
                               <div>
                                 <Label htmlFor={idTax} className="text-xs text-muted-foreground">
-                                  {t("Categoria no site")}
+                                  {t("Category on the site")}
                                 </Label>
                                 <Input
                                   id={idTax}
@@ -1322,7 +1322,7 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                               </div>
                               <div>
                                 <Label htmlFor={idNivel} className="text-xs text-muted-foreground">
-                                  {t("Nível")}
+                                  {t("Level")}
                                 </Label>
                                 <select
                                   id={idNivel}
@@ -1334,14 +1334,14 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                                   }
                                   className="mt-1 block w-full rounded-md border bg-background p-2 text-sm"
                                 >
-                                  <option value="qualquer">{t("Qualquer")}</option>
-                                  <option value="filho">{t("Tem categoria acima")}</option>
-                                  <option value="raiz">{t("Não tem categoria acima")}</option>
+                                  <option value="qualquer">{t("Any")}</option>
+                                  <option value="filho">{t("Has a category above")}</option>
+                                  <option value="raiz">{t("No category above")}</option>
                                 </select>
                               </div>
                               <div>
                                 <Label htmlFor={idFiltro} className="text-xs text-muted-foreground">
-                                  {t("Filtro")}
+                                  {t("Filter")}
                                 </Label>
                                 <select
                                   id={idFiltro}
@@ -1351,15 +1351,15 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                                   }
                                   className="mt-1 block w-full rounded-md border bg-background p-2 text-sm"
                                 >
-                                  <option value="nenhum">{t("Nenhum")}</option>
-                                  <option value="contem">{t("Contém")}</option>
-                                  <option value="igual">{t("Igual")}</option>
+                                  <option value="nenhum">{t("None")}</option>
+                                  <option value="contem">{t("Contains")}</option>
+                                  <option value="igual">{t("Equals")}</option>
                                 </select>
                               </div>
                               {mostrandoChaves && (
                                 <div>
                                   <Label htmlFor={idChave} className="text-xs text-muted-foreground">
-                                    {t("Chave")}
+                                    {t("Key")}
                                   </Label>
                                   <Input
                                     id={idChave}
@@ -1377,9 +1377,9 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                                   size="sm"
                                   variant="destructive"
                                   onClick={() => removerCategoria(i)}
-                                  aria-label={t("Remover categoria")}
+                                  aria-label={t("Remove category")}
                                 >
-                                  {t("Remover")}
+                                  {t("Remove")}
                                 </Button>
                               </div>
                             </div>
@@ -1387,14 +1387,14 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                         })}
                       </div>
                       <Button size="sm" variant="outline" className="mt-2" onClick={adicionarCategoria}>
-                        {t("Adicionar categoria")}
+                        {t("Add category")}
                       </Button>
                     </div>
 
                     {/* ── Esconder itens ───────────────────────────────────────── */}
                     <div>
                       <p className="text-xs font-medium text-muted-foreground mb-1">
-                        {t("Esconder itens")}
+                        {t("Hide items")}
                       </p>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <div>
@@ -1402,7 +1402,7 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                             htmlFor={`${idInputWordpress}-esconder-campo`}
                             className="text-xs text-muted-foreground"
                           >
-                            {t("Campo a esconder")}
+                            {t("Field to hide")}
                           </Label>
                           <Input
                             id={`${idInputWordpress}-esconder-campo`}
@@ -1422,7 +1422,7 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                             htmlFor={`${idInputWordpress}-esconder-valores`}
                             className="text-xs text-muted-foreground"
                           >
-                            {t("Valores a esconder")}
+                            {t("Values to hide")}
                           </Label>
                           <Input
                             id={`${idInputWordpress}-esconder-valores`}
@@ -1437,7 +1437,7 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                         </div>
                       </div>
                       <p className="text-xs text-muted-foreground mt-1">
-                        {t("Conteúdo com um desses valores no campo não aparece para o cliente.")}
+                        {t("Content with one of these values in the field doesn't appear to the customer.")}
                       </p>
                     </div>
                   </div>
@@ -1447,10 +1447,10 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                     {/* ── Modelos ─────────────────────────────────────────────── */}
                     <div>
                       <p className="text-xs font-medium text-muted-foreground mb-1">
-                        {t("Começar de um modelo")}
+                        {t("Start from a template")}
                       </p>
                       <p className="text-xs text-muted-foreground mb-2">
-                        {t("O modelo só preenche esta tela com uma configuração que serve ao seu site.")}
+                        {t("The template only fills in this screen with settings that suit your site.")}
                       </p>
                       <div className="flex flex-wrap gap-2">
                         {MODELOS_TABELA_DIRETA.map((modelo) => (
@@ -1467,18 +1467,18 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                       {confirmandoModelo && (
                         <div className="mt-2 rounded-md border p-2">
                           <p className="text-xs text-muted-foreground mb-1">
-                            {t("Trocar de modelo apaga o que você preencheu. Quer continuar?")}
+                            {t("Switching templates erases what you filled in. Do you want to continue?")}
                           </p>
                           <div className="flex gap-2">
                             <Button size="sm" onClick={() => aplicarModelo(confirmandoModelo)}>
-                              {t("Sim")}
+                              {t("Yes")}
                             </Button>
                             <Button
                               size="sm"
                               variant="outline"
                               onClick={() => setConfirmandoModelo(null)}
                             >
-                              {t("Não")}
+                              {t("No")}
                             </Button>
                           </div>
                         </div>
@@ -1488,10 +1488,10 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                     {/* ── Tabela e colunas ────────────────────────────────────── */}
                     <div>
                       <p className="text-xs font-medium text-muted-foreground mb-1">
-                        {t("Tabela e colunas")}
+                        {t("Table and columns")}
                       </p>
                       <p className="text-xs text-muted-foreground mb-2">
-                        {t("A tabela do banco de origem e as colunas que viram id e título.")}
+                        {t("The source database table and the columns that become id and title.")}
                       </p>
                       <div className="space-y-2">
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 items-end">
@@ -1500,7 +1500,7 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                               htmlFor={`${idInputPrefixo}-tabela-ed`}
                               className="text-xs text-muted-foreground"
                             >
-                              {t("Tabela")}
+                              {t("Table")}
                             </Label>
                             <Input
                               id={`${idInputPrefixo}-tabela-ed`}
@@ -1520,7 +1520,7 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                               htmlFor={`${idInputPostType}-coluna-id-ed`}
                               className="text-xs text-muted-foreground"
                             >
-                              {t("Coluna do id")}
+                              {t("Id column")}
                             </Label>
                             <Input
                               id={`${idInputPostType}-coluna-id-ed`}
@@ -1540,7 +1540,7 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                               htmlFor={`${idInputDescricao}-coluna-titulo-ed`}
                               className="text-xs text-muted-foreground"
                             >
-                              {t("Coluna do título")}
+                              {t("Title column")}
                             </Label>
                             <Input
                               id={`${idInputDescricao}-coluna-titulo-ed`}
@@ -1562,10 +1562,10 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                     {/* ── Campos ──────────────────────────────────────────────── */}
                     <div>
                       <p className="text-xs font-medium text-muted-foreground mb-1">
-                        {t("Campos da tabela")}
+                        {t("Table fields")}
                       </p>
                       <p className="text-xs text-muted-foreground mb-2">
-                        {t("Cada coluna mapeada como um dado na saída, com tipo e filtro.")}
+                        {t("Each column mapped as a piece of data in the output, with type and filter.")}
                       </p>
                       <div className="space-y-2">
                         {editorDaInstanciaTabelaDireta.campos.map((campo, i) => {
@@ -1578,12 +1578,12 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                             <div
                               key={`td-campo-${i}`}
                               role="group"
-                              aria-label={campo.rotulo || t("Campo")}
+                              aria-label={campo.rotulo || t("Field")}
                               className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 items-end"
                             >
                               <div>
                                 <Label htmlFor={idRotulo} className="text-xs text-muted-foreground">
-                                  {t("Rótulo")}
+                                  {t("Label")}
                                 </Label>
                                 <Input
                                   id={idRotulo}
@@ -1596,7 +1596,7 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                               </div>
                               <div>
                                 <Label htmlFor={idColuna} className="text-xs text-muted-foreground">
-                                  {t("Coluna na tabela")}
+                                  {t("Column in the table")}
                                 </Label>
                                 <Input
                                   id={idColuna}
@@ -1610,7 +1610,7 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                               </div>
                               <div>
                                 <Label htmlFor={idTipo} className="text-xs text-muted-foreground">
-                                  {t("Tipo")}
+                                  {t("Type")}
                                 </Label>
                                 <select
                                   id={idTipo}
@@ -1622,14 +1622,14 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                                   }
                                   className="mt-1 block w-full rounded-md border bg-background p-2 text-sm"
                                 >
-                                  <option value="texto">{t("Texto")}</option>
-                                  <option value="numero">{t("Número")}</option>
-                                  <option value="preco">{t("Preço")}</option>
+                                  <option value="texto">{t("Text")}</option>
+                                  <option value="numero">{t("Number")}</option>
+                                  <option value="preco">{t("Price")}</option>
                                 </select>
                               </div>
                               <div>
                                 <Label htmlFor={idFiltro} className="text-xs text-muted-foreground">
-                                  {t("Filtro")}
+                                  {t("Filter")}
                                 </Label>
                                 <select
                                   id={idFiltro}
@@ -1641,17 +1641,17 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                                   }
                                   className="mt-1 block w-full rounded-md border bg-background p-2 text-sm"
                                 >
-                                  <option value="nenhum">{t("Nenhum")}</option>
+                                  <option value="nenhum">{t("None")}</option>
                                   {campo.tipo === "texto" && (
                                     <>
-                                      <option value="contem">{t("Contém")}</option>
-                                      <option value="igual">{t("Igual")}</option>
+                                      <option value="contem">{t("Contains")}</option>
+                                      <option value="igual">{t("Equals")}</option>
                                     </>
                                   )}
                                   {campo.tipo !== "texto" && (
                                     <>
-                                      <option value="minimo">{t("Mínimo")}</option>
-                                      <option value="maximo">{t("Máximo")}</option>
+                                      <option value="minimo">{t("Minimum")}</option>
+                                      <option value="maximo">{t("Maximum")}</option>
                                     </>
                                   )}
                                 </select>
@@ -1659,7 +1659,7 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                               {mostrandoChaves && (
                                 <div>
                                   <Label htmlFor={idChave} className="text-xs text-muted-foreground">
-                                    {t("Chave")}
+                                    {t("Key")}
                                   </Label>
                                   <Input
                                     id={idChave}
@@ -1681,9 +1681,9 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                                   size="sm"
                                   variant="destructive"
                                   onClick={() => removerCampoTabelaDireta(i)}
-                                  aria-label={t("Remover campo")}
+                                  aria-label={t("Remove field")}
                                 >
-                                  {t("Remover")}
+                                  {t("Remove")}
                                 </Button>
                               </div>
                             </div>
@@ -1692,14 +1692,14 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                       </div>
                       <div className="mt-2 flex flex-wrap gap-2">
                         <Button size="sm" variant="outline" onClick={adicionarCampoTabelaDireta}>
-                          {t("Adicionar campo")}
+                          {t("Add field")}
                         </Button>
                         <Button
                           size="sm"
                           variant="ghost"
                           onClick={() => setMostrandoChaves((v) => !v)}
                         >
-                          {mostrandoChaves ? t("Esconder as chaves") : t("Chaves (avançado)")}
+                          {mostrandoChaves ? t("Hide the keys") : t("Keys (advanced)")}
                         </Button>
                       </div>
                     </div>
@@ -1707,7 +1707,7 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                     {/* ── Só mostrar quando ───────────────────────────────────── */}
                     <div>
                       <p className="text-xs font-medium text-muted-foreground mb-1">
-                        {t("Só mostrar quando")}
+                        {t("Only show when")}
                       </p>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <div>
@@ -1715,7 +1715,7 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                             htmlFor={`${idInputPrefixo}-td-somostrar-coluna`}
                             className="text-xs text-muted-foreground"
                           >
-                            {t("Coluna")}
+                            {t("Column")}
                           </Label>
                           <Input
                             id={`${idInputPrefixo}-td-somostrar-coluna`}
@@ -1735,7 +1735,7 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                             htmlFor={`${idInputPrefixo}-td-somostrar-valor`}
                             className="text-xs text-muted-foreground"
                           >
-                            {t("Valor")}
+                            {t("Value")}
                           </Label>
                           <Input
                             id={`${idInputPrefixo}-td-somostrar-valor`}
@@ -1750,14 +1750,14 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                         </div>
                       </div>
                       <p className="text-xs text-muted-foreground mt-1">
-                        {t("Só exibe itens onde esta coluna é igual a este valor (ex.: cct_status = publish).")}
+                        {t("Only shows items where this column equals this value (e.g.: cct_status = publish).")}
                       </p>
                     </div>
 
                     {/* ── Esconder quando ─────────────────────────────────────── */}
                     <div>
                       <p className="text-xs font-medium text-muted-foreground mb-1">
-                        {t("Esconder quando")}
+                        {t("Hide when")}
                       </p>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <div>
@@ -1765,7 +1765,7 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                             htmlFor={`${idInputPrefixo}-td-esconder-coluna`}
                             className="text-xs text-muted-foreground"
                           >
-                            {t("Coluna")}
+                            {t("Column")}
                           </Label>
                           <Input
                             id={`${idInputPrefixo}-td-esconder-coluna`}
@@ -1785,7 +1785,7 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                             htmlFor={`${idInputPrefixo}-td-esconder-valores`}
                             className="text-xs text-muted-foreground"
                           >
-                            {t("Valores a esconder")}
+                            {t("Values to hide")}
                           </Label>
                           <Input
                             id={`${idInputPrefixo}-td-esconder-valores`}
@@ -1800,14 +1800,14 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                         </div>
                       </div>
                       <p className="text-xs text-muted-foreground mt-1">
-                        {t("Itens com um desses valores na coluna não aparecem para o cliente.")}
+                        {t("Items with one of these values in the column don't appear to the customer.")}
                       </p>
                     </div>
                   </div>
                 )}
                 <div className="flex gap-2 mt-2">
                   <Button size="sm" onClick={salvar}>
-                    {t("Salvar")}
+                    {t("Save")}
                   </Button>
                   <Button size="sm" variant="outline" onClick={() => {
                     setRascunho(null);
@@ -1815,25 +1815,25 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                     setEditorTabelaDireta(null);
                     setConfirmandoModelo(null);
                   }}>
-                    {t("Cancelar")}
+                    {t("Cancel")}
                   </Button>
                   <Button size="sm" onClick={() => executarPreview(inst)} disabled={previewando}>
-                    {previewando ? t("Pré-visualizando…") : t("Pré-visualizar")}
+                    {previewando ? t("Previewing…") : t("Preview")}
                   </Button>
                   {canWrite && (
                     <>
                       {confirmandoRemocao === inst.id ? (
                         <>
                           <Button size="sm" variant="outline" onClick={confirmarRemocao}>
-                            {t("Sim")}
+                            {t("Yes")}
                           </Button>
                           <Button size="sm" variant="outline" onClick={cancelarRemocao}>
-                            {t("Não")}
+                            {t("No")}
                           </Button>
                         </>
                       ) : (
                         <Button size="sm" variant="destructive" onClick={() => remover(inst.id)}>
-                          {t("Remover")}
+                          {t("Remove")}
                         </Button>
                       )}
                     </>
@@ -1842,8 +1842,8 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                 {preview && preview.instancia.id === inst.id && (
                   <div className="mt-3 border-t pt-2">
                     <p className="text-xs text-muted-foreground mb-1">
-                      {t("Pré-visualização (até 5 linhas)")} — {preview.linhas_devolvidas} {preview.linhas_devolvidas === 1 ? t("linha") : t("linhas")}
-                      {preview.truncado ? ` · ${t("truncado")}` : ""}
+                      {t("Preview (up to 5 rows)")} — {preview.linhas_devolvidas} {preview.linhas_devolvidas === 1 ? t("row") : t("lines")}
+                      {preview.truncado ? ` · ${t("truncated")}` : ""}
                     </p>
                     <div className="overflow-x-auto">
                       <Table>
@@ -1882,16 +1882,16 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                   </p>
                   <p className="text-xs text-muted-foreground min-w-0 break-words">{inst.descricao || (receita?.descricao ?? "")}</p>
                   <p className="text-xs text-muted-foreground">
-                    {t("Prefixo:")} <span className="font-mono">{cols}</span>
+                    {t("Prefix:")} <span className="font-mono">{cols}</span>
                   </p>
                   {ehWordpress && (
                     <p className="text-xs text-muted-foreground">
-                      {t("Tipo de post:")} <span className="font-mono">{postType}</span>
+                      {t("Post type:")} <span className="font-mono">{postType}</span>
                     </p>
                   )}
                   {ehWordpress && (fixosWordpress?.campos ?? []).length > 0 && (
                     <p className="text-xs text-muted-foreground">
-                      {t("Campos:")}{" "}
+                      {t("Fields:")}{" "}
                       <span className="font-mono">
                         {(fixosWordpress?.campos ?? []).map((c) => c.rotulo).join(", ")}
                       </span>
@@ -1899,7 +1899,7 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                   )}
                   {ehWordpress && (fixosWordpress?.categorias ?? []).length > 0 && (
                     <p className="text-xs text-muted-foreground">
-                      {t("Categorias:")}{" "}
+                      {t("Categories:")}{" "}
                       <span className="font-mono">
                         {(fixosWordpress?.categorias ?? []).map((c) => c.rotulo).join(", ")}
                       </span>
@@ -1907,22 +1907,22 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                   )}
                   {ehTabelaDireta && (
                     <p className="text-xs text-muted-foreground">
-                      {t("Tabela:")} <span className="font-mono">{String(fixosTabelaDireta?.tabela ?? "")}</span>
+                      {t("Table:")} <span className="font-mono">{String(fixosTabelaDireta?.tabela ?? "")}</span>
                     </p>
                   )}
                   {ehTabelaDireta && (
                     <p className="text-xs text-muted-foreground">
-                      {t("Coluna do id:")} <span className="font-mono">{String(fixosTabelaDireta?.coluna_id ?? "")}</span>
+                      {t("Id column:")} <span className="font-mono">{String(fixosTabelaDireta?.coluna_id ?? "")}</span>
                     </p>
                   )}
                   {ehTabelaDireta && (
                     <p className="text-xs text-muted-foreground">
-                      {t("Coluna do título:")} <span className="font-mono">{String(fixosTabelaDireta?.coluna_titulo ?? "")}</span>
+                      {t("Title column:")} <span className="font-mono">{String(fixosTabelaDireta?.coluna_titulo ?? "")}</span>
                     </p>
                   )}
                   {ehTabelaDireta && (fixosTabelaDireta?.campos?.length ?? 0) > 0 && (
                     <p className="text-xs text-muted-foreground">
-                      {t("Campos:")}{" "}
+                      {t("Fields:")}{" "}
                       <span className="font-mono">
                         {(fixosTabelaDireta?.campos ?? []).map((c) => c.rotulo).join(", ")}
                       </span>
@@ -1931,16 +1931,16 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                 </div>
                 <div className="flex flex-wrap gap-1">
                   <Badge variant={inst.ativa ? "success" : "secondary"}>
-                    {inst.ativa ? t("Ativa") : t("Inativa")}
+                    {inst.ativa ? t("Active") : t("Inactive")}
                   </Badge>
                   {canWrite && (
                     <Button size="sm" variant="outline" onClick={() => editar(inst)}>
-                      {t("Editar")}
+                      {t("Edit")}
                     </Button>
                   )}
                   {canWrite && (
                     <Button size="sm" onClick={() => executarPreview(inst)} disabled={previewando}>
-                      {previewando ? t("Pré-visualizando…") : t("Pré-visualizar")}
+                      {previewando ? t("Previewing…") : t("Preview")}
                     </Button>
                   )}
                   {canWrite && (
@@ -1948,15 +1948,15 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
                       {confirmandoRemocao === inst.id ? (
                         <>
                           <Button size="sm" variant="outline" onClick={confirmarRemocao}>
-                            {t("Sim")}
+                            {t("Yes")}
                           </Button>
                           <Button size="sm" variant="outline" onClick={cancelarRemocao}>
-                            {t("Não")}
+                            {t("No")}
                           </Button>
                         </>
                       ) : (
                         <Button size="sm" variant="destructive" onClick={() => remover(inst.id)}>
-                          {t("Remover")}
+                          {t("Remove")}
                         </Button>
                       )}
                     </>
@@ -1966,8 +1966,8 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
               {preview && preview.instancia.id === inst.id && (
                 <div className="mt-3 border-t pt-2">
                   <p className="text-xs text-muted-foreground mb-1">
-                    {t("Pré-visualização (até 5 linhas)")} — {preview.linhas_devolvidas} {preview.linhas_devolvidas === 1 ? t("linha") : t("linhas")}
-                    {preview.truncado ? ` · ${t("truncado")}` : ""}
+                    {t("Preview (up to 5 rows)")} — {preview.linhas_devolvidas} {preview.linhas_devolvidas === 1 ? t("row") : t("lines")}
+                    {preview.truncado ? ` · ${t("truncated")}` : ""}
                   </p>
                   <div className="overflow-x-auto">
                     <Table>

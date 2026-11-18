@@ -38,7 +38,7 @@ async function login(page: Page, email: string): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(creds.password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app\//);
 }
 
@@ -50,16 +50,16 @@ test.describe("follow-ups · modelos prontos de clínica", () => {
 
     await page.getByRole("button", { name: /Começar de um modelo/i }).click();
     const dialog = page.getByRole("dialog");
-    await expect(dialog.getByText("Modelos prontos")).toBeVisible();
+    await expect(dialog.getByText("Ready-made templates")).toBeVisible();
 
     // As quatro jornadas, com a régua de decisão visível — não só o nome.
-    for (const jornada of ["Consulta", "Exame", "Cirurgia", "Falta"]) {
+    for (const jornada of ["Consultation", "Exam", "Surgery", "Missing"]) {
       await expect(dialog.getByText(jornada, { exact: true }).first()).toBeVisible();
     }
     const cartaoDaFalta = dialog.getByTestId("modelo-clinica-falta-remarcar");
-    await expect(cartaoDaFalta).toContainText("mensagens, se ninguém responder");
-    await expect(cartaoDaFalta).toContainText("acompanha por");
-    await expect(cartaoDaFalta).toContainText("Dispara quando");
+    await expect(cartaoDaFalta).toContainText("messages, if no one replies");
+    await expect(cartaoDaFalta).toContainText("follows up for");
+    await expect(cartaoDaFalta).toContainText("Triggers when");
     // O que falta depois de instalar está escrito, não subentendido.
     await expect(dialog).toContainText(/Publicar/);
     await expect(dialog).toContainText(/agente/i);
@@ -68,10 +68,10 @@ test.describe("follow-ups · modelos prontos de clínica", () => {
       fullPage: true,
     });
 
-    const jaInstalado = await cartaoDaFalta.getByText("Já instalado").isVisible();
+    const jaInstalado = await cartaoDaFalta.getByText("Already installed").isVisible();
 
     if (!jaInstalado) {
-      await cartaoDaFalta.getByRole("button", { name: "Instalar" }).click();
+      await cartaoDaFalta.getByRole("button", { name: "Install" }).click();
       // Instalar leva ao construtor — instalar é o começo, não o fim.
       await page.waitForURL(/\/app\/ai\/followups\/[0-9a-f-]{36}/);
       await page.screenshot({
@@ -88,12 +88,12 @@ test.describe("follow-ups · modelos prontos de clínica", () => {
     // Nasce RASCUNHO: instalar não manda mensagem para ninguém.
     const cartaoNaLista = page.locator("li", { hasText: "Falta · remarcar quem não veio" });
     await expect(cartaoNaLista).toBeVisible();
-    await expect(cartaoNaLista.getByText("Rascunho", { exact: true })).toBeVisible();
+    await expect(cartaoNaLista.getByText("Draft", { exact: true })).toBeVisible();
 
     // E aparece marcado na galeria, para ninguém instalar o mesmo duas vezes.
     await page.getByRole("button", { name: /Começar de um modelo/i }).click();
     await expect(
-      page.getByTestId("modelo-clinica-falta-remarcar").getByText("Já instalado"),
+      page.getByTestId("modelo-clinica-falta-remarcar").getByText("Already installed"),
     ).toBeVisible();
     await page.screenshot({
       path: "test-results/followup-modelos-03-ja-instalado.png",
@@ -110,8 +110,8 @@ test.describe("follow-ups · modelos prontos de clínica", () => {
 
     // Botão travado enquanto a etapa não foi escolhida: gravar sem ela criaria
     // um fluxo que o publish recusa e que nunca enrollaria ninguém.
-    await expect(cartaoDoExame.getByRole("button", { name: "Instalar" })).toBeDisabled();
-    await expect(cartaoDoExame.getByText("Etapa do funil que dispara")).toBeVisible();
+    await expect(cartaoDoExame.getByRole("button", { name: "Install" })).toBeDisabled();
+    await expect(cartaoDoExame.getByText("Pipeline stage that triggers")).toBeVisible();
     await page.screenshot({
       path: "test-results/followup-modelos-04-etapa-obrigatoria.png",
       fullPage: true,

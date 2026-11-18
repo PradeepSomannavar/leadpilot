@@ -73,7 +73,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const orgId = authz.org.orgId;
 
   const lido = resultadoSchema.safeParse(await req.json().catch(() => null));
-  if (!lido.success) return fail("unprocessable_entity", t("Escolha o resultado da ligação."), 422, { requestId });
+  if (!lido.success) return fail("unprocessable_entity", t("Choose the call outcome."), 422, { requestId });
   const { lead_id: leadId, resultado, nota } = lido.data;
   const regra = RESULTADOS[resultado];
 
@@ -85,11 +85,11 @@ export async function POST(req: NextRequest): Promise<Response> {
     .eq("organization_id", orgId)
     .maybeSingle();
   if (error) return fail("internal_error", error.message, 500, { requestId });
-  if (!lead) return fail("not_found", t("Lead não encontrado."), 404, { requestId });
+  if (!lead) return fail("not_found", t("Lead not found."), 404, { requestId });
 
   const funil = lead.crm_pipelines as unknown as { settings: unknown } | null;
   if (!configDoFunil(funil?.settings)) {
-    return fail("unprocessable_entity", t("Este lead não está no funil de cold call."), 422, { requestId });
+    return fail("unprocessable_entity", t("This lead isn't in the cold call pipeline."), 422, { requestId });
   }
 
   // Quem pediu para não ser incomodado não recebe ligação — a regra da rota de voz
@@ -104,10 +104,10 @@ export async function POST(req: NextRequest): Promise<Response> {
       .maybeSingle();
     if (erroContato) return fail("internal_error", erroContato.message, 500, { requestId });
     const motivo = motivoParaNaoLigar(contato);
-    if (motivo === "bloqueado") return fail("forbidden", t("Contato bloqueou o atendimento."), 403, { requestId });
-    if (motivo === "pessoal") return fail("forbidden", t("Contato marcado como pessoal."), 403, { requestId });
+    if (motivo === "bloqueado") return fail("forbidden", t("Contact blocked support."), 403, { requestId });
+    if (motivo === "pessoal") return fail("forbidden", t("Contact marked as personal."), 403, { requestId });
     if (motivo === "anonimizado") {
-      return fail("contact_anonymized", t("Contato anonimizado não pode ser chamado."), 422, { requestId });
+      return fail("contact_anonymized", t("An anonymized contact can't be called."), 422, { requestId });
     }
   }
 
@@ -126,7 +126,7 @@ export async function POST(req: NextRequest): Promise<Response> {
         .maybeSingle();
       if (erroEtapa) return fail("internal_error", erroEtapa.message, 500, { requestId });
       if (!etapa) {
-        return fail("unprocessable_entity", `${t("Falta a etapa no funil:")} ${t(regra.rotulo)}`, 422, { requestId });
+        return fail("unprocessable_entity", `${t("Missing stage in the pipeline:")} ${t(regra.rotulo)}`, 422, { requestId });
       }
       if (etapa.id !== lead.stage_id) await moveLeadHandler(supabase, ctx, leadId, { to_stage_id: etapa.id });
     } else {

@@ -37,7 +37,7 @@ function bancoDeTeste() {
   let sequencia = 0;
   const tipo = {
     id: TIPO,
-    name: "Consulta",
+    name: "Consultation",
     is_active: true,
     duration_minutes: 30,
     default_owner_user_id: DONO,

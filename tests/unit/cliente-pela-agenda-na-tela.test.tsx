@@ -100,13 +100,13 @@ beforeEach(() => {
 describe("selo 'Cliente' na lista de contatos", () => {
   it("desligada: contato com data congelada NÃO ganha selo", () => {
     render(comQuery(<ContactsTable contacts={[CONTATO]} orderBy="last_activity_at" orderDir="desc" onSort={() => {}} />));
-    expect(screen.queryByText("Cliente")).toBeNull();
+    expect(screen.queryByText("Client")).toBeNull();
   });
 
   it("ligada: o mesmo contato ganha selo", () => {
     ligada = true;
     render(comQuery(<ContactsTable contacts={[CONTATO]} orderBy="last_activity_at" orderDir="desc" onSort={() => {}} />));
-    expect(screen.getByText("Cliente")).toBeInTheDocument();
+    expect(screen.getByText("Client")).toBeInTheDocument();
   });
 });
 
@@ -132,13 +132,13 @@ describe("'Cliente desde' na ficha do contato", () => {
     // `queryByText` abaixo ser nulo significa que a linha não está lá, e não
     // que a tela está vazia.
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Joana");
-    expect(screen.queryByText("Cliente desde")).toBeNull();
+    expect(screen.queryByText("Client since")).toBeNull();
   });
 
   it("ligada: a linha aparece com a data", () => {
     ligada = true;
     render(comQuery(<ContactDetailClient contactId="c-1" />));
-    expect(screen.getByText("Cliente desde")).toBeInTheDocument();
+    expect(screen.getByText("Client since")).toBeInTheDocument();
     expect(screen.getByText("12/03/2025")).toBeInTheDocument();
   });
 });
@@ -170,8 +170,8 @@ describe("opção fixa 'cliente' no filtro de etiquetas", () => {
 describe("funil de clientes na tela de Funis", () => {
 
   const FUNIS = [
-    { id: "f1", name: "Entrada", slug: "entrada", description: null, position: 1, is_default: true, is_client_pipeline: false },
-    { id: "f2", name: "Clientes", slug: "clientes", description: null, position: 2, is_default: false, is_client_pipeline: true },
+    { id: "f1", name: "Income", slug: "entrada", description: null, position: 1, is_default: true, is_client_pipeline: false },
+    { id: "f2", name: "Clients", slug: "clientes", description: null, position: 2, is_default: false, is_client_pipeline: true },
   ];
 
   it("desligada: sem botão, sem selo 'Clientes', e o rodapé aponta onde ligar", () => {
@@ -179,7 +179,7 @@ describe("funil de clientes na tela de Funis", () => {
     expect(screen.queryByTestId("clientes-f1")).toBeNull();
     expect(screen.queryByTestId("clientes-f2")).toBeNull();
     // "Clientes" é também o NOME do funil f2: o selo é o SEGUNDO texto igual.
-    expect(screen.getAllByText("Clientes")).toHaveLength(1);
+    expect(screen.getAllByText("Clients")).toHaveLength(1);
     expect(screen.getByTestId("funis-rodape-clientes")).toHaveTextContent(
       "Para separar quem já é cliente, ligue “Clientes pela agenda” em Configurações › Tipos de agendamento.",
     );
@@ -189,9 +189,9 @@ describe("funil de clientes na tela de Funis", () => {
   it("ligada: botão em cada funil, selo no marcado, e o rodapé do roteamento", () => {
     ligada = true;
     render(comQuery(<FunisClient funis={FUNIS} arquivados={[]} podeGerenciar podeImportar />));
-    expect(screen.getByTestId("clientes-f1")).toHaveTextContent("Funil de clientes");
-    expect(screen.getByTestId("clientes-f2")).toHaveTextContent("Deixar de ser funil de clientes");
-    expect(screen.getAllByText("Clientes")).toHaveLength(2);
+    expect(screen.getByTestId("clientes-f1")).toHaveTextContent("Client pipeline");
+    expect(screen.getByTestId("clientes-f2")).toHaveTextContent("Stop being the client pipeline");
+    expect(screen.getAllByText("Clients")).toHaveLength(2);
     expect(screen.getByTestId("funis-rodape-clientes")).toHaveTextContent(
       "Quem já tem atendimento marcado entra pelo funil de clientes.",
     );

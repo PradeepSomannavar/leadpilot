@@ -68,7 +68,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     scope: "mcp:write",
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.idioma ?? "pt-BR");
+  const t = (texto: string) => traduzir(texto, authz.idioma ?? "en");
   const { organizationId, actor, apiTokenId, supabase } = authz;
 
   const teto = await tetoDeEscritaDoToken(authz, "followup_flows", requestId);
@@ -78,12 +78,12 @@ export async function POST(req: NextRequest): Promise<Response> {
   try {
     raw = await req.json();
   } catch {
-    return fail("invalid_request", t("Body JSON inválido."), 400, { requestId });
+    return fail("invalid_request", t("Invalid JSON body."), 400, { requestId });
   }
 
   const parsed = createFollowupFlowSchema.safeParse(raw);
   if (!parsed.success) {
-    return fail("validation_failed", t("Campos inválidos."), 422, {
+    return fail("validation_failed", t("Invalid fields."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });
@@ -95,7 +95,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     parsed.data.surface === "atendimento" &&
     !(await moduloLigado(createAdminClient(), "fluxos_atendimento"))
   ) {
-    return fail("not_found", t("Fluxo não encontrado."), 404, { requestId });
+    return fail("not_found", t("Flow not found."), 404, { requestId });
   }
 
   const { data: created, error: insErr } = await supabase
@@ -110,7 +110,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   if (insErr || !created) {
     if (insErr?.code === "23505") {
-      return fail("conflict", t("Já existe um fluxo com este nome."), 409, { requestId });
+      return fail("conflict", t("A flow with this name already exists."), 409, { requestId });
     }
     return fail("internal_error", insErr?.message ?? "followup_flow_insert_failed", 500, {
       requestId,

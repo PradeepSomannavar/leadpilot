@@ -45,7 +45,7 @@ export interface EstadoDaChave {
 }
 
 export const AVISO_DA_FAMILIA_ILEGIVEL =
-  "Não consegui confirmar agora com que provedor a base é preparada. Recarregue em instantes.";
+  "I couldn't confirm right now which provider prepares the knowledge base. Reload shortly.";
 
 export async function montarEstadoDaChave(
   supabase: SupabaseClient,

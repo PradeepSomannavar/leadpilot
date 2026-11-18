@@ -58,7 +58,7 @@ async function entrar(page: Page, email: string): Promise<void> {
   await page.goto("/login");
   await page.getByLabel(/e-?mail/i).fill(email);
   await page.getByLabel(/senha/i).fill(senha);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL((url) => !url.pathname.startsWith("/login"), { timeout: 60_000 });
 }
 
@@ -141,7 +141,7 @@ test("suspender cala B pela tela; o hub atende quem ficou; reativar não solta r
       organization_id: orgB, contact_id: contato, channel_session_id: canal, status: "open",
     });
     const funil = await inserir("crm_pipelines", { organization_id: orgB, name: "Funil B", slug: `susp-${sufixo}` });
-    const etapa = await inserir("crm_stages", { organization_id: orgB, pipeline_id: funil, name: "Entrada", slug: "entrada", position: 1 });
+    const etapa = await inserir("crm_stages", { organization_id: orgB, pipeline_id: funil, name: "Income", slug: "entrada", position: 1 });
     const pathToken = `susp_${randomBytes(16).toString("hex")}`;
     await inserir("webhook_sources", {
       organization_id: orgB, name: `Captação B ${sufixo}`, path_token: pathToken, default_pipeline_id: funil, default_stage_id: etapa,
@@ -183,25 +183,25 @@ test("suspender cala B pela tela; o hub atende quem ficou; reativar não solta r
     const pLeitura = await ctxLeitura.newPage();
     await entrar(pLeitura, leitura.email);
     await pLeitura.goto(`/admin/tenants/${orgB}`);
-    await pLeitura.getByRole("button", { name: "Suspender tenant" }).click();
+    await pLeitura.getByRole("button", { name: "Suspend tenant" }).click();
     await pLeitura.locator("#suspend-reason").fill("Tentativa de quem só tem leitura");
     // O toast é o mesmo para qualquer falha; a resposta diz que foi o scope.
     const [recusa] = await Promise.all([
       pLeitura.waitForResponse((r) => r.url().endsWith(`/api/v1/admin/tenants/${orgB}/suspend`) && r.request().method() === "POST"),
-      pLeitura.getByRole("button", { name: "Confirmar suspensão" }).click(),
+      pLeitura.getByRole("button", { name: "Confirm suspension" }).click(),
     ]);
     expect(recusa.status()).toBe(403);
     expect(((await recusa.json()) as { error: { code: string } }).error.code).toBe("forbidden_scope");
-    await expect(pLeitura.getByText("Erro ao suspender tenant")).toBeVisible();
+    await expect(pLeitura.getByText("Error suspending tenant")).toBeVisible();
     expect((await estadoDaOrg(orgB)).status).toBe("active");
     await pLeitura.screenshot({ path: `${EVIDENCIA}/leitura-recusada.png` });
 
     // ── 2. O dono suspende B pela tela ─────────────────────────────────────
     await entrar(page, dono.email);
     await page.goto(`/admin/tenants/${orgB}`);
-    await page.getByRole("button", { name: "Suspender tenant" }).click();
+    await page.getByRole("button", { name: "Suspend tenant" }).click();
     await page.locator("#suspend-reason").fill("Suspensão administrativa de teste E2E");
-    await page.getByRole("button", { name: "Confirmar suspensão" }).click();
+    await page.getByRole("button", { name: "Confirm suspension" }).click();
     await expect.poll(async () => (await estadoDaOrg(orgB)).status).toBe("suspended");
     expect((await estadoDaOrg(orgB)).suspended_kind).toBe("administrativa");
     const job = await db.from("job_queue").select("status, last_error").eq("id", jobPendente).single();
@@ -219,19 +219,19 @@ test("suspender cala B pela tela; o hub atende quem ficou; reativar não solta r
     pAdminB.setDefaultTimeout(20_000);
     await entrar(pAdminB, adminB.email);
     await pAdminB.waitForURL("**/account-suspended");
-    await expect(pAdminB.getByRole("heading", { name: "Conta suspensa" })).toBeVisible();
-    await expect(pAdminB.getByRole("heading", { name: "Solicitações LGPD" })).toBeVisible();
+    await expect(pAdminB.getByRole("heading", { name: "Account suspended" })).toBeVisible();
+    await expect(pAdminB.getByRole("heading", { name: "LGPD requests" })).toBeVisible();
     await expect(pAdminB.getByTestId("sair-do-onboarding")).toContainText(`Ativa C ${sufixo}`);
     // Medida, não olho: o hub cabe na largura, sem rolagem horizontal.
     expect(await pAdminB.evaluate(() => document.body.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
     // A tabela carrega no cliente: sem esperar o pedido, a foto sai com o esqueleto.
-    await expect(pAdminB.getByRole("link", { name: "Ver" })).toBeVisible();
+    await expect(pAdminB.getByRole("link", { name: "View" })).toBeVisible();
     await pAdminB.screenshot({ path: `${EVIDENCIA}/hub-admin.png`, fullPage: true });
     // A LGPD não para: o pedido abre no próprio hub.
-    await pAdminB.getByRole("link", { name: "Ver" }).click();
+    await pAdminB.getByRole("link", { name: "View" }).click();
     await pAdminB.waitForURL(new RegExp(`/account-suspended\\?pedido=${pedidoLgpd}$`));
     await expect(pAdminB.getByText(`#${pedidoLgpd.slice(0, 8)}`)).toBeVisible();
-    await expect(pAdminB.getByRole("link", { name: "Solicitações", exact: true })).toHaveAttribute("href", "/account-suspended");
+    await expect(pAdminB.getByRole("link", { name: "Requests", exact: true })).toHaveAttribute("href", "/account-suspended");
     await pAdminB.screenshot({ path: `${EVIDENCIA}/hub-pedido-lgpd.png`, fullPage: true });
 
     // ── 4. /app/inbox volta para o hub; o token de B é recusado ────────────
@@ -271,20 +271,20 @@ test("suspender cala B pela tela; o hub atende quem ficou; reativar não solta r
     const pAtendente = await ctxAtendente.newPage();
     await entrar(pAtendente, atendenteB.email);
     await pAtendente.waitForURL("**/account-suspended");
-    await expect(pAtendente.getByText("Sua conta está suspensa. Avise o administrador da sua empresa.")).toBeVisible();
-    await expect(pAtendente.getByRole("heading", { name: "Solicitações LGPD" })).toHaveCount(0);
+    await expect(pAtendente.getByText("Your account is suspended. Let your company's administrator know.")).toBeVisible();
+    await expect(pAtendente.getByRole("heading", { name: "LGPD requests" })).toHaveCount(0);
     await pAtendente.screenshot({ path: `${EVIDENCIA}/hub-atendente.png`, fullPage: true });
     // 'Sair' encerra a sessão: sem ela, /app não tem para onde mandar além do login.
-    await pAtendente.getByRole("button", { name: "Sair" }).click();
+    await pAtendente.getByRole("button", { name: "Log out" }).click();
     await pAtendente.waitForURL(/\/login/);
     await pAtendente.goto("/app");
     await expect(pAtendente).toHaveURL(/\/login/);
 
     // ── 7. O dono reativa: nada em rajada, e a Central pede revisão ────────
     await page.goto(`/admin/tenants/${orgB}`);
-    await page.getByRole("button", { name: "Reativar tenant" }).click();
+    await page.getByRole("button", { name: "Reactivate tenant" }).click();
     await page.locator("#reactivate-reason").fill("Reativação administrativa de teste E2E");
-    await page.getByRole("button", { name: "Confirmar reativação" }).click();
+    await page.getByRole("button", { name: "Confirm reactivation" }).click();
     await expect.poll(async () => (await estadoDaOrg(orgB)).status).toBe("active");
     expect((await db.from("job_queue").select("status").eq("id", jobPendente).single()).data?.status).toBe("failed");
     expect((await db.from("messages").select("status").eq("id", msgNaFila).single()).data?.status).toBe("failed");
@@ -304,7 +304,7 @@ test("suspender cala B pela tela; o hub atende quem ficou; reativar não solta r
     await pAdminB.goto("/app/ai/inbox");
     const item = pAdminB.getByTestId("inbox-item").filter({ hasText: "enquanto a conta estava suspensa" });
     await expect(item).toHaveCount(1);
-    await expect(item.getByRole("link", { name: "Abrir o Inbox" })).toHaveAttribute("href", "/app/inbox");
+    await expect(item.getByRole("link", { name: "Open the Inbox" })).toHaveAttribute("href", "/app/inbox");
     await pAdminB.screenshot({ path: `${EVIDENCIA}/central-apos-reativar.png`, fullPage: true });
   } catch (erro) {
     falhaDoCenario = erro;
@@ -596,19 +596,19 @@ testDoPacote.describe(
             })
             .locator("..");
           await expect(
-            cabecalho.getByText("Revisão pendente", { exact: true }),
+            cabecalho.getByText("Pending review", { exact: true }),
           ).toBeVisible();
           await expect(
-            page.getByRole("link", { name: "Baixar PDF", exact: true }),
+            page.getByRole("link", { name: "Download PDF", exact: true }),
           ).toBeVisible();
           await expect(
             page.getByRole("link", {
-              name: "Baixar arquivo de dados (data.json)",
+              name: "Download data file (data.json)",
               exact: true,
             }),
           ).toBeVisible();
-          await baixar("Baixar PDF", pdfBytes, "report.pdf");
-          await baixar("Baixar arquivo de dados (data.json)", jsonBytes, "data.json");
+          await baixar("Download PDF", pdfBytes, "report.pdf");
+          await baixar("Download data file (data.json)", jsonBytes, "data.json");
           captura = await page.screenshot({ fullPage: true });
 
           const atualizar = async (result: Record<string, unknown>) => {
@@ -628,11 +628,11 @@ testDoPacote.describe(
           await atualizar(legado);
           await page.reload();
           await expect(
-            page.getByRole("link", { name: "Baixar PDF", exact: true }),
+            page.getByRole("link", { name: "Download PDF", exact: true }),
           ).toBeVisible();
           await expect(
             page.getByRole("link", {
-              name: "Baixar arquivo de dados (data.json)",
+              name: "Download data file (data.json)",
               exact: true,
             }),
           ).toHaveCount(0);
@@ -640,15 +640,15 @@ testDoPacote.describe(
           expect((await bucket.remove([a.result.json_path])).error).toBeNull();
           await page.reload();
           await expect(
-            page.getByRole("link", { name: "Baixar PDF", exact: true }),
+            page.getByRole("link", { name: "Download PDF", exact: true }),
           ).toBeVisible();
           await expect(
             page.getByRole("link", {
-              name: "Baixar arquivo de dados (data.json)",
+              name: "Download data file (data.json)",
               exact: true,
             }),
           ).toHaveCount(0);
-          await baixar("Baixar PDF", pdfBytes, "report.pdf");
+          await baixar("Download PDF", pdfBytes, "report.pdf");
         } catch (erro) {
           falhou = true;
           throw erro;

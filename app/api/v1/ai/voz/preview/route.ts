@@ -63,7 +63,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const parsed = corpo.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return fail("invalid_body", t("corpo inválido"), 422, { requestId, details: parsed.error.issues });
+    return fail("invalid_body", t("invalid body"), 422, { requestId, details: parsed.error.issues });
   }
 
   const limite = await checkRateLimit(`voz-preview:${org.orgId}`, TETO_POR_ORGANIZACAO, JANELA_SEGUNDOS);
@@ -146,7 +146,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     if (err instanceof ErroDoProvedorDeVoz && err.mensagemDoProvedor) {
       return fail(
         "synthesis_failed",
-        `${t("O provedor recusou esta voz:")} ${err.mensagemDoProvedor}`,
+        `${t("The provider rejected this voice:")} ${err.mensagemDoProvedor}`,
         502,
         {
           requestId,

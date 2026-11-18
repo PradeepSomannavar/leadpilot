@@ -41,9 +41,9 @@ const VARIANTE: Record<StatusDaCadencia, "success" | "warning" | "neutral"> = {
   rascunho: "neutral",
 };
 const ROTULO: Record<StatusDaCadencia, string> = {
-  ativa: "Ativa",
-  pausada: "Pausada",
-  rascunho: "Rascunho",
+  ativa: "Active",
+  pausada: "Paused",
+  rascunho: "Draft",
 };
 
 export function ListaDeCadencias() {
@@ -58,36 +58,36 @@ export function ListaDeCadencias() {
     <div className="space-y-4 p-6">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight">{t("Cadências")}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{t("Sequences")}</h1>
           <p className="text-sm text-muted-foreground">
-            {t("Sequências de e-mail com inscrição manual, janela de envio e descadastro.")}
+            {t("Email sequences with manual enrollment, sending window and unsubscribe.")}
           </p>
         </div>
         <Button onClick={() => setNovaAberta(true)} data-testid="nova-cadencia">
-          <Plus size={14} aria-hidden className="mr-2" /> {t("Nova cadência")}
+          <Plus size={14} aria-hidden className="mr-2" /> {t("New sequence")}
         </Button>
       </header>
 
       <div className="flex gap-2 rounded-md border border-info/30 bg-info-bg p-3 text-xs text-info-fg">
         <Info size={14} aria-hidden className="mt-0.5 shrink-0" />
         <span>
-          {t("O envio usa o e-mail da instalação. Respostas e devoluções ainda precisam ser acompanhadas pela equipe.")}
+          {t("Sending uses the installation's email. Replies and bounces still need to be followed up by the team.")}
         </span>
       </div>
 
-      {erro ? <Card role="alert" className="space-y-3 p-6"><p>{t("Não foi possível carregar as cadências.")}</p><Button variant="outline" onClick={recarregar}>{t("Tentar novamente")}</Button></Card> : carregando ? (
+      {erro ? <Card role="alert" className="space-y-3 p-6"><p>{t("We couldn't load the sequences.")}</p><Button variant="outline" onClick={recarregar}>{t("Try again")}</Button></Card> : carregando ? (
         <Skeleton className="h-40" />
       ) : lista.length === 0 ? (
         <Card className="flex flex-col items-center gap-2 p-10 text-center">
           <span className="flex h-12 w-12 items-center justify-center rounded-full bg-accent-soft text-accent">
             <EnvelopeSimple size={24} aria-hidden />
           </span>
-          <p className="font-medium">{t("Nenhuma cadência ainda")}</p>
+          <p className="font-medium">{t("No sequences yet")}</p>
           <p className="max-w-md text-sm text-text-muted">
-            {t("Crie uma cadência para cada segmento que você prospecta — por exemplo, papel e celulose.")}
+            {t("Create a sequence for each segment you prospect — for example, pulp and paper.")}
           </p>
           <Button className="mt-2" onClick={() => setNovaAberta(true)}>
-            <Plus size={14} aria-hidden className="mr-2" /> {t("Nova cadência")}
+            <Plus size={14} aria-hidden className="mr-2" /> {t("New sequence")}
           </Button>
         </Card>
       ) : (
@@ -106,21 +106,21 @@ export function ListaDeCadencias() {
                         {c.configuracao.tagDoSegmento}
                       </span>
                     ) : (
-                      <span className="text-xs text-warning-fg">{t("Sem segmento")}</span>
+                      <span className="text-xs text-warning-fg">{t("No segment")}</span>
                     )}
 
                   </p>
                 </Link>
                 <div className="flex shrink-0 items-center gap-3">
                   <span className="text-sm text-muted-foreground">
-                    {t("Editada em")}{" "}
+                    {t("Edited on")}{" "}
                     {new Date(c.atualizadaEm).toLocaleDateString(idioma, { day: "2-digit", month: "2-digit" })}
                   </span>
                   <Badge variant={VARIANTE[c.status]}>{t(ROTULO[c.status])}</Badge>
                   <Button
                     size="icon"
                     variant="ghost"
-                    aria-label={t("Excluir cadência")}
+                    aria-label={t("Delete sequence")}
                     onClick={() => setParaExcluir(c)}
                   >
                     <Trash size={16} aria-hidden />
@@ -132,8 +132,8 @@ export function ListaDeCadencias() {
         </Card>
       )}
 
-      {erroMais && <p role="alert">{t("Não foi possível carregar mais cadências.")}</p>}
-      {temMais && <Button variant="outline" disabled={carregandoMais} onClick={() => void carregarMais()}>{t("Carregar mais cadências")}</Button>}
+      {erroMais && <p role="alert">{t("We couldn't load more sequences.")}</p>}
+      {temMais && <Button variant="outline" disabled={carregandoMais} onClick={() => void carregarMais()}>{t("Load more sequences")}</Button>}
 
       <NovaCadenciaDialog
         aberto={novaAberta}
@@ -143,7 +143,7 @@ export function ListaDeCadencias() {
             const nova = await criar(nome, tag);
             router.push(`/app/cadencias/${nova.id}`);
           } catch (erro) {
-            toast.error(erro instanceof Error ? erro.message : t("Não foi possível criar a cadência."));
+            toast.error(erro instanceof Error ? erro.message : t("We couldn't create the sequence."));
           }
         }}
       />
@@ -151,24 +151,24 @@ export function ListaDeCadencias() {
       <AlertDialog open={paraExcluir !== null} onOpenChange={(o) => !o && setParaExcluir(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t("Excluir esta cadência?")}</AlertDialogTitle>
+            <AlertDialogTitle>{t("Delete this sequence?")}</AlertDialogTitle>
             <AlertDialogDescription>{paraExcluir?.nome}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{t("Cancelar")}</AlertDialogCancel>
+            <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
             <AlertDialogAction
               onClick={async () => {
                 if (paraExcluir) {
                   try {
                     await excluir(paraExcluir.id);
                   } catch (erro) {
-                    toast.error(erro instanceof Error ? erro.message : t("Não foi possível excluir a cadência."));
+                    toast.error(erro instanceof Error ? erro.message : t("We couldn't delete the sequence."));
                   }
                 }
                 setParaExcluir(null);
               }}
             >
-              {t("Excluir")}
+              {t("Delete")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -210,27 +210,27 @@ function NovaCadenciaDialog({
           className="space-y-4"
         >
           <DialogHeader>
-            <DialogTitle>{t("Nova cadência")}</DialogTitle>
+            <DialogTitle>{t("New sequence")}</DialogTitle>
             <DialogDescription>
-              {t("Dê um nome e diga qual segmento ela atende. Os passos você monta em seguida.")}
+              {t("Give it a name and say which segment it serves. You'll build the steps next.")}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2">
-            <Label htmlFor="nome-nova">{t("Nome")}</Label>
+            <Label htmlFor="nome-nova">{t("Name")}</Label>
             <Input
               id="nome-nova"
               autoFocus
               value={nome}
-              placeholder={t("Ex.: Papel e celulose — primeira abordagem")}
+              placeholder={t("E.g.: Pulp and paper — first outreach")}
               onChange={(e) => setNome(e.target.value)}
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="tag-nova">{t("Segmento (tag)")}</Label>
+            <Label htmlFor="tag-nova">{t("Segment (tag)")}</Label>
             <Input
               id="tag-nova"
               value={tag}
-              placeholder={t("Ex.: Papel e celulose")}
+              placeholder={t("E.g.: Pulp and paper")}
               onChange={(e) => setTag(e.target.value)}
             />
             {tagFormatada && (
@@ -242,10 +242,10 @@ function NovaCadenciaDialog({
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onFechar}>
-              {t("Cancelar")}
+              {t("Cancel")}
             </Button>
             <Button type="submit" disabled={!nome.trim()} data-testid="criar-cadencia">
-              {t("Criar e montar os passos")}
+              {t("Create and build the steps")}
             </Button>
           </DialogFooter>
         </form>

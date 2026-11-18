@@ -51,7 +51,7 @@ const KIND_CLIENTE = "cliente_sem_resposta_na_queda" as const;
  * previsível, e o resto fica para a próxima passada.
  */
 /** O título e o corpo do aviso são gravados em português (como os vizinhos). */
-const IDIOMA_DO_AVISO: Idioma = "pt-BR";
+const IDIOMA_DO_AVISO: Idioma = "en";
 
 const LOTE_MAXIMO = 100;
 const PAGINAS_MAXIMAS = 5;

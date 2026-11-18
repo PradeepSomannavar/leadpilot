@@ -36,7 +36,7 @@ describe("seletor de modelo mostra por que a lista não veio", () => {
     const aviso = await screen.findByRole("alert");
     expect(aviso.textContent).toContain("A conta continua conectada");
     expect(aviso.textContent).toContain("(http_403)");
-    expect(screen.getByRole("textbox", { name: "Modelo" })).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: "Model" })).toBeTruthy();
   });
 
   it("409 da assinatura: pede para conectar em IA › Credenciais", async () => {
@@ -51,7 +51,7 @@ describe("seletor de modelo mostra por que a lista não veio", () => {
 
   it("falha de outro provedor: avisa sem falar de assinatura", async () => {
     vi.mocked(apiClient.get).mockRejectedValue(
-      new ApiError(500, "internal_error", undefined, "req-3", "Erro ao listar modelos."),
+      new ApiError(500, "internal_error", undefined, "req-3", "Error listing models."),
     );
     renderizar("openrouter");
 
@@ -64,7 +64,7 @@ describe("seletor de modelo mostra por que a lista não veio", () => {
     vi.mocked(apiClient.get).mockResolvedValue({ data: { models: [] } });
     renderizar("openrouter");
 
-    await screen.findByRole("textbox", { name: "Modelo" });
+    await screen.findByRole("textbox", { name: "Model" });
     expect(screen.queryByRole("alert")).toBeNull();
   });
 });

@@ -79,7 +79,7 @@ test.describe("contatos em cartão no celular", () => {
     expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(true);
 
     await page.goto("/app/contacts");
-    await page.getByPlaceholder("Buscar por nome, email ou telefone…").fill(MARCA);
+    await page.getByPlaceholder("Search by name, email, or phone…").fill(MARCA);
     const linhas = page.locator("tbody tr");
     await expect(linhas).toHaveCount(2, { timeout: 30_000 });
     const linhaDaAna = linhas.filter({ hasText: ANA });
@@ -146,7 +146,7 @@ test.describe("contatos em cartão no celular", () => {
     await expect(barra).toHaveCount(0);
 
     // 4. A porta "selecionar todos" que sumiu com o cabeçalho.
-    const todos = page.getByRole("button", { name: "Selecionar todos os contatos visíveis" });
+    const todos = page.getByRole("button", { name: "Select all visible contacts" });
     expect((await medir(todos)).height).toBeGreaterThanOrEqual(PISO_DE_TOQUE);
     await todos.tap();
     await expect(barra).toBeVisible();

@@ -29,8 +29,8 @@ vi.mock("@/hooks/webhooks/useWebhookSources", () => ({
           id: "ffffffff-0000-4000-8000-00000000000f",
           settings: {
             fields: [
-              { key: "modelo_cafeteira", label: "Modelo", type: "text" },
-              { key: "cidade", label: "Cidade", type: "text", escopo: "contato" },
+              { key: "modelo_cafeteira", label: "Model", type: "text" },
+              { key: "cidade", label: "City", type: "text", escopo: "contato" },
             ],
           },
         },
@@ -100,12 +100,12 @@ describe("passo de modelo com variáveis", () => {
       },
     });
 
-    expect(screen.getByText("De onde sai cada variável")).toBeInTheDocument();
+    expect(screen.getByText("Where each variable comes from")).toBeInTheDocument();
     expect(screen.getAllByText("{{1}}").length).toBeGreaterThan(0);
     expect(screen.getAllByText("{{2}}").length).toBeGreaterThan(0);
 
     // `producto` não é campo declarado no funil: a tela mostra a chave livre.
-    const chave = screen.getByLabelText("Chave do campo do negócio");
+    const chave = screen.getByLabelText("Deal field key");
     expect(chave).toHaveValue("produto");
     fireEvent.change(chave, { target: { value: "produto_nome" } });
 
@@ -121,7 +121,7 @@ describe("passo de modelo com variáveis", () => {
 
   it("modelo sem variável não mostra o mapa", () => {
     montar({ mode: "template", template_id: SEM_VARIAVEIS });
-    expect(screen.queryByText("De onde sai cada variável")).toBeNull();
+    expect(screen.queryByText("Where each variable comes from")).toBeNull();
   });
 
   it("⭐ o seletor oferece campo do negócio, nunca campo do contato", async () => {

@@ -61,7 +61,7 @@ describe("editarCadenciaSchema", () => {
   });
 
   it("aceita só o nome", () => {
-    expect(editarCadenciaSchema.safeParse({ name: "Novo nome" }).success).toBe(true);
+    expect(editarCadenciaSchema.safeParse({ name: "New name" }).success).toBe(true);
   });
 });
 

@@ -8,14 +8,14 @@ import { getAction } from "@/lib/automation/actions";
 import "@/lib/automation/actions/create-task";
 
 const criar = vi.mocked(criarTarefaInterna);
-const CONFIG = { titulo: "Ligar", vence_em_dias: 1, atribuir_a: "dono_do_lead", prioridade: "high" };
+const CONFIG = { titulo: "Turn on", vence_em_dias: 1, atribuir_a: "dono_do_lead", prioridade: "high" };
 
 function ctx(): ActionCtx {
   return {
     admin: {} as ActionCtx["admin"],
     organizationId: "org-1",
     ruleId: "rule-1",
-    ruleName: "Regra",
+    ruleName: "Rule",
     requestId: "evt-1",
     event: {
       id: "evt-1",

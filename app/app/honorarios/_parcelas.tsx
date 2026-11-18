@@ -104,7 +104,7 @@ export function Parcelas({
 
   return (
     <section className="rounded-md border border-border p-3">
-      <h2 className="mb-2 text-sm font-semibold">{t("Parcelas")}</h2>
+      <h2 className="mb-2 text-sm font-semibold">{t("Installments")}</h2>
 
       {podeGerenciar ? (
         <FormularioDeParcela
@@ -116,14 +116,14 @@ export function Parcelas({
 
       {podeGerenciar ? (
         <label className="mb-2 flex flex-col gap-1 text-xs text-text-muted">
-          {t("Conta para receber o pagamento")}
+          {t("Account to receive the payment")}
           <select
             value={contaId}
             data-testid="parcela-conta"
             onChange={(e) => setContaId(e.target.value)}
             className="w-64 rounded-md border border-border bg-surface-elevated p-2 text-sm text-text"
           >
-            <option value="">{t("Escolha")}</option>
+            <option value="">{t("Choose")}</option>
             {(contas.data ?? []).map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
@@ -134,7 +134,7 @@ export function Parcelas({
       ) : null}
 
       {lista.length === 0 ? (
-        <p className="text-sm text-text-muted">{t("Nenhuma parcela ainda.")}</p>
+        <p className="text-sm text-text-muted">{t("No installments yet.")}</p>
       ) : (
         <table className="w-full text-sm">
           <tbody>
@@ -146,7 +146,7 @@ export function Parcelas({
                   {formatCents(p.valor_cents, p.currency)}
                 </td>
                 <td className="py-1 text-right text-xs text-text-muted">
-                  {p.status === "pago" ? t("pago") : t("pendente")}
+                  {p.status === "pago" ? t("paid") : t("pending")}
                 </td>
                 <td className="w-24 py-1 text-right">
                   {podeGerenciar && p.status === "pendente" ? (
@@ -157,7 +157,7 @@ export function Parcelas({
                       className="text-xs text-accent disabled:opacity-50"
                       data-testid={`pagar-parcela-${p.id}`}
                     >
-                      {t("Pagar")}
+                      {t("Pay")}
                     </button>
                   ) : null}
                 </td>
@@ -206,7 +206,7 @@ function FormularioDeParcela({
       }}
     >
       <label className="flex flex-col gap-1 text-xs text-text-muted">
-        {t("Número")}
+        {t("Number")}
         <input
           value={numero}
           type="number"
@@ -218,7 +218,7 @@ function FormularioDeParcela({
       </label>
 
       <label className="flex flex-col gap-1 text-xs text-text-muted">
-        {t("Vencimento")}
+        {t("Due date")}
         <input
           type="date"
           value={vencimento}
@@ -229,7 +229,7 @@ function FormularioDeParcela({
       </label>
 
       <label className="flex flex-col gap-1 text-xs text-text-muted">
-        {t("Valor")}
+        {t("Value")}
         <input
           value={valor}
           inputMode="decimal"
@@ -241,7 +241,7 @@ function FormularioDeParcela({
       </label>
 
       <Button type="submit" disabled={!pode} data-testid="criar-parcela">
-        {t("Adicionar parcela")}
+        {t("Add installment")}
       </Button>
     </form>
   );

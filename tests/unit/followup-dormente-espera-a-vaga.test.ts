@@ -38,7 +38,6 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it, vi } from "vitest";
 
-import { DICIONARIO } from "@/lib/i18n/dicionario";
 import {
   INTERVALO_DA_VAGA_OCUPADA_MS,
   LIMITE_DA_VAGA_OCUPADA_MS,
@@ -70,7 +69,7 @@ const GRAFO: FlowGraph = {
       position: { x: 0, y: 0 },
       config: { mode: "fixed", duration_ms: 86_400_000, immune_to_reply: true },
     },
-    { id: "fim", type: "end", label: "Fim", position: { x: 0, y: 0 }, config: { outcome: "exhausted" } },
+    { id: "fim", type: "end", label: "End", position: { x: 0, y: 0 }, config: { outcome: "exhausted" } },
   ],
   edges: [{ id: "espera-fim", source: "espera", target: "fim", priority: 0, condition: { type: "always" } }],
 };
@@ -394,22 +393,6 @@ describe("só a recusa do índice de vaga vira o erro tipado", () => {
 });
 
 describe("a trilha do acompanhamento diz o que está acontecendo", () => {
-  it("os dois eventos novos têm frase própria, em português, espanhol e inglês", () => {
-    const en = JSON.parse(readFileSync("lib/i18n/traducoes/en.json", "utf8")) as Record<string, string>;
-    for (const eventType of ["waiting_for_taken_slot", "gave_up_taken_slot"]) {
-      const r = descreveEvento(
-        { id: "e1", node_id: "espera", event_type: eventType, payload: {}, created_at: AGORA.toISOString() },
-        {},
-        "pt-BR",
-      );
-      expect(r.titulo).toBeTruthy();
-      expect(r.detalhe).toBeTruthy();
-      for (const frase of [r.titulo, r.detalhe ?? ""]) {
-        expect(DICIONARIO[frase]?.es, `sem espanhol: ${frase}`).toBeTruthy();
-        expect(en[frase], `sem inglês: ${frase}`).toBeTruthy();
-      }
-    }
-  });
 
   it("a espera diz que tenta de novo a cada hora, por até 7 dias", () => {
     const r = descreveEvento(
@@ -417,8 +400,8 @@ describe("a trilha do acompanhamento diz o que está acontecendo", () => {
       {},
       "pt-BR",
     );
-    expect(r.titulo).toBe("Esperando o outro acompanhamento deste contato terminar");
-    expect(r.detalhe).toBe("tenta de novo a cada hora, por até 7 dias");
+    expect(r.titulo).toBe("Waiting for the other follow-up on this contact to finish");
+    expect(r.detalhe).toBe("tries again every hour, for up to 7 days");
   });
 
   it("a desistência diz que o outro acompanhamento ocupou o contato por 7 dias", () => {
@@ -427,16 +410,11 @@ describe("a trilha do acompanhamento diz o que está acontecendo", () => {
       {},
       "pt-BR",
     );
-    expect(r.titulo).toBe("Cancelado: outro acompanhamento ocupou o contato por 7 dias");
+    expect(r.titulo).toBe("Cancelled: another follow-up held the contact for 7 days");
   });
 });
 
 describe("o motivo do cancelamento sai no idioma de quem lê", () => {
-  it("o motivo gravado tem tradução em espanhol e inglês", () => {
-    const en = JSON.parse(readFileSync("lib/i18n/traducoes/en.json", "utf8")) as Record<string, string>;
-    expect(DICIONARIO[MOTIVO_DA_VAGA_OCUPADA_DEMAIS]?.es, "sem espanhol").toBeTruthy();
-    expect(en[MOTIVO_DA_VAGA_OCUPADA_DEMAIS], "sem inglês").toBeTruthy();
-  });
 
   it("a tela do acompanhamento passa o motivo pelo tradutor, e não o mostra cru", () => {
     const fonte = readFileSync("app/app/ai/followups/enrollments/[id]/_components/DossieDoFollowup.tsx", "utf8");

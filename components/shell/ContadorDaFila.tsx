@@ -22,7 +22,7 @@ export function ContadorDaFila({ compacto }: { compacto: boolean }) {
   const esperando = data?.fila ?? data?.unassigned ?? 0;
   if (!esperando) return null;
   const rotulo =
-    esperando === 1 ? t("1 conversa esperando uma pessoa") : `${esperando} ${t("conversas esperando uma pessoa")}`;
+    esperando === 1 ? t("1 conversation waiting for a person") : `${esperando} ${t("conversations waiting for a person")}`;
   return (
     <span
       data-testid="contador-da-fila"

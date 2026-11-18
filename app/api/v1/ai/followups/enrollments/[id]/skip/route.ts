@@ -54,7 +54,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   }
   const parsed = bodySchema.safeParse(raw ?? {});
   if (!parsed.success) {
-    return fail("validation_failed", t("Caminho inválido."), 422, {
+    return fail("validation_failed", t("Invalid path."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });

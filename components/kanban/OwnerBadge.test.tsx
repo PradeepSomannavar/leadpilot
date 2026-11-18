@@ -18,7 +18,7 @@ describe("OwnerBadge", () => {
 
   it("cai para rótulo genérico quando o nome do owner é desconhecido", () => {
     render(<OwnerBadge ownerKind="user" ownerName={null} />);
-    expect(screen.getByText("Responsável")).toBeInTheDocument();
+    expect(screen.getByText("Owner")).toBeInTheDocument();
     expect(screen.getByText("?")).toBeInTheDocument();
   });
 
@@ -36,8 +36,8 @@ describe("OwnerBadge", () => {
 
   it("mostra 'Sem responsável' quando não há dono", () => {
     render(<OwnerBadge ownerKind={null} ownerName={null} />);
-    expect(screen.getByLabelText("Sem responsável")).toBeInTheDocument();
-    expect(screen.getByText("Sem responsável")).toBeInTheDocument();
+    expect(screen.getByLabelText("No owner")).toBeInTheDocument();
+    expect(screen.getByText("No owner")).toBeInTheDocument();
   });
 
   it("agente: mesmo tamanho do humano, com anel e inicial em mono", () => {

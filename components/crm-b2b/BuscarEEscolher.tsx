@@ -187,10 +187,10 @@ export function BuscarEEscolher({
           </div>
           <ul className="max-h-60 space-y-1 overflow-y-auto" aria-label={titulo}>
             {carregando ? (
-              <li className="px-2 py-1 text-sm text-muted-foreground">{t("Carregando…")}</li>
+              <li className="px-2 py-1 text-sm text-muted-foreground">{t("Loading…")}</li>
             ) : opcoes.length === 0 ? (
               <li className="px-2 py-1 text-sm text-muted-foreground">
-                {vaiCriar ? t("Nada encontrado. Confirme para criar.") : t("Nada encontrado.")}
+                {vaiCriar ? t("Nothing found. Confirm to create.") : t("Nothing found.")}
               </li>
             ) : (
               opcoes.map((o) => (
@@ -221,14 +221,14 @@ export function BuscarEEscolher({
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onAbertoChange(false)}>
-            {t("Cancelar")}
+            {t("Cancel")}
           </Button>
           <Button
             disabled={(!escolhida && !vaiCriar) || salvando}
             onClick={() => void (escolhida ? confirmar() : criar())}
           >
             {salvando
-              ? t("Salvando…")
+              ? t("Saving…")
               : escolhida || !vaiCriar
                 ? rotuloConfirmar
                 : `${criarNovo!.rotulo}: ${busca.trim()}`}

@@ -30,7 +30,7 @@ function mover(stage_id: string, lost_reason?: string): FlowNode {
   return {
     id: "m1",
     type: "move_lead",
-    label: "Mover",
+    label: "Move",
     position: pos,
     config: lost_reason === undefined ? { stage_id } : { stage_id, lost_reason },
   };
@@ -40,7 +40,7 @@ function grafo(node: FlowNode): FlowGraph {
 }
 function banco() {
   return new Map([
-    [PERDA, { nome: "Perdido · Vendas", arquivada: false, isPerda: true, settingsDoFunil: { lost_reasons: ["Sem orçamento"] } }],
+    [PERDA, { nome: "Perdido · Vendas", arquivada: false, isPerda: true, settingsDoFunil: { lost_reasons: ["No budget"] } }],
     [COMUM, { nome: "Proposta · Vendas", arquivada: false, isPerda: false, settingsDoFunil: null }],
   ]);
 }
@@ -86,7 +86,7 @@ describe("publish — etapa de perda exige motivo", () => {
   });
 
   it("aceita motivo extra do funil", () => {
-    expect(publicar(grafo(mover(PERDA, "Sem orçamento")))).toEqual({ ok: true });
+    expect(publicar(grafo(mover(PERDA, "No budget")))).toEqual({ ok: true });
   });
 
   it("recusa motivo fora da lista", () => {
@@ -126,7 +126,7 @@ describe("carregaEtapasCitadas — lê is_lost e os motivos do funil", () => {
       in: () =>
         Promise.resolve({
           data: [
-            { id: PERDA, name: "Perdido", is_archived: false, is_lost: true, crm_pipelines: { name: "Vendas", settings: { lost_reasons: ["Sem orçamento"] } } },
+            { id: PERDA, name: "Lost", is_archived: false, is_lost: true, crm_pipelines: { name: "Sales", settings: { lost_reasons: ["No budget"] } } },
           ],
           error: null,
         }),
@@ -138,7 +138,7 @@ describe("carregaEtapasCitadas — lê is_lost e os motivos do funil", () => {
     expect(r).toEqual({
       ok: true,
       etapas: new Map([
-        [PERDA, { nome: "Perdido · Vendas", arquivada: false, isPerda: true, settingsDoFunil: { lost_reasons: ["Sem orçamento"] } }],
+        [PERDA, { nome: "Perdido · Vendas", arquivada: false, isPerda: true, settingsDoFunil: { lost_reasons: ["No budget"] } }],
       ]),
     });
   });

@@ -47,7 +47,7 @@ function deps(patch: Partial<DepsDoAvisoDeTeste> = {}) {
   const base: DepsDoAvisoDeTeste = {
     db: {
       carregaCanal: vi.fn(async () => canalSaudavel),
-      marcaDaOrganizacao: vi.fn(async () => ({ nome: "Acme", idioma: "pt-BR" as const })),
+      marcaDaOrganizacao: vi.fn(async () => ({ nome: "Acme", idioma: "en" as const })),
       destinoEhDaPropriaOrganizacao: vi.fn(async () => false),
     },
     transporte: {
@@ -98,7 +98,7 @@ describe("o caminho feliz", () => {
     // pessoa aprende que aquele número não recebe resposta.
     expect(corpo).toContain("Responder aqui não chega ao cliente");
     // E ele NÃO se passa por um caso: não há caso nenhum.
-    expect(corpo).not.toContain("novo caso esperando você");
+    expect(corpo).not.toContain("new case waiting for you");
   });
 
   it("com a resposta pelo WhatsApp ligada, o teste ensina o comando no aviso do caso", async () => {
@@ -174,7 +174,7 @@ describe("as recusas, cada uma com o seu código", () => {
     const d = deps({
       db: {
         carregaCanal: vi.fn(async () => ({ ...canalSaudavel, aceitaMensagemLivre: false })),
-        marcaDaOrganizacao: vi.fn(async () => ({ nome: "Acme", idioma: "pt-BR" as const })),
+        marcaDaOrganizacao: vi.fn(async () => ({ nome: "Acme", idioma: "en" as const })),
         destinoEhDaPropriaOrganizacao: vi.fn(async () => false),
         carregaModeloDoAviso,
       },

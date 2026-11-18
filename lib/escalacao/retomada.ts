@@ -483,8 +483,8 @@ async function emitirAtividadeDeRetomada(
     reason: origem
       ? `Atendimento devolvido ao agente automaticamente após ${origem.automatica.minutos} min sem resposta da equipe`
       : continuidade.houveAtendimentoHumano
-        ? "Atendimento devolvido ao agente com o registro do que a equipe decidiu"
-        : "Atendimento devolvido ao agente",
+        ? "Support handed back to the agent with a record of what the team decided"
+        : "Support handed back to the agent",
     payload: {
       conversation_id: conversationId,
       decisoes: continuidade.decisoes.length,

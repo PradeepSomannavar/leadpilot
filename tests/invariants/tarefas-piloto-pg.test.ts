@@ -79,7 +79,7 @@ const AGORA = new Date("2026-10-01T12:00:00.000Z");
 
 const PLANO_3_PASSOS = {
   id: "plano-proposta-enviada",
-  nome: "Proposta enviada",
+  nome: "Sent proposal",
   passos: [
     {
       ordem: 1,
@@ -255,7 +255,7 @@ describe("criarTarefaInterna grava a tarefa e o laço de retorno", () => {
   it("⭐ INSERT em crm_tasks + linha em crm_lead_activities (ator system, mesmo negócio)", async () => {
     const resultado = await criarTarefaInterna(db, {
       organizationId: ORG_A,
-      titulo: "Ligar para {{contact.name}} sobre {{lead.title}}",
+      titulo: "Call {{contact.name}} about {{lead.title}}",
       venceEmDias: 1,
       atribuirA: "dono_do_lead",
       prioridade: "high",

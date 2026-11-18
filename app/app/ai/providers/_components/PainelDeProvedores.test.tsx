@@ -15,11 +15,11 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/app/app/ai/credentials/_actions", () => ({ refreshCredentialsView: vi.fn() }));
 
 const PROVEDORES = {
-  papeis: { entender: { rotulo: "Entender a conversa", explicacao: "" } },
+  papeis: { entender: { rotulo: "Understand the conversation", explicacao: "" } },
   pontos: [
     {
       id: "sentiment_classify",
-      rotulo: "Medir o clima da conversa",
+      rotulo: "Measure the conversation's mood",
       oQueFaz: "Avalia se o cliente está satisfeito ou irritado.",
       papel: "entender",
       exige: {},
@@ -54,7 +54,7 @@ function jev(ligado: boolean) {
     },
     chave: { existe: true, validada: true, credencial_id: "c1", rotulo: "Jev", erro_de_validacao: null },
     config: { ligado, modo: "observacao", aceite: ligado ? { em: "2026-09-20T00:00:00Z", por: "u1" } : null },
-    tarefas: [{ id: "sentiment_classify", rotulo: "Medir o clima da conversa", oQueOJevFaz: "Percebe." }],
+    tarefas: [{ id: "sentiment_classify", rotulo: "Measure the conversation's mood", oQueOJevFaz: "Percebe." }],
     tem_ia_de_sempre: true,
     numeros: {
       dias: 7,
@@ -110,13 +110,13 @@ describe("PainelDeProvedores — o Jev no painel", () => {
     await screen.findByTestId("cartao-do-jev");
     fireEvent.click(screen.getByTestId("avancado-entender"));
     expect(screen.getByTestId("jev-no-ponto-sentiment_classify")).toHaveTextContent(
-      "O Jev observa; o modelo abaixo ainda decide.",
+      "Jev observes; the model below still decides.",
     );
   });
 
   it("a manipulação decidindo: o cartão do ponto diz que o Jev SOMA, e não que o modelo virou reserva", async () => {
     const ponto = PROVEDORES.pontos[0]!;
-    const jailbreak = { ...ponto, id: "jailbreak_detect", rotulo: "Barrar tentativa de manipulação", papel: "proteger" };
+    const jailbreak = { ...ponto, id: "jailbreak_detect", rotulo: "Block manipulation attempts", papel: "proteger" };
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string) => {
@@ -136,13 +136,13 @@ describe("PainelDeProvedores — o Jev no painel", () => {
     await screen.findByTestId("cartao-do-jev");
     fireEvent.click(screen.getByTestId("avancado-proteger"));
     expect(screen.getByTestId("jev-no-ponto-jailbreak_detect")).toHaveTextContent(
-      "O modelo abaixo decide; o Jev soma o sinal dele, sem nunca apagar o do modelo.",
+      "The model below decides; Jev adds its signal, without ever clearing the model’s.",
     );
   });
 
   it("o roteador decidindo: o modelo do ponto segue chamado a cada mensagem, e não 'o Jev mede primeiro'", async () => {
     const ponto = PROVEDORES.pontos[0]!;
-    const roteador = { ...ponto, id: "intent_router", rotulo: "Escolher qual agente atende", papel: "entender" };
+    const roteador = { ...ponto, id: "intent_router", rotulo: "Choose which agent handles it", papel: "entender" };
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string) => {
@@ -333,12 +333,12 @@ describe("PainelDeProvedores — ponto com menu fechado", () => {
     const transcricao = {
       ...PROVEDORES.pontos[0]!,
       id: "transcricao_de_audio",
-      rotulo: "Ouvir o áudio do cliente",
+      rotulo: "Listen to the client's audio",
       papel: "perceber",
       fixo: {
         razao: "Transcrição não fala a API de chat.",
         opcoes: [
-          { provider: "openai", modelId: "whisper-1", rotulo: "Automático" },
+          { provider: "openai", modelId: "whisper-1", rotulo: "Automatic" },
           { provider: "elevenlabs", modelId: "scribe_v1", rotulo: "ElevenLabs (Scribe)" },
         ],
       },
@@ -362,7 +362,7 @@ describe("PainelDeProvedores — ponto com menu fechado", () => {
               ? { voiceId: null, vozesDisponiveis: [], temCredencial: false }
               : {
                   ...PROVEDORES,
-                  papeis: { perceber: { rotulo: "Ver e ouvir", explicacao: "" } },
+                  papeis: { perceber: { rotulo: "See and hear", explicacao: "" } },
                   pontos: [transcricao],
                   podeEditar: true,
                 };
@@ -371,7 +371,7 @@ describe("PainelDeProvedores — ponto com menu fechado", () => {
     );
     montar();
     fireEvent.click(await screen.findByTestId("avancado-perceber"));
-    expect(screen.getByTestId("servico-transcricao_de_audio")).toHaveTextContent("Automático");
+    expect(screen.getByTestId("servico-transcricao_de_audio")).toHaveTextContent("Automatic");
     expect(screen.getByTestId("salvar-transcricao_de_audio")).toBeEnabled();
   });
 });
@@ -388,7 +388,7 @@ describe("PainelDeProvedores — voz do agente (#4260, item 2)", () => {
 
   const VOZES_DO_PROVEDOR = [
     { id: "21m00Tcm4TlvDq8ikWAM", nome: "Ana", idioma: "Português" },
-    { id: "EXAVITQu4vr4xnSDxMaL", nome: "Beto", idioma: "Espanhol" },
+    { id: "EXAVITQu4vr4xnSDxMaL", nome: "Beto", idioma: "Spanish" },
   ];
 
   function resposta(dados: unknown, status = 200): Response {
@@ -487,7 +487,7 @@ describe("PainelDeProvedores — voz do agente (#4260, item 2)", () => {
     fireEvent.click(screen.getByTestId("voz-salvar"));
 
     expect(await screen.findByTestId("voz-erro-de-formato")).toHaveTextContent(
-      "Voice ID inválido: use só letras, números, hífen e sublinhado (8 a 64 caracteres).",
+      "Invalid Voice ID: use only letters, numbers, hyphens and underscores (8 to 64 characters).",
     );
     expect(patchDaVoz(fetchMock)).toBeNull();
   });
@@ -620,7 +620,7 @@ describe("PainelDeProvedores — onde o texto é processado", () => {
     expect(linha).toHaveAttribute("data-situacao", "declarado");
     expect(linha).toHaveTextContent("China");
     expect(linha).toHaveTextContent("consultada em 12/11/2026");
-    expect(within(padrao).getByRole("link", { name: "fonte: política do provedor" })).toHaveAttribute(
+    expect(within(padrao).getByRole("link", { name: "source: provider policy" })).toHaveAttribute(
       "href",
       "https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html",
     );
@@ -645,6 +645,6 @@ describe("PainelDeProvedores — onde o texto é processado", () => {
     const ponto = screen.getByTestId("ponto-sentiment_classify");
     const linha = within(ponto).getByTestId("onde-o-texto-e-processado");
     expect(linha).toHaveAttribute("data-situacao", "desconhecido");
-    expect(linha).toHaveTextContent("O provedor não declara o país; consulte a política dele");
+    expect(linha).toHaveTextContent("The provider doesn't declare the country; check its policy");
   });
 });

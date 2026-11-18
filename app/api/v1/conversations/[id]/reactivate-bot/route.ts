@@ -64,10 +64,10 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
     .eq("organization_id", activeOrg.orgId)
     .maybeSingle();
   if (erroDoDono) {
-    return fail("internal_error", t("Erro ao validar conversa."), 500, { requestId });
+    return fail("internal_error", t("Error validating conversation."), 500, { requestId });
   }
   if (!donaDaConversa) {
-    return fail("not_found", t("Conversa não encontrada."), 404, { requestId });
+    return fail("not_found", t("Conversation not found."), 404, { requestId });
   }
   const dono =
     (donaDaConversa as { assigned_to_user_id: string | null } | null)?.assigned_to_user_id ?? null;
@@ -77,7 +77,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
     // exatamente como estava.
     return fail(
       "forbidden",
-      t("Esta conversa é de outro atendente. Peça a um gerente ou assuma a conversa."),
+      t("This conversation belongs to another agent. Ask a manager or take over the conversation."),
       403,
       { requestId },
     );
@@ -95,12 +95,12 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
 
   if (!resultado.ok) {
     if (resultado.erro === "conversation_not_found") {
-      return fail("not_found", t("Conversa não encontrada."), 404, { requestId });
+      return fail("not_found", t("Conversation not found."), 404, { requestId });
     }
     if (resultado.erro === "assignment_conflict") {
       return fail(
         "state_conflict",
-        t("Alguém assumiu esta conversa agora — recarregue e tente de novo."),
+        t("Someone just took over this conversation — reload and try again."),
         409,
         { requestId },
       );
@@ -111,7 +111,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
     if (resultado.erro === "contato_sempre_humano") {
       return fail(
         "state_conflict",
-        t("Este contato está marcado como sempre atendimento humano. Para a IA voltar a atendê-lo, remova a marca na ficha do contato."),
+        t("This contact is marked as always human support. For the AI to handle it again, remove the mark on the contact's profile."),
         409,
         { requestId },
       );
@@ -119,7 +119,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
     if (resultado.erro === "contact_state_unreadable") {
       return fail(
         "internal_error",
-        t("Não foi possível conferir o contato desta conversa — nada foi alterado. Tente de novo."),
+        t("Could not check this conversation's contact — nothing was changed. Try again."),
         500,
         { requestId },
       );
@@ -128,7 +128,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
     // acompanhamento pausado. Repetir a chamada é seguro (tudo é idempotente).
     return fail(
       "internal_error",
-      t("Atendimento devolvido, mas o sinal de retomada do acompanhamento falhou — tente de novo."),
+      t("Support handed back, but the signal to resume follow-up failed — try again."),
       500,
       { requestId },
     );

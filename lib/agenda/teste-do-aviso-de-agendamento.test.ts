@@ -23,7 +23,7 @@ function cenario(opcoes: { decisoes?: Decisao[]; enviaGrupo?: () => Promise<{ ex
   const deps: DepsDoAvisoDeTeste = {
     db: {
       carregaCanal: vi.fn(async () => canal),
-      marcaDaOrganizacao: vi.fn(async () => ({ nome: "Acme", idioma: "pt-BR" as const })),
+      marcaDaOrganizacao: vi.fn(async () => ({ nome: "Acme", idioma: "en" as const })),
       destinoEhDaPropriaOrganizacao: vi.fn(async () => false),
     },
     transporte: {
@@ -55,7 +55,7 @@ const entrada = (grupo: string | null) => ({
   channelSessionId: CANAL,
   telefone: TELEFONE,
   grupo,
-  corpo: () => "teste do aviso de agendamento",
+  corpo: () => "appointment alert test",
 });
 
 describe("'Enviar teste' do aviso de agendamento manda também para o grupo (issue #1)", () => {

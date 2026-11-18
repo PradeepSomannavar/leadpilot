@@ -36,8 +36,8 @@ export function DefeitoDoNumero({
       className="rounded-md border border-warning bg-warning-bg p-2 text-xs text-warning-fg"
     >
       {defeito.tipo === "nao_recebe"
-        ? t("A Meta informa que este número não recebe mensagens. Reconecte o número.")
-        : t("A Meta restringiu o envio deste número (código {codigo}).").replace("{codigo}", defeito.codigo)}
+        ? t("Meta reports that this number is not receiving messages. Reconnect the number.")
+        : t("Meta restricted sending from this number (code {codigo}).").replace("{codigo}", defeito.codigo)}
     </p>
   );
 }

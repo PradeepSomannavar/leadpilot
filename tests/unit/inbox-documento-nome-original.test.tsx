@@ -63,7 +63,7 @@ describe("extensaoDoDocumento", () => {
 
   it("MIME desconhecido não vira extensão inventada", () => {
     expect(extensaoDoDocumento("application/x-formato-desconhecido", null)).toBeNull();
-    expect(mediaFileLabel("application/x-formato-desconhecido", null)).toBe("Arquivo");
+    expect(mediaFileLabel("application/x-formato-desconhecido", null)).toBe("File");
   });
 
   it("path persistido continua sendo a fonte antes do MIME", () => {
@@ -185,7 +185,7 @@ describe("DocumentCard", () => {
         isOutbound={false}
       />,
     );
-    expect(screen.getByText("Documento")).toBeInTheDocument();
+    expect(screen.getByText("Document")).toBeInTheDocument();
   });
 
   it("nome longo fica truncado com o nome inteiro em title", () => {

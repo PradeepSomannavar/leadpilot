@@ -162,7 +162,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const parsed = body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return fail("validation_failed", "Corpo inválido.", 422, { details: parsed.error.flatten() });
+    return fail("validation_failed", "Invalid body.", 422, { details: parsed.error.flatten() });
   }
 
   const db = createAdminClient();
@@ -191,7 +191,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       .eq("id", 1);
     if (error) {
       logger.error("[system/agent] heartbeat falhou", { error: error.message });
-      return fail("internal_error", "Não consegui gravar o estado.", 500);
+      return fail("internal_error", "I couldn't save the state.", 500);
     }
 
     // "Há pedido?" tem UMA fonte de verdade: o run em `dispatched`. O flag
@@ -226,7 +226,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       logger.error("[system/agent] heartbeat não conseguiu achar o run pendente", {
         error: runLookupError.message,
       });
-      return fail("internal_error", "Não consegui checar o pedido de atualização.", 500);
+      return fail("internal_error", "I couldn't check the update request.", 500);
     }
 
     // Um agente antigo pode assumir um pedido aceito por uma execução nova.
@@ -238,7 +238,7 @@ export async function POST(req: NextRequest): Promise<Response> {
           status: "failed",
           finished_at: recebidoEm,
           log_tail:
-            "O agente do servidor ainda não confirmou suporte para refazer a atualização pela tela.",
+            "The server agent hasn't confirmed support for redoing the update from the screen yet.",
         })
         .eq("id", run.id)
         .eq("status", "dispatched")
@@ -345,14 +345,14 @@ export async function POST(req: NextRequest): Promise<Response> {
       error: runReadError.message,
       runId: payload.run_id,
     });
-    return fail("internal_error", "Não consegui ler a atualização.", 500);
+    return fail("internal_error", "I couldn't read the update.", 500);
   }
 
-  if (!run) return fail("not_found", "Atualização não encontrada.", 404);
+  if (!run) return fail("not_found", "Update not found.", 404);
 
   if (payload.kind === "run_progress") {
     if (run.status !== "dispatched") {
-      return fail("state_conflict", "Esta atualização já terminou.", 409);
+      return fail("state_conflict", "This update has already finished.", 409);
     }
     const { error } = await db
       .from("system_update_runs")
@@ -363,13 +363,13 @@ export async function POST(req: NextRequest): Promise<Response> {
         error: error.message,
         runId: payload.run_id,
       });
-      return fail("internal_error", "Não consegui gravar o passo.", 500);
+      return fail("internal_error", "I couldn't save the step.", 500);
     }
     return ok({ update_requested: false, run_id: payload.run_id });
   }
 
   if (!canTransition(run.status as RunStatus, payload.status)) {
-    return fail("invalid_state_transition", "Esta atualização já terminou.", 409);
+    return fail("invalid_state_transition", "This update has already finished.", 409);
   }
 
   // As três colunas da RODADA DO BANCO saem numa escrita PRÓPRIA e best-effort,
@@ -401,7 +401,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       error: runUpdateError.message,
       runId: payload.run_id,
     });
-    return fail("internal_error", "Não consegui finalizar a atualização.", 500);
+    return fail("internal_error", "I couldn't finish the update.", 500);
   }
 
   // Nada a "limpar" além disto: fechar o run É o fim do pedido, porque o run

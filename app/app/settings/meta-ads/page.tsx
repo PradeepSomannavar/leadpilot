@@ -60,7 +60,7 @@ export default async function MetaAdsSettingsPage() {
       <CabecalhoDaSubTela titulo={t("Meta Ads")} idioma={idioma}>
         <p className="max-w-2xl text-sm text-muted-foreground">
           {t(
-            "Conecte um token de acesso para o sistema ler o desempenho das suas campanhas e mostrá-lo em Análise › Meta Ads. É uma conexão só de leitura: nada é criado, pausado ou alterado na sua conta de anúncios.",
+            "Connect an access token so the system can read your campaign performance and show it in Analytics › Meta Ads. This is a read-only connection: nothing is created, paused, or changed in your ad account.",
           )}
         </p>
       </CabecalhoDaSubTela>
@@ -73,7 +73,7 @@ export default async function MetaAdsSettingsPage() {
           problema de outra coisa.
         */}
         {t(
-          "O token precisa da permissão ads_read. Gere-o no Meta for Developers, na sua conta de aplicativo, e cole abaixo — ele fica guardado criptografado e nunca é mostrado de volta.",
+          "The token needs the ads_read permission. Generate it on Meta for Developers, in your app account, and paste it below — it's stored encrypted and never shown again.",
         )}
       </div>
 
@@ -86,7 +86,7 @@ export default async function MetaAdsSettingsPage() {
       {conexao.conectada && (
         <p className="text-sm text-muted-foreground">
           {t(
-            "Para trocar apenas a conta padrão, deixe o campo do token em branco — o token guardado é mantido.",
+            "To change only the default account, leave the token field blank — the saved token stays as is.",
           )}
         </p>
       )}

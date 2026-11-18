@@ -190,7 +190,7 @@ describe("paleta da extensão no cartão (issue #3792)", () => {
       }),
       async (user) => {
         await user.click(screen.getByTestId(`extension-density-${INSTALLATION}`));
-        await user.click(await screen.findByRole("option", { name: "Compacta" }));
+        await user.click(await screen.findByRole("option", { name: "Compact" }));
       },
     );
 
@@ -204,7 +204,7 @@ describe("paleta da extensão no cartão (issue #3792)", () => {
   it("a paleta que o MANIFESTO declara aparece no cartão e, escolhida, grava o tema", async () => {
     const corpo = await salvarCartao(installation({ theme_palette: "clay" }), async (user) => {
       await user.click(screen.getByTestId(`extension-theme-${INSTALLATION}`));
-      await user.click(await screen.findByRole("option", { name: "Argila" }));
+      await user.click(await screen.findByRole("option", { name: "Clay" }));
     });
 
     expect(corpo).toEqual({
@@ -223,7 +223,7 @@ describe("paleta da extensão no cartão (issue #3792)", () => {
       async (user) => {
         await user.click(screen.getByTestId(`extension-theme-${INSTALLATION}`));
         await user.click(
-          await screen.findByRole("option", { name: "Nenhuma (padrão do produto)" }),
+          await screen.findByRole("option", { name: "None (product default)" }),
         );
       },
     );
@@ -247,12 +247,12 @@ describe("paleta da extensão no cartão (issue #3792)", () => {
       }),
       async (user) => {
         await user.click(screen.getByTestId(`extension-density-${INSTALLATION}`));
-        await user.click(await screen.findByRole("option", { name: "Compacta" }));
+        await user.click(await screen.findByRole("option", { name: "Compact" }));
       },
     );
 
     expect(screen.getByTestId(`extension-theme-${INSTALLATION}`)).toHaveTextContent(
-      "Nenhuma (padrão do produto)",
+      "None (product default)",
     );
     expect(corpo).toEqual({
       expected_revision: 1,
@@ -264,7 +264,7 @@ describe("paleta da extensão no cartão (issue #3792)", () => {
   it("extensão SEM tema no manifesto não ganha campo nem chave fantasma", async () => {
     const corpo = await salvarCartao(installation({ theme_palette: null }), async (user) => {
       await user.click(screen.getByTestId(`extension-density-${INSTALLATION}`));
-      await user.click(await screen.findByRole("option", { name: "Compacta" }));
+      await user.click(await screen.findByRole("option", { name: "Compact" }));
     });
 
     expect(screen.queryByTestId(`extension-theme-${INSTALLATION}`)).toBeNull();

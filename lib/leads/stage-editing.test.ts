@@ -5,9 +5,9 @@ import {
 } from './stage-editing';
 
 const etapas = [
-  { id: 'e1', name: 'Novo',     slug: 'novo',     position: 1000, is_won: false, is_lost: false, is_archived: false, agent_stage_hint: null },
-  { id: 'e2', name: 'Proposta', slug: 'proposta', position: 2000, is_won: false, is_lost: false, is_archived: false, agent_stage_hint: 'negotiating' },
-  { id: 'e3', name: 'Fechado',  slug: 'fechado',  position: 3000, is_won: true,  is_lost: false, is_archived: false, agent_stage_hint: 'won' },
+  { id: 'e1', name: 'New',     slug: 'novo',     position: 1000, is_won: false, is_lost: false, is_archived: false, agent_stage_hint: null },
+  { id: 'e2', name: 'Proposal', slug: 'proposta', position: 2000, is_won: false, is_lost: false, is_archived: false, agent_stage_hint: 'negotiating' },
+  { id: 'e3', name: 'Closed',  slug: 'fechado',  position: 3000, is_won: true,  is_lost: false, is_archived: false, agent_stage_hint: 'won' },
 ];
 
 describe('validarNomeDeEtapa', () => {
@@ -17,13 +17,13 @@ describe('validarNomeDeEtapa', () => {
   });
 
   it('recusa nome repetido no mesmo funil, citando o nome', () => {
-    const r = validarNomeDeEtapa('Proposta', etapas, null);
+    const r = validarNomeDeEtapa('Proposal', etapas, null);
     expect(r.ok).toBe(false);
     expect(r.ok === false && r.erro).toMatch(/Proposta/);
   });
 
   it('aceita o próprio nome ao renomear (não colide consigo mesma)', () => {
-    expect(validarNomeDeEtapa('Proposta', etapas, 'e2').ok).toBe(true);
+    expect(validarNomeDeEtapa('Proposal', etapas, 'e2').ok).toBe(true);
   });
 
   it('compara ignorando caixa e espaços nas pontas — "  proposta " colide', () => {
@@ -47,7 +47,7 @@ describe('validarNomeDeEtapa', () => {
 
 describe('slugDeNome', () => {
   it('gera slug estável a partir do nome com hífens', () => {
-    expect(slugDeNome('Em negociação')).toBe('em-negociacao');
+    expect(slugDeNome('In negotiation')).toBe('em-negociacao');
     expect(slugDeNome('Pós-venda!')).toBe('pos-venda');
     expect(slugDeNome('Agendamento solicitado')).toBe('agendamento-solicitado');
     expect(slugDeNome('Chamar humano')).toBe('chamar-humano');
@@ -109,7 +109,7 @@ describe('validarMarcacao', () => {
   });
 
   it('recusa desmarcar a etapa de PERDA — o lado espelho da regra de ganho', () => {
-    const comPerdido = [...etapas, { ...etapas[0]!, id: 'e4', name: 'Perdido', slug: 'perdido', is_lost: true, agent_stage_hint: 'lost' }];
+    const comPerdido = [...etapas, { ...etapas[0]!, id: 'e4', name: 'Lost', slug: 'perdido', is_lost: true, agent_stage_hint: 'lost' }];
     expect(validarMarcacao(comPerdido, 'e4', { is_lost: false }).ok).toBe(false);
   });
 });
@@ -130,7 +130,7 @@ describe('updatesDeMarcacao', () => {
   });
 
   it('move a marcação de PERDA com a mesma ordem e o mesmo cuidado com o hint', () => {
-    const comPerdido = [...etapas, { ...etapas[0]!, id: 'e4', name: 'Perdido', slug: 'perdido', is_lost: true, agent_stage_hint: 'lost' }];
+    const comPerdido = [...etapas, { ...etapas[0]!, id: 'e4', name: 'Lost', slug: 'perdido', is_lost: true, agent_stage_hint: 'lost' }];
     const ups = updatesDeMarcacao(comPerdido, 'e1', { is_lost: true });
     expect(ups[0]).toEqual({ stageId: 'e4', patch: { is_lost: false, agent_stage_hint: null } });
     expect(ups[1]).toEqual({ stageId: 'e1', patch: { is_lost: true, agent_stage_hint: 'lost' } });
@@ -194,7 +194,7 @@ describe('validarArquivamento', () => {
   it('recusa mandar os negócios para a etapa de PERDA — o banco levantaria 22023', () => {
     const comPerdido = [
       ...etapas,
-      { ...etapas[0]!, id: 'e4', name: 'Perdido', slug: 'perdido', is_lost: true },
+      { ...etapas[0]!, id: 'e4', name: 'Lost', slug: 'perdido', is_lost: true },
     ];
     const r = validarArquivamento(comPerdido, 'e2', { negocios: 3, destinoId: 'e4' });
     expect(r.ok).toBe(false);

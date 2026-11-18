@@ -78,5 +78,5 @@ export function mediaFileLabel(
 ): string {
   const nome = fileName?.trim();
   if (nome) return nome;
-  return extensaoDoDocumento(mime, storagePath) ?? "Arquivo";
+  return extensaoDoDocumento(mime, storagePath) ?? "File";
 }

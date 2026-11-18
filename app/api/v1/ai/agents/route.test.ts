@@ -154,7 +154,7 @@ describe("POST /api/v1/ai/agents — nome repetido na organização", () => {
 
     const corpo = await segundo.json();
     expect(corpo).toMatchObject({
-      error: { code: "agent_name_taken", message: "Já existe um agente com esse nome." },
+      error: { code: "agent_name_taken", message: "An agent with this name already exists." },
     });
     // O envelope é o de `lib/api/wrappers.ts`: nada de chave solta no topo.
     expect(Object.keys(corpo)).toEqual(["error"]);
@@ -200,7 +200,7 @@ describe("POST /api/v1/ai/agents — nome repetido na organização", () => {
     expect(res.status, "outra unicidade não é este conflito").toBe(500);
     const corpo = await res.json();
     expect(corpo.error.code).toBe("internal_error");
-    expect(corpo.error.message).not.toBe("Já existe um agente com esse nome.");
+    expect(corpo.error.message).not.toBe("An agent with this name already exists.");
   });
 
   it("erro que não é duplicidade (23503, FK): continua 500 tratado", async () => {

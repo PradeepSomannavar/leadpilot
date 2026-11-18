@@ -293,20 +293,20 @@ async function aplicaPatchComGuarda(
 
   const relido = await carrega(deps, alvo.id);
   if (relido && "ok" in relido) return relido;
-  if (!relido) return { ok: false, codigo: "nao_encontrado", mensagem: "Follow-up não encontrado." };
+  if (!relido) return { ok: false, codigo: "nao_encontrado", mensagem: "Follow-up not found." };
 
   if (relido.claimed_until && Date.parse(relido.claimed_until) > Date.parse(agoraIso)) {
     return {
       ok: false,
       codigo: "motor_ocupado",
       mensagem:
-        "O automático está executando este follow-up agora. Nada foi alterado — tente de novo em alguns instantes.",
+        "The automation is running this follow-up right now. Nothing was changed — try again in a few moments.",
     };
   }
   return {
     ok: false,
     codigo: "estado_incompativel",
-    mensagem: "Este follow-up mudou de estado enquanto você decidia. Nada foi alterado — recarregue e confira.",
+    mensagem: "This follow-up changed state while you were deciding. Nothing was changed — reload and check again.",
   };
 }
 
@@ -415,7 +415,7 @@ async function abre(
 ): Promise<{ ok: true; alvo: EnrollmentParaIntervir } | FalhaDaIntervencao> {
   const lido = await carrega(deps, id);
   if (lido && "ok" in lido) return lido;
-  if (!lido) return { ok: false, codigo: "nao_encontrado", mensagem: "Follow-up não encontrado." };
+  if (!lido) return { ok: false, codigo: "nao_encontrado", mensagem: "Follow-up not found." };
   if (!aceita(lido.status)) {
     return { ok: false, codigo: "estado_incompativel", mensagem: mensagemDeEstado };
   }
@@ -432,7 +432,7 @@ export async function pausaEnrollment(
     deps,
     id,
     podePausar,
-    "Só dá para pausar um follow-up que está andando (ativo ou aguardando resposta).",
+    "You can only pause a follow-up that's in progress (active or waiting for a reply).",
   );
   if (!aberto.ok) return aberto;
   const alvo = aberto.alvo;
@@ -468,7 +468,7 @@ export async function retomaEnrollment(
 ): Promise<ResultadoDaIntervencao> {
   const agora = deps.agora ?? new Date();
   const agoraIso = agora.toISOString();
-  const aberto = await abre(deps, id, podeRetomar, "Este follow-up não está pausado por uma pessoa.");
+  const aberto = await abre(deps, id, podeRetomar, "This follow-up isn't paused by a person.");
   if (!aberto.ok) return aberto;
   const alvo = aberto.alvo;
 
@@ -516,10 +516,10 @@ export async function adiaEnrollment(
   if (!validacao.ok) {
     const mensagem =
       validacao.motivo === "data_invalida"
-        ? "Data inválida."
+        ? "Invalid date."
         : validacao.motivo === "data_no_passado"
-          ? "Escolha um horário no futuro."
-          : "O adiamento máximo é de 90 dias.";
+          ? "Choose a time in the future."
+          : "The maximum postponement is 90 days.";
     return { ok: false, codigo: "adiamento_invalido", mensagem, detalhes: { motivo: validacao.motivo } };
   }
 
@@ -527,7 +527,7 @@ export async function adiaEnrollment(
     deps,
     id,
     podeAdiarOuPular,
-    "Só dá para adiar um follow-up que está andando (ativo ou aguardando resposta).",
+    "You can only postpone a follow-up that's in progress (active or waiting for a reply).",
   );
   if (!aberto.ok) return aberto;
   const alvo = aberto.alvo;
@@ -565,7 +565,7 @@ export async function pulaPassoDoEnrollment(
     deps,
     id,
     podeAdiarOuPular,
-    "Só dá para pular o passo de um follow-up que está andando (ativo ou aguardando resposta).",
+    "You can only skip the step of a follow-up that's in progress (active or waiting for a reply).",
   );
   if (!aberto.ok) return aberto;
   const alvo = aberto.alvo;
@@ -607,10 +607,10 @@ export async function pulaPassoDoEnrollment(
   if (!escolha.ok) {
     const mensagem =
       escolha.codigo === "sem_caminho"
-        ? "Este passo não tem saída no fluxo — não há para onde pular."
+        ? "This step has no output in the flow — there's nowhere to skip to."
         : escolha.codigo === "caminho_invalido"
-          ? "O caminho escolhido não sai deste passo."
-          : "Este passo tem mais de um caminho. Escolha por onde seguir.";
+          ? "The chosen path doesn't leave this step."
+          : "This step has more than one path. Choose which way to go.";
     return { ok: false, codigo: escolha.codigo, mensagem, detalhes: { opcoes: escolha.opcoes } };
   }
 

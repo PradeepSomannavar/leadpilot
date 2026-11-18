@@ -189,7 +189,7 @@ export function ExtensionsManager({
       }
       if (result.data.organization_id !== requestedOrganization) {
         invalidateContext(
-          "A organização ativa mudou em outra aba. Recarregue a página antes de continuar.",
+          "The active organization changed in another tab. Reload the page before continuing.",
         );
         return false;
       }
@@ -201,7 +201,7 @@ export function ExtensionsManager({
         )
       ) {
         invalidateContext(
-          "O servidor devolveu um recibo sem o contexto esperado. Recarregue a página antes de continuar.",
+          "The server returned a receipt without the expected context. Reload the page before continuing.",
         );
         return false;
       }
@@ -301,7 +301,7 @@ export function ExtensionsManager({
           uncertain: false,
           error: {
             code: "extension_snapshot_stale",
-            message: "Atualize o estado das extensões antes de enviar um novo pedido.",
+            message: "Refresh the extension state before sending a new request.",
           },
         };
       }
@@ -313,7 +313,7 @@ export function ExtensionsManager({
           error: {
             code: "receipt_storage_unavailable",
             message:
-              "Este navegador não conseguiu guardar o recibo. Libere o armazenamento deste site antes de enviar o pedido.",
+              "This browser couldn't save the receipt. Allow storage for this site before sending the request.",
           },
         };
       }
@@ -340,7 +340,7 @@ export function ExtensionsManager({
           error: {
             code: "receipt_storage_unavailable",
             message:
-              "Este navegador não conseguiu guardar o recibo. Libere o armazenamento deste site antes de enviar o pedido.",
+              "This browser couldn't save the receipt. Allow storage for this site before sending the request.",
           },
         };
       }
@@ -370,7 +370,7 @@ export function ExtensionsManager({
       });
       if (!confirmed) {
         invalidateContext(
-          "O servidor devolveu um recibo sem o contexto esperado. Recarregue a página antes de continuar.",
+          "The server returned a receipt without the expected context. Reload the page before continuing.",
         );
         return {
           ok: false,
@@ -379,7 +379,7 @@ export function ExtensionsManager({
           error: {
             code: "extension_receipt_invalid",
             message:
-              "O servidor devolveu um recibo sem o contexto esperado. Recarregue a página antes de continuar.",
+              "The server returned a receipt without the expected context. Reload the page before continuing.",
           },
         };
       }
@@ -404,7 +404,7 @@ export function ExtensionsManager({
     (file: File | null) => {
       if (file && file.size > CATALOG_MAX_BYTES) {
         setCatalogFile(null);
-        setCatalogError(t("O arquivo pode ter até 512 KiB. Escolha um arquivo menor."));
+        setCatalogError(t("The file can be up to 512 KiB. Choose a smaller file."));
         return;
       }
       setCatalogFile(file);
@@ -416,7 +416,7 @@ export function ExtensionsManager({
   const admitCatalog = useCallback(async () => {
     if (!catalogFile) return;
     if (catalogFile.size > CATALOG_MAX_BYTES) {
-      setCatalogError(t("O arquivo pode ter até 512 KiB. Escolha um arquivo menor."));
+      setCatalogError(t("The file can be up to 512 KiB. Choose a smaller file."));
       return;
     }
     let bytes: ArrayBuffer;
@@ -429,7 +429,7 @@ export function ExtensionsManager({
       );
     } catch {
       setCatalogError(
-        t("Não foi possível ler este arquivo. Escolha o catálogo novamente e tente outra vez."),
+        t("We couldn't read this file. Choose the catalog again and try once more."),
       );
       return;
     }
@@ -453,7 +453,7 @@ export function ExtensionsManager({
     }
     setCatalogFile(null);
     setCatalogError(null);
-    toast.success(t("Catálogo admitido e disponível para instalação."));
+    toast.success(t("Catalog admitted and available for installation."));
   }, [catalogFile, runMutation, t]);
 
   /**
@@ -466,7 +466,7 @@ export function ExtensionsManager({
     async (error: { code: string; message: string }): Promise<boolean> => {
       if (error.code === "extension_version_changed") {
         toast.warning(
-          t("A extensão mudou em outra sessão. Recarregamos o estado atual; revise antes de repetir."),
+          t("The extension changed in another session. We reloaded the current state; review it before repeating."),
         );
       } else if (error.code === "extension_removed" || error.code === "extension_preparation_in_progress") {
         // A preparação em curso veio de outra sessão: recarregar traz o recibo para a Atividade
@@ -527,7 +527,7 @@ export function ExtensionsManager({
         toast.error(
           result.data.error_message
             ? t(result.data.error_message)
-            : t("A instalação falhou. Veja o motivo no recibo e tente de novo."),
+            : t("The installation failed. See the reason in the receipt and try again."),
         );
         return;
       }
@@ -539,23 +539,23 @@ export function ExtensionsManager({
           result.data.error_message
             ? t(result.data.error_message)
             : result.data.kind === "update"
-              ? t("O pedido foi cancelado antes de concluir. A versão instalada continua a mesma.")
-              : t("O pedido foi cancelado antes de concluir. Nada foi instalado."),
+              ? t("The request was canceled before finishing. The installed version stays the same.")
+              : t("The request was canceled before finishing. Nothing was installed."),
         );
         return;
       }
       if (result.data.status === "preparing") {
-        toast.success(t("Preparação iniciada. O recibo continuará visível até a conclusão."));
+        toast.success(t("Preparation started. The receipt will stay visible until it's done."));
       } else if (result.data.kind === "update") {
         toast.success(
           ehTrocaParaVersaoMenor(result.data)
-            ? t("Versão trocada. As organizações que a usavam continuam com ela ativa.")
-            : t("Extensão atualizada. As organizações que a usavam continuam com ela ativa."),
+            ? t("Version switched. The organizations that were using it keep it active.")
+            : t("Extension updated. The organizations that were using it keep it active."),
         );
       } else if (reinstall) {
-        toast.success(t("Extensão reinstalada. Cada organização precisa ativá-la de novo."));
+        toast.success(t("Extension reinstalled. Each organization needs to activate it again."));
       } else {
-        toast.success(t("Extensão instalada. Agora um administrador da organização pode ativá-la."));
+        toast.success(t("Extension installed. Now an organization administrator can activate it."));
       }
     },
     [data?.removed_installations, runMutation, staleInstallation, t],
@@ -591,11 +591,11 @@ export function ExtensionsManager({
       }
       toast.success(
         action === "revert"
-          ? t("Troca desfeita: a versão {versao} voltou a valer em todas as organizações.").replace(
+          ? t("Switch undone: version {versao} took effect again in all organizations.").replace(
               "{versao}",
               result.data.to_version ?? result.data.version ?? "",
             )
-          : t("Extensão removida de todas as organizações."),
+          : t("Extension removed from all organizations."),
       );
     },
     [runMutation, staleInstallation, t],
@@ -650,7 +650,7 @@ export function ExtensionsManager({
           return {
             ok: false,
             message: t(
-              "Outra pessoa alterou esta extensão. Recarregamos o valor atual; revise antes de salvar novamente.",
+              "Someone else changed this extension. We reloaded the current value; review it before saving again.",
             ),
           };
         }
@@ -660,7 +660,7 @@ export function ExtensionsManager({
       // não re-renderiza sozinho: sem isto, ligar ou trocar a paleta dizia "Configuração
       // salva." e a tela só mudava de cor depois de recarregar a página.
       router.refresh();
-      return { ok: true, message: t("Configuração salva.") };
+      return { ok: true, message: t("Configuration saved.") };
     },
     [carregar, organizationId, router, runMutation, t],
   );
@@ -682,7 +682,7 @@ export function ExtensionsManager({
       if (result.ok && !readReceipt) {
         liberar();
         invalidateContext(
-          "O servidor devolveu um recibo sem o contexto esperado. Recarregue a página antes de continuar.",
+          "The server returned a receipt without the expected context. Reload the page before continuing.",
         );
         return;
       }
@@ -719,7 +719,7 @@ export function ExtensionsManager({
         if (result.uncertain) {
           setLoadError(
             t(
-              "Não foi possível confirmar o resultado da verificação. Consulte o recibo antes de repetir a ação.",
+              "We couldn't confirm the verification result. Check the receipt before repeating the action.",
             ),
           );
           await carregar(true);
@@ -736,7 +736,7 @@ export function ExtensionsManager({
         })
       ) {
         invalidateContext(
-          "O servidor devolveu um recibo sem o contexto esperado. Recarregue a página antes de continuar.",
+          "The server returned a receipt without the expected context. Reload the page before continuing.",
         );
         return;
       }
@@ -759,7 +759,7 @@ export function ExtensionsManager({
         } else if (result.status === 404 && result.error.code === "extension_operation_not_found") {
           removeStoredReceipt(receipt.id);
           toast.info(
-            t("O servidor não encontrou esse recibo. Você pode enviar o pedido novamente."),
+            t("The server didn't find that receipt. You can send the request again."),
           );
         } else {
           toast.error(t(result.error.message));
@@ -774,7 +774,7 @@ export function ExtensionsManager({
         })
       ) {
         invalidateContext(
-          "O servidor devolveu um recibo sem o contexto esperado. Recarregue a página antes de continuar.",
+          "The server returned a receipt without the expected context. Reload the page before continuing.",
         );
         return;
       }
@@ -804,7 +804,7 @@ export function ExtensionsManager({
         } else if (result.uncertain) {
           setLoadError(
             t(
-              "Não foi possível confirmar o cancelamento. Verifique o recibo antes de repetir a ação.",
+              "We couldn't confirm the cancellation. Check the receipt before repeating the action.",
             ),
           );
           await carregar(true);
@@ -820,28 +820,28 @@ export function ExtensionsManager({
       });
       if (!confirmed) {
         invalidateContext(
-          "O servidor devolveu um recibo sem o contexto esperado. Recarregue a página antes de continuar.",
+          "The server returned a receipt without the expected context. Reload the page before continuing.",
         );
         return;
       }
       if (confirmed.status === "cancelled") {
         toast.success(
           confirmed.kind !== "update"
-            ? t("Preparação cancelada. Este pedido não instalará a extensão.")
+            ? t("Preparation canceled. This request won't install the extension.")
             : ehTrocaParaVersaoMenor(confirmed)
-              ? t("Troca de versão cancelada. A versão instalada continua a mesma.")
-              : t("Atualização cancelada. A versão instalada continua a mesma."),
+              ? t("Version switch canceled. The installed version stays the same.")
+              : t("Update canceled. The installed version stays the same."),
         );
       } else if (confirmed.status === "completed") {
         toast.info(
           confirmed.kind !== "update"
-            ? t("A instalação já havia sido concluída; o recibo foi atualizado.")
+            ? t("The installation had already been completed; the receipt was updated.")
             : ehTrocaParaVersaoMenor(confirmed)
-              ? t("A troca de versão já havia sido concluída; o recibo foi atualizado.")
-              : t("A atualização já havia sido concluída; o recibo foi atualizado."),
+              ? t("The version switch had already been completed; the receipt was updated.")
+              : t("The update had already been completed; the receipt was updated."),
         );
       } else if (confirmed.status === "failed") {
-        toast.info(t("A preparação já havia falhado; o recibo foi atualizado."));
+        toast.info(t("The preparation had already failed; the receipt was updated."));
       }
       await carregar(true);
     },
@@ -886,12 +886,12 @@ export function ExtensionsManager({
   const mutationBlockedReason =
     storageStatus === "failed"
       ? t(
-          "Este navegador não conseguiu guardar o recibo. Libere o armazenamento deste site antes de enviar o pedido.",
+          "This browser couldn't save the receipt. Allow storage for this site before sending the request.",
         )
       : !snapshotFresh
-        ? t("Atualize o estado das extensões antes de enviar um novo pedido.")
+        ? t("Refresh the extension state before sending a new request.")
         : storageStatus === "checking"
-          ? t("Aguarde enquanto os recibos deste navegador são conferidos.")
+          ? t("Wait while this browser's receipts are checked.")
           : undefined;
   const mutationsReady = mutationBlockedReason === undefined;
 
@@ -910,10 +910,10 @@ export function ExtensionsManager({
             <PuzzlePiece size={24} weight="duotone" aria-hidden />
           </div>
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight">{t("Extensões")}</h1>
+            <h1 className="text-2xl font-semibold tracking-tight">{t("Extensions")}</h1>
             <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">
               {t(
-                "Adicione guias ao CRM sem entregar dados ou executar código de terceiros. Antes de abrir Tarefas, o acesso e a ativação são conferidos novamente.",
+                "Add guides to the CRM without handing over data or running third-party code. Before opening Tasks, access and activation are checked again.",
               )}
             </p>
           </div>
@@ -931,13 +931,13 @@ export function ExtensionsManager({
             <div className="min-w-0 flex-1">
               <h2 className="text-sm font-semibold">
                 {data
-                  ? t("O estado exibido está desatualizado")
-                  : t("Não foi possível confirmar o estado atual")}
+                  ? t("The displayed state is outdated")
+                  : t("Couldn't confirm the current status")}
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">{loadError}</p>
               <Button className="mt-3" variant="outline" size="sm" onClick={() => void carregar()}>
                 <ArrowsClockwise aria-hidden />
-                {t("Tentar novamente")}
+                {t("Try again")}
               </Button>
             </div>
           </div>
@@ -947,12 +947,12 @@ export function ExtensionsManager({
       {storageStatus === "failed" ? (
         <Card className="border-error/40 bg-error-bg p-4" role="alert">
           <h2 className="text-sm font-semibold text-error-fg">
-            {t("Os pedidos estão bloqueados neste navegador")}
+            {t("Requests are blocked in this browser")}
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">{mutationBlockedReason}</p>
           <p className="mt-2 text-xs text-muted-foreground">
             {t(
-              "Libere o armazenamento do site e recarregue a página para continuar com segurança.",
+              "Allow storage for the site and reload the page to continue safely.",
             )}
           </p>
         </Card>
@@ -963,10 +963,10 @@ export function ExtensionsManager({
           <div className="flex items-start gap-3">
             <Info size={20} weight="duotone" aria-hidden className="mt-0.5 text-info-fg" />
             <div className="min-w-0 flex-1">
-              <h2 className="text-sm font-semibold">{t("Pedidos aguardando confirmação")}</h2>
+              <h2 className="text-sm font-semibold">{t("Requests awaiting confirmation")}</h2>
               <p className="mt-1 text-xs text-muted-foreground">
                 {t(
-                  "Os recibos abaixo foram preservados neste navegador para evitar pedidos duplicados.",
+                  "The receipts below were kept in this browser to avoid duplicate requests.",
                 )}
               </p>
               <div className="mt-3 space-y-2">
@@ -984,7 +984,7 @@ export function ExtensionsManager({
                       {receipt.id === uncertainReceiptId ? (
                         <p role="status" className="mt-1 text-xs text-warning-fg">
                           {t(
-                            "A conexão caiu sem confirmação. O pedido foi preservado pelo recibo; verifique o estado antes de tentar outra vez.",
+                            "The connection dropped without confirmation. The request was preserved by the receipt; check its status before trying again.",
                           )}
                         </p>
                       ) : null}
@@ -1001,7 +1001,7 @@ export function ExtensionsManager({
                       ) : (
                         <ArrowsClockwise aria-hidden />
                       )}
-                      {t("Verificar recibo")}
+                      {t("Check receipt")}
                     </Button>
                   </div>
                 ))}
@@ -1028,9 +1028,9 @@ export function ExtensionsManager({
           ) : null}
 
           <Tabs defaultValue="installed" className="space-y-5">
-            <TabsList aria-label={t("Seções de extensões")}>
-              <TabsTrigger value="installed">{t("Instaladas")}</TabsTrigger>
-              <TabsTrigger value="catalog">{t("Catálogo")}</TabsTrigger>
+            <TabsList aria-label={t("Extension sections")}>
+              <TabsTrigger value="installed">{t("Installed")}</TabsTrigger>
+              <TabsTrigger value="catalog">{t("Catalog")}</TabsTrigger>
             </TabsList>
 
             <ExtensionFilterBar
@@ -1081,15 +1081,15 @@ export function ExtensionsManager({
                 </div>
               ) : installed.length === 0 ? (
                 <ExtensionEmptyList
-                  title={t("Nenhuma extensão instalada")}
+                  title={t("No extensions installed")}
                   description={t(
-                    "Quando a plataforma instalar um pacote revisado, ele aparecerá aqui para a organização decidir se ativa.",
+                    "When the platform installs a reviewed package, it will appear here for the organization to decide whether to activate it.",
                   )}
                 />
               ) : (
                 <ExtensionEmptyList
-                  title={t("Nenhuma extensão corresponde à busca")}
-                  description={t("Limpe a busca ou escolha outra categoria.")}
+                  title={t("No extension matches the search")}
+                  description={t("Clear the search or choose another category.")}
                 />
               )}
             </TabsContent>
@@ -1130,17 +1130,17 @@ export function ExtensionsManager({
                 </div>
               ) : catalogEntries.length === 0 ? (
                 <ExtensionEmptyList
-                  title={t("Nenhum catálogo revisado disponível")}
+                  title={t("No reviewed catalog available")}
                   description={
                     data.can_install
-                      ? t("Adicione acima um arquivo obtido de uma fonte em que você já confia.")
-                      : t("Peça ao responsável pela instalação para admitir um catálogo revisado.")
+                      ? t("Add a file above from a source you already trust.")
+                      : t("Ask the installation owner to admit a reviewed catalog.")
                   }
                 />
               ) : (
                 <ExtensionEmptyList
-                  title={t("Nenhuma extensão corresponde à busca")}
-                  description={t("Limpe a busca ou escolha outra categoria.")}
+                  title={t("No extension matches the search")}
+                  description={t("Clear the search or choose another category.")}
                 />
               )}
             </TabsContent>
@@ -1213,19 +1213,19 @@ function catalogIdentity(
 function tituloDoPedido(kind: PendingReceipt["kind"], t: (texto: string) => string): string {
   switch (kind) {
     case "catalog_admission":
-      return t("Admissão de catálogo");
+      return t("Catalog admission");
     case "install":
-      return t("Instalação");
+      return t("Installation");
     case "update":
       // O pedido guardado não sabe a versão de origem; o recibo do servidor diz qual dos dois foi.
-      return t("Atualização ou troca de versão");
+      return t("Update or version switch");
     case "revert":
-      return t("Desfazer a última troca");
+      return t("Undo the last switch");
     case "removal":
-      return t("Remoção da instalação");
+      return t("Removal from installation");
     case "configure":
-      return t("Configuração");
+      return t("Configuration");
     case "module_install":
-      return t("Instalação de módulo");
+      return t("Module installation");
   }
 }

@@ -52,10 +52,10 @@ export const JANELA_DA_ESPERA_MS = 6 * 60 * 60_000;
 export const PREFIXO_DA_ESPERA = 'aguardando saldo do provedor de IA: ';
 
 /** Título do aviso na Central, em português — a chave do dicionário. */
-export const TITULO_DO_AVISO = 'A IA está sem saldo no provedor';
+export const TITULO_DO_AVISO = 'The AI is out of balance with the provider';
 
 const CORPO_DO_AVISO =
-  'As respostas aos clientes estão esperando. Recarregue o saldo na conta do provedor: elas saem sozinhas quando o saldo voltar, durante até 6 horas. Depois disso, a conversa que não foi respondida aparece aqui na Central.';
+  'Replies to clients are on hold. Top up the balance in the provider\'s account: they\'ll go out on their own once the balance is back, for up to 6 hours. After that, the conversation that wasn\'t answered appears here in the Notification center.';
 
 /**
  * As frases com que cada provedor diz "sem crédito". São frases e não o status
@@ -194,7 +194,7 @@ export async function avisarFaltaDeSaldo(
       kind: 'other',
       severity: 'critical',
       title: traduzir(TITULO_DO_AVISO, idioma),
-      body: `${traduzir(CORPO_DO_AVISO, idioma)}${provedor ? `\n${traduzir('Provedor', idioma)}: ${provedor}` : ''}`,
+      body: `${traduzir(CORPO_DO_AVISO, idioma)}${provedor ? `\n${traduzir('Provider', idioma)}: ${provedor}` : ''}`,
       ...(credencial ? { refKind: 'ai_provider_credential', refId: credencial } : {}),
     },
     'kind_e_titulo',

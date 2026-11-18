@@ -83,10 +83,10 @@ export function LeadAdsDaMeta({ source }: { source: WebhookSourceRow }) {
   return (
     <section className="space-y-3 rounded-sm border border-border p-3">
       <div className="space-y-1">
-        <p className="text-sm font-medium text-text">{t("Formulários de anúncio da Meta")}</p>
+        <p className="text-sm font-medium text-text">{t("Meta ad forms")}</p>
         <p className="text-xs text-muted-foreground">
           {t(
-            "Os leads dos formulários de anúncio do Facebook e do Instagram entram neste funil. No painel de desenvolvedor da Meta, cadastre o endereço abaixo como destino dos avisos da Página (campo leadgen) e depois cole aqui o token da página.",
+            "Leads from Facebook and Instagram ad forms enter this pipeline. In the Meta developer dashboard, register the address below as the destination for the Page's notifications (leadgen field) and then paste the page token here.",
           )}
         </p>
       </div>
@@ -99,10 +99,10 @@ export function LeadAdsDaMeta({ source }: { source: WebhookSourceRow }) {
           type="button"
           variant="secondary"
           size="icon"
-          aria-label={t("Copiar endereço para a Meta")}
+          aria-label={t("Copy address for Meta")}
           onClick={async () => {
-            if (await copyToClipboard(endereco)) toast.success(t("Endereço copiado."));
-            else toast.error(t("Não foi possível copiar — selecione e copie manualmente."));
+            if (await copyToClipboard(endereco)) toast.success(t("Address copied."));
+            else toast.error(t("Couldn't copy — select and copy manually."));
           }}
         >
           <Copy />
@@ -113,19 +113,19 @@ export function LeadAdsDaMeta({ source }: { source: WebhookSourceRow }) {
         <>
           <div className="space-y-1">
             <label htmlFor="meta-page-id" className="block text-sm text-text">
-              {t("Página do Facebook (id)")}
+              {t("Facebook Page (id)")}
             </label>
             <Input
               id="meta-page-id"
               inputMode="numeric"
               value={pagina}
-              placeholder={t("Em branco: usamos a página do token")}
+              placeholder={t("Blank: we use the token's page")}
               onChange={(e) => setPagina(e.target.value)}
             />
           </div>
           <div className="space-y-1">
             <label htmlFor="meta-page-token" className="block text-sm text-text">
-              {t("Token da página")}
+              {t("Page token")}
             </label>
             <Input
               id="meta-page-token"
@@ -133,7 +133,7 @@ export function LeadAdsDaMeta({ source }: { source: WebhookSourceRow }) {
               autoComplete="off"
               value={token}
               placeholder={
-                estado.temToken ? t("Token guardado. Cole outro só para trocar.") : t("Cole o token da página")
+                estado.temToken ? t("Token saved. Paste another one only to replace it.") : t("Paste the page token")
               }
               onChange={(e) => setToken(e.target.value)}
             />
@@ -148,11 +148,11 @@ export function LeadAdsDaMeta({ source }: { source: WebhookSourceRow }) {
                     meta_page_id: paginaDigitada || null,
                     ...(tokenDigitado ? { meta_page_token: tokenDigitado } : {}),
                   },
-                  t("Página e token salvos."),
+                  t("Page and token saved."),
                 )
               }
             >
-              {t("Salvar página e token")}
+              {t("Save page and token")}
             </Button>
             {estado.temToken ? (
               <Button
@@ -162,11 +162,11 @@ export function LeadAdsDaMeta({ source }: { source: WebhookSourceRow }) {
                 onClick={() =>
                   aplicar(
                     { meta_page_token: null, meta_page_id: null, meta_lead_retrieval: false },
-                    t("Token removido."),
+                    t("Token removed."),
                   )
                 }
               >
-                {t("Remover token")}
+                {t("Remove token")}
               </Button>
             ) : null}
           </div>
@@ -174,14 +174,14 @@ export function LeadAdsDaMeta({ source }: { source: WebhookSourceRow }) {
       ) : (
         <p className="text-xs text-muted-foreground">
           {estado.paginaId
-            ? `${t("Página ligada:")} ${estado.paginaId}`
-            : t("Só quem administra a organização liga esta opção.")}
+            ? `${t("Linked page:")} ${estado.paginaId}`
+            : t("Only whoever manages the organization turns this option on.")}
         </p>
       )}
 
       <div className="flex items-center justify-between gap-3">
         <label htmlFor="meta-lead-retrieval" className="block text-sm font-medium text-text">
-          {t("Buscar as respostas na Meta")}
+          {t("Fetch the answers from Meta")}
         </label>
         <Switch
           id="meta-lead-retrieval"
@@ -190,14 +190,14 @@ export function LeadAdsDaMeta({ source }: { source: WebhookSourceRow }) {
           onCheckedChange={(ligada) =>
             aplicar(
               { meta_lead_retrieval: ligada },
-              ligada ? t("Busca das respostas ligada.") : t("Busca das respostas desligada."),
+              ligada ? t("Answer fetching on.") : t("Answer fetching off."),
             )
           }
         />
       </div>
       <p className="text-xs text-muted-foreground">
         {t(
-          "Desligada, o padrão. O aviso da Meta chega sem as respostas; ligada, buscamos nome, telefone, e-mail e as demais respostas com o token da página. Lead que a Meta avisar e não entrar aparece em Leads recebidos da fonte dona da página, com o motivo, inclusive quando ela está pausada. A exceção é a fonte cujo endereço foi cadastrado na Meta: pausada, ela recusa os avisos de todas as páginas, sem registrar nada.",
+          "Off, the default. Meta's notification arrives without the answers; when on, we fetch name, phone, email and the other answers with the page token. A lead that Meta notifies and doesn't come in shows up in Received leads of the source that owns the page, with the reason, even when it's paused. The exception is the source whose address was registered with Meta: when paused, it rejects notifications from all pages, without recording anything.",
         )}
       </p>
     </section>

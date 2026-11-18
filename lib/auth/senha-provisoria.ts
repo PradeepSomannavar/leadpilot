@@ -29,7 +29,7 @@ export const CODIGO_SENHA_PROVISORIA = "password_change_required";
 
 /** A frase que acompanha a recusa (traduzida por quem chama). */
 export const MENSAGEM_SENHA_PROVISORIA =
-  "Sua senha foi definida por quem administra a empresa. Troque-a para continuar.";
+  "Your password was set by whoever manages the company. Change it to continue.";
 
 /**
  * A pessoa deve trocar a senha ANTES de usar o produto?

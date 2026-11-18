@@ -371,7 +371,7 @@ export async function listMessagesHandler(
       "not_found",
       undefined,
       ctx.requestId,
-      traduzir("Conversa não encontrada.", ctx.idioma ?? "pt-BR"),
+      traduzir("Conversation not found.", ctx.idioma ?? "en"),
     );
   }
 
@@ -419,7 +419,7 @@ export async function listMessagesHandler(
         "invalid_cursor",
         undefined,
         ctx.requestId,
-        traduzir("Cursor inválido.", ctx.idioma ?? "pt-BR"),
+        traduzir("Invalid cursor.", ctx.idioma ?? "en"),
       );
     }
     query = query.or(
@@ -591,7 +591,7 @@ export async function sendMessageHandler(
       "not_found",
       undefined,
       ctx.requestId,
-      traduzir("Conversa não encontrada.", ctx.idioma ?? "pt-BR"),
+      traduzir("Conversation not found.", ctx.idioma ?? "en"),
     );
   }
 
@@ -629,7 +629,7 @@ export async function sendMessageHandler(
       "forbidden",
       undefined,
       ctx.requestId,
-      traduzir("Contato bloqueou o atendimento.", ctx.idioma ?? "pt-BR"),
+      traduzir("Contact blocked support.", ctx.idioma ?? "en"),
     );
   }
 
@@ -643,7 +643,7 @@ export async function sendMessageHandler(
       "forbidden",
       undefined,
       ctx.requestId,
-      traduzir("Contato marcado como pessoal.", ctx.idioma ?? "pt-BR"),
+      traduzir("Contact marked as personal.", ctx.idioma ?? "en"),
     );
   }
 
@@ -683,8 +683,8 @@ export async function sendMessageHandler(
         undefined,
         ctx.requestId,
         traduzir(
-          "Não foi possível conferir o número desta conversa. Nada foi enviado.",
-          ctx.idioma ?? "pt-BR",
+          "We couldn't check this conversation's number. Nothing was sent.",
+          ctx.idioma ?? "en",
         ),
       );
     }
@@ -713,8 +713,8 @@ export async function sendMessageHandler(
       // Traduz UMA vez: quando há continuação, a frase vem do modelo já
       // traduzido (`mensagemDaContinua`), com o nome colado depois.
       const mensagem = continua
-        ? mensagemDaContinua(continua, (texto) => traduzir(texto, ctx.idioma ?? "pt-BR"))
-        : traduzir(MENSAGEM_DO_NUMERO[veredito.codigo], ctx.idioma ?? "pt-BR");
+        ? mensagemDaContinua(continua, (texto) => traduzir(texto, ctx.idioma ?? "en"))
+        : traduzir(MENSAGEM_DO_NUMERO[veredito.codigo], ctx.idioma ?? "en");
 
       throw new ApiError(
         409,
@@ -771,8 +771,8 @@ export async function sendMessageHandler(
         },
         ctx.requestId,
         traduzir(
-          "Janela de 24 horas fechada: texto livre é recusado pela plataforma (131047). Envie um modelo aprovado ou aguarde o cliente escrever.",
-          ctx.idioma ?? "pt-BR",
+          "24-hour window closed: free text is rejected by the platform (131047). Send an approved template or wait for the client to write.",
+          ctx.idioma ?? "en",
         ),
       );
     }
@@ -893,7 +893,7 @@ export async function sendMessageHandler(
           "not_found",
           undefined,
           ctx.requestId,
-          traduzir("Contato não encontrado.", ctx.idioma ?? "pt-BR"),
+          traduzir("Contact not found.", ctx.idioma ?? "en"),
         );
       }
       const row = shared as {
@@ -911,7 +911,7 @@ export async function sendMessageHandler(
           "contact_anonymized",
           undefined,
           ctx.requestId,
-          traduzir("Contato anonimizado não pode ser compartilhado.", ctx.idioma ?? "pt-BR"),
+          traduzir("An anonymized contact can't be shared.", ctx.idioma ?? "en"),
         );
       }
       // Cartão de pessoal também não sai (spec 21, etapa 11): compartilhar o
@@ -922,7 +922,7 @@ export async function sendMessageHandler(
           "forbidden",
           undefined,
           ctx.requestId,
-          traduzir("Contato marcado como pessoal.", ctx.idioma ?? "pt-BR"),
+          traduzir("Contact marked as personal.", ctx.idioma ?? "en"),
         );
       }
       if (!row.phone_number) {
@@ -931,7 +931,7 @@ export async function sendMessageHandler(
           "missing_phone_number",
           undefined,
           ctx.requestId,
-          traduzir("Contato sem telefone para envio como cartão.", ctx.idioma ?? "pt-BR"),
+          traduzir("Contact has no phone number to send as a card.", ctx.idioma ?? "en"),
         );
       }
       const displayName = nomeDoContato(row) ?? row.phone_number;
@@ -954,7 +954,7 @@ export async function sendMessageHandler(
           "invalid_payload",
           undefined,
           ctx.requestId,
-          traduzir("Telefone inválido para envio como cartão.", ctx.idioma ?? "pt-BR"),
+          traduzir("Invalid phone number to send as a card.", ctx.idioma ?? "en"),
         );
       }
       const nameRaw = typeof o.name === "string" ? o.name.trim() : "";
@@ -971,8 +971,8 @@ export async function sendMessageHandler(
         undefined,
         ctx.requestId,
         traduzir(
-          "Informe metadata.shared_contact_id ou metadata.shared_contact com telefone.",
-          ctx.idioma ?? "pt-BR",
+          "Provide metadata.shared_contact_id or metadata.shared_contact with a phone number.",
+          ctx.idioma ?? "en",
         ),
       );
     }
@@ -1005,7 +1005,7 @@ export async function sendMessageHandler(
         "validation_error",
         undefined,
         ctx.requestId,
-        traduzir("A mensagem citada não é desta conversa.", ctx.idioma ?? "pt-BR"),
+        traduzir("The quoted message isn't from this conversation.", ctx.idioma ?? "en"),
       );
     }
     citada = alvo as { id: string; external_id: string | null };
@@ -1026,8 +1026,8 @@ export async function sendMessageHandler(
       undefined,
       ctx.requestId,
       traduzir(
-        "Envio em nome de outro usuário exige o escopo messages:on_behalf.",
-        ctx.idioma ?? "pt-BR",
+        "Sending on behalf of another user requires the messages:on_behalf scope.",
+        ctx.idioma ?? "en",
       ),
     );
   }
@@ -1190,8 +1190,8 @@ export async function sendMessageHandler(
       status: "failed",
       error_code: acessoAtual.motivo === "pre_go_live_indisponivel" ? "pre_go_live_indisponivel" : "pre_go_live",
       error_message: acessoAtual.motivo === "pre_go_live_indisponivel"
-        ? "Não foi possível verificar o acesso da IA. Nenhuma mensagem foi enviada."
-        : "Envio automático bloqueado pelo modo de teste do canal.",
+        ? "We couldn't check the AI's access. No message was sent."
+        : "Automatic sending blocked by the channel's test mode.",
     }).eq("organization_id", ctx.organization_id).eq("id", message.id).select(MSG_COLS).single();
     if (error || !updated) throw new ApiError(500, "internal_error", undefined, ctx.requestId, "Não foi possível registrar o bloqueio do envio.");
     message = updated as unknown as Message;
@@ -1211,7 +1211,7 @@ export async function sendMessageHandler(
       .update({
         status: "failed",
         error_code: "channel_archived",
-        error_message: "Este número foi excluído da Central de Conexões.",
+        error_message: "This number was removed from the Connections Center.",
       })
       .eq("id", message.id)
       .select(MSG_COLS)
@@ -1249,7 +1249,7 @@ export async function sendMessageHandler(
       .update({
         status: "failed",
         error_code: "missing_phone_number",
-        error_message: "Contato sem telefone para envio WhatsApp.",
+        error_message: "Contact has no phone number for sending WhatsApp messages.",
       })
       .eq("id", message.id)
       .select(MSG_COLS)

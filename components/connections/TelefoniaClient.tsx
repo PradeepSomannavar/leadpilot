@@ -56,9 +56,9 @@ function useVoiceAgents() {
 }
 
 const ROUTING_LABELS: Record<RoutingMode, string> = {
-  ai: "IA responde",
-  human: "Time humano",
-  ai_then_human: "IA, depois time humano",
+  ai: "AI answers",
+  human: "Human team",
+  ai_then_human: "AI, then human team",
 };
 
 /**
@@ -104,20 +104,20 @@ export function TelefoniaClient() {
       <div className="flex items-center justify-between gap-4">
         <p className="text-sm text-muted-foreground">
           {t(
-            "Números que recebem ligações. Cada número aponta pra um agente de voz e um modo de atendimento.",
+            "Numbers that receive calls. Each number points to a voice agent and a support mode.",
           )}
         </p>
         <Button onClick={() => setDialogOpen(true)}>
           <Plus size={16} className="mr-1" />
-          {t("Novo número")}
+          {t("New number")}
         </Button>
       </div>
 
       {isLoading ? (
-        <p className="text-sm text-muted-foreground">{t("Carregando…")}</p>
+        <p className="text-sm text-muted-foreground">{t("Loading…")}</p>
       ) : (numbers ?? []).length === 0 ? (
         <Card className="p-6 text-center text-sm text-muted-foreground">
-          {t("Nenhum número cadastrado ainda.")}
+          {t("No numbers registered yet.")}
         </Card>
       ) : (
         <div className="flex flex-col gap-3">
@@ -135,17 +135,17 @@ export function TelefoniaClient() {
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{t("Novo número")}</DialogTitle>
+            <DialogTitle>{t("New number")}</DialogTitle>
             <DialogDescription>
               {t(
-                "Cadastre o número (DID) que vai receber ligações. O troncal de voz já está configurado pela plataforma.",
+                "Register the number (DID) that will receive calls. The voice trunk is already configured by the platform.",
               )}
             </DialogDescription>
           </DialogHeader>
 
           <div className="flex flex-col gap-3">
             <div className="space-y-1">
-              <Label>{t("Número (E.164)")}</Label>
+              <Label>{t("Number (E.164)")}</Label>
               <Input
                 placeholder={telefoneExemplo}
                 value={form.number}
@@ -153,15 +153,15 @@ export function TelefoniaClient() {
               />
             </div>
             <div className="space-y-1">
-              <Label>{t("Rótulo (opcional)")}</Label>
+              <Label>{t("Label (optional)")}</Label>
               <Input
-                placeholder={t("Ex.: Linha principal")}
+                placeholder={t("E.g.: Main line")}
                 value={form.label}
                 onChange={(e) => setForm((f) => ({ ...f, label: e.target.value }))}
               />
             </div>
             <div className="space-y-1">
-              <Label>{t("Modo de atendimento")}</Label>
+              <Label>{t("Support mode")}</Label>
               <Select
                 value={form.routing_mode}
                 onValueChange={(v) => setForm((f) => ({ ...f, routing_mode: v as RoutingMode }))}
@@ -179,7 +179,7 @@ export function TelefoniaClient() {
               </Select>
             </div>
             <div className="space-y-1">
-              <Label>{t("Agente de voz")}</Label>
+              <Label>{t("Voice agent")}</Label>
               <Select
                 value={form.default_ai_agent_id}
                 onValueChange={(v) => setForm((f) => ({ ...f, default_ai_agent_id: v }))}
@@ -188,7 +188,7 @@ export function TelefoniaClient() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={SEM_AGENTE}>{t("Nenhum agente")}</SelectItem>
+                  <SelectItem value={SEM_AGENTE}>{t("No agent")}</SelectItem>
                   {(voiceAgents ?? []).map((a) => (
                     <SelectItem key={a.agent_id} value={a.agent_id}>
                       {a.name}
@@ -198,7 +198,7 @@ export function TelefoniaClient() {
               </Select>
               {(voiceAgents ?? []).length === 0 && (
                 <p className="text-xs text-muted-foreground">
-                  {t("Nenhum agente de voz publicado ainda — crie um em IA › Agentes.")}
+                  {t("No voice agent published yet — create one in AI › Agents.")}
                 </p>
               )}
             </div>
@@ -206,10 +206,10 @@ export function TelefoniaClient() {
 
           <DialogFooter>
             <Button variant="outline" onClick={() => setDialogOpen(false)}>
-              {t("Cancelar")}
+              {t("Cancel")}
             </Button>
             <Button onClick={handleCreate} disabled={createMut.isPending || form.number.trim() === ""}>
-              {createMut.isPending ? t("Salvando…") : t("Cadastrar")}
+              {createMut.isPending ? t("Saving…") : t("Register")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -240,10 +240,10 @@ function PhoneNumberCard({
         <Phone size={20} className="text-muted-foreground" />
         <div>
           <p className="font-medium">{row.number}</p>
-          <p className="text-xs text-muted-foreground">{row.label ?? t("Sem rótulo")}</p>
+          <p className="text-xs text-muted-foreground">{row.label ?? t("No label")}</p>
         </div>
         <Badge variant={row.is_active ? "default" : "outline"}>
-          {row.is_active ? t("Ativo") : t("Inativo")}
+          {row.is_active ? t("Active") : t("Inactive")}
         </Badge>
       </div>
 
@@ -272,7 +272,7 @@ function PhoneNumberCard({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={SEM_AGENTE}>{t("Nenhum agente")}</SelectItem>
+            <SelectItem value={SEM_AGENTE}>{t("No agent")}</SelectItem>
             {voiceAgents.map((a) => (
               <SelectItem key={a.agent_id} value={a.agent_id}>
                 {a.name}
@@ -288,7 +288,7 @@ function PhoneNumberCard({
             id={`ativo-${row.id}`}
           />
           <Label htmlFor={`ativo-${row.id}`} className="text-xs">
-            {t("Ativo")}
+            {t("Active")}
           </Label>
         </div>
       </div>

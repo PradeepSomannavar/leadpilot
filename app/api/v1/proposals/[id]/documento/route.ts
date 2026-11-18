@@ -166,7 +166,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   const { id } = await ctx.params;
 
   const parsed = patchSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return fail("validation_failed", t("Campos inválidos."), 422, { requestId });
+  if (!parsed.success) return fail("validation_failed", t("Invalid fields."), 422, { requestId });
 
   const admin = createAdminClient();
   const proposta = await buscarProposta(admin, authz.org.orgId, id);
@@ -174,7 +174,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   // Achado do plano M6 que ficou sem dono: editar uma proposta já enviada
   // mudava a tela sem mudar o que o cliente recebeu.
   if (proposta.status !== "rascunho") {
-    return fail("proposal_context_stale", t("Só é possível editar o documento de uma proposta em rascunho."), 409, {
+    return fail("proposal_context_stale", t("You can only edit the document of a proposal that's in draft."), 409, {
       requestId,
     });
   }
@@ -184,11 +184,11 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
     const contato = await buscarContato(admin, authz.org.orgId, proposta.contact_id);
     const documento = await montarDocumentoDaProposta(admin, authz.org.orgId, proposta, contato);
     if (!documento) {
-      return fail("validation_failed", t("Escolha o modelo da proposta antes de preencher campos."), 422, { requestId });
+      return fail("validation_failed", t("Choose the proposal template before filling in fields."), 422, { requestId });
     }
     const variaveisDoModelo = new Set(documento.modelo.sections.flatMap((s) => extrairVariaveis(s.body)));
     if (!variaveisDoModelo.has(campo) || ondePreencher(campo) !== "briefing") {
-      return fail("validation_failed", t("Este campo não se preenche por aqui."), 422, { requestId });
+      return fail("validation_failed", t("This field isn't filled in from here."), 422, { requestId });
     }
 
     const briefing = definirCaminho(comoObjeto(proposta.briefing_json), campo, valor);
@@ -197,7 +197,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
       .update({ briefing_json: briefing })
       .eq("organization_id", authz.org.orgId)
       .eq("id", id);
-    if (error) return fail("internal_error", t("Falha ao salvar o campo."), 500, { requestId });
+    if (error) return fail("internal_error", t("Could not save the field."), 500, { requestId });
 
     void resolverAvisoDeRevisaoSeProntaOuEncerrada(admin, authz.org.orgId, id);
     void audit({
@@ -223,7 +223,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
     .update({ secoes_editadas: secoesEditadas })
     .eq("organization_id", authz.org.orgId)
     .eq("id", id);
-  if (error) return fail("internal_error", t("Falha ao salvar a seção."), 500, { requestId });
+  if (error) return fail("internal_error", t("Could not save the section."), 500, { requestId });
 
   void resolverAvisoDeRevisaoSeProntaOuEncerrada(admin, authz.org.orgId, id);
   void audit({

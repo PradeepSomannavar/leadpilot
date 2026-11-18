@@ -15,12 +15,12 @@ afterEach(cleanup);
 describe("menu do admin — Cobrança", () => {
   it("chave desligada: sem a entrada (controle: Tenants segue lá)", () => {
     render(<AdminSidebar userEmail="dono@x.test" modulosLigados={[]} />);
-    expect(screen.queryByRole("link", { name: "Cobrança" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Billing" })).toBeNull();
     expect(screen.getByRole("link", { name: "Tenants" })).toBeTruthy();
   });
 
   it("chave ligada: a entrada leva a /admin/cobranca", () => {
     render(<AdminSidebar userEmail="dono@x.test" modulosLigados={["cobranca"]} />);
-    expect(screen.getByRole("link", { name: "Cobrança" }).getAttribute("href")).toBe("/admin/cobranca");
+    expect(screen.getByRole("link", { name: "Billing" }).getAttribute("href")).toBe("/admin/cobranca");
   });
 });

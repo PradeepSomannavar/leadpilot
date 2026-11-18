@@ -101,9 +101,9 @@ beforeEach(() => {
 
 async function adicionarNumero(numero: string) {
   const user = userEvent.setup();
-  await user.click(screen.getByRole("button", { name: "Adicionar telefone" }));
-  await user.type(screen.getByLabelText("Número"), numero);
-  await user.click(screen.getByRole("button", { name: "Salvar" }));
+  await user.click(screen.getByRole("button", { name: "Add phone" }));
+  await user.type(screen.getByLabelText("Number"), numero);
+  await user.click(screen.getByRole("button", { name: "Save" }));
 }
 
 describe("TelefonesDaFicha — a mensagem do servidor chega à tela (#4242)", () => {
@@ -156,7 +156,7 @@ describe("TelefonesDaFicha — 'Tornar principal' com rótulo (#4242)", () => {
     render(<TelefonesDaFicha contato={ficha(true)} podeEditar />);
     const user = userEvent.setup();
 
-    await user.click(screen.getByRole("button", { name: "Tornar principal" }));
+    await user.click(screen.getByRole("button", { name: "Make primary" }));
 
     expect(tornar).toHaveBeenCalledWith("p-casa");
     expect(screen.queryByRole("alert")).toBeNull();
@@ -178,6 +178,6 @@ describe("TelefonesDaFicha — caminho feliz intacto (#4242)", () => {
       whatsapp: "nao_sei",
       label: undefined,
     });
-    expect(screen.queryByLabelText("Número")).toBeNull();
+    expect(screen.queryByLabelText("Number")).toBeNull();
   });
 });

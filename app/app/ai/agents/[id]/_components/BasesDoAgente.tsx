@@ -113,7 +113,7 @@ export function BasesDoAgente({
       await apiClient.patch(`/api/v1/ai/agents/${agentId}`, {
         config: { knowledge_mode: proximo },
       });
-      toast.success(t("Modo de consulta salvo — vale a partir da próxima mensagem."));
+      toast.success(t("Lookup mode saved — it applies from the next message on."));
     } catch (err) {
       setModo(anterior);
       showApiError(err);
@@ -150,10 +150,10 @@ export function BasesDoAgente({
   return (
     <Card className="space-y-3 p-4">
       <div>
-        <h3 className="text-sm font-medium">{t("O que ele consulta antes de responder")}</h3>
+        <h3 className="text-sm font-medium">{t("What it checks before answering")}</h3>
         <p className="text-xs text-muted-foreground">
           {t(
-            "Marque o material do seu negócio que este assistente pode ler. Quem decide, a cada mensagem, é o modelo: ele pode responder sem consultar nada. Para cobrar a consulta, escreva nas instruções dele que ele consulte o material antes de responder.",
+            "Select the material from your business that this assistant can read. Who decides, on every message, is the model: it may answer without checking anything. To require the lookup, say in its instructions that it must check the material before answering.",
           )}
         </p>
       </div>
@@ -167,7 +167,7 @@ export function BasesDoAgente({
           data-testid="modo-de-conhecimento-secao"
         >
           <div className="space-y-1">
-            <Label htmlFor="knowledge_mode">{t("Como ele consulta esse material")}</Label>
+            <Label htmlFor="knowledge_mode">{t("How it reads that material")}</Label>
             <select
               id="knowledge_mode"
               data-testid="modo-de-conhecimento"
@@ -176,8 +176,8 @@ export function BasesDoAgente({
               disabled={disabled || salvandoModo}
               className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
             >
-              <option value="busca">{t("Busca por assunto")}</option>
-              <option value="leitura_direta">{t("Leitura direta")}</option>
+              <option value="busca">{t("Search by topic")}</option>
+              <option value="leitura_direta">{t("Direct reading")}</option>
             </select>
           </div>
           <p
@@ -186,10 +186,10 @@ export function BasesDoAgente({
           >
             {modo === "leitura_direta"
               ? t(
-                  "A lista dos materiais (nome e resumo) entra no contexto de toda mensagem, sem depender da decisão do modelo; ele abre o material inteiro quando precisa. Não usa serviço de busca por vetores — só a mesma chave do modelo da conversa. Sem material marcado, ele volta sozinho à busca por assunto.",
+                  "The list of materials (name and summary) goes into the context of every message, with no call from the model; it opens the whole material when needed. It does not use a vector search service — only the same key as the conversation model. With no material selected, it falls back to search by topic on its own.",
                 )
               : t(
-                  "O agente recebe a ferramenta de busca e escolhe, a cada mensagem, se usa. Ele pode responder sem consultar — as instruções do agente são o lugar de cobrar a consulta.",
+                  "The agent gets the search tool and decides, on every message, whether to use it. It may answer without checking anything — the agent's instructions are the place to require the lookup.",
                 )}
           </p>
         </div>
@@ -197,14 +197,14 @@ export function BasesDoAgente({
 
       {visiveis.length === 0 ? (
         <p className="text-xs text-muted-foreground" data-testid="agente-sem-acervo">
-          {t("Você ainda não cadastrou nenhum material.")}{" "}
+          {t("You haven't registered any material yet.")}{" "}
           <Link
             href="/app/ai/knowledge/sources"
             className="font-medium text-foreground underline underline-offset-4"
           >
-            {t("Comece pelo que ele mais vai precisar")}
+            {t("Start with what it will need most")}
           </Link>{" "}
-          {t("— as perguntas que se repetem, e a política que você mais explica.")}
+          {t("— the questions that keep coming up, and the policy you explain most.")}
         </p>
       ) : (
         <div className="space-y-2" data-testid="agente-bases">
@@ -232,15 +232,15 @@ export function BasesDoAgente({
                     um `${…}s` no fim não tem como dizer isso. */}
                 <span className="ml-2 text-xs text-muted-foreground">
                   {(m.chunks_count ?? 0) > 0
-                    ? `${m.chunks_count} ${m.chunks_count === 1 ? t("trecho") : t("trechos")}`
-                    : t("ainda não preparado")}
+                    ? `${m.chunks_count} ${m.chunks_count === 1 ? t("snippet") : t("snippets")}`
+                    : t("not prepared yet")}
                 </span>
                 {m.is_active === false ? (
                   <span
                     data-testid={`base-${m.id}-arquivado`}
                     className="ml-2 text-xs font-medium text-warning-fg"
                   >
-                    {t("arquivado no acervo")}
+                    {t("archived in the library")}
                   </span>
                 ) : null}
               </Label>
@@ -252,16 +252,16 @@ export function BasesDoAgente({
       {value.length === 0 && visiveis.length > 0 ? (
         <p data-testid="agente-sem-base-marcada" className="text-xs text-muted-foreground">
           {t(
-            "Sem nenhum material marcado, ele conversa normalmente — mas responde só com o que o modelo já sabe, e a ferramenta de busca nem entra na conversa dele.",
+            "With no material selected, it chats normally — but answers only with what the model already knows, and the search tool doesn't even enter its conversation.",
           )}
         </p>
       ) : null}
 
       {acervoTodoDeFora ? (
         <p data-testid="agente-acervo-de-fora" className="text-xs text-warning-fg">
-          {t("Você tem")} {ativos.length} {ativos.length === 1 ? t("material") : t("materiais")}{" "}
+          {t("You have")} {ativos.length} {ativos.length === 1 ? t("material") : t("materials")}{" "}
           {t(
-            "no acervo e este assistente não lê nenhum. Ele vai responder de improviso sobre assuntos que já estão escritos.",
+            "in the library, and this assistant doesn't read any of them. It will answer off the cuff about topics that are already written down.",
           )}
         </p>
       ) : null}
@@ -269,9 +269,9 @@ export function BasesDoAgente({
       {arquivadosMarcados.length > 0 ? (
         <p data-testid="agente-base-arquivada-marcada" className="text-xs text-warning-fg">
           {arquivadosMarcados.length === 1
-            ? t("Um material marcado aqui foi arquivado no acervo — o agente não lê mais ele.")
+            ? t("A material marked here was archived in the library — the agent no longer reads it.")
             : t(
-                "Materiais marcados aqui foram arquivados no acervo — o agente não lê mais eles.",
+                "Materials marked here were archived in the library — the agent no longer reads them.",
               )}{" "}
           <button
             type="button"
@@ -280,7 +280,7 @@ export function BasesDoAgente({
             onClick={desmarcarArquivados}
             disabled={disabled}
           >
-            {t("Desmarque para voltar a salvar.")}
+            {t("Uncheck to save again.")}
           </button>
         </p>
       ) : null}
@@ -288,13 +288,13 @@ export function BasesDoAgente({
       {semPreparo.length > 0 ? (
         <p data-testid="agente-base-sem-preparo" className="text-xs text-warning-fg">
           {semPreparo.length === 1
-            ? `"${semPreparo[0]?.name}" ${t("está marcado mas ainda não foi preparado — o agente não vai achar nada nele.")}`
-            : `${semPreparo.length} ${t("materiais marcados ainda não foram preparados — o agente não vai achar nada neles.")}`}{" "}
+            ? `"${semPreparo[0]?.name}" ${t("it's marked but hasn't been prepared yet — the agent won't find anything in it.")}`
+            : `${semPreparo.length} ${t("marked materials haven't been prepared yet — the agent won't find anything in them.")}`}{" "}
           <Link
             href="/app/ai/knowledge/sources"
             className="font-medium text-foreground underline underline-offset-4"
           >
-            {t("Ver o acervo")}
+            {t("View the library")}
           </Link>
         </p>
       ) : null}

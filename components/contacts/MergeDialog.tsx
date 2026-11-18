@@ -76,12 +76,12 @@ interface Props {
 }
 
 const ROTULO_DO_MOTIVO: Record<MotivoDeDuplicidade, string> = {
-  telefone: "mesmo telefone",
-  email: "mesmo e-mail",
-  telefone_em_conflito: "telefone que o WhatsApp deixou em conflito",
-  cpf: "mesmo CPF",
-  whatsapp: "mesma conta de WhatsApp",
-  nome_parecido: "nome parecido",
+  telefone: "same phone number",
+  email: "same email",
+  telefone_em_conflito: "phone number WhatsApp left in conflict",
+  cpf: "same tax ID (CPF)",
+  whatsapp: "same WhatsApp account",
+  nome_parecido: "similar name",
 };
 
 function GrupoDeDuplicados({
@@ -121,7 +121,7 @@ function GrupoDeDuplicados({
   return (
     <div className="rounded-lg border border-border bg-surface p-3">
       <p className="mb-2 text-xs text-muted-foreground">
-        {t("Agrupados por")}: {grupo.motivos.map((m) => t(ROTULO_DO_MOTIVO[m])).join(", ")}
+        {t("Grouped by")}: {grupo.motivos.map((m) => t(ROTULO_DO_MOTIVO[m])).join(", ")}
       </p>
 
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -138,7 +138,7 @@ function GrupoDeDuplicados({
               className="mt-1"
               checked={c.id === principal}
               onChange={() => setPrincipal(c.id)}
-              aria-label={t("Manter este cadastro")}
+              aria-label={t("Keep this record")}
             />
             <span className="min-w-0">
               <span className="block truncate font-medium">{rotuloDoContato(c, t)}</span>
@@ -148,11 +148,11 @@ function GrupoDeDuplicados({
               </span>
               {c.id === principal ? (
                 <span className="mt-1 block text-xs font-medium text-primary">
-                  {t("Este fica")}
+                  {t("This one stays")}
                 </span>
               ) : (
                 <span className="mt-1 block text-xs text-muted-foreground">
-                  {t("Será absorvido por quem fica")}
+                  {t("Will be merged into the one that stays")}
                 </span>
               )}
             </span>
@@ -163,7 +163,7 @@ function GrupoDeDuplicados({
       <div className="mt-3 flex items-center justify-between gap-3">
         <p className="text-xs text-muted-foreground">
           {t(
-            "Conversas, mensagens, negócios e histórico passam para quem fica. O cadastro antigo não é apagado — vira registro de fusão. Não há como desfazer.",
+            "Conversations, messages, deals, and history move to the one that stays. The old record isn't deleted — it becomes a merge record. This can't be undone.",
           )}
         </p>
         <Button
@@ -171,7 +171,7 @@ function GrupoDeDuplicados({
           onClick={() => setConfirmando(true)}
           disabled={merge.isPending || secundarios.length === 0}
         >
-          {merge.isPending ? t("Juntando…") : t("Juntar")}
+          {merge.isPending ? t("Merging…") : t("Merge")}
         </Button>
       </div>
 
@@ -233,10 +233,10 @@ function GrupoParecido({
   async function naoSaoAMesma() {
     try {
       await dispensar.mutateAsync([idA, idB]);
-      toast.success(t("Sugestão dispensada."));
+      toast.success(t("Suggestion dismissed."));
     } catch (err) {
       if (err instanceof ApiError && err.status === 403) {
-        toast.warning(t("Só gestor pode dispensar."));
+        toast.warning(t("Only a manager can dismiss."));
       } else {
         showApiError(err);
       }
@@ -246,7 +246,7 @@ function GrupoParecido({
   return (
     <div className="space-y-3 rounded-lg border border-border bg-surface p-3">
       <p className="text-xs text-muted-foreground">
-        {t("Agrupados por")}: {t(ROTULO_DO_MOTIVO.nome_parecido)}
+        {t("Grouped by")}: {t(ROTULO_DO_MOTIVO.nome_parecido)}
       </p>
 
       <ComparacaoDeFichas
@@ -263,14 +263,14 @@ function GrupoParecido({
             onClick={() => void naoSaoAMesma()}
             disabled={dispensar.isPending}
           >
-            {t("Não são a mesma empresa")}
+            {t("Not the same company")}
           </Button>
           <Button
             size="sm"
             onClick={() => setConfirmando(true)}
             disabled={merge.isPending || !secundario}
           >
-            {merge.isPending ? t("Juntando…") : t("Juntar")}
+            {merge.isPending ? t("Merging…") : t("Merge")}
           </Button>
           <ConfirmarJuncao
             aberto={confirmando}
@@ -299,10 +299,10 @@ export function MergeDialog({ open, onOpenChange }: Props) {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[85vh] max-w-3xl overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{t("Contatos duplicados")}</DialogTitle>
+          <DialogTitle>{t("Duplicate contacts")}</DialogTitle>
           <DialogDescription>
             {t(
-              "A mesma pessoa cadastrada duas vezes. Escolha qual cadastro fica; o outro é absorvido sem perder histórico.",
+              "The same person registered twice. Choose which record stays; the other is merged in without losing history.",
             )}
           </DialogDescription>
         </DialogHeader>
@@ -311,7 +311,7 @@ export function MergeDialog({ open, onOpenChange }: Props) {
           <Skeleton className="h-40 w-full" />
         ) : fortes.length === 0 && parecidos.length === 0 ? (
           <p className="py-6 text-center text-sm text-muted-foreground">
-            {t("Nenhum contato duplicado encontrado.")}
+            {t("No duplicate contacts found.")}
           </p>
         ) : (
           <div className="space-y-3">
@@ -329,10 +329,10 @@ export function MergeDialog({ open, onOpenChange }: Props) {
                 className="space-y-3 border-t border-border pt-4"
               >
                 <div>
-                  <h3 className="text-sm font-semibold">{t("Parecidos — confira")}</h3>
+                  <h3 className="text-sm font-semibold">{t("Similar — check")}</h3>
                   <p className="text-xs text-muted-foreground">
                     {t(
-                      "Fichas com nome parecido. Confira os dados lado a lado antes de juntar: pode ser só uma empresa com nome semelhante.",
+                      "Records with similar names. Compare the data side by side before merging: it may just be a company with a similar name.",
                     )}
                   </p>
                 </div>
@@ -357,7 +357,7 @@ export function MergeDialog({ open, onOpenChange }: Props) {
         {q.data?.meta?.varreu_tudo === false ? (
           <p className="text-xs text-muted-foreground">
             {t(
-              "Mostrando os duplicados entre os contatos mais antigos. Junte estes e reabra para ver os próximos.",
+              "Showing duplicates among the oldest contacts. Merge these and reopen to see the next ones.",
             )}
           </p>
         ) : null}
@@ -371,14 +371,14 @@ export function MergeDialog({ open, onOpenChange }: Props) {
         {q.data?.meta?.sugestao_por_nome === false ? (
           <p className="text-xs text-muted-foreground" data-testid="sugestao-por-nome-desligada">
             {t(
-              "A sugestão por nome está desligada. Para ver a seção \"Parecidos — confira\", ligue a opção em Configurações › Atendimento.",
+              "Name suggestion is off. To see the \"Similar — check\" section, turn on the option in Settings › Support.",
             )}
           </p>
         ) : null}
 
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
-            {t("Fechar")}
+            {t("Close")}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -10,7 +10,6 @@
 import { describe, expect, it } from "vitest";
 
 import { triggerConfigSchema } from "@/lib/followup/api-schemas";
-import { DICIONARIO } from "@/lib/i18n/dicionario";
 import { flowGraphSchema } from "@/lib/followup/graph-schema";
 import { validateFlowForPublish } from "@/lib/followup/validate-publish";
 
@@ -24,7 +23,7 @@ const DIA_MS = 86_400_000;
 describe("catálogo de modelos de follow-up", () => {
   it("tem as quatro jornadas de clínica, com id e nome únicos", () => {
     const clinica = modelosDoNicho("clinica");
-    expect(clinica.map((m) => m.jornada)).toEqual(["Consulta", "Exame", "Cirurgia", "Falta"]);
+    expect(clinica.map((m) => m.jornada)).toEqual(["Consultation", "Exam", "Surgery", "Missing"]);
     expect(new Set(MODELOS_DE_FOLLOWUP.map((m) => m.id)).size).toBe(MODELOS_DE_FOLLOWUP.length);
     // `followup_flow_pointers` tem `unique (organization_id, name)`: dois
     // modelos com o mesmo nome fariam o segundo bater 23505 na mesma org.
@@ -32,7 +31,7 @@ describe("catálogo de modelos de follow-up", () => {
   });
 
   it("acha modelo por id e não inventa o que não existe", () => {
-    expect(modeloPorId("clinica-exame-marcar")?.jornada).toBe("Exame");
+    expect(modeloPorId("clinica-exame-marcar")?.jornada).toBe("Exam");
     expect(modeloPorId("nao-existe")).toBeUndefined();
   });
 
@@ -103,17 +102,6 @@ describe("catálogo de modelos de follow-up", () => {
     });
   });
 
-  it("o que a galeria mostra tem espanhol — a chave é dinâmica e nenhum varredor a alcança", () => {
-    // `t(modelo.resumo)` é chave DINÂMICA: o varredor de AST de
-    // `i18n-espanhol-cobre-a-tela` só enxerga literal, então um modelo novo
-    // entraria na tela em português para quem escolheu espanhol, sem nada
-    // reprovar. O nome do modelo fica de fora de propósito — ele vira o `name`
-    // do ponteiro no banco, e nome de registro não se traduz.
-    const semEspanhol = MODELOS_DE_FOLLOWUP.flatMap((m) =>
-      [m.jornada, m.resumo, m.oQueDispara].filter((texto) => !DICIONARIO[texto]?.es),
-    );
-    expect(semEspanhol).toEqual([]);
-  });
 
   it("a cirurgia acompanha por semanas e a falta por dias — o prazo É o modelo", () => {
     const cirurgia = modeloPorId("clinica-cirurgia-decisao")!;

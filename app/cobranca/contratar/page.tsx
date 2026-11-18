@@ -44,8 +44,8 @@ export default async function ContratarPage({ searchParams }: {
     logger.warn("cobranca.contratar.leitura_indisponivel", { organizationId: ativa.orgId, motivo, code: codigo });
     return (
       <Moldura t={t} idioma={user.idioma} nome={ativa.name} suporte={await emailDeSuporte()}>
-        <p role="alert">{t("Não foi possível carregar sua contratação agora. Tente de novo em instantes; seu plano está preservado.")}</p>
-        <Button asChild><a href={CAMINHO_DA_CONTRATACAO}>{t("Tentar de novo")}</a></Button>
+        <p role="alert">{t("We couldn't load your subscription right now. Try again in a moment; your plan is saved.")}</p>
+        <Button asChild><a href={CAMINHO_DA_CONTRATACAO}>{t("Try again")}</a></Button>
       </Moldura>
     );
   };
@@ -79,11 +79,11 @@ export default async function ContratarPage({ searchParams }: {
   const semCheckoutAnterior = a.checkout_url === null && a.provedor_cliente_id === null;
   return (
     <Moldura t={t} idioma={user.idioma} nome={ativa.name} suporte={intencaoIlegivel ? await emailDeSuporte() : ""}>
-      <section aria-label={t("Plano escolhido")} className="rounded-md border p-4">
+      <section aria-label={t("Chosen plan")} className="rounded-md border p-4">
         <h2 className="font-semibold">{plano.nome}</h2>
-        <p>{preco} / {t(plano.intervalo === "ano" ? "ano · pagamento anual de uma vez" : "mês")}</p>
+        <p>{preco} / {t(plano.intervalo === "ano" ? "year · annual payment upfront" : "mês")}</p>
       </section>
-      <p className="text-sm text-muted-foreground">{t("O acesso será liberado após a confirmação do pagamento. Depois, você poderá configurar seu ambiente.")}</p>
+      <p className="text-sm text-muted-foreground">{t("Access will be granted once the payment is confirmed. After that, you can set up your workspace.")}</p>
       <ContinuarPagamento
         temIntencao={intencao !== null}
         automatico={intencao !== null && semCheckoutAnterior && params.retomar !== "1" && params.voltou !== "1"}
@@ -103,19 +103,19 @@ function Moldura({ t, idioma, nome, suporte, children }: {
     <IdiomaProvider locale={idioma}>
       <main className="flex min-h-screen flex-col items-center gap-8 p-4 sm:p-8">
         <Card className="w-full max-w-xl space-y-5 p-8">
-          <p className="text-sm text-muted-foreground">{t("Conta confirmada · Pagamento · Primeiros passos")}</p>
-          <h1 className="text-2xl font-semibold">{t("Continue sua contratação")}</h1>
+          <p className="text-sm text-muted-foreground">{t("Account confirmed · Payment · First steps")}</p>
+          <h1 className="text-2xl font-semibold">{t("Continue your subscription")}</h1>
           <p>{nome}</p>
           {children}
           {suporte && (
             <p className="text-sm text-muted-foreground">
-              {t("Precisa de ajuda?")} {t("Fale com o suporte:")}{" "}
+              {t("Need help?")} {t("Contact support:")}{" "}
               <a href={`mailto:${suporte}`} className="underline underline-offset-4">{suporte}</a>
             </p>
           )}
           <div className="flex flex-wrap items-center gap-4 text-sm">
-            <Link href="/account-suspended?ajuda=1">{t("Precisa de ajuda?")}</Link>
-            <form action={signOut}><Button variant="ghost" type="submit">{t("Sair")}</Button></form>
+            <Link href="/account-suspended?ajuda=1">{t("Need help?")}</Link>
+            <form action={signOut}><Button variant="ghost" type="submit">{t("Log out")}</Button></form>
           </div>
         </Card>
       </main>

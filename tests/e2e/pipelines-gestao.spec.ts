@@ -55,7 +55,7 @@ async function login(page: Page, email: string): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(creds.password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app(\/|$)/);
 }
 
@@ -82,7 +82,7 @@ test.describe("gestão de funis", () => {
   test.beforeEach(async ({ page }) => {
     await login(page, creds.users.manager!.email);
     await page.goto("/app/kanban");
-    await expect(page.getByRole("heading", { name: "Funis" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Pipelines" })).toBeVisible();
   });
 
   test("a lista mostra só a organização ativa, mesmo com funil homônimo em outra", async ({
@@ -91,7 +91,7 @@ test.describe("gestão de funis", () => {
     // O manager é membro de DUAS organizações, e as duas têm um funil "Pedidos".
     // Sem o filtro por organização, apareceriam as duas linhas — indistinguíveis,
     // cada uma levando a um quadro diferente.
-    await expect(page.getByText("Pedidos", { exact: true })).toHaveCount(1);
+    await expect(page.getByText("Orders", { exact: true })).toHaveCount(1);
   });
 
   test("cria funil com colunas, edita, e as recusas aparecem explicadas", async ({ page }) => {
@@ -107,7 +107,7 @@ test.describe("gestão de funis", () => {
     await page.waitForURL(/\/app\/pipelines\//);
     // Quem cria funil é manager+: para ele o nome da etapa é o campo editável
     // do cabeçalho (#1738), e `getByText` não lê o valor de um <input>.
-    for (const coluna of ["Novo", "Em andamento", "Ganho", "Perdido"]) {
+    for (const coluna of ["New", "In progress", "Won", "Lost"]) {
       const nome = page.getByRole("textbox", { name: `«${coluna}»` }).first();
       await expect(nome).toHaveValue(coluna);
       await expect(nome).toBeVisible();
@@ -129,7 +129,7 @@ test.describe("gestão de funis", () => {
 
     // ---- tornar padrão ----
     await page.getByTestId(`padrao-${id}`).click();
-    await expect(linhaDoFunil(page, RENOMEADO).getByText("Padrão")).toBeVisible();
+    await expect(linhaDoFunil(page, RENOMEADO).getByText("Default")).toBeVisible();
     await page.screenshot({ path: path.join(EVIDENCIA, "funis-03-padrao.png"), fullPage: true });
 
     // ---- recusa: arquivar o funil padrão ----
@@ -142,9 +142,9 @@ test.describe("gestão de funis", () => {
     });
 
     // ---- devolve o padrão e arquiva de verdade ----
-    const idPedidos = await idDoFunil(page, "Pedidos");
+    const idPedidos = await idDoFunil(page, "Orders");
     await page.getByTestId(`padrao-${idPedidos}`).click();
-    await expect(linhaDoFunil(page, "Pedidos").getByText("Padrão")).toBeVisible();
+    await expect(linhaDoFunil(page, "Orders").getByText("Default")).toBeVisible();
 
     await page.getByTestId(`arquivar-${id}`).click();
     await page.getByTestId(`arquivar-confirmar-${id}`).click();
@@ -172,8 +172,8 @@ test("quem não pode gerenciar vê a lista sem os controles de escrita", async (
   // cobra manager nas rotas, então agent não vê "Novo funil" nem "Arquivar".
   await login(page, creds.users.agent!.email);
   await page.goto("/app/kanban");
-  await expect(page.getByRole("heading", { name: "Funis" })).toBeVisible();
-  await expect(page.getByText("Pedidos", { exact: true })).toHaveCount(1);
+  await expect(page.getByRole("heading", { name: "Pipelines" })).toBeVisible();
+  await expect(page.getByText("Orders", { exact: true })).toHaveCount(1);
   await expect(page.getByTestId("novo-funil")).toHaveCount(0);
   await expect(page.locator('[data-testid^="arquivar-"]')).toHaveCount(0);
 });

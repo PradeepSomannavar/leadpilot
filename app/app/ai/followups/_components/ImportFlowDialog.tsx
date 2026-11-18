@@ -35,44 +35,44 @@ const TAMANHO_MAXIMO = 512 * 1024;
 
 /** A frase de cada pendência. O código é do contrato (`portabilidade.ts`); a frase é desta tela. */
 function fraseDaPendencia(p: PendenciaDaImportacao, t: (texto: string) => string): string {
-  const onde = p.no ? `«${p.no.label}»: ` : `${t("Gatilho")}: `;
+  const onde = p.no ? `«${p.no.label}»: ` : `${t("Trigger")}: `;
   const nome = p.referencia ? ` (${p.referencia})` : "";
   switch (p.codigo) {
     case "etapa_remapeada":
-      return onde + t("a etapa foi ligada à etapa de mesmo nome desta conta.") + nome;
+      return onde + t("the stage was linked to the stage with the same name in this account.") + nome;
     case "etapa_nao_encontrada":
       return (
         onde +
-        t("a etapa não existe nesta conta. Escolha a etapa no editor antes de publicar.") +
+        t("the stage does not exist in this account. Choose the stage in the editor before publishing.") +
         nome
       );
     case "modelo_remapeado":
       return (
-        onde + t("o modelo de mensagem foi ligado ao modelo de mesmo nome desta conta.") + nome
+        onde + t("the message template was linked to the template with the same name in this account.") + nome
       );
     case "modelo_nao_encontrado":
       return (
         onde +
         t(
-          "o modelo de mensagem não existe nesta conta. Escolha outro no editor antes de publicar.",
+          "the message template does not exist in this account. Choose another one in the editor before publishing.",
         ) +
         nome
       );
     case "modelo_reserva_removido":
-      return onde + t("o modelo de reserva não existe nesta conta e foi retirado.") + nome;
+      return onde + t("the fallback template does not exist in this account and was removed.") + nome;
     case "responsavel_trocado":
-      return onde + t("a pessoa da tarefa não é desta conta; a tarefa vai para o dono do lead.");
+      return onde + t("the task's assignee is not from this account; the task will go to the lead owner.");
     case "proximo_fluxo_remapeado":
-      return onde + t("o próximo fluxo foi ligado ao fluxo de mesmo nome desta conta.") + nome;
+      return onde + t("the next flow was linked to the flow with the same name in this account.") + nome;
     case "proximo_fluxo_removido":
       return (
-        onde + t("o próximo fluxo não existe nesta conta; ao finalizar, nada é iniciado.") + nome
+        onde + t("the next flow does not exist in this account; nothing starts when it finishes.") + nome
       );
     case "gatilho_trocado_para_manual":
       return (
         onde +
         t(
-          "o gatilho apontava para algo que não existe nesta conta e voltou para Manual. Escolha o gatilho antes de publicar.",
+          "the trigger pointed to something that does not exist in this account and was reset to Manual. Choose the trigger before publishing.",
         ) +
         nome
       );
@@ -111,7 +111,7 @@ export function ImportFlowDialog({ open, onOpenChange, baseHref }: Props) {
     setProblemas([]);
     if (!arquivo) return;
     if (arquivo.size > TAMANHO_MAXIMO) {
-      setErro(t("Arquivo grande demais para um fluxo (máximo de 512 KB)."));
+      setErro(t("File too large for a flow (512 KB maximum)."));
       return;
     }
     setNomeDoArquivo(arquivo.name);
@@ -126,7 +126,7 @@ export function ImportFlowDialog({ open, onOpenChange, baseHref }: Props) {
     try {
       file = JSON.parse(texto);
     } catch {
-      setErro(t("O conteúdo não é um JSON válido. Use o arquivo baixado em «Exportar»."));
+      setErro(t("The content is not valid JSON. Use the file downloaded with «Export»."));
       return;
     }
     importar.mutate(
@@ -137,7 +137,7 @@ export function ImportFlowDialog({ open, onOpenChange, baseHref }: Props) {
           setErro(
             err instanceof Error && err.message
               ? t(err.message)
-              : t("Não consegui importar o fluxo. Tente de novo."),
+              : t("I couldn't import the flow. Try again."),
           );
           const lista = err instanceof ApiError ? (err.details?.problemas as unknown) : undefined;
           setProblemas(Array.isArray(lista) ? lista.map(String) : []);
@@ -159,10 +159,10 @@ export function ImportFlowDialog({ open, onOpenChange, baseHref }: Props) {
     >
       <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{t("Importar fluxo")}</DialogTitle>
+          <DialogTitle>{t("Import flow")}</DialogTitle>
           <DialogDescription>
             {t(
-              "Use um arquivo baixado em «Exportar», desta ou de outra conta. O fluxo entra como rascunho: nada é enviado até você revisar e publicar.",
+              "Use a file downloaded with «Export», from this or another account. The flow comes in as a draft: nothing is sent until you review and publish it.",
             )}
           </DialogDescription>
         </DialogHeader>
@@ -170,12 +170,12 @@ export function ImportFlowDialog({ open, onOpenChange, baseHref }: Props) {
         {resultado ? (
           <div className="space-y-4" data-testid="import-flow-result">
             <p className="text-sm">
-              {t("Importado como rascunho:")} <strong>{resultado.flow.name}</strong>
+              {t("Imported as a draft:")} <strong>{resultado.flow.name}</strong>
             </p>
             {bloqueiam.length > 0 && (
               <div className="space-y-1">
                 <p className="text-sm font-medium text-error-fg">
-                  {t("Resolva antes de publicar:")}
+                  {t("Fix before publishing:")}
                 </p>
                 <ul className="list-disc space-y-1 pl-5 text-sm">
                   {bloqueiam.map((p, i) => (
@@ -186,7 +186,7 @@ export function ImportFlowDialog({ open, onOpenChange, baseHref }: Props) {
             )}
             {avisos.length > 0 && (
               <div className="space-y-1">
-                <p className="text-sm font-medium">{t("Ajustado automaticamente:")}</p>
+                <p className="text-sm font-medium">{t("Adjusted automatically:")}</p>
                 <ul className="list-disc space-y-1 pl-5 text-sm text-text-muted">
                   {avisos.map((p, i) => (
                     <li key={`a${i}`}>{fraseDaPendencia(p, t)}</li>
@@ -197,23 +197,23 @@ export function ImportFlowDialog({ open, onOpenChange, baseHref }: Props) {
             {resultado.pendencias.length === 0 && (
               <p className="text-sm text-text-muted">
                 {t(
-                  "Todas as referências do arquivo existem nesta conta. Revise o fluxo e publique quando quiser.",
+                  "Every reference in the file exists in this account. Review the flow and publish it whenever you want.",
                 )}
               </p>
             )}
             <DialogFooter>
               <Button type="button" variant="outline" onClick={limpar}>
-                {t("Importar outro")}
+                {t("Import another")}
               </Button>
               <Button asChild>
-                <Link href={`${baseHref}/${resultado.flow.id}`}>{t("Abrir o fluxo")}</Link>
+                <Link href={`${baseHref}/${resultado.flow.id}`}>{t("Open the flow")}</Link>
               </Button>
             </DialogFooter>
           </div>
         ) : (
           <form onSubmit={aoImportar} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="import-flow-file">{t("Arquivo do fluxo (.json)")}</Label>
+              <Label htmlFor="import-flow-file">{t("Flow file (.json)")}</Label>
               <Input
                 id="import-flow-file"
                 ref={arquivoRef}
@@ -224,7 +224,7 @@ export function ImportFlowDialog({ open, onOpenChange, baseHref }: Props) {
               {nomeDoArquivo && <p className="text-xs text-text-muted">{nomeDoArquivo}</p>}
             </div>
             <div className="space-y-2">
-              <Label htmlFor="import-flow-text">{t("Ou cole o conteúdo do arquivo")}</Label>
+              <Label htmlFor="import-flow-text">{t("Or paste the file contents")}</Label>
               <Textarea
                 id="import-flow-text"
                 value={texto}
@@ -238,12 +238,12 @@ export function ImportFlowDialog({ open, onOpenChange, baseHref }: Props) {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="import-flow-name">{t("Nome (opcional)")}</Label>
+              <Label htmlFor="import-flow-name">{t("Name (optional)")}</Label>
               <Input
                 id="import-flow-name"
                 value={nome}
                 onChange={(e) => setNome(e.target.value)}
-                placeholder={t("Deixe em branco para usar o nome do arquivo")}
+                placeholder={t("Leave blank to use the file's name")}
                 maxLength={80}
               />
             </div>
@@ -270,10 +270,10 @@ export function ImportFlowDialog({ open, onOpenChange, baseHref }: Props) {
                 onClick={() => onOpenChange(false)}
                 disabled={importar.isPending}
               >
-                {t("Cancelar")}
+                {t("Cancel")}
               </Button>
               <Button type="submit" disabled={importar.isPending || texto.trim().length === 0}>
-                {importar.isPending ? t("Importando…") : t("Importar")}
+                {importar.isPending ? t("Importing…") : t("Import")}
               </Button>
             </DialogFooter>
           </form>

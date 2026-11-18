@@ -36,7 +36,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
   const ativa = await orgAtivaDaApi(authUser, requestId);
   if (!ativa.ok) return ativa.response;
   const activeOrg = ativa.org;
-  if (!activeOrg) return fail("forbidden_tenant", "Sem organização ativa.", 403, { requestId });
+  if (!activeOrg) return fail("forbidden_tenant", "No active organization.", 403, { requestId });
 
   let servidas;
   try {

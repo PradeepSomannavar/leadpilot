@@ -98,7 +98,7 @@ describe("/admin/marca mostra o tema da plataforma", () => {
 
     const html = await renderizarTela();
 
-    expect(html).toContain("Tema da plataforma");
+    expect(html).toContain("Platform theme");
     expect(html).toContain("tema-da-plataforma-escolha");
     expect(html).not.toContain("tema-da-plataforma-sem-extensoes");
     // A tela lê a ESCOLHA gravada para abrir o seletor no valor certo.
@@ -108,7 +108,7 @@ describe("/admin/marca mostra o tema da plataforma", () => {
   it("sem extensão que ofereça tema, o cartão explica em vez de mentir", async () => {
     const html = await renderizarTela();
 
-    expect(html).toContain("Tema da plataforma");
+    expect(html).toContain("Platform theme");
     expect(html).toContain("tema-da-plataforma-sem-extensoes");
   });
 });

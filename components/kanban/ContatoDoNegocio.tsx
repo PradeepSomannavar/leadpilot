@@ -131,7 +131,7 @@ export function ContatoDoNegocio({
       {!efetivo && lead && leadId === lead.id && podeCriarContato && (
         <>
           <Button type="button" size="sm" variant="outline" onClick={() => setCriando(true)}>
-            {t("Criar contato")}
+            {t("Create contact")}
           </Button>
           {criando && (
             <NewContactDialog
@@ -181,7 +181,7 @@ function SemContato({
   const [aberto, setAberto] = useState(false);
   return (
     <div className="space-y-2" data-testid="negocio-sem-contato">
-      <p className="text-xs text-text-muted">{t("Este negócio não tem contato vinculado.")}</p>
+      <p className="text-xs text-text-muted">{t("This deal has no linked contact.")}</p>
       {!leadId ? null : aberto ? (
         <SeletorDeVinculo
           leadId={leadId}
@@ -200,7 +200,7 @@ function SemContato({
           data-testid="vincular-contato"
           onClick={() => setAberto(true)}
         >
-          {t("Vincular contato")}
+          {t("Link contact")}
         </Button>
       )}
     </div>
@@ -245,10 +245,10 @@ function SeletorDeVinculo({
       await editar.mutateAsync({ leadId, patch: { contact_id: contato.id } });
       // O vínculo é do NEGÓCIO: o bloco de pessoas relacionadas relê junto.
       await qc.invalidateQueries({ queryKey: chaveDosContatosRelacionados(leadId) });
-      toast.success(t("Contato vinculado ao negócio."));
+      toast.success(t("Contact linked to the deal."));
       onVinculado(contato.id);
     } catch (err) {
-      setErro(err instanceof ApiError ? t(err.message) : t("Não foi possível vincular o contato."));
+      setErro(err instanceof ApiError ? t(err.message) : t("We couldn't link the contact."));
     }
   }
 
@@ -256,18 +256,18 @@ function SeletorDeVinculo({
     <div className="space-y-2 rounded-md border border-border p-2" data-testid="seletor-de-vinculo">
       <div className="space-y-1">
         <Label htmlFor="busca-do-contato-a-vincular" className="text-xs">
-          {t("Buscar contato")}
+          {t("Search contact")}
         </Label>
         <Input
           id="busca-do-contato-a-vincular"
           value={busca}
-          placeholder={t("Procure pelo nome ou telefone")}
+          placeholder={t("Search by name or phone")}
           onChange={(e) => setBusca(e.target.value)}
         />
       </div>
-      {isLoading && <p className="text-[11px] text-text-muted">{t("Carregando…")}</p>}
+      {isLoading && <p className="text-[11px] text-text-muted">{t("Loading…")}</p>}
       {!isLoading && contatos.length === 0 && (
-        <p className="text-[11px] text-text-muted">{t("Nenhum contato encontrado.")}</p>
+        <p className="text-[11px] text-text-muted">{t("No contact found.")}</p>
       )}
       <ul className="space-y-1">
         {contatos.map((contato) => {
@@ -282,10 +282,10 @@ function SeletorDeVinculo({
                 className="ml-auto px-2 text-[11px] lg:h-6"
                 disabled={editar.isPending}
                 // Numa lista de pessoas, "Vincular" sozinho não diz a quem.
-                aria-label={`${t("Vincular")} ${nome}`.trim()}
+                aria-label={`${t("Link")} ${nome}`.trim()}
                 onClick={() => vincular(contato)}
               >
-                {t("Vincular")}
+                {t("Link")}
               </Button>
             </li>
           );
@@ -323,13 +323,13 @@ function ContatoVinculado({
   return (
     <>
       {isLoading ? (
-        <p className="text-xs text-text-muted">{t("Carregando…")}</p>
+        <p className="text-xs text-text-muted">{t("Loading…")}</p>
       ) : isError || !contato ? (
-        <p className="text-xs text-text-muted">{t("Não consegui carregar o contato.")}</p>
+        <p className="text-xs text-text-muted">{t("Couldn't load the contact.")}</p>
       ) : (
         <Tabs defaultValue="dados" data-testid="contato-do-negocio">
           <TabsList>
-            <TabsTrigger value="dados">{t("Dados")}</TabsTrigger>
+            <TabsTrigger value="dados">{t("Data")}</TabsTrigger>
             <TabsTrigger value="links">{t("Links")}</TabsTrigger>
           </TabsList>
           <TabsContent value="dados">
@@ -380,11 +380,11 @@ function RodapeDoVinculo({
     setErro(null);
     try {
       await editar.mutateAsync({ leadId, patch: { contact_id: null } });
-      toast.success(t("Contato desvinculado do negócio."));
+      toast.success(t("Contact unlinked from the deal."));
       onDesvinculado();
     } catch (err) {
       setErro(
-        err instanceof ApiError ? t(err.message) : t("Não foi possível desvincular o contato."),
+        err instanceof ApiError ? t(err.message) : t("We couldn't unlink the contact."),
       );
     }
   }
@@ -399,7 +399,7 @@ function RodapeDoVinculo({
         disabled={editar.isPending}
         onClick={desvincular}
       >
-        {t("Desvincular contato")}
+        {t("Unlink contact")}
       </Button>
       {erro && <MensagemDeErro texto={erro} />}
     </div>
@@ -446,7 +446,7 @@ function PessoasRelacionadas({ leadId }: { leadId: string | null }) {
   if (isError) {
     return (
       <p className="mt-2 text-xs text-destructive">
-        {t("Não consegui carregar as pessoas relacionadas.")}
+        {t("I couldn't load the related people.")}
       </p>
     );
   }
@@ -455,27 +455,27 @@ function PessoasRelacionadas({ leadId }: { leadId: string | null }) {
   return (
     <div className="mt-3 space-y-1" data-testid="pessoas-relacionadas">
       <p className="text-[11px] font-medium tracking-wide text-text-muted uppercase">
-        {t("Pessoas relacionadas")}
+        {t("Related people")}
       </p>
       {pessoas.length === 0 ? (
-        <p className="text-xs text-text-muted">{t("Nenhuma pessoa relacionada ainda.")}</p>
+        <p className="text-xs text-text-muted">{t("No related people yet.")}</p>
       ) : (
         <ul className="space-y-1">
           {pessoas.map((pessoa) => (
             <li key={pessoa.contact_id} className="flex flex-wrap items-baseline gap-x-2 text-xs">
               <span className="min-w-0 truncate">{pessoa.nome ?? "—"}</span>
               {pessoa.papel && <span className="text-text-muted">({pessoa.papel})</span>}
-              {pessoa.anonimizado && <span className="text-text-muted">{t("Anonimizado")}</span>}
+              {pessoa.anonimizado && <span className="text-text-muted">{t("Anonymized")}</span>}
               {pessoa.telefone && (
                 <span className="text-text-muted tabular-nums">{pessoa.telefone}</span>
               )}
               {pessoa.conversa_id && (
                 <Link
                   href={`/app/inbox?id=${pessoa.conversa_id}`}
-                  aria-label={`${t("Abrir conversa com")} ${pessoa.nome ?? pessoa.telefone ?? ""}`.trim()}
+                  aria-label={`${t("Open conversation with")} ${pessoa.nome ?? pessoa.telefone ?? ""}`.trim()}
                   className="text-accent underline-offset-2 hover:underline"
                 >
-                  {t("Conversa")}
+                  {t("Conversation")}
                 </Link>
               )}
               <RemoverParticipante leadId={leadId} pessoa={pessoa} />
@@ -517,7 +517,7 @@ function AdicionarPeloTelefone({ leadId }: { leadId: string }) {
       data-testid="adicionar-pelo-telefone"
       onClick={() => setAberto(true)}
     >
-      {t("+ telefone")}
+      {t("+ phone")}
     </Button>
   );
 }
@@ -532,7 +532,7 @@ function FormularioDoTelefone({ leadId, onFechar }: { leadId: string; onFechar: 
   async function salvar(e: FormEvent) {
     e.preventDefault();
     if (!telefone.trim()) {
-      toast.error(t("Digite o telefone."));
+      toast.error(t("Enter the phone."));
       return;
     }
     try {
@@ -543,8 +543,8 @@ function FormularioDoTelefone({ leadId, onFechar }: { leadId: string; onFechar: 
       });
       toast.success(
         r.jaExistia
-          ? t("O contato que já tinha este número foi ligado ao negócio.")
-          : t("Telefone ligado ao negócio."),
+          ? t("The contact that already had this number was linked to the deal.")
+          : t("Phone linked to the deal."),
       );
       onFechar();
     } catch {
@@ -562,7 +562,7 @@ function FormularioDoTelefone({ leadId, onFechar }: { leadId: string; onFechar: 
     >
       <div className="space-y-1">
         <Label htmlFor="telefone-da-pessoa" className="text-xs">
-          {t("Telefone")}
+          {t("Phone")}
         </Label>
         <Input
           id="telefone-da-pessoa"
@@ -574,25 +574,25 @@ function FormularioDoTelefone({ leadId, onFechar }: { leadId: string; onFechar: 
       </div>
       <div className="space-y-1">
         <Label htmlFor="nome-da-pessoa" className="text-xs">
-          {t("Nome (opcional)")}
+          {t("Name (optional)")}
         </Label>
         <Input id="nome-da-pessoa" value={nome} onChange={(e) => setNome(e.target.value)} />
       </div>
       <div className="space-y-1">
         <Label htmlFor="papel-do-telefone" className="text-xs">
-          {t("Papel")}
+          {t("Role")}
         </Label>
         <Input
           id="papel-do-telefone"
           value={papel}
           maxLength={40}
-          placeholder={t("Comprador, loja…")}
+          placeholder={t("Buyer, store…")}
           onChange={(e) => setPapel(e.target.value)}
         />
       </div>
       <div className="flex gap-1">
         <Button type="submit" size="sm" className="h-7 px-2 text-xs" disabled={ligar.isPending}>
-          {ligar.isPending ? t("Ligando…") : t("Ligar ao negócio")}
+          {ligar.isPending ? t("Turning on…") : t("Link to the deal")}
         </Button>
         <Button
           type="button"
@@ -601,7 +601,7 @@ function FormularioDoTelefone({ leadId, onFechar }: { leadId: string; onFechar: 
           className="h-7 px-2 text-[11px] text-text-muted"
           onClick={onFechar}
         >
-          {t("Cancelar")}
+          {t("Cancel")}
         </Button>
       </div>
     </form>
@@ -629,14 +629,14 @@ function RemoverParticipante({ leadId, pessoa }: { leadId: string; pessoa: Conta
       variant="ghost"
       className="ml-auto h-6 px-2 text-[11px] text-text-muted hover:text-destructive"
       disabled={remover.isPending}
-      aria-label={`${t("Remover")} ${alvo}`.trim()}
+      aria-label={`${t("Remove")} ${alvo}`.trim()}
       onClick={() =>
         remover.mutate(pessoa.contact_id, {
-          onSuccess: () => toast.success(t("Participante removido.")),
+          onSuccess: () => toast.success(t("Participant removed.")),
         })
       }
     >
-      {t("Remover")}
+      {t("Remove")}
     </Button>
   );
 }
@@ -665,7 +665,7 @@ function AdicionarParticipante({ leadId }: { leadId: string }) {
       data-testid="adicionar-participante"
       onClick={() => setAberto(true)}
     >
-      {t("Adicionar participante")}
+      {t("Add participant")}
     </Button>
   );
 }
@@ -692,7 +692,7 @@ function FormularioDeParticipante({ leadId, onFechar }: { leadId: string; onFech
   async function incluir(contactId: string) {
     try {
       await adicionar.mutateAsync({ contact_id: contactId, papel: papel.trim() || null });
-      toast.success(t("Participante adicionado."));
+      toast.success(t("Participant added."));
       onFechar();
     } catch {
       // `useAdicionarParticipante` já mostra o erro da API; aqui só não deixar a
@@ -707,19 +707,19 @@ function FormularioDeParticipante({ leadId, onFechar }: { leadId: string; onFech
     >
       <div className="space-y-1">
         <Label htmlFor="papel-do-participante" className="text-xs">
-          {t("Papel")}
+          {t("Role")}
         </Label>
         <Input
           id="papel-do-participante"
           value={papel}
           maxLength={40}
-          placeholder={t("Pagante, passageiro…")}
+          placeholder={t("Payer, passenger…")}
           onChange={(e) => setPapel(e.target.value)}
         />
       </div>
       <div className="space-y-1">
         <Label htmlFor="busca-de-participante" className="text-xs">
-          {t("Buscar contato")}
+          {t("Search contact")}
         </Label>
         <Input
           id="busca-de-participante"
@@ -727,9 +727,9 @@ function FormularioDeParticipante({ leadId, onFechar }: { leadId: string; onFech
           onChange={(e) => setBusca(e.target.value)}
         />
       </div>
-      {isLoading && <p className="text-[11px] text-text-muted">{t("Carregando…")}</p>}
+      {isLoading && <p className="text-[11px] text-text-muted">{t("Loading…")}</p>}
       {!isLoading && contatos.length === 0 && (
-        <p className="text-[11px] text-text-muted">{t("Nenhum contato encontrado.")}</p>
+        <p className="text-[11px] text-text-muted">{t("No contact found.")}</p>
       )}
       <ul className="space-y-1">
         {contatos.map((contato) => (
@@ -743,7 +743,7 @@ function FormularioDeParticipante({ leadId, onFechar }: { leadId: string; onFech
               disabled={adicionar.isPending}
               onClick={() => incluir(contato.id)}
             >
-              {t("Adicionar")}
+              {t("Add")}
             </Button>
           </li>
         ))}
@@ -755,7 +755,7 @@ function FormularioDeParticipante({ leadId, onFechar }: { leadId: string; onFech
         className="h-6 px-2 text-[11px] text-text-muted"
         onClick={onFechar}
       >
-        {t("Cancelar")}
+        {t("Cancel")}
       </Button>
     </div>
   );
@@ -769,10 +769,10 @@ function DadosDoContato({ contato }: { contato: Contact }) {
   return (
     <div className="space-y-2 text-sm">
       <dl className="grid grid-cols-[5rem_1fr] gap-x-3 gap-y-1.5">
-        <dt className="text-xs text-text-muted">{t("Nome")}</dt>
+        <dt className="text-xs text-text-muted">{t("Name")}</dt>
         <dd className="min-w-0 truncate">{nome ?? "—"}</dd>
 
-        <dt className="text-xs text-text-muted">{t("Telefone")}</dt>
+        <dt className="text-xs text-text-muted">{t("Phone")}</dt>
         <dd className="min-w-0 tabular-nums">
           {contato.phone_number ? (
             <span className="inline-flex flex-wrap items-center gap-x-2">
@@ -784,7 +784,7 @@ function DadosDoContato({ contato }: { contato: Contact }) {
                   rel="noopener noreferrer"
                   className="text-xs text-accent underline-offset-2 hover:underline"
                 >
-                  {t("Abrir no WhatsApp")}
+                  {t("Open in WhatsApp")}
                 </a>
               )}
             </span>
@@ -793,7 +793,7 @@ function DadosDoContato({ contato }: { contato: Contact }) {
           )}
         </dd>
 
-        <dt className="text-xs text-text-muted">{t("E-mail")}</dt>
+        <dt className="text-xs text-text-muted">{t("Email")}</dt>
         <dd className="min-w-0 truncate">
           {contato.email ? (
             <a href={`mailto:${contato.email}`} className="underline-offset-2 hover:underline">
@@ -808,7 +808,7 @@ function DadosDoContato({ contato }: { contato: Contact }) {
         href={`/app/contacts/${contato.id}`}
         className="inline-block text-xs text-text-muted underline-offset-2 hover:text-text hover:underline"
       >
-        {t("Ver ficha completa do contato")}
+        {t("View full contact record")}
       </Link>
     </div>
   );
@@ -832,7 +832,7 @@ function FormularioDeLinks({ contato, pipelineId }: { contato: Contact; pipeline
     e.preventDefault();
     setTentouSalvar(true);
     if (invalidos.size > 0) {
-      toast.error(t("Confira os links marcados: só endereços http(s) valem."));
+      toast.error(t("Check the highlighted links: only http(s) addresses are valid."));
       return;
     }
     try {
@@ -844,7 +844,7 @@ function FormularioDeLinks({ contato, pipelineId }: { contato: Contact; pipeline
       // O card do funil lê estes links do quadro, não do contato: sem reler o
       // quadro, salvar aqui pareceria "não fez nada" no card.
       await qc.invalidateQueries({ queryKey: chaveDoQuadro(pipelineId) });
-      toast.success(t("Links salvos."));
+      toast.success(t("Links saved."));
     } catch {
       // `useUpdateContact` já mostra o erro da API; aqui só não deixar a
       // rejeição escapar como erro não tratado.
@@ -877,20 +877,20 @@ function FormularioDeLinks({ contato, pipelineId }: { contato: Contact; pipeline
                     href={href}
                     target="_blank"
                     rel="noopener noreferrer"
-                    aria-label={`${t("Abrir")} ${t(rotulo)}`}
+                    aria-label={`${t("Open")} ${t(rotulo)}`}
                     className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-border text-text-muted hover:text-text"
                   >
                     ↗
                   </a>
                 )}
               </div>
-              {erro && <p className="text-[11px] text-destructive">{t("Endereço inválido.")}</p>}
+              {erro && <p className="text-[11px] text-destructive">{t("Invalid address.")}</p>}
             </div>
           );
         })}
       </div>
       <Button type="submit" size="sm" disabled={atualizar.isPending}>
-        {atualizar.isPending ? t("Salvando…") : t("Salvar links")}
+        {atualizar.isPending ? t("Saving…") : t("Save links")}
       </Button>
     </form>
   );

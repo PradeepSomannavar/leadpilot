@@ -32,7 +32,7 @@ const credencial: CredentialRow = {
   id: "22222222-2222-4222-8222-222222222222",
   organization_id: "11111111-1111-4111-8111-111111111111",
   provider: "anthropic",
-  label: "Produção",
+  label: "Production",
   api_key_last4: "ABCD",
   validated_at: new Date().toISOString(),
   validation_error: null,
@@ -72,8 +72,8 @@ describe("CredentialCard — editar/rotacionar", () => {
     fireEvent.click(editar);
 
     // Abre com o nome atual — editar não é recriar.
-    const campoNome = await screen.findByLabelText("Nome");
-    expect((campoNome as HTMLInputElement).value).toBe("Produção");
+    const campoNome = await screen.findByLabelText("Name");
+    expect((campoNome as HTMLInputElement).value).toBe("Production");
 
     fireEvent.change(screen.getByLabelText(/nova chave/i), {
       target: { value: "sk-ant-api03-NOVA-1234567890" },
@@ -92,7 +92,7 @@ describe("CredentialCard — editar/rotacionar", () => {
     montar(0);
 
     fireEvent.click(screen.getByRole("button", { name: /editar credencial/i }));
-    const campoNome = await screen.findByLabelText("Nome");
+    const campoNome = await screen.findByLabelText("Name");
     fireEvent.change(campoNome, { target: { value: "Produção 2" } });
     fireEvent.click(screen.getByRole("button", { name: /^salvar$/i }));
 
@@ -107,7 +107,7 @@ describe("CredentialCard — editar/rotacionar", () => {
   it("sem mudança, salvar fica desabilitado (não há requisição vazia)", async () => {
     montar(0);
     fireEvent.click(screen.getByRole("button", { name: /editar credencial/i }));
-    await screen.findByLabelText("Nome");
+    await screen.findByLabelText("Name");
     expect(screen.getByRole("button", { name: /^salvar$/i })).toBeDisabled();
     expect(api.patch).not.toHaveBeenCalled();
   });

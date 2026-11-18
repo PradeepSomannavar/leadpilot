@@ -68,8 +68,8 @@ function ComoOPapelEstaIndo({ agentId }: { agentId: string | null }) {
     return (
       <Card className="p-4" data-testid="operador-como-esta-indo">
         <p className="text-xs text-muted-foreground">
-          {t("Nenhuma conversa passou por aqui nos últimos")} {dias}{" "}
-          {t("dias. Assim que o assistente atender alguém, o que ele organizar aparece nesta área.")}
+          {t("No conversation has gone through here in the last")} {dias}{" "}
+          {t("days. As soon as the assistant helps someone, whatever it organizes shows up in this area.")}
         </p>
       </Card>
     );
@@ -78,21 +78,21 @@ function ComoOPapelEstaIndo({ agentId }: { agentId: string | null }) {
   return (
     <Card className="space-y-2 p-4" data-testid="operador-como-esta-indo">
       <h4 className="text-sm font-medium">
-        {t("Como está indo (últimos")} {dias} {t("dias)")}
+        {t("How it's going (last")} {dias} {t("days)")}
       </h4>
       <p className="text-xs text-muted-foreground" data-testid="operador-metrica-acao">
-        {t("Organizou o sistema em")} <span className="font-medium text-foreground">{agiu}</span>{" "}
-        {t("de")} {turnos} {t("conversas.")}
+        {t("Organized the system in")} <span className="font-medium text-foreground">{agiu}</span>{" "}
+        {t("of")} {turnos} {t("conversations.")}
       </p>
       <p className="text-xs text-muted-foreground" data-testid="operador-metrica-promessas">
-        {t("De")} {promessas.declaradas} {t("promessas feitas ao cliente,")}{" "}
+        {t("Of")} {promessas.declaradas} {t("promises made to the client,")}{" "}
         <span className="font-medium text-foreground">{promessas.assumidas}</span>{" "}
-        {t("ficaram com um responsável")}
+        {t("were assigned an owner")}
         {promessas.semDono > 0 ? (
           <>
-            {t(" — e ")}
+            {t(" — and ")}
             <span className="font-medium text-foreground">{promessas.semDono}</span>
-            {t(" não.")} {t("Elas aparecem na Central de avisos, uma por conversa.")}
+            {t(" didn't.")} {t("They show up in the Notification center, one per conversation.")}
           </>
         ) : (
           "."
@@ -100,9 +100,9 @@ function ComoOPapelEstaIndo({ agentId }: { agentId: string | null }) {
       </p>
       {quisAgirENaoPode > 0 ? (
         <p className="text-xs text-muted-foreground" data-testid="operador-metrica-sem-mao">
-          {t("Em")} <span className="font-medium text-foreground">{quisAgirENaoPode}</span>{" "}
+          {t("In")} <span className="font-medium text-foreground">{quisAgirENaoPode}</span>{" "}
           {t(
-            "delas o assistente tinha algo a registrar e nenhuma capacidade marcada para isso — o que resolve é marcar abaixo o que ele pode fazer.",
+            "of them the assistant had something to record and no capability enabled for it — checking below what it can do fixes it.",
           )}
         </p>
       ) : null}
@@ -128,11 +128,11 @@ export function PainelDoOperador(props: Props) {
           />
           <div className="space-y-1">
             <Label htmlFor="operator_enabled" className="text-sm font-medium">
-              {t("Deixar o agente organizar o sistema depois de cada conversa")}
+              {t("Let the agent organize the system after each conversation")}
             </Label>
             <p className="text-xs text-muted-foreground">
               {t(
-                "Quem conversa com o cliente é uma coisa; quem mantém o sistema em dia é outra. Separar os dois evita que o assistente comente com o cliente o que está fazendo por dentro — e é o que faz ele realmente registrar, em vez de só responder bem.",
+                "Talking with the client is one thing; keeping the system up to date is another. Separating the two keeps the assistant from telling the client what it's doing behind the scenes — and it's what makes it actually log things, instead of just responding well.",
               )}
             </p>
           </div>
@@ -149,16 +149,16 @@ export function PainelDoOperador(props: Props) {
             data-testid="operador-consequencia"
             className="rounded-md border border-dashed p-3 text-xs text-muted-foreground"
           >
-            <p className="font-medium text-foreground">{t("Com isto desligado:")}</p>
+            <p className="font-medium text-foreground">{t("With this off:")}</p>
             <p className="mt-1">
               {t(
-                "o assistente continua atendendo e o básico continua sendo registrado sozinho — a etapa do cliente, o retorno que ele prometeu e o histórico da conversa.",
+                "the assistant keeps responding and the basics keep getting logged on their own — the client's stage, the follow-up it promised, and the conversation history.",
               )}
             </p>
             <p className="mt-1">
-              {t("O que ele deixa de fazer é")} <strong>{t("decidir sobre a operação")}</strong>
+              {t("What it stops doing is")} <strong>{t("deciding on the operation")}</strong>
               {t(
-                ": abrir chamados, distribuir para a pessoa certa, organizar marcadores e etapas. Isso passa a ser trabalho de alguém do time.",
+                ": opening tickets, routing to the right person, organizing tags and stages. That becomes work for someone on the team.",
               )}
             </p>
           </div>
@@ -168,10 +168,10 @@ export function PainelDoOperador(props: Props) {
       {props.enabled ? (
         <>
           <Card className="space-y-2 p-4">
-            <h3 className="text-sm font-medium">{t("A inteligência que ele usa para organizar")}</h3>
+            <h3 className="text-sm font-medium">{t("The intelligence it uses to organize")}</h3>
             <p className="text-xs text-muted-foreground">
               {t(
-                "Pode ser diferente da que conversa. Organizar o sistema é uma tarefa mais mecânica que atender uma pessoa — costuma sair bem com um modelo mais barato.",
+                "It can be different from the one that talks. Organizing the system is a more mechanical task than helping a person — it usually works well with a cheaper model.",
               )}
             </p>
             <ModelPicker
@@ -183,8 +183,8 @@ export function PainelDoOperador(props: Props) {
               // "Selecione um modelo" faria parecer pendência o que é escolha.
               placeholder={
                 props.modeloDoConversador === ""
-                  ? t("A mesma que conversa")
-                  : `${t("A mesma que conversa")} (${props.modeloDoConversador})`
+                  ? t("The same one that talks")
+                  : `${t("The same one that talks")} (${props.modeloDoConversador})`
               }
             />
             {/*
@@ -201,16 +201,16 @@ export function PainelDoOperador(props: Props) {
                 onClick={() => props.onModelChange("")}
                 disabled={desabilitado}
               >
-                {t("Usar a mesma que conversa")}
+                {t("Use the same one that talks")}
               </button>
             ) : null}
           </Card>
 
           <Card className="space-y-2 p-4">
-            <h3 className="text-sm font-medium">{t("O que ele pode mexer no sistema")}</h3>
+            <h3 className="text-sm font-medium">{t("What it can change in the system")}</h3>
             <p className="text-xs text-muted-foreground">
               {t(
-                "Esta lista é só deste papel — nada aqui é usado enquanto ele conversa com o cliente. Ligue por jornada de trabalho.",
+                "This list only applies to this role — nothing here is used while it's talking with the client. Turn these on per shift.",
               )}
             </p>
             <div data-testid="operador-capacidades">
@@ -223,7 +223,7 @@ export function PainelDoOperador(props: Props) {
             </div>
             <p data-testid="operador-sem-proposta" className="text-xs text-muted-foreground">
               {t(
-                "Criar rascunho de proposta fica só com o assistente que conversa: ele segue o seu roteiro e sabe quando o cliente já explicou o que quer.",
+                "Drafting a proposal stays with the chat assistant only: it follows your script and knows when the client has already explained what they want.",
               )}
             </p>
             {props.toolIds.length === 0 ? (
@@ -231,7 +231,7 @@ export function PainelDoOperador(props: Props) {
               // usuário liga o papel, não escolhe nada, e conclui que quebrou.
               <p data-testid="operador-sem-capacidade" className="text-xs text-muted-foreground">
                 {t(
-                  "Sem nada marcado, ele ainda avisa você quando o assistente prometer algo a um cliente e ninguém cumprir — mas não consegue resolver sozinho.",
+                  "With nothing checked, it still notifies you when the assistant promises something to a client and nobody follows through — but it can't resolve it on its own.",
                 )}
               </p>
             ) : null}

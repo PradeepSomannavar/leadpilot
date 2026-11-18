@@ -104,7 +104,7 @@ async function fixture(pool: pg.Pool, systemPrompt = "Ajude com informações co
     organization_id: org,
     agent_id: agent,
     source_type: "faq",
-    name: "Atendimento",
+    name: "Support",
     status: "ready",
   });
   const knowledge = await insert("ai_knowledge_versions", {
@@ -160,7 +160,7 @@ async function login(page: Page, f: Fixture) {
   await page.goto("/login");
   await page.getByLabel(/e-?mail/i).fill(f.email);
   await page.getByLabel(/senha/i).fill(password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app(?:\/|$)/, { timeout: 60_000 });
 }
 async function capture(page: Page, target: Locator, info: TestInfo, name: string) {
@@ -223,7 +223,7 @@ const panel = (page: Page) => page.locator('section[aria-label="Assistência do 
  * e é ele que o `generate` usa em vez de entrar pelo painel.
  */
 const botaoSugerir = (page: Page) =>
-  page.getByRole("button", { name: "Sugerir resposta", exact: true });
+  page.getByRole("button", { name: "Suggest reply", exact: true });
 async function generate(page: Page) {
   const response = page.waitForResponse(
     (r) => r.url().endsWith("/draft-reply") && r.request().method() === "POST",
@@ -231,7 +231,7 @@ async function generate(page: Page) {
   await botaoSugerir(page).click();
   const r = await response;
   expect(r.status(), await r.text()).toBe(200);
-  await expect(panel(page).getByText("Sugestão para revisar", { exact: true })).toBeVisible();
+  await expect(panel(page).getByText("Suggestion to review", { exact: true })).toBeVisible();
   return (await r.json()).data.draft_id as string;
 }
 // Veto de ritmo não é estado do rascunho (o CHECK de ai_reply_drafts.status não
@@ -278,10 +278,10 @@ test("testa sem enviar, pausa preserva publicação e duas aprovações entregam
     const f = await fixture(pool);
     await login(page, f);
     await page.goto(`/app/ai/agents/${f.agent}`);
-    await page.getByRole("tab", { name: "Teste", exact: true }).click();
-    await page.getByLabel("Mensagem do cliente (sample)").fill("Quais informações vocês oferecem?");
-    await page.getByLabel("Nome (opcional)").fill("Maria do cenário");
-    await page.getByLabel("Telefone (opcional)").fill("+15551234567");
+    await page.getByRole("tab", { name: "Test", exact: true }).click();
+    await page.getByLabel("Client message (sample)").fill("Quais informações vocês oferecem?");
+    await page.getByLabel("Name (optional)").fill("Maria do cenário");
+    await page.getByLabel("Phone (optional)").fill("+15551234567");
     const count = async () =>
       (
         await pool.query(
@@ -293,7 +293,7 @@ test("testa sem enviar, pausa preserva publicação e duas aprovações entregam
     const tested = page.waitForResponse(
       (r) => r.url().endsWith(`/versions/${f.version}/test`) && r.request().method() === "POST",
     );
-    await page.getByRole("button", { name: "Executar teste", exact: true }).click();
+    await page.getByRole("button", { name: "Run test", exact: true }).click();
     const response = await tested;
     expect(response.status(), await response.text()).toBe(200);
     const preview = (await response.json()).data;
@@ -301,15 +301,15 @@ test("testa sem enviar, pausa preserva publicação e duas aprovações entregam
     expect(JSON.parse(response.request().postData()!).sample_contact.name).toBe("Maria do cenário");
     await expect(
       page.getByText(
-        "Mesmo motor e conhecimento do agente; nenhuma alteração é aplicada ao cliente.",
+        "Same engine and knowledge as the agent; no change is applied to the client.",
       ),
     ).toBeVisible();
     expect(await count()).toEqual(before);
     expect(channel.bodies).toHaveLength(0);
     await capture(page, page.getByRole("tabpanel"), info, "sandbox-desktop");
-    await page.getByRole("button", { name: "Pausar automático", exact: true }).click();
+    await page.getByRole("button", { name: "Pause automatic", exact: true }).click();
     await expect(
-      page.getByRole("button", { name: "Retomar automático", exact: true }),
+      page.getByRole("button", { name: "Resume automatic", exact: true }),
     ).toBeVisible();
     expect(
       (
@@ -323,16 +323,16 @@ test("testa sem enviar, pausa preserva publicação e duas aprovações entregam
     const first = await generate(page);
     expect(channel.bodies).toHaveLength(0);
     await panel(page)
-      .getByLabel("Resposta sugerida")
+      .getByLabel("Suggested reply")
       .fill("Maria, confirmei as informações e posso ajudar por aqui.");
     await panel(page)
-      .getByLabel("Feedback para a próxima sugestão")
+      .getByLabel("Feedback for the next suggestion")
       .fill("Usar linguagem curta e clara.");
     await capture(page, panel(page), info, "revisao-desktop");
     const approved = page.waitForResponse(
       (r) => r.url().endsWith(`/ai/replies/${first}`) && r.request().method() === "POST",
     );
-    await panel(page).getByRole("button", { name: "Aprovar e enviar" }).click();
+    await panel(page).getByRole("button", { name: "Approve and send" }).click();
     expect((await approved).status()).toBe(200);
     const firstJob = await deliver(f, first, pool);
     expect(channel.bodies).toHaveLength(1);
@@ -360,17 +360,17 @@ test("testa sem enviar, pausa preserva publicação e duas aprovações entregam
       panel(page),
       "o bloco 'Assistência do agente' continuou ocupando a faixa sem rascunho",
     ).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Aprovar e enviar" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Approve and send" })).toHaveCount(0);
     await expect(botaoSugerir(page)).toBeVisible();
     await inbound(f, "Obrigada, pode continuar");
     const second = await generate(page);
     await panel(page)
-      .getByLabel("Resposta sugerida")
+      .getByLabel("Suggested reply")
       .fill("Claro, Maria. Qual informação você precisa agora?");
     const approvedAgain = page.waitForResponse(
       (r) => r.url().endsWith(`/ai/replies/${second}`) && r.request().method() === "POST",
     );
-    await panel(page).getByRole("button", { name: "Aprovar e enviar" }).click();
+    await panel(page).getByRole("button", { name: "Approve and send" }).click();
     expect((await approvedAgain).status()).toBe(200);
     expect(await deliver(f, second, pool)).not.toBe(firstJob);
     expect(channel.bodies).toHaveLength(2);
@@ -407,23 +407,23 @@ test("testa sem enviar, pausa preserva publicação e duas aprovações entregam
       panel(page),
       "o bloco 'Assistência do agente' continuou ocupando a faixa sem rascunho",
     ).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Aprovar e enviar" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Approve and send" })).toHaveCount(0);
     // O aviso inline de aprovação saiu do componente: com o bloco fora da tela
     // não há onde ele caiba (a confirmação virou toast). O que se prova é que ele
     // não reaparece no bloco — que é o que existia antes do conserto.
-    await expect(panel(page).getByText("Resposta aprovada. Acompanhe o envio aqui.", { exact: true })).toHaveCount(0);
+    await expect(panel(page).getByText("Reply approved. Track the send here.", { exact: true })).toHaveCount(0);
     await page.setViewportSize({ width: 390, height: 844 });
     // O alvo do recorte era o BLOCO; sem rascunho ele não existe mais, e o que
     // precisa caber nos 390px é a linha de ações do compositor — com o botão de
     // ícone no lugar do bloco.
-    await capture(page, page.getByRole("textbox", { name: "Mensagem", exact: true }).locator("xpath=.."), info, "obsoleta-mobile");
+    await capture(page, page.getByRole("textbox", { name: "Message", exact: true }).locator("xpath=.."), info, "obsoleta-mobile");
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.goto(`/app/ai/agents/${f.agent}`);
-    await page.getByLabel("Modo de operação").selectOption("automatic");
-    await expect(page.getByLabel("Modo de operação")).toHaveValue("automatic");
-    await page.getByRole("button", { name: "Retomar automático", exact: true }).click();
+    await page.getByLabel("Operation mode").selectOption("automatic");
+    await expect(page.getByLabel("Operation mode")).toHaveValue("automatic");
+    await page.getByRole("button", { name: "Resume automatic", exact: true }).click();
     await expect(
-      page.getByRole("button", { name: "Pausar automático", exact: true }),
+      page.getByRole("button", { name: "Pause automatic", exact: true }),
     ).toBeVisible();
     expect(
       (
@@ -474,7 +474,7 @@ test("pedido humano recupera o silêncio inicial e a aprovação mantém o veto 
     await page.goto(`/app/inbox/${f.conversation}`);
 
     const first = await generate(page);
-    await expect(panel(page).getByLabel("Resposta sugerida")).toHaveValue(
+    await expect(panel(page).getByLabel("Suggested reply")).toHaveValue(
       "Bom dia! Posso ajudar com o seu pedido?",
     );
     const { rows: draft } = await pool.query<{
@@ -500,12 +500,12 @@ test("pedido humano recupera o silêncio inicial e a aprovação mantém o veto 
     );
     expect(before.rows).toEqual([{ n: 0 }]);
     const edited = "Maria, revisei sua mensagem e posso ajudar com o atendimento.";
-    await panel(page).getByLabel("Resposta sugerida").fill(edited);
+    await panel(page).getByLabel("Suggested reply").fill(edited);
     await capture(page, panel(page), info, "pedido-humano-revisao");
     const approved = page.waitForResponse(
       (r) => r.url().endsWith(`/ai/replies/${first}`) && r.request().method() === "POST",
     );
-    await panel(page).getByRole("button", { name: "Aprovar e enviar" }).click();
+    await panel(page).getByRole("button", { name: "Approve and send" }).click();
     expect((await approved).status()).toBe(200);
     await deliver(f, first, pool);
     expect(channel.bodies).toHaveLength(1);
@@ -525,7 +525,7 @@ test("pedido humano recupera o silêncio inicial e a aprovação mantém o veto 
     const approvedAgain = page.waitForResponse(
       (r) => r.url().endsWith(`/ai/replies/${second}`) && r.request().method() === "POST",
     );
-    await panel(page).getByRole("button", { name: "Aprovar e enviar" }).click();
+    await panel(page).getByRole("button", { name: "Approve and send" }).click();
     expect((await approvedAgain).status()).toBe(200);
     // Entradas sintéticas explícitas do controle de ritmo, pelo writer real.
     // Não são entregas HTTP: simulam o consumo concorrente de cota após a

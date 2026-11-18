@@ -205,7 +205,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   papel = "admin";
   estado = {
-    settings: { branding: { app_name: "Loja" }, llm: { provider: "anthropic" } },
+    settings: { branding: { app_name: "Store" }, llm: { provider: "anthropic" } },
     credenciais: [],
     llmCalls: [],
     mensagens: [],
@@ -381,7 +381,7 @@ describe("GET /api/v1/ai/jev", () => {
     expect(corpo.data.ultima_falha).toEqual({
       motivo: "jev_credencial_invalida",
       em: "2026-09-22T13:00:00.000Z",
-      tarefa: "Medir o clima da conversa",
+      tarefa: "Measure the conversation's mood",
     });
   });
 
@@ -495,7 +495,7 @@ describe("GET /api/v1/ai/jev", () => {
     expect(corpo.data.ultima_falha).toEqual({
       motivo: "jev_contrato_invalido",
       em: "2026-09-22T11:00:00.000Z",
-      tarefa: "Perceber tentativa de manipulação",
+      tarefa: "Detect manipulation attempts",
     });
   });
 
@@ -642,7 +642,7 @@ describe("PATCH /api/v1/ai/jev", () => {
     const [escrita] = escritas();
     expect(escrita?.cliente).toBe("admin");
     expect(escrita?.eq).toContainEqual(["id", ORG]);
-    expect(estado.settings.branding).toEqual({ app_name: "Loja" });
+    expect(estado.settings.branding).toEqual({ app_name: "Store" });
     expect(estado.settings.llm).toEqual({ provider: "anthropic" });
     expect(estado.settings.jev).toMatchObject({ ligado: true, aceite: { por: USUARIO } });
 
@@ -722,7 +722,7 @@ describe("PATCH — trocar a origem para a OpenRouter com aceite já gravado (#2
   // OpenRouter a mensagem passa por mais um operador nos EUA: sem aceite novo,
   // ela sairia por um caminho que ninguém aceitou.
   beforeEach(() => {
-    estado.credenciais = [credencial({ provider: "openrouter", label: "Conversa" })];
+    estado.credenciais = [credencial({ provider: "openrouter", label: "Conversation" })];
     estado.settings = { jev: { ligado: true, modo: "observacao", aceite: ACEITE_ANTIGO } };
   });
 
@@ -771,7 +771,7 @@ describe("o Jev por tarefa na rota", () => {
 
     estado.settings = { jev: { ligado: true, modo: "decide", aceite: ACEITE_ANTIGO } };
     const [clima] = (await ler()).corpo.data.por_tarefa;
-    expect(clima).toMatchObject({ id: "clima", estado: "decidindo", novo: false, rotulo: "Medir o clima da conversa" });
+    expect(clima).toMatchObject({ id: "clima", estado: "decidindo", novo: false, rotulo: "Measure the conversation's mood" });
   });
 
   it("GET: com o Jev desligado, `ao_ligar` diz como cada tarefa volta — o clima desligado não volta pelo `modo`", async () => {
@@ -786,11 +786,11 @@ describe("o Jev por tarefa na rota", () => {
 
   it("GET: `tarefas` continua na forma da onda 1 (a página aberta durante a atualização a lê)", async () => {
     expect((await ler()).corpo.data.tarefas).toEqual([
-      expect.objectContaining({ id: "sentiment_classify", rotulo: "Medir o clima da conversa" }),
-      expect.objectContaining({ id: "jailbreak_detect", rotulo: "Perceber tentativa de manipulação" }),
-      expect.objectContaining({ id: "intent_router", rotulo: "Escolher qual agente atende" }),
-      expect.objectContaining({ id: "followup_classify", rotulo: "Ler a resposta ao follow-up" }),
-      expect.objectContaining({ id: "afirmacao_de_fato", rotulo: "Conferir afirmações de fato na resposta" }),
+      expect.objectContaining({ id: "sentiment_classify", rotulo: "Measure the conversation's mood" }),
+      expect.objectContaining({ id: "jailbreak_detect", rotulo: "Detect manipulation attempts" }),
+      expect.objectContaining({ id: "intent_router", rotulo: "Choose which agent handles it" }),
+      expect.objectContaining({ id: "followup_classify", rotulo: "Read the follow-up reply" }),
+      expect.objectContaining({ id: "afirmacao_de_fato", rotulo: "Check factual claims in the reply" }),
     ]);
   });
 
@@ -1136,7 +1136,7 @@ describe("o Jev por tarefa na rota", () => {
     estado.llmCalls = [chamada({ purpose: "jev_pedidos", status: "erro", error_code: "jev_sem_credito" })];
     expect((await ler()).corpo.data.ultima_falha).toMatchObject({
       motivo: "jev_sem_credito",
-      tarefa: "Perceber pedidos do cliente",
+      tarefa: "Detect client requests",
     });
   });
 

@@ -131,7 +131,7 @@ function bancoFalso(
           data: {
             id: (chain as { id?: string }).id,
             pipeline_id: PIPELINE_ID,
-            name: "Etapa",
+            name: "Stage",
             is_won: false,
             is_lost: false,
             ...opcoes.stageExtra,
@@ -381,7 +381,7 @@ describe("a retomada entra na etapa que exige arquivo (criação, #3433)", () =>
                 organization_id: ORG_ID,
                 pipeline_id: PIPELINE_ID,
                 status: "lost",
-                title: "Consulta",
+                title: "Consultation",
                 custom_fields: {},
                 tags: [],
               },

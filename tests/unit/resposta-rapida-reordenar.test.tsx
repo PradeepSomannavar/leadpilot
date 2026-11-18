@@ -467,7 +467,7 @@ describe("a resposta nova nasce no topo, sem empate", () => {
     expect((await listar()).map((t) => t.id)).toEqual([d, "velha"]);
 
     vi.setSystemTime(new Date("2026-10-22T11:00:00.000Z"));
-    const e = await criar("E");
+    const e = await criar("AND");
     expect((await listar()).map((t) => t.id)).toEqual([e, d, "velha"]);
 
     // O PATCH de conteúdo carimba `updated_at` — e não pode mover D.
@@ -557,6 +557,6 @@ describe("o arrasto da tela", () => {
       false,
     );
 
-    expect(screen.getAllByLabelText("Arrastar para reordenar")).toHaveLength(1);
+    expect(screen.getAllByLabelText("Drag to reorder")).toHaveLength(1);
   });
 });

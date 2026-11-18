@@ -89,11 +89,11 @@ export function ConversaSlot({
         "group/conversa mt-1 flex items-center gap-1.5 rounded-md px-1 py-0.5 text-[11px]",
         "text-text-muted transition-colors hover:bg-muted hover:text-foreground",
       )}
-      title={t("Abrir esta conversa no Inbox")}
+      title={t("Open this conversation in Inbox")}
     >
       <ChatCircle size={12} weight="regular" className="shrink-0" aria-hidden />
       <span className="min-w-0 flex-1 truncate">
-        {preview || <span className="italic">{t("conversa sem mensagens")}</span>}
+        {preview || <span className="italic">{t("conversation with no messages")}</span>}
       </span>
       {(hora || temNaoLidas) && (
         // Hora e não-lidas no mesmo grupo à direita: um bloco só, alinhado, em
@@ -116,7 +116,7 @@ export function ConversaSlot({
             // diferentes, e um ponto colapsa as duas.
             <span
               className="rounded-full bg-primary px-1.5 text-[10px] font-medium text-primary-foreground tabular-nums"
-              aria-label={`${conversa.unread} ${t("sem ler")}`}
+              aria-label={`${conversa.unread} ${t("unread")}`}
             >
               {conversa.unread}
             </span>

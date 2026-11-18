@@ -63,8 +63,8 @@ export function FormularioDoMoldeDeIa({
             ehRecusaDeEscrita(r.error)
               ? MENSAGEM_DA_RECUSA_DE_ESCRITA[r.error]
               : r.error === "molde_invalido"
-                ? "Só uma empresa ativa pode servir de molde. Recarregue a página e escolha outra."
-                : "Não deu para salvar. Tente de novo em instantes.",
+                ? "Only an active company can serve as a template. Reload the page and choose another one."
+                : "Couldn't save. Try again in a moment.",
           ),
         );
         return;
@@ -76,10 +76,10 @@ export function FormularioDoMoldeDeIa({
   return (
     <Card id="molde-de-ia" data-testid="molde-de-ia">
       <CardHeader>
-        <CardTitle>{t("IA das empresas novas")}</CardTitle>
+        <CardTitle>{t("AI for new companies")}</CardTitle>
         <CardDescription>
           {t(
-            "Toda empresa criada daqui em diante nasce com a mesma escolha de modelo por função da empresa que você escolher aqui. As empresas que já existem não mudam.",
+            "Every company created from now on starts with the same per-function model choice as the company you choose here. Existing companies don't change.",
           )}
         </CardDescription>
       </CardHeader>
@@ -87,11 +87,11 @@ export function FormularioDoMoldeDeIa({
         <div className="flex flex-wrap items-start justify-between gap-4 rounded-lg border p-4">
           <div className="min-w-0 flex-1 space-y-1">
             <Label htmlFor="molde-de-ia-empresa" className="text-base">
-              {t("Copiar a IA de")}
+              {t("Copy the AI from")}
             </Label>
             <p className="text-sm text-muted-foreground">
               {t(
-                "Copia o modelo de cada função e o modelo padrão, sempre usando a chave de IA desta instalação. Chaves, Jev, agentes e base de conhecimento nunca são copiados.",
+                "Copies the model for each function and the default model, always using this installation's AI key. Keys, Jev, agents and the knowledge base are never copied.",
               )}
             </p>
           </div>
@@ -99,15 +99,15 @@ export function FormularioDoMoldeDeIa({
             <SelectTrigger
               id="molde-de-ia-empresa"
               className="w-full sm:w-[280px]"
-              aria-label={t("IA das empresas novas")}
+              aria-label={t("AI for new companies")}
             >
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={NENHUMA}>{t("Nenhuma (cada empresa começa com o padrão do produto)")}</SelectItem>
+              <SelectItem value={NENHUMA}>{t("None (each company starts with the product default)")}</SelectItem>
               {(empresas ?? []).map((e) => (
                 <SelectItem key={e.id} value={e.id}>
-                  {e.ativa ? e.nome : `${e.nome} (${t("não está ativa")})`}
+                  {e.ativa ? e.nome : `${e.nome} (${t("isn't active")})`}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -116,33 +116,33 @@ export function FormularioDoMoldeDeIa({
 
         {empresas === null && (
           <p className="text-sm text-destructive" role="alert">
-            {t("Não deu para ler a lista de empresas agora. Recarregue a página em instantes.")}
+            {t("We couldn't read the company list right now. Reload the page in a moment.")}
           </p>
         )}
 
         <div className="space-y-2 text-sm" data-testid="resumo-do-molde" aria-live="polite">
           {molde === null ? (
             <p className="text-muted-foreground">
-              {t("Cada empresa nova começa com o modelo padrão do produto e sem escolha por função.")}
+              {t("Each new company starts with the product's default model and no per-function choice.")}
             </p>
           ) : pendente ? (
-            <p className="text-muted-foreground">{t("Salvando…")}</p>
+            <p className="text-muted-foreground">{t("Saving…")}</p>
           ) : resumo === null ? (
             <p className="text-muted-foreground">
-              {t("Escolha salva, mas não deu para ler agora o que esta empresa tem configurado.")}
+              {t("Choice saved, but we couldn't read what this company has configured right now.")}
             </p>
           ) : resumo.funcoes === 0 && resumo.padrao === null ? (
             <p className="text-warning-fg">
               {t(
-                "Esta empresa não tem nada que se possa copiar: as empresas novas vão nascer com o padrão do produto.",
+                "This company has nothing that can be copied: new companies will start with the product default.",
               )}
             </p>
           ) : (
             <>
               <p>
                 {resumo.funcoes === 1
-                  ? t("A próxima empresa vai nascer com 1 função de IA configurada:")
-                  : t("A próxima empresa vai nascer com {n} funções de IA configuradas:").replace(
+                  ? t("The next company will start with 1 AI function configured:")
+                  : t("The next company will start with {n} AI functions configured:").replace(
                       N,
                       String(resumo.funcoes),
                     )}
@@ -154,7 +154,7 @@ export function FormularioDoMoldeDeIa({
                       <span className="font-mono">{m.model_id}</span>
                       <span className="text-muted-foreground">
                         {rotuloDoProvedor(m.provider) ?? m.provider} ·{" "}
-                        {m.funcoes === 1 ? t("1 função") : t("{n} funções").replace(N, String(m.funcoes))}
+                        {m.funcoes === 1 ? t("1 function") : t("{n} functions").replace(N, String(m.funcoes))}
                       </span>
                     </li>
                   ))}
@@ -163,7 +163,7 @@ export function FormularioDoMoldeDeIa({
               <p data-testid="padrao-do-molde">
                 {resumo.padrao ? (
                   <>
-                    {t("Modelo padrão:")} <span className="font-mono">{resumo.padrao.default_model}</span>{" "}
+                    {t("Default model:")} <span className="font-mono">{resumo.padrao.default_model}</span>{" "}
                     <span className="text-muted-foreground">
                       · {rotuloDoProvedor(resumo.padrao.provider) ?? resumo.padrao.provider}
                     </span>
@@ -171,7 +171,7 @@ export function FormularioDoMoldeDeIa({
                 ) : (
                   <span className="text-muted-foreground">
                     {t(
-                      "Modelo padrão: o do produto — o desta empresa usa um provedor que só funciona com a chave dela.",
+                      "Default model: the product's — this company's uses a provider that only works with its own key.",
                     )}
                   </span>
                 )}
@@ -180,10 +180,10 @@ export function FormularioDoMoldeDeIa({
                 <p className="text-muted-foreground" data-testid="deixadas-do-molde">
                   {(resumo.deixadas === 1
                     ? t(
-                        "1 função desta empresa fica de fora: usa um endereço próprio ou um provedor que só funciona com a chave da própria empresa.",
+                        "1 function of this company is left out: it uses its own address or a provider that only works with the company's own key.",
                       )
                     : t(
-                        "{n} funções desta empresa ficam de fora: usam um endereço próprio ou um provedor que só funciona com a chave da própria empresa.",
+                        "{n} functions of this company are left out: they use their own address or a provider that only works with the company's own key.",
                       )
                   ).replace(N, String(resumo.deixadas))}
                 </p>

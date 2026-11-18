@@ -55,7 +55,7 @@ const ETAPAS: EtapaDoFunil[] = [
   { id: "e1", name: "Carrinho abandonado", is_won: false, is_lost: false },
   { id: "e2", name: "Aguardando pagamento", is_won: false, is_lost: false },
   { id: "e3", name: "Pago", is_won: true, is_lost: false },
-  { id: "e4", name: "Cancelado", is_won: false, is_lost: true },
+  { id: "e4", name: "Canceled", is_won: false, is_lost: true },
 ];
 
 const VAZIO = {
@@ -220,8 +220,8 @@ describe("StagesSection — a linha se explica sozinha", () => {
     expect(linha.getByText(ROTULO.papel)).toBeInTheDocument();
 
     // E o seletor mostra o rótulo que só faz sentido debaixo deles.
-    expect(screen.getByTestId("papel-e3")).toHaveTextContent("Aqui o cliente fecha");
-    expect(screen.getByTestId("papel-e1")).toHaveTextContent("Nada especial");
+    expect(screen.getByTestId("papel-e3")).toHaveTextContent("This is where the client closes");
+    expect(screen.getByTestId("papel-e1")).toHaveTextContent("Nothing special");
   });
 });
 
@@ -261,13 +261,13 @@ describe("StagesSection — renomear, criar e reordenar", () => {
     await screen.findByTestId("nome-e1");
 
     await user.click(screen.getByTestId("nova-etapa"));
-    await user.type(screen.getByTestId("nova-etapa-nome"), "Retorno");
+    await user.type(screen.getByTestId("nova-etapa-nome"), "Follow-up");
     await user.click(screen.getByTestId("nova-etapa-criar"));
 
     await waitFor(() => expect(apiClient.post).toHaveBeenCalledTimes(1));
     expect(vi.mocked(apiClient.post).mock.calls[0]).toEqual([
       `/api/v1/pipelines/${PIPE}/stages`,
-      { name: "Retorno" },
+      { name: "Follow-up" },
     ]);
     // Releitura: a etapa nova precisa aparecer sem F5.
     await waitFor(() => expect(leiturasDoFunil()).toHaveLength(2));
@@ -301,7 +301,7 @@ describe("StagesSection — a marcação de fechamento", () => {
     await screen.findByTestId("nome-e1");
 
     await user.click(screen.getByTestId("papel-e2"));
-    await user.click(await screen.findByRole("option", { name: "Aqui o cliente fecha" }));
+    await user.click(await screen.findByRole("option", { name: "This is where the client closes" }));
 
     const aviso = await screen.findByTestId("confirmar-papel-e2");
     // O nome, não um aviso genérico: «Pago» é a coluna que vai deixar de fechar.
@@ -320,8 +320,8 @@ describe("StagesSection — a marcação de fechamento", () => {
     await screen.findByTestId("nome-e1");
 
     await user.click(screen.getByTestId("papel-e2"));
-    await user.click(await screen.findByRole("option", { name: "Aqui o cliente fecha" }));
-    await user.click(within(await screen.findByTestId("confirmar-papel-e2")).getByText("Cancelar"));
+    await user.click(await screen.findByRole("option", { name: "This is where the client closes" }));
+    await user.click(within(await screen.findByTestId("confirmar-papel-e2")).getByText("Cancel"));
 
     expect(screen.queryByTestId("confirmar-papel-e2")).not.toBeInTheDocument();
     expect(apiClient.patch).not.toHaveBeenCalled();
@@ -330,7 +330,7 @@ describe("StagesSection — a marcação de fechamento", () => {
   it("funil SEM etapa de fechamento não inventa aviso — marca direto", async () => {
     const user = userEvent.setup();
     const semGanho: EtapaDoFunil[] = [
-      { id: "e1", name: "Primeiro contato", is_won: false, is_lost: false },
+      { id: "e1", name: "First contact", is_won: false, is_lost: false },
       { id: "e2", name: "Avaliação", is_won: false, is_lost: false },
     ];
     vi.mocked(apiClient.get).mockResolvedValue({ data: estado({}, semGanho) });
@@ -339,7 +339,7 @@ describe("StagesSection — a marcação de fechamento", () => {
     await screen.findByTestId("nome-e2");
 
     await user.click(screen.getByTestId("papel-e2"));
-    await user.click(await screen.findByRole("option", { name: "Aqui o cliente fecha" }));
+    await user.click(await screen.findByRole("option", { name: "This is where the client closes" }));
 
     // Nada a desmarcar: um aviso aqui seria falso ("desmarca «undefined»").
     expect(screen.queryByTestId("confirmar-papel-e2")).not.toBeInTheDocument();
@@ -361,7 +361,7 @@ describe("StagesSection — a marcação de fechamento", () => {
     await screen.findByTestId("nome-e1");
 
     await user.click(screen.getByTestId("papel-e3"));
-    await user.click(await screen.findByRole("option", { name: "Nada especial" }));
+    await user.click(await screen.findByRole("option", { name: "Nothing special" }));
 
     expect(await screen.findByTestId("etapa-erro-e3")).toHaveTextContent(
       "a marcação se muda, não se apaga",
@@ -369,7 +369,7 @@ describe("StagesSection — a marcação de fechamento", () => {
     // O seletor volta a dizer o que o BANCO tem — deixá-lo em «nenhuma» faria a
     // tela afirmar um estado que não existe.
     await waitFor(() =>
-      expect(screen.getByTestId("papel-e3")).toHaveTextContent("Aqui o cliente fecha"),
+      expect(screen.getByTestId("papel-e3")).toHaveTextContent("This is where the client closes"),
     );
     // E releu o servidor: reenviar sobre um funil que mudou é o que o 409 pede
     // para evitar.
@@ -390,7 +390,7 @@ describe("StagesSection — a marcação de fechamento", () => {
     montar();
     const campo = await screen.findByTestId("nome-e3");
     await user.clear(campo);
-    await user.type(campo, "Cancelado");
+    await user.type(campo, "Canceled");
     await user.tab();
 
     const aviso = await screen.findByTestId("etapa-erro-e3");
@@ -421,7 +421,7 @@ describe("StagesSection — arquivar", () => {
     expect(painel).toHaveTextContent("A coluna sai do quadro");
     // Honestidade: não existe tela que desarquive. Dizer isso ANTES é a
     // diferença entre uma escolha e uma armadilha.
-    expect(painel).toHaveTextContent("não dá para trazer a coluna de volta por aqui");
+    expect(painel).toHaveTextContent("there's no way to bring the column back from here");
 
     vi.mocked(apiClient.delete).mockResolvedValue({ data: { etapas: [] } });
     await user.click(screen.getByTestId("arquivar-confirmar-e1"));
@@ -825,11 +825,11 @@ describe("taxa histórica por etapa — a contagem ao lado do campo (#1753)", ()
    * parado nesta chave não pode virar «sem dados» na tela.
    */
   const ETAPAS_TAXA: EtapaDoFunil[] = [
-    { id: "e1", name: "Novo", is_won: false, is_lost: false },
-    { id: "e2", name: "Proposta", is_won: false, is_lost: false },
+    { id: "e1", name: "New", is_won: false, is_lost: false },
+    { id: "e2", name: "Proposal", is_won: false, is_lost: false },
     { id: "e5", name: "Sem histórico", is_won: false, is_lost: false },
     { id: "e3", name: "Pago", is_won: true, is_lost: false },
-    { id: "e4", name: "Cancelado", is_won: false, is_lost: true },
+    { id: "e4", name: "Canceled", is_won: false, is_lost: true },
   ];
 
   const RESPOSTA = {
@@ -914,7 +914,7 @@ describe("taxa histórica por etapa — a contagem ao lado do campo (#1753)", ()
     montarTaxa();
     const semDados = await screen.findByTestId("taxa-e5");
     expect(semDados).toHaveTextContent(
-      "Sem dados no período — nenhum negócio encerrado passou por esta etapa.",
+      "No data in the period — no closed deal went through this stage.",
     );
     expect(semDados).not.toHaveTextContent("0%");
     expect(screen.queryByTestId("usar-taxa-e5")).not.toBeInTheDocument();
@@ -923,7 +923,7 @@ describe("taxa histórica por etapa — a contagem ao lado do campo (#1753)", ()
   it("leitura truncada avisa que o número é amostra", async () => {
     montarTaxa({ ...RESPOSTA, truncado: true });
     expect(await screen.findByTestId("taxa-e1")).toHaveTextContent(
-      "Amostra limitada: este número cobre só parte do período.",
+      "Limited sample: this number covers only part of the period.",
     );
   });
 
@@ -953,7 +953,7 @@ describe("taxa histórica por etapa — a contagem ao lado do campo (#1753)", ()
   it("bloco truncado avisa que cobre só parte dos negócios abertos, sem falar em período", async () => {
     montarTaxa({ ...RESPOSTA, tempo_na_etapa: { ...RESPOSTA.tempo_na_etapa, truncado: true } });
     const linha = await screen.findByTestId("tempo-etapa-e1");
-    expect(linha).toHaveTextContent("Amostra limitada: este número cobre só parte dos negócios abertos do funil.");
+    expect(linha).toHaveTextContent("Limited sample: this figure covers only part of the pipeline's open deals.");
     expect(linha).not.toHaveTextContent("período");
   });
 
@@ -1019,7 +1019,7 @@ describe("StagesSection — os fluxos armados na etapa, só leitura (#3603)", ()
     expect(linha).toHaveTextContent("Retomada da proposta");
     // `[]` é afirmação: «não há nenhum». É diferente do campo ausente (abaixo).
     expect(screen.getByTestId("fluxos-de-e2")).toHaveTextContent(
-      "Nenhum fluxo de follow-up armado nesta etapa.",
+      "No follow-up flow armed on this stage.",
     );
   });
 

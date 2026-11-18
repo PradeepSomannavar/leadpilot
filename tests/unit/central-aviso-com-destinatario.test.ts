@@ -41,7 +41,7 @@ let tabela: Linha[];
 const base = { severity: "warn", body: null, created_at: "2026-10-16T12:00:00Z" };
 function semear() {
   tabela = [
-    { ...base, id: ID.empresa, organization_id: ORG, para_user_id: null, kind: "handoff", title: "Da empresa", ref_kind: null, ref_id: null, status: "open" },
+    { ...base, id: ID.empresa, organization_id: ORG, para_user_id: null, kind: "handoff", title: "Company's", ref_kind: null, ref_id: null, status: "open" },
     { ...base, id: ID.daAna, organization_id: ORG, para_user_id: ANA, kind: "task_due", title: "Ligar para o cliente", ref_kind: "task", ref_id: "t-ana", status: "open" },
     { ...base, id: ID.doBruno, organization_id: ORG, para_user_id: BRUNO, kind: "task_overdue", title: "Enviar contrato", ref_kind: "task", ref_id: "t-bruno", status: "open" },
     { ...base, id: ID.vizinha, organization_id: VIZINHA, para_user_id: ANA, kind: "task_due", title: "De outra org", ref_kind: "task", ref_id: "t-viz", status: "open" },
@@ -121,7 +121,7 @@ function comoUsuario(userId: string) {
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
     org: { orgId: ORG, role: "agent", name: "Org" },
-    user: { id: userId, idioma: "pt-BR" },
+    user: { id: userId, idioma: "en" },
   } as Awaited<ReturnType<typeof requireRole>>);
 }
 

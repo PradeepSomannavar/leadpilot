@@ -21,8 +21,8 @@ describe("ConversationListItem — selo de menção", () => {
       />,
     );
     const selo = screen.getByTestId("selo-mencionado");
-    expect(selo).toHaveTextContent("Mencionado");
-    expect(selo).toHaveAttribute("title", "Você foi mencionado");
+    expect(selo).toHaveTextContent("Mentioned");
+    expect(selo).toHaveAttribute("title", "You were mentioned");
   });
 
   it("conversa sem marca não mostra selo nenhum", () => {

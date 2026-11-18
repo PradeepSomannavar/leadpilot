@@ -25,12 +25,12 @@ import {
 const JANELA: Janela = { from: "2026-09-01T00:00:00.000Z", to: "2026-10-01T00:00:00.000Z" };
 
 const ETAPAS: EtapaReferencia[] = [
-  { id: "A", nome: "Contato", pipeline_id: "f1", posicao: 1 },
-  { id: "B", nome: "Proposta", pipeline_id: "f1", posicao: 2 },
+  { id: "A", nome: "Contact", pipeline_id: "f1", posicao: 1 },
+  { id: "B", nome: "Proposal", pipeline_id: "f1", posicao: 2 },
   { id: "C", nome: "Fechamento", pipeline_id: "f1", posicao: 3 },
 ];
 
-const FUNIS = [{ id: "f1", nome: "Vendas", posicao: 1 }];
+const FUNIS = [{ id: "f1", nome: "Sales", posicao: 1 }];
 
 function lead(parcial: Partial<LeadDaJanela> & { id: string }): LeadDaJanela {
   return {
@@ -155,7 +155,7 @@ describe("conversão por etapa (#1750)", () => {
       atividades: [],
     });
     expect(relatorio.conversao.etapas.map((l) => l.etapa.id)).toEqual(["A", "B", "C"]);
-    expect(relatorio.conversao.etapas[0]?.funil).toBe("Vendas");
+    expect(relatorio.conversao.etapas[0]?.funil).toBe("Sales");
     expect(relatorio.conversao.etapas[0]?.proxima?.id).toBe("B");
     expect(temNaN(relatorio)).toBe(false);
   });
@@ -178,7 +178,7 @@ describe("dias até fechar (#1750)", () => {
     expect(dias.p25).toBe(2.5);
     expect(dias.p75).toBe(3.5);
     expect(dias.por_funil).toEqual([
-      { pipeline_id: "f1", funil: "Vendas", mediana: 3, p25: 2.5, p75: 3.5, amostra: 2 },
+      { pipeline_id: "f1", funil: "Sales", mediana: 3, p25: 2.5, p75: 3.5, amostra: 2 },
     ]);
     expect(dias.exclui).toContain("abertos e perdidos");
     expect(temNaN(dias)).toBe(false);
@@ -238,7 +238,7 @@ describe("ganho × perda por origem (#1750)", () => {
     expect(instagram[0]?.por_moeda).toEqual([
       { moeda: "BRL", quantidade: 1, valor_cents: 120_00 },
       { moeda: "USD", quantidade: 1, valor_cents: 90_00 },
-      { moeda: "sem moeda", quantidade: 1, valor_cents: 40_00 },
+      { moeda: "no currency", quantidade: 1, valor_cents: 40_00 },
     ]);
     // Régua 3: não existe total de valor cruzando moedas.
     expect(Object.keys(relatorio.origem)).not.toContain("valor_total");
@@ -270,7 +270,7 @@ describe("ganho × perda por origem (#1750)", () => {
       [lead({ id: "g1", status: "won", source: "   ", closed_at: "2026-09-12T00:00:00.000Z" })],
       JANELA,
     );
-    expect(linhas.map((l) => l.origem)).toEqual(["sem origem"]);
+    expect(linhas.map((l) => l.origem)).toEqual(["no source"]);
   });
 });
 

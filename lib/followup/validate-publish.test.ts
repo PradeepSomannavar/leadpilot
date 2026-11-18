@@ -401,7 +401,7 @@ describe('validateFlowForPublish', () => {
         nome,
         arquivada: false,
         isPerda,
-        settingsDoFunil: isPerda ? { lost_reasons: ['Sem orçamento'] } : null,
+        settingsDoFunil: isPerda ? { lost_reasons: ['No budget'] } : null,
       });
       const etapas = new Map([
         [QUALIFICADO, etapa('Qualificado · Vendas')],
@@ -418,7 +418,7 @@ describe('validateFlowForPublish', () => {
           combinator: 'and',
           branching: 'per_check',
           checks: [
-            { id: 'qualificado', label: 'Qualificado', field: 'lead_stage', op: 'eq', value: QUALIFICADO },
+            { id: 'qualificado', label: 'Qualified', field: 'lead_stage', op: 'eq', value: QUALIFICADO },
             { id: 'negociacao', label: 'Negociação', field: 'lead_stage', op: 'eq', value: NEGOCIACAO },
           ],
         },
@@ -446,7 +446,7 @@ describe('validateFlowForPublish', () => {
         anterior = `marca${toque}`;
       }
       nodes.push(
-        { id: 'mover', type: 'move_lead', label: 'Mover', position: pos, config: { stage_id: PERDIDO, lost_reason: 'no_response' } },
+        { id: 'mover', type: 'move_lead', label: 'Move', position: pos, config: { stage_id: PERDIDO, lost_reason: 'no_response' } },
         end('fim'),
       );
       edges.push(edge(anterior, 'mover', always()), edge('mover', 'fim', always()));
@@ -1032,8 +1032,8 @@ describe('validateFlowForPublish — cobertura por ramo num ai_classify migrado'
 
 describe('validateFlowForPublish — cobertura por ramo num match_reply', () => {
   const RAMOS = [
-    { id: 'br_sim', label: 'Sim', op: 'eq' as const, pattern: 'sim' },
-    { id: 'br_nao', label: 'Não', op: 'contains' as const, pattern: 'nao' },
+    { id: 'br_sim', label: 'Yes', op: 'eq' as const, pattern: 'sim' },
+    { id: 'br_nao', label: 'No', op: 'contains' as const, pattern: 'nao' },
   ];
   const branch = (branchId: string): FlowEdge['condition'] => ({ type: 'branch', branch_id: branchId });
 
@@ -1347,7 +1347,7 @@ describe('validateFlowForPublish — nós de ação (#2065)', () => {
   function comAcao(acao: FlowNode): FlowGraph {
     return graph([trigger('t1'), acao, end('fim')], [edge('t1', acao.id, always()), edge(acao.id, 'fim', always())]);
   }
-  const mover = (stage_id: string): FlowNode => ({ id: 'm1', type: 'move_lead', label: 'Mover', position: pos, config: { stage_id } });
+  const mover = (stage_id: string): FlowNode => ({ id: 'm1', type: 'move_lead', label: 'Move', position: pos, config: { stage_id } });
   const marcar = (tags: string[]): FlowNode => ({ id: 'g1', type: 'edit_lead_tag', label: 'Tag', position: pos, config: { tags } });
 
   /** O que `carregaEtapasCitadas` faz, sem Postgres: consulta só os ids citados. */

@@ -42,7 +42,7 @@ export function montarPayloadDeInbound(input: {
   icon?: string | null;
   corpoSemPrevia?: string;
 }): PushPayload {
-  const title = input.contactName?.trim() || "Nova mensagem";
+  const title = input.contactName?.trim() || "New message";
   void input.brand;
   const body = truncar(input.preview);
   const prefixo = NOTIFY_KINDS.message_inbound.tagPrefix;
@@ -52,7 +52,7 @@ export function montarPayloadDeInbound(input: {
   return { title, body, tag, href, icon, corpoSemPrevia: input.corpoSemPrevia, tipo: "message" };
 }
 
-const NOVA_MENSAGEM = "Nova mensagem";
+const NOVA_MENSAGEM = "New message";
 
 /**
  * O corpo do aviso de uma mensagem recebida, com e sem a prévia. Texto mostra

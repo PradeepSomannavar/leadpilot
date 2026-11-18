@@ -49,12 +49,12 @@ export function extractCsvText(buffer: Buffer): string {
 
   const linhas = parseCsv(decodificado.texto);
   if (linhas.length === 0) {
-    throw new CsvExtractError("a planilha está vazia");
+    throw new CsvExtractError("the spreadsheet is empty");
   }
 
   const [cabecalho, ...dados] = linhas as [string[], ...string[][]];
   if (dados.length === 0) {
-    throw new CsvExtractError("a planilha só tem cabeçalho, sem linha de dado nenhuma");
+    throw new CsvExtractError("the spreadsheet only has a header, with no data rows at all");
   }
   if (dados.length > CSV_MAX_LINHAS_DE_DADOS) {
     throw new CsvExtractError(
@@ -78,7 +78,7 @@ export function extractCsvText(buffer: Buffer): string {
     .filter((bloco) => bloco.length > 0);
 
   if (blocos.length === 0) {
-    throw new CsvExtractError("nenhuma linha tem conteúdo para indexar");
+    throw new CsvExtractError("no row has content to index");
   }
 
   return blocos.join("\n\n");

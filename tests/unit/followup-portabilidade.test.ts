@@ -37,9 +37,9 @@ const pos = { x: 0, y: 0 };
 
 function grafo(extra: FlowNode[]): FlowGraph {
   const nodes: FlowNode[] = [
-    { id: "t1", type: "trigger", label: "Início", position: pos, config: {} },
+    { id: "t1", type: "trigger", label: "Start", position: pos, config: {} },
     ...extra,
-    { id: "e1", type: "end", label: "Fim", position: pos, config: { outcome: "exhausted" } },
+    { id: "e1", type: "end", label: "End", position: pos, config: { outcome: "exhausted" } },
   ];
   const edges = nodes.slice(0, -1).map((n, i) => ({
     id: `x${i}`,
@@ -100,7 +100,7 @@ describe("exportação", () => {
       {
         id: "a1",
         type: "action",
-        label: "Mensagem",
+        label: "Message",
         position: pos,
         config: { mode: "text", body: "Oi, {{contact.name}}!" },
       },
@@ -121,10 +121,10 @@ describe("exportação", () => {
 
   it("a opção 'enviar com a conversa atribuída' (#3974) viaja ligada, e o arquivo antigo sem ela volta desligado", () => {
     const g = grafo([
-      { id: "a1", type: "action", label: "Mensagem", position: pos, config: { mode: "text", body: "Oi!" } },
+      { id: "a1", type: "action", label: "Message", position: pos, config: { mode: "text", body: "Hi!" } },
     ]);
     const ligado = montarArquivoDeFluxo(
-      { name: "Etapa", surface: "followup", handoff_policy: "pause", send_when_assigned: true, trigger_config: { kind: "manual" }, graph: g },
+      { name: "Stage", surface: "followup", handoff_policy: "pause", send_when_assigned: true, trigger_config: { kind: "manual" }, graph: g },
       nomesVazios(),
       new Date("2026-10-17T12:00:00Z"),
     );
@@ -140,14 +140,14 @@ describe("exportação", () => {
       {
         id: "m1",
         type: "move_lead",
-        label: "Mover",
+        label: "Move",
         position: pos,
         config: { stage_id: ETAPA_ORIGEM },
       },
       {
         id: "a1",
         type: "action",
-        label: "Modelo",
+        label: "Model",
         position: pos,
         config: { mode: "template", template_id: MODELO_ORIGEM },
       },
@@ -189,17 +189,17 @@ describe("exportação", () => {
       {
         id: "a1",
         type: "action",
-        label: "IA",
+        label: "AI",
         position: pos,
         config: { mode: "ai_message", prompt_hint: "retome", fallback_template_id: MODELO_ORIGEM },
       },
       {
         id: "it",
         type: "internal_task",
-        label: "Ligar",
+        label: "Turn on",
         position: pos,
         config: {
-          titulo: "Ligar",
+          titulo: "Turn on",
           vence_em_dias: 1,
           atribuir_a: { usuario_id: PESSOA_ORIGEM },
           prioridade: "medium",
@@ -209,7 +209,7 @@ describe("exportação", () => {
     g.nodes[g.nodes.length - 1] = {
       id: "e1",
       type: "end",
-      label: "Fim",
+      label: "End",
       position: pos,
       config: {
         outcome: "converted",
@@ -253,7 +253,7 @@ describe("importação: arquivo inválido", () => {
     arquivo.flow.graph.nodes.splice(1, 0, {
       id: "w1",
       type: "wait",
-      label: "Espera",
+      label: "Wait",
       position: pos,
       config: { mode: "fixed", duration_ms: 1000 },
     });
@@ -272,8 +272,8 @@ describe("importação: os problemas saem no idioma de quem lê", () => {
       JSON.stringify(
         exportar(
           grafo([
-            { id: "m1", type: "action", label: "Modelo", position: pos, config: { mode: "template", template_id: MODELO_ORIGEM } },
-            { id: "a2", type: "action", label: "Texto", position: pos, config: { mode: "text", body: "Oi" } },
+            { id: "m1", type: "action", label: "Model", position: pos, config: { mode: "template", template_id: MODELO_ORIGEM } },
+            { id: "a2", type: "action", label: "Text", position: pos, config: { mode: "text", body: "Oi" } },
           ]),
         ),
       ),
@@ -283,29 +283,9 @@ describe("importação: os problemas saem no idioma de quem lê", () => {
     return arquivo;
   }
 
-  it.each([
-    [
-      "pt-BR",
-      [
-        "flow.graph.nodes.1.config.template_id: Formato do UUID inválido",
-        'flow.graph.nodes.2.config: Entrada inválida: esperava um objeto, recebeu um valor "undefined"',
-      ],
-    ],
-    [
-      "es",
-      [
-        "flow.graph.nodes.1.config.template_id: Inválido UUID",
-        "flow.graph.nodes.2.config: Entrada inválida: se esperaba objeto, recibido indefinido",
-      ],
-    ],
-  ] as const)("%s, com o caminho até o campo", (idioma, esperado) => {
-    const r = arquivoDeFluxoSchema.safeParse(arquivoQuebrado(), zodNoIdioma(idioma));
-    expect(r.success).toBe(false);
-    if (!r.success) expect(problemasDoArquivo(r.error)).toEqual(esperado);
-  });
 
   it("arquivo de outro formato: nenhuma linha fica em inglês", () => {
-    const r = arquivoDeFluxoSchema.safeParse({ format: "outro", version: 1, flow: {} }, zodNoIdioma("pt-BR"));
+    const r = arquivoDeFluxoSchema.safeParse({ format: "outro", version: 1, flow: {} }, zodNoIdioma("en"));
     expect(r.success).toBe(false);
     if (!r.success)
       expect(problemasDoArquivo(r.error)).toEqual([
@@ -315,16 +295,6 @@ describe("importação: os problemas saem no idioma de quem lê", () => {
       ]);
   });
 
-  it("mensagem escrita no schema continua vencendo o locale", () => {
-    const g = grafo([]);
-    g.edges.push({ id: "solta", source: "t1", target: "nao-existe", priority: 0, condition: { type: "always" } });
-    const arquivo = JSON.parse(JSON.stringify(exportar(g)));
-    const semLocale = arquivoDeFluxoSchema.safeParse(arquivo);
-    const emEspanhol = arquivoDeFluxoSchema.safeParse(arquivo, zodNoIdioma("es"));
-    expect(semLocale.success || emEspanhol.success).toBe(false);
-    if (!semLocale.success && !emEspanhol.success)
-      expect(problemasDoArquivo(emEspanhol.error)).toEqual(problemasDoArquivo(semLocale.error));
-  });
 });
 
 describe("importação: referências", () => {
@@ -333,7 +303,7 @@ describe("importação: referências", () => {
       {
         id: "m1",
         type: "move_lead",
-        label: "Mover",
+        label: "Move",
         position: pos,
         config: { stage_id: ETAPA_ORIGEM },
       },
@@ -350,7 +320,7 @@ describe("importação: referências", () => {
       {
         id: "m1",
         type: "move_lead",
-        label: "Mover",
+        label: "Move",
         position: pos,
         config: { stage_id: ETAPA_ORIGEM },
       },
@@ -366,7 +336,7 @@ describe("importação: referências", () => {
       {
         codigo: "etapa_remapeada",
         bloqueia: false,
-        no: { id: "m1", label: "Mover" },
+        no: { id: "m1", label: "Move" },
         referencia: "Negociação · Funil de Vendas",
       },
     ]);
@@ -377,7 +347,7 @@ describe("importação: referências", () => {
       {
         id: "m1",
         type: "move_lead",
-        label: "Mover",
+        label: "Move",
         position: pos,
         config: { stage_id: ETAPA_ORIGEM },
       },
@@ -409,14 +379,14 @@ describe("importação: referências", () => {
       {
         id: "a1",
         type: "action",
-        label: "IA",
+        label: "AI",
         position: pos,
         config: { mode: "ai_message", prompt_hint: "x", fallback_template_id: MODELO_ORIGEM },
       },
       {
         id: "a2",
         type: "action",
-        label: "Modelo",
+        label: "Model",
         position: pos,
         config: { mode: "template", template_id: MODELO_ORIGEM },
       },
@@ -440,7 +410,7 @@ describe("importação: referências", () => {
       {
         id: "a2",
         type: "action",
-        label: "Modelo",
+        label: "Model",
         position: pos,
         config: { mode: "template", template_id: MODELO_ORIGEM },
       },
@@ -461,10 +431,10 @@ describe("importação: referências", () => {
       {
         id: "it",
         type: "internal_task",
-        label: "Ligar",
+        label: "Turn on",
         position: pos,
         config: {
-          titulo: "Ligar",
+          titulo: "Turn on",
           vence_em_dias: 1,
           atribuir_a: { usuario_id: PESSOA_ORIGEM },
           prioridade: "medium",
@@ -482,7 +452,7 @@ describe("importação: referências", () => {
     g.nodes[g.nodes.length - 1] = {
       id: "e1",
       type: "end",
-      label: "Fim",
+      label: "End",
       position: pos,
       config: {
         outcome: "converted",

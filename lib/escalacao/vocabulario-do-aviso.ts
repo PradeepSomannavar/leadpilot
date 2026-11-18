@@ -74,24 +74,24 @@ export type ErroDaEntregaDeAviso = (typeof ERROS_DA_ENTREGA_DE_AVISO)[number];
  * As frases entram em `lib/i18n/dicionario.ts` com par `es`.
  */
 export const FRASE_DO_ERRO_DO_AVISO = {
-  canal_desconectado: "A conexão de WhatsApp escolhida para os avisos está fora do ar.",
-  canal_arquivado: "A conexão de WhatsApp escolhida para os avisos foi removida.",
+  canal_desconectado: "The WhatsApp connection chosen for alerts is down.",
+  canal_arquivado: "The WhatsApp connection chosen for alerts was removed.",
   canal_nao_aceita_aviso_livre:
-    "A conexão escolhida só envia mensagens aprovadas, e o aviso não tem um modelo aprovado com uma variável escolhido para ela.",
+    "The chosen connection only sends approved messages, and the alert has no approved one-variable template chosen for it.",
   canal_desativado:
-    "A conexão escolhida para os avisos está pausada. Retome-a na Central de Conexões para os avisos voltarem a sair.",
-  transporte_ausente: "O serviço de WhatsApp desta instalação não está configurado.",
-  destino_invalido: "O número de aviso não foi aceito pelo WhatsApp.",
+    "The connection chosen for alerts is paused. Resume it in the Connections Center for alerts to go out again.",
+  transporte_ausente: "This installation's WhatsApp service isn't configured.",
+  destino_invalido: "The alert number wasn't accepted by WhatsApp.",
   // Sem o número na frase: a configuração é de `admin`, mas a Central é lida
   // por qualquer membro, e o telefone do plantão não é assunto de todos.
   destino_da_propria_organizacao:
-    "O número escolhido para os avisos virou o número de uma conexão ativa da sua conta — o aviso não foi enviado.",
+    "The number chosen for alerts became the number of an active connection on your account — the alert wasn't sent.",
   teto_diario_do_numero:
-    "O número que envia os avisos atingiu o limite diário do período de aquecimento.",
+    "The number that sends alerts reached the daily limit of the warm-up period.",
   sem_endereco_publico:
-    "Esta instalação ainda não tem um endereço público — o aviso não teria link para abrir.",
-  titular_anonimizado: "O cliente deste atendimento pediu para ser esquecido.",
-  expirou: "O aviso ficou mais de 24 horas sem conseguir sair e foi encerrado.",
-  falha_no_envio: "O WhatsApp recusou o envio do aviso.",
-  indeterminado: "O aviso não saiu e a causa não pôde ser identificada.",
+    "This installation doesn't have a public address yet — the alert wouldn't have a link to open.",
+  titular_anonimizado: "This conversation's client asked to be forgotten.",
+  expirou: "The alert went more than 24 hours without being able to go out and was closed.",
+  falha_no_envio: "WhatsApp rejected sending the alert.",
+  indeterminado: "The alert didn't go out and the cause couldn't be identified.",
 } as const satisfies Record<ErroDaEntregaDeAviso, string>;

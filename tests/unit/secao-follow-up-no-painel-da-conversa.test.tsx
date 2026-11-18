@@ -160,7 +160,7 @@ describe("painel do inbox — seção de follow-up", () => {
     const secao = await screen.findByTestId("inbox-followup");
     expect(secao.textContent).toMatch(/follow-up/i);
 
-    await userEvent.selectOptions(screen.getByLabelText("Fluxo de follow-up"), FLUXO.id);
+    await userEvent.selectOptions(screen.getByLabelText("Follow-up flow"), FLUXO.id);
     await userEvent.click(screen.getByTestId("iniciar-followup"));
 
     await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
@@ -346,21 +346,21 @@ describe("painel do inbox — seção de follow-up", () => {
         "service_channel_not_found",
         undefined,
         "req-3923",
-        "Conecte um número de WhatsApp antes de iniciar o follow-up.",
+        "Connect a WhatsApp number before starting the follow-up.",
       ),
     );
     renderPainel();
 
     await screen.findByTestId("inbox-followup");
-    await userEvent.selectOptions(screen.getByLabelText("Fluxo de follow-up"), FLUXO.id);
+    await userEvent.selectOptions(screen.getByLabelText("Follow-up flow"), FLUXO.id);
     await userEvent.click(screen.getByTestId("iniciar-followup"));
 
     // A frase diz o que FAZER — é o pedido da issue ("uma frase que o leigo
     // entenda"). O "não foi possível" continua reservado ao resto.
     await waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith("Conecte um número de WhatsApp antes de iniciar o follow-up."),
+      expect(toast.error).toHaveBeenCalledWith("Connect a WhatsApp number before starting the follow-up."),
     );
-    expect(toast.error).not.toHaveBeenCalledWith("Não foi possível iniciar o follow-up.");
+    expect(toast.error).not.toHaveBeenCalledWith("We couldn't start the follow-up.");
   });
 
   it("CONTROLE: falha de outro tipo continua na frase genérica", async () => {
@@ -369,11 +369,11 @@ describe("painel do inbox — seção de follow-up", () => {
     renderPainel();
 
     await screen.findByTestId("inbox-followup");
-    await userEvent.selectOptions(screen.getByLabelText("Fluxo de follow-up"), FLUXO.id);
+    await userEvent.selectOptions(screen.getByLabelText("Follow-up flow"), FLUXO.id);
     await userEvent.click(screen.getByTestId("iniciar-followup"));
 
     await waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith("Não foi possível iniciar o follow-up."),
+      expect(toast.error).toHaveBeenCalledWith("We couldn't start the follow-up."),
     );
   });
 });

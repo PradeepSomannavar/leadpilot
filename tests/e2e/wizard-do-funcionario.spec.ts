@@ -85,7 +85,7 @@ async function login(page: Page): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(SENHA);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
 }
 
 test.describe.configure({ mode: "serial", timeout: 120_000 });
@@ -302,8 +302,8 @@ test.describe("o wizard monta um funcionário", () => {
     await page.getByRole("button", { name: /modelo pronto/i }).click();
     await page.getByRole("button", { name: /clínica, consultório ou salão/i }).click();
 
-    await expect(page.locator("#nome_do_quadro")).toHaveValue("Agendamentos");
-    await expect(page.locator('input[aria-label="Nome da coluna 1"]')).toHaveValue("Novo contato");
+    await expect(page.locator("#nome_do_quadro")).toHaveValue("Appointments");
+    await expect(page.locator('input[aria-label="Nome da coluna 1"]')).toHaveValue("New contact");
   });
 
   test("coluna sem nome barra o salvar, em vez de sumir calada", async ({ page }) => {
@@ -351,7 +351,7 @@ test.describe("o wizard monta um funcionário", () => {
     // vende como multi-nicho: a clínica abria o quadro dela e lia isto.
     expect(nomes).not.toContain("Carrinho abandonado");
     expect(nomes).not.toContain("Em separação");
-    expect(String(funil!.name)).not.toBe("Pedidos");
+    expect(String(funil!.name)).not.toBe("Orders");
 
     // A metade invisível: sem destino, o funcionário tem o funil no escopo e
     // não sabe o que significa nenhuma coluna.

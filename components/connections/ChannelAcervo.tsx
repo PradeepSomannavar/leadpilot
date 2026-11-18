@@ -43,8 +43,8 @@ export function ChannelAcervo({ channelId }: { channelId: string }) {
       const res = await apiClient.patch<{ data: Acervo }>(`/api/v1/channel-sessions/${channelId}/acervo`, { guardar_historico: valor });
       qc.setQueryData(["channel-acervo", channelId], { data: { guardar_historico: valor } });
       toast.success(res.data.aplicado === false
-        ? t("Opção salva; vale na próxima reconexão do número.")
-        : t("Opção de histórico salva."));
+        ? t("Option saved; it applies on the number's next reconnection.")
+        : t("History option saved."));
     } catch {
       setErro(true);
       void query.refetch();
@@ -58,23 +58,23 @@ export function ChannelAcervo({ channelId }: { channelId: string }) {
       <div className="flex items-center gap-2">
         <Switch id={id} checked={ligado} disabled={busy || query.isFetching || query.isError} onCheckedChange={(v) => void trocar(v)} />
         <Label htmlFor={id} className="cursor-pointer text-xs font-normal">
-          {t("Guardar o histórico anterior à vinculação")}
+          {t("Keep history from before linking")}
         </Label>
       </div>
       {/* Leitura que falhou não é "desligado": mostrar o default aqui afirmaria um estado que ninguém leu. */}
       {query.isError ? (
-        <p role="alert" className="text-[11px] text-destructive">{t("Não foi possível ler esta opção.")}</p>
+        <p role="alert" className="text-[11px] text-destructive">{t("We couldn't read this option.")}</p>
       ) : (
         <p className="text-[11px] text-muted-foreground">
           {ligado
-            ? t("Acervo ligado: o servidor do canal guarda as conversas deste número. Num número que já estava pareado, guarda daqui em diante; o histórico anterior (cerca de 1 ano) só chega numa vinculação nova. Ocupa disco lá e não é apagado quando o CRM anonimiza um contato.")
-            : t("Acervo desligado: só as mensagens novas entram, como sempre.")}
+            ? t("Archive on: the channel server keeps this number's conversations. On a number that was already paired, it keeps them from now on; earlier history (about 1 year) only arrives on a new link. It takes up disk space there and isn't deleted when the CRM anonymizes a contact.")
+            : t("Archive off: only new messages come in, as always.")}
         </p>
       )}
-      <p className="text-[11px] text-muted-foreground">{t("Ligar ou desligar reinicia a conexão por alguns segundos. Desligar num número já pareado pode apagar o que o canal já guardou.")}</p>
+      <p className="text-[11px] text-muted-foreground">{t("Turning it on or off restarts the connection for a few seconds. Turning it off on an already paired number may delete what the channel has already kept.")}</p>
       {erro && (
         <p role="alert" className="text-[11px] text-destructive">
-          {t("Não foi possível guardar esta opção.")}
+          {t("We couldn't save this option.")}
         </p>
       )}
     </div>

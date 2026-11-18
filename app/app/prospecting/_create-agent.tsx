@@ -185,10 +185,10 @@ export function ProspectingAgentBuilder(props: Props) {
         setFailedTurn(true);
         setError(
           abort.signal.aborted
-            ? t("Resposta interrompida. Sua mensagem foi mantida para tentar novamente.")
+            ? t("Response interrupted. Your message was kept so you can try again.")
             : cause instanceof Error
               ? cause.message
-              : t("Não foi possível continuar a conversa."),
+              : t("We couldn't continue the conversation."),
         );
       }
     } finally {
@@ -247,7 +247,7 @@ export function ProspectingAgentBuilder(props: Props) {
   async function prepare(): Promise<CreatedProspectingAgent> {
     if (!ready || store.error || (session?.uncertain && session.attempt_action === "publish"))
       throw new Error(
-        t("Complete a configuração e recupere uma publicação pendente antes de testar."),
+        t("Complete the setup and recover any pending publish before testing."),
       );
     try {
       const attempt = await saveAttempt("prepare");
@@ -274,7 +274,7 @@ export function ProspectingAgentBuilder(props: Props) {
     } catch (cause) {
       if (mounted.current)
         setError(
-          cause instanceof Error ? cause.message : t("Não foi possível recuperar o rascunho."),
+          cause instanceof Error ? cause.message : t("We couldn't recover the draft."),
         );
     } finally {
       submitting.current = false;
@@ -308,7 +308,7 @@ export function ProspectingAgentBuilder(props: Props) {
     } catch (cause) {
       await recoverMutation(cause);
       if (mounted.current)
-        setError(cause instanceof Error ? cause.message : t("Não foi possível publicar o agente."));
+        setError(cause instanceof Error ? cause.message : t("We couldn't publish the agent."));
     } finally {
       submitting.current = false;
       if (mounted.current) setPending(null);
@@ -318,14 +318,14 @@ export function ProspectingAgentBuilder(props: Props) {
   if (!session)
     return (
       <div className="p-5" role={store.error ? "alert" : "status"}>
-        {store.error || t("Carregando sua conversa…")}
+        {store.error || t("Loading your conversation…")}
         {store.error && (
           <Button
             className="ml-3"
             variant="outline"
             onClick={() => void store.reload().catch(() => {})}
           >
-            {t("Recarregar conversa salva")}
+            {t("Reload saved conversation")}
           </Button>
         )}
       </div>
@@ -337,33 +337,33 @@ export function ProspectingAgentBuilder(props: Props) {
       ? []
       : [
           {
-            label: t("Qualificar interessados"),
+            label: t("Qualify prospects"),
             value: t(
-              "Quero montar um agente para descobrir o problema do cliente e qualificar interessados.",
+              "I want to build an agent to uncover the client's problem and qualify prospects.",
             ),
           },
           {
-            label: t("Agendar uma conversa"),
+            label: t("Schedule a conversation"),
             value: t(
-              "Quero que o agente entenda a necessidade e convide o cliente para uma conversa com a equipe.",
+              "I want the agent to understand the need and invite the client to a conversation with the team.",
             ),
           },
         ];
   return (
-    <section aria-label={t("Configuração por conversa")} className="space-y-4">
+    <section aria-label={t("Configuration via conversation")} className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="font-semibold">{t("Vamos montar seu agente")}</h3>
+          <h3 className="font-semibold">{t("Let's build your agent")}</h3>
           <p className="mt-1 text-sm text-muted-foreground">
-            {t("Conte o que você quer alcançar. O resumo acompanha suas escolhas.")}
+            {t("Tell us what you want to achieve. The summary updates as you make choices.")}
           </p>
         </div>
         <span role="status" className="text-xs text-muted-foreground">
           {store.saving
-            ? t("Salvando…")
+            ? t("Saving…")
             : store.error
-              ? t("Conversa com alterações não salvas")
-              : t("Conversa salva no CRM")}
+              ? t("Conversation with unsaved changes")
+              : t("Conversation saved in the CRM")}
         </span>
       </div>
       <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(240px,1fr)]">
@@ -371,7 +371,7 @@ export function ProspectingAgentBuilder(props: Props) {
           <div
             className="flex gap-2 border-b p-2"
             role="group"
-            aria-label={t("Modo do assistente")}
+            aria-label={t("Assistant mode")}
           >
             <Button
               type="button"
@@ -381,7 +381,7 @@ export function ProspectingAgentBuilder(props: Props) {
               aria-pressed={mode === "configure"}
               onClick={() => setMode("configure")}
             >
-              {t("Configurar conversando")}
+              {t("Configure by chatting")}
             </Button>
             <Button
               type="button"
@@ -397,7 +397,7 @@ export function ProspectingAgentBuilder(props: Props) {
               aria-pressed={mode === "preview"}
               onClick={() => setMode("preview")}
             >
-              {t("Testar como cliente")}
+              {t("Test as a client")}
             </Button>
           </div>
           {mode === "configure" ? (
@@ -406,15 +406,15 @@ export function ProspectingAgentBuilder(props: Props) {
                 ref={transcript}
                 className="max-h-[460px] min-h-56 space-y-4 overflow-y-auto p-4"
                 role="log"
-                aria-label={t("Conversa para criar agente")}
+                aria-label={t("Conversation to create an agent")}
                 aria-live="polite"
               >
                 <div className="mr-5 rounded-xl rounded-tl-sm bg-muted p-3 text-sm">
                   <p className="mb-1 text-xs font-medium text-muted-foreground">
-                    {t("Assistente de configuração")}
+                    {t("Setup assistant")}
                   </p>
                   <p>
-                    {t("O que você oferece e o que quer descobrir na conversa com essas empresas?")}
+                    {t("What do you offer, and what do you want to find out when talking with these businesses?")}
                   </p>
                 </div>
                 {session.messages.map((message, index) => (
@@ -427,7 +427,7 @@ export function ProspectingAgentBuilder(props: Props) {
                     }
                   >
                     <p className="mb-1 text-xs font-medium opacity-70">
-                      {message.role === "user" ? t("Você") : t("Assistente de configuração")}
+                      {message.role === "user" ? t("You") : t("Setup assistant")}
                     </p>
                     <p className="break-words whitespace-pre-wrap">{message.content}</p>
                   </div>
@@ -442,14 +442,14 @@ export function ProspectingAgentBuilder(props: Props) {
                     role="status"
                     className="flex items-center justify-between gap-2 text-sm text-muted-foreground"
                   >
-                    <span>{t("Organizando suas escolhas e preparando a próxima pergunta…")}</span>
+                    <span>{t("Organizing your choices and preparing the next question…")}</span>
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
                       onClick={() => controller.current?.abort()}
                     >
-                      {t("Cancelar resposta")}
+                      {t("Cancel reply")}
                     </Button>
                   </div>
                 )}
@@ -478,20 +478,20 @@ export function ProspectingAgentBuilder(props: Props) {
                 }}
               >
                 <Label htmlFor="agent-builder-message" className="sr-only">
-                  {t("Mensagem para configurar o agente")}
+                  {t("Message to configure the agent")}
                 </Label>
                 <Textarea
                   id="agent-builder-message"
                   rows={2}
                   maxLength={3000}
-                  placeholder={t("Conte o que você quer que o agente faça…")}
+                  placeholder={t("Tell us what you want the agent to do…")}
                   value={session.input}
                   disabled={locked}
                   onChange={(event) => store.change({ input: event.target.value })}
                 />
                 <div className="flex justify-end">
                   <Button type="submit" disabled={locked || !session.input.trim()}>
-                    {pending === "chat" ? t("Preparando resposta…") : t("Enviar mensagem")}
+                    {pending === "chat" ? t("Preparing response…") : t("Send message")}
                   </Button>
                 </div>
               </form>
@@ -519,7 +519,7 @@ export function ProspectingAgentBuilder(props: Props) {
         >
           {session.prepared && (
             <p className="text-xs text-muted-foreground">
-              {t("Rascunho salvo e pausado. Você pode testar e ajustar antes de publicar.")}
+              {t("Draft saved and paused. You can test and adjust it before publishing.")}
             </p>
           )}
           {ready && (
@@ -537,11 +537,11 @@ export function ProspectingAgentBuilder(props: Props) {
                   />
                   <span>
                     <span className="block font-medium">
-                      {t("Manter a continuidade do agente neste canal")}
+                      {t("Keep the agent's continuity on this channel")}
                     </span>
                     <span className="mt-1 block text-xs text-muted-foreground">
                       {t(
-                        "Dar continuidade com o mesmo agente, salvo mudança de assunto ou transferência. Esta configuração vale para as conversas deste canal.",
+                        "Continue with the same agent, unless the topic changes or it's transferred. This setting applies to conversations on this channel.",
                       )}
                     </span>
                   </span>
@@ -549,7 +549,7 @@ export function ProspectingAgentBuilder(props: Props) {
               )}
               <p className="text-xs text-muted-foreground">
                 {t(
-                  "Ao publicar, o agente poderá atender mensagens recebidas neste canal. A prospecção começa apenas quando você iniciar a campanha.",
+                  "Once published, the agent will be able to handle messages received on this channel. Prospecting only starts when you launch the campaign.",
                 )}
               </p>
               <Button
@@ -566,14 +566,14 @@ export function ProspectingAgentBuilder(props: Props) {
                 onClick={() => void (recoveringPreparation ? recoverPreparation() : create())}
               >
                 {pending === "create"
-                  ? t("Publicando agente…")
+                  ? t("Publishing agent…")
                   : pending === "prepare"
-                    ? t("Recuperando rascunho…")
+                    ? t("Recovering draft…")
                     : recoveringPreparation
-                      ? t("Recuperar rascunho de teste")
+                      ? t("Recover test draft")
                       : session.uncertain
-                        ? t("Recuperar criação do agente")
-                        : t("Publicar e usar agente")}
+                        ? t("Recover agent creation")
+                        : t("Publish and use agent")}
               </Button>
             </>
           )}
@@ -582,7 +582,7 @@ export function ProspectingAgentBuilder(props: Props) {
               className="block text-xs underline"
               href={`/app/ai/agents/${session.prepared.agent.id}#voice-assistant`}
             >
-              {t("Configurar assistente de voz")}
+              {t("Set up voice assistant")}
             </Link>
           )}
         </AgentSetupSummary>
@@ -593,7 +593,7 @@ export function ProspectingAgentBuilder(props: Props) {
           {session.uncertain && (
             <p>
               {t(
-                "A última criação ainda precisa de confirmação. Recupere a mesma solicitação para evitar outro agente.",
+                "The last creation still needs confirmation. Recover the same request to avoid creating another agent.",
               )}
             </p>
           )}
@@ -605,7 +605,7 @@ export function ProspectingAgentBuilder(props: Props) {
               disabled={busy}
               onClick={() => void send()}
             >
-              {t("Tentar novamente")}
+              {t("Try again")}
             </Button>
           )}
           {store.error && (
@@ -615,7 +615,7 @@ export function ProspectingAgentBuilder(props: Props) {
               variant="outline"
               onClick={() => void store.reload().catch(() => {})}
             >
-              {t("Recarregar conversa salva")}
+              {t("Reload saved conversation")}
             </Button>
           )}
           {session.uncertain && !ready && (
@@ -625,7 +625,7 @@ export function ProspectingAgentBuilder(props: Props) {
               variant="outline"
               onClick={() => void store.reload().catch(() => {})}
             >
-              {t("Consultar criação salva")}
+              {t("Check saved creation")}
             </Button>
           )}
         </div>

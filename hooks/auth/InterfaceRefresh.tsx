@@ -65,7 +65,7 @@ export function InterfaceRefresh({
               });
             } else if (result.data.signature !== expected) {
               router.refresh();
-              toast.info(t("Sua navegação foi atualizada. Você pode continuar nesta tela."), {
+              toast.info(t("Your navigation was updated. You can stay on this screen."), {
                 id: "interface-updated",
               });
             }

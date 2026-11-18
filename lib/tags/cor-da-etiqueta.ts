@@ -89,14 +89,14 @@ export const PALETA_DE_ETIQUETAS: readonly string[] = [
  * (SeletorDeCorDaEtiqueta) rotulam do mesmo mapa.
  */
 export const NOME_DO_TOM: Record<string, string> = {
-  "#ffe629": "Amarelo",
-  "#ffb224": "Âmbar",
-  "#cf3716": "Vermelho",
-  "#00655a": "Verde-água",
-  "#0091ff": "Azul",
-  "#3e63dd": "Índigo",
-  "#ab4aba": "Roxo",
-  "#6f6f6f": "Cinza",
+  "#ffe629": "Yellow",
+  "#ffb224": "Amber",
+  "#cf3716": "Red",
+  "#00655a": "Teal",
+  "#0091ff": "Blue",
+  "#3e63dd": "Indigo",
+  "#ab4aba": "Purple",
+  "#6f6f6f": "Gray",
 };
 
 /**

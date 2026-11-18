@@ -6,7 +6,7 @@ import { modulosLigados } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Agente de IA" };
+export const metadata: Metadata = { title: "AI agent" };
 
 /**
  * Hub da área de IA.
@@ -31,9 +31,9 @@ export default async function AiHubPage() {
       role={activeOrg?.role ?? null}
       interfaceSettings={activeOrg?.interface_settings}
       modulosLigados={await modulosLigados(createAdminClient())}
-      title={traduzir("Agente de IA", idioma)}
+      title={traduzir("AI agent", idioma)}
       subtitle={traduzir(
-        "Tudo que define quem atende por você — e como acompanhar o que ele faz.",
+        "Everything that defines who handles conversations for you — and how to track what it does.",
         idioma,
       )}
       locale={idioma}

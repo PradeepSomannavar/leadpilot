@@ -62,7 +62,7 @@ export const TETO_DA_ULTIMA_FALA = 70;
 
 /** Rótulo do lado na conversa. `direction` é `inbound` (cliente) / `outbound` (nós). */
 function rotulo(direction: string): string {
-  return direction === "inbound" ? "Cliente" : "Atendimento";
+  return direction === "inbound" ? "Client" : "Support";
 }
 
 /**

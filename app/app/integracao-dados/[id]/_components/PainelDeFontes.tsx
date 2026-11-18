@@ -48,15 +48,15 @@ interface Props {
 type Rascunho = { modo: ModoDeFontes; fontes: Fonte[] };
 
 function textoDeContagem(t: (s: string) => string, n: number): string {
-  return n === 1 ? t("1 tabela liberada") : `${n} ${t("tabelas liberadas")}`;
+  return n === 1 ? t("1 table allowed") : `${n} ${t("tables allowed")}`;
 }
 
 function ResumoDoCabecalho({ guardado, carregando, erro }: { guardado: Rascunho | null; carregando: boolean; erro: boolean }) {
   const t = useT();
   if (carregando) return null;
-  if (erro || !guardado) return <Badge variant="error">{t("Não foi possível ler a lista")}</Badge>;
-  if (guardado.modo === "all") return <Badge variant="warning">{t("Tudo liberado")}</Badge>;
-  if (guardado.fontes.length === 0) return <Badge variant="warning">{t("Nada liberado")}</Badge>;
+  if (erro || !guardado) return <Badge variant="error">{t("We couldn't read the list")}</Badge>;
+  if (guardado.modo === "all") return <Badge variant="warning">{t("Everything allowed")}</Badge>;
+  if (guardado.fontes.length === 0) return <Badge variant="warning">{t("Nothing allowed")}</Badge>;
   return <Badge variant="success">{textoDeContagem(t, guardado.fontes.length)}</Badge>;
 }
 
@@ -64,12 +64,12 @@ function ListaSomenteLeitura({ guardado }: { guardado: Rascunho | null }) {
   const t = useT();
   if (!guardado) return null;
   if (guardado.modo === "all") {
-    return <p className="text-sm">{t("Tudo liberado: o assistente enxerga tudo que o usuário do banco enxerga.")}</p>;
+    return <p className="text-sm">{t("Everything allowed: the assistant sees everything the database user sees.")}</p>;
   }
   if (guardado.fontes.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">
-        {t("Nenhuma tabela liberada ainda. Só quem administra a organização pode escolher.")}
+        {t("No table allowed yet. Only whoever manages the organization can choose.")}
       </p>
     );
   }
@@ -106,11 +106,11 @@ function DetalheDaFonte({
   return (
     <div className="space-y-3 border-t bg-muted/30 px-3 py-3 text-sm">
       <label className="block space-y-1">
-        <span className="text-xs font-medium">{t("Descrição para o assistente (opcional)")}</span>
+        <span className="text-xs font-medium">{t("Description for the assistant (optional)")}</span>
         <Input
           value={fonte.descricao}
           maxLength={MAX_DESCRICAO}
-          placeholder={t("Ex.: pedidos dos clientes, com status e valor")}
+          placeholder={t("E.g.: customer orders, with status and amount")}
           onChange={(e) => aplicar((l) => definirDescricao(l, tabela.schema, tabela.nome, e.target.value))}
         />
         <span className="text-xs text-muted-foreground">
@@ -120,13 +120,13 @@ function DetalheDaFonte({
 
       {colunaDoCliente !== null && tabelaSemColunaDoCliente(tabela, colunaDoCliente) && (
         <p className="rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-xs">
-          {t("Esta tabela não tem a coluna que identifica o cliente:")} <code>{colunaDoCliente}</code>.{" "}
-          {t("Nas conversas, o assistente não consegue consultá-la.")}
+          {t("This table doesn't have the column that identifies the customer:")} <code>{colunaDoCliente}</code>.{" "}
+          {t("In conversations, the assistant can't query it.")}
         </p>
       )}
 
       <fieldset className="space-y-2">
-        <legend className="text-xs font-medium">{t("Colunas que o assistente pode ler")}</legend>
+        <legend className="text-xs font-medium">{t("Columns the assistant can read")}</legend>
         <label className="flex items-start gap-2">
           <input
             type="radio"
@@ -135,7 +135,7 @@ function DetalheDaFonte({
             checked={!todasEFuturas}
             onChange={() => aplicar((l) => usarColunasMarcadas(l, tabela, colunaDoCliente))}
           />
-          <span>{t("Só as colunas marcadas (recomendado)")}</span>
+          <span>{t("Only the checked columns (recommended)")}</span>
         </label>
         <label className="flex items-start gap-2">
           <input
@@ -145,11 +145,11 @@ function DetalheDaFonte({
             checked={todasEFuturas}
             onChange={() => aplicar((l) => usarTodasAsColunas(l, tabela.schema, tabela.nome))}
           />
-          <span>{t("Todas, inclusive as que forem criadas depois")}</span>
+          <span>{t("All, including those created later")}</span>
         </label>
         {todasEFuturas ? (
           <p className="rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-xs">
-            {t("Uma coluna nova (por exemplo, uma senha) passaria a ser lida sem ninguém marcar.")}
+            {t("A new column (for example, a password) would start being read without anyone checking it.")}
           </p>
         ) : (
           <ul className="grid gap-1 sm:grid-cols-2">
@@ -158,7 +158,7 @@ function DetalheDaFonte({
               const marcada = marcadas.has(coluna);
               return (
                 <li key={coluna}>
-                  <label className="flex items-center gap-2" title={ehDoCliente ? t("Coluna que identifica o cliente: precisa ficar liberada") : undefined}>
+                  <label className="flex items-center gap-2" title={ehDoCliente ? t("Column that identifies the customer: must stay allowed") : undefined}>
                     <input
                       type="checkbox"
                       className="h-4 w-4 shrink-0 rounded-md border-border accent-primary"
@@ -227,7 +227,7 @@ export function PainelDeFontes({ connectionId, canWrite, colunaDoCliente, aberto
       const resposta = await salvarFontes(connectionId, { source_mode: atual.modo, sources: atual.fontes });
       qc.setQueryData(fontesQueryKey(connectionId), resposta);
       setAlteracoes(null);
-      toast.success(t("Lista salva. O assistente já usa a nova lista."));
+      toast.success(t("List saved. The assistant is already using the new list."));
       await Promise.all([
         qc.invalidateQueries({ queryKey: conexoesExternasQueryKey }),
         qc.invalidateQueries({ queryKey: catalogoExternoQueryKey(connectionId) }),
@@ -252,7 +252,7 @@ export function PainelDeFontes({ connectionId, canWrite, colunaDoCliente, aberto
       >
         <span className="flex items-center gap-2">
           {aberto ? <CaretDown size={14} aria-hidden /> : <CaretRight size={14} aria-hidden />}
-          <span className="font-medium">{t("O que o assistente pode ver")}</span>
+          <span className="font-medium">{t("What the assistant can see")}</span>
         </span>
         <ResumoDoCabecalho guardado={guardado} carregando={salvas.isLoading} erro={salvas.isError} />
       </button>
@@ -261,25 +261,25 @@ export function PainelDeFontes({ connectionId, canWrite, colunaDoCliente, aberto
         <div className="space-y-4 border-t p-4">
           {!canWrite && (
             <>
-              <p className="text-sm text-muted-foreground">{t("Só quem administra a organização altera esta lista.")}</p>
+              <p className="text-sm text-muted-foreground">{t("Only whoever manages the organization changes this list.")}</p>
               <ListaSomenteLeitura guardado={guardado} />
             </>
           )}
 
           {canWrite && salvas.isLoading && (
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <CircleNotch size={16} className="animate-spin" aria-hidden /> {t("Lendo a lista…")}
+              <CircleNotch size={16} className="animate-spin" aria-hidden /> {t("Reading the list…")}
             </div>
           )}
 
           {canWrite && atual && (
             <>
               <p className="text-sm text-muted-foreground">
-                {t("Marque as tabelas que o assistente pode consultar neste banco. O que não estiver marcado, ele não enxerga.")}
+                {t("Check the tables the assistant can query in this database. Whatever isn't checked, it doesn't see.")}
               </p>
 
               <fieldset className="space-y-2">
-                <legend className="sr-only">{t("Modo")}</legend>
+                <legend className="sr-only">{t("Mode")}</legend>
                 <label className="flex items-start gap-2 text-sm">
                   <input
                     type="radio"
@@ -288,7 +288,7 @@ export function PainelDeFontes({ connectionId, canWrite, colunaDoCliente, aberto
                     checked={atual.modo === "list"}
                     onChange={() => editar({ modo: "list" })}
                   />
-                  <span>{t("Só o que eu marcar (recomendado)")}</span>
+                  <span>{t("Only what I check (recommended)")}</span>
                 </label>
                 <label className="flex items-start gap-2 text-sm">
                   <input
@@ -298,24 +298,24 @@ export function PainelDeFontes({ connectionId, canWrite, colunaDoCliente, aberto
                     checked={atual.modo === "all"}
                     onChange={() => editar({ modo: "all" })}
                   />
-                  <span>{t("Tudo que o usuário do banco enxerga")}</span>
+                  <span>{t("Everything the database user sees")}</span>
                 </label>
               </fieldset>
 
               {atual.modo === "all" && (
                 <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
                   <p className="font-medium">
-                    {t("O assistente enxerga todas as tabelas que o usuário do banco enxerga.")}
+                    {t("The assistant sees all the tables the database user sees.")}
                   </p>
                   <p className="mt-1 text-xs">
-                    {t("Se houver dados sensíveis (senhas, chaves), crie no banco um usuário de leitura só com o que ele precisa, ou volte para \"Só o que eu marcar\".")}
+                    {t("If there's sensitive data (passwords, keys), create a read user in the database with only what it needs, or go back to \"Only what I check\".")}
                   </p>
                 </div>
               )}
 
               {atual.modo === "list" && guardado !== null && guardado.modo === "list" && guardado.fontes.length === 0 && (
                 <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
-                  {t("Falta escolher o que o assistente pode ler. Até lá, ele não enxerga nada deste banco.")}
+                  {t("You still need to choose what the assistant can read. Until then, it doesn't see anything in this database.")}
                 </div>
               )}
 
@@ -325,8 +325,8 @@ export function PainelDeFontes({ connectionId, canWrite, colunaDoCliente, aberto
                     <Input
                       className="h-8 w-64"
                       value={busca}
-                      placeholder={t("Buscar tabela ou view")}
-                      aria-label={t("Buscar tabela ou view")}
+                      placeholder={t("Search table or view")}
+                      aria-label={t("Search table or view")}
                       onChange={(e) => setBusca(e.target.value)}
                     />
                     <label className="flex items-center gap-2 text-sm">
@@ -336,7 +336,7 @@ export function PainelDeFontes({ connectionId, canWrite, colunaDoCliente, aberto
                         checked={soViews}
                         onChange={(e) => setSoViews(e.target.checked)}
                       />
-                      {t("Só views")}
+                      {t("Views only")}
                     </label>
                     <Button
                       type="button"
@@ -347,11 +347,11 @@ export function PainelDeFontes({ connectionId, canWrite, colunaDoCliente, aberto
                         const r = marcarVisiveis(atual.fontes, visiveis, colunaDoCliente);
                         editar({ fontes: r.lista });
                         if (r.cortadas > 0) {
-                          toast.info(t("Algumas tabelas não foram marcadas (limite de 200 fontes, ou tabela sem colunas)."));
+                          toast.info(t("Some tables weren't checked (limit of 200 sources, or table without columns)."));
                         }
                       }}
                     >
-                      {t("Marcar todas as visíveis")}
+                      {t("Check all visible")}
                     </Button>
                     <Button
                       type="button"
@@ -360,32 +360,32 @@ export function PainelDeFontes({ connectionId, canWrite, colunaDoCliente, aberto
                       disabled={visiveis.length === 0}
                       onClick={() => editar({ fontes: desmarcarVisiveis(atual.fontes, visiveis) })}
                     >
-                      {t("Desmarcar as visíveis")}
+                      {t("Uncheck visible")}
                     </Button>
                     {contagem && (
                       <span className="ml-auto text-sm text-muted-foreground">
-                        {contagem.liberadas} / {contagem.total} {t("liberadas")}
+                        {contagem.liberadas} / {contagem.total} {t("allowed")}
                       </span>
                     )}
                   </div>
 
                   {catalogo.isLoading && (
                     <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                      <CircleNotch size={16} className="animate-spin" aria-hidden /> {t("Lendo o catálogo…")}
+                      <CircleNotch size={16} className="animate-spin" aria-hidden /> {t("Reading the catalog…")}
                     </div>
                   )}
 
                   {catalogo.isError && (
                     <div className="flex flex-wrap items-center gap-2 text-sm text-destructive">
-                      <span>{t("Não foi possível ler o catálogo do banco agora. Confira a conexão e tente de novo.")}</span>
+                      <span>{t("We couldn't read the database catalog right now. Check the connection and try again.")}</span>
                       <Button type="button" variant="outline" size="sm" onClick={() => catalogo.refetch()}>
-                        {t("Tentar de novo")}
+                        {t("Try again")}
                       </Button>
                     </div>
                   )}
 
                   {catalogo.isSuccess && tabelas.length === 0 && (
-                    <p className="text-sm text-muted-foreground">{t("Este banco não tem tabelas visíveis.")}</p>
+                    <p className="text-sm text-muted-foreground">{t("This database has no visible tables.")}</p>
                   )}
 
                   <div className="max-h-[420px] space-y-3 overflow-y-auto">
@@ -405,7 +405,7 @@ export function PainelDeFontes({ connectionId, canWrite, colunaDoCliente, aberto
                                     className="h-4 w-4 shrink-0 rounded-md border-border accent-primary"
                                     checked={fonte !== undefined}
                                     onChange={() => aplicar((l) => alternarTabela(l, tabela, colunaDoCliente))}
-                                    aria-label={`${t("Liberar")} ${nomeCompleto}`}
+                                    aria-label={`${t("Release")} ${nomeCompleto}`}
                                   />
                                   <span className="min-w-0 flex-1 truncate text-sm">{tabela.nome}</span>
                                   {tabela.tipo === "view" && <Badge variant="neutral">{t("view")}</Badge>}
@@ -417,7 +417,7 @@ export function PainelDeFontes({ connectionId, canWrite, colunaDoCliente, aberto
                                       aria-expanded={expandida === nomeCompleto}
                                       onClick={() => setExpandida(expandida === nomeCompleto ? null : nomeCompleto)}
                                     >
-                                      {t("Detalhes")}
+                                      {t("Details")}
                                     </Button>
                                   )}
                                 </div>
@@ -439,7 +439,7 @@ export function PainelDeFontes({ connectionId, canWrite, colunaDoCliente, aberto
 
                   {sumidas.length > 0 && (
                     <div className="space-y-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-3">
-                      <p className="text-sm font-medium">{t("Marcadas, mas não encontradas no banco")}</p>
+                      <p className="text-sm font-medium">{t("Checked, but not found in the database")}</p>
                       <ul className="space-y-1">
                         {sumidas.map((f) => (
                           <li key={`${f.schema}.${f.tabela}`} className="flex items-center justify-between gap-2 text-sm">
@@ -447,7 +447,7 @@ export function PainelDeFontes({ connectionId, canWrite, colunaDoCliente, aberto
                               <span className="truncate">
                                 {f.schema}.{f.tabela}
                               </span>
-                              <Badge variant="warning">{t("não encontrada no banco")}</Badge>
+                              <Badge variant="warning">{t("not found in the database")}</Badge>
                             </span>
                             <Button
                               type="button"
@@ -459,7 +459,7 @@ export function PainelDeFontes({ connectionId, canWrite, colunaDoCliente, aberto
                                 })
                               }
                             >
-                              {t("Remover da lista")}
+                              {t("Remove from the list")}
                             </Button>
                           </li>
                         ))}
@@ -470,13 +470,13 @@ export function PainelDeFontes({ connectionId, canWrite, colunaDoCliente, aberto
               )}
 
               <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
-                <span className="text-xs text-muted-foreground">{mudou ? t("Alterações não salvas") : ""}</span>
+                <span className="text-xs text-muted-foreground">{mudou ? t("Unsaved changes") : ""}</span>
                 <div className="flex gap-2">
                   <Button type="button" variant="ghost" size="sm" disabled={!mudou || salvando} onClick={() => setAlteracoes(null)}>
-                    {t("Descartar alterações")}
+                    {t("Discard changes")}
                   </Button>
                   <Button type="button" size="sm" disabled={!podeSalvar} onClick={salvar}>
-                    {salvando ? t("Salvando…") : t("Salvar")}
+                    {salvando ? t("Saving…") : t("Save")}
                   </Button>
                 </div>
               </div>

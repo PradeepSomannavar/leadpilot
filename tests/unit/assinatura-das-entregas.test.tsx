@@ -141,7 +141,7 @@ describe("a tela, ao lado do interruptor", () => {
     render(<FormularioDeComportamento inicial={DESLIGADO} assinatura={SIM} />);
     const bloco = screen.getByTestId("assinatura-das-entregas").textContent;
     expect(bloco).toContain("chegaram assinadas: sim (última em 06/10/2026, 09:00)");
-    expect(bloco).toContain("Pode ligar: o WhatsApp já assina.");
+    expect(bloco).toContain("You can turn it on: WhatsApp already signs.");
   });
 
   it("sim + interruptor já ligado: não sugere", () => {

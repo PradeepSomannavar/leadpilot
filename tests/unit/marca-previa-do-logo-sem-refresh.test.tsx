@@ -75,7 +75,7 @@ function pintar(props: Partial<Parameters<typeof CampoDeLogo>[0]> = {}) {
       escopo="instalacao"
       logoDaCamada={{ url: null }}
       logoHerdado={null}
-      origemDoHerdado="do arquivo de instalação do servidor"
+      origemDoHerdado="from the server's install file"
       nomeEmVigor="DeskcommCRM"
       {...props}
     />,
@@ -156,7 +156,7 @@ describe("a prévia do logo não espera o router.refresh()", () => {
         escopo="instalacao"
         logoDaCamada={{ url: null }}
         logoHerdado={URL_HERDADA}
-        origemDoHerdado="do arquivo de instalação do servidor"
+        origemDoHerdado="from the server's install file"
         nomeEmVigor="DeskcommCRM"
       />,
     );

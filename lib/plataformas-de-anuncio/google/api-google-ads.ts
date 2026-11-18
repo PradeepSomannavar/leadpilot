@@ -324,7 +324,7 @@ export async function lerCampanhas(
 ): Promise<RespostaDaApiGoogle<CampanhaGoogle[]>> {
   const data = /^\d{4}-\d{2}-\d{2}$/;
   if (!data.test(periodo.de) || !data.test(periodo.ate))
-    return { ok: false, falha: "recusado", detalhe: "Período inválido." };
+    return { ok: false, falha: "recusado", detalhe: "Invalid period." };
   const resposta = await chamar(conexao, "googleAds:search", {
     query: `SELECT campaign.id, campaign.name, campaign.status, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions FROM campaign WHERE segments.date BETWEEN '${periodo.de}' AND '${periodo.ate}' AND campaign.status != 'REMOVED' ORDER BY metrics.cost_micros DESC LIMIT 200`,
   });

@@ -72,14 +72,14 @@ export interface EtapaDoFunil {
  * vermelho.
  */
 export const RECUSA_DE_TROCA_DE_FUNIL =
-  "Move cross-pipeline não é permitido. Use POST /api/v1/leads/[id]/clone para levar o negócio a outro funil.";
+  "Cross-pipeline move isn't allowed. Use POST /api/v1/leads/[id]/clone to move the deal to another pipeline.";
 
 /** Recusa da rota quando o funil de destino não existe na organização. */
-export const FUNIL_DE_DESTINO_NAO_ENCONTRADO = "Funil de destino não encontrado.";
+export const FUNIL_DE_DESTINO_NAO_ENCONTRADO = "Destination pipeline not found.";
 
 /** Recusa da rota quando a origem não tem onde fechar (antes de criar o clone). */
 export const ORIGEM_SEM_ETAPA_DE_PERDA =
-  "O funil de origem não tem etapa de perda para encerrar o negócio.";
+  "The source pipeline has no loss stage to close the deal.";
 
 export interface Recusa {
   status: number;
@@ -115,14 +115,14 @@ export function recusaTrocaDeFunil(
     return {
       status: 422,
       code: "pipeline_unchanged",
-      texto: "O negócio já está neste funil. Para trocar de etapa use /api/v1/leads/[id]/move.",
+      texto: "The deal is already in this pipeline. To change stages, use /api/v1/leads/[id]/move.",
     };
   }
   if (origem.status !== "open" && modo !== "novo_negocio") {
     return {
       status: 422,
       code: "lead_not_open",
-      texto: "Só um negócio aberto pode ser levado para outro funil.",
+      texto: "Only an open deal can be moved to another pipeline.",
     };
   }
   return null;
@@ -150,7 +150,7 @@ export function escolheEtapaDeDestino(
         ok: false,
         status: 422,
         code: "stage_pipeline_mismatch",
-        texto: "A etapa não pertence ao funil de destino.",
+        texto: "The stage doesn't belong to the destination pipeline.",
       };
     }
     if (encontrada.is_won || encontrada.is_lost) {
@@ -158,7 +158,7 @@ export function escolheEtapaDeDestino(
         ok: false,
         status: 422,
         code: "stage_destino_terminal",
-        texto: "A etapa de destino é de fechamento: escolha uma etapa aberta do funil.",
+        texto: "The destination stage is a closing stage: choose an open stage in the pipeline.",
       };
     }
     return { ok: true, etapa: encontrada };
@@ -173,7 +173,7 @@ export function escolheEtapaDeDestino(
       ok: false,
       status: 422,
       code: "pipeline_without_initial_stage",
-      texto: "O funil de destino não tem etapa aberta para receber o negócio.",
+      texto: "The destination pipeline has no open stage to receive the deal.",
     };
   }
   return { ok: true, etapa: inicial };

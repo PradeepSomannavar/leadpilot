@@ -158,7 +158,7 @@ vi.mock("@/lib/agenda/vinculo-da-marcacao", () => ({
 
 const TIPO = {
   id: "tipo-1",
-  nome: "Consulta",
+  nome: "Consultation",
   duracaoMin: 30,
   donoId: null,
   localKind: null,
@@ -272,7 +272,7 @@ describe("a agenda mostra o título que veio do banco", () => {
       {
         id: "a1",
         revision: 1,
-        titulo: "OS 1234 · Atendimento fulano",
+        titulo: "WO 1234 · Appointment for John",
         responsavelId: "",
         comeca: "2026-09-16T13:00:00.000Z",
         termina: "2026-09-16T13:30:00.000Z",
@@ -281,7 +281,7 @@ describe("a agenda mostra o título que veio do banco", () => {
       },
     ]);
 
-    expect(screen.getAllByText("OS 1234 · Atendimento fulano").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("WO 1234 · Appointment for John").length).toBeGreaterThan(0);
   });
 });
 

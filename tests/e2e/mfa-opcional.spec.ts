@@ -76,7 +76,7 @@ async function entrar(page: Page): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(SENHA);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
 }
 
 /** O bloqueador de tela cheia, pelo texto que só ele mostra. */
@@ -101,7 +101,7 @@ test.describe("a verificação em duas etapas é escolha, não imposição", () 
     await page.waitForURL(/\/app\//, { timeout: 30_000 });
     await page.goto("/app/settings/security");
 
-    await expect(page.getByText("Desativada")).toBeVisible();
+    await expect(page.getByText("Disabled")).toBeVisible();
     await page.getByRole("button", { name: /^ativar$/i }).click();
 
     await expect(page.getByRole("heading", { name: BLOQUEADOR })).toBeVisible();

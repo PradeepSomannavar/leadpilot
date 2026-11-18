@@ -120,7 +120,7 @@ export const datasDosNegociosQuerySchema = z
         ctx.addIssue({
           code: "custom",
           path: [lado],
-          message: "Data de calendário inválida.",
+          message: "Invalid calendar date.",
           params: { codigo: CODIGO_DATA_DE_CALENDARIO_INVALIDA },
         });
       }

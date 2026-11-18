@@ -107,7 +107,7 @@ const EVENTO_META: InboundMessageEvent = {
   phoneNumberId: "phone-1",
   externalId: "wamid.CARIMBO",
   from: "5519999999999",
-  profileName: "Cliente",
+  profileName: "Client",
   sentAt: new Date("2026-09-15T12:00:00.000Z"),
   type: "text",
   text: "oi, tudo bem?",
@@ -179,7 +179,7 @@ describe("canal intermediado (Zernio): carimbo que falha vira registro", () => {
           text: "oi",
           sentAt: "2026-09-15T12:00:00.000Z",
           attachments: [],
-          sender: { phoneNumber: "+5519999999999", name: "Cliente" },
+          sender: { phoneNumber: "+5519999999999", name: "Client" },
         },
       },
     });

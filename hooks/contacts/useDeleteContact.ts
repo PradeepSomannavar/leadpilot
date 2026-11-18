@@ -22,8 +22,8 @@ export function mensagemDeBloqueioPorVinculo(
   const n = porTabela?.calendar_appointments;
   if (typeof n !== "number" || n < 1) return null;
   return n === 1
-    ? t("Este contato tem 1 compromisso na Agenda. Cancele ou apague o compromisso antes de excluir.")
-    : t("Este contato tem {n} compromissos na Agenda. Cancele ou apague os compromissos antes de excluir.").replace(
+    ? t("This contact has 1 appointment in the Calendar. Cancel or delete the appointment before deleting the contact.")
+    : t("This contact has {n} appointments in the Calendar. Cancel or delete the appointments before deleting the contact.").replace(
         "{n}",
         String(n),
       );
@@ -35,7 +35,7 @@ function toastDeBloqueioPorVinculo(err: ApiError): boolean {
   if (!mensagem) return false;
   toast.error(mensagem, {
     action: {
-      label: t("Abrir Agenda"),
+      label: t("Open Calendar"),
       onClick: () => {
         window.location.href = "/app/agenda";
       },

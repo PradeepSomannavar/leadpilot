@@ -20,7 +20,7 @@ const MOTIVOS: Record<string, string> = {
   user_ended: 'Quem ligou desligou antes de alguém atender.',
   declined: 'A chamada foi recusada.',
   rejected: 'A chamada foi recusada.',
-  timeout: 'O telefone tocou e ninguém atendeu.',
+  timeout: 'The phone rang and nobody answered.',
   busy: 'A linha estava ocupada.',
   cancelled: 'A chamada foi cancelada.',
   canceled: 'A chamada foi cancelada.',

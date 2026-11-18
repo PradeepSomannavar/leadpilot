@@ -59,15 +59,15 @@ export function FormularioDoGoogle({
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-6 p-6">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">{t("Google Agenda desta instalação")}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("Google Calendar for this installation")}</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          {t("Com estas duas informações, quem atende consegue conectar a agenda pessoal do Google e ver os compromissos do CRM lá. Elas valem para a instalação inteira — cada pessoa conecta a conta dela depois, sozinha.")}
+          {t("With these two pieces of information, whoever handles support can connect their personal Google calendar and see the CRM's appointments there. They apply to the whole installation — each person connects their own account afterward, on their own.")}
         </p>
       </header>
 
       <Card className="flex flex-col gap-4 p-4">
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="redirect">{t("Endereço de retorno")}</Label>
+          <Label htmlFor="redirect">{t("Redirect URL")}</Label>
           {/*
             O valor que precisa estar registrado no console do Google, pronto
             para copiar. Ele é comparado BYTE A BYTE pelo Google, então digitar à
@@ -93,24 +93,24 @@ export function FormularioDoGoogle({
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="client-secret">{t("Chave secreta do cliente")}</Label>
+          <Label htmlFor="client-secret">{t("Client secret key")}</Label>
           <Input
             id="client-secret"
             data-testid="google-client-secret"
             type="password"
             value={clientSecret}
             onChange={(e) => setClientSecret(e.target.value)}
-            placeholder={temSegredoSalvo ? "••••••••  (já cadastrada)" : "GOCSPX-…"}
+            placeholder={temSegredoSalvo ? "••••••••  (already registered)" : "GOCSPX-…"}
           />
           {secretComFormatoRuim ? (
             <p data-testid="google-secret-formato-ruim" className="text-xs text-warning">
-              {t("Essa chave tem aspas, vírgula ou espaço — sinal de que veio colada junto com o resto do arquivo. Copie só o valor que começa com GOCSPX-, sem nada colado depois.")}
+              {t("This key has quotes, commas or spaces — a sign it was pasted together with the rest of the file. Copy only the value that starts with GOCSPX-, with nothing pasted after it.")}
             </p>
           ) : (
             <p className="text-xs text-muted-foreground">
               {temSegredoSalvo
-                ? t("Já existe uma chave cadastrada. Deixe em branco para mantê-la, ou digite uma nova para substituir.")
-                : t("Ela é guardada cifrada e nunca volta a aparecer nesta tela.")}
+                ? t("A key is already registered. Leave it blank to keep it, or enter a new one to replace it.")
+                : t("It's stored encrypted and never appears on this screen again.")}
             </p>
           )}
         </div>
@@ -126,7 +126,7 @@ export function FormularioDoGoogle({
             data-testid="google-tem-no-ambiente"
             className="rounded-md border border-border bg-muted/30 p-3 text-xs text-muted-foreground"
           >
-            {t("Esta instalação já tem as credenciais no arquivo de configuração do servidor. O que você salvar aqui passa a valer no lugar delas; apagar o que está aqui faz o sistema voltar a usar as do arquivo.")}
+            {t("This installation already has credentials in the server's configuration file. What you save here takes their place; deleting what's here makes the system go back to using the ones from the file.")}
           </p>
         ) : null}
 
@@ -138,13 +138,13 @@ export function FormularioDoGoogle({
             passe do cron e exige reconexão manual. É comportamento do Google, e
             silencioso se a tela não avisar.
           */}
-          <strong className="font-semibold text-text">{t("Ao trocar uma credencial já em uso:")}</strong>{" "}
-          {t("quem já conectou a agenda vai precisar conectar de novo. O Google invalida as autorizações antigas quando o aplicativo muda — não há como evitar, e ninguém perde compromisso por isso.")}
+          <strong className="font-semibold text-text">{t("When changing a credential already in use:")}</strong>{" "}
+          {t("anyone who already connected their calendar will need to connect it again. Google invalidates old authorizations when the app changes — there's no way to avoid it, and nobody loses an appointment because of it.")}
         </p>
 
         <div className="flex items-center justify-between gap-3">
           <span className="text-xs text-muted-foreground">
-            {atualizadoEm ? `Última alteração em ${atualizadoEm}.` : t("Nunca configurado por aqui.")}
+            {atualizadoEm ? `Última alteração em ${atualizadoEm}.` : t("Never configured here.")}
           </span>
           <Button
             data-testid="google-salvar"
@@ -162,13 +162,13 @@ export function FormularioDoGoogle({
                   toast.error(t(ehRecusaDeEscrita(r.error) ? MENSAGEM_DA_RECUSA_DE_ESCRITA[r.error] : r.error));
                   return;
                 }
-                toast.success(t("Credenciais do Google salvas."));
+                toast.success(t("Google credentials saved."));
                 setClientSecret("");
                 router.refresh();
               })
             }
           >
-            {salvando ? "Salvando…" : "Salvar"}
+            {salvando ? "Saving…" : "Save"}
           </Button>
         </div>
       </Card>

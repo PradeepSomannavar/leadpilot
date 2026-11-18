@@ -65,11 +65,11 @@ describe("MfaForm — a espera tem teto", () => {
     });
 
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "Não recebemos a resposta do servidor. Recarregue a página para tentar de novo.",
+      "We didn't receive the server's response. Reload the page to try again.",
     );
     // E, o que mais importa: o botão VOLTOU e o campo do código deixou de
     // estar `disabled`. Preso em "Verificando…", não havia o que fazer.
-    expect(screen.getByRole("button", { name: "Verificar" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Verify" })).toBeInTheDocument();
     expect(screen.getByLabelText("Dígito 1")).toBeEnabled();
   });
 
@@ -85,7 +85,7 @@ describe("MfaForm — a espera tem teto", () => {
       await vi.advanceTimersByTimeAsync(100);
     });
 
-    expect(screen.getByRole("alert")).toHaveTextContent("Código inválido. Tente novamente.");
+    expect(screen.getByRole("alert")).toHaveTextContent("Invalid code. Try again.");
   });
 });
 

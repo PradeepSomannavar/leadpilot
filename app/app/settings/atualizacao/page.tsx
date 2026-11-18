@@ -4,7 +4,7 @@ import { CabecalhoDaSubTela } from "@/components/settings/CabecalhoDaSubTela";
 import { exigirProvaDeMfa, loadAuthUser, mfaEmDividaEstrita } from "@/lib/auth/server";
 import { UpdatePanel } from "./_components/UpdatePanel";
 
-export const metadata = { title: "Atualização do sistema" };
+export const metadata = { title: "System update" };
 export const dynamic = "force-dynamic";
 
 /**

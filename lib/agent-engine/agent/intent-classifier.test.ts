@@ -57,7 +57,7 @@ describe('buildClassifierPrompt', () => {
     // Os fatos chegam aqui como o turno os lê: pelo `montarFatosDoCrm`, que
     // passa cada nome pelo scrub antes do corte.
     const comDado = buildClassifierPrompt(members, 'oi', [], montarFatosDoCrm(
-      [{ funil: 'Vendas', etapa: 'Ligar 11 98765-4321' }],
+      [{ funil: 'Sales', etapa: 'Ligar 11 98765-4321' }],
       ['cpf 123.456.789-09', 'ana@exemplo.com'],
     ));
     expect(comDado).toContain('Fatos do CRM deste contato');

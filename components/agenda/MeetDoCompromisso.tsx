@@ -70,46 +70,46 @@ export function MeetDoCompromisso({
     },
   });
   const stateLabel: Record<string, string> = {
-    not_requested: "Link ainda não solicitado",
-    pending: "Criando link do Google Meet",
-    ready: "Link do Google Meet pronto",
-    failed: "Não foi possível confirmar o link",
-    cancelled: "Solicitação de link cancelada",
+    not_requested: "Link not requested yet",
+    pending: "Creating Google Meet link",
+    ready: "Google Meet link ready",
+    failed: "Couldn't confirm the link",
+    cancelled: "Link request canceled",
   };
   const deliveryLabel: Record<string, string> = ehMeet
     ? {
-        none: "Link não enviado ainda.",
-        waiting_for_link: "Envio autorizado: aguardando o link ficar pronto.",
-        queued: "Link aguardando envio nesta conversa.",
-        sent: "Link enviado na conversa autorizada.",
+        none: "Link not sent yet.",
+        waiting_for_link: "Sending authorized: waiting for the link to be ready.",
+        queued: "Link waiting to be sent in this conversation.",
+        sent: "Link sent in the authorized conversation.",
         blocked:
-          "Entrega impedida. Confira o atendimento e o canal antes de autorizar novamente.",
-        stale: "O atendimento mudou. Autorize uma nova entrega na conversa desejada.",
-        failed: "O envio falhou. Confira o canal e tente novamente.",
+          "Delivery blocked. Check the conversation and the channel before authorizing again.",
+        stale: "The conversation changed. Authorize a new delivery in the conversation you want.",
+        failed: "Sending failed. Check the channel and try again.",
       }
     : {
         // Sem Meet o que sai são os DADOS do compromisso, e nenhuma frase fala
         // de link — inclusive a da fila: não há link para esperar.
-        none: "Dados não enviados ainda.",
-        waiting_for_link: "Envio autorizado: aguardando a vez na fila.",
-        queued: "Dados aguardando envio nesta conversa.",
-        sent: "Dados enviados na conversa autorizada.",
+        none: "Data not sent yet.",
+        waiting_for_link: "Send authorized: waiting for its turn in the queue.",
+        queued: "Data waiting to be sent in this conversation.",
+        sent: "Data sent in the authorized conversation.",
         blocked:
-          "Entrega impedida. Confira o atendimento e o canal antes de autorizar novamente.",
-        stale: "O atendimento mudou. Autorize uma nova entrega na conversa desejada.",
-        failed: "O envio falhou. Confira o canal e tente novamente.",
+          "Delivery blocked. Check the conversation and the channel before authorizing again.",
+        stale: "The conversation changed. Authorize a new delivery in the conversation you want.",
+        failed: "Sending failed. Check the channel and try again.",
       };
   return (
     <section
       className="mt-3 space-y-3 rounded-md border p-3"
-      aria-label={t(ehMeet ? "Google Meet" : "Mandar ao cliente")}
+      aria-label={t(ehMeet ? "Google Meet" : "Send to client")}
     >
-      <h3 className="text-sm font-medium">{t(ehMeet ? "Google Meet" : "Mandar ao cliente")}</h3>
+      <h3 className="text-sm font-medium">{t(ehMeet ? "Google Meet" : "Send to client")}</h3>
       {/* O estado do LINK só existe onde há link a criar. Num compromisso
           presencial esta linha diria "Link ainda não solicitado" para sempre. */}
       {ehMeet ? (
         <p role="status" className="text-sm">
-          {t(stateLabel[meeting.state] ?? "Link ainda não solicitado")}
+          {t(stateLabel[meeting.state] ?? "Link not requested yet")}
         </p>
       ) : null}
       {meeting.state === "ready" && meeting.url && (
@@ -120,7 +120,7 @@ export function MeetDoCompromisso({
             target="_blank"
             rel="noopener noreferrer"
           >
-            {t("Abrir reunião")}
+            {t("Open meeting")}
           </a>
           <Button
             size="sm"
@@ -131,11 +131,11 @@ export function MeetDoCompromisso({
               setCopyFailed(!success);
             }}
           >
-            {t(copied ? "Link copiado" : "Copiar link")}
+            {t(copied ? "Link copied" : "Copy link")}
           </Button>
           {copyFailed && (
             <p role="alert" className="w-full text-sm">
-              {t("Não foi possível copiar. Use o link de abrir reunião para acessar a sala.")}
+              {t("Couldn't copy. Use the open meeting link to access the room.")}
             </p>
           )}
         </div>
@@ -154,8 +154,8 @@ export function MeetDoCompromisso({
         >
           {t(
             meeting.error === "google_failure"
-              ? "Tentar criar link novamente"
-              : "Verificar link novamente",
+              ? "Try creating the link again"
+              : "Check the link again",
           )}
         </Button>
       )}
@@ -163,13 +163,13 @@ export function MeetDoCompromisso({
         {t(
           (meeting.delivery_error ? meetingDeliveryErrors[meeting.delivery_error] : null) ??
             deliveryLabel[meeting.delivery_state] ??
-            (ehMeet ? "Link não enviado ainda." : "Dados não enviados ainda."),
+            (ehMeet ? "Link not sent yet." : "Data not sent yet."),
         )}
       </p>
       {meeting.can_manage && meeting.state !== "cancelled" && (
         <div className="space-y-2">
           <label htmlFor={`meet-destination-${id}`} className="block text-sm">
-            {t(ehMeet ? "Conversa que receberá o link" : "Conversa que receberá os dados")}
+            {t(ehMeet ? "Conversation that will receive the link" : "Conversation that will receive the data")}
           </label>
           <select
             id={`meet-destination-${id}`}
@@ -179,7 +179,7 @@ export function MeetDoCompromisso({
             disabled={!meeting.destinations.length || action.isPending}
           >
             {!meeting.destinations.length && (
-              <option value="">{t("Nenhum atendimento aberto para este contato")}</option>
+              <option value="">{t("No open conversation for this contact")}</option>
             )}
             {meeting.destinations.map((d) => (
               <option key={d.id} value={d.id}>
@@ -197,14 +197,14 @@ export function MeetDoCompromisso({
           >
             {t(
               aguardando
-                ? "Envio já autorizado"
+                ? "Sending already authorized"
                 : jaEnviado
-                  ? "Enviar de novo"
+                  ? "Send again"
                   : !ehMeet
-                    ? "Mandar ao cliente"
+                    ? "Send to client"
                     : meeting.state === "ready"
-                      ? "Enviar link ao cliente"
-                      : "Enviar quando ficar pronto",
+                      ? "Send link to client"
+                      : "Send when ready",
             )}
           </Button>
           {confirmando ? (
@@ -215,14 +215,14 @@ export function MeetDoCompromisso({
                aberto para mandar duas vezes. */
             <div
               role="dialog"
-              aria-label={t("Confirmar reenvio")}
+              aria-label={t("Confirm resend")}
               className="rounded-md border p-3 text-sm"
             >
               <p>
                 {t(
                   ehMeet
-                    ? "Mandar de novo o link desta reunião para o cliente?"
-                    : "Mandar de novo os dados deste compromisso para o cliente?",
+                    ? "Send this meeting's link to the client again?"
+                    : "Send this appointment's data to the client again?",
                 )}
               </p>
               <div className="mt-2 flex gap-2">
@@ -233,10 +233,10 @@ export function MeetDoCompromisso({
                     action.mutate("resend");
                   }}
                 >
-                  {t("Mandar de novo")}
+                  {t("Send again")}
                 </Button>
                 <Button size="sm" variant="ghost" onClick={() => setConfirmando(false)}>
-                  {t("Cancelar")}
+                  {t("Cancel")}
                 </Button>
               </div>
             </div>

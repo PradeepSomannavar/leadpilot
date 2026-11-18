@@ -35,7 +35,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { DICIONARIO, traduzir } from "@/lib/i18n/dicionario";
+import { traduzir } from "@/lib/i18n/dicionario";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
 import { buildCardInput } from "@/lib/kanban/card-state";
 import type { Stage } from "@/lib/kanban/types";
@@ -94,7 +94,7 @@ const STAGE: Stage = {
   id: ETAPA,
   organization_id: "org-1",
   pipeline_id: FUNIL,
-  name: "Novo",
+  name: "New",
   slug: "novo",
   position: 0,
   color: null,
@@ -135,19 +135,19 @@ const LEAD = {
  * uma frase que não esteja na fonte única.
  */
 const TEXTOS_DO_CARD = [
-  "Novo negócio",
-  "Abra um negócio para um contato neste funil.",
-  "Negócio criado",
-  "Criar negócio",
-  "Sem contato, este negócio não recebe WhatsApp nem entra nas automações.",
-  "Nenhum negócio neste funil ainda.",
-  "Negócio",
-  "Ações do negócio",
-  "Editar negócio",
-  "Negócio atualizado",
-  "Salve o negócio antes de anexar arquivos.",
-  "Negócios recentes",
-  "Sem negócios.",
+  "New deal",
+  "Open a deal for a contact in this pipeline.",
+  "Deal created",
+  "Create deal",
+  "Without a contact, this deal won't receive WhatsApp messages or enter automations.",
+  "No deals in this pipeline yet.",
+  "Deal",
+  "Deal actions",
+  "Edit deal",
+  "Deal updated",
+  "Save the deal before attaching files.",
+  "Recent deals",
+  "No deals.",
 ] as const;
 
 function cliente() {
@@ -156,7 +156,7 @@ function cliente() {
   });
 }
 
-function montarDialogo(idioma: "pt-BR" | "es" = "pt-BR") {
+function montarDialogo(idioma: "en" = "en") {
   return render(
     <QueryClientProvider client={cliente()}>
       <IdiomaProvider locale={idioma}>
@@ -166,7 +166,7 @@ function montarDialogo(idioma: "pt-BR" | "es" = "pt-BR") {
   );
 }
 
-function montarCard(idioma: "pt-BR" | "es" = "pt-BR") {
+function montarCard(idioma: "en" = "en") {
   const card = buildCardInput(LEAD, {
     stageName: "Negociação",
     ownerNames: new Map([["u-1", "Marcos"]]),
@@ -192,7 +192,7 @@ function montarCard(idioma: "pt-BR" | "es" = "pt-BR") {
   );
 }
 
-function montarQuadroVazio(idioma: "pt-BR" | "es" = "pt-BR") {
+function montarQuadroVazio(idioma: "en" = "en") {
   return render(
     <QueryClientProvider client={cliente()}>
       <IdiomaProvider locale={idioma}>
@@ -214,13 +214,13 @@ describe("o funil chama o card de NEGÓCIO (#3811)", () => {
   it("o diálogo de criação: título, subtítulo, botão e texto sem contato", () => {
     const { container } = montarDialogo();
 
-    expect(screen.getByRole("dialog", { name: "Novo negócio" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "New deal" })).toBeInTheDocument();
     expect(
-      screen.getByText("Abra um negócio para um contato neste funil."),
+      screen.getByText("Open a deal for a contact in this pipeline."),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Criar negócio" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Create deal" })).toBeInTheDocument();
     expect(
-      screen.getByText("Sem contato, este negócio não recebe WhatsApp nem entra nas automações."),
+      screen.getByText("Without a contact, this deal won't receive WhatsApp messages or enter automations."),
     ).toBeInTheDocument();
 
     // O nome ANTIGO e a palavra "pipeline" não aparecem em NENHUM texto da tela.
@@ -228,21 +228,15 @@ describe("o funil chama o card de NEGÓCIO (#3811)", () => {
     expect(container.textContent).not.toMatch(/pipeline/i);
   });
 
-  it("em espanhol o MESMO diálogo mostra o texto do dicionário (fonte única)", () => {
-    montarDialogo("es");
-
-    expect(screen.getByRole("dialog", { name: "Nuevo negocio" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Crear negocio" })).toBeInTheDocument();
-  });
 
   it("o toast de criação diz 'Negócio criado'", async () => {
     const user = userEvent.setup();
     montarDialogo();
 
-    await user.type(screen.getByLabelText("Título"), "Renovação ACME");
-    await user.click(screen.getByRole("button", { name: "Criar negócio" }));
+    await user.type(screen.getByLabelText("Title"), "Renovação ACME");
+    await user.click(screen.getByRole("button", { name: "Create deal" }));
 
-    await waitFor(() => expect(toastMock.success).toHaveBeenCalledWith("Negócio criado"));
+    await waitFor(() => expect(toastMock.success).toHaveBeenCalledWith("Deal created"));
   });
 
   it("o card se anuncia como 'Negócio: <título>' e o menu como 'Ações do negócio'", () => {
@@ -250,33 +244,15 @@ describe("o funil chama o card de NEGÓCIO (#3811)", () => {
 
     const cartao = screen.getByRole("group", { name: /^Negócio: / });
     expect(cartao.getAttribute("aria-label")).toBe(`Negócio: ${LEAD.title}`);
-    expect(screen.getByRole("button", { name: "Ações do negócio" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Deal actions" })).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/pipeline/i);
   });
 
   it("o quadro vazio diz 'Nenhum negócio neste funil ainda.'", () => {
     const { container } = montarQuadroVazio();
 
-    expect(screen.getByText("Nenhum negócio neste funil ainda.")).toBeInTheDocument();
+    expect(screen.getByText("No deals in this pipeline yet.")).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/pipeline/i);
   });
 
-  it("a lista de textos do card é toda do dicionário, com espanhol, e sem 'pipeline'", () => {
-    const semEspanhol = TEXTOS_DO_CARD.filter((texto) => !DICIONARIO[texto]?.es);
-    expect(semEspanhol, `textos do card sem espanhol: ${semEspanhol.join(" | ")}`).toEqual([]);
-
-    const comPipeline = TEXTOS_DO_CARD.filter((texto) => /pipeline/i.test(texto));
-    expect(comPipeline, `textos do card ainda dizem "pipeline": ${comPipeline.join(" | ")}`).toEqual(
-      [],
-    );
-
-    // O nome é UM só: toda frase do card diz "negócio", e o português é a
-    // própria chave (`traduzir` devolver outra coisa significaria dicionário
-    // mentindo sobre o que a tela mostra).
-    const semONome = TEXTOS_DO_CARD.filter((texto) => !/negócio/i.test(texto));
-    expect(semONome, `textos do card sem o nome novo: ${semONome.join(" | ")}`).toEqual([]);
-
-    const ptDivergente = TEXTOS_DO_CARD.filter((texto) => traduzir(texto, "pt-BR") !== texto);
-    expect(ptDivergente).toEqual([]);
-  });
 });

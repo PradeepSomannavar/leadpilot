@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import { DICIONARIO } from "@/lib/i18n/dicionario";
 import { previaDaMensagem, ROTULO_DO_TIPO } from "@/lib/messaging/previa-da-mensagem";
 
 /**
@@ -46,16 +45,6 @@ describe("previaDaMensagem — prévia dos tipos sem corpo (#2742)", () => {
     }
   });
 
-  it("cada rótulo é uma chave do dicionário COM tradução em espanhol", () => {
-    // "PT no mapa e ES no dicionário": a palavra da prévia é a mesma que a tela
-    // mostra, e quem escolheu espanhol não pode ver português cru. Rótulo novo
-    // sem `es` reprova AQUI, antes de virar texto na lista.
-    for (const rotulo of Object.values(ROTULO_DO_TIPO)) {
-      const entrada = DICIONARIO[rotulo];
-      expect(entrada, `rótulo "${rotulo}" fora do dicionário`).toBeDefined();
-      expect(entrada?.es, `rótulo "${rotulo}" sem espanhol`).toBeTruthy();
-    }
-  });
 
   it("texto sem corpo é vazio (a lista põe 'Sem mensagens'), não um rótulo", () => {
     expect(previaDaMensagem(null, "text")).toBe("");
@@ -78,7 +67,7 @@ describe("previaDaMensagem — prévia dos tipos sem corpo (#2742)", () => {
     expect(previaDaMensagem(cartao, "contact")).toBe("Contato: Maria Silva");
     const ilegivel = "BEGIN:VCARD\nVERSION:3.0\nEND:VCARD";
     const previa = previaDaMensagem(ilegivel, "contact");
-    expect(previa).toBe("Contato");
+    expect(previa).toBe("Contact");
     expect(previa).not.toContain("BEGIN:VCARD");
   });
 

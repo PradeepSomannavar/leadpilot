@@ -94,7 +94,7 @@ const ctx: HandlerCtx = {
   organization_id: ORG,
   actor: { type: "user", id: USER },
   requestId: "99999999-9999-4999-9999-999999999999",
-  idioma: "pt-BR",
+  idioma: "en",
 };
 
 function comparar(a: unknown, b: unknown): number {
@@ -135,7 +135,7 @@ function montarBanco(cenario: { funil: Row; lead?: Row; moedaOrg?: string }) {
         id: ETAPA_ABERTA,
         organization_id: ORG,
         pipeline_id: PIPELINE,
-        name: "Proposta",
+        name: "Proposal",
         is_won: false,
         is_lost: false,
         is_archived: false,
@@ -145,7 +145,7 @@ function montarBanco(cenario: { funil: Row; lead?: Row; moedaOrg?: string }) {
         id: ETAPA_GANHO,
         organization_id: ORG,
         pipeline_id: PIPELINE,
-        name: "Ganho",
+        name: "Won",
         is_won: true,
         is_lost: false,
         is_archived: false,
@@ -156,7 +156,7 @@ function montarBanco(cenario: { funil: Row; lead?: Row; moedaOrg?: string }) {
       {
         id: PIPELINE,
         organization_id: ORG,
-        name: "Vendas",
+        name: "Sales",
         vocabulary: { deal: "Pedido", won: "Pago" },
         settings: cenario.funil,
       },
@@ -320,7 +320,7 @@ async function fecharPeloArrasto(banco: BancoFalso): Promise<void> {
   estado.banco = banco.banco;
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
-    user: { id: USER, idioma: "pt-BR" },
+    user: { id: USER, idioma: "en" },
     org: { orgId: ORG },
   } as never);
   const { POST } = await import("../../app/api/v1/leads/[id]/move/route");

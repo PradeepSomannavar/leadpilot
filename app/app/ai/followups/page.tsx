@@ -42,14 +42,14 @@ export default async function FollowupFlowsPage() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Follow-ups</h1>
           <p className="text-sm text-text-muted">
-            {t("Fluxos automáticos de reengajamento — silêncio, etapa, webhook ou resposta do contato, sem intervenção em cada mensagem.")}
+            {t("Automatic re-engagement flows — silence, stage, webhook, or contact reply, with no intervention on each message.")}
           </p>
         </div>
       </header>
       <Tabs defaultValue="fluxos" className="flex flex-1 flex-col">
         <TabsList>
-          <TabsTrigger value="fluxos">{t("Fluxos")}</TabsTrigger>
-          <TabsTrigger value="fila">{t("Fila")}</TabsTrigger>
+          <TabsTrigger value="fluxos">{t("Flows")}</TabsTrigger>
+          <TabsTrigger value="fila">{t("Queue")}</TabsTrigger>
         </TabsList>
         <TabsContent value="fluxos">
           <FlowsList initialData={flows} canWrite={canWrite} />

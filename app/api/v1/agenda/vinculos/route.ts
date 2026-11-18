@@ -45,7 +45,7 @@ export async function GET(req: Request) {
           .limit(30)
       : { data: [], error: null };
   if (conversations.error)
-    return fail("internal_error", "Não foi possível carregar as conversas.", 500, { requestId });
+    return fail("internal_error", "We couldn't load the conversations.", 500, { requestId });
   return ok(
     {
       contacts: result.data.map((contato) => ({ id: contato.id, name: rotuloDoContato(contato) })),

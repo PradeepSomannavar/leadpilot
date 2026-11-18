@@ -44,7 +44,7 @@ export function setupAgentId(orgId: string, campaignId: string, requestId: strin
  */
 export function prospectingAgentPrompt(
   input: ProspectingAgentSetupInput,
-  idioma: Idioma = "pt-BR",
+  idioma: Idioma = "en",
 ) {
   const tone = {
     cordial: "cordial e acolhedor",

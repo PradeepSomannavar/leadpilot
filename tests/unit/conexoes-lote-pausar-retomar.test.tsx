@@ -201,7 +201,7 @@ describe("Pausar todas / Retomar todas", () => {
     fireEvent.click(screen.getByRole("button", { name: "Pausar todas (3)" }));
 
     await waitFor(() =>
-      expect(toastError).toHaveBeenCalledWith("Não foi possível mudar o estado dos canais."),
+      expect(toastError).toHaveBeenCalledWith("We couldn't change the channels' state."),
     );
     expect(toastSuccess).not.toHaveBeenCalled();
     await waitFor(() => expect(invalidacoesDaLista()).toBe(1));

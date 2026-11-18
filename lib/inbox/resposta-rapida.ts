@@ -90,9 +90,9 @@ export type LeituraDeRespostaRapida =
  * recusou, e mudar a frase é mudar um literal só.
  */
 export const MOTIVO_RESPOSTA_RAPIDA_SEM_CONTEUDO =
-  "A resposta rápida não tem conteúdo: escreva um texto, escolha uma imagem ou um áudio.";
+  "The quick reply has no content: write a text, choose an image or an audio.";
 export const MOTIVO_RESPOSTA_RAPIDA_AUDIOS_DEMAIS =
-  "Uma resposta rápida leva no máximo um áudio. O restante vai em texto ou em imagem.";
+  "A quick reply carries at most one audio. The rest goes as text or image.";
 
 /**
  * O tipo a partir das contagens. `null` = nenhum conteúdo.

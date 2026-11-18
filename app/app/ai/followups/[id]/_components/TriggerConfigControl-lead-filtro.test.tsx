@@ -54,8 +54,8 @@ const FUNIL_DE_VENDAS = "b1000000-0000-4000-8000-000000000001";
 const FUNIL_DE_SUPORTE = "b1000000-0000-4000-8000-000000000002";
 
 const ETAPAS: EtapaDeGatilho[] = [
-  { stageId: ETAPA_DE_VENDAS, stageName: "Novo", pipelineId: FUNIL_DE_VENDAS, pipelineName: "Vendas", isPerda: false, settingsDoFunil: null },
-  { stageId: "cccccccc-3333-4333-8333-333333333333", stageName: "Novo", pipelineId: FUNIL_DE_SUPORTE, pipelineName: "Suporte", isPerda: false, settingsDoFunil: null },
+  { stageId: ETAPA_DE_VENDAS, stageName: "New", pipelineId: FUNIL_DE_VENDAS, pipelineName: "Sales", isPerda: false, settingsDoFunil: null },
+  { stageId: "cccccccc-3333-4333-8333-333333333333", stageName: "New", pipelineId: FUNIL_DE_SUPORTE, pipelineName: "Suporte", isPerda: false, settingsDoFunil: null },
 ];
 
 /** O gatilho como ele está hoje em produção: sem filtro nenhum. */
@@ -93,7 +93,7 @@ describe("o filtro do gatilho «Lead criado» (#4587)", () => {
     montar(GATILHO_DE_CARD);
     await abrirPainel(user);
 
-    expect(screen.getByTestId("trigger-lead-pipeline")).toHaveTextContent("Qualquer funil");
+    expect(screen.getByTestId("trigger-lead-pipeline")).toHaveTextContent("Any pipeline");
     expect(screen.getByTestId("trigger-lead-tag")).toHaveValue("");
   });
 
@@ -103,7 +103,7 @@ describe("o filtro do gatilho «Lead criado» (#4587)", () => {
     await abrirPainel(user);
 
     await user.click(screen.getByTestId("trigger-lead-pipeline"));
-    await user.click(await screen.findByRole("option", { name: "Vendas" }));
+    await user.click(await screen.findByRole("option", { name: "Sales" }));
     await user.type(screen.getByTestId("trigger-lead-tag"), "  VIP ");
     await user.click(screen.getByTestId("trigger-config-save"));
 
@@ -120,7 +120,7 @@ describe("o filtro do gatilho «Lead criado» (#4587)", () => {
     await abrirPainel(user);
 
     // Mexe no interruptor que já existia, só para o «Salvar» habilitar.
-    await user.click(screen.getByLabelText("Cancelar se o lead responder"));
+    await user.click(screen.getByLabelText("Cancel if the lead replies"));
     await user.click(screen.getByTestId("trigger-config-save"));
 
     await waitFor(() => expect(patchMock).toHaveBeenCalledTimes(1));
@@ -134,12 +134,12 @@ describe("o filtro do gatilho «Lead criado» (#4587)", () => {
     montar({ kind: "lead_created", params: { pipeline_id: FUNIL_DE_VENDAS, tag: "vip" } });
 
     const botao = screen.getByTestId("trigger-config-button");
-    expect(botao).toHaveTextContent("Vendas");
+    expect(botao).toHaveTextContent("Sales");
     expect(botao).toHaveTextContent("vip");
     expect(botao.textContent).not.toContain(FUNIL_DE_VENDAS);
 
     await abrirPainel(user);
-    expect(screen.getByTestId("trigger-lead-pipeline")).toHaveTextContent("Vendas");
+    expect(screen.getByTestId("trigger-lead-pipeline")).toHaveTextContent("Sales");
     expect(screen.getByTestId("trigger-lead-tag")).toHaveValue("vip");
   });
 

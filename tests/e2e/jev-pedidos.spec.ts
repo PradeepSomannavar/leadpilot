@@ -112,9 +112,9 @@ const FRASE_DO_ATENDENTE = `Quero falar com um atendente (${CLIENTE_DO_ATENDENTE
  */
 const FRASE_QUE_SAI = `Por favor, apaguem meu telefone do cadastro de vocês (${CLIENTE_QUE_SAI})`;
 /** O título do aviso na Central (`AVISOS_DOS_PEDIDOS.humano.titulo`), em pt-BR. */
-const TITULO_DO_AVISO = "Um cliente parece pedir para falar com uma pessoa";
+const TITULO_DO_AVISO = "A client seems to be asking to talk to a person";
 /** O de parar de receber (`AVISOS_DOS_PEDIDOS.opt_out.titulo`). */
-const TITULO_DO_AVISO_DE_PARAR = "Um cliente parece pedir para parar de receber mensagens";
+const TITULO_DO_AVISO_DE_PARAR = "A client seems to be asking to stop receiving messages";
 /** Só na mensagem de quem pede para sair: ele pede isso, e não uma pessoa. */
 const RESPOSTAS_POR_TRECHO = {
   [FRASE_QUE_SAI]: { humano: { type: "noul", noul: 0.02 }, opt_out: { type: "noul", noul: 0.97 } },
@@ -340,15 +340,15 @@ test.describe("Jev — os pedidos do cliente, pela tela", () => {
     await test.step("o cartão: as duas tarefas novas, só observando, e sem o botão de decidir", async () => {
       const cartao = await abrirOCartao(page);
       for (const [id, rotulo] of [
-        ["humano", "Perceber pedido para falar com uma pessoa"],
-        ["opt_out", "Perceber pedido para parar de receber mensagens"],
+        ["humano", "Detect requests to talk to a person"],
+        ["opt_out", "Detect requests to stop receiving messages"],
       ] as const) {
         const linha = cartao.getByTestId(`jev-tarefa-${id}`);
         await expect(linha).toHaveAttribute("data-estado", "observando");
         await expect(linha).toContainText(rotulo);
-        await expect(linha).toContainText("Só observa");
-        await expect(linha).toContainText("Nova");
-        await expect(linha.getByRole("button", { name: "Deixar o Jev decidir" })).toHaveCount(0);
+        await expect(linha).toContainText("Only observes");
+        await expect(linha).toContainText("New");
+        await expect(linha.getByRole("button", { name: "Let Jev decide" })).toHaveCount(0);
       }
       // O zero tem frase própria: "percebeu 0" lia-se como defeito.
       await expect(cartao.getByTestId("jev-percebidos-humano")).toContainText(
@@ -444,7 +444,7 @@ test.describe("Jev — os pedidos do cliente, pela tela", () => {
         await page.goto("/app/ai/runs?provider=typesafe");
         await expect(page.getByTestId("execucoes-de-ia")).toBeVisible({ timeout: 15_000 });
         await expect(
-          page.locator('[data-testid^="execucao-"]', { hasText: "Perceber pedidos do cliente" }).first(),
+          page.locator('[data-testid^="execucao-"]', { hasText: "Detect client requests" }).first(),
         ).toBeVisible({ timeout: 5_000 });
       }).toPass({ timeout: 45_000, intervals: [1_000, 2_000, 3_000] });
       await expect(page.getByText("jev_pedidos", { exact: true })).toHaveCount(0);
@@ -485,16 +485,16 @@ test.describe("Jev — os pedidos do cliente, pela tela", () => {
       // Controle: com a IA de sempre, o cartão observa — e é esse selo que o clique não pode trocar.
       await expect(cartao).toHaveAttribute("data-estado", "observando");
       const linha = cartao.getByTestId("jev-tarefa-humano");
-      await expect(linha.getByRole("button", { name: "Deixar o Jev decidir" })).toHaveCount(0);
-      await linha.getByRole("button", { name: "Avisar a equipe" }).click();
+      await expect(linha.getByRole("button", { name: "Let Jev decide" })).toHaveCount(0);
+      await linha.getByRole("button", { name: "Notify the team" }).click();
       const dialogo = page.getByRole("alertdialog");
       await expect(dialogo).toHaveAttribute("data-tarefa", "humano");
-      await expect(dialogo).toContainText("Avisar a equipe?");
+      await expect(dialogo).toContainText("Notify the team?");
       await expect(dialogo).toContainText("abre um aviso na Central para alguém da equipe decidir. Ele nunca passa a conversa sozinho.");
-      await clicarEEsperarAMudanca(page, dialogo.getByRole("button", { name: "Avisar a equipe" }));
+      await clicarEEsperarAMudanca(page, dialogo.getByRole("button", { name: "Notify the team" }));
       // O cartão se relê sozinho depois do clique — é a tela, e não a rota, que se prova.
       await expect(page.getByTestId("jev-tarefa-humano")).toHaveAttribute("data-estado", "decidindo", { timeout: 15_000 });
-      await expect(page.getByTestId("jev-tarefa-humano")).toContainText("Avisa a equipe");
+      await expect(page.getByTestId("jev-tarefa-humano")).toContainText("Notifies the team");
       // O CARTÃO, e não só a linha: avisar a equipe não é decidir — o cliente
       // não sente nada, e o selo e a frase do cartão seguem os de quem observa.
       const oCartao = page.getByTestId("cartao-do-jev");
@@ -502,10 +502,10 @@ test.describe("Jev — os pedidos do cliente, pela tela", () => {
       // A frase diz o que de fato roda: o clima compara com a IA de sempre, e
       // nos pedidos o Jev só conta e avisa — não há o que comparar ali.
       await expect(oCartao).toContainText(
-        "Observando — onde o Jev compara, a sua IA de sempre ainda decide: compare os dois antes de deixar o Jev decidir. Nos pedidos do cliente, ele conta as mensagens em que a regra de hoje não reconheceu o pedido, e avisa a equipe.",
+        "Observing — where Jev compares, your usual AI still decides: compare the two before letting Jev decide. For client requests, it counts the messages in which today's rule didn't recognize the request, and notifies the team.",
       );
-      await expect(oCartao).not.toContainText("Decide em parte");
-      await expect(oCartao).not.toContainText("Decidindo");
+      await expect(oCartao).not.toContainText("Decides partly");
+      await expect(oCartao).not.toContainText("Deciding");
       // O pedido de parar de receber segue só observando: cada tarefa, a sua escolha.
       await expect(page.getByTestId("jev-tarefa-opt_out")).toHaveAttribute("data-estado", "observando");
     });
@@ -520,13 +520,13 @@ test.describe("Jev — os pedidos do cliente, pela tela", () => {
         await page.goto("/app/ai/inbox");
         await expect(item).toHaveCount(1, { timeout: 5_000 });
       }).toPass({ timeout: 45_000, intervals: [1_000, 2_000, 3_000] });
-      await expect(item).toContainText("Pedido para falar com uma pessoa, percebido pelo Jev");
+      await expect(item).toContainText("Request to talk to a person, detected by Jev");
       await expect(item).toContainText("o Jev não passa a conversa sozinho");
       // O aviso fica aberto por dias: não afirma com quem a conversa está.
       await expect(item).not.toContainText("segue com o assistente");
       // A Central é lida pela empresa inteira: o que o cliente escreveu fica na conversa.
       await expect(item).not.toContainText("robô");
-      await expect(item.getByRole("link", { name: "Abrir a conversa" })).toHaveAttribute("href", `/app/inbox/${avisada}`);
+      await expect(item.getByRole("link", { name: "Open the conversation" })).toHaveAttribute("href", `/app/inbox/${avisada}`);
       await page.screenshot({ path: "evidence/jev/central-aviso-do-pedido.png", fullPage: true });
     });
 
@@ -573,13 +573,13 @@ test.describe("Jev — os pedidos do cliente, pela tela", () => {
     await test.step("'Avisar a equipe' no pedido de parar de receber: o diálogo diz que o Jev nunca bloqueia", async () => {
       const cartao = await abrirOCartao(page);
       const linha = cartao.getByTestId("jev-tarefa-opt_out");
-      await linha.getByRole("button", { name: "Avisar a equipe" }).click();
+      await linha.getByRole("button", { name: "Notify the team" }).click();
       const dialogo = page.getByRole("alertdialog");
       await expect(dialogo).toHaveAttribute("data-tarefa", "opt_out");
       await expect(dialogo).toContainText(
         "Quem bloqueia o contato é só a regra de hoje, quando o próprio cliente manda PARAR: o Jev nunca bloqueia ninguém.",
       );
-      await clicarEEsperarAMudanca(page, dialogo.getByRole("button", { name: "Avisar a equipe" }));
+      await clicarEEsperarAMudanca(page, dialogo.getByRole("button", { name: "Notify the team" }));
       await expect(page.getByTestId("jev-tarefa-opt_out")).toHaveAttribute("data-estado", "decidindo", { timeout: 15_000 });
       await expect(page.getByTestId("cartao-do-jev")).toHaveAttribute("data-estado", "observando");
     });
@@ -596,14 +596,14 @@ test.describe("Jev — os pedidos do cliente, pela tela", () => {
         await page.goto("/app/ai/inbox");
         await expect(item).toHaveCount(1, { timeout: 5_000 });
       }).toPass({ timeout: 45_000, intervals: [1_000, 2_000, 3_000] });
-      await expect(item).toContainText("Pedido para parar de receber mensagens, percebido pelo Jev");
+      await expect(item).toContainText("Request to stop receiving messages, detected by Jev");
       // O que a equipe pode fazer de verdade: assumir e pedir o PARAR — quem bloqueia é a regra.
       await expect(item).toContainText(
         "Se o cliente quer mesmo parar de receber mensagens, assuma o atendimento para o assistente parar de responder e peça que ele responda PARAR — é assim que o contato fica bloqueado. O Jev nunca bloqueia ninguém.",
       );
       // A Central é lida pela empresa inteira: o que o cliente escreveu fica na conversa.
       await expect(item).not.toContainText("cadastro");
-      await expect(item.getByRole("link", { name: "Abrir a conversa" })).toHaveAttribute("href", `/app/inbox/${id}`);
+      await expect(item.getByRole("link", { name: "Open the conversation" })).toHaveAttribute("href", `/app/inbox/${id}`);
       await page.screenshot({ path: "evidence/jev/central-aviso-de-parar-de-receber.png", fullPage: true });
 
       // Só o aviso de parar: o dublê disse que ela não pede uma pessoa. E o Jev não bloqueou.
@@ -639,10 +639,10 @@ test.describe("Jev — os pedidos do cliente, pela tela", () => {
     await test.step("assumir a conversa pela tela NÃO fecha o aviso de parar de receber — falta o PARAR", async () => {
       await page.goto("/app/ai/inbox");
       const item = page.getByTestId("inbox-item").filter({ hasText: TITULO_DO_AVISO_DE_PARAR });
-      await item.getByRole("link", { name: "Abrir a conversa" }).click();
+      await item.getByRole("link", { name: "Open the conversation" }).click();
       await expect(page).toHaveURL(new RegExp(`/app/inbox(/|\\?id=)${quemSai}`), { timeout: 30_000 });
-      await page.getByRole("button", { name: "Assumir", exact: true }).click();
-      await expect(page.getByRole("button", { name: "Liberar", exact: true })).toBeVisible({ timeout: 30_000 });
+      await page.getByRole("button", { name: "Take over", exact: true }).click();
+      await expect(page.getByRole("button", { name: "Release", exact: true })).toBeVisible({ timeout: 30_000 });
       // Controle: assumiu de verdade — é o passo 1 do aviso.
       const { data: conv } = await admin.from("conversations").select("assigned_to_user_id").eq("id", quemSai).single();
       expect((conv as { assigned_to_user_id: string | null }).assigned_to_user_id).not.toBeNull();

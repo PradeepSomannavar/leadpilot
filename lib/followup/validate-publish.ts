@@ -148,7 +148,7 @@ export interface ContextoDoPublish {
 
 /** Chave do dicionário (a rota traduz): a frase não cita id, que a pessoa não lê. */
 export const MENSAGEM_MODELO_INEXISTENTE =
-  'Escolha um modelo de mensagem: o que estava aqui não existe nesta conta.';
+  'Choose a message template: the one that was here doesn\'t exist in this account.';
 
 /**
  * Os avisos que o gatilho de silêncio rende. Nenhum reprova; todos são coisas
@@ -163,21 +163,21 @@ export function avisosDoGatilho(trigger: TriggerConfig | undefined): PublishVali
     avisos.push({
       code: 'silencio_sem_teto',
       message:
-        'Sem “silêncio máximo”, o fluxo alcança TODO contato calado há mais que o mínimo — inclusive quem sumiu há meses — e começa para todos eles na primeira varredura, um minuto depois de publicar.',
+        'Without a “maximum silence”, the flow reaches EVERY contact silent for longer than the minimum — including those who disappeared months ago — and starts for all of them on the first sweep, one minute after publishing.',
     });
   }
   if (!p.max_enrollments_por_contato) {
     avisos.push({
       code: 'silencio_sem_limite_de_repeticoes',
       message:
-        'Sem limite de repetições, a pausa só ESPAÇA os reinícios: quem nunca responde volta a receber o fluxo a cada pausa, indefinidamente.',
+        'Without a repetition limit, the pause only SPACES OUT the restarts: someone who never replies keeps receiving the flow after each pause, indefinitely.',
     });
   }
   if (!p.exige_resposta_da_equipe) {
     avisos.push({
       code: 'silencio_alcanca_nao_atendido',
       message:
-        'O silêncio conta da última mensagem do CLIENTE, e mensagem da equipe não zera essa conta: quem escreveu e não foi atendido também entra no fluxo. Ligue “Só começar se a equipe já respondeu a última mensagem do cliente” se o fluxo é para quem sumiu, não para quem está esperando.',
+        'Silence is counted from the CUSTOMER\'s last message, and a team message doesn\'t reset that count: someone who wrote and wasn\'t helped also enters the flow. Turn on “Only start if the team has already replied to the customer\'s last message” if the flow is for people who went quiet, not for people who are waiting.',
     });
   }
   return avisos;

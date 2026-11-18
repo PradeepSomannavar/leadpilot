@@ -158,9 +158,9 @@ describe("validaCamposExigidos — o que o funil exige", () => {
     const settings = {
       fields: [
         { key: "aceita", label: "Aceita proposta", type: "boolean", obrigatorio_em: { ao_ganhar: true } },
-        { key: "parcelas", label: "Parcelas", type: "number", obrigatorio_em: { ao_ganhar: true } },
+        { key: "parcelas", label: "Installments", type: "number", obrigatorio_em: { ao_ganhar: true } },
         { key: "anexos", label: "Anexos", type: "multiselect", obrigatorio_em: { ao_ganhar: true } },
-        { key: "obs", label: "Observação", type: "textarea", obrigatorio_em: { ao_ganhar: true } },
+        { key: "obs", label: "Note", type: "textarea", obrigatorio_em: { ao_ganhar: true } },
       ],
     };
     const destino = { stageId: ETAPA_OUTRA, desfecho: "won" as const };
@@ -199,7 +199,7 @@ describe("validaCamposExigidos — o que o funil exige", () => {
       settingsDoFunil: { won_reason_required: true },
       destino,
     }).faltando;
-    expect(falta).toEqual([{ chave: "won_reason", rotulo: "Motivo do ganho" }]);
+    expect(falta).toEqual([{ chave: "won_reason", rotulo: "Win reason" }]);
 
     // O motivo veio na escrita (rota `/win`): passa.
     expect(
@@ -239,7 +239,7 @@ describe("validaCamposExigidos — o que o funil exige", () => {
           label: "Outro serviço (qual?)",
           type: "text",
           obrigatorio_em: { etapas: [ETAPA_PROPOSTA] },
-          mostrar_quando: { campo: "tipo_servico", contem: "Outro" },
+          mostrar_quando: { campo: "tipo_servico", contem: "Other" },
         },
       ],
     };
@@ -259,7 +259,7 @@ describe("validaCamposExigidos — o que o funil exige", () => {
     // Condição DENTRO e campo vazio: cobra, como sempre.
     expect(
       validaCamposExigidos({
-        lead: { custom_fields: { tipo_servico: "Outro" } },
+        lead: { custom_fields: { tipo_servico: "Other" } },
         settingsDoFunil: settings,
         destino,
       }).faltando.map((c) => c.chave),
@@ -274,7 +274,7 @@ describe("validaCamposExigidos — o que o funil exige", () => {
           label: "Outro serviço (qual?)",
           type: "text",
           obrigatorio_em: { ao_ganhar: true },
-          mostrar_quando: { campo: "campo_que_foi_apagado", igual: "Outro" },
+          mostrar_quando: { campo: "campo_que_foi_apagado", igual: "Other" },
         },
       ],
     };
@@ -327,7 +327,7 @@ describe("recusaDeCamposObrigatorios — a frase da recusa", () => {
         { chave: "concorrente", rotulo: "Concorrente" },
         { chave: "data_prevista", rotulo: "Data prevista" },
       ],
-      "pt-BR",
+      "en",
     );
     expect(recusa.codigo).toBe("required_fields_missing");
     expect(recusa.mensagem).toContain("Concorrente, Data prevista");
@@ -337,7 +337,7 @@ describe("recusaDeCamposObrigatorios — a frase da recusa", () => {
 describe("recusaDeMotivoDoGanho — a lista do funil", () => {
   it("sem lista cadastrada o motivo é texto livre (não há o que recusar)", () => {
     expect(
-      recusaDeMotivoDoGanho({ motivo: "Qualquer coisa", settingsDoFunil: {}, idioma: "pt-BR" }),
+      recusaDeMotivoDoGanho({ motivo: "Qualquer coisa", settingsDoFunil: {}, idioma: "en" }),
     ).toBeNull();
     expect(
       recusaDeMotivoDoGanho({ motivo: null, settingsDoFunil: { won_reasons: ["X"] } }),
@@ -348,13 +348,13 @@ describe("recusaDeMotivoDoGanho — a lista do funil", () => {
     const settings = { won_reasons: ["Expansão de contrato", "Renovação"] };
 
     expect(
-      recusaDeMotivoDoGanho({ motivo: "Renovação", settingsDoFunil: settings, idioma: "pt-BR" }),
+      recusaDeMotivoDoGanho({ motivo: "Renovação", settingsDoFunil: settings, idioma: "en" }),
     ).toBeNull();
 
     const recusa = recusaDeMotivoDoGanho({
       motivo: "Mentira comercial",
       settingsDoFunil: settings,
-      idioma: "pt-BR",
+      idioma: "en",
     });
     expect(recusa).toMatchObject({ codigo: "won_reason_invalid" });
     expect(recusa?.mensagem).toContain("não está na lista");

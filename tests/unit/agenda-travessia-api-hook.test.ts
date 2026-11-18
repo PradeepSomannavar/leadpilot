@@ -67,7 +67,7 @@ const RECORTE = { de: "2026-09-01T03:00:00.000Z", ate: "2026-09-08T03:00:00.000Z
  */
 const MARIA: AgendamentoListado = {
   id: "ag-1",
-  titulo: "Consulta",
+  titulo: "Consultation",
   iniciaEm: "2026-09-02T13:00:00.000Z",
   terminaEm: "2026-09-02T13:30:00.000Z",
   fuso: "America/Sao_Paulo",
@@ -76,7 +76,7 @@ const MARIA: AgendamentoListado = {
   contatoId: "c-maria",
   contatoNome: "Maria Ferraz",
   convidadosDaEquipe: ["u-bia"],
-  tipo: { id: "t-consulta", slug: "consulta", nome: "Consulta" },
+  tipo: { id: "t-consulta", slug: "consulta", nome: "Consultation" },
 };
 
 /** O corpo EXATO do wire: `ok()` é o mesmo wrapper que a rota chama no `return`. */
@@ -134,7 +134,7 @@ describe("o compromisso atravessa a rota até a grade", () => {
     expect(bloco.id, "sem id a grade não sabe qual bloco foi clicado, e abrir um abre outro").toBe(
       "ag-1",
     );
-    expect(bloco.titulo, "bloco sem título na grade é um retângulo mudo").toBe("Consulta");
+    expect(bloco.titulo, "bloco sem título na grade é um retângulo mudo").toBe("Consultation");
     expect(
       bloco.responsavelId,
       "é o responsável que decide a COR e a coluna do bloco — sem ele todos " +

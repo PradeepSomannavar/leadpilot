@@ -90,7 +90,7 @@ async function login(page: Page, email: string): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(creds.password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app\//);
 }
 
@@ -103,7 +103,7 @@ async function loginWithTotp(
   await page.goto("/login");
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(creds.password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/login\/mfa/);
   await antesDeMfa?.();
 
@@ -530,8 +530,8 @@ test("quando a atualização falha, a tela nomeia a versão certa, mostra o log 
   // legados acima. A base 1.1.0 é from_version: a falha continua vigente e a
   // força terá alvo IGUAL à versão confirmada, sem criar outro run preparatório.
   await test.step("força respeita capacidade, identidade e a mesma tag", async () => {
-    const forcar = page.getByRole("button", { name: "Forçar atualização", exact: true });
-    const instalada = page.getByRole("region", { name: "Versão instalada", exact: true });
+    const forcar = page.getByRole("button", { name: "Force update", exact: true });
+    const instalada = page.getByRole("region", { name: "Installed version", exact: true });
     const comando = "bash hostgator-setup-kit/update.sh --to v1.1.0 --force";
     const c = credenciaisSupabaseDeTeste();
     expect(["127.0.0.1", "localhost"]).toContain(new URL(c.url).hostname);
@@ -557,20 +557,20 @@ test("quando a atualização falha, a tela nomeia a versão certa, mostra o log 
       expect(antes.run).toMatchObject({ id: terceiro.data.run_id, status: "failed", superseded: false });
       await expect(page.getByRole("heading", { name: /a atualização para a versão 1\.2\.0 não deu certo/i })).toBeVisible();
       await expect(forcar).toHaveCount(0);
-      await expect(page.getByRole("button", { name: "Atualizar agora", exact: true })).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Update now", exact: true })).toHaveCount(0);
       if (nome === "legado") {
-        await expect(instalada).toContainText("Execução não confirmada");
+        await expect(instalada).toContainText("Execution not confirmed");
         await expect(page.getByText(comando, { exact: true })).toBeVisible();
       } else {
-        await expect(page.getByText("O agente do servidor ainda não confirmou suporte para refazer a atualização pela tela.", { exact: true })).toBeVisible();
+        await expect(page.getByText("The server agent hasn't confirmed support for redoing the update from the screen yet.", { exact: true })).toBeVisible();
       }
-      if (customized) await expect(instalada).toContainText("Personalizada");
+      if (customized) await expect(instalada).toContainText("Custom");
       if (customized || status === "partial") {
-        await expect(page.getByRole("button", { name: "Voltar para a versão anterior", exact: true })).toHaveCount(0);
+        await expect(page.getByRole("button", { name: "Go back to the previous version", exact: true })).toHaveCount(0);
       }
       if (status === "partial") {
-        await expect(instalada).toContainText("Ainda não confirmada");
-        await expect(instalada.locator("li", { hasText: "voice-agent" })).toContainText("Não confirmado");
+        await expect(instalada).toContainText("Not confirmed yet");
+        await expect(instalada.locator("li", { hasText: "voice-agent" })).toContainText("Not confirmed");
       }
       await page.screenshot({ path: `evidence/forca-runtime-${nome}.png` });
       const recusa = await page.request.post("/api/v1/system/update", { data: { force: true } });
@@ -603,9 +603,9 @@ test("quando a atualização falha, a tela nomeia a versão certa, mostra o log 
       expect(estado).toMatchObject({ force_update_supported: true, update_available: false, manual_reconciliation_required: false });
       expect(estado.run).toMatchObject({ id: terceiro.data.run_id, from_version: "1.1.0", superseded: false });
       await expect(instalada).toContainText("Versão instalada: 1.1.0");
-      await expect(instalada).toContainText("Última confirmação");
-      await expect(instalada).not.toContainText("Execução não confirmada");
-      await expect(page.getByRole("button", { name: "Atualizar agora", exact: true })).toHaveCount(0);
+      await expect(instalada).toContainText("Last confirmation");
+      await expect(instalada).not.toContainText("Execution not confirmed");
+      await expect(page.getByRole("button", { name: "Update now", exact: true })).toHaveCount(0);
       await expect(forcar).toBeVisible();
       await expect(forcar).toBeEnabled();
       const yBotao = (await forcar.boundingBox())!.y;
@@ -676,13 +676,13 @@ test("retrato antigo informa a última conferência sem antecipar o comando manu
     await heartbeat(request, { current_version: "1.0.0", latest_version: "" });
     await loginWithTotp(page, creds.users.dono!.email, creds.dono_totp!.secret);
     await page.goto("/app/settings/atualizacao");
-    await expect(page.getByText("É a mais recente. Não há nada a fazer.")).toBeVisible();
+    await expect(page.getByText("It's the latest. There's nothing to do.")).toBeVisible();
     await expect(page.getByText("bash hostgator-setup-kit/update.sh")).toHaveCount(0);
 
     const ultimaConferencia = await envelhecer(31);
     await page.reload();
-    await expect(page.getByRole("heading", { name: "Não sei se há versão nova" })).toBeVisible();
-    await expect(page.getByText("É a mais recente. Não há nada a fazer.")).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "I don't know if there's a new version" })).toBeVisible();
+    await expect(page.getByText("It's the latest. There's nothing to do.")).toHaveCount(0);
     await expect(page.getByText(/verifique a conexão do servidor com a internet/)).toBeVisible();
     await expect(page.getByText("bash hostgator-setup-kit/update.sh")).toHaveCount(0);
     const hora = await page.evaluate((iso) => {
@@ -701,13 +701,13 @@ test("retrato antigo informa a última conferência sem antecipar o comando manu
     await heartbeat(request, { current_version: "1.0.0", latest_version: "1.1.0" });
     await envelhecer(31);
     await page.reload();
-    await expect(page.getByRole("button", { name: "Atualizar agora", exact: true })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Não sei se há versão nova" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Update now", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "I don't know if there's a new version" })).toHaveCount(0);
     await expect(page.getByText("bash hostgator-setup-kit/update.sh")).toHaveCount(0);
 
     await envelhecer(25 * 60);
     await page.reload();
-    await expect(page.getByRole("heading", { name: "Atualização automática indisponível" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Automatic update unavailable" })).toBeVisible();
     await expect(page.getByText("bash hostgator-setup-kit/update.sh")).toBeVisible();
     await testInfo.attach("agente-offline", {
       body: await page.screenshot({ path: path.join(pastaDaEvidencia, "agente-offline.png") }),

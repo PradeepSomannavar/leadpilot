@@ -85,15 +85,15 @@ interface Slot {
 function rotuloDoSlot(slot: Slot, t: (s: string) => string): string {
   const oQue =
     slot.expects === "image"
-      ? t("link da imagem")
+      ? t("image link")
       : slot.expects === "video"
-        ? t("link do vídeo")
+        ? t("video link")
         : slot.expects === "document"
-          ? t("link do documento")
+          ? t("document link")
           : slot.expects === "url_suffix"
-            ? t("sufixo da URL")
+            ? t("URL suffix")
             : slot.expects === "coupon_code"
-              ? t("código do cupom")
+              ? t("coupon code")
               : `{{${slot.key}}}`;
   return `${slot.onde} — ${oQue}`;
 }
@@ -205,7 +205,7 @@ export function JanelaFechadaAviso({
         values: aSalvar,
       })
       .then(() => qc.invalidateQueries({ queryKey: ["templates-da-conversa", fonte] }))
-      .catch(() => toast.error(t("O modelo saiu, mas não consegui salvar o link nele.")));
+      .catch(() => toast.error(t("The template was sent, but I couldn't save the link to it.")));
   }
 
   function enviar() {
@@ -245,17 +245,17 @@ export function JanelaFechadaAviso({
         onSuccess: (res) => {
           const enviada = res.data;
           if (enviada?.status === "failed") {
-            toast.error(t("Não consegui enviar o modelo."), { description: motivoDaFalhaDaMensagem(enviada, t) });
+            toast.error(t("Couldn't send the template."), { description: motivoDaFalhaDaMensagem(enviada, t) });
             return;
           }
           salvarNoModelo(modelo, enviados);
           setEscolhido("");
           setValores({});
           setSalvar({});
-          toast.success(t("Modelo enviado — a janela reabre quando o cliente responder."));
+          toast.success(t("Template sent — the window reopens when the client replies."));
         },
         onError: (e: unknown) =>
-          toast.error(e instanceof Error ? e.message : t("Não consegui enviar o modelo.")),
+          toast.error(e instanceof Error ? e.message : t("Couldn't send the template.")),
       },
     );
   }
@@ -270,8 +270,8 @@ export function JanelaFechadaAviso({
         // Sem modelo aprovado não há saída por aqui, e dizer isso é melhor que
         // um seletor vazio que se lê como "ainda não carregou".
         <p className="text-xs text-amber-900/80 dark:text-amber-200/80">
-          {t("Nenhum modelo aprovado ainda. Crie um em")} <strong>{t("Conexões → Templates")}</strong>{" "}
-          {t("e envie quando a plataforma aprovar.")}
+          {t("No approved template yet. Create one in")} <strong>{t("Connections → Templates")}</strong>{" "}
+          {t("and send it once the platform approves it.")}
         </p>
       ) : (
         <div className="flex flex-wrap items-center gap-2">
@@ -279,7 +279,7 @@ export function JanelaFechadaAviso({
             value={escolhido}
             onChange={(e) => escolher(e.target.value)}
             disabled={send.isPending}
-            aria-label={t("Modelo aprovado")}
+            aria-label={t("Approved template")}
             className={cn(
               // 16px e 44px no toque: o Safari do iPhone amplia a página ao
               // focar campo com fonte menor (F2).
@@ -287,11 +287,11 @@ export function JanelaFechadaAviso({
               "focus:outline-hidden focus:ring-1 focus:ring-ring",
             )}
           >
-            <option value="">{t("Escolha um modelo aprovado…")}</option>
+            <option value="">{t("Choose an approved template…")}</option>
             {aprovados.map((tpl) => (
               <option key={`${tpl.name}|${tpl.language}`} value={`${tpl.name}|${tpl.language}`}>
                 {tpl.name} ({tpl.language})
-                {(tpl.slots?.length ?? 0) > 0 ? ` · ${tpl.slots!.length} ${t("parâmetro(s)")}` : ""}
+                {(tpl.slots?.length ?? 0) > 0 ? ` · ${tpl.slots!.length} ${t("parameter(s)")}` : ""}
               </option>
             ))}
           </select>
@@ -303,7 +303,7 @@ export function JanelaFechadaAviso({
             onClick={enviar}
             disabled={!atual || faltando.length > 0 || send.isPending}
           >
-            {send.isPending ? t("Enviando…") : t("Enviar modelo")}
+            {send.isPending ? t("Sending…") : t("Send template")}
           </Button>
         </div>
       )}
@@ -343,10 +343,10 @@ export function JanelaFechadaAviso({
                       setSalvar((v) => ({ ...v, [slot.valueKey]: e.target.checked }))
                     }
                     disabled={send.isPending}
-                    aria-label={t("Salvar este link no modelo")}
+                    aria-label={t("Save this link to the template")}
                   />
-                  {t("Salvar este link no modelo")}
-                  {atual.savedValues[slot.valueKey] ? ` · ${t("já há um link salvo")}` : ""}
+                  {t("Save this link to the template")}
+                  {atual.savedValues[slot.valueKey] ? ` · ${t("there's already a saved link")}` : ""}
                 </span>
               )}
             </label>
@@ -357,7 +357,7 @@ export function JanelaFechadaAviso({
               expected IMAGE, received UNKNOWN`. */}
           {slots.some(ehMidia) && (
             <p className="text-[11px] text-amber-900/70 dark:text-amber-200/70">
-              {t("A mídia do modelo entra por link público — a plataforma baixa o arquivo na hora do envio.")}
+              {t("The template's media comes in through a public link — the platform downloads the file when it's sent.")}
             </p>
           )}
         </div>

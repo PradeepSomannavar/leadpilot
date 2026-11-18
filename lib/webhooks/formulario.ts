@@ -10,8 +10,8 @@ export const webhookFormFieldSchema = z
       .trim()
       .min(1)
       .max(CHAVE_MAX)
-      .regex(/^[a-z][a-z0-9_]*$/, "Use uma chave iniciada por letra minúscula, sem espaços."),
-    label: z.string().trim().min(1, "Escreva o texto da pergunta.").max(120),
+      .regex(/^[a-z][a-z0-9_]*$/, "Use a key that starts with a lowercase letter, without spaces."),
+    label: z.string().trim().min(1, "Write the question text.").max(120),
     type: z.enum(["text", "textarea", "number", "currency", "select", "checkbox"]),
     required: z.boolean().default(false),
     options: z.array(z.string().trim().min(1).max(OPCAO_MAX)).max(30).optional(),
@@ -24,27 +24,27 @@ export const webhookFormFieldSchema = z
       "ai_service_consent", "ai_service_consent_version",
     ]);
     if (reservado.has(field.key) || field.key.startsWith("utm_") || field.key.startsWith("__")) {
-      ctx.addIssue({ code: "custom", path: ["key"], message: "Essa chave é reservada pelo formulário ou pelo CRM." });
+      ctx.addIssue({ code: "custom", path: ["key"], message: "That key is reserved by the form or the CRM." });
     }
     if (field.type === "select" && (!field.options || field.options.length === 0)) {
-      ctx.addIssue({ code: "custom", path: ["options"], message: "Adicione pelo menos uma opção para a lista." });
+      ctx.addIssue({ code: "custom", path: ["options"], message: "Add at least one option to the list." });
     }
     if (field.type !== "select" && field.options?.length) {
-      ctx.addIssue({ code: "custom", path: ["options"], message: "As opções só se aplicam ao campo de lista." });
+      ctx.addIssue({ code: "custom", path: ["options"], message: "Options only apply to the list field." });
     }
     if (field.options && new Set(field.options.map((option) => option.toLocaleLowerCase())).size !== field.options.length) {
-      ctx.addIssue({ code: "custom", path: ["options"], message: "Remova opções repetidas." });
+      ctx.addIssue({ code: "custom", path: ["options"], message: "Remove repeated options." });
     }
   });
 
 export const webhookFormFieldsSchema = z
   .array(webhookFormFieldSchema)
-  .max(20, "O formulário pode ter até 20 perguntas.")
+  .max(20, "The form can have up to 20 questions.")
   .superRefine((fields, ctx) => {
     const vistos = new Set<string>();
     for (const [index, field] of fields.entries()) {
       if (vistos.has(field.key)) {
-        ctx.addIssue({ code: "custom", path: [index, "key"], message: "Cada pergunta precisa ter uma chave diferente." });
+        ctx.addIssue({ code: "custom", path: [index, "key"], message: "Each question needs a different key." });
       }
       vistos.add(field.key);
     }

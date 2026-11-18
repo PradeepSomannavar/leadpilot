@@ -64,8 +64,8 @@ async function fluxoDeRecuperacao() {
   );
   const graph = {
     nodes: [
-      { id: "t", type: "trigger", label: "Falta", position: { x: 0, y: 0 }, config: {} },
-      { id: "end", type: "end", label: "Fim", position: { x: 0, y: 1 }, config: { outcome: "converted" } },
+      { id: "t", type: "trigger", label: "Missing", position: { x: 0, y: 0 }, config: {} },
+      { id: "end", type: "end", label: "End", position: { x: 0, y: 1 }, config: { outcome: "converted" } },
     ],
     edges: [{ id: "e", source: "t", target: "end", priority: 0, condition: { type: "always" } }],
   };

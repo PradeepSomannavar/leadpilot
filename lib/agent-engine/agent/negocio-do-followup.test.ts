@@ -34,7 +34,7 @@ describe('blocoDoNegocio: o card do negócio chega ao turno de IA do fluxo', () 
           { key: 'cpf_mestre', label: 'CPF', type: 'text', escopo: 'contato' },
           { key: 'visitado', label: 'Visita feita', type: 'boolean' },
           { key: 'planta', label: 'Planta', type: 'file' },
-          { key: 'vazio', label: 'Prazo', type: 'text' },
+          { key: 'vazio', label: 'Deadline', type: 'text' },
         ],
       },
     });
@@ -44,7 +44,7 @@ describe('blocoDoNegocio: o card do negócio chega ao turno de IA do fluxo', () 
     // campo do CONTATO, arquivo, vazio e chave sem declaração ficam fora
     expect(bloco).not.toContain('CPF');
     expect(bloco).not.toContain('Planta');
-    expect(bloco).not.toContain('Prazo');
+    expect(bloco).not.toContain('Deadline');
     expect(bloco).not.toContain('solto');
   });
 

@@ -70,8 +70,8 @@ describe("criarConexaoSchema", () => {
 
 describe("atualizarConexaoSchema", () => {
   it("aceita patch parcial sem senha", () => {
-    const r = atualizarConexaoSchema.parse({ label: "Novo nome" });
-    expect(r).toEqual({ label: "Novo nome" });
+    const r = atualizarConexaoSchema.parse({ label: "New name" });
+    expect(r).toEqual({ label: "New name" });
   });
 
   it("campo desconhecido é recusado", () => {

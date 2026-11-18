@@ -42,8 +42,8 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   const cep = normalizarCep(req.nextUrl.searchParams.get("cep"));
   if (!cep) {
-    return fail("validation_failed", t("CEP deve ter 8 dígitos."), 422, {
-      details: { cep: [t("CEP deve ter 8 dígitos.")] },
+    return fail("validation_failed", t("Postal code must have 8 digits."), 422, {
+      details: { cep: [t("Postal code must have 8 digits.")] },
       requestId,
     });
   }
@@ -52,14 +52,14 @@ export async function GET(req: NextRequest): Promise<Response> {
     const resultado = await createBrasilApiClient().lookupCep(cep);
     if (!resultado.ok) {
       if (resultado.code === "not_found") {
-        return fail("cep_nao_encontrado", t("CEP não encontrado."), 404, { requestId });
+        return fail("cep_nao_encontrado", t("Postal code not found."), 404, { requestId });
       }
       if (resultado.code === "invalid_cep") {
-        return fail("validation_failed", t("CEP deve ter 8 dígitos."), 422, { requestId });
+        return fail("validation_failed", t("Postal code must have 8 digits."), 422, { requestId });
       }
       return fail(
         "upstream_unavailable",
-        t("Não foi possível consultar o CEP agora. Preencha o endereço à mão."),
+        t("We couldn't look up the postal code right now. Fill in the address by hand."),
         502,
         { requestId },
       );
@@ -76,7 +76,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   } catch {
     return fail(
       "upstream_unavailable",
-      t("Não foi possível consultar o CEP agora. Preencha o endereço à mão."),
+      t("We couldn't look up the postal code right now. Fill in the address by hand."),
       502,
       { requestId },
     );

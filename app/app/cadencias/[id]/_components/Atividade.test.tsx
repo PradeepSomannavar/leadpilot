@@ -15,30 +15,30 @@ it("alcança inscrições e eventos antigos e explica envio incerto", async () =
   vi.stubGlobal("fetch", http);
   render(<Atividade id="cad-1" ativa />);
   expect(await screen.findByText(/O provedor pode ter aceitado/)).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Carregar mais inscrições" }));
+  fireEvent.click(screen.getByRole("button", { name: "Load more enrollments" }));
   expect(await screen.findByText("Negócio antiga")).toBeInTheDocument();
   expect(screen.getByText("Negócio incerta")).toBeInTheDocument();
   expect(http.mock.calls[1]![0]).toContain("cursor=inscricoes-2");
-  expect(screen.queryByRole("button", { name: "Carregar mais inscrições" })).toBeNull();
-  fireEvent.click(screen.getAllByRole("button", { name: "Ver histórico" })[0]!);
-  const painel = await screen.findByLabelText("Histórico da inscrição");
-  expect(await within(painel).findByText("Falha no passo")).toBeInTheDocument();
-  fireEvent.click(within(painel).getByRole("button", { name: "Carregar mais eventos" }));
-  expect(await within(painel).findByText("Inscrição criada.")).toBeInTheDocument();
-  expect(within(painel).getByText("Falha no passo")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Load more enrollments" })).toBeNull();
+  fireEvent.click(screen.getAllByRole("button", { name: "View history" })[0]!);
+  const painel = await screen.findByLabelText("Enrollment history");
+  expect(await within(painel).findByText("Step failed")).toBeInTheDocument();
+  fireEvent.click(within(painel).getByRole("button", { name: "Load more events" }));
+  expect(await within(painel).findByText("Enrollment created.")).toBeInTheDocument();
+  expect(within(painel).getByText("Step failed")).toBeInTheDocument();
   expect(http.mock.calls[3]![0]).toContain("enrollment_id=incerta&cursor=eventos-2");
-  expect(within(painel).queryByRole("button", { name: "Carregar mais eventos" })).toBeNull();
+  expect(within(painel).queryByRole("button", { name: "Load more events" })).toBeNull();
 });
 it("falha da página seguinte preserva linhas e cursor para tentar de novo", async () => {
   const http = vi.fn<typeof fetch>().mockResolvedValueOnce(pagina([linha("primeira")], "p2"))
     .mockResolvedValueOnce(new Response("falhou", { status: 500 }))
     .mockResolvedValueOnce(pagina([linha("segunda")], null));
   vi.stubGlobal("fetch", http); render(<Atividade id="cad-1" ativa />);
-  fireEvent.click(await screen.findByRole("button", { name: "Carregar mais inscrições" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível carregar mais inscrições.");
+  fireEvent.click(await screen.findByRole("button", { name: "Load more enrollments" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("We couldn't load more enrollments.");
   expect(screen.getByText("Negócio primeira")).toBeInTheDocument();
-  await waitFor(() => expect(screen.getByRole("button", { name: "Carregar mais inscrições" })).toBeEnabled());
-  fireEvent.click(screen.getByRole("button", { name: "Carregar mais inscrições" }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Load more enrollments" })).toBeEnabled());
+  fireEvent.click(screen.getByRole("button", { name: "Load more enrollments" }));
   expect(await screen.findByText("Negócio segunda")).toBeInTheDocument();
   expect(http.mock.calls[2]![0]).toContain("cursor=p2");
 });

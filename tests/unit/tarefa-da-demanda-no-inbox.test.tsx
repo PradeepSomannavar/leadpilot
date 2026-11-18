@@ -96,8 +96,8 @@ describe("TarefasDaDemanda — a seção do inbox", () => {
     );
 
     await userEvent.click(screen.getByRole("button", { name: /Nova tarefa/ }));
-    await userEvent.type(screen.getByLabelText("O que precisa ser feito"), "Confirmar o orçamento amanhã");
-    await userEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    await userEvent.type(screen.getByLabelText("What needs to be done"), "Confirmar o orçamento amanhã");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
 
     expect(tarefasHook.criarTarefa).toHaveBeenCalledTimes(1);
     expect(tarefasHook.criarTarefa).toHaveBeenCalledWith(
@@ -155,10 +155,10 @@ describe("TarefasDaDemanda — a seção do inbox", () => {
   });
 
   it("a tarefa da demanda aparece na lista, com o prazo que a régua da tela mostra", () => {
-    tarefasHook.tarefas = [tarefa({ due_date: "2000-01-01T12:00:00Z", title: "Ligar de volta" })];
+    tarefasHook.tarefas = [tarefa({ due_date: "2000-01-01T12:00:00Z", title: "Call back" })];
     render(<TarefasDaDemanda demandaId={DEMANDA} contactId="c-1" podeEditar />);
 
-    expect(screen.getByText("Ligar de volta")).toBeTruthy();
+    expect(screen.getByText("Call back")).toBeTruthy();
     // O cabeçalho conta as abertas e as atrasadas com a MESMA régua do resto.
     const cabecalho = screen.getByRole("heading", { name: /Tarefas desta demanda/ });
     expect(cabecalho.textContent).toContain("1 aberta");

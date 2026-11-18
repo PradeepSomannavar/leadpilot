@@ -292,9 +292,9 @@ export function ToolPicker({ value: valorSalvo, onChange, disabled, ocultar }: P
       const excedente = exigidas - TETO_TOOLS_POR_AGENTE;
       aplicar(
         proximo,
-        `${t("Ligar este pacote passaria de")} ${TETO_TOOLS_POR_AGENTE} ${t("capacidades (faltam")} ${excedente} ${
-          excedente === 1 ? t("vaga") : t("vagas")
-        }${t("). Desligue um pacote que você usa menos antes.")}`,
+        `${t("Turning on this package would go over")} ${TETO_TOOLS_POR_AGENTE} ${t("capabilities (missing")} ${excedente} ${
+          excedente === 1 ? t("slot") : t("slots")
+        }${t("). Turn off a package you use less first.")}`,
         exigidas,
         pacote,
       );
@@ -314,17 +314,17 @@ export function ToolPicker({ value: valorSalvo, onChange, disabled, ocultar }: P
       [...catalogo.map((c) => c.name), ...remotas, ...orfas].filter(
         (n) => value.includes(n) || n === name,
       ),
-      `${t("Você já ligou")} ${TETO_TOOLS_POR_AGENTE} ${t("capacidades. Desligue uma antes de ligar outra.")}`,
+      `${t("You've already turned on")} ${TETO_TOOLS_POR_AGENTE} ${t("capabilities. Turn one off before turning on another.")}`,
     );
   }
 
   if (query.isLoading) {
-    return <p className="text-sm text-muted-foreground">{t("Carregando as capacidades…")}</p>;
+    return <p className="text-sm text-muted-foreground">{t("Loading capabilities…")}</p>;
   }
   if (query.isError) {
     return (
       <p className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
-        {t("Não foi possível carregar as capacidades. Recarregue a página.")}
+        {t("Couldn't load capabilities. Reload the page.")}
       </p>
     );
   }
@@ -335,14 +335,14 @@ export function ToolPicker({ value: valorSalvo, onChange, disabled, ocultar }: P
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border/60 bg-muted/30 p-3">
         <p className="text-sm">
           <strong data-testid="consumo-teto">
-            {value.length} {t("de")} {TETO_TOOLS_POR_AGENTE}
+            {value.length} {t("of")} {TETO_TOOLS_POR_AGENTE}
           </strong>{" "}
-          {t("capacidades ligadas")}
+          {t("capabilities enabled")}
         </p>
         <p className="text-xs text-muted-foreground">
           {cheio
-            ? t("Limite atingido. Desligue algo para ligar outra coisa.")
-            : t("Acima disso o agente erra na hora de escolher o que usar.")}
+            ? t("Limit reached. Turn something off to turn something else on.")
+            : t("Above that, the agent gets confused when choosing what to use.")}
         </p>
       </div>
 
@@ -386,7 +386,7 @@ export function ToolPicker({ value: valorSalvo, onChange, disabled, ocultar }: P
                     </label>
                     {estado === "parcial" ? (
                       <Badge variant="outline" className="text-[11px]">
-                        {t("parcial")}
+                        {t("partial")}
                       </Badge>
                     ) : null}
                   </div>
@@ -406,7 +406,7 @@ export function ToolPicker({ value: valorSalvo, onChange, disabled, ocultar }: P
                   className="space-y-1 rounded-md border border-destructive/30 bg-destructive/5 p-2"
                 >
                   <p className="text-xs font-medium text-destructive">
-                    {t("Só ligando uma a uma — o pacote não liga por você:")}
+                    {t("Only by turning them on one by one — the package won't turn them on for you:")}
                   </p>
                   {criticas.map((name) => {
                     const capacidade = porNome.get(name);
@@ -439,7 +439,7 @@ export function ToolPicker({ value: valorSalvo, onChange, disabled, ocultar }: P
           onClick={() => setAvancado((v) => !v)}
           className="text-sm font-medium text-primary underline-offset-4 hover:underline"
         >
-          {avancado ? t("Esconder a lista completa") : t("Escolher uma a uma (modo avançado)")}
+          {avancado ? t("Hide the full list") : t("Choose one by one (advanced mode)")}
         </button>
 
         {avancado ? (
@@ -449,7 +449,7 @@ export function ToolPicker({ value: valorSalvo, onChange, disabled, ocultar }: P
           >
             <p className="pb-1 text-xs text-muted-foreground">
               {t(
-                "Cada linha é uma capacidade. O nome em cinza é como ela aparece para quem integra o sistema por fora.",
+                "Each row is a capability. The name in gray is how it appears to whoever integrates with the system from outside.",
               )}
             </p>
             {catalogo.map((capacidade) => {
@@ -476,7 +476,7 @@ export function ToolPicker({ value: valorSalvo, onChange, disabled, ocultar }: P
           className="rounded-md border border-border bg-muted/40 p-3 text-xs text-muted-foreground"
         >
           {t(
-            "Propostas está desligada nesta organização: o rascunho automático de proposta fica guardado e volta a valer quando alguém ligar em Configurações › Propostas.",
+            "Proposals is off in this organization: the automatic proposal draft stays saved and takes effect again once someone turns it on in Settings › Proposals.",
           )}
         </p>
       ) : null}
@@ -488,11 +488,11 @@ export function ToolPicker({ value: valorSalvo, onChange, disabled, ocultar }: P
         >
           <p>
             {orfas.length === 1
-              ? t("Uma capacidade ligada não existe mais")
-              : `${orfas.length} ${t("capacidades ligadas não existem mais")}`}{" "}
-            {t("nesta versão do sistema (")}
+              ? t("One enabled capability no longer exists")
+              : `${orfas.length} ${t("enabled capabilities no longer exist")}`}{" "}
+            {t("in this version of the system (")}
             {orfas.join(", ")}
-            {t("). Elas continuam salvas, mas o agente não consegue usá-las.")}
+            {t("). They're still saved, but the agent can't use them.")}
           </p>
           <button
             type="button"
@@ -506,7 +506,7 @@ export function ToolPicker({ value: valorSalvo, onChange, disabled, ocultar }: P
             }}
             className="font-medium underline underline-offset-4 disabled:opacity-50"
           >
-            {t("Desligar")} {orfas.length === 1 ? t("essa capacidade") : t("essas capacidades")}
+            {t("Turn off")} {orfas.length === 1 ? t("that capability") : t("those capabilities")}
           </button>
         </div>
       ) : null}

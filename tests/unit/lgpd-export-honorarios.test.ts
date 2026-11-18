@@ -100,7 +100,7 @@ beforeEach(() => {
   falhaDeLeitura = null;
   rows = {
     organizations: [
-      { id: ORG, legal_name: "Escritório Teste", display_name: "Teste", dpo_email: null },
+      { id: ORG, legal_name: "Escritório Teste", display_name: "Test", dpo_email: null },
     ],
     contacts: [
       {

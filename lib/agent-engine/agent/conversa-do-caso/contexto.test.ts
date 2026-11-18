@@ -28,7 +28,7 @@ function dados(over: Partial<DadosDoCaso> = {}): DadosDoCaso {
     primeiroNomeDoContato: "Marina",
     contatoBloqueado: false,
     casoObsoleto: false,
-    eventos: [{ rotulo: "O sistema abriu o caso automaticamente", quando: ABERTURA, corpo: null }],
+    eventos: [{ rotulo: "The system opened the case automatically", quando: ABERTURA, corpo: null }],
     decisoesDaEquipe: "",
     memoria: null,
     origemDoCaso: [{ de: "cliente", quando: ABERTURA, texto: "Me dá 20% que eu fecho hoje" }],
@@ -168,7 +168,7 @@ describe("montarSystem — o prefixo estável do cache", () => {
     // O que sobra aqui, e que aquele gate não mede, é o outro eixo: a persona
     // de fallback não pode se apresentar com nome de gente nem de empresa, ou o
     // atendente acha que está falando com o agente do caso quando não está.
-    expect(PERSONA_NEUTRA).toBe("Você é o assistente interno desta equipe de atendimento.");
+    expect(PERSONA_NEUTRA).toBe("You are the internal assistant of this support team.");
     expect(PERSONA_NEUTRA).not.toMatch(/\b(Clara|Sofia|Assistente [A-Z])\b/);
   });
 });

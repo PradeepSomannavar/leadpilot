@@ -136,9 +136,9 @@ describe("#4381 — o texto dos modos diz o que fica de fora E o que continua vi
 
   it("controle positivo: os títulos das opções não mudaram", () => {
     renderizar("pt-BR");
-    expect(screen.getByText("Todos veem tudo")).toBeInTheDocument();
-    expect(screen.getByText("Os seus, mais os que ainda não têm dono")).toBeInTheDocument();
-    expect(screen.getByText("Só os seus")).toBeInTheDocument();
+    expect(screen.getByText("Everyone sees everything")).toBeInTheDocument();
+    expect(screen.getByText("Their own, plus the ones that don't have an owner yet")).toBeInTheDocument();
+    expect(screen.getByText("Only their own")).toBeInTheDocument();
   });
 
   it("controle positivo: escolher cada opção continua salvando o mesmo valor", async () => {
@@ -152,9 +152,9 @@ describe("#4381 — o texto dos modos diz o que fica de fora E o que continua vi
       // com um `fetch` de 40 ms: `:150` não achava o botão "Salvar". Esperar o
       // nome voltar é SINCRONIZAR, não afrouxar: o valor salvo de cada modo
       // continua sendo a asserção que importa.
-      await screen.findByRole("button", { name: "Salvar" });
+      await screen.findByRole("button", { name: "Save" });
       fireEvent.click(screen.getByTestId(`opcao-visibilidade-${modo}`));
-      fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
       await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(1));
       const corpo = JSON.parse(fetcher.mock.calls[0]![1].body as string) as Record<
         string,

@@ -26,7 +26,7 @@ export function TenantSwitcher() {
     if (orgId === active?.orgId) return;
     flushSync(() => {
       setPending(true);
-      transition.begin(t("Carregando organização…"));
+      transition.begin(t("Loading organization…"));
     });
     try {
       const result = await setActiveOrg(orgId);
@@ -37,7 +37,7 @@ export function TenantSwitcher() {
       transition.cancel();
       setPending(false);
       toast.error(
-        t("Não foi possível trocar de organização. Seu acesso pode ter mudado. Tente novamente."),
+        t("Couldn't switch organizations. Your access may have changed. Try again."),
       );
     }
   };
@@ -73,13 +73,13 @@ export function TenantSwitcher() {
           size="sm"
           disabled={isPending || !!user.support}
           className="gap-2"
-          aria-label={`${t("Organização")}: ${active?.name ?? t("Selecionar org")}`}
+          aria-label={`${t("Organization")}: ${active?.name ?? t("Select org")}`}
           title={user.support ? "Saia do acompanhamento para trocar de organização" : undefined}
           data-testid="tenant-switcher"
         >
           <Storefront size={16} weight="duotone" aria-hidden />
           <span className="hidden max-w-[160px] truncate md:inline">
-            {active?.name ?? "Selecionar org"}
+            {active?.name ?? "Select org"}
           </span>
           <CaretDown size={12} aria-hidden className="hidden md:inline" />
         </Button>
@@ -102,12 +102,12 @@ export function TenantSwitcher() {
         ))}
         {agencia && !user.is_platform_admin && (
           <DropdownMenuItem asChild>
-            <Link href="/app/settings/organizacoes">{t("Gerenciar organizações")}</Link>
+            <Link href="/app/settings/organizacoes">{t("Manage organizations")}</Link>
           </DropdownMenuItem>
         )}
         {user.is_platform_admin && (
           <DropdownMenuItem asChild>
-            <Link href="/admin/tenants">{t("Gerenciar organizações")}</Link>
+            <Link href="/admin/tenants">{t("Manage organizations")}</Link>
           </DropdownMenuItem>
         )}
       </DropdownMenuContent>

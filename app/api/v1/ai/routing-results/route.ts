@@ -31,7 +31,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const authz = await requireRole('manager', { resource: 'jev_router_decisions' });
   if (!authz.ok) return authz.response;
   const parsed = querySchema.safeParse(Object.fromEntries(new URL(req.url).searchParams));
-  if (!parsed.success) return fail('invalid_query', 'Filtros inválidos.', 422, { details: parsed.error.issues });
+  if (!parsed.success) return fail('invalid_query', 'Invalid filters.', 422, { details: parsed.error.issues });
   const filtro = parsed.data;
   const db = createAdminClient();
   // O type gerado será atualizado pelo pipeline do schema; a tabela é criada
@@ -44,7 +44,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   if (filtro.modo) q = q.eq('modo', filtro.modo);
   if (filtro.contexto !== undefined) q = q.eq('context_message_count', filtro.contexto);
   const { data, error } = await q;
-  if (error) return fail('query_failed', 'Não foi possível carregar o roteamento.', 500);
+  if (error) return fail('query_failed', 'We couldn\'t load the routing.', 500);
   const linhas = (data ?? []) as unknown as Linha[];
   const ids = linhas.flatMap((l) => l.message_id ? [l.message_id] : []);
   const jobs = [...new Set(linhas.flatMap((l) => l.job_id ? [l.job_id] : []))];

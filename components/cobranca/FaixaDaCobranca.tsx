@@ -26,24 +26,24 @@ export function FaixaDaCobranca({ faixa, fuso = null }: { faixa: Exclude<Faixa, 
   const texto =
     faixa.tipo === "atraso"
       ? faixa.desde
-        ? t("Não identificamos o pagamento de {data}.").replace("{data}", dia(faixa.desde))
-        : t("Há um pagamento em aberto.")
+        ? t("We haven't detected the payment for {data}.").replace("{data}", dia(faixa.desde))
+        : t("There's an open payment.")
       : faixa.tipo === "teste_acabou"
-        ? t("Seu teste grátis acabou em {data}. Assine para continuar usando.").replace("{data}", dia(faixa.desde))
+        ? t("Your free trial ended on {data}. Subscribe to keep using it.").replace("{data}", dia(faixa.desde))
         : faixa.tipo === "avise_o_admin"
-          ? t("Há um pagamento pendente desta empresa. Avise quem administra para evitar a suspensão.")
+          ? t("There's a pending payment for this company. Let whoever manages it know to avoid suspension.")
           : faixa.tipo === "cancelamento"
-            ? t("Sua assinatura termina em {data}.").replace("{data}", dia(faixa.ate))
-            : t("Sua assinatura foi cancelada.");
+            ? t("Your subscription ends on {data}.").replace("{data}", dia(faixa.ate))
+            : t("Your subscription was canceled.");
   const linkSeguro = faixa.tipo === "atraso" ? linkDePagamentoSeguro(faixa.link) : null;
   const acao =
     faixa.tipo === "avise_o_admin" ? null : linkSeguro ? (
       <a href={linkSeguro} target="_blank" rel="noopener noreferrer" className="font-semibold underline">
-        {t("Pagar agora")}
+        {t("Pay now")}
       </a>
     ) : (
       <Link href={PAINEL} className="font-semibold underline">
-        {t(faixa.tipo === "atraso" ? "Pagar agora" : faixa.tipo === "teste_acabou" ? "Assinar" : "Assinar de novo")}
+        {t(faixa.tipo === "atraso" ? "Pay now" : faixa.tipo === "teste_acabou" ? "Subscribe" : "Subscribe again")}
       </Link>
     );
 

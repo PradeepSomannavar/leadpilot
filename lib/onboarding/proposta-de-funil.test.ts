@@ -21,9 +21,9 @@ import { PASSOS_QUE_PRECISAM_DE_ETAPA, coberturaDoFunil } from "@/lib/leads/agen
 import { slugDeNome } from "@/lib/leads/stage-editing";
 
 const OK: PropostaDeFunil = {
-  nome: "Agendamentos",
+  nome: "Appointments",
   etapas: [
-    { nome: "Novo contato", passo: "new" },
+    { nome: "New contact", passo: "new" },
     { nome: "Conversando", passo: "contacted" },
     { nome: "Marcou", passo: "won" },
     { nome: "Não marcou", passo: "lost" },
@@ -84,8 +84,8 @@ describe("normalizar", () => {
       nome: "  Agendamentos  ",
       etapas: [{ nome: " Novo   contato ", passo: "new" }],
     });
-    expect(p.nome).toBe("Agendamentos");
-    expect(p.etapas[0]?.nome).toBe("Novo contato");
+    expect(p.nome).toBe("Appointments");
+    expect(p.etapas[0]?.nome).toBe("New contact");
   });
 
   it("junta as colunas que a pessoa leria como a mesma", () => {

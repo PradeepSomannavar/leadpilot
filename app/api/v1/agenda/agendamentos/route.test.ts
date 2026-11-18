@@ -65,7 +65,7 @@ function sessaoOk(): void {
     full_name: null,
     avatar_url: null,
     is_platform_admin: false,
-    idioma: "pt-BR" as const,
+    idioma: "en" as const,
     organizations: [{ organization_id: ORG_ID, organization_name: "Org", role: "agent" }],
   };
   vi.mocked(requireRole).mockResolvedValue({
@@ -295,7 +295,7 @@ describe("PATCH /api/v1/agenda/agendamentos — editar o título (#3776)", () =>
 
   it("só `title` → 200, e o handler recebe o título APARADO", async () => {
     sessaoOk();
-    vi.mocked(alterarAgendamentoHandler).mockResolvedValue({ id: ID, title: "Retorno" });
+    vi.mocked(alterarAgendamentoHandler).mockResolvedValue({ id: ID, title: "Follow-up" });
     const { PATCH } = await import("./route");
 
     const res = await PATCH(patchReq({ id: ID, title: "  Retorno  " }));
@@ -303,7 +303,7 @@ describe("PATCH /api/v1/agenda/agendamentos — editar o título (#3776)", () =>
     expect(res.status).toBe(200);
     expect(vi.mocked(alterarAgendamentoHandler).mock.calls[0]?.[2]).toEqual({
       id: ID,
-      title: "Retorno",
+      title: "Follow-up",
     });
   });
 

@@ -201,7 +201,7 @@ async function contexto(ctx: Ctx, requestId: string): Promise<{ response: Respon
       erro: erro instanceof Error ? erro.message : String(erro),
     });
     return {
-      response: fail("unavailable", t("Não deu para abrir a conversa do caso agora."), 503, {
+      response: fail("unavailable", t("Couldn't open the case conversation right now."), 503, {
         requestId,
       }),
     };
@@ -211,7 +211,7 @@ async function contexto(ctx: Ctx, requestId: string): Promise<{ response: Respon
   // pediu. Distinguir seria confirmar a existência de um caso que a pessoa não
   // pode ver.
   if (visiveis.length === 0) {
-    return { response: fail("not_found", t("Caso não encontrado."), 404, { requestId }) };
+    return { response: fail("not_found", t("Case not found."), 404, { requestId }) };
   }
 
   return { requestId, orgId: authz.org.orgId, userId: authz.user.id, t, caseId, db };
@@ -241,7 +241,7 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
     Object.fromEntries(new URL(req.url).searchParams.entries()),
   );
   if (!consulta.success) {
-    return fail("validation_failed", c.t("Filtro inválido."), 422, {
+    return fail("validation_failed", c.t("Invalid filter."), 422, {
       requestId,
       details: consulta.error.flatten(),
     });
@@ -260,7 +260,7 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
   if (consulta.data.antes) leitura = leitura.lt("created_at", consulta.data.antes);
   const { data: mensagens, error } = await leitura;
   if (error) {
-    return fail("unavailable", c.t("Não deu para abrir a conversa do caso agora."), 503, {
+    return fail("unavailable", c.t("Couldn't open the case conversation right now."), 503, {
       requestId,
     });
   }
@@ -416,11 +416,11 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   try {
     bruto = await req.json();
   } catch {
-    return fail("invalid_request", c.t("Body inválido."), 400, { requestId });
+    return fail("invalid_request", c.t("Invalid body."), 400, { requestId });
   }
   const parsed = corpoDoPost.safeParse(bruto);
   if (!parsed.success) {
-    return fail("validation_failed", c.t("Body inválido."), 422, {
+    return fail("validation_failed", c.t("Invalid body."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });
@@ -434,7 +434,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     JANELA_SEGUNDOS,
   );
   if (!porUsuario.allowed || !porOrganizacao.allowed) {
-    return fail("rate_limited", c.t("Muitas perguntas seguidas. Tente em um minuto."), 429, {
+    return fail("rate_limited", c.t("Too many questions in a row. Try again in a minute."), 429, {
       requestId,
       headers: {
         "Retry-After": String(JANELA_SEGUNDOS),
@@ -448,7 +448,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   try {
     pool = getRequestPool();
   } catch {
-    return fail("unavailable", c.t("Conversa do caso indisponível (configuração)."), 503, {
+    return fail("unavailable", c.t("Case conversation unavailable (configuration)."), 503, {
       requestId,
     });
   }
@@ -456,7 +456,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   // ids resolvidos do BANCO, nunca do body (anti-pattern 10).
   const caso = await lerCaso(pool, c.orgId, c.caseId);
   if (caso === null || caso.contact_id === null) {
-    return fail("not_found", c.t("Caso não encontrado."), 404, { requestId });
+    return fail("not_found", c.t("Case not found."), 404, { requestId });
   }
   const contactId = caso.contact_id;
 
@@ -470,7 +470,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     return fail(
       "reply_context_unavailable",
       c.t(
-        "Este contato foi anonimizado a pedido dele. A IA não responde sobre casos de contato anonimizado.",
+        "This contact was anonymized at their request. The AI doesn't answer about cases with an anonymized contact.",
       ),
       422,
       { requestId },
@@ -486,7 +486,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     [c.orgId, c.caseId],
   );
   if (Number(contagem[0]?.n ?? 0) >= TETO_POR_CASO_EM_24H) {
-    return fail("rate_limited", c.t("Este caso já recebeu muitas perguntas hoje."), 429, {
+    return fail("rate_limited", c.t("This case has already received too many questions today."), 429, {
       requestId,
       headers: { "Retry-After": "3600" },
     });

@@ -70,16 +70,16 @@ describe("a primeira sequência importada", () => {
   it("o resultado e o link continuam na tela quando a lista deixa de ser vazia", async () => {
     const user = userEvent.setup({ delay: null });
     const { rerender } = render(tela());
-    await user.click(screen.getByRole("button", { name: "Importar fluxo" }));
-    fireEvent.change(screen.getByLabelText("Ou cole o conteúdo do arquivo"), { target: { value: '{"format":"followup_flow"}' } });
-    await user.click(screen.getByRole("button", { name: "Importar" }));
-    expect(screen.getByRole("link", { name: "Abrir o fluxo" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Import flow" }));
+    fireEvent.change(screen.getByLabelText("Or paste the file contents"), { target: { value: '{"format":"followup_flow"}' } });
+    await user.click(screen.getByRole("button", { name: "Import" }));
+    expect(screen.getByRole("link", { name: "Open the flow" })).toBeTruthy();
 
     // O servidor devolve a lista com a sequência nova: a tela troca o cartão vazio pela lista.
     h.lista = [FLUXO];
     rerender(tela());
 
-    expect(screen.getByRole("link", { name: "Abrir o fluxo" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Open the flow" })).toBeTruthy();
     expect(screen.getByText(/voltou para Manual/)).toBeTruthy();
   });
 });

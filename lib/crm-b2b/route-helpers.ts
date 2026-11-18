@@ -41,7 +41,7 @@ export function handleRouteError(err: unknown, requestId: string): Response {
     return fail(err.code, err.message, err.status, { requestId, details: err.details });
   }
   if (err instanceof ZodError) {
-    return fail("validation_failed", "Dados inválidos.", 422, {
+    return fail("validation_failed", "Invalid data.", 422, {
       requestId,
       details: { issues: err.issues },
     });

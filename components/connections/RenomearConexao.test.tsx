@@ -19,12 +19,12 @@ describe("RenomearConexao", () => {
   // limite do maxLength — em vez do nome atual.
   it("depois de digitar e cancelar, reabrir mostra o nome atual, não o texto descartado", () => {
     render(
-      <RenomearConexao channelId="c1" currentName="Atendimento" onSaved={() => {}} />,
+      <RenomearConexao channelId="c1" currentName="Support" onSaved={() => {}} />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Renomear" }));
-    const campo = screen.getByLabelText("Nome interno");
-    expect(campo).toHaveValue("Atendimento");
+    fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+    const campo = screen.getByLabelText("Internal name");
+    expect(campo).toHaveValue("Support");
 
     // O navegador corta no maxLength={80} — foi com esses 80 "X" que o
     // mantenedor viu o diálogo reabrir. O jsdom não aplica maxLength no
@@ -33,10 +33,10 @@ describe("RenomearConexao", () => {
     fireEvent.change(campo, { target: { value: digitado } });
     expect(campo).toHaveValue(digitado);
 
-    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
 
-    fireEvent.click(screen.getByRole("button", { name: "Renomear" }));
-    expect(screen.getByLabelText("Nome interno")).toHaveValue("Atendimento");
+    fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+    expect(screen.getByLabelText("Internal name")).toHaveValue("Support");
   });
 
   it("fechar pelo X e reabrir também mostra o nome atual", () => {
@@ -48,46 +48,46 @@ describe("RenomearConexao", () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Renomear" }));
-    fireEvent.change(screen.getByLabelText("Nome interno"), {
+    fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+    fireEvent.change(screen.getByLabelText("Internal name"), {
       target: { value: "X".repeat(95) },
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Fechar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
 
-    fireEvent.click(screen.getByRole("button", { name: "Renomear" }));
-    expect(screen.getByLabelText("Nome interno")).toHaveValue("WA | Fixo 7906");
+    fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+    expect(screen.getByLabelText("Internal name")).toHaveValue("WA | Fixo 7906");
   });
 
   it("quando a lista repõe o nome atual com o diálogo fechado, reabrir mostra o nome novo", () => {
     const { rerender } = render(
-      <RenomearConexao channelId="c1" currentName="Atendimento" onSaved={() => {}} />,
+      <RenomearConexao channelId="c1" currentName="Support" onSaved={() => {}} />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Renomear" }));
-    fireEvent.change(screen.getByLabelText("Nome interno"), {
+    fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+    fireEvent.change(screen.getByLabelText("Internal name"), {
       target: { value: "X".repeat(95) },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
 
     rerender(
       <RenomearConexao channelId="c1" currentName="WA | Fixo 7906" onSaved={() => {}} />,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Renomear" }));
-    expect(screen.getByLabelText("Nome interno")).toHaveValue("WA | Fixo 7906");
+    fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+    expect(screen.getByLabelText("Internal name")).toHaveValue("WA | Fixo 7906");
   });
 
   it("salvar envia o nome digitado e fecha o diálogo", async () => {
     const onSaved = vi.fn();
     render(
-      <RenomearConexao channelId="c1" currentName="Atendimento" onSaved={onSaved} />,
+      <RenomearConexao channelId="c1" currentName="Support" onSaved={onSaved} />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Renomear" }));
-    fireEvent.change(screen.getByLabelText("Nome interno"), {
+    fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+    fireEvent.change(screen.getByLabelText("Internal name"), {
       target: { value: "WA | Fixo 7906" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
     const chamada = fetchMock.mock.calls.at(-1);
@@ -96,7 +96,7 @@ describe("RenomearConexao", () => {
       display_name: "WA | Fixo 7906",
     });
     await waitFor(() =>
-      expect(screen.queryByRole("button", { name: "Cancelar" })).not.toBeInTheDocument(),
+      expect(screen.queryByRole("button", { name: "Cancel" })).not.toBeInTheDocument(),
     );
   });
 });

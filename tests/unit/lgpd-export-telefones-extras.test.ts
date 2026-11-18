@@ -23,8 +23,8 @@ const CONTATO = "c1";
 
 const CONTATO_DO_BANCO = {
   id: CONTATO,
-  name: "Titular",
-  display_name: "Titular",
+  name: "Data subject",
+  display_name: "Data subject",
   address_book_name: null,
   email: null,
   phone_number: "+5511999998888",
@@ -105,7 +105,7 @@ const MENSAGENS = [
     media_derived_text: null,
     sent_at: "2026-10-05T12:00:00.000Z",
     created_at: "2026-10-05T12:00:00.000Z",
-    metadata: { group_sender: { name: "Outra", phone: "+5511911112222", lid: "lidOutro" } },
+    metadata: { group_sender: { name: "Other", phone: "+5511911112222", lid: "lidOutro" } },
   },
 ];
 

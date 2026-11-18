@@ -30,7 +30,7 @@ describe("redrive pré-go-live", () => {
     const send = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response());
     const query = vi.fn()
       .mockResolvedValueOnce({ rows: [{
-        id: "message-test", organization_id: "org-test", body: "Resposta de teste",
+        id: "message-test", organization_id: "org-test", body: "Test response",
         waha_session_name: "session-test", phone_number: "+5511999998888",
         wa_identity: null, wa_lid: null, is_group: false, group_chat_id: null,
       }] })
@@ -176,7 +176,7 @@ describe("redrive × organização parada", () => {
     const send = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response());
     const query = vi.fn()
       .mockResolvedValueOnce({ rows: [{
-        id: "message-test", organization_id: "org-test", body: "Resposta de teste",
+        id: "message-test", organization_id: "org-test", body: "Test response",
         waha_session_name: "session-test", phone_number: "+5511999998888",
         wa_identity: null, wa_lid: null, is_group: false, group_chat_id: null,
       }] })

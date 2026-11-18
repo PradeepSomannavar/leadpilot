@@ -158,7 +158,7 @@ function motivoLido(aviso: AvisoArt12): string | null {
  * `lib/legal/perfil-do-pais.ts`.
  */
 function rotuloDaBaseLegal(perfil: PerfilDoPais): string {
-  return perfil.lei?.rotuloNoDocumento ?? "Base legal";
+  return perfil.lei?.rotuloNoDocumento ?? "Legal basis";
 }
 
 /** A linha da citação pronta (rótulo do perfil + lei revisada), ou `null` sem lei revisada. */

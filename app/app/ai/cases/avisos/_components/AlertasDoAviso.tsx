@@ -31,52 +31,52 @@ import type { AvisoDaTela, CodigoDoEstadoDoAviso } from "@/lib/escalacao/estado-
 import { ArrowSquareOut, Info, Warning, WarningOctagon } from "@/lib/ui/icons";
 
 const TITULO_DO_ESTADO = {
-  sem_conexao: "Você ainda não conectou nenhum número",
-  so_canal_oficial: "Seus números atuais não servem para avisar a equipe",
-  oficial_sem_modelo: "Escolha o modelo aprovado que leva o aviso",
-  sem_endereco_publico: "Este sistema ainda não tem um endereço na internet",
-  conexao_removida: "A conexão que enviava os avisos foi removida",
-  conexao_fora_do_ar: "A conexão escolhida está fora do ar",
-  conexao_atende_clientes: "Este é o mesmo número que fala com seus clientes",
-  casos_desligados: "Nenhum assistente está autorizado a abrir casos",
-  agente_assistido: "Seus assistentes só sugerem respostas",
-  atendimento_externo: "O atendimento desta conta é conduzido por outro sistema",
-  aquecimento: "Este número ainda está em aquecimento",
-  descarte_acontecendo: "As respostas para este número são ignoradas de propósito",
+  sem_conexao: "You haven't connected any number yet",
+  so_canal_oficial: "Your current numbers can't be used to notify the team",
+  oficial_sem_modelo: "Choose the approved template that carries the alert",
+  sem_endereco_publico: "This system doesn't have an internet address yet",
+  conexao_removida: "The connection that sent the alerts was removed",
+  conexao_fora_do_ar: "The chosen connection is down",
+  conexao_atende_clientes: "This is the same number that talks to your clients",
+  casos_desligados: "No assistant is authorized to open cases",
+  agente_assistido: "Your assistants only suggest replies",
+  atendimento_externo: "This account's conversations are handled by another system",
+  aquecimento: "This number is still warming up",
+  descarte_acontecendo: "Replies to this number are ignored on purpose",
 } as const satisfies Record<CodigoDoEstadoDoAviso, string>;
 
 const CORPO_DO_ESTADO = {
   sem_conexao:
-    "Conecte um WhatsApp lendo o QR code na tela de Conexões. É por ele que os avisos vão sair.",
+    "Connect a WhatsApp by scanning the QR code on the Connections screen. Alerts will go out through it.",
   so_canal_oficial:
-    "Seus números atuais só enviam mensagem para quem falou com você nas últimas 24 horas, e nenhum tem um modelo aprovado com uma variável para levar o aviso. Crie esse modelo na aba de modelos do número, em Conexões, ou conecte um número pelo QR code.",
+    "Your current numbers only message people who talked to you in the last 24 hours, and none has an approved one-variable template to carry the alert. Create that template in the number's templates tab, under Connections, or connect a number by QR code.",
   oficial_sem_modelo:
-    "A conexão escolhida só manda modelo aprovado fora das 24 horas. Escolha abaixo um modelo dela com uma variável — o aviso vai dentro dele. Se não houver nenhum, crie na aba de modelos do número, em Conexões.",
+    "Outside the 24-hour window, the chosen connection only sends approved templates. Choose one of its templates with a single variable below — the alert goes inside it. If there is none, create one in the number's templates tab, under Connections.",
   sem_endereco_publico:
-    "O endereço público do sistema ainda não foi configurado, então o link do aviso não abriria nada. Peça a quem instalou para definir o endereço do seu domínio.",
+    "The system's public address hasn't been configured yet, so the alert's link wouldn't open anything. Ask whoever installed it to set your domain's address.",
   conexao_removida:
-    "Como a conexão não existe mais, o aviso foi desligado sozinho. Escolha outra conexão abaixo e ligue de novo.",
+    "Since the connection no longer exists, the alert turned itself off. Choose another connection below and turn it back on.",
   conexao_fora_do_ar:
-    "Os avisos ficam esperando até 24 horas e, se a conexão não voltar, viram alerta na Central.",
+    "Alerts wait for up to 24 hours, and if the connection doesn't come back, they turn into an alert in the Notification center.",
   conexao_atende_clientes:
-    "Os avisos vão contar no mesmo limite diário desse número. Funciona — mas um número só para avisos é mais seguro.",
+    "Alerts will count toward that same number's daily limit. It works — but a number dedicated to alerts is safer.",
   casos_desligados:
-    "Os avisos de casos dependem dessa permissão. As transferências para atendimento humano continuam podendo avisar a equipe, sem habilitar a abertura de casos.",
+    "Case alerts depend on this permission. Handoffs to human support can still alert the team, without enabling case opening.",
   agente_assistido:
-    "Um assistente em modo assistido não abre casos sozinho. Os avisos de transferência dependem de a conversa ser efetivamente passada para atendimento humano.",
+    "An assistant in assisted mode doesn't open cases on its own. Handoff alerts depend on the conversation actually being handed to human support.",
   atendimento_externo:
-    "Quem conduz as conversas desta conta é um sistema de fora, e ele não abre casos aqui.",
+    "An outside system handles this account's conversations, and it doesn't open cases here.",
   aquecimento:
-    "Um número novo começa com poucas mensagens por dia e vai crescendo por cerca de um mês. É o que protege o número de ser bloqueado pelo WhatsApp.",
+    "A new number starts with few messages per day and gradually increases over about a month. That's what protects the number from being blocked by WhatsApp.",
   descarte_acontecendo:
-    "Quem responder a esse número não vira atendimento, não vira contato e não chega ao CRM. É assim que o recurso funciona.",
+    "Whoever replies to that number doesn't become a conversation, doesn't become a contact, and doesn't reach the CRM. That's how this feature works.",
 } as const satisfies Record<CodigoDoEstadoDoAviso, string>;
 
 /** O descarte com a opção "Responder casos por este WhatsApp" ligada. */
 const DESCARTE_COM_COMANDOS = {
-  titulo: "Mensagens comuns deste número são ignoradas",
+  titulo: "Regular messages from this number are ignored",
   corpo:
-    "Para orientar a IA sem falar diretamente com o cliente, responda ao aviso com RESPONDER, o ID do caso e sua orientação. Use PERGUNTAR, o ID do caso e a pergunta para pedir que a IA esclareça algo com o cliente. Outras mensagens deste número são ignoradas.",
+    "To guide the AI without talking to the customer directly, reply to the alert with RESPONDER, the case ID and your guidance. Use PERGUNTAR, the case ID and the question to ask the AI to clarify something with the customer. Other messages from this number are ignored.",
 } as const;
 
 /** Para onde o leigo vai resolver cada estado. Ausente = resolve nesta tela. */
@@ -90,12 +90,12 @@ const LINK_DO_ESTADO: Partial<Record<CodigoDoEstadoDoAviso, string>> = {
 };
 
 const ROTULO_DO_LINK: Partial<Record<CodigoDoEstadoDoAviso, string>> = {
-  sem_conexao: "Ir para Conexões",
-  so_canal_oficial: "Ir para Conexões",
-  oficial_sem_modelo: "Ir para Conexões",
-  conexao_fora_do_ar: "Ir para Conexões",
-  casos_desligados: "Ir para os assistentes",
-  agente_assistido: "Ir para os assistentes",
+  sem_conexao: "Go to Connections",
+  so_canal_oficial: "Go to Connections",
+  oficial_sem_modelo: "Go to Connections",
+  conexao_fora_do_ar: "Go to Connections",
+  casos_desligados: "Go to assistants",
+  agente_assistido: "Go to assistants",
 };
 
 function numero(valor: unknown): number | null {
@@ -141,12 +141,12 @@ export function AlertasDoAviso({ avisos }: { avisos: AvisoDaTela[] }) {
 
               {aviso.codigo === "aquecimento" ? (
                 <p className="text-xs font-medium" data-testid="aquecimento-de-hoje">
-                  {t("Hoje")}: {numero(aviso.dados?.enviadosHoje) ?? 0} /{" "}
-                  {numero(aviso.dados?.teto) ?? 0} {t("mensagens neste número")}
+                  {t("Today")}: {numero(aviso.dados?.enviadosHoje) ?? 0} /{" "}
+                  {numero(aviso.dados?.teto) ?? 0} {t("messages on this number")}
                   {typeof aviso.dados?.fimEm === "string" ? (
                     <>
                       {" · "}
-                      {t("em aquecimento até")}{" "}
+                      {t("warming up until")}{" "}
                       {format(new Date(aviso.dados.fimEm), "dd/MM", { locale })}
                     </>
                   ) : null}
@@ -155,11 +155,11 @@ export function AlertasDoAviso({ avisos }: { avisos: AvisoDaTela[] }) {
 
               {aviso.codigo === "descarte_acontecendo" ? (
                 <p className="text-xs font-medium" data-testid="descarte-de-hoje">
-                  {numero(aviso.dados?.ignoradas) ?? 0} {t("mensagens já foram ignoradas")}
+                  {numero(aviso.dados?.ignoradas) ?? 0} {t("messages have already been ignored")}
                   {typeof aviso.dados?.ultimaEm === "string" ? (
                     <>
                       {" · "}
-                      {t("a última em")}{" "}
+                      {t("the last one on")}{" "}
                       {format(new Date(aviso.dados.ultimaEm), "dd/MM 'às' HH:mm", { locale })}
                     </>
                   ) : null}

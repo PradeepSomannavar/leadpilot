@@ -46,7 +46,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
       revisado_por: parsed.data.revisao ? authz.user.id : null,
       revisado_em: parsed.data.revisao ? new Date().toISOString() : null } as never)
     .eq('organization_id', authz.org.orgId).eq('id', id);
-  if (updateError) return fail('save_failed', 'Não foi possível salvar a revisão.', 500, { requestId });
+  if (updateError) return fail('save_failed', 'We couldn\'t save the review.', 500, { requestId });
   void audit({ action: 'ai.router_decision_reviewed', organizationId: authz.org.orgId,
     actorUserId: authz.user.id, resourceType: 'ai_router_decision', resourceId: id,
     requestId, metadata: { revisao: parsed.data.revisao, agent_id_esperado: esperado } });

@@ -89,7 +89,7 @@ describe("dossiê — o seletor Etapa do funil", () => {
   it("mostra a etapa atual num seletor com as etapas do funil, na ordem", async () => {
     montarSeletor();
     const user = userEvent.setup();
-    const seletor = screen.getByRole("combobox", { name: "Etapa do funil" });
+    const seletor = screen.getByRole("combobox", { name: "Pipeline stage" });
     expect(seletor.textContent).toContain("Novo Lead");
     await user.click(seletor);
     const opcoes = (await screen.findAllByRole("option")).map((o) => o.textContent);
@@ -100,7 +100,7 @@ describe("dossiê — o seletor Etapa do funil", () => {
     // A perda NÃO é decidida aqui: quem chama (o quadro) pede o motivo antes do move.
     const onMudar = montarSeletor();
     const user = userEvent.setup();
-    await user.click(screen.getByRole("combobox", { name: "Etapa do funil" }));
+    await user.click(screen.getByRole("combobox", { name: "Pipeline stage" }));
     await user.click(await screen.findByRole("option", { name: "Perdemos" }));
     expect(onMudar).toHaveBeenCalledTimes(1);
     expect(onMudar).toHaveBeenCalledWith("s-perdeu");
@@ -109,7 +109,7 @@ describe("dossiê — o seletor Etapa do funil", () => {
   it("escolher a etapa em que já está não move", async () => {
     const onMudar = montarSeletor();
     const user = userEvent.setup();
-    await user.click(screen.getByRole("combobox", { name: "Etapa do funil" }));
+    await user.click(screen.getByRole("combobox", { name: "Pipeline stage" }));
     await user.click(await screen.findByRole("option", { name: "Novo Lead" }));
     expect(onMudar).not.toHaveBeenCalled();
   });
@@ -180,7 +180,7 @@ function lead(id: string, stageId: string, pos: number): Lead {
   } as Lead;
 }
 
-const ETAPAS = [etapa("s-1", "Entrada", 0), etapa("s-2", "Contato", 1), etapa("s-3", "Perdido", 2, { is_lost: true })];
+const ETAPAS = [etapa("s-1", "Income", 0), etapa("s-2", "Contact", 1), etapa("s-3", "Lost", 2, { is_lost: true })];
 const MOVIDO = lead("l-1", "s-1", 1000);
 const VISIVEL_NO_CONTATO = lead("l-2", "s-2", 1000);
 // Escondido pelo filtro da página: está só no cache do quadro e define o topo da etapa (#2545, #3461).
@@ -249,12 +249,12 @@ describe("o quadro move pelo dossiê com a regra do Mover para…", () => {
     await abrirDossieDoMovido(user);
     await user.click(screen.getByRole("button", { name: "dossiê → Perdido" }));
 
-    const janela = await screen.findByRole("dialog", { name: "Marcar como perdido" });
+    const janela = await screen.findByRole("dialog", { name: "Mark as lost" });
     expect(movesEnviados()).toHaveLength(0);
 
     const motivo = janela.querySelector<HTMLInputElement>('input[type="radio"]')!;
     await user.click(motivo);
-    await user.click(screen.getByRole("button", { name: "Confirmar" }));
+    await user.click(screen.getByRole("button", { name: "Confirm" }));
 
     await waitFor(() => expect(movesEnviados()).toHaveLength(1));
     expect(movesEnviados()[0]?.corpo).toMatchObject({ stage_id: "s-3", lost_reason: motivo.value });
@@ -276,7 +276,7 @@ describe("o quadro move pelo dossiê com a regra do Mover para…", () => {
     await abrirDossieDoMovido(user);
     await user.click(screen.getByRole("button", { name: "dossiê → Contato" }));
 
-    expect(await screen.findByRole("dialog", { name: "Campos obrigatórios" })).toBeTruthy();
+    expect(await screen.findByRole("dialog", { name: "Required fields" })).toBeTruthy();
   });
 });
 

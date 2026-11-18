@@ -100,7 +100,7 @@ describe("o caminho HTTP aceita o pacote de dados que o banco aceita", () => {
             title: { "pt-BR": "Começar" },
             description: { "pt-BR": "Passo inicial" },
             icon: "ListChecks",
-            blocks: [{ heading: { "pt-BR": "Ação" }, body: { "pt-BR": "Crie sua tarefa" } }],
+            blocks: [{ heading: { "pt-BR": "Action" }, body: { "pt-BR": "Crie sua tarefa" } }],
             action: { label: { "pt-BR": "Abrir tarefas" }, capability: "tasks.open" },
           },
         ],

@@ -55,7 +55,7 @@ const CANAL_COM_ROTEADOR = "44444444-4444-4444-8444-444444444443";
 const ROTEADORES = [
   {
     id: ROTEADOR_DO_NUMERO_ANTIGO,
-    name: "Atendimento",
+    name: "Support",
     channel_session_id: CANAL_ANTIGO,
     is_active: true,
     fallback_agent_id: null,
@@ -75,7 +75,7 @@ const ROTEADORES = [
 const CANAIS = [
   {
     id: CANAL_NOVO,
-    display_name: "Agendamento",
+    display_name: "Appointment",
     status: "connected",
     phone_number: "5511999990000",
     aceitaMensagemLivre: true,
@@ -153,6 +153,6 @@ describe("#4340 lista de roteadores — a leitura conta o número, não só a li
   });
 
   it("o rótulo do número é o mesmo em qualquer tela", () => {
-    expect(rotuloDoNumero({ ...CANAIS[0]!, phone_number: null })).toBe("Agendamento");
+    expect(rotuloDoNumero({ ...CANAIS[0]!, phone_number: null })).toBe("Appointment");
   });
 });

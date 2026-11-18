@@ -16,7 +16,7 @@ vi.mock("sonner", () => ({ toast: { success: deps.success, error: deps.error } }
 
 import { VendaPeloCanal } from "./_vendaPeloCanal";
 
-const ROTULO = "Enviar vendas pelo canal da conversa";
+const ROTULO = "Send sales through the conversation channel";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -26,7 +26,7 @@ afterEach(cleanup);
 
 describe("a chave da venda pelo canal na tela de Conversões (#4552)", () => {
   it("com um canal que envia a venda, oferece a chave e grava a decisão", async () => {
-    render(<VendaPeloCanal ligada={false} idioma="pt-BR" temCanalQueEnvia />);
+    render(<VendaPeloCanal ligada={false} idioma="en" temCanalQueEnvia />);
     const chave = screen.getByRole("switch", { name: ROTULO });
     fireEvent.click(chave);
     await waitFor(() => expect(deps.definir).toHaveBeenCalledWith(true));
@@ -34,14 +34,14 @@ describe("a chave da venda pelo canal na tela de Conversões (#4552)", () => {
   });
 
   it("sem canal que envie e com a chave desligada, não oferece a chave e aponta a conexão direta", () => {
-    render(<VendaPeloCanal ligada={false} idioma="pt-BR" temCanalQueEnvia={false} />);
+    render(<VendaPeloCanal ligada={false} idioma="en" temCanalQueEnvia={false} />);
     expect(screen.queryByRole("switch")).toBeNull();
     expect(screen.getByText(/Indisponível: nenhum canal desta organização/)).toBeTruthy();
     expect(screen.getByText(/conexão direta com a Meta/)).toBeTruthy();
   });
 
   it("sem canal que envie mas com a chave já ligada, mantém a chave para desligar e avisa", async () => {
-    render(<VendaPeloCanal ligada idioma="pt-BR" temCanalQueEnvia={false} />);
+    render(<VendaPeloCanal ligada idioma="en" temCanalQueEnvia={false} />);
     const chave = screen.getByRole("switch", { name: ROTULO });
     expect(chave.getAttribute("aria-checked")).toBe("true");
     expect(screen.getByRole("status").textContent).toMatch(/nada sai enquanto isto estiver ligado/);
@@ -49,13 +49,9 @@ describe("a chave da venda pelo canal na tela de Conversões (#4552)", () => {
     await waitFor(() => expect(deps.definir).toHaveBeenCalledWith(false));
   });
 
-  it("explica em espanhol quando não há canal que envie", () => {
-    render(<VendaPeloCanal ligada={false} idioma="es" temCanalQueEnvia={false} />);
-    expect(screen.getByText(/No disponible: ningún canal de esta organización/)).toBeTruthy();
-  });
 
   it("sem informar o canal, a chave continua à mostra", () => {
-    render(<VendaPeloCanal ligada={false} idioma="pt-BR" />);
+    render(<VendaPeloCanal ligada={false} idioma="en" />);
     expect(screen.getByRole("switch", { name: ROTULO })).toBeTruthy();
   });
 });

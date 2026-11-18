@@ -270,10 +270,10 @@ describe("POST /api/v1/contacts/import/agenda", () => {
     expect(r.status).toBe(409);
     expect(body.error.code).toBe("channel_acervo_desligado");
     // A mensagem tem de nomear a OPÇÃO (é o que destrava) e o caminho dela.
-    expect(body.error.message).toContain("Guardar o histórico anterior à vinculação");
-    expect(body.error.message).toContain("Conexões");
+    expect(body.error.message).toContain("Keep history from before linking");
+    expect(body.error.message).toContain("Connections");
     // E não pode repetir o dano do relato: o número ESTAVA conectado.
-    expect(body.error.message).not.toContain("não respondeu");
+    expect(body.error.message).not.toContain("did not respond");
     expect(body.error.message).not.toContain("está conectado");
   });
 
@@ -300,7 +300,7 @@ describe("POST /api/v1/contacts/import/agenda", () => {
 
     expect(r.status).toBe(504);
     expect(body.error.code).toBe("channel_timeout");
-    expect(body.error.message).toContain("não respondeu");
+    expect(body.error.message).toContain("did not respond");
     expect(body.error.message).not.toContain("Guardar o histórico");
   });
 
@@ -326,6 +326,6 @@ describe("POST /api/v1/contacts/import/agenda", () => {
     expect(r.status).toBe(502);
     expect(body.error.code).toBe("channel_unavailable");
     expect(body.error.message).not.toContain("Guardar o histórico");
-    expect(body.error.message).not.toContain("não respondeu");
+    expect(body.error.message).not.toContain("did not respond");
   });
 });

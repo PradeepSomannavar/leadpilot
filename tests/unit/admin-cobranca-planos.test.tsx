@@ -27,11 +27,11 @@ beforeEach(() => {
 afterEach(cleanup);
 
 async function preencher(u: ReturnType<typeof userEvent.setup>, preco: string) {
-  await u.type(screen.getByLabelText("Nome do plano"), "Pro");
+  await u.type(screen.getByLabelText("Plan name"), "Pro");
   await u.type(screen.getByLabelText("Preço (BRL)"), preco);
-  await u.clear(screen.getByLabelText("Dias de teste grátis"));
-  await u.type(screen.getByLabelText("Dias de teste grátis"), "7");
-  await u.type(screen.getByLabelText("Máximo de pessoas"), "5");
+  await u.clear(screen.getByLabelText("Free trial days"));
+  await u.type(screen.getByLabelText("Free trial days"), "7");
+  await u.type(screen.getByLabelText("Maximum people"), "5");
 }
 
 describe("Planos da instalação", () => {
@@ -39,7 +39,7 @@ describe("Planos da instalação", () => {
     const u = userEvent.setup();
     render(<PlanosDaInstalacao planos={[]} />);
     await preencher(u, "99,90");
-    await u.click(screen.getByRole("button", { name: "Salvar plano" }));
+    await u.click(screen.getByRole("button", { name: "Save plan" }));
     await waitFor(() => expect(h.post).toHaveBeenCalledTimes(1));
     expect(h.post).toHaveBeenCalledWith("/api/v1/admin/cobranca/planos", {
       nome: "Pro", preco_cents: 9990, moeda: "BRL", intervalo: "mes", trial_dias: 7,
@@ -51,10 +51,10 @@ describe("Planos da instalação", () => {
   it("⭐ criar em dólar (migration 9332): a moeda escolhida vai no corpo e dá nome ao campo de preço", async () => {
     const u = userEvent.setup();
     render(<PlanosDaInstalacao planos={[]} />);
-    await u.selectOptions(screen.getByLabelText("Moeda"), "USD");
-    await u.type(screen.getByLabelText("Nome do plano"), "Pro");
+    await u.selectOptions(screen.getByLabelText("Currency"), "USD");
+    await u.type(screen.getByLabelText("Plan name"), "Pro");
     await u.type(screen.getByLabelText("Preço (USD)"), "500");
-    await u.click(screen.getByRole("button", { name: "Salvar plano" }));
+    await u.click(screen.getByRole("button", { name: "Save plan" }));
     await waitFor(() => expect(h.post).toHaveBeenCalledTimes(1));
     expect(h.post.mock.calls[0]![1]).toMatchObject({ preco_cents: 50000, moeda: "USD" });
   });
@@ -63,7 +63,7 @@ describe("Planos da instalação", () => {
     const u = userEvent.setup();
     render(<PlanosDaInstalacao planos={[]} />);
     await preencher(u, "4,99");
-    await u.click(screen.getByRole("button", { name: "Salvar plano" }));
+    await u.click(screen.getByRole("button", { name: "Save plan" }));
     expect(h.post).not.toHaveBeenCalled();
     expect(h.erro).toHaveBeenCalled();
   });
@@ -71,21 +71,21 @@ describe("Planos da instalação", () => {
   it("arquivar e usar no cadastro são PATCH do plano", async () => {
     const u = userEvent.setup();
     render(<PlanosDaInstalacao planos={[PLANO]} />);
-    await u.click(screen.getByRole("button", { name: "Arquivar" }));
+    await u.click(screen.getByRole("button", { name: "Archive" }));
     await waitFor(() => expect(h.patch).toHaveBeenCalledWith(`/api/v1/admin/cobranca/planos/${PLANO.id}`, { arquivado: true }));
-    await u.click(screen.getByRole("button", { name: "Usar no cadastro" }));
+    await u.click(screen.getByRole("button", { name: "Use at sign-up" }));
     await waitFor(() => expect(h.patch).toHaveBeenCalledWith(`/api/v1/admin/cobranca/planos/${PLANO.id}`, { padrao_no_cadastro: true }));
   });
 
   it("editar carrega o plano no formulário e salva por PATCH", async () => {
     const u = userEvent.setup();
     render(<PlanosDaInstalacao planos={[PLANO]} />);
-    await u.click(screen.getByRole("button", { name: "Editar" }));
-    expect((screen.getByLabelText("Nome do plano") as HTMLInputElement).value).toBe("Básico");
+    await u.click(screen.getByRole("button", { name: "Edit" }));
+    expect((screen.getByLabelText("Plan name") as HTMLInputElement).value).toBe("Básico");
     expect((screen.getByLabelText("Preço (BRL)") as HTMLInputElement).value).toBe("49,90");
     // A moeda não muda depois de criado: o campo trava e a edição não a envia.
-    expect(screen.getByLabelText("Moeda")).toBeDisabled();
-    await u.click(screen.getByRole("button", { name: "Salvar alterações" }));
+    expect(screen.getByLabelText("Currency")).toBeDisabled();
+    await u.click(screen.getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(h.patch).toHaveBeenCalledTimes(1));
     expect(h.patch.mock.calls[0]![0]).toBe(`/api/v1/admin/cobranca/planos/${PLANO.id}`);
     expect(h.patch.mock.calls[0]![1]).not.toHaveProperty("moeda");
@@ -94,12 +94,12 @@ describe("Planos da instalação", () => {
   it("⭐ esconder um plano das empresas é PATCH, e o plano escondido mostra que só o dono o atribui", async () => {
     const u = userEvent.setup();
     const { rerender } = render(<PlanosDaInstalacao planos={[PLANO]} />);
-    await u.click(screen.getByRole("button", { name: "Esconder das empresas" }));
+    await u.click(screen.getByRole("button", { name: "Hide from companies" }));
     await waitFor(() =>
       expect(h.patch).toHaveBeenCalledWith(`/api/v1/admin/cobranca/planos/${PLANO.id}`, { oferecido_ao_cliente: false }),
     );
     rerender(<PlanosDaInstalacao planos={[{ ...PLANO, oferecido_ao_cliente: false }]} />);
-    expect(screen.getByText("Só você atribui")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Mostrar às empresas" })).toBeTruthy();
+    expect(screen.getByText("Only you assign")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Show to companies" })).toBeTruthy();
   });
 });

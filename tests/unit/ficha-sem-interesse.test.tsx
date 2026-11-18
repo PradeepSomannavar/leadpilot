@@ -31,10 +31,10 @@ const marcarMutate = vi.hoisted(() => vi.fn());
 const desfazerMutate = vi.hoisted(() => vi.fn());
 
 vi.mock("@/hooks/auth/AuthProvider", () => ({
-  useActiveOrg: () => ({ orgId: "org-1", name: "Loja", role: papel.atual, cliente_pela_agenda: false }),
+  useActiveOrg: () => ({ orgId: "org-1", name: "Store", role: papel.atual, cliente_pela_agenda: false }),
   useAuth: () => ({
     user: { id: "u-1", is_platform_admin: false, support: sessao.support },
-    activeOrg: { orgId: "org-1", name: "Loja", role: papel.atual, cliente_pela_agenda: false },
+    activeOrg: { orgId: "org-1", name: "Store", role: papel.atual, cliente_pela_agenda: false },
   }),
 }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
@@ -122,31 +122,31 @@ describe("ficha · sem interesse", () => {
     expect(marcarMutate).not.toHaveBeenCalled();
     const dialogo = await screen.findByRole("alertdialog");
     expect(within(dialogo).getByText(/Só um administrador desfaz, na aba LGPD/)).toBeInTheDocument();
-    await userEvent.click(within(dialogo).getByRole("button", { name: "Marcar sem interesse" }));
+    await userEvent.click(within(dialogo).getByRole("button", { name: "Mark as not interested" }));
     expect(marcarMutate).toHaveBeenCalledTimes(1);
   });
 
   it("com a recusa gravada: selo no cabeçalho, sem botão, e o desfazer na aba LGPD", async () => {
     abrirFicha(RECUSA);
-    expect(screen.getByText("Sem interesse em ofertas")).toBeInTheDocument();
+    expect(screen.getByText("Not interested in offers")).toBeInTheDocument();
     expect(screen.queryByTestId("marcar-sem-interesse")).toBeNull();
 
     await userEvent.click(screen.getByRole("tab", { name: "LGPD" }));
     const cartao = await screen.findByTestId("recusa-de-ofertas");
-    expect(cartao).toHaveTextContent("na conversa da prospecção");
+    expect(cartao).toHaveTextContent("in the prospecting conversation");
     expect(cartao).toHaveTextContent("14/11/2026");
 
     await userEvent.click(within(cartao).getByTestId("desfazer-sem-interesse"));
     expect(desfazerMutate).not.toHaveBeenCalled();
     const dialogo = await screen.findByRole("alertdialog");
-    await userEvent.click(within(dialogo).getByRole("button", { name: "Desfazer recusa" }));
+    await userEvent.click(within(dialogo).getByRole("button", { name: "Undo refusal" }));
     expect(desfazerMutate).toHaveBeenCalledTimes(1);
   });
 
   it("recusa vinda da captação: nem botão por cima, nem desfazer por aqui", async () => {
     abrirFicha({ marketing: { declined_at: "2026-02-01T00:00:00Z" } });
     expect(screen.queryByTestId("marcar-sem-interesse")).toBeNull();
-    expect(screen.queryByText("Sem interesse em ofertas")).toBeNull();
+    expect(screen.queryByText("Not interested in offers")).toBeNull();
     await userEvent.click(screen.getByRole("tab", { name: "LGPD" }));
     expect(screen.queryByTestId("recusa-de-ofertas")).toBeNull();
   });
@@ -154,7 +154,7 @@ describe("ficha · sem interesse", () => {
   it("gerente não chega ao desfazer: a aba LGPD é só de administrador", () => {
     papel.atual = "manager";
     abrirFicha(RECUSA);
-    expect(screen.getByText("Sem interesse em ofertas")).toBeInTheDocument();
+    expect(screen.getByText("Not interested in offers")).toBeInTheDocument();
     expect(screen.queryByRole("tab", { name: "LGPD" })).toBeNull();
     expect(screen.queryByTestId("desfazer-sem-interesse")).toBeNull();
   });
@@ -165,8 +165,8 @@ describe("ficha · sem interesse", () => {
     abrirFicha(consentComSemInteresse({}, { agora: "2026-11-14T12:00:00.000Z", origem: "ficha" })!);
     await userEvent.click(screen.getByRole("tab", { name: "LGPD" }));
     const cartao = await screen.findByTestId("recusa-de-ofertas");
-    expect(cartao).toHaveTextContent("pela equipe");
-    expect(cartao).not.toHaveTextContent("na conversa da prospecção");
+    expect(cartao).toHaveTextContent("by the team");
+    expect(cartao).not.toHaveTextContent("in the prospecting conversation");
   });
 
   it("com data, o cartão diz quando: \"Recusa registrada em 14/11/2026, pela equipe.\"", async () => {
@@ -183,7 +183,7 @@ describe("ficha · sem interesse", () => {
     await userEvent.click(screen.getByRole("tab", { name: "LGPD" }));
     const cartao = await screen.findByTestId("recusa-de-ofertas");
     expect(cartao).toHaveTextContent("Recusa registrada pela equipe.");
-    expect(cartao).not.toHaveTextContent("Recusa registrada em");
+    expect(cartao).not.toHaveTextContent("Refusal recorded on");
     expect(cartao).not.toHaveTextContent(", pela equipe");
   });
 
@@ -192,7 +192,7 @@ describe("ficha · sem interesse", () => {
     await userEvent.click(screen.getByRole("tab", { name: "LGPD" }));
     const cartao = await screen.findByTestId("recusa-de-ofertas");
     expect(cartao).toHaveTextContent("Recusa registrada na conversa da prospecção.");
-    expect(cartao).not.toHaveTextContent("Recusa registrada em");
+    expect(cartao).not.toHaveTextContent("Refusal recorded on");
   });
 
   it("leitor (viewer) não vê o botão", () => {

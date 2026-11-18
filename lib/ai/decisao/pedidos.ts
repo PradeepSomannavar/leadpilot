@@ -143,15 +143,15 @@ const PERGUNTAS: Record<IdDoPedido, Pergunta> = {
 export const AVISOS_DOS_PEDIDOS = {
   humano: {
     kind: "jev_pedido_de_humano",
-    titulo: "Um cliente parece pedir para falar com uma pessoa",
+    titulo: "A client seems to be asking to talk to a person",
     corpo:
-      "O Jev percebeu, numa mensagem do cliente, um pedido para falar com uma pessoa que a regra de hoje não reconheceu. Abra a conversa e confira se alguém da equipe já assumiu — o Jev não passa a conversa sozinho.",
+      "Jev detected, in a client's message, a request to talk to a person that today's rule didn't recognize. Open the conversation and check whether someone on the team has already taken over — Jev doesn't hand off the conversation by itself.",
   },
   opt_out: {
     kind: "jev_parar_de_receber",
-    titulo: "Um cliente parece pedir para parar de receber mensagens",
+    titulo: "A client seems to be asking to stop receiving messages",
     corpo:
-      "O Jev percebeu, numa mensagem do cliente, um pedido para parar de receber mensagens que a regra de hoje não reconheceu. Abra a conversa e confira. Se o cliente quer mesmo parar de receber mensagens, assuma o atendimento para o assistente parar de responder e peça que ele responda PARAR — é assim que o contato fica bloqueado. O Jev nunca bloqueia ninguém.",
+      "Jev detected, in a client's message, a request to stop receiving messages that today's rule didn't recognize. Open the conversation and check. If the client really wants to stop receiving messages, take over the conversation so the assistant stops replying, and ask them to reply STOP — that is how the contact gets blocked. Jev never blocks anyone.",
   },
 } as const satisfies Record<IdDoPedido, { kind: InboxKind; titulo: string; corpo: string }>;
 
@@ -175,15 +175,15 @@ export const AVISOS_DOS_PEDIDOS = {
 export const AVISOS_DA_REGRA = {
   humano: {
     kind: "jev_pedido_de_humano",
-    titulo: "Um cliente pediu para falar com uma pessoa num áudio",
+    titulo: "A client asked to talk to a person in a voice message",
     corpo:
-      "A regra de hoje reconheceu, na transcrição de um áudio do cliente, um pedido para falar com uma pessoa. Abra a conversa e confira se alguém da equipe já assumiu — a transcrição não passa a conversa nem cala o assistente.",
+      "Today's rule recognized, in the transcription of a client's voice message, a request to talk to a person. Open the conversation and check whether someone on the team has already taken over — the transcription doesn't hand off the conversation or silence the assistant.",
   },
   opt_out: {
     kind: "jev_parar_de_receber",
-    titulo: "Um cliente pediu para parar de receber mensagens num áudio",
+    titulo: "A client asked to stop receiving messages in a voice message",
     corpo:
-      "A regra de hoje reconheceu, na transcrição de um áudio do cliente, um pedido para parar de receber mensagens. Abra a conversa e confira. A transcrição de um áudio não bloqueia o contato: se o cliente quiser mesmo parar de receber, assuma o atendimento para o assistente parar de responder e peça que ele responda PARAR — é assim que o contato fica bloqueado.",
+      "Today's rule recognized, in the transcription of a client's voice message, a request to stop receiving messages. Open the conversation and check. Transcribing a voice message doesn't block the contact: if the client really wants to stop receiving messages, take over the conversation so the assistant stops replying, and ask them to reply STOP — that is how the contact gets blocked.",
   },
 } as const satisfies Record<IdDoPedido, { kind: InboxKind; titulo: string; corpo: string }>;
 

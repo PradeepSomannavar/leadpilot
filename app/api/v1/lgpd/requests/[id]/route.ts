@@ -65,10 +65,10 @@ export async function GET(
     logger.warn("[lgpd-request-detail] request unavailable", {
       code: "request_read_failed", requestId,
     });
-    return fail("internal_error", t("Erro interno. Tente de novo em instantes."), 500, { requestId });
+    return fail("internal_error", t("Internal error. Try again in a moment."), 500, { requestId });
   }
   if (!request) {
-    return fail("not_found", t("Solicitação não encontrada."), 404, { requestId });
+    return fail("not_found", t("Request not found."), 404, { requestId });
   }
 
   // Quem recebe e para onde vai: o admin aprova o envio VENDO o nome do

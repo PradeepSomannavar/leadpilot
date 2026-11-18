@@ -36,7 +36,7 @@ export function CriarAcaoNoGoogle({
 
   function criar() {
     if (!nome.trim()) {
-      toast.error(t("Dê um nome à conversão antes de criar a ação no Google."));
+      toast.error(t("Give the conversion a name before creating the action in Google."));
       return;
     }
     startTransition(async () => {
@@ -47,10 +47,10 @@ export function CriarAcaoNoGoogle({
       });
       if (r.ok) {
         onCriada(r.dados.id, r.dados.nome);
-        toast.success(`${t("Ação criada no Google:")} ${r.dados.nome}. ${t("Salve as regras.")}`);
+        toast.success(`${t("Action created in Google:")} ${r.dados.nome}. ${t("Save the rules.")}`);
         return;
       }
-      toast.error(r.detalhe ?? t("Não consegui criar a ação no Google agora."));
+      toast.error(r.detalhe ?? t("We couldn't create the action in Google right now."));
     });
   }
 
@@ -62,13 +62,13 @@ export function CriarAcaoNoGoogle({
       disabled={!habilitado || isPending}
       title={
         habilitado
-          ? t("Cria a ação de conversão na sua conta do Google Ads")
+          ? t("Creates the conversion action in your Google Ads account")
           : t(
-              "Criar direto no Google exige o developer token do Google Ads nesta instalação e a conta reconectada. Enquanto isso, cole o ID da ação.",
+              "Creating directly in Google requires the Google Ads developer token on this installation and the account reconnected. Meanwhile, paste the action ID.",
             )
       }
     >
-      {isPending ? t("Criando...") : t("Criar no Google")}
+      {isPending ? t("Creating...") : t("Create in Google")}
     </Button>
   );
 }

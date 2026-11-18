@@ -47,7 +47,7 @@ const PRONTA = {
   secoes_editadas: null,
   briefing_json: {
     client: { name: "Maria", company: "Imobiliária Exemplo" },
-    project: { name: "Site", objective: "gerar contatos" },
+    project: { name: "Website", objective: "gerar contatos" },
     scope: { pages_list: "Home, Contato" },
     included: { list: "Layout" },
     excluded: { list: "Hospedagem" },

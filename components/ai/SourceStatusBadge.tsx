@@ -42,13 +42,13 @@ export function deriveBadgeStatus(
 }
 
 const MAP: Record<DerivedBadgeStatus, { label: string; variant: Variant }> = {
-  ready: { label: "O agente já sabe", variant: "success" },
-  failed: { label: "Não entrou", variant: "error" },
-  sem_credencial: { label: "Esperando a chave", variant: "warning" },
-  indexando: { label: "Preparando…", variant: "info" },
-  partial: { label: "Entrou pela metade", variant: "warning" },
-  archived: { label: "Arquivado", variant: "neutral" },
-  not_indexed: { label: "Ainda não preparado", variant: "neutral" },
+  ready: { label: "The agent already knows", variant: "success" },
+  failed: { label: "Didn't enter", variant: "error" },
+  sem_credencial: { label: "Waiting for the key", variant: "warning" },
+  indexando: { label: "Preparing…", variant: "info" },
+  partial: { label: "Partially added", variant: "warning" },
+  archived: { label: "Archived", variant: "neutral" },
+  not_indexed: { label: "Not prepared yet", variant: "neutral" },
 };
 
 interface Props {

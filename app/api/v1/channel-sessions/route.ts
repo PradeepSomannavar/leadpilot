@@ -36,7 +36,7 @@ export async function GET(): Promise<Response> {
   const ativa = await orgAtivaDaApi(user, requestId);
   if (!ativa.ok) return ativa.response;
   const activeOrg = ativa.org;
-  if (!activeOrg) return fail("forbidden_tenant", "Nenhuma organização ativa.", 403, { requestId });
+  if (!activeOrg) return fail("forbidden_tenant", "No active organization.", 403, { requestId });
 
   const supabase = await createClient();
   const base = () =>
@@ -94,13 +94,13 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (!authz.ok) return authz.response;
   const t = (texto: string) => traduzir(texto, authz.user.idioma);
   const { user, org: activeOrg } = authz;
-  if (await mfaEmDivida()) return fail("mfa_required", t("Confirme a verificação em duas etapas."), 403, { requestId });
+  if (await mfaEmDivida()) return fail("mfa_required", t("Confirm two-step verification."), 403, { requestId });
 
   const waha = getWahaClient();
   if (!waha) {
     return fail(
       "waha_not_configured",
-      t("O WhatsApp (WAHA) não está configurado neste ambiente: faltam WAHA_API_BASE_URL e/ou WAHA_API_KEY. Configure-as e tente de novo."),
+      t("WhatsApp (WAHA) isn't configured in this environment: WAHA_API_BASE_URL and/or WAHA_API_KEY are missing. Configure them and try again."),
       503,
       { requestId },
     );
@@ -114,7 +114,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
   const parsed = createChannelSchema.safeParse(raw ?? {});
   if (!parsed.success) {
-    return fail("validation_failed", t("Dados inválidos."), 422, {
+    return fail("validation_failed", t("Invalid data."), 422, {
       requestId,
       details: parsed.error.flatten().fieldErrors as Record<string, unknown>,
     });
@@ -134,6 +134,6 @@ export async function POST(req: NextRequest): Promise<Response> {
         : error.code === "connection_session_name_too_long" ? t("O identificador desta conexão passou do limite que o WhatsApp aceita. Nada foi criado no WhatsApp — atualize o sistema e tente novamente.")
         : t("Não foi possível concluir a conexão. Abra Conexões para tentar novamente ou reparar o número."),
       error.status, { requestId, details: error.technical });
-    return fail("internal_error", t("Não foi possível concluir a conexão. Tente novamente."), 500, { requestId });
+    return fail("internal_error", t("We couldn't complete the connection. Try again."), 500, { requestId });
   }
 }

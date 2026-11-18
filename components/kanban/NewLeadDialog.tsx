@@ -309,7 +309,7 @@ export function NewLeadDialog({
       // decimal ou separador de milhar (#3331).
       valueCents = parseReaisToCents(reais, moedaDoValor);
       if (valueCents === null) {
-        form.setError("valueReais", { message: t("Valor inválido") });
+        form.setError("valueReais", { message: t("Invalid value") });
         return;
       }
     }
@@ -328,10 +328,10 @@ export function NewLeadDialog({
       form.setError(leitura.campo === "valor" ? "valorRecorrenteReais" : "recorrenciaMeses", {
         message:
           leitura.motivo === "valor_invalido"
-            ? t("Valor inválido")
+            ? t("Invalid value")
             : leitura.motivo === "duracao_invalida"
-              ? t("Duração inválida")
-              : t("Informe a mensalidade para usar a duração"),
+              ? t("Invalid duration")
+              : t("Enter the monthly fee to use the duration"),
       });
       return;
     }
@@ -367,7 +367,7 @@ export function NewLeadDialog({
     const parsed = createLeadSchema.safeParse(payload);
     if (!parsed.success) {
       const first = parsed.error.issues[0];
-      toast.error(first?.message ?? t("Dados inválidos"));
+      toast.error(first?.message ?? t("Invalid data"));
       return;
     }
 
@@ -386,7 +386,7 @@ export function NewLeadDialog({
       const avisos = meta?.avisos ?? [];
       if (!avisoJaMostrado && avisos.includes(AVISO_NEGOCIO_ABERTO_EXISTENTE)) {
         const existente = meta?.negocio_aberto_existente;
-        toast.warning(t("Este contato já tem um negócio aberto neste funil."), {
+        toast.warning(t("This contact already has an open deal in this pipeline."), {
           description: existente ? (
             <a
               href={`/app/pipelines/${pipelineId}?lead=${existente.id}`}
@@ -399,7 +399,7 @@ export function NewLeadDialog({
           ) : undefined,
         });
       }
-      toast.success(t("Negócio criado"));
+      toast.success(t("Deal created"));
       onCreated?.();
       form.reset({
         title: "",
@@ -449,9 +449,9 @@ export function NewLeadDialog({
   const semTelefoneNoContato = Boolean(contato) && !contato?.phone_number?.trim();
   const podeIniciarConversa = !faltaContato && !semTelefoneNoContato;
   const motivoSemConversa = faltaContato
-    ? t("Escolha um contato para abrir a conversa.")
+    ? t("Choose a contact to open the conversation.")
     : semTelefoneNoContato
-      ? t("Sem telefone no contato: cadastre um telefone para abrir a conversa.")
+      ? t("No phone on the contact: add a phone to open the conversation.")
       : null;
 
   function escolherContato(escolhido: Contact | null) {
@@ -465,9 +465,9 @@ export function NewLeadDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t("Novo negócio")}</DialogTitle>
+          <DialogTitle>{t("New deal")}</DialogTitle>
           <DialogDescription>
-            {t("Abra um negócio para um contato neste funil.")}
+            {t("Open a deal for a contact in this pipeline.")}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
@@ -476,39 +476,39 @@ export function NewLeadDialog({
               <SeletorDeContato escolhido={contato} onEscolher={escolherContato} />
               {faltaContato && (
                 <p className="text-xs text-muted-foreground">
-                  {t("Sem contato, este negócio não recebe WhatsApp nem entra nas automações.")}
+                  {t("Without a contact, this deal won't receive WhatsApp messages or enter automations.")}
                 </p>
               )}
             </>
           )}
 
           <div className="space-y-2">
-            <Label htmlFor="title">{t("Título")}</Label>
+            <Label htmlFor="title">{t("Title")}</Label>
             <Input
               id="title"
-              placeholder={t("Ex: Pedido Maria — combo presente")}
+              placeholder={t("E.g.: Maria's order — gift combo")}
               {...form.register("title", { required: true, minLength: 2 })}
             />
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="description">{t("Descrição")}</Label>
+            <Label htmlFor="description">{t("Description")}</Label>
             <Textarea
               id="description"
               rows={3}
-              placeholder={t("Contexto, observações, links…")}
+              placeholder={t("Context, notes, links…")}
               {...form.register("description")}
             />
           </div>
 
           <div className="space-y-2">
-            <Label>{t("Etapa")}</Label>
+            <Label>{t("Stage")}</Label>
             <Select
               value={stageId}
               onValueChange={(v) => form.setValue("stage_id", v)}
             >
               <SelectTrigger>
-                <SelectValue placeholder={t("Selecione a etapa")} />
+                <SelectValue placeholder={t("Select the stage")} />
               </SelectTrigger>
               <SelectContent>
                 {stages
@@ -526,7 +526,7 @@ export function NewLeadDialog({
             <div className="space-y-2">
               {/* Negócio novo: o rótulo segue a moeda da organização, que é onde ele
                   vai nascer. `R$` em duro mentia para quem opera em euro. */}
-              <Label htmlFor="valueReais">{t("Valor")} ({simboloDaMoeda(moedaDoValor)})</Label>
+              <Label htmlFor="valueReais">{t("Value")} ({simboloDaMoeda(moedaDoValor)})</Label>
               <Input
                 id="valueReais"
                 inputMode="decimal"
@@ -541,7 +541,7 @@ export function NewLeadDialog({
               )}
             </div>
             <div className="space-y-2">
-              <Label htmlFor="expected_close_date">{t("Fechamento previsto")}</Label>
+              <Label htmlFor="expected_close_date">{t("Expected close date")}</Label>
               <Input
                 id="expected_close_date"
                 type="date"
@@ -559,7 +559,7 @@ export function NewLeadDialog({
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2">
               <Label htmlFor="valorRecorrenteReais">
-                {t("Valor recorrente (mensal)")} ({simboloDaMoeda(moedaDoValor)})
+                {t("Recurring value (monthly)")} ({simboloDaMoeda(moedaDoValor)})
               </Label>
               <Input
                 id="valorRecorrenteReais"
@@ -581,11 +581,11 @@ export function NewLeadDialog({
               )}
             </div>
             <div className="space-y-2">
-              <Label htmlFor="recorrenciaMeses">{t("Duração (meses)")}</Label>
+              <Label htmlFor="recorrenciaMeses">{t("Duration (months)")}</Label>
               <Input
                 id="recorrenciaMeses"
                 inputMode="numeric"
-                placeholder={t("sem prazo")}
+                placeholder={t("no end date")}
                 {...form.register("recorrenciaMeses")}
               />
               {form.formState.errors.recorrenciaMeses && (
@@ -597,7 +597,7 @@ export function NewLeadDialog({
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="tagsRaw">{t("Tags (separadas por vírgula)")}</Label>
+            <Label htmlFor="tagsRaw">{t("Tags (comma-separated)")}</Label>
             <Input
               id="tagsRaw"
               placeholder="vip, recompra"
@@ -617,7 +617,7 @@ export function NewLeadDialog({
           {camposExigidos.length > 0 && (
             <div className="space-y-3 rounded-md border border-border p-3">
               <p className="text-sm font-medium">
-                {t("A etapa escolhida exige alguns dados. Preencha para continuar.")}
+                {t("The chosen stage requires some data. Fill it in to continue.")}
               </p>
               <CustomFieldsEditor
                 fields={camposExigidos}
@@ -627,7 +627,7 @@ export function NewLeadDialog({
               />
               {faltandoNaEtapa.length > 0 && (
                 <p role="alert" className="text-xs text-error-fg">
-                  {t("Preencha os campos obrigatórios antes de continuar: {campos}.").replace(
+                  {t("Fill in the required fields before continuing: {campos}.").replace(
                     "{campos}",
                     faltandoNaEtapa.map((campo) => campo.rotulo).join(", "),
                   )}
@@ -646,9 +646,9 @@ export function NewLeadDialog({
               className="rounded-md border border-amber-300 bg-amber-100 p-3 text-sm text-amber-950"
             >
               <p className="font-medium">
-                {t("Este contato já tem um negócio aberto neste funil.")}
+                {t("This contact already has an open deal in this pipeline.")}
               </p>
-              <p className="mt-1">{t("Abrir mesmo assim?")}</p>
+              <p className="mt-1">{t("Open one anyway?")}</p>
               {/* O link é o próprio título do negócio — dado do banco, não
                   texto de interface: traduzir seria mentir sobre o que a pessoa
                   vai abrir. */}
@@ -662,10 +662,10 @@ export function NewLeadDialog({
               </a>
               <div className="mt-3 flex justify-end gap-2">
                 <Button type="button" variant="ghost" onClick={() => setAviso(null)}>
-                  {t("Não criar")}
+                  {t("Don't create")}
                 </Button>
                 <Button type="button" onClick={() => void confirmarAviso()}>
-                  {t("Criar mesmo assim")}
+                  {t("Create anyway")}
                 </Button>
               </div>
             </div>
@@ -678,7 +678,7 @@ export function NewLeadDialog({
               onClick={() => onOpenChange(false)}
               disabled={create.isPending}
             >
-              {t("Cancelar")}
+              {t("Cancel")}
             </Button>
             {/* O CAMINHO DA #3483: criar o negócio e já cair na conversa do
                 contato dele. `handleSubmit` no clique porque a intenção viaja
@@ -691,10 +691,10 @@ export function NewLeadDialog({
               title={motivoSemConversa ?? undefined}
               onClick={form.handleSubmit((values) => void onSubmitIniciandoConversa(values))}
             >
-              {t("Salvar e iniciar conversa")}
+              {t("Save and start conversation")}
             </Button>
             <Button type="submit" disabled={create.isPending || !stageId}>
-              {create.isPending ? t("Criando…") : t("Criar negócio")}
+              {create.isPending ? t("Creating…") : t("Create deal")}
             </Button>
           </DialogFooter>
         </form>

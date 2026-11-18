@@ -112,34 +112,34 @@ const prefixoSchema = z
   .string()
   .min(1)
   .max(20)
-  .regex(PREFIXO_REGEX, "Use apenas letras, números e underscore no prefixo.")
+  .regex(PREFIXO_REGEX, "Use only letters, numbers and underscores in the prefix.")
   .default(PREFIXO_PADRAO);
 
 const postTypeSchema = z
   .string()
-  .min(1, "Escreva o tipo de post do site.")
+  .min(1, "Write the site's post type.")
   .max(20)
   .regex(
     POST_TYPE_REGEX,
-    "Use apenas letras minúsculas, números, underscore e hífen no tipo de post.",
+    "Use only lowercase letters, numbers, underscores and hyphens in the post type.",
   );
 
 const metaKeySchema = z
   .string()
-  .min(1, "Escreva o nome do campo no site.")
+  .min(1, "Write the field name on the site.")
   .max(64)
   .regex(
     META_KEY_REGEX,
-    "Use apenas letras, números, underscore e hífen no nome do campo.",
+    "Use only letters, numbers, underscores and hyphens in the field name.",
   );
 
 const taxonomiaSchema = z
   .string()
-  .min(1, "Escreva o nome da categoria no site.")
+  .min(1, "Write the category name on the site.")
   .max(32)
   .regex(
     TAXONOMIA_REGEX,
-    "Use apenas letras minúsculas, números, underscore e hífen no nome da categoria.",
+    "Use only lowercase letters, numbers, underscores and hyphens in the category name.",
   );
 
 const chaveSchema = z
@@ -148,14 +148,14 @@ const chaveSchema = z
   .max(32)
   .regex(
     CHAVE_REGEX,
-    "Use apenas letras minúsculas, números e underscore na chave, começando por uma letra.",
+    "Use only lowercase letters, numbers and underscores in the key, starting with a letter.",
   );
 
 const rotuloSchema = z
   .string()
   .trim()
-  .min(1, "Escreva um rótulo para o dado.")
-  .max(40, "O rótulo pode ter no máximo 40 caracteres.");
+  .min(1, "Write a label for the data.")
+  .max(40, "The label can have at most 40 characters.");
 
 /**
  * Um campo mapeado.
@@ -178,14 +178,14 @@ const campoSchema = z
       ctx.addIssue({
         code: "custom",
         path: ["filtro"],
-        message: "O filtro de conteúdo só vale para um campo de texto.",
+        message: "The content filter only applies to a text field.",
       });
     }
     if ((campo.filtro === "minimo" || campo.filtro === "maximo") && campo.tipo === "texto") {
       ctx.addIssue({
         code: "custom",
         path: ["filtro"],
-        message: "O filtro de mínimo ou máximo só vale para um campo numérico ou de preço.",
+        message: "The minimum or maximum filter only applies to a numeric or price field.",
       });
     }
   });
@@ -206,8 +206,8 @@ const esconderSchema = z
     meta_key: metaKeySchema,
     valores: z
       .array(z.string().min(1).max(60))
-      .min(1, "Escreva pelo menos um valor a esconder.")
-      .max(10, "Escreva no máximo 10 valores a esconder."),
+      .min(1, "Write at least one value to hide.")
+      .max(10, "Write at most 10 values to hide."),
   })
   .strict();
 
@@ -218,11 +218,11 @@ export const PARAMETROS_FIXOS_WORDPRESS_CONTEUDO = z
     post_type: postTypeSchema,
     campos: z
       .array(campoSchema)
-      .min(1, "Mapeie pelo menos um campo do site.")
-      .max(MAX_CAMPOS_WORDPRESS, "Mapeie no máximo 15 campos."),
+      .min(1, "Map at least one site field.")
+      .max(MAX_CAMPOS_WORDPRESS, "Map at most 15 fields."),
     categorias: z
       .array(categoriaSchema)
-      .max(MAX_CATEGORIAS_WORDPRESS, "Mapeie no máximo 6 categorias.")
+      .max(MAX_CATEGORIAS_WORDPRESS, "Map at most 6 categories.")
       .default([]),
     esconder: esconderSchema.optional(),
   })
@@ -236,7 +236,7 @@ export const PARAMETROS_FIXOS_WORDPRESS_CONTEUDO = z
         ctx.addIssue({
           code: "custom",
           path: ["campos", i, "chave"],
-          message: "Cada dado tem uma chave só. Escolha outra chave para um deles.",
+          message: "Each piece of data has only one key. Choose another key for one of them.",
         });
       }
       vistas.set(campo.chave, "campos");
@@ -244,7 +244,7 @@ export const PARAMETROS_FIXOS_WORDPRESS_CONTEUDO = z
         ctx.addIssue({
           code: "custom",
           path: ["campos", i, "chave"],
-          message: "Esta chave é reservada: a saída da consulta já usa esse nome.",
+          message: "This key is reserved: the query output already uses that name.",
         });
       }
     });
@@ -253,7 +253,7 @@ export const PARAMETROS_FIXOS_WORDPRESS_CONTEUDO = z
         ctx.addIssue({
           code: "custom",
           path: ["categorias", i, "chave"],
-          message: "Cada dado tem uma chave só. Escolha outra chave para um deles.",
+          message: "Each piece of data has only one key. Choose another key for one of them.",
         });
       }
       vistas.set(categoria.chave, "categorias");
@@ -261,7 +261,7 @@ export const PARAMETROS_FIXOS_WORDPRESS_CONTEUDO = z
         ctx.addIssue({
           code: "custom",
           path: ["categorias", i, "chave"],
-          message: "Esta chave é reservada: a saída da consulta já usa esse nome.",
+          message: "This key is reserved: the query output already uses that name.",
         });
       }
     });
@@ -440,7 +440,7 @@ export const RECEITA_WORDPRESS_CONTEUDO: DefinicaoDeReceita = {
   id: "wordpress-conteudo",
   familia: "wordpress",
   motores: ["mysql"],
-  rotulo: "Conteúdo do WordPress (qualquer tipo de post)",
+  rotulo: "WordPress content (any post type)",
   resumo:
     "Qualquer conteúdo de um site WordPress: imóveis, veículos, cursos, eventos, cardápio. O administrador diz o tipo de post e de onde vem cada dado.",
   descricao:

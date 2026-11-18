@@ -20,9 +20,9 @@ export default async function ApiTokensPage() {
     <div className="flex h-full flex-col gap-6 p-6">
       <CabecalhoDaSubTela titulo={traduzir("API Tokens", idioma)} idioma={idioma}>
         <p className="text-sm text-muted-foreground">
-          {traduzir("Tokens server-to-server. Plaintext exibido", idioma)}{" "}
-          <strong>{traduzir("uma única vez", idioma)}</strong>{" "}
-          {traduzir("na criação.", idioma)}
+          {traduzir("Server-to-server tokens. Plaintext shown", idioma)}{" "}
+          <strong>{traduzir("only once", idioma)}</strong>{" "}
+          {traduzir("on creation.", idioma)}
         </p>
       </CabecalhoDaSubTela>
       <ApiTokensClient />

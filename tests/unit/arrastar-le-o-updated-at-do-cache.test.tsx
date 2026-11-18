@@ -75,8 +75,8 @@ function quadro(): BoardData {
   return {
     pipeline: { id: PIPELINE, settings: null } as unknown as BoardData["pipeline"],
     stages: [
-      { id: "s-1", name: "Novo", position: 0 },
-      { id: "s-2", name: "Contato", position: 1 },
+      { id: "s-1", name: "New", position: 0 },
+      { id: "s-2", name: "Contact", position: 1 },
     ] as unknown as BoardData["stages"],
     leads: [
       {
@@ -296,8 +296,8 @@ function funilInteiro(leads: BoardData["leads"]): BoardData {
   return {
     pipeline: { id: PIPELINE, settings: null } as unknown as BoardData["pipeline"],
     stages: [
-      { id: "s-1", name: "Novo", position: 0 },
-      { id: "s-2", name: "Contato", position: 1 },
+      { id: "s-1", name: "New", position: 0 },
+      { id: "s-2", name: "Contact", position: 1 },
     ] as unknown as BoardData["stages"],
     leads,
   };

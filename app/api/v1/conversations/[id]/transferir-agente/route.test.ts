@@ -95,7 +95,7 @@ function poolFake(opcoes: {
     opcoes.roteador === undefined
       ? {
           id: ROUTER,
-          name: "Roteador",
+          name: "Router",
           classifierModel: null,
           classifierProvider: null,
           sticky: true,

@@ -45,7 +45,7 @@ export function CssPersonalizado({
     startTransition(async () => {
       const resultado = await updateCustomBrandingCss({ claro: css, escuro: cssEscuro });
       if (resultado.ok) {
-        toast.success(t("CSS personalizado salvo."));
+        toast.success(t("Custom CSS saved."));
         router.refresh();
         return;
       }
@@ -57,19 +57,19 @@ export function CssPersonalizado({
     <form onSubmit={salvar} className="max-w-3xl">
       <Card className="space-y-4 p-6">
         <div className="space-y-1">
-          <h2 className="text-base font-semibold">{t("CSS personalizado")}</h2>
+          <h2 className="text-base font-semibold">{t("Custom CSS")}</h2>
           <p className="text-sm text-text-muted">
             {t(
-              "Ajustes visuais globais: afetam o login e todas as telas, em todas as organizações desta instalação.",
+              "Global visual adjustments: they affect the login and all screens, in all organizations of this installation.",
             )}
           </p>
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="custom_css">{t("CSS dos dois temas")}</Label>
+          <Label htmlFor="custom_css">{t("CSS for both themes")}</Label>
           <p className="text-xs text-text-muted">
             {t(
-              "Estas regras valem nos dois temas. As do tema escuro vencem quando ele está ativo.",
+              "These rules apply in both themes. The dark theme ones win when it's active.",
             )}
           </p>
           {erroAtual ? (
@@ -77,7 +77,7 @@ export function CssPersonalizado({
               role="alert"
               className="rounded-md border border-error/30 bg-error/10 p-3 text-sm text-error-fg"
             >
-              {t("O CSS salvo não foi aplicado porque contém uma regra inválida.")} {erroAtual}
+              {t("The saved CSS wasn't applied because it contains an invalid rule.")} {erroAtual}
             </p>
           ) : null}
           <Textarea
@@ -94,22 +94,22 @@ export function CssPersonalizado({
           />
           <p id="custom-css-ajuda" className="text-xs text-text-muted">
             {t(
-              "Use seletores de classe e propriedades visuais (cores, bordas, sombras e tipografia). Sem seletores globais ou por ID, @rules, URLs, scripts, !important ou propriedades de layout e posicionamento. Até 16 KB. Deixe vazio e salve para remover.",
+              "Use class selectors and visual properties (colors, borders, shadows and typography). No global or ID selectors, @rules, URLs, scripts, !important or layout and positioning properties. Up to 16 KB. Leave empty and save to remove.",
             )}
           </p>
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="custom_css_escuro">{t("CSS do tema escuro")}</Label>
+          <Label htmlFor="custom_css_escuro">{t("Dark theme CSS")}</Label>
           <p className="text-xs text-text-muted">
-            {t("Estas regras valem só quando o tema escuro está ativo.")}
+            {t("These rules apply only when the dark theme is active.")}
           </p>
           {erroAtualEscuro ? (
             <p
               role="alert"
               className="rounded-md border border-error/30 bg-error/10 p-3 text-sm text-error-fg"
             >
-              {t("O CSS salvo não foi aplicado porque contém uma regra inválida.")}{" "}
+              {t("The saved CSS wasn't applied because it contains an invalid rule.")}{" "}
               {erroAtualEscuro}
             </p>
           ) : null}
@@ -126,12 +126,12 @@ export function CssPersonalizado({
             aria-describedby="custom-css-escuro-ajuda"
           />
           <p id="custom-css-escuro-ajuda" className="text-xs text-text-muted">
-            {t("Mesmas regras de seletor e propriedades do campo acima.")}
+            {t("Same selector and property rules as the field above.")}
           </p>
         </div>
 
         <details className="text-sm">
-          <summary className="cursor-pointer font-medium">{t("Ver exemplo")}</summary>
+          <summary className="cursor-pointer font-medium">{t("View example")}</summary>
           <pre className="mt-2 overflow-x-auto rounded-md bg-muted p-3 font-mono text-xs">
             {EXEMPLO_CLARO}
           </pre>
@@ -142,7 +142,7 @@ export function CssPersonalizado({
 
         <div className="flex justify-end">
           <Button type="submit" disabled={isPending}>
-            {isPending ? t("Salvando…") : t("Salvar CSS")}
+            {isPending ? t("Saving…") : t("Save CSS")}
           </Button>
         </div>
       </Card>

@@ -11,7 +11,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { traduzir } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Conexões" };
+export const metadata: Metadata = { title: "Connections" };
 
 export default async function ConnectionsPage() {
   const user = await requireAuth();
@@ -33,10 +33,10 @@ export default async function ConnectionsPage() {
   return (
     <div className="flex h-full flex-col gap-6 p-6">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">{traduzir("Conexões", idioma)}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{traduzir("Connections", idioma)}</h1>
         <p className="text-sm text-muted-foreground">
           {traduzir(
-            "Por onde seu negócio fala com o cliente. Conecte números por QR ou o número oficial da Meta, e acompanhe a saúde de cada um.",
+            "Where your business talks to your clients. Connect numbers by QR code or Meta's official number, and track the health of each one.",
             idioma,
           )}
         </p>

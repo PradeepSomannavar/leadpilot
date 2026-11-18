@@ -8,7 +8,7 @@ import { lerCreds, loginComoAdmin } from "./helpers/login-admin";
 
 let creds = lerCreds();
 
-test.describe("Chaves de acesso à IA", () => {
+test.describe("AI access keys", () => {
   // O login pode esperar até 30 s pela próxima janela TOTP antes de abrir a tela.
   // Reserve também os 15 s da validação e a limpeza, sem ampliar o polling abaixo.
   test.setTimeout(60_000);
@@ -24,7 +24,7 @@ test.describe("Chaves de acesso à IA", () => {
 
     // O diálogo ajuda antes de pedir: diz quando usar e onde pegar a chave.
     await expect(page.getByText(/padrão recomendado para conversar/)).toBeVisible();
-    await expect(dialog.getByRole("link", { name: "Onde pegar a chave" })).toHaveAttribute(
+    await expect(dialog.getByRole("link", { name: "Where to get the key" })).toHaveAttribute(
       "href",
       /console\.anthropic\.com/,
     );

@@ -43,11 +43,11 @@ import type { Idioma } from "@/lib/i18n/idiomas";
 
 const ERRO: Record<string, string> = {
   validation_failed: "Confira a lista: alguma etiqueta passou do tamanho ou do limite.",
-  unauthenticated: "Sua sessão expirou. Entre de novo.",
-  forbidden_tenant: "Você não está em nenhuma organização ativa.",
+  unauthenticated: "Your session expired. Sign in again.",
+  forbidden_tenant: "You're not in any active organization.",
   forbidden_role: "Só um gerente ou administrador pode mudar esta lista.",
-  mfa_required: "Confirme o segundo fator para salvar esta mudança.",
-  erro_ao_gravar: "Não consegui gravar agora. Tente de novo em instantes.",
+  mfa_required: "Confirm your second factor to save this change.",
+  erro_ao_gravar: "Couldn't save right now. Try again in a moment.",
 };
 
 type Variante = "interna" | "equipe";
@@ -57,17 +57,17 @@ const TEXTOS: Record<
   { titulo: string; descricao: string; vazio: string; exemplo: string }
 > = {
   interna: {
-    titulo: "Etiquetas de contato interno",
+    titulo: "Internal contact tags",
     descricao:
-      "Contato marcado com uma destas etiquetas não vira card no funil e não recebe resposta da IA — equipe, sócio, família, fornecedor. A conversa continua normal na Inbox, inclusive para envio manual. Uma etiqueta por linha.",
-    vazio: "Deixe em branco para nenhum contato ser interno — o comportamento de antes.",
+      "A contact marked with one of these tags doesn't become a card in the pipeline and doesn't get AI replies — team, partner, family, supplier. The conversation continues normally in the Inbox, including manual sending. One tag per line.",
+    vazio: "Leave blank so no contact counts as internal — the previous behavior.",
     exemplo: "interno\nequipe\nfamilia",
   },
   equipe: {
-    titulo: "Etiquetas de contato da equipe",
+    titulo: "Team contact tags",
     descricao:
-      "Contato marcado com uma destas etiquetas continua sendo atendido pela IA, é medido pelo clima e não é passado a uma pessoa nem silenciado por isso — o sócio que testa o agente e pede informação a qualquer hora. Também não vira card no funil. Uma etiqueta por linha.",
-    vazio: "Deixe em branco para nenhum contato ser da equipe — o comportamento de antes.",
+      "A contact marked with one of these tags is still served by the AI, measured by sentiment, and isn't handed to a person or muted because of it — the partner who tests the agent and asks for information at any time. It also doesn't become a card in the pipeline. One tag per line.",
+    vazio: "Leave blank so no contact counts as team — the previous behavior.",
     exemplo: "socio\nequipe",
   },
 };
@@ -103,11 +103,11 @@ export function TagsInternasForm({
       if (r.ok) {
         // Espelha o que o servidor normalizou (minúscula, sem repetição).
         setTexto(r.tags.join("\n"));
-        toast.success(t("Lista salva."));
+        toast.success(t("List saved."));
         router.refresh();
         return;
       }
-      toast.error(t(ERRO[r.error] ?? "Não consegui salvar agora."));
+      toast.error(t(ERRO[r.error] ?? "I couldn't save right now."));
     });
   }
 
@@ -132,7 +132,7 @@ export function TagsInternasForm({
 
         <div>
           <Button type="submit" disabled={isPending}>
-            {isPending ? t("Salvando…") : t("Salvar")}
+            {isPending ? t("Saving…") : t("Save")}
           </Button>
         </div>
       </form>

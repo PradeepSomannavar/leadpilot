@@ -54,15 +54,15 @@ const ICONS: Record<ExtensionManifest["display"]["icon"], typeof ListChecks> = {
 function rotuloDaPaleta(paleta: PaletaDeTema, t: (chave: string) => string): string {
   switch (paleta) {
     case "sage":
-      return t("Sálvia");
+      return t("Sage");
     case "clay":
-      return t("Argila");
+      return t("Clay");
     case "mist":
-      return t("Névoa");
+      return t("Mist");
     case "plum":
-      return t("Ameixa");
+      return t("Plum");
     case "olive":
-      return t("Oliva");
+      return t("Olive");
   }
 }
 
@@ -168,14 +168,14 @@ export function InstalledExtensionCard({
       <Card className="flex h-full flex-col p-5" data-testid={`extension-installed-${extension.id}`}>
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-base font-semibold">{title}</h2>
-          <Badge variant="neutral">{t("Removida")}</Badge>
+          <Badge variant="neutral">{t("Removed")}</Badge>
         </div>
         <p className="mt-1 font-mono text-xs text-muted-foreground">
           {extension.publisher}/{extension.name}@{extension.version}
         </p>
         <p className="mt-3 text-sm leading-relaxed text-muted-foreground" data-testid={`extension-removed-${extension.id}`}>
           {t(
-            "O responsável pela instalação removeu esta extensão em {data}. Os guias saíram de todas as organizações; a configuração desta organização ficou guardada.",
+            "The installation owner removed this extension on {data}. The guides left all organizations; this organization's configuration stayed saved.",
           ).replace("{data}", formatDate(extension.removed_at))}
         </p>
       </Card>
@@ -190,14 +190,14 @@ export function InstalledExtensionCard({
       >
         {(!extension.compatible
           ? t(
-              "Estava ativa até ser removida da instalação em {data}. A versão reinstalada não pode ser ativada; peça ao responsável pela instalação uma versão compatível.",
+              "It was active until it was removed from the installation on {data}. The reinstalled version can't be activated; ask the installation owner for a compatible version.",
             )
           : canManage
             ? t(
-                "Estava ativa até ser removida da instalação em {data}. Ative de novo para voltar a mostrar os guias.",
+                "It was active until it was removed from the installation on {data}. Activate it again to show the guides once more.",
               )
             : t(
-                "Estava ativa até ser removida da instalação em {data}. Peça a um administrador da organização para ativar de novo.",
+                "It was active until it was removed from the installation on {data}. Ask an organization administrator to activate it again.",
               )
         ).replace("{data}", formatDate(extension.deactivated_by_removal_at))}
       </p>
@@ -205,10 +205,10 @@ export function InstalledExtensionCard({
 
   // Rótulos em t() literal: passados por variável, escapavam do gate de espanhol.
   const status = !extension.compatible
-    ? { label: t("Incompatível"), variant: "error" as const }
+    ? { label: t("Incompatible"), variant: "error" as const }
     : extension.enabled
-      ? { label: t("Ativa"), variant: "success" as const }
-      : { label: t("Desativada"), variant: "neutral" as const };
+      ? { label: t("Active"), variant: "success" as const }
+      : { label: t("Disabled"), variant: "neutral" as const };
 
   return (
     <Card className="flex h-full flex-col p-5" data-testid={`extension-installed-${extension.id}`}>
@@ -226,22 +226,22 @@ export function InstalledExtensionCard({
           </p>
           {localize(extension.display.title, locale).fallback ||
           localize(extension.display.summary, locale).fallback ? (
-            <p className="mt-1 text-xs text-warning-fg">{t("Texto disponível em português.")}</p>
+            <p className="mt-1 text-xs text-warning-fg">{t("Text available in Portuguese.")}</p>
           ) : null}
         </div>
       </div>
 
       <dl className="mt-4 grid gap-2 rounded-md border border-border bg-surface-elevated/55 p-3 text-xs sm:grid-cols-2">
         <div>
-          <dt className="text-muted-foreground">{t("Versão")}</dt>
+          <dt className="text-muted-foreground">{t("Version")}</dt>
           <dd className="mt-0.5 font-mono">{extension.version}</dd>
         </div>
         <div>
-          <dt className="text-muted-foreground">{t("Origem")}</dt>
+          <dt className="text-muted-foreground">{t("Source")}</dt>
           <dd className="mt-0.5 break-all">{extension.origin}</dd>
         </div>
         <div className="sm:col-span-2">
-          <dt className="text-muted-foreground">{t("Permissão")}</dt>
+          <dt className="text-muted-foreground">{t("Permission")}</dt>
           <dd className="mt-0.5">{portasLegiveis(extension.permissions, t)}</dd>
         </div>
       </dl>
@@ -249,19 +249,19 @@ export function InstalledExtensionCard({
       {deactivatedByRemoval}
 
       {canInstall ? (
-        <h3 className="mt-4 text-sm font-semibold">{t("Nesta organização")}</h3>
+        <h3 className="mt-4 text-sm font-semibold">{t("In this organization")}</h3>
       ) : null}
 
       {!extension.compatible ? (
         <div className="mt-4 rounded-md border border-error/30 bg-error-bg p-3 text-sm">
-          <p className="font-medium text-error-fg">{t("Esta versão não pode ser ativada")}</p>
+          <p className="font-medium text-error-fg">{t("This version can't be activated")}</p>
           <p className="mt-1 text-muted-foreground">
             {extension.compatibility_reason
               ? t(extension.compatibility_reason)
-              : t("O servidor recusou a compatibilidade desta versão.")}
+              : t("The server refused compatibility with this version.")}
           </p>
           <p className="mt-2 text-xs text-muted-foreground">
-            {t("Peça ao responsável pela instalação uma versão compatível.")}
+            {t("Ask the installation owner for a compatible version.")}
           </p>
           {canManage && extension.enabled ? (
             // Ficou incompatível depois de ativada (uma atualização do CRM estreitou o
@@ -270,7 +270,7 @@ export function InstalledExtensionCard({
             <div className="mt-3 space-y-2">
               <p className="text-xs text-muted-foreground">
                 {t(
-                  "Ela segue marcada como ativa e ocupa uma das vagas de extensões ativas até ser desativada.",
+                  "It stays marked as active and takes up one of the active-extension slots until it's deactivated.",
                 )}
               </p>
               <Button
@@ -280,7 +280,7 @@ export function InstalledExtensionCard({
                 disabled={busy || actionsDisabled}
                 onClick={() => void onConfigure(extension, false, extension.configuration)}
               >
-                {t("Desativar nesta organização")}
+                {t("Deactivate in this organization")}
               </Button>
               {feedback ? (
                 <p role="status" className="text-xs text-muted-foreground">
@@ -294,11 +294,11 @@ export function InstalledExtensionCard({
         <div className="mt-4 space-y-4 border-t border-border pt-4">
           <div className="flex items-center justify-between gap-4">
             <div>
-              <Label htmlFor={`enabled-${extension.id}`}>{t("Ativa no CRM")}</Label>
+              <Label htmlFor={`enabled-${extension.id}`}>{t("Active in the CRM")}</Label>
               <p className="mt-0.5 text-xs text-muted-foreground">
                 {enabled
-                  ? t("Os guias aparecem no hub do CRM.")
-                  : t("A configuração fica preservada enquanto estiver desativada.")}
+                  ? t("The guides appear in the CRM hub.")
+                  : t("The configuration stays preserved while it's deactivated.")}
               </p>
             </div>
             <Switch
@@ -311,7 +311,7 @@ export function InstalledExtensionCard({
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor={`density-${extension.id}`}>{t("Densidade dos cards")}</Label>
+              <Label htmlFor={`density-${extension.id}`}>{t("Card density")}</Label>
               <Select
                 value={density}
                 disabled={actionsDisabled}
@@ -324,14 +324,14 @@ export function InstalledExtensionCard({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="comfortable">{t("Confortável")}</SelectItem>
-                  <SelectItem value="compact">{t("Compacta")}</SelectItem>
+                  <SelectItem value="comfortable">{t("Comfortable")}</SelectItem>
+                  <SelectItem value="compact">{t("Compact")}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
             <div className="flex items-center justify-between gap-4 rounded-md border border-border p-3">
               <Label htmlFor={`description-${extension.id}`} className="leading-snug">
-                {t("Mostrar descrição nos cards")}
+                {t("Show description on cards")}
               </Label>
               <Switch
                 id={`description-${extension.id}`}
@@ -347,7 +347,7 @@ export function InstalledExtensionCard({
               // (`temaAplicavel`), então oferecer outra seria prometer o que o host
               // recusa. Extensão sem `contributions.theme` não recebe o campo.
               <div className="space-y-2 sm:col-span-2">
-                <Label htmlFor={`theme-${extension.id}`}>{t("Paleta da extensão")}</Label>
+                <Label htmlFor={`theme-${extension.id}`}>{t("Extension palette")}</Label>
                 <Select
                   value={theme ?? "none"}
                   disabled={actionsDisabled}
@@ -362,14 +362,14 @@ export function InstalledExtensionCard({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="none">{t("Nenhuma (padrão do produto)")}</SelectItem>
+                    <SelectItem value="none">{t("None (product default)")}</SelectItem>
                     <SelectItem value={paletaOferecida} data-testid={`extension-theme-${extension.id}-${paletaOferecida}`}>
                       {rotuloDaPaleta(paletaOferecida, t)}
                     </SelectItem>
                   </SelectContent>
                 </Select>
                 <p className="text-xs text-muted-foreground">
-                  {t("Pinta o produto com as cores desta extensão, só nesta organização.")}
+                  {t("Paints the product with this extension's colors, only in this organization.")}
                 </p>
               </div>
             ) : null}
@@ -386,11 +386,11 @@ export function InstalledExtensionCard({
             {extension.enabled ? (
               <Button asChild variant="outline">
                 <Link href={`/app/extensions/${encodeURIComponent(extension.id)}`}>
-                  {t("Abrir guia")}
+                  {t("Open guide")}
                 </Link>
               </Button>
             ) : (
-              <p className="text-xs text-muted-foreground">{t("Ative para abrir o guia.")}</p>
+              <p className="text-xs text-muted-foreground">{t("Activate it to open the guide.")}</p>
             )}
             <Button
               data-testid={`extension-save-${extension.id}`}
@@ -398,7 +398,7 @@ export function InstalledExtensionCard({
               onClick={() => void save()}
             >
               {busy ? <CircleNotch className="animate-spin" aria-hidden /> : null}
-              {busy ? t("Salvando…") : t("Salvar configuração")}
+              {busy ? t("Saving…") : t("Save configuration")}
             </Button>
           </div>
         </div>
@@ -406,15 +406,15 @@ export function InstalledExtensionCard({
         <div className="mt-4 flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm text-muted-foreground">
             {supportMode
-              ? t("Saia do acompanhamento para configurar extensões.")
+              ? t("Exit tracking mode to configure extensions.")
               : extension.enabled
-                ? t("Este guia está pronto para uso.")
-                : t("Peça a um administrador da organização para ativar este guia.")}
+                ? t("This guide is ready to use.")
+                : t("Ask an organization administrator to activate this guide.")}
           </p>
           {extension.enabled ? (
             <Button asChild variant="outline">
               <Link href={`/app/extensions/${encodeURIComponent(extension.id)}`}>
-                {t("Abrir guia")}
+                {t("Open guide")}
               </Link>
             </Button>
           ) : null}
@@ -471,10 +471,10 @@ function PlatformBlock({
   // fora dele some atrás do overlay, e quem opera só descobre desistindo. O diálogo carrega o seu.
   const motivoDoBloqueio = preparationInProgress
     ? t(
-        "Há uma preparação desta extensão em andamento. Acompanhe ou cancele o pedido em Atividade recente antes de desfazer ou remover.",
+        "There's a preparation for this extension in progress. Track or cancel the request in Recent activity before undoing or removing it.",
       )
     : actionsDisabled
-      ? (blockedReason ?? t("Atualize o estado das extensões antes de enviar um novo pedido."))
+      ? (blockedReason ?? t("Refresh the extension state before sending a new request."))
       : null;
   return (
     <section
@@ -482,7 +482,7 @@ function PlatformBlock({
       data-testid={`extension-platform-${extension.id}`}
     >
       <div>
-        <h3 className="text-sm font-semibold">{t("Em todas as organizações")}</h3>
+        <h3 className="text-sm font-semibold">{t("In all organizations")}</h3>
         <p className="mt-0.5 text-xs text-muted-foreground" data-testid={`extension-active-count-${extension.id}`}>
           {organizacoesAtivas(t, active)}
         </p>
@@ -497,7 +497,7 @@ function PlatformBlock({
             onClick={() => setDialog("revert")}
           >
             {busyAction === "revert" ? <CircleNotch className="animate-spin" aria-hidden /> : null}
-            {t("Desfazer a última troca (volta para {versao})").replace("{versao}", previous.version)}
+            {t("Undo the last switch (reverts to {versao})").replace("{versao}", previous.version)}
           </Button>
         ) : null}
         <Button
@@ -509,12 +509,12 @@ function PlatformBlock({
           onClick={() => setDialog("remove")}
         >
           {busyAction === "remove" ? <CircleNotch className="animate-spin" aria-hidden /> : null}
-          {t("Remover da instalação")}
+          {t("Remove from installation")}
         </Button>
       </div>
       {previous && !previous.compatible ? (
         <p className="text-xs text-muted-foreground">
-          {t("A versão {versao} não é compatível com esta versão do CRM.").replace(
+          {t("Version {versao} isn't compatible with this version of the CRM.").replace(
             "{versao}",
             previous.version,
           )}
@@ -523,7 +523,7 @@ function PlatformBlock({
       {preparationInProgress ? (
         <p className="text-xs text-muted-foreground" data-testid={`extension-platform-preparing-${extension.id}`}>
           {t(
-            "Há uma preparação desta extensão em andamento. Acompanhe ou cancele o pedido em Atividade recente antes de desfazer ou remover.",
+            "There's a preparation for this extension in progress. Track or cancel the request in Recent activity before undoing or removing it.",
           )}
         </p>
       ) : null}
@@ -533,7 +533,7 @@ function PlatformBlock({
         <AlertDialogContent data-testid={`extension-revert-dialog-${extension.id}`}>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {t("Voltar {titulo} para a versão {versao}?")
+              {t("Revert {titulo} to version {versao}?")
                 .replace("{titulo}", title)
                 .replace("{versao}", previous?.version ?? "")}
             </AlertDialogTitle>
@@ -541,7 +541,7 @@ function PlatformBlock({
               <div className="space-y-2">
                 <p>
                   {t(
-                    "A versão {atual} sai de todas as organizações agora e a {anterior} volta a valer. Nada é baixado.",
+                    "Version {atual} leaves all organizations now and {anterior} takes effect again. Nothing is downloaded.",
                   )
                     .replace("{atual}", extension.version)
                     .replace("{anterior}", previous?.version ?? "")}
@@ -549,7 +549,7 @@ function PlatformBlock({
                 <p>{organizacoesAtivas(t, active)}</p>
                 {previous && !previous.in_catalog ? (
                   <p>
-                    {t("A versão {versao} não está mais no catálogo admitido.").replace(
+                    {t("Version {versao} is no longer in the admitted catalog.").replace(
                       "{versao}",
                       previous.version,
                     )}
@@ -567,13 +567,13 @@ function PlatformBlock({
             </p>
           ) : null}
           <AlertDialogFooter>
-            <AlertDialogCancel>{t("Cancelar")}</AlertDialogCancel>
+            <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
             <AlertDialogAction
               data-testid={`extension-revert-confirm-${extension.id}`}
               disabled={blocked}
               onClick={() => void onRevert(extension)}
             >
-              {t("Desfazer a troca")}
+              {t("Undo the switch")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -583,14 +583,14 @@ function PlatformBlock({
         <AlertDialogContent data-testid={`extension-remove-dialog-${extension.id}`}>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {t("Remover {titulo} de todas as organizações?").replace("{titulo}", title)}
+              {t("Remove {titulo} from all organizations?").replace("{titulo}", title)}
             </AlertDialogTitle>
             <AlertDialogDescription asChild>
               <div className="space-y-2">
                 <p>{deixamDeVer(t, active)}</p>
                 <p>
                   {t(
-                    "Não há desfazer: para reinstalar, o catálogo precisa estar no ar e listar a versão, e cada organização ativa de novo.",
+                    "There's no undo: to reinstall, the catalog needs to be online and list the version, and each organization activates it again.",
                   )}
                 </p>
               </div>
@@ -605,14 +605,14 @@ function PlatformBlock({
             </p>
           ) : null}
           <AlertDialogFooter>
-            <AlertDialogCancel>{t("Cancelar")}</AlertDialogCancel>
+            <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
             <AlertDialogAction
               data-testid={`extension-remove-confirm-${extension.id}`}
               className={buttonVariants({ variant: "destructive" })}
               disabled={blocked}
               onClick={() => void onRemove(extension)}
             >
-              {t("Remover de todas")}
+              {t("Remove from all")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

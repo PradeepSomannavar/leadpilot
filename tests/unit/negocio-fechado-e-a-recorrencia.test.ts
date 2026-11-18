@@ -91,7 +91,7 @@ function bancoFalso(opcoes: {
           id: ETAPA_B,
           organization_id: ORG,
           pipeline_id: FUNIL,
-          name: "Etapa",
+          name: "Stage",
           is_won: opcoes.etapa.is_won ?? false,
           is_lost: opcoes.etapa.is_lost ?? false,
         },
@@ -146,7 +146,7 @@ const ctx: HandlerCtx = {
   organization_id: ORG,
   actor: { type: "user", id: USER },
   requestId: "req-3602",
-  idioma: "pt-BR",
+  idioma: "en",
 };
 
 beforeEach(() => {
@@ -187,7 +187,7 @@ describe("moveLeadHandler — o financeiro do fecho", () => {
   it("perdido desativa a recorrência DAQUELE negócio", async () => {
     await moveLeadHandler(bancoFalso({ etapa: { is_lost: true } }) as never, ctx, LEAD, {
       to_stage_id: ETAPA_B,
-      lost_reason: "sem resposta",
+      lost_reason: "without a reply",
     });
 
     expect(molde.desativaRecorrenciaDoNegocio).toHaveBeenCalledTimes(1);

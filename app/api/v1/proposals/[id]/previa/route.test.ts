@@ -156,7 +156,7 @@ function montarMundo(opts: MundoOpts = {}) {
       slug,
       version: 1,
       sectionOrder: ["resumo"],
-      sections: [{ id: "resumo", title: "Resumo", titleEs: null, body: "Projeto: {{project.name}}", bodyEs: null, required: true, conditional: false }],
+      sections: [{ id: "resumo", title: "Summary", titleEs: null, body: "Projeto: {{project.name}}", bodyEs: null, required: true, conditional: false }],
       origem: "base",
     };
   });

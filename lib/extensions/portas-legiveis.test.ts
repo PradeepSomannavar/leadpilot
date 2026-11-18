@@ -23,8 +23,8 @@ describe("as portas que a tela mostra", () => {
 
   it("cita TODAS as portas, não só a primeira", () => {
     const frase = portasLegiveis(["navigation.inbox", "navigation.contacts"]);
-    expect(frase).toContain("Conversas");
-    expect(frase).toContain("Contatos");
+    expect(frase).toContain("Conversations");
+    expect(frase).toContain("Contacts");
   });
 
   it("uma extensão sem Tarefas não é descrita como se não abrisse nada", () => {
@@ -32,8 +32,8 @@ describe("as portas que a tela mostra", () => {
     // "Não recebe acesso aos dados do CRM" para uma extensão que abre duas telas.
     const frase = portasLegiveis(["navigation.inbox", "navigation.agenda"]);
     expect(frase).not.toContain("Não recebe acesso");
-    expect(frase).toContain("Conversas");
-    expect(frase).toContain("Agenda");
+    expect(frase).toContain("Conversations");
+    expect(frase).toContain("Calendar");
   });
 
   it("diz o limite junto com o alcance — abrir e ler são coisas diferentes", () => {

@@ -56,7 +56,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
     .select("name, version_id, updated_at")
     .eq("organization_id", org.orgId);
   if (orgErr) {
-    return fail("internal_error", "Erro ao carregar skills instaladas.", 500, { requestId });
+    return fail("internal_error", "Error loading installed skills.", 500, { requestId });
   }
 
   const { data: platformPointers, error: platErr } = await admin
@@ -64,7 +64,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
     .select("name, version_id")
     .is("organization_id", null);
   if (platErr) {
-    return fail("internal_error", t("Erro ao carregar catálogo de skills."), 500, { requestId });
+    return fail("internal_error", t("Error loading skills catalog."), 500, { requestId });
   }
 
   const orgRows = (
@@ -87,7 +87,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
       .select("id, description, body, matcher, forked_from_version_id")
       .in("id", versionIds);
     if (verErr) {
-      return fail("internal_error", t("Erro ao carregar descrição das skills."), 500, {
+      return fail("internal_error", t("Error loading skills description."), 500, {
         requestId,
       });
     }
@@ -149,7 +149,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
   try {
     agentes_com_lista_propria = await agentesComListaPropria(admin, org.orgId);
   } catch {
-    return fail("internal_error", t("Erro ao carregar os agentes com lista própria de skills."), 500, {
+    return fail("internal_error", t("Error loading the agents with their own skill list."), 500, {
       requestId,
     });
   }

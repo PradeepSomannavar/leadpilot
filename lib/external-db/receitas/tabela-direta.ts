@@ -91,13 +91,13 @@ const campoSchema = z
       .max(32)
       .regex(
         /^[a-z][a-z0-9_]{0,31}$/,
-        "Use apenas letras minúsculas, números e underscore na chave, começando por uma letra.",
+        "Use only lowercase letters, numbers and underscores in the key, starting with a letter.",
       ),
     rotulo: z
       .string()
       .trim()
-      .min(1, "Escreva um rótulo para o dado.")
-      .max(40, "O rótulo pode ter no máximo 40 caracteres."),
+      .min(1, "Write a label for the data.")
+      .max(40, "The label can have at most 40 characters."),
     coluna: colunaSchema,
     tipo: z.enum(["texto", "numero", "preco"]),
     filtro: z.enum(["nenhum", "contem", "igual", "minimo", "maximo"]),
@@ -108,14 +108,14 @@ const campoSchema = z
       ctx.addIssue({
         code: "custom",
         path: ["filtro"],
-        message: "O filtro de conteúdo só vale para um campo de texto.",
+        message: "The content filter only applies to a text field.",
       });
     }
     if ((campo.filtro === "minimo" || campo.filtro === "maximo") && campo.tipo === "texto") {
       ctx.addIssue({
         code: "custom",
         path: ["filtro"],
-        message: "O filtro de mínimo ou máximo só vale para um campo numérico ou de preço.",
+        message: "The minimum or maximum filter only applies to a numeric or price field.",
       });
     }
   });
@@ -132,8 +132,8 @@ const esconderQuandoSchema = z
     coluna: colunaSchema,
     valores: z
       .array(z.string().min(1).max(60))
-      .min(1, "Escreva pelo menos um valor a esconder.")
-      .max(10, "Escreva no máximo 10 valores a esconder."),
+      .min(1, "Write at least one value to hide.")
+      .max(10, "Write at most 10 values to hide."),
   })
   .strict();
 
@@ -145,7 +145,7 @@ export const PARAMETROS_FIXOS_TABELA_DIRETA = z
     coluna_titulo: colunaSchema,
     campos: z
       .array(campoSchema)
-      .min(1, "Mapeie pelo menos um dado da tabela.")
+      .min(1, "Map at least one piece of data from the table.")
       .max(MAX_CAMPOS_TABELA_DIRETA, "Mapeie no máximo 15 dados."),
     so_mostrar_quando: soMostrarQuandoSchema.optional(),
     esconder_quando: esconderQuandoSchema.optional(),
@@ -160,7 +160,7 @@ export const PARAMETROS_FIXOS_TABELA_DIRETA = z
         ctx.addIssue({
           code: "custom",
           path: ["campos", i, "chave"],
-          message: "Cada dado tem uma chave só. Escolha outra chave para um deles.",
+          message: "Each piece of data has only one key. Choose another key for one of them.",
         });
       }
       vistas.add(campo.chave);
@@ -168,7 +168,7 @@ export const PARAMETROS_FIXOS_TABELA_DIRETA = z
         ctx.addIssue({
           code: "custom",
           path: ["campos", i, "chave"],
-          message: "Esta chave é reservada: a saída da consulta já usa esse nome.",
+          message: "This key is reserved: the query output already uses that name.",
         });
       }
     });

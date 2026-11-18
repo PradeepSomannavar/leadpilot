@@ -195,15 +195,15 @@ export function problemasDoModelo(modelo: ModeloParaMedir): ProblemaDoModelo[] {
  * `traduzir` do idioma da sessão, a tela passa o `t` do hook.
  */
 const MENSAGENS: Record<CampoDoModelo, string> = {
-  corpo: "O corpo do modelo tem {atual} caracteres e o limite da Meta é {limite}.",
-  cabecalhoTexto: "O cabeçalho de texto tem {atual} caracteres e o limite da Meta é {limite}.",
-  imagemDoCabecalho: "A imagem do cabeçalho passa do limite de 5 MB da Meta.",
-  rodape: "O rodapé tem {atual} caracteres e o limite da Meta é {limite}.",
-  textoDoBotao: "O texto do botão {botao} tem {atual} caracteres e o limite da Meta é {limite}.",
-  urlDoBotao: "O endereço do botão {botao} tem {atual} caracteres e o limite da Meta é {limite}.",
-  botoes: "O modelo tem {atual} botões e o limite da Meta é {limite}.",
+  corpo: "The template body has {atual} characters and Meta's limit is {limite}.",
+  cabecalhoTexto: "The text header has {atual} characters and Meta's limit is {limite}.",
+  imagemDoCabecalho: "The header image exceeds Meta's 5 MB limit.",
+  rodape: "The footer has {atual} characters and Meta's limit is {limite}.",
+  textoDoBotao: "The text of button {botao} has {atual} characters and Meta's limit is {limite}.",
+  urlDoBotao: "The address of button {botao} has {atual} characters and Meta's limit is {limite}.",
+  botoes: "The template has {atual} buttons and Meta's limit is {limite}.",
   exemploDaVariavel:
-    "A variável {variavel} do corpo está sem exemplo. A revisão da Meta exige um valor de amostra para cada variável.",
+    "Body variable {variavel} has no example. Meta's review requires a sample value for each variable.",
 };
 
 /** A mensagem do problema, traduzida pelo tradutor recebido. */

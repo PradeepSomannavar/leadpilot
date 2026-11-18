@@ -29,7 +29,7 @@ export function idDaHistoria(jornada: string, entidade: number) {
   return `deca0000-0000-4000-8000-${String((n + 1) * 100 + entidade).padStart(12, "0")}`;
 }
 
-export const ROTULO_ACAO_HUMANA = { need_lead_info: "Preciso de info do cliente", escalate: "Não consigo — passar pra humano", resolved: "Concluí" } as const;
+export const ROTULO_ACAO_HUMANA = { need_lead_info: "I need info from the customer", escalate: "I can't — hand off to a human", resolved: "Complete" } as const;
 
 /** A cena de ação fotografa a escolha antes do envio. Na cena seguinte o efeito já existe. */
 export function evolucaoDoCaso(receita: Receita, indice: number) {

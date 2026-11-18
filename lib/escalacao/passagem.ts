@@ -134,17 +134,17 @@ export type MotivoDoAviso = (typeof MOTIVOS_DO_AVISO)[number];
  * tipo estreito na leitura.
  */
 export const FRASE_DO_MOTIVO = {
-  requested_human: "O cliente pediu para falar com uma pessoa",
-  suspected_optout: "O cliente parece ter pedido para não receber mais mensagens",
-  orcamento_de_ia: "O limite de gasto com IA foi atingido — o cliente não pediu uma pessoa",
-  low_sentiment: "O cliente demonstrou irritação na conversa",
-  low_confidence: "O assistente não teve confiança suficiente para responder",
-  critical_stage: "O negócio chegou a uma etapa que pede uma pessoa",
-  legal_mention: "A conversa tocou em assunto jurídico",
-  refund_mention: "A conversa tocou em reembolso",
-  caso_escalado: "Uma pessoa da equipe escalou um atendimento",
-  verificacao_manual: "Um fluxo automático coletou dados e passou a conversa para verificação humana",
-  restricao_comercial: "A trava de valores e negociação barrou a resposta",
+  requested_human: "The client asked to speak with a person",
+  suspected_optout: "The client appears to have asked to stop receiving messages",
+  orcamento_de_ia: "The AI spending limit was reached — the client didn't ask for a person",
+  low_sentiment: "The client showed irritation in the conversation",
+  low_confidence: "The assistant wasn't confident enough to respond",
+  critical_stage: "The deal reached a stage that requires a person",
+  legal_mention: "The conversation touched on a legal matter",
+  refund_mention: "The conversation touched on a refund",
+  caso_escalado: "Someone on the team escalated a conversation",
+  verificacao_manual: "An automated flow collected data and handed the conversation over for human review",
+  restricao_comercial: "The pricing and negotiation lock blocked the reply",
 } satisfies Record<MotivoDaPassagem, string>;
 
 /**
@@ -152,7 +152,7 @@ export const FRASE_DO_MOTIVO = {
  * resumo da passagem e o aviso da Central —, nunca no que vai para o cliente: é
  * o momento do dia a dia em que o Jev aparece trabalhando.
  */
-export const MARCA_DO_JEV = "(percebido pelo Jev)";
+export const MARCA_DO_JEV = "(detected by Jev)";
 
 /**
  * A frase do motivo com a marca, exatamente como o briefing a grava no `body`
@@ -164,12 +164,12 @@ export const MOTIVO_PERCEBIDO_PELO_JEV = `${FRASE_DO_MOTIVO.low_sentiment} ${MAR
 
 /** A frase em português de cada motivo de o cliente NÃO ter sido avisado. */
 export const FRASE_DO_MOTIVO_DO_AVISO = {
-  na_fila_canal_fora: "A mensagem ficou na fila porque o canal está fora do ar",
-  falhou_no_envio: "O canal recusou a mensagem de aviso",
-  sem_telefone: "O contato não tem telefone cadastrado",
-  pre_go_live: "O número ainda está em aquecimento e não envia mensagens",
-  canal_arquivado: "O canal desta conversa foi arquivado",
-  fora_da_janela: "Estamos fora do horário em que este canal envia mensagens",
+  na_fila_canal_fora: "The message stayed queued because the channel is down",
+  falhou_no_envio: "The channel rejected the alert message",
+  sem_telefone: "The contact has no phone number on file",
+  pre_go_live: "The number is still warming up and isn't sending messages",
+  canal_arquivado: "This conversation's channel was archived",
+  fora_da_janela: "We're outside the hours when this channel sends messages",
 } satisfies Record<MotivoDoAviso, string>;
 
 /**
@@ -448,7 +448,7 @@ export function corpoCurtoDoAviso(
   const partes = [entrada.percebidoPeloJev === true ? `${motivo} ${traduzirTexto(MARCA_DO_JEV)}` : motivo];
   const linha = linhaDoAvisoAoCliente(entrada.aviso, traduzirTexto);
   if (linha !== null) partes.push(linha);
-  partes.push(traduzirTexto("Abra a conversa para ver o contexto."));
+  partes.push(traduzirTexto("Open the conversation to see the context."));
   return partes.join(" · ");
 }
 
@@ -467,15 +467,15 @@ export function linhaDoAvisoAoCliente(
   traduzirTexto: (texto: string) => string,
 ): string | null {
   if (aviso == null) return null;
-  if (aviso.avisado) return traduzirTexto("O cliente JÁ FOI avisado de que uma pessoa vai assumir.");
+  if (aviso.avisado) return traduzirTexto("The client HAS ALREADY been notified that a person will take over.");
   if (aviso.motivoCodigo === "na_fila_canal_fora") {
-    return traduzirTexto("O aviso ficou na fila (o canal está fora do ar) — o cliente ainda não recebeu.");
+    return traduzirTexto("The alert stayed queued (the channel is down) — the client hasn't received it yet.");
   }
   const porque =
     aviso.motivoCodigo == null
-      ? traduzirTexto("motivo desconhecido")
+      ? traduzirTexto("unknown reason")
       : traduzirTexto(FRASE_DO_MOTIVO_DO_AVISO[aviso.motivoCodigo]);
-  return `⚠️ ${traduzirTexto("O cliente NÃO foi avisado")} (${porque}) — ${traduzirTexto("ele está esperando sem saber.")}`;
+  return `⚠️ ${traduzirTexto("The client was NOT notified")} (${porque}) — ${traduzirTexto("they're waiting without knowing.")}`;
 }
 
 /**

@@ -56,7 +56,7 @@ export async function POST(
     if (err instanceof ApiError) {
       const fieldErrors = (err.details as { fieldErrors?: Record<string, unknown> } | undefined)?.fieldErrors;
       if (err.code === "validation_error" && fieldErrors && "lost_reason" in fieldErrors) {
-        return fail("lost_reason_required", t("Informe o motivo da perda."), 422, { requestId });
+        return fail("lost_reason_required", t("Provide the reason for the loss."), 422, { requestId });
       }
       return fail(err.code, err.message, err.status, {
         details: err.details as Record<string, unknown> | undefined,

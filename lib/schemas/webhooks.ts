@@ -174,7 +174,7 @@ export const GATILHOS_DO_TRIGGER_DE_LEAD = [
 export const ACOES_QUE_REGRAVAM_O_LEAD = ["assign_owner", "create_or_move_lead"] as const;
 
 export const MENSAGEM_DO_LACO_DE_LEAD =
-  "Neste gatilho a automação não pode atribuir responsável nem mover o lead: a própria mudança dispararia a automação de novo, sem fim.";
+  "With this trigger the automation can't assign an owner or move the lead: the change itself would fire the automation again, endlessly.";
 
 /**
  * Os tipos de ação que uma regra declara, DESCOBRINDO os que estão DENTRO de
@@ -252,7 +252,7 @@ export const GATILHO_DO_NEGOCIO_ALTERADO = "lead.updated" satisfies GatilhoDeAut
 
 /** A frase da recusa, a MESMA na porta da API (`t()`) e no desenho da regra. */
 export const MENSAGEM_DO_CAMPO_ALTERADO_FORA_DO_GATILHO =
-  "A condição “foi alterado” só existe no gatilho “negócio alterado” (quando um negócio for editado): troque o gatilho ou escolha outro operador.";
+  "The “was changed” condition only exists in the “deal changed” trigger (when a deal is edited): change the trigger or choose another operator.";
 
 /**
  * As condições `campo_alterado` que NÃO podem existir com este gatilho.
@@ -316,7 +316,7 @@ const filaDoRodizioSchema = z
         ctx.addIssue({
           code: "custom",
           path: [indice, "user_id"],
-          message: "Cada pessoa entra uma vez só na fila do rodízio.",
+          message: "Each person appears only once in the round-robin queue.",
         });
       }
       vistos.add(pessoa.user_id);
@@ -391,7 +391,7 @@ export const configDoAtribuirSchema = z.discriminatedUnion("modo", [
         if (new Set(destinos).size !== destinos.length) {
           ctx.addIssue({
             code: "custom",
-            message: "Cada destino entra uma vez só: a ordem deles é a ordem em que são tentados.",
+            message: "Each destination appears only once: their order is the order in which they're tried.",
           });
         }
       }),
@@ -418,7 +418,7 @@ const ehRodizio = (acao: { type: string; config?: unknown }) => {
 };
 
 export const MENSAGEM_DO_RODIZIO_FORA_DO_LUGAR =
-  "Uma automação tem no máximo um rodízio de atendentes, como ação direta: a vez de cada pessoa é contada pela automação.";
+  "An automation has at most one agent rotation, as a direct action: each person's turn is counted per automation.";
 
 /**
  * Uma regra tem no máximo UM rodízio, e só como ação direta. A vez de cada
@@ -541,7 +541,7 @@ const acoesFixas = [
       // `superRefine` abaixo — só no modo `fixo`.
       email_fixo: z.preprocess(
         (v) => (v === "" ? undefined : v),
-        z.string().email("E-mail inválido").max(320).optional(),
+        z.string().email("Invalid email").max(320).optional(),
       ),
       // Mesma tolerância de `email_fixo`: o editor deixa o campo em "" quando o
       // modo não é `membro_da_equipe`. O endereço NÃO mora aqui — só o vínculo;
@@ -566,7 +566,7 @@ const acoesFixas = [
         ctx.addIssue({
           code: "custom",
           path: ["email_fixo"],
-          message: "Informe o endereço de e-mail que recebe os envios desta regra.",
+          message: "Enter the email address that receives this rule's sends.",
         });
       }
       // Mesma régua do endereço fixo: sem a pessoa escolhida, a regra salvaria
@@ -962,7 +962,7 @@ function exigirIdDaFonteWebhook(
     ctx.addIssue({
       code: "custom",
       path: ["trigger_config", "webhook_source_id"],
-      message: "Escolha uma fonte de formulário válida.",
+      message: "Choose a valid form source.",
     });
   }
 }
@@ -987,7 +987,7 @@ function recusarLimitePorContatoTorto(
   ctx.addIssue({
     code: "custom",
     path: ["trigger_config", "uma_vez_por_contato"],
-    message: "A opção “uma vez por contato” só aceita ligado ou desligado.",
+    message: "The “once per contact” option only accepts on or off.",
   });
 }
 

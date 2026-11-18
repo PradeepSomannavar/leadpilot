@@ -60,7 +60,7 @@ const DO_CLIENTE = {
 };
 
 const LINHA_DO_CONTATO = {
-  name: "Cliente",
+  name: "Client",
   display_name: null,
   email: null,
   phone_number: "5511999999999",

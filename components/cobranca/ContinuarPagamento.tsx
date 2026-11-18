@@ -31,7 +31,7 @@ export function ContinuarPagamento(p: Props) {
   const router = useRouter();
   const [documento, setDocumento] = useState(p.documentoInicial ?? "");
   const [ocupado, setOcupado] = useState(false);
-  const [recado, setRecado] = useState<string | null>(p.cancelada ? t("Cancelada") : null);
+  const [recado, setRecado] = useState<string | null>(p.cancelada ? t("Canceled") : null);
   const [falhou, setFalhou] = useState(false);
   const [link, setLink] = useState<string | null>(null);
   const emVoo = useRef(false);
@@ -53,7 +53,7 @@ export function ContinuarPagamento(p: Props) {
   const preparar = useCallback(async (pelaIntencao: boolean) => {
     if (emVoo.current || !p.provedor || (pedeDocumento && normalizado === null)) return;
     emVoo.current = true;
-    setOcupado(true); setFalhou(false); setRecado(t("Preparando seu pagamento…"));
+    setOcupado(true); setFalhou(false); setRecado(t("Preparing your payment…"));
     try {
       const { data } = await apiClient.post<{ data: { url: string } }>(`${BASE}/checkout`, {
         volta: "contratacao",
@@ -69,7 +69,7 @@ export function ContinuarPagamento(p: Props) {
       }
       if (e instanceof ApiError && e.code === "state_conflict") router.refresh();
       setFalhou(true);
-      setRecado(t(e instanceof ApiError ? e.message : "Não foi possível preparar seu pagamento. Tente novamente."));
+      setRecado(t(e instanceof ApiError ? e.message : "We couldn't prepare your payment. Try again."));
     } finally {
       emVoo.current = false;
       if (montado.current) setOcupado(false);
@@ -78,12 +78,12 @@ export function ContinuarPagamento(p: Props) {
 
   const conferir = useCallback(async () => {
     if (emVoo.current) return;
-    emVoo.current = true; setOcupado(true); setFalhou(false); setRecado(t("Confirmando seu pagamento…"));
+    emVoo.current = true; setOcupado(true); setFalhou(false); setRecado(t("Confirming your payment…"));
     try {
       const { data } = await apiClient.post<{ data: { estado: string | null; org_operante: boolean } }>(`${BASE}/sincronizar`, {});
       if (!montado.current) return;
       if (data.estado === "cancelada") {
-        setRecado(t("Cancelada"));
+        setRecado(t("Canceled"));
         router.refresh();
         return;
       }
@@ -92,12 +92,12 @@ export function ContinuarPagamento(p: Props) {
         router.refresh();
         return;
       }
-      setRecado(t("Ainda não identificamos a confirmação do pagamento. Você pode retomar o pagamento ou conferir novamente em instantes."));
+      setRecado(t("We haven't detected the payment confirmation yet. You can resume the payment or check again in a moment."));
       router.refresh();
     } catch (e) {
       if (montado.current) {
         setFalhou(true);
-        setRecado(t(e instanceof ApiError ? e.message : "Não foi possível conferir o pagamento. Tente novamente."));
+        setRecado(t(e instanceof ApiError ? e.message : "We couldn't check the payment. Try again."));
       }
     } finally {
       emVoo.current = false;
@@ -121,33 +121,33 @@ export function ContinuarPagamento(p: Props) {
 
   return (
     <div className="space-y-4">
-      {!p.temIntencao && <p className="text-sm">{t("Confira o plano e o período acima antes de continuar para o pagamento.")}</p>}
+      {!p.temIntencao && <p className="text-sm">{t("Review the plan and period above before continuing to payment.")}</p>}
       <form onSubmit={(e) => { e.preventDefault(); void preparar(p.temIntencao); }} className="space-y-4">
         {pedeDocumento && (
           <div className="space-y-2">
-            <Label htmlFor="documento-da-contratacao">{t("CPF ou CNPJ de quem paga")}</Label>
+            <Label htmlFor="documento-da-contratacao">{t("Payer's tax ID (CPF or CNPJ)")}</Label>
             <Input id="documento-da-contratacao" autoComplete="off" maxLength={32} value={documento}
               onChange={(e) => setDocumento(e.target.value)} aria-invalid={erroDocumento}
               aria-describedby="documento-da-contratacao-ajuda" disabled={ocupado} />
             <p id="documento-da-contratacao-ajuda" className="text-sm text-muted-foreground">
-              {t(erroDocumento ? "Confira o CPF ou CNPJ: os dígitos não batem." : "Necessário para emitir a cobrança no Asaas. O documento vai ao provedor e não é guardado aqui além do CNPJ já cadastrado da empresa.")}
+              {t(erroDocumento ? "Check the tax ID (CPF or CNPJ): the digits don't match." : "Required to issue the charge in Asaas. The document goes to the provider and is not stored here beyond the company's registered tax ID (CNPJ).")}
             </p>
           </div>
         )}
         {!p.provedor ? (
-          <p role="alert">{t("A cobrança ainda não está disponível. Fale com quem administra o sistema; seu plano está preservado.")}</p>
+          <p role="alert">{t("Billing is not available yet. Contact whoever manages the system; your plan is saved.")}</p>
         ) : (
           <Button className="w-full" type="submit" disabled={ocupado || (pedeDocumento && normalizado === null)}>
-            {t(ocupado ? "Aguarde…" : falhou ? "Tentar novamente" : "Continuar para pagamento")}
+            {t(ocupado ? "Please wait…" : falhou ? "Try again" : "Continue to payment")}
           </Button>
         )}
       </form>
-      {link && <Button asChild variant="outline"><a href={link}>{t("Retomar pagamento")}</a></Button>}
+      {link && <Button asChild variant="outline"><a href={link}>{t("Resume payment")}</a></Button>}
       {(p.clienteExiste || link || p.voltou) && (
-        <Button type="button" variant="outline" disabled={ocupado} onClick={() => void conferir()}>{t("Já paguei: conferir pagamento")}</Button>
+        <Button type="button" variant="outline" disabled={ocupado} onClick={() => void conferir()}>{t("I've paid: check payment")}</Button>
       )}
       {recado && <p role={falhou ? "alert" : "status"} aria-live="polite" className="text-sm">{recado}</p>}
-      {p.provedor === "asaas" && <p className="text-sm text-muted-foreground">{t("Pagamento processado pelo Asaas. Escolha entre as formas disponíveis na fatura; as próximas cobranças seguem as condições apresentadas pelo provedor.")}</p>}
+      {p.provedor === "asaas" && <p className="text-sm text-muted-foreground">{t("Payment processed by Asaas. Choose from the methods available on the invoice; future charges follow the terms shown by the provider.")}</p>}
     </div>
   );
 }

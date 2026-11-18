@@ -80,20 +80,20 @@ export default async function CobrancaPage({ searchParams }: { searchParams: Pro
 
   const clientesDaTela =
     pagantes.length === 0 ? (
-      <p className="text-sm text-muted-foreground">{t("Nenhuma empresa paga ainda. Atribua um plano no painel da empresa, em Tenants.")}</p>
+      <p className="text-sm text-muted-foreground">{t("No paying companies yet. Assign a plan in the company's panel, under Tenants.")}</p>
     ) : (
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
             <tr className="text-left text-muted-foreground">
-              <th className="py-2 pr-4 font-medium">{t("Empresa")}</th>
-              <th className="pr-4 font-medium">{t("Plano")}</th>
-              <th className="pr-4 font-medium">{t("Situação")}</th>
-              <th className="pr-4 font-medium">{t("Próximo vencimento")}</th>
-              <th className="pr-4 font-medium">{t("Em atraso desde")}</th>
-              <th className="pr-4 font-medium">{t("Última leitura")}</th>
-              <th className="pr-4 font-medium">{t("Problema")}</th>
-              <th><span className="sr-only">{t("Abrir")}</span></th>
+              <th className="py-2 pr-4 font-medium">{t("Business")}</th>
+              <th className="pr-4 font-medium">{t("Plan")}</th>
+              <th className="pr-4 font-medium">{t("Status")}</th>
+              <th className="pr-4 font-medium">{t("Next due date")}</th>
+              <th className="pr-4 font-medium">{t("Overdue since")}</th>
+              <th className="pr-4 font-medium">{t("Last read")}</th>
+              <th className="pr-4 font-medium">{t("Issue")}</th>
+              <th><span className="sr-only">{t("Open")}</span></th>
             </tr>
           </thead>
           <tbody>
@@ -115,7 +115,7 @@ export default async function CobrancaPage({ searchParams }: { searchParams: Pro
                   <td className="py-1">
                     <div className="flex flex-wrap items-center gap-2">
                       {a.link_de_pagamento && <CopiarLinkDePagamento link={a.link_de_pagamento} />}
-                      <Link href={`/admin/tenants/${c.id}`} className="underline">{t("Abrir")}</Link>
+                      <Link href={`/admin/tenants/${c.id}`} className="underline">{t("Open")}</Link>
                     </div>
                   </td>
                 </tr>
@@ -129,9 +129,9 @@ export default async function CobrancaPage({ searchParams }: { searchParams: Pro
   return (
     <div className="space-y-6">
       <header className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">{t("Cobrança dos seus clientes")}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("Billing your customers")}</h1>
         <p className="text-sm text-muted-foreground">
-          {t("Os planos que você vende e as empresas que pagam. Empresa sem plano é isenta: não paga e não tem limites.")}
+          {t("The plans you sell and the companies that pay. A company without a plan is exempt: it doesn't pay and has no limits.")}
         </p>
       </header>
       <FaixaDoModoDeTeste modo={visao.modo} idioma={idioma} />

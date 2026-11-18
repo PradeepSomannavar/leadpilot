@@ -65,7 +65,7 @@ export function useMarcarAgendamento() {
     },
     onSuccess: () => {
       // Sem exclamação e sem emoji — anti-pattern declarado do design system.
-      toast.success(t("Agendamento criado."));
+      toast.success(t("Appointment created."));
       void qc.invalidateQueries({ queryKey: ["agenda"] });
     },
     onError: (err) => showApiError(err),

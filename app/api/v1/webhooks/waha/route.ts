@@ -88,7 +88,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       estagio: "roteamento",
       campos: roteamento.campos,
     });
-    return fail("validation_failed", "payload fora do contrato do canal", 400, {
+    return fail("validation_failed", "payload outside the channel contract", 400, {
       requestId,
       details: { campos: roteamento.campos },
     });
@@ -218,7 +218,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       estagio: "conteudo",
       campos: contrato.campos,
     });
-    return fail("validation_failed", "payload fora do contrato do canal", 400, {
+    return fail("validation_failed", "payload outside the channel contract", 400, {
       requestId,
       details: { campos: contrato.campos },
     });

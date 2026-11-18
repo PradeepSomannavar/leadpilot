@@ -336,7 +336,7 @@ describe("CONTROLE DE VACUIDADE — o receptor viu requisição, alguma", () => 
 
 
     // 1 — validação de credencial (o que a tela de CONECTAR chama)
-    responder = aceitando({ display_phone_number: "5541999999999", verified_name: "Canal" });
+    responder = aceitando({ display_phone_number: "5541999999999", verified_name: "Channel" });
     const validacao = await validateMetaCredentials({ phoneNumberId: NUMERO, token: "tok", wabaId: WABA });
     expect(validacao.ok).toBe(true);
 

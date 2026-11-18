@@ -155,8 +155,8 @@ describe("carregarFatosDoContato — a leitura do contato", () => {
 describe("a condição do contato no vocabulário do editor e na porta da API", () => {
   it("as duas aparecem com rótulo em português e valor sim/não", () => {
     expect(CONDICOES_DO_CONTATO.map((c) => c.label)).toEqual([
-      "Contato tem follow-up vivo",
-      "Contato tem horário marcado",
+      "Contact has a live follow-up",
+      "Contact has an appointment booked",
     ]);
     expect(CONDICOES_DO_CONTATO.map((c) => c.value)).toEqual([
       CAMPOS_DO_CONTATO.followUpVivo,
@@ -207,7 +207,7 @@ describe("a condição do contato no vocabulário do editor e na porta da API", 
       "sim|7|Manutenção",
     );
     expect(montarValorDeHorario({ resposta: "nao", dias: null, tipo: null })).toBe("nao");
-    expect(montarValorDeHorario({ resposta: "sim", dias: null, tipo: "Consulta" })).toBe(
+    expect(montarValorDeHorario({ resposta: "sim", dias: null, tipo: "Consultation" })).toBe(
       "sim||Consulta",
     );
   });
@@ -272,7 +272,7 @@ describe("a condição do contato no vocabulário do editor e na porta da API", 
     expect(lerValorDeHorario("sim||Consulta")).toEqual({
       resposta: "sim",
       dias: null,
-      tipo: "Consulta",
+      tipo: "Consultation",
     });
     for (const invalido of ["", "talvez", "|7", "sim|0", "sim|999", "sim|abc", "sim|7.5"]) {
       expect(lerValorDeHorario(invalido), invalido).toBeNull();

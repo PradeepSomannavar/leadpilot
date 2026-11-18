@@ -139,24 +139,24 @@ vi.mock("@/components/inbox/ChannelLogo", () => ({ ChannelLogo: () => null }));
  * sem depender de rótulo traduzido.
  */
 const ACOES = [
-  { id: "buscar-na-conversa", rotulo: "Buscar nesta conversa" },
-  { id: "acao-assumir", rotulo: "Assumir" },
-  { id: "acao-liberar", rotulo: "Liberar" },
-  { id: "devolver-ao-automatico", rotulo: "Devolver ao automático" },
-  { id: "acao-transferir", rotulo: "Transferir" },
-  { id: "acao-fechar", rotulo: "Fechar" },
-  { id: "acao-reabrir", rotulo: "Reabrir" },
-  { id: "acao-ver-contato", rotulo: "Ver contato" },
-  { id: "acao-chamar", rotulo: "Chamar" },
-  { id: "acao-reservar-servico", rotulo: "Reservar serviço" },
-  { id: "btn-videochamada", rotulo: "Vídeo" },
-  { id: "convidar-participante", rotulo: "Convidar" },
-  { id: "pausar-o-automatico", rotulo: "Pausar o automático" },
-  { id: "ia-com-o-dono", rotulo: "IA com o dono" },
-  { id: "acao-lembrar", rotulo: "Lembrar" },
-  { id: "acao-arquivar", rotulo: "Arquivar" },
-  { id: "marcar-pessoal", rotulo: "Marcar como pessoal" },
-  { id: "desmarcar-pessoal", rotulo: "Desmarcar pessoal" },
+  { id: "buscar-na-conversa", rotulo: "Search this conversation" },
+  { id: "acao-assumir", rotulo: "Take over" },
+  { id: "acao-liberar", rotulo: "Release" },
+  { id: "devolver-ao-automatico", rotulo: "Return to automatic" },
+  { id: "acao-transferir", rotulo: "Transfer" },
+  { id: "acao-fechar", rotulo: "Close" },
+  { id: "acao-reabrir", rotulo: "Reopen" },
+  { id: "acao-ver-contato", rotulo: "View contact" },
+  { id: "acao-chamar", rotulo: "Call" },
+  { id: "acao-reservar-servico", rotulo: "Book service" },
+  { id: "btn-videochamada", rotulo: "Video" },
+  { id: "convidar-participante", rotulo: "Invite" },
+  { id: "pausar-o-automatico", rotulo: "Pause automatic" },
+  { id: "ia-com-o-dono", rotulo: "AI with the owner" },
+  { id: "acao-lembrar", rotulo: "Remind" },
+  { id: "acao-arquivar", rotulo: "Archive" },
+  { id: "marcar-pessoal", rotulo: "Mark as personal" },
+  { id: "desmarcar-pessoal", rotulo: "Unmark personal" },
 ] as const;
 
 const CONTATO = {
@@ -404,7 +404,7 @@ describe("#3003 — a barra enxuta: as ações do dia a dia ficam, o resto vai p
     const gatilho = screen.getByTestId("menu-de-acoes");
     expect(gatilho, "o cabeçalho não tem o menu ⋯ — as ações secundárias não têm para onde ir").toBeTruthy();
     // Alcançável por nome, como qualquer outro controle do cabeçalho.
-    expect(screen.getByRole("button", { name: "Mais ações" })).toBe(gatilho);
+    expect(screen.getByRole("button", { name: "More actions" })).toBe(gatilho);
     // Alvo de dedo no celular: 44px (`w-11`, e `h-11` vem do `size="sm"`);
     // o `w-8` só a partir de `lg`. Sem prefixo, o ⋯ volta a ter 32px no toque.
     expect(gatilho.className.split(/\s+/)).toContain("w-11");
@@ -505,7 +505,7 @@ describe("#3003 — a folha aberta pelo ⋯ não deixa o menu preso aberto", () 
       const menu = await conteudoDoMenu();
       fireEvent.click(within(menu).getByTestId("acao-reservar-servico"));
       const folha = await screen.findByRole("dialog");
-      expect(within(folha).getAllByText("Reservar serviço").length).toBeGreaterThan(0);
+      expect(within(folha).getAllByText("Book service").length).toBeGreaterThan(0);
 
       fireEvent.keyDown(folha, { key: "Escape" });
       await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());

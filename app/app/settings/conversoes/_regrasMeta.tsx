@@ -36,13 +36,13 @@ interface Rascunho {
 }
 
 const ERRO_EM_PORTUGUES: Record<string, string> = {
-  validation_failed: "Escolha um evento da lista para cada etapa ligada.",
-  unauthenticated: "Sua sessão expirou. Entre de novo.",
-  forbidden_tenant: "Você não está em nenhuma organização ativa.",
-  forbidden_role: "Só um administrador da organização pode mudar estas regras.",
-  mfa_required: "Confirme o segundo fator para salvar esta mudança.",
-  etapa_invalida: "Uma das etapas não existe mais ou foi fechada. Atualize a página.",
-  erro_ao_gravar: "Não consegui gravar agora. Tente de novo em instantes.",
+  validation_failed: "Choose an event from the list for each stage that is on.",
+  unauthenticated: "Your session expired. Sign in again.",
+  forbidden_tenant: "You're not in any active organization.",
+  forbidden_role: "Only an organization admin can change these rules.",
+  mfa_required: "Confirm your second factor to save this change.",
+  etapa_invalida: "One of the stages no longer exists or was closed. Refresh the page.",
+  erro_ao_gravar: "Couldn't save right now. Try again in a moment.",
 };
 
 export function RegrasDeConversaoMeta({
@@ -98,7 +98,7 @@ export function RegrasDeConversaoMeta({
       }
       return novo;
     });
-    toast.message(t("Etapas recomendadas ligadas. Confira e salve."));
+    toast.message(t("Recommended stages turned on. Review and save."));
   }
 
   function salvar() {
@@ -110,18 +110,18 @@ export function RegrasDeConversaoMeta({
         }),
       );
       if (resultado.ok) {
-        toast.success(t("Regras salvas."));
+        toast.success(t("Rules saved."));
         router.refresh();
         return;
       }
-      toast.error(t(ERRO_EM_PORTUGUES[resultado.error] ?? "Não consegui salvar agora."));
+      toast.error(t(ERRO_EM_PORTUGUES[resultado.error] ?? "I couldn't save right now."));
     });
   }
 
   if (etapas.length === 0) {
     return (
       <Card className="p-6 text-sm text-muted-foreground">
-        {t("Crie um funil com etapas para escolher o que cada etapa informa à Meta.")}
+        {t("Create a pipeline with stages to choose what each stage reports to Meta.")}
       </Card>
     );
   }
@@ -130,19 +130,19 @@ export function RegrasDeConversaoMeta({
     <Card className="flex flex-col gap-4 p-6" data-testid="regras-meta-por-etapa">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="max-w-2xl">
-          <h3 className="font-medium">{t("O que cada etapa do funil informa à Meta")}</h3>
+          <h3 className="font-medium">{t("What each pipeline stage reports to Meta")}</h3>
           <p className="mt-1 text-sm text-muted-foreground">
             {t(
-              "Além da venda, a Meta pode saber de quem recebeu orçamento ou agendou. Cada etapa ligada envia o seu evento uma vez por negócio, quando ele entra ali, e o anúncio aprende antes de a venda fechar.",
+              "Beyond the sale, Meta can learn who received a quote or booked. Each stage that is on sends its event once per deal, when the deal enters it, and the ad learns before the sale closes.",
             )}
           </p>
         </div>
         <div className="flex items-center gap-3">
           <span className="text-sm text-muted-foreground" data-testid="etapas-meta-enviando">
-            {ligadas} {t("de")} {etapas.length} {t("etapas enviando")}
+            {ligadas} {t("of")} {etapas.length} {t("stages sending")}
           </span>
           <Button type="button" variant="outline" onClick={usarRecomendado}>
-            {t("Usar o recomendado")}
+            {t("Use the recommended setup")}
           </Button>
         </div>
       </div>
@@ -158,11 +158,11 @@ export function RegrasDeConversaoMeta({
                   <p className="text-xs text-muted-foreground">
                     {e.funil}
                     {" · "}
-                    {r.enabled ? t(rotuloDoEventoDaMeta(r.metaEvent)) : t("não envia evento")}
+                    {r.enabled ? t(rotuloDoEventoDaMeta(r.metaEvent)) : t("sends no event")}
                   </p>
                 </div>
                 <Switch
-                  aria-label={t("Enviar evento à Meta nesta etapa")}
+                  aria-label={t("Send an event to Meta at this stage")}
                   checked={r.enabled}
                   onCheckedChange={(v) => mudar(e.id, { enabled: v })}
                 />
@@ -170,7 +170,7 @@ export function RegrasDeConversaoMeta({
 
               {r.enabled && (
                 <div className="mt-4 flex flex-col gap-2 md:max-w-sm">
-                  <Label htmlFor={`evento-meta-${e.id}`}>{t("Evento enviado à Meta")}</Label>
+                  <Label htmlFor={`evento-meta-${e.id}`}>{t("Event sent to Meta")}</Label>
                   <select
                     id={`evento-meta-${e.id}`}
                     className="rounded-md border bg-background p-2 text-sm"
@@ -186,7 +186,7 @@ export function RegrasDeConversaoMeta({
                   {r.metaEvent === "LeadSubmitted" && (
                     <p className="text-xs text-amber-700 dark:text-amber-300">
                       {t(
-                        "Leads de anúncio Click-to-WhatsApp elegíveis já informam o nascimento. Esta regra informa separadamente a entrada nesta etapa.",
+                        "Eligible Click-to-WhatsApp ad leads already report their birth. This rule separately reports entry into this stage.",
                       )}
                     </p>
                   )}
@@ -207,14 +207,14 @@ export function RegrasDeConversaoMeta({
                   className="mt-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm"
                 >
                   {t(
-                    "Este evento não sai pelo canal da conversa. Para esta etapa, escolha um destes",
+                    "This event is not relayed by the conversation channel. For this stage, pick one of these",
                   )}
                   {" — "}
                   {EVENTOS_DE_ETAPA_NO_CANAL.map((evento) => t(rotuloDoEventoDaMeta(evento))).join(
                     ", ",
                   )}
                   {" — "}
-                  {t("ou configure a conexão direta da Meta no formulário acima.")}
+                  {t("or set up the Meta direct connection in the form above.")}
                 </p>
               )}
             </li>
@@ -224,12 +224,12 @@ export function RegrasDeConversaoMeta({
 
       <p className="text-xs text-muted-foreground">
         {t(
-          "Os eventos só saem quando o negócio muda de etapa — pela equipe, pela IA ou por automação — e só para quem veio de anúncio da Meta. Saem sem valor: o valor vai na compra. Movimentos anteriores a ligar a regra não são enviados.",
+          "Events only go out when the deal changes stage — by the team, the AI or an automation — and only for people who came from a Meta ad. They go out with no value: the value goes with the purchase. Moves made before the rule was turned on are not sent.",
         )}
       </p>
       <div>
         <Button type="button" onClick={salvar} disabled={isPending}>
-          {isPending ? t("Salvando...") : t("Salvar regras")}
+          {isPending ? t("Saving...") : t("Save rules")}
         </Button>
       </div>
     </Card>

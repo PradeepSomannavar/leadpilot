@@ -107,9 +107,9 @@ describe("a régua do rótulo de membro (#3023)", () => {
 
   it("sem nada (nem id): o rótulo genérico, ainda o mesmo texto", () => {
     expect(rotuloDoMembro({ full_name: null, email: null, user_id: null }, t)).toBe(
-      "Atendente sem nome",
+      "Agent with no name",
     );
-    expect(rotuloDoMembro({}, t)).toBe("Atendente sem nome");
+    expect(rotuloDoMembro({}, t)).toBe("Agent with no name");
   });
 
   it("o sufixo é estável e distingue dois membros sem nome", () => {
@@ -138,7 +138,7 @@ describe("as telas da issue mostram o rótulo do helper", () => {
   it("tarefa interna do follow-up: «Atribuir a» usa a mesma régua", async () => {
     render(
       <InternalTaskForm
-        config={{ titulo: "Ligar de volta", atribuir_a: "dono_do_lead" } as never}
+        config={{ titulo: "Call back", atribuir_a: "dono_do_lead" } as never}
         onChange={() => {}}
       />,
     );

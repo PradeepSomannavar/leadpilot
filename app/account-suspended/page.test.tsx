@@ -121,14 +121,14 @@ describe("/account-suspended: o hub de quem está numa empresa suspensa", () => 
   it("plataforma somente leitura não entra em laço nem recebe ação financeira", async () => {
     cena.cobranca = true; cena.platformAdmin = true; cena.scope = "read_only"; cena.papel = "agent";
     await montar();
-    expect(screen.getByRole("heading", { name: "Aguardando primeiro pagamento" })).toBeVisible();
-    expect(screen.queryByRole("link", { name: "Continuar para pagamento" })).toBeNull();
+    expect(screen.getByRole("heading", { name: "Awaiting first payment" })).toBeVisible();
+    expect(screen.queryByRole("link", { name: "Continue to payment" })).toBeNull();
   });
 
   it("leitura do primeiro pagamento que falha não derruba o hub: segue como conta suspensa, com LGPD, e loga", async () => {
     cena.cobranca = true; cena.falhaNoPrimeiroPagamento = true;
     await montar();
-    expect(screen.getByRole("heading", { name: "Conta suspensa" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Account suspended" })).toBeVisible();
     expect(screen.getByTestId("lgpd-lista")).toBeVisible();
     expect(cena.logWarn).toHaveBeenCalledWith("account_suspended.primeiro_pagamento_indisponivel", expect.objectContaining({ code: "57014" }));
   });
@@ -142,16 +142,16 @@ describe("/account-suspended: o hub de quem está numa empresa suspensa", () => 
   it("primeiro pagamento mantém o pedido LGPD solicitado no próprio hub", async () => {
     cena.cobranca = true;
     await montar("22222222-2222-4222-8222-222222222222");
-    expect(screen.getByRole("heading", { name: "Aguardando primeiro pagamento" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Awaiting first payment" })).toBeVisible();
     expect(screen.getByTestId("lgpd-pedido")).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Assinar" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Subscribe" })).toBeNull();
   });
 
   it("ajuda fica acessível sem laço para pagamento", async () => {
     cena.cobranca = true;
     render(await AccountSuspendedPage({ searchParams: Promise.resolve({ ajuda: "1" }) }));
     expect(screen.getByTestId("lgpd-lista")).toBeVisible();
-    expect(screen.getByRole("link", { name: "Continuar para pagamento" })).toHaveAttribute("href", "/cobranca/contratar");
+    expect(screen.getByRole("link", { name: "Continue to payment" })).toHaveAttribute("href", "/cobranca/contratar");
     expect(screen.getByRole("link", { name: "suporte@revenda.test" })).toHaveAttribute("href", "mailto:suporte@revenda.test");
   });
 
@@ -160,20 +160,20 @@ describe("/account-suspended: o hub de quem está numa empresa suspensa", () => 
     if (papel === "agent") cena.papel = "agent";
     else cena.modoSuporte = { reason: "acompanhamento" };
     await montar();
-    expect(screen.getByRole("heading", { name: "Aguardando primeiro pagamento" })).toBeVisible();
-    expect(screen.queryByRole("link", { name: "Continuar para pagamento" })).toBeNull();
+    expect(screen.getByRole("heading", { name: "Awaiting first payment" })).toBeVisible();
+    expect(screen.queryByRole("link", { name: "Continue to payment" })).toBeNull();
   });
 
   it("dívida depois de um período pago conserva o hub de suspensão", async () => {
     cena.cobranca = true;
     cena.inicial = false;
     await montar();
-    expect(screen.getByRole("heading", { name: "Conta suspensa" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Account suspended" })).toBeVisible();
   });
 
   it("diz QUAL empresa está suspensa — quem participa de várias não fica na dúvida", async () => {
     await montar();
-    const titulo = screen.getByRole("heading", { level: 1, name: "Conta suspensa" });
+    const titulo = screen.getByRole("heading", { level: 1, name: "Account suspended" });
     expect(titulo.nextElementSibling).toHaveTextContent("Empresa B");
     expect(screen.getByTestId("outras")).not.toHaveTextContent("Empresa B");
   });
@@ -206,12 +206,12 @@ describe("/account-suspended: o hub de quem está numa empresa suspensa", () => 
     cena.statusNaSessao = naSessao;
     cena.status[cena.B] = noBanco;
     await montar();
-    expect(screen.getByRole("heading", { name: "Conta suspensa" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Account suspended" })).toBeVisible();
   });
 
   it("admin vê o suporte, a LGPD abrindo no próprio hub e só as empresas que operam", async () => {
     await montar();
-    expect(screen.getByRole("heading", { name: "Conta suspensa" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Account suspended" })).toBeVisible();
     expect(screen.getByRole("link", { name: "suporte@revenda.test" })).toHaveAttribute("href", "mailto:suporte@revenda.test");
     expect(screen.getByTestId("lgpd-lista")).toHaveTextContent("/account-suspended?pedido=");
     expect(screen.getByTestId("outras")).toHaveTextContent(/^Empresa C$/);
@@ -221,7 +221,7 @@ describe("/account-suspended: o hub de quem está numa empresa suspensa", () => 
     cena.suporte = "";
     await montar();
     expect(
-      screen.getByText("Sua conta está suspensa. Fale com quem administra este sistema para saber o motivo e como reativá-la."),
+      screen.getByText("Your account is suspended. Talk to whoever administers this system to find out why and how to reactivate it."),
     ).toBeVisible();
     expect(screen.queryByRole("link")).toBeNull();
     expect(screen.getByTestId("lgpd-lista")).toBeVisible();
@@ -240,7 +240,7 @@ describe("/account-suspended: o hub de quem está numa empresa suspensa", () => 
     cena.platformAdmin = true;
     cena.modoSuporte = { reason: "acompanhamento" };
     await montar();
-    expect(screen.getByText("Sua conta está suspensa. Avise o administrador da sua empresa.")).toBeVisible();
+    expect(screen.getByText("Your account is suspended. Let your company's administrator know.")).toBeVisible();
     expect(screen.queryByTestId("lgpd-lista")).toBeNull();
   });
 
@@ -252,7 +252,7 @@ describe("/account-suspended: o hub de quem está numa empresa suspensa", () => 
   it("quem não administra é mandado ao administrador, sem LGPD e sem o endereço do suporte", async () => {
     cena.papel = "agent";
     await montar();
-    expect(screen.getByText("Sua conta está suspensa. Avise o administrador da sua empresa.")).toBeVisible();
+    expect(screen.getByText("Your account is suspended. Let your company's administrator know.")).toBeVisible();
     expect(screen.queryByTestId("lgpd-lista")).toBeNull();
     expect(screen.queryByRole("link", { name: "suporte@revenda.test" })).toBeNull();
   });
@@ -271,10 +271,10 @@ describe("/account-suspended: o hub de quem está numa empresa suspensa", () => 
 
   it("'Sair' encerra a sessão: é um botão de envio dentro de um form, não um link para /login", async () => {
     await montar();
-    const sair = screen.getByRole("button", { name: "Sair" });
+    const sair = screen.getByRole("button", { name: "Log out" });
     expect(sair).toHaveAttribute("type", "submit");
     expect(sair.closest("form")).not.toBeNull();
-    expect(screen.queryByRole("link", { name: "Sair" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Log out" })).toBeNull();
   });
 
   it("leitura do estado que falha LANÇA: nem hub nem redirect por palpite", async () => {

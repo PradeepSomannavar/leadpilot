@@ -70,17 +70,17 @@ function SeletorDeModelo({
   const indisponivel = listasLidas && valor !== "" && !prontos.some((m) => m.id === valor) && !doCanal.some((m) => m.id === valor);
   const aviso = indisponivel && (
     <p role="alert" className="text-xs text-warning-fg">
-      {t("O modelo que estava aqui não está disponível nesta conta. Escolha um modelo para este passo.")}
+      {t("The template that was here isn't available in this account. Choose a template for this step.")}
     </p>
   );
 
   if ((!soAprovados && textos.isLoading) || aprovados.isLoading) {
-    return <p className="text-xs text-text-muted">{t("Carregando seus modelos…")}</p>;
+    return <p className="text-xs text-text-muted">{t("Loading your templates…")}</p>;
   }
   if ((soAprovados || textos.isError) && aprovados.isError) {
     return (
       <p className="text-xs text-error-fg">
-        {t("Não consegui carregar seus modelos de mensagem. Recarregue a página.")}
+        {t("I couldn't load your message templates. Reload the page.")}
       </p>
     );
   }
@@ -92,7 +92,7 @@ function SeletorDeModelo({
       <div className="space-y-2">
         {aviso}
         <p className="text-xs text-text-muted">
-          {t("Você ainda não tem modelos de mensagem. Crie um em Ajustes → Modelos e ele aparece aqui.")}
+          {t("You don't have any message templates yet. Create one in Settings → Templates and it'll show up here.")}
         </p>
       </div>
     );
@@ -107,13 +107,13 @@ function SeletorDeModelo({
         onValueChange={(v) => onChange(v === SEM_MODELO ? "" : v)}
       >
         <SelectTrigger id={id}>
-          <SelectValue placeholder={t("Escolha um modelo")} />
+          <SelectValue placeholder={t("Choose a template")} />
         </SelectTrigger>
         <SelectContent>
-          {permiteVazio && <SelectItem value={SEM_MODELO}>{t("Nenhum")}</SelectItem>}
+          {permiteVazio && <SelectItem value={SEM_MODELO}>{t("None")}</SelectItem>}
           {prontos.length > 0 && (
             <SelectGroup>
-              <SelectLabel>{t("Textos prontos")}</SelectLabel>
+              <SelectLabel>{t("Ready-made texts")}</SelectLabel>
               {prontos.map((m) => (
                 <SelectItem key={m.id} value={m.id}>
                   {m.title}
@@ -123,7 +123,7 @@ function SeletorDeModelo({
           )}
           {doCanal.length > 0 && (
             <SelectGroup>
-              <SelectLabel>{t("Aprovados no WhatsApp")}</SelectLabel>
+              <SelectLabel>{t("Approved on WhatsApp")}</SelectLabel>
               {doCanal.map((m) => (
                 <SelectItem key={m.id} value={m.id}>
                   {m.name} ({m.language})
@@ -137,7 +137,7 @@ function SeletorDeModelo({
       {escolhido && <p className="whitespace-pre-line text-xs text-text-muted">{escolhido.texto}</p>}
       {soAprovados && doCanal.length === 0 && (
         <p className="text-xs text-text-muted">
-          {t("Nenhum modelo aprovado no WhatsApp ainda. Crie um em Conexões → Modelos e ele aparece aqui quando for aprovado.")}
+          {t("No WhatsApp-approved templates yet. Create one in Connections → Templates and it'll show up here once approved.")}
         </p>
       )}
     </div>
@@ -162,8 +162,8 @@ const VARIAVEIS_DO_SISTEMA = variaveisDe("fluxo").filter((nome) => !eCuringa(nom
 
 /** O que é desta AÇÃO e não do CRM: o laço do follow-up conta as voltas. */
 const ATALHOS_DO_FOLLOWUP = [
-  { chave: "volta", rotulo: "Número da volta", grupo: "acao" as const },
-  { chave: "voltas", rotulo: "Total de voltas", grupo: "acao" as const },
+  { chave: "volta", rotulo: "Round number", grupo: "acao" as const },
+  { chave: "voltas", rotulo: "Total rounds", grupo: "acao" as const },
 ];
 
 /**
@@ -195,7 +195,7 @@ function MapaDeVariaveis({
 
   return (
     <div className="space-y-3 rounded-md border border-border p-3">
-      <p className="text-sm font-medium">{t("De onde sai cada variável")}</p>
+      <p className="text-sm font-medium">{t("Where each variable comes from")}</p>
       {variaveis.map((v) => {
         const fonte = valor[v.chave];
         const selecionado =
@@ -215,7 +215,7 @@ function MapaDeVariaveis({
           <div key={v.chave} className="space-y-1">
             <Label htmlFor={id} className="text-xs">
               <span className="font-mono">{v.marcador}</span>
-              {v.noCabecalho ? ` · ${t("no cabeçalho")}` : ""}
+              {v.noCabecalho ? ` · ${t("in the header")}` : ""}
               {v.antes || v.depois ? (
                 <span className="ml-1 text-text-muted">
                   «…{v.antes.slice(-24)} <span className="font-mono">{v.marcador}</span> {v.depois.slice(0, 24)}…»
@@ -234,20 +234,20 @@ function MapaDeVariaveis({
               }}
             >
               <SelectTrigger id={id}>
-                <SelectValue placeholder={t("Escolha a origem")} />
+                <SelectValue placeholder={t("Choose the source")} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={FONTE_PRIMEIRO_NOME}>{t("Primeiro nome do contato")}</SelectItem>
-                <SelectItem value={FONTE_NOME}>{t("Nome do contato")}</SelectItem>
+                <SelectItem value={FONTE_PRIMEIRO_NOME}>{t("Contact's first name")}</SelectItem>
+                <SelectItem value={FONTE_NOME}>{t("Contact name")}</SelectItem>
                 {camposUnicos.map((c) => (
                   <SelectItem key={c.key} value={c.key}>
                     {c.label} ({c.key})
                   </SelectItem>
                 ))}
-                <SelectItem value={FONTE_LIVRE}>{t("Outro campo do negócio")}</SelectItem>
+                <SelectItem value={FONTE_LIVRE}>{t("Another deal field")}</SelectItem>
                 {/* #3687 — a MESMA variável das outras telas, resolvida pelo
                     mesmo resolvedor. As origens acima continuam iguais. */}
-                <SelectItem value={FONTE_VARIAVEL}>{t("Variável do sistema")}</SelectItem>
+                <SelectItem value={FONTE_VARIAVEL}>{t("System variable")}</SelectItem>
               </SelectContent>
             </Select>
             {fonte?.kind === "variavel" && (
@@ -255,7 +255,7 @@ function MapaDeVariaveis({
                 value={fonte.chave}
                 onValueChange={(chave) => definir(v.chave, { kind: "variavel", chave })}
               >
-                <SelectTrigger aria-label={t("Variável do sistema")}>
+                <SelectTrigger aria-label={t("System variable")}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -269,7 +269,7 @@ function MapaDeVariaveis({
             )}
             {fonte?.kind === "lead_custom" && !camposUnicos.some((c) => c.key === fonte.key) && (
               <Input
-                aria-label={t("Chave do campo do negócio")}
+                aria-label={t("Deal field key")}
                 value={fonte.key}
                 onChange={(e) => definir(v.chave, { kind: "lead_custom", key: e.target.value.trim() })}
               />
@@ -279,7 +279,7 @@ function MapaDeVariaveis({
       })}
       <p className={faltando.length > 0 ? "text-xs text-error-fg" : "text-xs text-text-muted"}>
         {t(
-          "Se faltar a origem de alguma variável, ou se o dado estiver vazio no contato, o passo é pulado e o motivo aparece na linha do tempo.",
+          "If a variable's source is missing, or the data is empty on the contact, the step is skipped and the reason appears on the timeline.",
         )}
       </p>
     </div>
@@ -362,7 +362,7 @@ export function ActionForm({
             };
     const parsed = actionConfigSchema.safeParse(candidate);
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? t("Configuração inválida."));
+      setError(parsed.error.issues[0]?.message ?? t("Invalid configuration."));
       return;
     }
     setError(null);
@@ -375,7 +375,7 @@ export function ActionForm({
   return (
     <div className="space-y-3">
       <div className="space-y-2">
-        <Label htmlFor="action-mode">{t("Como escrever a mensagem")}</Label>
+        <Label htmlFor="action-mode">{t("How to write the message")}</Label>
         <Select
           value={mode}
           onValueChange={(v) => {
@@ -406,7 +406,7 @@ export function ActionForm({
           */}
           <CampoComVariaveis
             id="action-body"
-            rotulo={t("Texto enviado ao contato")}
+            rotulo={t("Text sent to the contact")}
             fonte="automacao"
             valor={body}
             onChange={(texto) => {
@@ -418,21 +418,21 @@ export function ActionForm({
             extras={ATALHOS_DO_FOLLOWUP.map((a) => ({ ...a, rotulo: t(a.rotulo) }))}
           />
           <p className="text-xs text-text-muted">
-            {t("Sai exatamente assim, sem IA. No laço,")} {t("{{volta}}")} {t("e")} {t("{{voltas}}")} {t("viram o número da volta.")}
+            {t("Goes out exactly like this, without AI. In the loop,")} {t("{{volta}}")} {t("and")} {t("{{voltas}}")} {t("turn into the round number.")}
           </p>
           <p className="text-xs text-text-muted">
-            {t('Para não depender do dado, ponha um texto de reserva: {{primeiro_nome|"aluno"}}.')}
+            {t('To avoid depending on the data, add fallback text: {{primeiro_nome|"student"}}.')}
           </p>
           <p className="text-xs text-text-muted">
-            {t("Para escrever uma data no formato do cliente, use {{campo|data}}.")}
+            {t("To write a date in the customer's format, use {{campo|data}}.")}
           </p>
           <p className="text-xs text-text-muted">
-            {t("Para a linha sumir quando o campo estiver vazio, envolva-a: {{#campo}}rótulo {{campo}}{{/campo}}.")}
+            {t("To make the line disappear when the field is empty, wrap it: {{#campo}}label {{campo}}{{/campo}}.")}
           </p>
           <div className="space-y-2 rounded-sm border border-border p-2" data-testid="action-variacoes">
-            <Label>{t("Outras redações do mesmo passo (opcional)")}</Label>
+            <Label>{t("Other wordings of the same step (optional)")}</Label>
             <p className="text-xs text-text-muted">
-              {t("O motor alterna entre o texto acima e as redações abaixo a cada envio — assim o contato não recebe a mesma frase duas vezes seguidas.")}
+              {t("The engine alternates between the text above and the wordings below on each send — so the contact doesn't receive the same sentence twice in a row.")}
             </p>
             {variacoes.map((redacao, idx) => (
               <div key={idx} className="flex items-start gap-2">
@@ -441,7 +441,7 @@ export function ActionForm({
                 <div className="min-w-0 flex-1">
                   <CampoComVariaveis
                     id={`action-variacao-${idx}`}
-                    rotulo={`${t("Redação")} ${idx + 2}`}
+                    rotulo={`${t("Wording")} ${idx + 2}`}
                     fonte="automacao"
                     valor={redacao}
                     onChange={(texto) => {
@@ -451,7 +451,7 @@ export function ActionForm({
                     }}
                     linhas={3}
                     maxLength={4000}
-                    placeholder={t("Outra forma de dizer a mesma coisa")}
+                    placeholder={t("Another way to say the same thing")}
                     extras={ATALHOS_DO_FOLLOWUP.map((a) => ({ ...a, rotulo: t(a.rotulo) }))}
                   />
                 </div>
@@ -459,7 +459,7 @@ export function ActionForm({
                   type="button"
                   variant="ghost"
                   size="icon"
-                  aria-label={t("Remover redação")}
+                  aria-label={t("Remove wording")}
                   onClick={() => {
                     const proximas = variacoes.filter((_, i) => i !== idx);
                     setVariacoes(proximas);
@@ -477,11 +477,11 @@ export function ActionForm({
               disabled={variacoes.length >= MAX_VARIACOES_DO_PASSO}
               onClick={() => setVariacoes([...variacoes, ""])}
             >
-              <Plus size={14} aria-hidden className="mr-1" /> {t("Redação")}
+              <Plus size={14} aria-hidden className="mr-1" /> {t("Wording")}
             </Button>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="action-media-url">{t("Imagem, vídeo, áudio ou documento (opcional)")}</Label>
+            <Label htmlFor="action-media-url">{t("Image, video, audio or document (optional)")}</Label>
             <Input
               id="action-media-url"
               type="url"
@@ -494,14 +494,14 @@ export function ActionForm({
               }}
             />
             <p className="text-xs text-text-muted">
-              {t("Com uma imagem, um vídeo, um áudio ou um documento, o texto acima vira a legenda do arquivo (o áudio sai como mensagem de voz, sem legenda — o texto não vai junto). Depois de 24 horas sem resposta do cliente, a mídia não sai — só um modelo aprovado chega até ele.")}
+              {t("With an image, a video, an audio or a document, the text above becomes the file's caption (audio goes out as a voice message, without a caption — the text isn't sent with it). After 24 hours without a reply from the customer, media doesn't go out — only an approved template reaches them.")}
             </p>
           </div>
         </div>
       ) : mode === "ai_message" ? (
         <>
           <div className="space-y-2">
-            <Label htmlFor="action-prompt-hint">{t("Instrução para a IA")}</Label>
+            <Label htmlFor="action-prompt-hint">{t("Instruction for the AI")}</Label>
             <Textarea
               id="action-prompt-hint"
               maxLength={1000}
@@ -514,7 +514,7 @@ export function ActionForm({
           </div>
           <div className="space-y-2">
             <Label htmlFor="action-fallback">
-              {t("Se a janela de 24 horas já tiver fechado, mandar este modelo aprovado no lugar da IA")}
+              {t("If the 24-hour window has already closed, send this approved template instead of the AI")}
             </Label>
             <SeletorDeModelo
               id="action-fallback"
@@ -530,7 +530,7 @@ export function ActionForm({
         </>
       ) : (
         <div className="space-y-2">
-          <Label htmlFor="action-template-id">{t("Modelo de mensagem")}</Label>
+          <Label htmlFor="action-template-id">{t("Message template")}</Label>
           <SeletorDeModelo
             id="action-template-id"
             valor={templateId}
@@ -552,7 +552,7 @@ export function ActionForm({
             />
           )}
           <p className="text-xs text-text-muted">
-            {t("Depois de 24 horas sem resposta do cliente, só um modelo aprovado no WhatsApp chega até ele.")}
+            {t("After 24 hours without a reply from the client, only a WhatsApp-approved template can reach them.")}
           </p>
         </div>
       )}

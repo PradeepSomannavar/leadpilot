@@ -21,7 +21,7 @@ describe("ConversationListItem — etiqueta de grupo", () => {
         {...conversaDeExemplo.props}
       />,
     );
-    expect(screen.getByText("Grupo")).toBeInTheDocument();
+    expect(screen.getByText("Group")).toBeInTheDocument();
   });
 
   it("conversa individual não tem", () => {
@@ -31,7 +31,7 @@ describe("ConversationListItem — etiqueta de grupo", () => {
         {...conversaDeExemplo.props}
       />,
     );
-    expect(screen.queryByText("Grupo")).toBeNull();
+    expect(screen.queryByText("Group")).toBeNull();
   });
 });
 
@@ -52,8 +52,8 @@ describe("ConversationListItem — bolinha de quem atende", () => {
         {...conversaDeExemplo.props}
       />,
     );
-    const bolinha = screen.getByRole("img", { name: "Em atendimento" });
-    expect(bolinha).toHaveAttribute("title", "Em atendimento");
+    const bolinha = screen.getByRole("img", { name: "In progress" });
+    expect(bolinha).toHaveAttribute("title", "In progress");
   });
 
   it("conversa encerrada: a bolinha diz Encerrada", () => {
@@ -63,7 +63,7 @@ describe("ConversationListItem — bolinha de quem atende", () => {
         {...conversaDeExemplo.props}
       />,
     );
-    expect(screen.getByRole("img", { name: "Encerrada" })).toHaveAttribute("title", "Encerrada");
+    expect(screen.getByRole("img", { name: "Closed" })).toHaveAttribute("title", "Closed");
   });
 
   // O caminho comum da aba de fechadas: alguém assumiu e fechou. Fechar não solta
@@ -82,8 +82,8 @@ describe("ConversationListItem — bolinha de quem atende", () => {
         {...conversaDeExemplo.props}
       />,
     );
-    expect(screen.getByRole("img", { name: "Encerrada" })).toHaveAttribute("title", "Encerrada");
-    expect(screen.queryByRole("img", { name: "Em atendimento" })).toBeNull();
+    expect(screen.getByRole("img", { name: "Closed" })).toHaveAttribute("title", "Closed");
+    expect(screen.queryByRole("img", { name: "In progress" })).toBeNull();
   });
 });
 

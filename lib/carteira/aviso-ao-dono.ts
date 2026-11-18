@@ -47,7 +47,7 @@ export const CARTEIRA_AVISO_KEY = "carteira.aviso-ao-dono";
  * placeholder que `interpolarTitulo` entende — a tradução tem de mantê-lo, ou
  * o nome do cliente some do título em espanhol.
  */
-export const TITULO_DO_AVISO = "Cliente da sua carteira falou com outro vendedor: {{contact.name}}";
+export const TITULO_DO_AVISO = "A client from your portfolio spoke with another rep: {{contact.name}}";
 
 export type DecisaoDoAviso =
   | "cria_tarefa"

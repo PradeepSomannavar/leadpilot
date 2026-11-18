@@ -337,7 +337,7 @@ describe("sendTemplate — o contrato conferido decide onde cada valor vai", () 
     components: [
       { type: "HEADER", format: "IMAGE" },
       { type: "BODY", text: "Olá {{1}}, sua {{2}}" },
-      { type: "BUTTONS", buttons: [{ type: "URL", text: "Ver", url: "https://loja.exemplo.com.br/{{1}}" }] },
+      { type: "BUTTONS", buttons: [{ type: "URL", text: "View", url: "https://loja.exemplo.com.br/{{1}}" }] },
     ] as never,
   });
 

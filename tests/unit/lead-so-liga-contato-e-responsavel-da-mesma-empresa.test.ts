@@ -58,7 +58,7 @@ function reiniciaBanco() {
       owner_user_id: DESLIGADO_A,
       owner_agent_id: null,
       owner_kind: "user",
-      title: "Negócio",
+      title: "Deal",
       tags: [],
       custom_fields: {},
     },
@@ -250,7 +250,7 @@ describe("pelo MCP (crm_create_lead / crm_update_lead passam pelo handler)", () 
 
 describe("a recusa do gatilho do banco (migration 0403) vira a mesma resposta, não 500", () => {
   it("PT404 no INSERT → 404 Contato não encontrado", async () => {
-    recusaDoGatilho = { code: "PT404", message: "Contato não encontrado." };
+    recusaDoGatilho = { code: "PT404", message: "Contact not found." };
     await expect(createLeadHandler(banco as never, ctx, novo())).rejects.toMatchObject({
       status: 404,
       code: "not_found",
@@ -258,7 +258,7 @@ describe("a recusa do gatilho do banco (migration 0403) vira a mesma resposta, n
   });
 
   it("PT422 no UPDATE → 422 validation_failed", async () => {
-    recusaDoGatilho = { code: "PT422", message: "Responsável não é um atendente ativo desta organização." };
+    recusaDoGatilho = { code: "PT422", message: "The owner isn't an active agent in this organization." };
     await expect(
       updateLeadHandler(banco as never, ctx, LEAD, { title: "Outro título" } as never),
     ).rejects.toMatchObject({ status: 422, code: "validation_failed" });
@@ -321,7 +321,7 @@ describe("clone para outro funil: o dono vem da ORIGEM", () => {
       id: LEAD,
       pipeline_id: "ffffffff-ffff-4fff-8fff-ffffffffffff",
       status: "open",
-      title: "Negócio",
+      title: "Deal",
       contact_id: CONTATO_A,
       owner_user_id: dono,
       owner_agent_id: null,

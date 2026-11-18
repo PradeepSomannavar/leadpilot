@@ -23,13 +23,13 @@ import { Label } from "@/components/ui/label";
 import { useT } from "@/hooks/i18n/useT";
 
 const ERRO_EM_PORTUGUES: Record<string, string> = {
-  validation_failed: "Digite o nome da organização para confirmar.",
-  unauthenticated: "Sua sessão expirou. Entre de novo para continuar.",
-  forbidden_tenant: "Não consegui identificar sua empresa. Recarregue a página.",
-  forbidden_role: "Só quem administra esta empresa pode apagar os dados.",
-  mfa_required: "Confirme o código do seu aplicativo de duas etapas e tente de novo.",
-  confirmacao_nao_confere: "O nome digitado não confere com o nome da organização.",
-  db_error: "Não consegui apagar os dados agora.",
+  validation_failed: "Type the organization's name to confirm.",
+  unauthenticated: "Your session expired. Sign in again to continue.",
+  forbidden_tenant: "Couldn't identify your company. Reload the page.",
+  forbidden_role: "Only someone who administers this company can delete the data.",
+  mfa_required: "Confirm the code from your two-step verification app and try again.",
+  confirmacao_nao_confere: "The name you typed doesn't match the organization's name.",
+  db_error: "Couldn't delete the data right now.",
 };
 
 interface Props {
@@ -54,14 +54,14 @@ export function ZonaDePerigoDaOrganizacao({ displayName }: Props) {
       if (resultado.ok) {
         const c = resultado.counts;
         toast.success(
-          `${t("Dados apagados")}: ${c.messages} ${t("mensagens")}, ${c.conversations} ${t("conversas")}, ${c.crm_leads} ${t("negócios")}, ${c.contacts} ${t("contatos")}.`,
+          `${t("Data deleted")}: ${c.messages} ${t("messages")}, ${c.conversations} ${t("conversations")}, ${c.crm_leads} ${t("deals")}, ${c.contacts} ${t("contacts")}.`,
         );
         setOpen(false);
         setDigitado("");
         router.refresh();
         return;
       }
-      toast.error(t(ERRO_EM_PORTUGUES[resultado.error] ?? "Não consegui apagar os dados agora."));
+      toast.error(t(ERRO_EM_PORTUGUES[resultado.error] ?? "Couldn't delete the data right now."));
     });
   }
 
@@ -72,16 +72,16 @@ export function ZonaDePerigoDaOrganizacao({ displayName }: Props) {
     >
       <div>
         <h2 className="text-base font-semibold tracking-tight text-destructive">
-          {t("Zona de perigo")}
+          {t("Danger zone")}
         </h2>
         <p className="text-sm text-muted-foreground">
           {t(
-            "Apaga de vez as mensagens, conversas, negócios, contatos, agendamentos e pedidos desta organização. Serve para recomeçar os testes do zero antes de atender de verdade.",
+            "Permanently deletes the messages, conversations, deals, contacts, appointments, and orders in this organization. Use it to restart testing from scratch before going live with real support.",
           )}
         </p>
         <p className="mt-2 text-sm text-muted-foreground">
           {t(
-            "Continuam de pé: as pessoas da equipe, as configurações, os funis e etapas, os agentes de IA e os canais de WhatsApp já conectados.",
+            "These stay in place: team members, settings, pipelines and stages, AI agents, and WhatsApp channels already connected.",
           )}
         </p>
       </div>
@@ -95,24 +95,24 @@ export function ZonaDePerigoDaOrganizacao({ displayName }: Props) {
       >
         <AlertDialogTrigger asChild>
           <Button type="button" variant="destructive" data-testid="abrir-zona-de-perigo">
-            {t("Apagar todos os dados de atendimento")}
+            {t("Delete all support data")}
           </Button>
         </AlertDialogTrigger>
 
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t("Apagar todos os dados de atendimento?")}</AlertDialogTitle>
+            <AlertDialogTitle>{t("Delete all support data?")}</AlertDialogTitle>
             <AlertDialogDescription>
               {t(
-                "Esta ação é irreversível. Mensagens, conversas, negócios, contatos, agendamentos e pedidos de",
+                "This action is irreversible. Messages, conversations, deals, contacts, appointments, and orders from",
               )}{" "}
-              <strong>{displayName}</strong> {t("serão apagados de vez.")}
+              <strong>{displayName}</strong> {t("will be permanently deleted.")}
             </AlertDialogDescription>
           </AlertDialogHeader>
 
           <div className="space-y-2 py-2">
             <Label htmlFor="confirm_nome_organizacao">
-              {t("Digite")} <strong>{displayName}</strong> {t("para confirmar")}
+              {t("Type")} <strong>{displayName}</strong> {t("to confirm")}
             </Label>
             <Input
               id="confirm_nome_organizacao"
@@ -124,7 +124,7 @@ export function ZonaDePerigoDaOrganizacao({ displayName }: Props) {
           </div>
 
           <AlertDialogFooter>
-            <AlertDialogCancel>{t("Cancelar")}</AlertDialogCancel>
+            <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
             <AlertDialogAction
               data-testid="apagar-de-vez"
               onClick={(e) => {
@@ -134,7 +134,7 @@ export function ZonaDePerigoDaOrganizacao({ displayName }: Props) {
               disabled={!confere || isPending}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              {isPending ? t("Apagando…") : t("Apagar de vez")}
+              {isPending ? t("Deleting…") : t("Delete permanently")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

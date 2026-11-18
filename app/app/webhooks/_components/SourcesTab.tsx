@@ -18,8 +18,8 @@ import { SourceDetail } from "./SourceDetail";
 import { useT } from "@/hooks/i18n/useT";
 
 function lastReceivedLabel(iso: string | null, t: (texto: string) => string, locale: Locale): string {
-  if (!iso) return t("nunca recebeu");
-  return `${t("último recebimento")} ${formatDistanceToNowStrict(new Date(iso), { addSuffix: true, locale: locale })}`;
+  if (!iso) return t("never received");
+  return `${t("last received")} ${formatDistanceToNowStrict(new Date(iso), { addSuffix: true, locale: locale })}`;
 }
 
 export function SourcesTab() {
@@ -46,16 +46,16 @@ export function SourcesTab() {
         <Card className="max-w-md">
           <CardHeader className="items-center text-center">
             <PlugsConnected className="mb-2 h-10 w-10 text-accent" />
-            <CardTitle>{t("Conecte sua landing page em 2 minutos")}</CardTitle>
+            <CardTitle>{t("Connect your landing page in 2 minutes")}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4 text-center">
             <ol className="space-y-2 text-left text-sm text-muted-foreground">
-              <li>{t("1. Crie uma fonte e diga em qual funil o contato entra.")}</li>
-              <li>{t("2. Copie o endereço ou o formulário pronto.")}</li>
-              <li>{t("3. Cole no seu site — cada envio vira um lead aqui dentro.")}</li>
+              <li>{t("1. Create a source and say which pipeline the contact enters.")}</li>
+              <li>{t("2. Copy the address or the ready-made form.")}</li>
+              <li>{t("3. Paste it into your site — every submission becomes a lead in here.")}</li>
             </ol>
             <Button onClick={() => setCreateOpen(true)}>
-              <Plus /> {t("Criar primeira fonte")}
+              <Plus /> {t("Create first source")}
             </Button>
           </CardContent>
         </Card>
@@ -75,7 +75,7 @@ export function SourcesTab() {
     <div className="space-y-4 pt-4">
       <div className="flex sm:justify-end">
         <Button onClick={() => setCreateOpen(true)} className="w-full sm:w-auto">
-          <Plus /> {t("Nova fonte")}
+          <Plus /> {t("New source")}
         </Button>
       </div>
       {/* `grid-cols-1` (minmax(0,1fr)) e não a trilha `auto` implícita: com `auto`
@@ -92,7 +92,7 @@ export function SourcesTab() {
               <div className="flex items-center justify-between gap-2">
                 <CardTitle className="truncate">{s.name}</CardTitle>
                 <Badge variant={s.is_active ? "success" : "neutral"}>
-                  {s.is_active ? t("Ativa") : t("Pausada")}
+                  {s.is_active ? t("Active") : t("Paused")}
                 </Badge>
               </div>
               <p className="text-xs text-muted-foreground">

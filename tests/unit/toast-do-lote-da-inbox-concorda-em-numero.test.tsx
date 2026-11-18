@@ -33,7 +33,7 @@ import {
 } from "@/hooks/inbox/useBulkConversations";
 
 /** O idioma da tela, trocado por teste — a mesma resolução do provider. */
-let idiomaDaTela: Idioma = "pt-BR";
+let idiomaDaTela: Idioma = "en";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), warning: vi.fn() } }));
 vi.mock("@/hooks/i18n/useT", () => ({
@@ -84,12 +84,12 @@ async function rodar(
 
 beforeEach(() => {
   vi.clearAllMocks();
-  idiomaDaTela = "pt-BR";
+  idiomaDaTela = "en";
 });
 
 describe("lote da Inbox em PT-BR — a chave é o próprio texto", () => {
   it("fechar UMA: sucesso no singular, sem contar conversas no plural", async () => {
-    expect(await rodar(1, 0, "close")).toBe("1 conversa fechada.");
+    expect(await rodar(1, 0, "close")).toBe("1 conversation closed.");
   });
 
   it("fechar 3: plural dos dois lados", async () => {
@@ -105,7 +105,7 @@ describe("lote da Inbox em PT-BR — a chave é o próprio texto", () => {
   });
 
   it("marcar como lida UMA: o verbo de então é 'atualizada', no singular", async () => {
-    expect(await rodar(1, 0, "mark-read")).toBe("1 conversa atualizada.");
+    expect(await rodar(1, 0, "mark-read")).toBe("1 conversation updated.");
   });
 
   it("arquivar 4: plural", async () => {
@@ -121,28 +121,3 @@ describe("lote da Inbox em PT-BR — a chave é o próprio texto", () => {
   });
 });
 
-describe("lote da Inbox em espanhol — o mesmo número, a mesma língua", () => {
-  beforeEach(() => {
-    idiomaDaTela = "es";
-  });
-
-  it("fechar UMA: '1 conversación cerrada.'", async () => {
-    expect(await rodar(1, 0, "close")).toBe("1 conversación cerrada.");
-  });
-
-  it("lote parcial de 1: singular também nas recusas", async () => {
-    expect(await rodar(1, 1, "close")).toBe("1 cerrada, 1 rechazada.");
-  });
-
-  it("lote parcial de 2 e 3: plural", async () => {
-    expect(await rodar(2, 3, "close")).toBe("2 cerradas, 3 rechazadas.");
-  });
-
-  it("transferir UMA: '1 conversación actualizada.'", async () => {
-    expect(await rodar(1, 0, "transfer")).toBe("1 conversación actualizada.");
-  });
-
-  it("transferir 2 com 1 recusa: '2 actualizadas, 1 rechazada.'", async () => {
-    expect(await rodar(2, 1, "transfer")).toBe("2 actualizadas, 1 rechazada.");
-  });
-});

@@ -421,7 +421,7 @@ describe("tipo, lista e padrao: a forma que passa e a que não passa", () => {
   });
 
   it("número do voucher vira NÚMERO (1.234,56 → 1234.56); o que não é número é recusado", () => {
-    const def = { key: "valor_passagem", label: "Valor", type: "number" } as CustomFieldDef;
+    const def = { key: "valor_passagem", label: "Value", type: "number" } as CustomFieldDef;
     expect(valorDoTipoAceitavel(def, "R$ 1.234,56")).toEqual({ ok: true, valor: 1234.56 });
     expect(valorDoTipoAceitavel(def, "mil e duzentos")).toEqual({ ok: false, motivo: "valor_invalido" });
   });

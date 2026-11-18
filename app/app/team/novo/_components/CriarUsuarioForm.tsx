@@ -58,7 +58,7 @@ export function CriarUsuarioForm() {
         interface_settings: settings,
       });
       setCriado({ email: res.data.email, senha: res.data.senha_provisoria });
-      toast.success(t("Usuário criado. Entregue o e-mail e a senha para a pessoa."));
+      toast.success(t("User created. Give the email and password to the person."));
       setFullName("");
       setEmail("");
     } catch {
@@ -67,15 +67,15 @@ export function CriarUsuarioForm() {
   };
 
   const copiarSenha = async (senha: string) => {
-    if (await copyToClipboard(senha)) toast.success(t("Senha copiada."));
-    else toast.error(t("Não consegui copiar — selecione e copie a senha manualmente."));
+    if (await copyToClipboard(senha)) toast.success(t("Password copied."));
+    else toast.error(t("I couldn't copy it — select and copy the password manually."));
   };
 
   return (
     <div className="grid gap-6 md:grid-cols-[1fr,2fr]">
       <form onSubmit={onSubmit} className="space-y-4" autoComplete="off" noValidate>
         <div className="space-y-2">
-          <Label htmlFor="full_name">{t("Nome")}</Label>
+          <Label htmlFor="full_name">{t("Name")}</Label>
           <Input
             id="full_name"
             value={fullName}
@@ -85,7 +85,7 @@ export function CriarUsuarioForm() {
           />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="email">{t("E-mail")}</Label>
+          <Label htmlFor="email">{t("Email")}</Label>
           <Input
             id="email"
             type="email"
@@ -95,7 +95,7 @@ export function CriarUsuarioForm() {
           />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="role">{t("Papel")}</Label>
+          <Label htmlFor="role">{t("Role")}</Label>
           <Select value={role} onValueChange={(v) => setRole(v as Role)}>
             <SelectTrigger id="role">
               <SelectValue />
@@ -116,22 +116,22 @@ export function CriarUsuarioForm() {
           disabled={criar.isPending}
         />
         <Button type="submit" disabled={criar.isPending || !podeEnviar}>
-          {criar.isPending ? t("Criando…") : t("Criar usuário")}
+          {criar.isPending ? t("Creating…") : t("Create user")}
         </Button>
       </form>
 
       <div className="space-y-4">
         {criado ? (
           <section className="rounded-md border p-3 text-sm">
-            <h2 className="font-semibold">{t("Usuário criado")}</h2>
+            <h2 className="font-semibold">{t("User created")}</h2>
             <p className="mt-1 text-muted-foreground">
               {t(
-                "Nenhum e-mail foi enviado. Entregue o e-mail e a senha provisória para a pessoa; ela escolhe a senha dela no primeiro acesso.",
+                "No email was sent. Give the email and temporary password to the person; they choose their own password on first access.",
               )}
             </p>
             <div className="mt-2 font-medium">{criado.email}</div>
             <div className="mt-3 space-y-1">
-              <Label htmlFor="senha_provisoria">{t("Senha provisória")}</Label>
+              <Label htmlFor="senha_provisoria">{t("Temporary password")}</Label>
               <div className="flex gap-2">
                 <Input
                   id="senha_provisoria"
@@ -141,18 +141,18 @@ export function CriarUsuarioForm() {
                   onFocus={(e) => e.currentTarget.select()}
                 />
                 <Button type="button" variant="outline" onClick={() => void copiarSenha(criado.senha)}>
-                  {t("Copiar")}
+                  {t("Copy")}
                 </Button>
               </div>
               <p className="text-xs text-muted-foreground">
-                {t("Esta senha aparece só agora. Ao sair desta tela ela não pode ser vista de novo.")}
+                {t("This password appears only now. Once you leave this screen it can't be seen again.")}
               </p>
             </div>
           </section>
         ) : (
           <p className="text-sm text-muted-foreground">
             {t(
-              "Diferente do convite, aqui a conta já existe ao fim do formulário — sem depender de e-mail, SMTP ou de a pessoa clicar num link.",
+              "Unlike an invitation, here the account exists as soon as the form is done — without depending on email, SMTP or the person clicking a link.",
             )}
           </p>
         )}

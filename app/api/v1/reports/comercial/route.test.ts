@@ -91,7 +91,7 @@ function authOk() {
     user: { id: "u1", idioma: "pt-BR", is_platform_admin: false, support: false },
     org: {
       orgId: ORG,
-      name: "Empresa",
+      name: "Business",
       role: "viewer",
       timezone: "America/Sao_Paulo",
       currency: "BRL",

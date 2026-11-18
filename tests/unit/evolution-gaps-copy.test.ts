@@ -76,7 +76,7 @@ describe("lacuna de funil — o botão fecha o ciclo, e o ciclo tem guarda", () 
   const lacunaDe = (steps: string[]) =>
     montaLacunas({
       ...semFuniz,
-      unmapped_agent_steps: [{ pipeline_name: "Pedidos", steps }],
+      unmapped_agent_steps: [{ pipeline_name: "Orders", steps }],
     })[0]!;
 
   it("aponta para a tela que conserta, não para o quadro", () => {
@@ -95,8 +95,8 @@ describe("lacuna de funil — o botão fecha o ciclo, e o ciclo tem guarda", () 
     // `ROTULO_DO_PASSO` é a fonte única. Se este arquivo voltar a ter a sua
     // própria tradução, o usuário lê um nome aqui e procura outro lá.
     const l = lacunaDe(["new", "qualifying"]);
-    expect(l.texto).toContain("Novo lead");
-    expect(l.texto).toContain("Em qualificação");
+    expect(l.texto).toContain("New lead");
+    expect(l.texto).toContain("Qualifying");
     expect(l.texto).not.toContain("contato novo");
     expect(l.texto).not.toContain("entendendo o que ele precisa");
   });
@@ -183,7 +183,7 @@ describe("taxaDeAjuda — o zero tem que ser zero de verdade", () => {
   it("1 pedido em 5.000 mensagens NÃO vira 0", () => {
     // 0,02 a cada 100. Com uma casa decimal o formatador diria "0", e a tela
     // afirmaria que a IA nunca precisou de gente.
-    expect(taxaDeAjuda(1 / 5000)).toBe("menos de 0,1 a cada 100");
+    expect(taxaDeAjuda(1 / 5000)).toBe("less than 0.1 per 100");
   });
 
   it("acima de 0,1 mostra o número", () => {

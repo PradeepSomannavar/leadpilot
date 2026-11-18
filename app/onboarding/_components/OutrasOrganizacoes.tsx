@@ -56,14 +56,14 @@ export function OutrasOrganizacoes({
 
   const trocar = (id: string) =>
     startTransition(async () => {
-      flushSync(() => transition.begin(t("Carregando organização…")));
+      flushSync(() => transition.begin(t("Loading organization…")));
       try {
         const r = await setActiveOrg(id);
         if (!r.ok) throw new Error(r.error);
         window.location.assign("/app/inbox");
       } catch {
         transition.cancel();
-        toast.error(t("Não foi possível trocar de organização. Tente novamente."));
+        toast.error(t("Couldn't switch organizations. Try again."));
       }
     });
 
@@ -83,7 +83,7 @@ export function OutrasOrganizacoes({
       >
         <ArrowBendUpLeft size={14} weight="bold" aria-hidden />
         <span className="max-w-[180px] truncate">
-          {t("Voltar para")} {unica.nome}
+          {t("Back to")} {unica.nome}
         </span>
       </Button>
     );
@@ -100,7 +100,7 @@ export function OutrasOrganizacoes({
           className="gap-1.5"
         >
           <ArrowBendUpLeft size={14} weight="bold" aria-hidden />
-          <span>{t("Ir para outra organização")}</span>
+          <span>{t("Go to another organization")}</span>
           <CaretDown size={12} aria-hidden />
         </Button>
       </DropdownMenuTrigger>

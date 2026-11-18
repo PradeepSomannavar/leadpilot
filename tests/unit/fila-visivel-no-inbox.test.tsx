@@ -148,8 +148,8 @@ describe("#3876 — o seletor mostra a fila com a cor dela", () => {
       </QueryClientProvider>,
     );
     const gatilho = await screen.findByTestId("filtro-de-fila");
-    expect(gatilho.getAttribute("aria-label")).toBe("Filtrar por fila");
-    expect(gatilho.textContent).toContain("Todas as filas");
+    expect(gatilho.getAttribute("aria-label")).toBe("Filter by queue");
+    expect(gatilho.textContent).toContain("All queues");
   });
 
   it("organização sem filas NÃO desenha o seletor (módulo Setores desligado ou sem fila)", async () => {
@@ -163,7 +163,7 @@ describe("#3876 — o seletor mostra a fila com a cor dela", () => {
       </QueryClientProvider>,
     );
     // A prova de que o componente montou: o campo de busca, que existe sempre.
-    await screen.findByLabelText("Buscar conversas");
+    await screen.findByLabelText("Search conversations");
     expect(screen.queryByTestId("filtro-de-fila")).toBeNull();
   });
 

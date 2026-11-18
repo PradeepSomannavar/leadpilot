@@ -89,7 +89,7 @@ export function useTasks(filtros: FiltrosDeTarefa = {}, opcoes: OpcoesDeTarefas 
     queryKey: [...CHAVE, qs],
     queryFn: async () => {
       const res = await fetch(qs ? `${BASE}?${qs}` : BASE);
-      return leJson<{ tasks: Tarefa[] }>(res, "Não foi possível carregar as tarefas.");
+      return leJson<{ tasks: Tarefa[] }>(res, "Couldn't load the tasks.");
     },
     staleTime: 10_000,
     refetchOnWindowFocus: true,
@@ -127,7 +127,7 @@ export function useTasks(filtros: FiltrosDeTarefa = {}, opcoes: OpcoesDeTarefas 
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(entrada),
       });
-      return leJson<{ task: Tarefa }>(res, "Não foi possível salvar a tarefa.");
+      return leJson<{ task: Tarefa }>(res, "Couldn't save the task.");
     },
     onSuccess: invalidar,
   });

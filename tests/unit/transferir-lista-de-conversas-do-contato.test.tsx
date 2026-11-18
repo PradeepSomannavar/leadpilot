@@ -117,7 +117,7 @@ describe("#4312 — a lista das conversas do contato no diálogo de Transferir",
     abrirDialogo();
 
     expect(await screen.findByTestId("conversas-do-contato-vazio")).toHaveTextContent(
-      "Este contato não tem outra conversa.",
+      "This contact has no other conversation.",
     );
   });
 });

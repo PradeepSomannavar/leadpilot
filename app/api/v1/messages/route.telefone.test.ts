@@ -277,7 +277,7 @@ function pedido(
 
 /** O corpo que o conector do DeskVoice manda, já traduzido para a porta nova. */
 const POR_TELEFONE = { phone_number: TELEFONE, type: "text", body: "Ligação perdida de +55 32 98479-3302" };
-const POR_CONVERSA = { conversation_id: CONVERSA, type: "text", body: "Oi!" };
+const POR_CONVERSA = { conversation_id: CONVERSA, type: "text", body: "Hi!" };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -299,7 +299,7 @@ describe("POST /api/v1/messages — só `conversation_id`: o contrato antigo, by
     expect(mockedSend.mock.calls[0]![2]).toEqual({
       conversation_id: CONVERSA,
       type: "text",
-      body: "Oi!",
+      body: "Hi!",
     });
     // Nenhuma conversa foi aberta, nenhum contato foi consultado: o caminho
     // antigo não ganhou efeito colateral.
@@ -372,7 +372,7 @@ describe("POST /api/v1/messages — nenhum dos dois", () => {
   it("recusa com 422 `validation_error` nomeado, e não 500", async () => {
     autenticado();
 
-    const res = await POST(pedido({ type: "text", body: "Oi!" }));
+    const res = await POST(pedido({ type: "text", body: "Hi!" }));
 
     expect(res.status).toBe(422);
     const corpo = (await res.json()) as { error: { code: string; details?: unknown } };
@@ -385,7 +385,7 @@ describe("POST /api/v1/messages — nenhum dos dois", () => {
   it("telefone vazio não vale como identificador", async () => {
     autenticado();
 
-    const res = await POST(pedido({ phone_number: "   ", body: "Oi!" }));
+    const res = await POST(pedido({ phone_number: "   ", body: "Hi!" }));
 
     expect(res.status).toBe(422);
     expect(mockedSend).not.toHaveBeenCalled();

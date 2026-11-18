@@ -29,7 +29,7 @@ describe("continuidade até o pagamento", () => {
     await waitFor(() => expect(h.abrir).toHaveBeenCalledWith("https://pagamento.example.test/fatura"));
     expect(h.post).toHaveBeenCalledTimes(1);
     expect(h.post).toHaveBeenCalledWith("/api/v1/cobranca/assinatura/checkout", { volta: "contratacao", continuar_cadastro: true }, { timeoutMs: 90_000 });
-    expect(screen.queryByRole("button", { name: "Assinar" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Subscribe" })).not.toBeInTheDocument();
     expect(window.location.search).toBe("?retomar=1");
   });
   it("simples login/retomada sem intenção não inicia cobrança", () => {
@@ -39,10 +39,10 @@ describe("continuidade até o pagamento", () => {
   });
   it("Asaas pede somente documento faltante; preenchê-lo não envia antes do clique", async () => {
     render(<ContinuarPagamento {...props} provedor="asaas" />);
-    const continuar = screen.getByRole("button", { name: "Continuar para pagamento" });
+    const continuar = screen.getByRole("button", { name: "Continue to payment" });
     expect(continuar).toBeDisabled();
     expect(h.post).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByLabelText("CPF ou CNPJ de quem paga"), { target: { value: "11222333000181" } });
+    fireEvent.change(screen.getByLabelText("Payer's tax ID (CPF or CNPJ)"), { target: { value: "11222333000181" } });
     expect(continuar).toBeEnabled();
     expect(h.post).not.toHaveBeenCalled();
     fireEvent.click(continuar);
@@ -51,13 +51,13 @@ describe("continuidade até o pagamento", () => {
   });
   it("sem recibo anterior o clique atual confirma manualmente o pagamento, sem inventar intenção", async () => {
     render(<ContinuarPagamento {...props} provedor="asaas" automatico={false} temIntencao={false} />);
-    fireEvent.change(screen.getByLabelText("CPF ou CNPJ de quem paga"), { target: { value: "11222333000181" } });
-    fireEvent.click(screen.getByRole("button", { name: "Continuar para pagamento" }));
+    fireEvent.change(screen.getByLabelText("Payer's tax ID (CPF or CNPJ)"), { target: { value: "11222333000181" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continue to payment" }));
     await waitFor(() => expect(h.abrir).toHaveBeenCalledTimes(1));
     expect(h.post.mock.calls[0]?.[1]).toEqual({ volta: "contratacao", documento: "11222333000181" });
   });
   it("plano alterado ou recibo expirado relê o resumo, sem criar nem repetir cobrança", async () => {
-    h.post.mockRejectedValueOnce(new ApiError(409, "state_conflict", undefined, "r", "Confira seu plano e continue para o pagamento."));
+    h.post.mockRejectedValueOnce(new ApiError(409, "state_conflict", undefined, "r", "Review your plan and continue to payment."));
     render(<ContinuarPagamento {...props} />);
     expect(await screen.findByRole("alert")).toHaveTextContent("Confira seu plano");
     expect(h.refresh).toHaveBeenCalledTimes(1);
@@ -68,14 +68,14 @@ describe("continuidade até o pagamento", () => {
     let concluir!: (v: { data: { url: string } }) => void;
     h.post.mockImplementationOnce(() => new Promise((resolve) => { concluir = resolve; }));
     render(<ContinuarPagamento {...props} automatico={false} />);
-    const botao = screen.getByRole("button", { name: "Continuar para pagamento" });
+    const botao = screen.getByRole("button", { name: "Continue to payment" });
     fireEvent.click(botao); fireEvent.click(botao);
     expect(h.post).toHaveBeenCalledTimes(1);
     concluir({ data: { url: "https://pagamento.example.test/fatura" } });
     await waitFor(() => expect(h.abrir).toHaveBeenCalledTimes(1));
   });
   it("resposta perdida/checkout já existente usa a fatura do gateway", async () => {
-    h.post.mockRejectedValueOnce(new ApiError(409, "pagamento_em_andamento", { link_de_pagamento: "https://pagamento.example.test/existente" }, "r", "Em andamento"));
+    h.post.mockRejectedValueOnce(new ApiError(409, "pagamento_em_andamento", { link_de_pagamento: "https://pagamento.example.test/existente" }, "r", "In progress"));
     render(<ContinuarPagamento {...props} />);
     await waitFor(() => expect(h.abrir).toHaveBeenCalledWith("https://pagamento.example.test/existente"));
     expect(h.post).toHaveBeenCalledTimes(1);
@@ -84,7 +84,7 @@ describe("continuidade até o pagamento", () => {
     h.post.mockRejectedValueOnce(new ApiError(503, "provedor_indisponivel", undefined, "r", "Tente novamente em instantes."));
     render(<ContinuarPagamento {...props} />);
     expect(await screen.findByRole("alert")).toHaveTextContent("Tente novamente em instantes.");
-    expect(screen.getByRole("button", { name: "Tentar novamente" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeEnabled();
     expect(h.abrir).not.toHaveBeenCalled();
     expect(h.post).toHaveBeenCalledTimes(1);
   });
@@ -110,7 +110,7 @@ describe("continuidade até o pagamento", () => {
   it("cancelamento confirmado mostra o estado e apenas relê a tela, sem novo checkout", async () => {
     h.post.mockResolvedValue({ data: { estado: "cancelada", org_operante: false } });
     render(<ContinuarPagamento {...props} automatico={false} voltou />);
-    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Cancelada"));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Canceled"));
     expect(h.refresh).toHaveBeenCalledTimes(1);
     expect(h.abrir).not.toHaveBeenCalled();
     expect(h.post).toHaveBeenCalledTimes(1);
@@ -118,7 +118,7 @@ describe("continuidade até o pagamento", () => {
   });
   it("retomada de assinatura cancelada já informa o estado antes de qualquer ação", () => {
     render(<ContinuarPagamento {...props} automatico={false} temIntencao={false} cancelada />);
-    expect(screen.getByRole("status")).toHaveTextContent("Cancelada");
+    expect(screen.getByRole("status")).toHaveTextContent("Canceled");
     expect(h.post).not.toHaveBeenCalled();
   });
   it("provedor ausente não tenta criar e mostra limite honesto", () => {

@@ -118,7 +118,7 @@ describe("o sino de avisos só aparece para quem alcança a Central (#3163)", ()
     abrirSino("agent");
 
     expect(sino()).not.toBeNull();
-    expect(entradaAlertasNoMenu("agent").map((d) => d.label)).toContain("Alertas");
+    expect(entradaAlertasNoMenu("agent").map((d) => d.label)).toContain("Alerts");
   });
 
   it("manager e admin também mostram: o piso é um mínimo, não uma lista", () => {

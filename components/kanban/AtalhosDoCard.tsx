@@ -119,7 +119,7 @@ function ComContato({ atalhos, lead, contactId }: Props) {
   return (
     <ul
       className="flex flex-wrap gap-1.5"
-      aria-label={t("Atalhos do negócio")}
+      aria-label={t("Deal shortcuts")}
       data-testid="atalhos-do-negocio"
     >
       {visiveis.map((atalho) => {

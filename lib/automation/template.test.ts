@@ -56,7 +56,7 @@ describe("renderTemplate", () => {
     it("alias e caminho direto GANHAM do campo de mesmo nome (nada que funcionava muda)", () => {
       const colisao = {
         contact: { name: "Ana" },
-        lead: { custom_fields: { nome: "Outro", email: "x@y.com" } },
+        lead: { custom_fields: { nome: "Other", email: "x@y.com" } },
       };
       expect(renderTemplate("{{nome}}", colisao)).toBe("Ana");
       expect(renderTemplate("{{nome}}", { contact: { name: null }, lead: colisao.lead })).toBe("");

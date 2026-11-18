@@ -114,7 +114,7 @@ function montarMundo(opts: MundoOpts = {}) {
       slug,
       version: 1,
       sectionOrder: ["resumo"],
-      sections: [{ id: "resumo", title: "Resumo", titleEs: null, body: "Projeto: {{project.name}}", bodyEs: null, required: true, conditional: false }],
+      sections: [{ id: "resumo", title: "Summary", titleEs: null, body: "Projeto: {{project.name}}", bodyEs: null, required: true, conditional: false }],
       origem: "base",
     };
   });
@@ -214,7 +214,7 @@ describe("PATCH /documento — P1 (spec de 26/09)", () => {
 
   it("proposta enviada: preencher campo devolve 409 e não grava", async () => {
     const mundo = montarMundo({ status: "enviada", templateSlug: "site_institucional" });
-    const res = await patch({ campo: "project.name", valor: "Site" });
+    const res = await patch({ campo: "project.name", valor: "Website" });
     expect(res.status).toBe(409);
     expect(mundo.capturedBriefing()).toBeUndefined();
   });
@@ -269,12 +269,12 @@ describe("PATCH /documento — P1 (spec de 26/09)", () => {
 
   it("sem modelo confirmado, preencher campo é recusado (422)", async () => {
     montarMundo({ templateSlug: null });
-    expect((await patch({ campo: "project.name", valor: "Site" })).status).toBe(422);
+    expect((await patch({ campo: "project.name", valor: "Website" })).status).toBe(422);
   });
 
   it("depois de gravar, tenta fechar o aviso de revisão", async () => {
     montarMundo({ templateSlug: "site_institucional" });
-    await patch({ campo: "project.name", valor: "Site" });
+    await patch({ campo: "project.name", valor: "Website" });
     expect(mocks.resolverAviso).toHaveBeenCalledWith(expect.anything(), ORG_ID, PROPOSTA_ID);
   });
 });
@@ -289,7 +289,7 @@ describe("GET /documento — P1", () => {
     expect(body.data.status).toBe("rascunho");
     expect(body.data.temSecaoEditada).toBe(true);
     expect(body.data.camposFaltando).toEqual([
-      { caminho: "project.name", rotulo: "Nome do projeto", onde: "briefing", secoes: ["resumo"] },
+      { caminho: "project.name", rotulo: "Project name", onde: "briefing", secoes: ["resumo"] },
     ]);
   });
 });

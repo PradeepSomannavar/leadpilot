@@ -77,7 +77,7 @@ const ITEM = {
   donoId: DONO,
   contatoId: CONTATO,
   contatoNome: "Maria Silva",
-  tipo: { id: "7c1f0000-0000-4000-8000-0000000000bb", slug: "consulta", nome: "Consulta" },
+  tipo: { id: "7c1f0000-0000-4000-8000-0000000000bb", slug: "consulta", nome: "Consultation" },
   local: { tipo: "in_person", descricao: "Sala 2" },
   leadIds: ["33333333-3333-4333-8333-333333333333"],
 };
@@ -155,7 +155,7 @@ describe("a resposta tem o que um calendário mostra (issue #1744)", () => {
       situacao: ITEM.situacao,
       contato: { id: CONTATO, nome: "Maria Silva" },
       atendente: { id: DONO, nome: "Ana Souza" },
-      tipo: { slug: "consulta", nome: "Consulta" },
+      tipo: { slug: "consulta", nome: "Consultation" },
       local: { tipo: "in_person", descricao: "Sala 2" },
       lead_ids: ["33333333-3333-4333-8333-333333333333"],
     });

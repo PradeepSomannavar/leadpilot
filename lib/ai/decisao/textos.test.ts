@@ -20,7 +20,7 @@ import {
 } from "@/lib/ai/decisao/textos";
 import { TAREFA_DO_CLIMA, TAREFA_DO_ROTEADOR } from "@/lib/ai/decisao/tarefas";
 import { EXPLICACAO_DA_ORIGEM } from "@/lib/ai/pontos/resolver";
-import { DICIONARIO, traduzir } from "@/lib/i18n/dicionario";
+import { traduzir } from "@/lib/i18n/dicionario";
 
 const TEXTOS = [
   ...Object.values(O_QUE_FAZER_DO_JEV),
@@ -41,9 +41,6 @@ describe("textos do Jev para quem opera", () => {
     expect(TEXTOS.length).toBeGreaterThanOrEqual(13);
   });
 
-  it("todo texto tem espanhol", () => {
-    expect(TEXTOS.filter((t) => !DICIONARIO[t]?.es)).toEqual([]);
-  });
 
   it("nenhum texto fala a língua do engenheiro", () => {
     const jargao = /\b(400|401|402|403|422|429|5\d\d|HTTP|status|timeout|token|prompt|API|score|provider|JSON)\b/i;
@@ -103,9 +100,4 @@ describe("textos do Jev para quem opera", () => {
     });
   });
 
-  it("o aviso sai no idioma da organização", () => {
-    const es = avisoDoJevNaCentral("contrato_invalido", true, (t) => traduzir(t, "es"));
-    expect(es.title).toBe(DICIONARIO[AVISO_DO_JEV.titulo]?.es);
-    expect(es.body).not.toContain("Enquanto isso");
-  });
 });

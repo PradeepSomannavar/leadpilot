@@ -73,8 +73,8 @@ describe("endereço pela ficha", () => {
     const user = userEvent.setup();
     pintar(comEndereco);
 
-    await user.clear(screen.getByLabelText("Complemento"));
-    await user.click(screen.getByRole("button", { name: "Salvar" }));
+    await user.clear(screen.getByLabelText("Address line 2"));
+    await user.click(screen.getByRole("button", { name: "Save" }));
 
     expect(mutateAsync).toHaveBeenCalledTimes(1);
     const payload = mutateAsync.mock.calls[0]?.[0] as Record<string, unknown>;
@@ -86,7 +86,7 @@ describe("endereço pela ficha", () => {
     const user = userEvent.setup();
     pintar({ ...comEndereco, complement: null } as unknown as Contact);
 
-    await user.click(screen.getByRole("button", { name: "Salvar" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
 
     expect(mutateAsync).toHaveBeenCalledTimes(1);
     expect(mutateAsync.mock.calls[0]?.[0]).not.toHaveProperty("complement");
@@ -96,9 +96,9 @@ describe("endereço pela ficha", () => {
     const user = userEvent.setup();
     pintar(comEndereco);
 
-    await user.clear(screen.getByLabelText("UF"));
-    await user.type(screen.getByLabelText("UF"), "PAR");
-    await user.click(screen.getByRole("button", { name: "Salvar" }));
+    await user.clear(screen.getByLabelText("State"));
+    await user.type(screen.getByLabelText("State"), "PAR");
+    await user.click(screen.getByRole("button", { name: "Save" }));
 
     expect(mutateAsync).not.toHaveBeenCalled();
     const avisos = screen.getAllByRole("alert").map((n) => n.textContent).join(" ");

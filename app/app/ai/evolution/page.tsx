@@ -33,10 +33,10 @@ export default async function EvolutionPage() {
   return (
     <div className="flex h-full flex-col gap-6 p-6">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">{traduzir("Evolução da IA", idioma)}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{traduzir("AI evolution", idioma)}</h1>
         <p className="text-sm text-text-muted">
           {traduzir(
-            "O que seu agente aprendeu no período, o que ele fez com isso, o que mudou no seu resultado — e o que ainda está travando.",
+            "What your agent learned in this period, what it did with that, what changed in your outcome — and what's still holding it back.",
             idioma,
           )}
         </p>

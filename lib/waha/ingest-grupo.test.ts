@@ -132,7 +132,7 @@ const DO_CELULAR: WahaPayload = {
   from: GRUPO,
   fromMe: true,
   body: "respondi pelo celular",
-  _data: { pushName: "Loja", key: {} },
+  _data: { pushName: "Store", key: {} },
 };
 
 const efeitosDaConversaIndividual = [

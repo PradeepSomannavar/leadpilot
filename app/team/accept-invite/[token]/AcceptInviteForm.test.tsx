@@ -13,8 +13,8 @@ import { AcceptInviteForm } from "./AcceptInviteForm";
  */
 const ROTULOS = {
   token: "tok",
-  label: "Aceitar convite",
-  pendingLabel: "Confirmando…",
+  label: "Accept invitation",
+  pendingLabel: "Confirming…",
   failureLabel: "FALHA GENERICA",
   planLimitLabel: "LIMITE DO PLANO",
 };
@@ -26,7 +26,7 @@ describe("AcceptInviteForm", () => {
   ] as const)("recusa %s mostra a frase certa", async (error, esperado) => {
     vi.mocked(acceptInviteAction).mockResolvedValue({ ok: false, error });
     render(<AcceptInviteForm {...ROTULOS} />);
-    fireEvent.submit(screen.getByRole("button", { name: "Aceitar convite" }).closest("form")!);
+    fireEvent.submit(screen.getByRole("button", { name: "Accept invitation" }).closest("form")!);
     expect((await screen.findByRole("alert")).textContent).toBe(esperado);
   });
 });

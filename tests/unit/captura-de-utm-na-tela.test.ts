@@ -94,7 +94,7 @@ describe("updateCapturaDeUtm", () => {
   it("texto sem o campo do código é recusado ANTES de escrever", async () => {
     const resultado = await updateCapturaDeUtm({
       ...ENTRADA,
-      message_template: "Olá! Vim pelo site.",
+      message_template: "Hi! I came from the site.",
     });
 
     expect(resultado.ok).toBe(false);

@@ -54,7 +54,7 @@ const enviar = vi.mocked(sendEmail);
 
 const CONFIG = {
   destinatario: "contato",
-  assunto: "Sua viagem para {{destino}}",
+  assunto: "Your trip to {{destino}}",
   corpo: "Oi {{primeiro_nome}}, estamos com tudo certo para {{destino}}. Titular: {{nome}}.",
   formato: "texto",
 };
@@ -483,7 +483,7 @@ describe("as recusas que nem tentam", () => {
   it("endereço fixo sem valor: failed com missing_config, sem tentar enviar", async () => {
     const r = await acao()!.execute(
       ctx(),
-      { destinatario: "fixo", email_fixo: "", assunto: "Oi", corpo: "Texto" },
+      { destinatario: "fixo", email_fixo: "", assunto: "Oi", corpo: "Text" },
     );
 
     expect(r.status).toBe("failed");
@@ -493,7 +493,7 @@ describe("as recusas que nem tentam", () => {
 });
 
 describe("limite de envio por organização", () => {
-  const FIXO = { destinatario: "fixo", email_fixo: "equipe@estudio.com", assunto: "Oi", corpo: "Texto" };
+  const FIXO = { destinatario: "fixo", email_fixo: "equipe@estudio.com", assunto: "Oi", corpo: "Text" };
   // Relógio parado no meio de uma janela: o laço não pode atravessar a virada.
   beforeAll(() => {
     vi.useFakeTimers({ toFake: ["Date"] });

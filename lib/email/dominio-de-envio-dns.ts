@@ -92,6 +92,6 @@ export async function conferirDominioDeEnvio(
     : {
         ok: false,
         motivo: "dominio_invalido",
-        bloqueios: ["O domínio informado pela conta não pôde ser conferido."],
+        bloqueios: ["The domain reported by the account couldn't be checked."],
       };
 }

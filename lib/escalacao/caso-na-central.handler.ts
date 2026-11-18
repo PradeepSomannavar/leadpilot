@@ -90,8 +90,8 @@ async function abrir(row: EventRow, caseId: string): Promise<HandlerResult> {
     // `warn` e não `critical`, como o `case_stale`: há um cliente esperando,
     // mas nada quebrou.
     severity: "warn",
-    title: traduzir("A IA pediu ajuda à equipe", idioma),
-    body: traduzir("Abra o caso para responder. A IA continua atendendo o cliente enquanto isso.", idioma),
+    title: traduzir("The AI asked the team for help", idioma),
+    body: traduzir("Open the case to reply. The AI keeps assisting the client in the meantime.", idioma),
     ref_kind: "agent_case",
     ref_id: caseId,
   });

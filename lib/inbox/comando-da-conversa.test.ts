@@ -410,7 +410,7 @@ describe("o que entrou quando o banco passou a calcular o mesmo comando", () => 
     ]);
     // E ele continua sendo o MESMO estado do TS: o rótulo da tela existe desde
     // antes, e é o que o banco agora pode pedir.
-    expect(ROTULO_DO_COMANDO.ninguem).toBe("Sem atendente");
+    expect(ROTULO_DO_COMANDO.ninguem).toBe("No agent");
   });
 });
 

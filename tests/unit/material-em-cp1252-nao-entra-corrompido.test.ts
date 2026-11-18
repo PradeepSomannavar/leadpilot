@@ -130,7 +130,7 @@ describe("o que já entrava certo continua entrando igual", () => {
 
     const { texto } = await extrairTextoDoArquivo("org/material.md", "md");
 
-    expect(texto).toBe("Ação");
+    expect(texto).toBe("Action");
   });
 });
 

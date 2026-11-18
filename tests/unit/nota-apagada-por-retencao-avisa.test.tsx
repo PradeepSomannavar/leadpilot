@@ -36,8 +36,8 @@ import { traduzir } from "@/lib/i18n/dicionario";
 import type { Message, Note } from "@/lib/types/messaging";
 
 const RAIZ = join(process.cwd(), "supabase");
-const COM_DIAS = "Anexo da nota apagado pela política de retenção ({n} dias)";
-const GENERICO = "Anexo da nota apagado pela política de retenção.";
+const COM_DIAS = "Note attachment deleted by the retention policy ({n} days)";
+const GENERICO = "Note attachment deleted by the retention policy.";
 
 function nota(over: Partial<Note> = {}): Note {
   return {
@@ -117,12 +117,12 @@ describe("nota interna com anexo apagado pela política de retenção", () => {
     );
     visivel("Anexo da nota apagado pela política de retenção (90 dias)");
     // O motivo SUBSTITUI o genérico: "indisponível" sem o porquê era o defeito.
-    expect(screen.queryByText("Mídia indisponível")).toBeNull();
+    expect(screen.queryByText("Media unavailable")).toBeNull();
   });
 
   it("sem os dias gravados, o aviso genérico — nunca texto de erro", () => {
     render(<NoteCard note={nota({ media_expired_at: "2026-04-10T12:00:00.000Z" })} />);
-    visivel("Anexo da nota apagado pela política de retenção.");
+    visivel("Note attachment deleted by the retention policy.");
   });
 
   it("nota que NUNCA teve anexo não ganha aviso nenhum", () => {
@@ -130,7 +130,7 @@ describe("nota interna com anexo apagado pela política de retenção", () => {
     expect(screen.queryByText(GENERICO)).toBeNull();
     expect(screen.queryByText(/política de retenção/)).toBeNull();
     // Nem o cartão genérico: sem a marca, não há o que avisar.
-    expect(screen.queryByText("Mídia indisponível")).toBeNull();
+    expect(screen.queryByText("Media unavailable")).toBeNull();
   });
 
   it("o aviso da nota é o MESMO cartão da mensagem — um padrão, dois lugares", () => {
@@ -160,25 +160,11 @@ describe("nota interna com anexo apagado pela política de retenção", () => {
       />,
     );
     visivel("Mídia apagada pela política de retenção (365 dias)");
-    expect(screen.queryByText("Mídia indisponível")).toBeNull();
+    expect(screen.queryByText("Media unavailable")).toBeNull();
     // Mídia expirada não ganha imagem nem player: o cartão ocupa o lugar dela.
     expect(screen.queryByRole("img")).toBeNull();
   });
 
-  it("os três idiomas: pt-BR é a chave, es está no dicionário e en no catálogo", () => {
-    // Não se cobra `traduzir(chave, "en")` aqui: `en` está `em_construcao` no
-    // registro e `CATALOGOS` só importa idioma visível (lib/i18n/catalogos.ts)
-    // — hoje a frase inglesa existe no arquivo e cai no português na tela, por
-    // desenho. O que se mede é que ela EXISTE no catálogo, pronta para a
-    // promoção, e que o espanhol (este sim `completo`) é servido de verdade.
-    const en = JSON.parse(
-      readFileSync(join(process.cwd(), "lib", "i18n", "traducoes", "en.json"), "utf8"),
-    ) as Record<string, string>;
-    for (const chave of [COM_DIAS, GENERICO]) {
-      expect(traduzir(chave, "es"), `espanhol ausente para: ${chave}`).not.toBe(chave);
-      expect(en[chave]?.trim().length ?? 0, `inglês ausente para: ${chave}`).toBeGreaterThan(0);
-    }
-  });
 
   it("o passo 2c da cadeia grava a marca que a tela lê e continua zerando os ponteiros", () => {
     const arquivos = readdirSync(join(RAIZ, "migrations"))
@@ -252,7 +238,7 @@ describe("botão Excluir nota alcançável por teclado (#4562)", () => {
 
     // Tab, não `.focus()`: é o caminho de quem não tem mouse.
     await user.tab();
-    const botao = screen.getByRole("button", { name: "Excluir nota" });
+    const botao = screen.getByRole("button", { name: "Delete note" });
     expect(botao).toHaveFocus();
     expect(botao).not.toHaveAttribute("aria-hidden");
     expect(botao).not.toHaveAttribute("tabindex", "-1");
@@ -262,7 +248,7 @@ describe("botão Excluir nota alcançável por teclado (#4562)", () => {
     const user = userEvent.setup();
     montarComExcluir();
     await user.tab();
-    const botao = screen.getByRole("button", { name: "Excluir nota" });
+    const botao = screen.getByRole("button", { name: "Delete note" });
 
     const classes = botao.className.split(/\s+/);
     // Sem `opacity-0` cru: em tela de toque, onde hover não existe, o botão

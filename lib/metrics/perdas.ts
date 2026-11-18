@@ -73,9 +73,9 @@ export interface ContextoDaAgregacao {
   etapas?: Readonly<Record<string, string>>;
 }
 
-export const SEM_MOTIVO = "Sem motivo registrado";
-export const SEM_MOEDA = "sem moeda";
-export const SEM_ETAPA = "Etapa desconhecida";
+export const SEM_MOTIVO = "No reason recorded";
+export const SEM_MOEDA = "no currency";
+export const SEM_ETAPA = "Unknown stage";
 
 function ordena(mapa: Map<string, number>): Contagem[] {
   return [...mapa.entries()]

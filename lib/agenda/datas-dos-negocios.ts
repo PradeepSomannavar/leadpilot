@@ -111,7 +111,7 @@ export interface JanelaDeDias {
  * O valor daqui é o padrão de quem chama o módulo puro. A rota passa
  * `t("Em andamento")`, então o item chega à tela no idioma de quem lê.
  */
-export const ROTULO_DO_MEIO = "Em andamento";
+export const ROTULO_DO_MEIO = "In progress";
 
 /**
  * Teto de dias do MEIO por negócio.

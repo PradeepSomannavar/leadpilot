@@ -196,11 +196,11 @@ export function rotuloDoEvento(
   evento: string,
   regras: Pick<RegraDeConversaoGoogle, "eventName" | "label">[],
 ): string {
-  if (evento === "Purchase") return "Compra";
-  if (evento === "LeadSubmitted") return "Nascimento por anúncio";
+  if (evento === "Purchase") return "Purchase";
+  if (evento === "LeadSubmitted") return "Birth from ad";
   const regra = regras.find((r) => r.eventName === evento);
   if (regra) return regra.label;
-  return evento === "QualifiedLead" ? "Lead qualificado" : "Etapa do funil";
+  return evento === "QualifiedLead" ? "Qualified lead" : "Pipeline stage";
 }
 
 // ── Diagnóstico ─────────────────────────────────────────────────────────────
@@ -276,30 +276,30 @@ export async function lerDiagnosticoGoogle(
     itens.push({
       chave: "conexao",
       saude: "problema",
-      titulo: "Instalação sem credenciais do Google Ads",
+      titulo: "Installation without Google Ads credentials",
       detalhe:
-        "Quem instalou o sistema precisa configurar GOOGLE_ADS_OAUTH_CLIENT_ID e GOOGLE_ADS_OAUTH_CLIENT_SECRET. Até lá, nada é enviado ao Google.",
+        "Whoever installed the system needs to set GOOGLE_ADS_OAUTH_CLIENT_ID and GOOGLE_ADS_OAUTH_CLIENT_SECRET. Until then, nothing is sent to Google.",
     });
   } else if (!entrada.temRefreshToken || !entrada.customerId) {
     itens.push({
       chave: "conexao",
       saude: "problema",
-      titulo: "Conta Google não conectada",
-      detalhe: "Clique em Conectar com Google e informe o Customer ID da conta de anúncios.",
+      titulo: "Google account not connected",
+      detalhe: "Click Connect with Google and enter the Customer ID of the ads account.",
     });
   } else if (!entrada.habilitada) {
     itens.push({
       chave: "conexao",
       saude: "atencao",
-      titulo: "Envio pausado",
-      detalhe: "A conta está conectada, mas o envio está desligado na aba Configuração.",
+      titulo: "Sending paused",
+      detalhe: "The account is connected, but sending is turned off in the Settings tab.",
     });
   } else {
     itens.push({
       chave: "conexao",
       saude: "ok",
-      titulo: "Conexão ativa",
-      detalhe: "A conta está conectada e o envio está ligado.",
+      titulo: "Active connection",
+      detalhe: "The account is connected and sending is on.",
     });
   }
 
@@ -309,15 +309,15 @@ export async function lerDiagnosticoGoogle(
       ? {
           chave: "chegando",
           saude: agora.getTime() - new Date(ultimoEnvio).getTime() > 14 * DIA ? "atencao" : "ok",
-          titulo: "Conversões chegando ao Google",
+          titulo: "Conversions reaching Google",
           detalhe: `Última conversão aceita ${haQuanto(ultimoEnvio, agora)}.`,
         }
       : {
           chave: "chegando",
           saude: "atencao",
-          titulo: "Nenhuma conversão aceita ainda",
+          titulo: "No conversions accepted yet",
           detalhe:
-            "Pode ser falta de negócios vindos de anúncio do Google, ou a captura do clique ainda não configurada no site.",
+            "This may be because there are no deals coming from a Google ad, or click capture isn't set up on the site yet.",
         },
   );
 
@@ -325,11 +325,11 @@ export async function lerDiagnosticoGoogle(
   itens.push({
     chave: "falhas",
     saude: nFalhas > 0 ? "problema" : "ok",
-    titulo: nFalhas > 0 ? `${nFalhas} envio(s) recusado(s) em 7 dias` : "Sem falhas recentes",
+    titulo: nFalhas > 0 ? `${nFalhas} envio(s) recusado(s) em 7 dias` : "No recent failures",
     detalhe:
       nFalhas > 0
-        ? "Abra o histórico filtrando por Falhas: o detalhe de cada linha é a resposta do Google."
-        : "Nenhum envio foi recusado nos últimos 7 dias.",
+        ? "Open the history and filter by Failures: the detail of each row is Google's response."
+        : "No submission was rejected in the last 7 days.",
   });
 
   const nAguardando = aguardando.count ?? 0;
@@ -337,11 +337,11 @@ export async function lerDiagnosticoGoogle(
     chave: "aguardando",
     saude: nAguardando > 0 ? "atencao" : "ok",
     titulo:
-      nAguardando > 0 ? `${nAguardando} envio(s) aguardando o Google` : "Nada aguardando o Google",
+      nAguardando > 0 ? `${nAguardando} envio(s) aguardando o Google` : "Nothing waiting on Google",
     detalhe:
       nAguardando > 0
-        ? "A confirmação é consultada sozinha. Passadas 24 horas, vira pendência na aba Configuração."
-        : "Todos os envios já têm resposta.",
+        ? "The confirmation is checked automatically. After 24 hours, it becomes a pending item in the Settings tab."
+        : "All submissions already have a response.",
   });
 
   const ligadas = (regras ?? []).filter((r) => r.enabled).length;
@@ -352,8 +352,8 @@ export async function lerDiagnosticoGoogle(
     saude: cobertas === 0 ? "problema" : entrada.temAcaoDeVenda ? "ok" : "atencao",
     titulo: `${cobertas} de ${totalDeMomentos} momentos do funil com conversão configurada`,
     detalhe: entrada.temAcaoDeVenda
-      ? "A venda está configurada. Etapas ligadas dão mais sinal ao Google antes da venda."
-      : "A venda (negócio ganho) não tem ação de conversão: é ela que ensina o Google a buscar quem compra.",
+      ? "The sale is set up. Stages turned on give Google more signal before the sale."
+      : "The sale (won deal) doesn't have a conversion action: it's the one that teaches Google to find who buys.",
   });
 
   return itens;

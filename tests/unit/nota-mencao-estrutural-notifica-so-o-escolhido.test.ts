@@ -137,7 +137,7 @@ beforeEach(() => {
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
     org: { orgId: ORG, role: "agent", name: "Clínica" },
-    user: { id: AUTOR, idioma: "pt-BR", full_name: "Autor da Nota" },
+    user: { id: AUTOR, idioma: "en", full_name: "Autor da Nota" },
   } as Awaited<ReturnType<typeof requireRole>>);
   vi.mocked(createClient).mockResolvedValue(clientFalso() as never);
   vi.mocked(createAdminClient).mockReturnValue(adminFalso() as never);

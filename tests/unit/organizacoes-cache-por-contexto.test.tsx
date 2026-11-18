@@ -6,10 +6,10 @@ import { Providers } from "@/app/providers";
 import { useOrganizationTransition } from "@/components/shell/OrganizationTransitionProvider";
 import type { AuthUser } from "@/lib/auth/types";
 vi.mock("@/lib/supabase/browser", () => ({ resetRealtimeAuthentication: vi.fn(), createClient: () => ({ auth: { refreshSession: vi.fn() } }) }));
-const user = { id: "user-a", organizations: [], idioma: "pt-BR", email: "a@example.test", full_name: null, avatar_url: null, is_platform_admin: false } as AuthUser;
+const user = { id: "user-a", organizations: [], idioma: "en", email: "a@example.test", full_name: null, avatar_url: null, is_platform_admin: false } as AuthUser;
 function Data({ fetcher }: { fetcher: () => Promise<string> }) {
   const { data } = useQuery({ queryKey: ["same-unscoped-key"], queryFn: fetcher, staleTime: Infinity });
-  return <div>{data ?? "Carregando"}</div>;
+  return <div>{data ?? "Loading"}</div>;
 }
 function View({ org, fetcher, who = user }: { org: string; fetcher: () => Promise<string>; who?: AuthUser }) {
   return <AuthProvider user={who} activeOrg={{ orgId: org, name: org, role: "admin" }}><Data fetcher={fetcher} /></AuthProvider>;
@@ -37,15 +37,15 @@ describe("cache autenticado por usuário e organização", () => {
 
 function TransitionControls() {
   const transition = useOrganizationTransition();
-  return <><button onClick={() => transition.begin("Carregando")}>Trocar</button><button onClick={transition.cancel}>Falhou</button></>;
+  return <><button onClick={() => transition.begin("Loading")}>Trocar</button><button onClick={transition.cancel}>Falhou</button></>;
 }
 it("guarda sobrevive refresh RSC da org e pode cancelar na falha", () => {
   const shell = (org: string) => <Providers><AuthProvider user={user} activeOrg={{ orgId: org, name: org, role: "admin" }}><TransitionControls /></AuthProvider></Providers>;
   const view = render(shell("a"));
-  fireEvent.click(screen.getByText("Trocar"));
+  fireEvent.click(screen.getByText("Switch"));
   expect(screen.getByTestId("organization-transition")).toBeTruthy();
   view.rerender(shell("b"));
   expect(screen.getByTestId("organization-transition")).toBeTruthy();
-  fireEvent.click(screen.getByText("Falhou"));
+  fireEvent.click(screen.getByText("Failed"));
   expect(screen.queryByTestId("organization-transition")).toBeNull();
 });

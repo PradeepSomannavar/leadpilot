@@ -261,7 +261,7 @@ describe("POST /api/v1/proposals", () => {
       lead_id: mundo.leadId,
       titulo: "Site institucional",
       itens: [
-        { product_id: null, descricao: "Site", quantidade: 1, preco_unitario_cents: 800000, desconto_cents: 0, position: 1000 },
+        { product_id: null, descricao: "Website", quantidade: 1, preco_unitario_cents: 800000, desconto_cents: 0, position: 1000 },
       ],
     });
     expect(res.status).toBe(201);
@@ -286,7 +286,7 @@ describe("POST /api/v1/proposals", () => {
         lead_id: mundo.leadId,
         titulo: "x",
         itens: [
-          { product_id: null, descricao: "Site", quantidade: 1, preco_unitario_cents: 800000, desconto_cents: 0, position: 1000 },
+          { product_id: null, descricao: "Website", quantidade: 1, preco_unitario_cents: 800000, desconto_cents: 0, position: 1000 },
         ],
       });
       expect(res.status).toBe(201);
@@ -336,7 +336,7 @@ describe("POST /api/v1/proposals", () => {
   it("item sem product_id e sem preço: cria como rascunho 'a definir' (pricing_status missing)", async () => {
     const mundo = montarMundoDeProposta();
     const res = await mundo.POST({
-      lead_id: mundo.leadId, titulo: "A definir",
+      lead_id: mundo.leadId, titulo: "To be defined",
       itens: [{ product_id: null, descricao: "x", quantidade: 1, preco_unitario_cents: null, desconto_cents: 0, position: 1000 }],
     });
     expect(res.status).toBe(201);

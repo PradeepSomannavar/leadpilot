@@ -44,9 +44,9 @@ function sides(payload: unknown): {
 
 /** Título do sino por aviso — o `kind` é o mesmo nome, e é o que a entrega usa. */
 const TITULO_DO_AVISO: Record<AvisoDeNegocio, string> = {
-  lead_assigned: "Lead atribuído a você",
-  lead_won: "Lead ganho",
-  lead_lost: "Lead perdido",
+  lead_assigned: "Lead assigned to you",
+  lead_won: "Lead won",
+  lead_lost: "Lead lost",
 };
 
 export function useCrmAlerts(): void {
@@ -193,7 +193,7 @@ export function useCrmAlerts(): void {
       entregarAviso({
         category: "mention",
         kind: "mention",
-        title: "Você foi mencionado",
+        title: "You were mentioned",
         // O sino é LIDO por gente: o token com o id vira `@Ana Lima` aqui,
         // nunca o contrário (o casamento já aconteceu logo acima, no cru).
         body: textoLegivelDeMencao(body),

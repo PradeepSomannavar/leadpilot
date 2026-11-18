@@ -37,7 +37,7 @@ const ROLE_VARIANTS: Record<
 const ROLE_LABELS: Record<string, string> = {
   admin: "Admin",
   manager: "Manager",
-  agent: "Agente",
+  agent: "Agent",
   viewer: "Viewer",
 };
 
@@ -77,7 +77,7 @@ export function UsersTableAdminSkeleton() {
       <Table>
         <TableHeader>
           <TableRow>
-            {["Email", t("Nome"), "Tenant", "Role", t("Último acesso"), t("Status"), ""].map(
+            {["Email", t("Name"), "Tenant", "Role", t("Last access"), t("Status"), ""].map(
               (h) => (
                 <TableHead key={h}>{h}</TableHead>
               ),
@@ -123,9 +123,9 @@ export function UsersTableAdmin({
     return (
       <div className="flex flex-col items-center justify-center gap-3 rounded-md border py-16 text-center text-muted-foreground">
         <Users size={36} weight="duotone" className="opacity-40" aria-hidden />
-        <p className="text-sm font-medium">{t("Nenhum usuário encontrado")}</p>
+        <p className="text-sm font-medium">{t("No user found")}</p>
         <p className="max-w-xs text-xs opacity-70">
-          {t("Ajuste os filtros para refinar a busca.")}
+          {t("Adjust the filters to refine the search.")}
         </p>
       </div>
     );
@@ -138,10 +138,10 @@ export function UsersTableAdmin({
           <TableHeader>
             <TableRow>
               <TableHead>Email</TableHead>
-              <TableHead className="w-[160px]">{t("Nome")}</TableHead>
+              <TableHead className="w-[160px]">{t("Name")}</TableHead>
               <TableHead className="w-[160px]">Tenant</TableHead>
               <TableHead className="w-[100px]">Role</TableHead>
-              <TableHead className="w-[160px]">{t("Último acesso")}</TableHead>
+              <TableHead className="w-[160px]">{t("Last access")}</TableHead>
               <TableHead className="w-[100px]">{t("Status")}</TableHead>
               <TableHead className="w-[60px]" />
             </TableRow>
@@ -171,9 +171,9 @@ export function UsersTableAdmin({
                 </TableCell>
                 <TableCell>
                   {row.revoked_at ? (
-                    <Badge variant="error">{t("Revogado")}</Badge>
+                    <Badge variant="error">{t("Revoked")}</Badge>
                   ) : (
-                    <Badge variant="success">{t("Ativo")}</Badge>
+                    <Badge variant="success">{t("Active")}</Badge>
                   )}
                 </TableCell>
                 <TableCell>
@@ -181,7 +181,7 @@ export function UsersTableAdmin({
                     href={`/admin/users/${row.user_id}`}
                     className="text-xs font-medium text-accent hover:underline"
                   >
-                    {t("Ver")}
+                    {t("View")}
                   </Link>
                 </TableCell>
               </TableRow>
@@ -198,7 +198,7 @@ export function UsersTableAdmin({
             onClick={onLoadMore}
             disabled={isFetchingNextPage}
           >
-            {isFetchingNextPage ? t("Carregando...") : t("Carregar mais")}
+            {isFetchingNextPage ? t("Loading...") : t("Load more")}
           </Button>
         </div>
       )}

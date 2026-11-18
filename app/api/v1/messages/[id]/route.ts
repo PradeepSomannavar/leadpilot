@@ -33,19 +33,19 @@ async function alterar(req: NextRequest, ctx: Ctx, acao: "edit" | "revoke"): Pro
   const t = (texto: string) => traduzir(texto, authz.user.idioma);
   const { id } = await ctx.params;
   if (!z.string().uuid().safeParse(id).success) {
-    return fail("validation_failed", t("Dados inválidos."), 422, { requestId });
+    return fail("validation_failed", t("Invalid data."), 422, { requestId });
   }
   const parsed = acao === "edit" ? textoSchema.safeParse(await req.json().catch(() => null)) : null;
   if (parsed && !parsed.success) {
-    return fail("validation_failed", t("Dados inválidos."), 422, { requestId });
+    return fail("validation_failed", t("Invalid data."), 422, { requestId });
   }
 
   const supabase = await createClient();
   const { data: message, error: messageError } = await supabase.from("messages")
     .select("id, organization_id, conversation_id, channel_session_id, external_id, direction, type, status, body, sent_via, sent_by_user_id, sent_at, revoked_at")
     .eq("id", id).eq("organization_id", authz.org.orgId).maybeSingle();
-  if (messageError) return fail("internal_error", t("Erro ao buscar mensagem."), 500, { requestId });
-  if (!message) return fail("not_found", t("Mensagem não encontrada."), 404, { requestId });
+  if (messageError) return fail("internal_error", t("Error fetching message."), 500, { requestId });
+  if (!message) return fail("not_found", t("Message not found."), 404, { requestId });
 
   // O WhatsApp só deixa o autor alterar uma mensagem própria. A UI esconde o
   // gesto dos demais, mas esta guarda no servidor impede chamar a rota à mão.
@@ -53,10 +53,10 @@ async function alterar(req: NextRequest, ctx: Ctx, acao: "edit" | "revoke"): Pro
     || message.sent_by_user_id !== authz.user.id || !message.external_id
     || message.revoked_at || !["sent", "delivered", "read"].includes(message.status)
     || (acao === "edit" && message.type !== "text")) {
-    return fail("forbidden", t("Esta mensagem não pode ser alterada."), 403, { requestId });
+    return fail("forbidden", t("This message can't be changed."), 403, { requestId });
   }
   if (acao === "edit" && Date.now() - new Date(message.sent_at).getTime() > JANELA_EDICAO_MS) {
-    return fail("edit_window_closed", t("O prazo para editar esta mensagem terminou."), 409, { requestId });
+    return fail("edit_window_closed", t("The time window to edit this message has ended."), 409, { requestId });
   }
   if (acao === "edit" && parsed?.success && parsed.data.text === message.body) {
     return ok({ id: message.id, unchanged: true }, { requestId });
@@ -66,7 +66,7 @@ async function alterar(req: NextRequest, ctx: Ctx, acao: "edit" | "revoke"): Pro
     .select("id, contact_id, is_group, channel_session_id")
     .eq("id", message.conversation_id).eq("organization_id", authz.org.orgId).maybeSingle();
   if (conversationError || !conversation || conversation.is_group || conversation.channel_session_id !== message.channel_session_id) {
-    return fail("not_found", t("Conversa não encontrada."), 404, { requestId });
+    return fail("not_found", t("Conversation not found."), 404, { requestId });
   }
   const [{ data: session }, { data: contact }] = await Promise.all([
     supabase.from("channel_sessions").select(`${CHANNEL_SESSION_REF_COLUMNS}, archived_at`)
@@ -80,10 +80,10 @@ async function alterar(req: NextRequest, ctx: Ctx, acao: "edit" | "revoke"): Pro
     ? getAdapter(session.provider as ChannelProvider) : null;
   const sessionRef = session ? resolveSessionRef(session as unknown as ChannelSessionRef) : null;
   if (!adapter?.editMessage || !adapter.revokeMessage || !sessionRef) {
-    return fail("unsupported_channel", t("Este canal não permite alterar mensagens."), 409, { requestId });
+    return fail("unsupported_channel", t("This channel doesn't allow changing messages."), 409, { requestId });
   }
   if (!adapter.isConfigured()) {
-    return fail("channel_unavailable", t("WhatsApp indisponível no momento."), 503, { requestId });
+    return fail("channel_unavailable", t("WhatsApp is currently unavailable."), 503, { requestId });
   }
 
   // Ficha com telefone extra: o endereço é o da última mensagem recebida (o
@@ -112,9 +112,9 @@ async function alterar(req: NextRequest, ctx: Ctx, acao: "edit" | "revoke"): Pro
     }
   } catch (err) {
     if (err instanceof Error && err.message === "recipient_unavailable") {
-      return fail("recipient_unavailable", t("Contato sem WhatsApp válido."), 409, { requestId });
+      return fail("recipient_unavailable", t("Contact has no valid WhatsApp."), 409, { requestId });
     }
-    return fail("channel_error", t("O WhatsApp recusou a alteração da mensagem."), 502, { requestId });
+    return fail("channel_error", t("WhatsApp refused the message change."), 502, { requestId });
   }
 
   const update = acao === "edit" && parsed?.success
@@ -124,7 +124,7 @@ async function alterar(req: NextRequest, ctx: Ctx, acao: "edit" | "revoke"): Pro
     .update(update).eq("id", id).eq("organization_id", authz.org.orgId)
     .select("id, body, edited_at, revoked_at").maybeSingle();
   if (updateError || !updated) {
-    return fail("internal_error", t("O WhatsApp alterou a mensagem, mas o CRM não conseguiu atualizar o histórico."), 500, { requestId });
+    return fail("internal_error", t("WhatsApp changed the message, but the CRM couldn't update the history."), 500, { requestId });
   }
   // A lista de conversas guarda uma cópia da última prévia. Se esta mensagem
   // ainda for a última, atualizar a cópia evita mostrar texto já alterado.
@@ -134,7 +134,7 @@ async function alterar(req: NextRequest, ctx: Ctx, acao: "edit" | "revoke"): Pro
   if (latest?.id === id) {
     const antigoPreview = previaDaMensagem(message.body, message.type);
     const novoPreview = acao === "edit" && parsed?.success
-      ? parsed.data.text.slice(0, 280) : "Esta mensagem foi apagada";
+      ? parsed.data.text.slice(0, 280) : "This message was deleted";
     await supabase.from("conversations").update({ last_message_preview: novoPreview })
       .eq("id", message.conversation_id).eq("organization_id", authz.org.orgId)
       .eq("last_message_preview", antigoPreview);

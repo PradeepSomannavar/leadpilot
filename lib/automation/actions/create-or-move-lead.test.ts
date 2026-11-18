@@ -139,7 +139,7 @@ describe("create_or_move_lead — a régua de campos obrigatórios chega aqui (#
       ],
       stages: [
         ETAPA_ORIGEM,
-        etapa({ id: ETAPA_PROPOSTA_UUID, name: "Proposta enviada", position: 3000 }),
+        etapa({ id: ETAPA_PROPOSTA_UUID, name: "Sent proposal", position: 3000 }),
       ],
       leads: [negocio("lead-1", "novo")],
     });
@@ -181,7 +181,7 @@ describe("create_or_move_lead — a régua de campos obrigatórios chega aqui (#
       ],
       stages: [
         ETAPA_ORIGEM,
-        etapa({ id: ETAPA_PROPOSTA_UUID, name: "Proposta enviada", position: 3000 }),
+        etapa({ id: ETAPA_PROPOSTA_UUID, name: "Sent proposal", position: 3000 }),
       ],
       leads: [negocio("lead-1", "novo", { custom_fields: { concorrente: "ACME" } } as never)],
     });
@@ -244,7 +244,7 @@ function ctxDoContatoPublicado(db: ReturnType<typeof makeDb>): ActionCtx {
     admin: db.client as unknown as ActionCtx["admin"],
     organizationId: ORG_ID,
     ruleId: "rule-1",
-    ruleName: "Google Meu Negócio",
+    ruleName: "Google Business Profile",
     event: {} as ActionCtx["event"],
     requestId: "req-1",
     context: { contact: { id: "contato-1", name: "Fulano" } },
@@ -258,7 +258,7 @@ describe("create_or_move_lead — gatilho de contato (#958)", () => {
       admin: db.client as unknown as ActionCtx["admin"],
       organizationId: ORG_ID,
       ruleId: "rule-1",
-      ruleName: "Google Meu Negócio",
+      ruleName: "Google Business Profile",
       event: {} as ActionCtx["event"],
       requestId: "req-1",
       context: { contact: { id: "contato-1", name: "Fulano" } },
@@ -267,7 +267,7 @@ describe("create_or_move_lead — gatilho de contato (#958)", () => {
 
   it("contato que já tem negócio aberto no funil de destino: MOVE, não duplica", async () => {
     const db = makeDb({ contacts: [{ id: "contato-1", organization_id: ORG_ID }],
-      pipelines: [funilRow({ id: PIPE, name: "Funil" })],
+      pipelines: [funilRow({ id: PIPE, name: "Pipeline" })],
       stages: [ETAPA_ORIGEM, ETAPA_DESTINO],
       leads: [negocio("lead-1", "novo", { contact_id: "contato-1", status: "open" } as Partial<
         Parameters<typeof negocio>[2]
@@ -286,7 +286,7 @@ describe("create_or_move_lead — gatilho de contato (#958)", () => {
 
   it("contato SEM negócio no funil de destino: cria, como antes", async () => {
     const db = makeDb({ contacts: [{ id: "contato-1", organization_id: ORG_ID }],
-      pipelines: [funilRow({ id: PIPE, name: "Funil" })],
+      pipelines: [funilRow({ id: PIPE, name: "Pipeline" })],
       stages: [ETAPA_ORIGEM, ETAPA_DESTINO],
       leads: [],
     });
@@ -302,7 +302,7 @@ describe("create_or_move_lead — gatilho de contato (#958)", () => {
 
   it("o lead fica no contexto para a ação seguinte da regra — fim do missing_input", async () => {
     const db = makeDb({ contacts: [{ id: "contato-1", organization_id: ORG_ID }],
-      pipelines: [funilRow({ id: PIPE, name: "Funil" })],
+      pipelines: [funilRow({ id: PIPE, name: "Pipeline" })],
       stages: [ETAPA_ORIGEM, ETAPA_DESTINO],
       leads: [],
     });
@@ -334,7 +334,7 @@ describe("create_or_move_lead — gatilho de contato (#958)", () => {
 describe("create_or_move_lead — o contexto publicado é a linha inteira", () => {
   it("move: as tags do negócio sobrevivem no contexto para a ação seguinte", async () => {
     const db = makeDb({ contacts: [{ id: "contato-1", organization_id: ORG_ID }],
-      pipelines: [funilRow({ id: PIPE, name: "Funil" })],
+      pipelines: [funilRow({ id: PIPE, name: "Pipeline" })],
       stages: [ETAPA_ORIGEM, ETAPA_DESTINO],
       leads: [
         negocio("lead-1", "novo", { contact_id: "contato-1", status: "open", tags: ["Meta_ads"], title: "Fulano" } as Partial<
@@ -356,7 +356,7 @@ describe("create_or_move_lead — o contexto publicado é a linha inteira", () =
 
   it("criação: o contexto traz a linha criada, não só o id", async () => {
     const db = makeDb({ contacts: [{ id: "contato-1", organization_id: ORG_ID }],
-      pipelines: [funilRow({ id: PIPE, name: "Funil" })],
+      pipelines: [funilRow({ id: PIPE, name: "Pipeline" })],
       stages: [ETAPA_ORIGEM, ETAPA_DESTINO],
       leads: [],
     });
@@ -455,7 +455,7 @@ function dbDoGanho(leads: Array<Record<string, unknown>> = [NEGOCIO_GANHO], extr
   return makeDb({
     contacts: [{ id: "contato-1", organization_id: ORG_ID }],
     pipelines: [
-      funilRow({ id: FUNIL_DE_VENDAS, name: "Vendas" }),
+      funilRow({ id: FUNIL_DE_VENDAS, name: "Sales" }),
       funilRow({ id: FUNIL_DE_POS_VENDA, name: "Experiência do Cliente" }),
     ],
     stages: [ETAPA_DE_GANHO, ETAPA_DE_POS_VENDA, ...extrasDeEtapa],
@@ -628,7 +628,7 @@ describe("create_or_move_lead — lead.won cria a continuação no funil de pós
     const db = makeDb({
       contacts: [{ id: "contato-1", organization_id: ORG_ID }],
       pipelines: [
-        funilRow({ id: FUNIL_DE_VENDAS, name: "Vendas" }),
+        funilRow({ id: FUNIL_DE_VENDAS, name: "Sales" }),
         funilRow({ id: FUNIL_DE_POS_VENDA, name: "Experiência do Cliente" }),
       ],
       stages: [ETAPA_DE_GANHO, ETAPA_DE_POS_VENDA],
@@ -676,7 +676,7 @@ describe("create_or_move_lead — lead.won cria a continuação no funil de pós
 
 it("CRM derivado propaga referência original sem observar ou abrir atendimento", async () => {
   originRpc.mockClear();
-  const db = makeDb({ contacts: [{ id: "contato-1", organization_id: ORG_ID }], pipelines: [funilRow({ id: PIPE, name: "Funil" })], stages: [ETAPA_ORIGEM, ETAPA_DESTINO], leads: [negocio("lead-1", "novo")] });
+  const db = makeDb({ contacts: [{ id: "contato-1", organization_id: ORG_ID }], pipelines: [funilRow({ id: PIPE, name: "Pipeline" })], stages: [ETAPA_ORIGEM, ETAPA_DESTINO], leads: [negocio("lead-1", "novo")] });
   const ctx = ctxComLead({}, db.client as unknown as ActionCtx["admin"]);
   ctx.event = { id: "evento-original", event_type: "message.received" } as ActionCtx["event"];
   ctx.context.contact = { id: "contato-1" };

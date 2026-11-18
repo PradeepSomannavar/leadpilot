@@ -26,7 +26,7 @@ const linha = (
     over.ai_agents === undefined
       ? {
           id: "a1",
-          name: over.nome === undefined ? "Atendimento" : over.nome ?? "",
+          name: over.nome === undefined ? "Support" : over.nome ?? "",
           archived_at: over.arquivado ? "2026-01-01T00:00:00Z" : null,
           published_version_id: over.publicada === undefined ? null : over.publicada,
         }

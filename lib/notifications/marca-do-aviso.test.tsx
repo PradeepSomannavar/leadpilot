@@ -79,9 +79,9 @@ describe("entregarAviso com canal", () => {
     expect(opcoes.style?.borderLeft).toBe(`3px solid ${CANAL_SEM_ICONE}`);
     const html = renderToStaticMarkup(opcoes.icon as ReactElement);
     expect(html).not.toContain("<svg");
-    expect(html).toContain("Canal");
+    expect(html).toContain("Channel");
     // O aviso continua levando para a conversa.
-    expect(opcoes.action?.label).toBe("Abrir conversa");
+    expect(opcoes.action?.label).toBe("Open conversation");
   });
 
   it("aviso SEM canal declarado sai idêntico ao de antes (lead, menção, exportação)", () => {

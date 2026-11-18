@@ -60,10 +60,10 @@ function nomesNaTela(): string[] {
 }
 
 function caixa(): HTMLInputElement {
-  return screen.getByLabelText("Só ativas") as HTMLInputElement;
+  return screen.getByLabelText("Active only") as HTMLInputElement;
 }
 
-const FRASE_DO_FILTRO = "Nenhuma campanha ativa neste período.";
+const FRASE_DO_FILTRO = "No active campaign in this period.";
 
 /** Da mais antiga para a mais nova, como a plataforma entrega. */
 const MISTURADAS = [
@@ -108,7 +108,7 @@ describe('a caixa "Só ativas" da tabela de campanhas', () => {
     render(<TabelaDeCampanhas linhas={MISTURADAS} moeda="BRL" />);
 
     fireEvent.click(caixa());
-    fireEvent.change(screen.getByLabelText("Ordenar por"), { target: { value: "mais_antigas" } });
+    fireEvent.change(screen.getByLabelText("Sort by"), { target: { value: "mais_antigas" } });
 
     expect(nomesNaTela()).toEqual(["Engajamento: Astra Mídia", "Remarketing: carrinho"]);
   });

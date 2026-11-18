@@ -89,5 +89,5 @@ export function extractAuthConfirmLink(html: string, baseUrl: string): string {
 export async function seguirLinkDeAcesso(page: Page, link: string): Promise<void> {
   await page.goto(link);
   await expect(page).toHaveURL(/\/login\/continuar/);
-  await page.getByRole("button", { name: "Continuar" }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
 }

@@ -6,7 +6,7 @@ import type { FlowGraph } from "./graph-schema";
 /** Exercises all 6 node types + all 3 edge condition variants, non-trivial positions. */
 const SAMPLE_GRAPH: FlowGraph = {
   nodes: [
-    { id: "n1", type: "trigger", label: "Início", position: { x: 12.5, y: -30 }, config: {} },
+    { id: "n1", type: "trigger", label: "Start", position: { x: 12.5, y: -30 }, config: {} },
     {
       id: "n2",
       type: "wait",
@@ -37,7 +37,7 @@ const SAMPLE_GRAPH: FlowGraph = {
     {
       id: "n5",
       type: "ai_classify",
-      label: "Classificar resposta",
+      label: "Classify reply",
       position: { x: 480, y: 260 },
       config: {
         classes: ["hot", "cold"],
@@ -49,7 +49,7 @@ const SAMPLE_GRAPH: FlowGraph = {
     {
       id: "n6",
       type: "action",
-      label: "Enviar mensagem",
+      label: "Send message",
       position: { x: 720, y: 100 },
       config: { mode: "ai_message", prompt_hint: "reforce o benefício" },
     },
@@ -174,7 +174,7 @@ describe("graphsEqual", () => {
 describe("toReactFlow — de qual bolinha a aresta sai", () => {
   const GRAFO: FlowGraph = {
     nodes: [
-      { id: "t1", type: "trigger", label: "Início", position: { x: 0, y: 0 }, config: {} },
+      { id: "t1", type: "trigger", label: "Start", position: { x: 0, y: 0 }, config: {} },
       {
         id: "c1",
         type: "condition",
@@ -189,7 +189,7 @@ describe("toReactFlow — de qual bolinha a aresta sai", () => {
           ],
         },
       },
-      { id: "fim", type: "end", label: "Fim", position: { x: 0, y: 200 }, config: { outcome: "exhausted" } },
+      { id: "fim", type: "end", label: "End", position: { x: 0, y: 200 }, config: { outcome: "exhausted" } },
     ],
     edges: [
       { id: "x1", source: "t1", target: "c1", priority: 0, condition: { type: "always" } },

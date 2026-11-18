@@ -67,20 +67,20 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   if (!authz.ok) return authz.response;
   const teto = await tetoDeEscritaDoToken(authz, "tabela_de_valores", requestId);
   if (teto) return teto;
-  const t = (texto: string) => traduzir(texto, authz.idioma ?? "pt-BR");
+  const t = (texto: string) => traduzir(texto, authz.idioma ?? "en");
   if (authz.via === "token")
-    return fail("forbidden", t("Importar planilha exige a tela."), 403, { requestId, headers });
+    return fail("forbidden", t("Importing a spreadsheet requires the screen."), 403, { requestId, headers });
 
   const { id: tabelaId } = await ctx.params;
   const org = authz.organizationId;
   const pool = getRequestPool();
   const tabela = await buscarTabelaDeValores(pool, org, tabelaId);
-  if (!tabela) return fail("not_found", t("Tabela de valores não encontrada."), 404, { requestId, headers });
+  if (!tabela) return fail("not_found", t("Price table not found."), 404, { requestId, headers });
 
   const corpo = await lerCorpoComTeto(req, IMPORT_MAX_BYTES + 64 * 1024, {
     requestId,
     headers,
-    acimaDoTeto: t("Arquivo grande demais (máximo de 2 MB)."),
+    acimaDoTeto: t("File too large (2 MB maximum)."),
   });
   if (!corpo.ok) return corpo.response;
 
@@ -88,7 +88,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   try {
     form = await corpo.corpo.formData();
   } catch {
-    return fail("validation_failed", t("Envie o formulário com o arquivo da planilha."), 422, {
+    return fail("validation_failed", t("Submit the form with the spreadsheet file."), 422, {
       requestId,
       headers,
     });
@@ -96,17 +96,17 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const arquivo = form.get("file");
   if (!(arquivo instanceof File))
-    return fail("validation_failed", t("Envie o arquivo no campo 'file'."), 422, {
+    return fail("validation_failed", t("Send the file in the 'file' field."), 422, {
       requestId,
       headers,
     });
   if (!isCsvFilename(arquivo.name) && !isXlsxFilename(arquivo.name))
-    return fail("validation_failed", t("Formato não suportado — envie .csv ou .xlsx."), 422, {
+    return fail("validation_failed", t("Unsupported format — upload a .csv or .xlsx."), 422, {
       requestId,
       headers,
     });
   if (arquivo.size > IMPORT_MAX_BYTES)
-    return fail("validation_failed", t("Arquivo grande demais (máximo de 2 MB)."), 422, {
+    return fail("validation_failed", t("File too large (2 MB maximum)."), 422, {
       requestId,
       headers,
     });
@@ -158,7 +158,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   if (previa.entram.length === 0 && !(await arquivoJaImportado(pool, org, tabelaId, chave)))
     return fail(
       "validation_failed",
-      t("Nenhuma linha da planilha pode entrar: confira o motivo de cada linha recusada."),
+      t("No row of the spreadsheet can be imported: check the reason for each rejected row."),
       422,
       {
         requestId,
@@ -229,7 +229,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     });
     return fail(
       "internal_error",
-      t("Não foi possível importar a planilha. Tente novamente."),
+      t("We couldn't import the spreadsheet. Try again."),
       500,
       { requestId, headers },
     );

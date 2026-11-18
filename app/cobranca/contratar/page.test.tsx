@@ -39,9 +39,9 @@ const montar = async (params = {}) => render(await Page({ searchParams: Promise.
 describe("primeira experiência de pagamento", () => {
   it("confirmação chega ao pagamento do plano anual, sem conta suspensa e sem escrita no GET", async () => {
     await montar();
-    expect(screen.getByRole("heading", { name: "Continue sua contratação" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Continue your subscription" })).toBeVisible();
     expect(screen.getByText(/11\.520,00.*pagamento anual de uma vez/)).toBeVisible();
-    expect(screen.queryByText("Conta suspensa")).not.toBeInTheDocument();
+    expect(screen.queryByText("Account suspended")).not.toBeInTheDocument();
     expect(h.continuation).toHaveBeenCalledWith(expect.objectContaining({ temIntencao: true, automatico: true, provedor: "asaas" }));
     expect(h.mfa).toHaveBeenCalledTimes(1);
     expect(h.banco.cadeias.every(q => q.passos.every(s => !["insert", "update", "delete"].includes(s.metodo)))).toBe(true);
@@ -63,7 +63,7 @@ describe("primeira experiência de pagamento", () => {
     async (tabela) => {
       h.falha = tabela; await montar();
       expect(screen.getByRole("alert")).toHaveTextContent("Não foi possível carregar sua contratação agora");
-      expect(screen.getByRole("link", { name: "Tentar de novo" })).toHaveAttribute("href", "/cobranca/contratar");
+      expect(screen.getByRole("link", { name: "Try again" })).toHaveAttribute("href", "/cobranca/contratar");
       expect(screen.getByRole("link", { name: "suporte@revenda.test" })).toHaveAttribute("href", "mailto:suporte@revenda.test");
       expect(h.continuation).not.toHaveBeenCalled();
       expect(h.warn).toHaveBeenCalledWith("cobranca.contratar.leitura_indisponivel", expect.objectContaining({ organizationId: ORG }));

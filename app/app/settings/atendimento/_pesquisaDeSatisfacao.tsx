@@ -48,11 +48,11 @@ export function PesquisaDeSatisfacao({
     startTransition(async () => {
       try {
         await apiClient.patch("/api/v1/settings/atendimento", { ligado: novo });
-        toast.success(t("Opção salva."));
+        toast.success(t("Option saved."));
         router.refresh();
       } catch (err) {
         setValor(!novo);
-        toast.error(err instanceof Error ? t(err.message) : t("Não consegui salvar agora."));
+        toast.error(err instanceof Error ? t(err.message) : t("I couldn't save right now."));
       }
     });
   }
@@ -63,20 +63,20 @@ export function PesquisaDeSatisfacao({
     <Card className="p-6" data-testid="pesquisa-de-satisfacao">
       <div className="flex items-start justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <Label htmlFor="pesquisa_de_satisfacao">{t("Pesquisa de satisfação ao encerrar")}</Label>
+          <Label htmlFor="pesquisa_de_satisfacao">{t("Satisfaction survey on close")}</Label>
           <p className="max-w-2xl text-xs text-muted-foreground">
             {t(
-              "Ligada, quem tem o atendimento encerrado recebe uma pergunta: de 1 a 5, como avalia o atendimento. A resposta vira nota só se vier logo em seguida: se a equipe ou a IA voltar a falar com o cliente, um número que ele mande é conversa normal. Não sai para contato bloqueado ou pessoal, nem fora do horário de envio do número.",
+              "When on, anyone whose support is closed receives a question: from 1 to 5, how they rate the support. The reply becomes a score only if it comes right after: if the team or the AI talks to the customer again, a number they send is a normal conversation. It isn't sent to blocked or personal contacts, or outside the number's sending hours.",
             )}
           </p>
           <p className="max-w-2xl text-xs" data-testid="pesquisa-de-satisfacao-estado">
             {valor
-              ? t("Ligada: a pergunta sai ao encerrar o atendimento.")
-              : t("Desligada: nenhuma pergunta sai ao encerrar.")}
+              ? t("On: the question goes out when support is closed.")
+              : t("Off: no question goes out when closing.")}
           </p>
           {!podeMudar && (
             <p className="text-xs text-muted-foreground">
-              {t("Só um administrador da organização pode mudar esta opção.")}
+              {t("Only an organization administrator can change this option.")}
             </p>
           )}
         </div>
@@ -89,28 +89,28 @@ export function PesquisaDeSatisfacao({
       </div>
 
       <div className="mt-6 border-t pt-4" data-testid="pesquisa-de-satisfacao-resultado">
-        <h3 className="text-sm font-semibold">{t("Resultado dos últimos 30 dias")}</h3>
+        <h3 className="text-sm font-semibold">{t("Results for the last 30 days")}</h3>
         {resumo === null ? (
-          <p className="mt-2 text-xs text-muted-foreground">{t("Não foi possível calcular a satisfação.")}</p>
+          <p className="mt-2 text-xs text-muted-foreground">{t("We couldn't calculate satisfaction.")}</p>
         ) : (
           <>
             <dl className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-4">
               <div>
-                <dt className="text-xs text-muted-foreground">{t("Média")}</dt>
+                <dt className="text-xs text-muted-foreground">{t("Medium")}</dt>
                 <dd className="text-2xl font-semibold tabular-nums" data-testid="pesquisa-de-satisfacao-media">
                   {resumo.media === null ? "—" : resumo.media.toLocaleString(idioma, { maximumFractionDigits: 2 })}
                 </dd>
               </div>
               <div>
-                <dt className="text-xs text-muted-foreground">{t("Respostas")}</dt>
+                <dt className="text-xs text-muted-foreground">{t("Replies")}</dt>
                 <dd className="text-2xl font-semibold tabular-nums">{resumo.respostas}</dd>
               </div>
               <div>
-                <dt className="text-xs text-muted-foreground">{t("Perguntas feitas")}</dt>
+                <dt className="text-xs text-muted-foreground">{t("Questions asked")}</dt>
                 <dd className="text-2xl font-semibold tabular-nums">{resumo.pedidos}</dd>
               </div>
               <div>
-                <dt className="text-xs text-muted-foreground">{t("Sem resposta")}</dt>
+                <dt className="text-xs text-muted-foreground">{t("No response")}</dt>
                 <dd className="text-2xl font-semibold tabular-nums">{resumo.sem_nota}</dd>
               </div>
             </dl>
@@ -133,14 +133,14 @@ export function PesquisaDeSatisfacao({
             </ul>
             <p className="mt-3 text-xs text-muted-foreground">
               {t(
-                "Quem não respondeu conta em \"Sem resposta\", nunca como nota baixa. A média usa só as respostas.",
+                "Those who didn't reply count under \"No reply\", never as a low score. The average uses only the replies.",
               )}{" "}
               {resumo.aguardando > 0
-                ? t("Há perguntas ainda esperando resposta.")
+                ? t("There are questions still waiting for a reply.")
                 : null}
             </p>
             <p className="mt-1 text-xs text-muted-foreground">
-              {t("Prazo para o cliente responder:")} {janelaHoras} h
+              {t("Deadline for the customer to reply:")} {janelaHoras} h
             </p>
           </>
         )}

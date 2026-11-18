@@ -16,10 +16,10 @@ import { traduzir } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
 const ERRO: Record<string, string> = {
-  unauthenticated: "Sua sessão expirou. Entre de novo.",
-  forbidden_tenant: "Você não está em nenhuma organização ativa.",
-  forbidden_role: "Só um administrador da organização pode mudar esta conexão.",
-  mfa_required: "Confirme o segundo fator para salvar esta mudança.",
+  unauthenticated: "Your session expired. Sign in again.",
+  forbidden_tenant: "You're not in any active organization.",
+  forbidden_role: "Only an organization admin can change this connection.",
+  mfa_required: "Confirm your second factor to save this change.",
 };
 
 export function OrigemPorHorario({ ligada, idioma }: { ligada: boolean; idioma: Idioma }) {
@@ -33,12 +33,12 @@ export function OrigemPorHorario({ ligada, idioma }: { ligada: boolean; idioma: 
     startTransition(async () => {
       const r = await definirOrigemPorHorario(novo);
       if (r.ok) {
-        toast.success(t("Conexão salva."));
+        toast.success(t("Connection saved."));
         router.refresh();
         return;
       }
       setValor(!novo);
-      toast.error(t(ERRO[r.error] ?? "Não consegui salvar agora."));
+      toast.error(t(ERRO[r.error] ?? "I couldn't save right now."));
     });
   }
 
@@ -47,11 +47,11 @@ export function OrigemPorHorario({ ligada, idioma }: { ligada: boolean; idioma: 
       <div className="flex items-start justify-between gap-4">
         <div className="flex flex-col gap-1">
           <Label htmlFor="site_origin_by_click_time">
-            {t("Deduzir a origem do site pelo horário do clique")}
+            {t("Infer the website origin from the click time")}
           </Label>
           <p className="max-w-2xl text-xs text-muted-foreground">
             {t(
-              "Quando o cliente apaga o código da mensagem, a origem se perde. Ligada, o primeiro contato novo que escrever até 10 minutos depois de um clique sem dono num link deste número recebe a origem desse clique. É um palpite, não uma prova: quem escreve na mesma hora sem ter visto o site pode receber a campanha de outra pessoa. A ficha do contato marca a origem como provável. Vem desligada.",
+              "When the customer deletes the code from the message, the origin is lost. When on, the first new contact who writes within 10 minutes of an unclaimed click on a link to this number gets that click's origin. It's a guess, not proof: someone who writes at the same time without having seen the site may get another person's campaign. The contact record marks the origin as likely. Off by default.",
             )}
           </p>
         </div>

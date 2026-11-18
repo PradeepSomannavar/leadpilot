@@ -43,15 +43,15 @@ async function login(page: Page, email: string): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(creds.password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app(\/|$)/);
 }
 
 async function importar(page: Page, arquivo: string): Promise<void> {
   await page.getByTestId("importar-funis").click();
   const dialogo = page.getByRole("dialog");
-  await dialogo.getByLabel("Arquivo de funis (.json)").setInputFiles(arquivo);
-  await dialogo.getByRole("button", { name: "Importar", exact: true }).click();
+  await dialogo.getByLabel("Pipelines file (.json)").setInputFiles(arquivo);
+  await dialogo.getByRole("button", { name: "Import", exact: true }).click();
   await expect(dialogo.getByTestId("importar-funis-resultado")).toBeVisible();
 }
 
@@ -88,7 +88,7 @@ test("exporta, aplica e reaplica o blueprint de funis sem duplicar", async ({ pa
   await page.screenshot({ path: path.join(EVIDENCIA, "blueprint-funis-01-aplicado.png") });
   await dialogo
     .getByTestId("importar-funis-resultado")
-    .getByRole("button", { name: "Fechar", exact: true })
+    .getByRole("button", { name: "Close", exact: true })
     .click();
 
   const cabecalho = page.getByRole("button", { name: NOME, exact: true });
@@ -105,7 +105,7 @@ test("exporta, aplica e reaplica o blueprint de funis sem duplicar", async ({ pa
     await page.screenshot({ path: path.join(EVIDENCIA, "blueprint-funis-02-reaplicado.png") });
     await dialogo
       .getByTestId("importar-funis-resultado")
-      .getByRole("button", { name: "Fechar", exact: true })
+      .getByRole("button", { name: "Close", exact: true })
       .click();
 
     await page.reload();

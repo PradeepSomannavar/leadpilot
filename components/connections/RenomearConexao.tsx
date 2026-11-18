@@ -51,11 +51,11 @@ export function RenomearConexao({
       await apiClient.patch(`/api/v1/channel-sessions/${channelId}/name`, {
         display_name: trimmed,
       });
-      toast.success(t("Nome interno atualizado."));
+      toast.success(t("Internal name updated."));
       setOpen(false);
       await onSaved();
     } catch (error) {
-      toast.error(error instanceof Error ? t(error.message) : t("Não foi possível salvar o nome."));
+      toast.error(error instanceof Error ? t(error.message) : t("We couldn't save the name."));
     } finally {
       setSaving(false);
     }
@@ -65,7 +65,7 @@ export function RenomearConexao({
     <>
       <Button variant="outline" size="sm" onClick={abrirDialogo}>
         <PencilSimple size={14} aria-hidden />
-        {t("Renomear")}
+        {t("Rename")}
       </Button>
       <Dialog
         open={open}
@@ -73,13 +73,13 @@ export function RenomearConexao({
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{t("Nome interno da conexão")}</DialogTitle>
+            <DialogTitle>{t("Internal connection name")}</DialogTitle>
             <DialogDescription>
-              {t("Só a sua equipe vê este nome. O nome público no provedor não muda.")}
+              {t("Only your team sees this name. The public name at the provider doesn't change.")}
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-2">
-            <Label htmlFor={`connection-name-${channelId}`}>{t("Nome interno")}</Label>
+            <Label htmlFor={`connection-name-${channelId}`}>{t("Internal name")}</Label>
             <Input
               id={`connection-name-${channelId}`}
               value={name}
@@ -89,15 +89,15 @@ export function RenomearConexao({
               onKeyDown={(event) => {
                 if (event.key === "Enter") void save();
               }}
-              placeholder={t("Ex.: WA | Fixo 7906")}
+              placeholder={t("E.g.: WA | Landline 7906")}
             />
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setOpen(false)} disabled={saving}>
-              {t("Cancelar")}
+              {t("Cancel")}
             </Button>
             <Button onClick={() => void save()} disabled={saving || !name.trim()}>
-              {saving ? t("Salvando…") : t("Salvar")}
+              {saving ? t("Saving…") : t("Save")}
             </Button>
           </DialogFooter>
         </DialogContent>

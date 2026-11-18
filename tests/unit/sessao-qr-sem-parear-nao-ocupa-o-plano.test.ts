@@ -443,7 +443,7 @@ describe("a faixa — sessão sem número não é conexão caída", () => {
     const caidas = await listarConexoesCaidas(b.admin as never, ORG);
 
     expect(caidas.map((c) => c.id)).toEqual([PAREADA]);
-    expect(caidas.every((c) => c.apelido !== "sem nome")).toBe(true);
+    expect(caidas.every((c) => c.apelido !== "no name")).toBe(true);
   });
 
   it("⭐ canal caído COM apelido e sem número gravado CONTINUA na faixa", async () => {

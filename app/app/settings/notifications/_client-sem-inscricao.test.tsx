@@ -129,7 +129,7 @@ describe("sem inscrição, a tela diz a causa sem tirar o aviso com a aba aberta
     expect(aviso?.getAttribute("data-motivo")).toBe("sem_service_worker");
     expect(aviso?.getAttribute("role")).toBe("status");
     expect(container.textContent).toContain(
-      "Este navegador não registrou o service worker dos avisos: com o site fechado, este aparelho não recebe aviso.",
+      "This browser didn't register the alerts service worker: with the site closed, this device doesn't receive alerts.",
     );
     expect(interruptorDoPush(container)?.getAttribute("aria-checked")).toBe("true");
     expect(container.innerHTML).toContain('data-testid="alerts-toggle"');
@@ -162,7 +162,7 @@ describe("sem inscrição, a tela diz a causa sem tirar o aviso com a aba aberta
     fetchFalso.mockImplementation(async (...args: unknown[]) => {
       const init = args[1] as RequestInit | undefined;
       if (init?.method === "PUT")
-        return new Response(JSON.stringify({ error: { message: "Campos inválidos." } }), {
+        return new Response(JSON.stringify({ error: { message: "Invalid fields." } }), {
           status: 422,
         });
       return new Response(JSON.stringify({ data: { enabled: true, public_key: "AAAA" } }), {
@@ -177,10 +177,10 @@ describe("sem inscrição, a tela diz a causa sem tirar o aviso com a aba aberta
     const aviso = container.querySelector('[data-testid="push-recusado"]');
     expect(aviso?.getAttribute("data-motivo")).toBe("recusado");
     expect(container.textContent).toContain(
-      "O servidor recusou a inscrição deste aparelho, então os avisos não vão chegar: o interruptor de Push voltou a ficar desligado.",
+      "The server rejected this device's subscription, so alerts won't arrive: the Push switch went back to off.",
     );
     // A frase que a rota mandou também aparece — é o que a #3157 consertou.
-    expect(container.textContent).toContain("Campos inválidos.");
+    expect(container.textContent).toContain("Invalid fields.");
     expect(container.innerHTML).toContain('data-testid="alerts-enable"');
   });
 

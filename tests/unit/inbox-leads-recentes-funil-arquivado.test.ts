@@ -84,8 +84,8 @@ describe("crm-summary: leads recentes", () => {
     const banco = bancoFalso({
       contacts: [{ id: CONTATO, organization_id: ORG }],
       crm_leads: [
-        lead("lead-arquivado", { name: "Funil antigo", is_archived: true }, "Novo"),
-        lead("lead-ativo", { name: "GMN Advogados", is_archived: false }, "Novo"),
+        lead("lead-arquivado", { name: "Funil antigo", is_archived: true }, "New"),
+        lead("lead-ativo", { name: "GMN Advogados", is_archived: false }, "New"),
       ],
     });
     vi.mocked(createClient).mockResolvedValue(banco as never);
@@ -98,7 +98,7 @@ describe("crm-summary: leads recentes", () => {
 
     expect(res.status).toBe(200);
     expect(body.data.leads.map((l) => [l.id, l.funil_nome, l.etapa_nome])).toEqual([
-      ["lead-ativo", "GMN Advogados", "Novo"],
+      ["lead-ativo", "GMN Advogados", "New"],
     ]);
     // Sem `!inner` o PostgREST real não derruba o lead: anula o embed.
     expect(banco.selects.join("|")).toContain("crm_pipelines!inner");

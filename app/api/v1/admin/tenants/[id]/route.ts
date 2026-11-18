@@ -216,7 +216,7 @@ export async function PATCH(
   }
   const parsed = tenantSchema.safeParse(raw);
   if (!parsed.success) {
-    return fail("validation_failed", "Dados inválidos", 400, {
+    return fail("validation_failed", "Invalid data", 400, {
       requestId,
       details: parsed.error.flatten(),
     });

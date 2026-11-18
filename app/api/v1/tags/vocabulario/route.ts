@@ -50,7 +50,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const auth = await requireRole("manager", { requestId, resource: "settings_tags" });
   if (!auth.ok) return auth.response;
   if (await mfaEmDivida())
-    return fail("mfa_required", "Confirme a verificação em duas etapas.", 403, { requestId });
+    return fail("mfa_required", "Confirm two-step verification.", 403, { requestId });
 
   if (req.nextUrl.searchParams.has("page") || req.nextUrl.searchParams.has("busca")) {
     const parsed = tagsPageQuerySchema.safeParse({
@@ -100,11 +100,11 @@ export async function POST(req: NextRequest): Promise<Response> {
   const auth = await requireRole("manager", { requestId, resource: "settings_tags" });
   if (!auth.ok) return auth.response;
   if (await mfaEmDivida())
-    return fail("mfa_required", "Confirme a verificação em duas etapas.", 403, { requestId });
+    return fail("mfa_required", "Confirm two-step verification.", 403, { requestId });
 
   const parsed = vocabularioDeTagsSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return fail("validation_failed", "Confira a etiqueta, o novo nome e a cor.", 422, {
+    return fail("validation_failed", "Check the tag, the new name, and the color.", 422, {
       requestId,
       details: parsed.error.issues.map((i) => ({ path: i.path.join("."), message: i.message })),
     });
@@ -127,7 +127,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     });
     const pagina = tagsPageResultSchema.safeParse(achadas);
     if (erroDaBusca || !pagina.success)
-      return fail("internal_error", "Não foi possível concluir a operação.", 500, { requestId });
+      return fail("internal_error", "The operation couldn't be completed.", 500, { requestId });
     const chave = destino.trim().toLowerCase();
     if (!pagina.data.items.some((linha) => linha.tag.trim().toLowerCase() === chave))
       return fail("destino_inexistente", "A etiqueta de destino não existe nesta organização.", 422, { requestId });
@@ -150,8 +150,8 @@ export async function POST(req: NextRequest): Promise<Response> {
     if (error.code === "42501")
       return fail("forbidden", "Esta sessão não pode mudar as etiquetas da organização.", 403, { requestId });
     if (error.code === "22023")
-      return fail("validation_failed", "Confira a etiqueta, o novo nome e a cor.", 422, { requestId });
-    return fail("internal_error", "Não foi possível concluir a operação.", 500, { requestId });
+      return fail("validation_failed", "Check the tag, the new name, and the color.", 422, { requestId });
+    return fail("internal_error", "The operation couldn't be completed.", 500, { requestId });
   }
 
   const resultado = (data ?? {}) as Record<string, unknown>;

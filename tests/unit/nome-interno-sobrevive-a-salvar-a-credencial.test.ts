@@ -152,7 +152,7 @@ const CAMINHOS = [
       ),
   },
   {
-    nome: "provedor parceiro",
+    nome: "partner provider",
     provider: PARTNER_CHANNEL_PROVIDER,
     salvar: () =>
       salvarParceiro(pedido("/api/v1/channels/partner", "POST", { account_id: "conta-1", api_key: "k".repeat(20) })),

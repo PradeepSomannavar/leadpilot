@@ -84,13 +84,13 @@ export function UsageFilters({ agents, kinds, initial }: Props) {
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
       <div className="space-y-1">
-        <Label className="text-xs text-muted-foreground">{t("Agente")}</Label>
+        <Label className="text-xs text-muted-foreground">{t("Agent")}</Label>
         <Select value={agentId} onValueChange={setAgentId}>
           <SelectTrigger>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={ALL_AGENTS}>{t("Todos")}</SelectItem>
+            <SelectItem value={ALL_AGENTS}>{t("All")}</SelectItem>
             {agents.map((a) => (
               <SelectItem key={a.id} value={a.id}>
                 {a.name}
@@ -101,13 +101,13 @@ export function UsageFilters({ agents, kinds, initial }: Props) {
       </div>
 
       <div className="space-y-1">
-        <Label className="text-xs text-muted-foreground">{t("Tipo de uso")}</Label>
+        <Label className="text-xs text-muted-foreground">{t("Usage type")}</Label>
         <Select value={kind} onValueChange={setKind}>
           <SelectTrigger>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">{t("Todas")}</SelectItem>
+            <SelectItem value="all">{t("All")}</SelectItem>
             {kindOptions.map((o) => (
               <SelectItem key={o.value} value={o.value}>
                 {o.label}
@@ -119,7 +119,7 @@ export function UsageFilters({ agents, kinds, initial }: Props) {
 
       <div className="space-y-1">
         <Label htmlFor="usage-from" className="text-xs text-muted-foreground">
-          {t("De")}
+          {t("Of")}
         </Label>
         <Input
           id="usage-from"
@@ -131,7 +131,7 @@ export function UsageFilters({ agents, kinds, initial }: Props) {
 
       <div className="space-y-1">
         <Label htmlFor="usage-to" className="text-xs text-muted-foreground">
-          {t("Até")}
+          {t("Until")}
         </Label>
         <Input
           id="usage-to"

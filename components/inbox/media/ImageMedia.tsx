@@ -57,7 +57,7 @@ export function ImageMedia({ messageId, alt, src: fonte }: Props) {
   if (state === "error")
     return (
       <div className="w-64 max-w-full aspect-[4/3]">
-        <MediaUnavailable kind="Imagem" className="h-full w-full" />
+        <MediaUnavailable kind="Image" className="h-full w-full" />
       </div>
     );
 
@@ -66,7 +66,7 @@ export function ImageMedia({ messageId, alt, src: fonte }: Props) {
       <div className="relative w-64 max-w-full">
       <button
         type="button"
-        aria-label={t("Ampliar imagem")}
+        aria-label={t("Zoom image")}
         onClick={() => setOpen(true)}
         disabled={state !== "ready"}
         aria-disabled={state !== "ready"}
@@ -82,8 +82,8 @@ export function ImageMedia({ messageId, alt, src: fonte }: Props) {
         <a
           href={baixar}
           download
-          aria-label={t("Baixar imagem")}
-          title={t("Baixar imagem")}
+          aria-label={t("Download image")}
+          title={t("Download image")}
           className="absolute bottom-1.5 right-1.5 flex items-center justify-center rounded-full bg-black/55 p-1.5 text-white transition-opacity hover:bg-black/75 focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:min-h-11 pointer-coarse:min-w-11"
         >
           <DownloadSimple size={16} aria-hidden />
@@ -103,7 +103,7 @@ export function ImageMedia({ messageId, alt, src: fonte }: Props) {
             <button
               type="button"
               onClick={() => setAmpliada((v) => !v)}
-              aria-label={ampliada ? t("Reduzir imagem") : t("Ampliar imagem")}
+              aria-label={ampliada ? t("Shrink image") : t("Zoom image")}
               className={cn(
                 "block w-full rounded-lg focus-visible:outline-2 focus-visible:outline-ring",
                 ampliada ? "cursor-zoom-out" : "cursor-zoom-in",
@@ -126,7 +126,7 @@ export function ImageMedia({ messageId, alt, src: fonte }: Props) {
               className="mx-auto mt-2 flex w-fit items-center gap-2 rounded-md bg-background px-4 py-2 text-sm font-medium text-foreground shadow-sm hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
             >
               <DownloadSimple size={16} aria-hidden />
-              {t("Baixar")}
+              {t("Download")}
             </a>
           )}
         </DialogContent>

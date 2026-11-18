@@ -42,26 +42,26 @@ export function FormularioDeDestinosInternos({ listaInicial, vemDoPiso }: Props)
       // A entrada recusada volta NOMEADA. "Valor inválido" mandaria o operador
       // conferir dez linhas para achar a que tem um espaço no meio.
       if ("invalidas" in r && r.invalidas && r.invalidas.length > 0) {
-        setErro(`${t("Não entendi estas linhas:")} ${r.invalidas.join(", ")}`);
+        setErro(`${t("I didn't understand these lines:")} ${r.invalidas.join(", ")}`);
         return;
       }
-      setErro(t(ehRecusaDeEscrita(r.error) ? MENSAGEM_DA_RECUSA_DE_ESCRITA[r.error] : "Não deu para salvar. Tente de novo em instantes."));
+      setErro(t(ehRecusaDeEscrita(r.error) ? MENSAGEM_DA_RECUSA_DE_ESCRITA[r.error] : "Couldn't save. Try again in a moment."));
     });
   }
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t("Endereços liberados")}</CardTitle>
+        <CardTitle>{t("Allowed addresses")}</CardTitle>
         <CardDescription>
           {t(
-            "Por padrão esta instalação não fala com a própria rede: um endereço como 10.0.0.5 ou 192.168.1.20 é recusado antes de qualquer arquivo ou chave sair daqui. O que estiver nesta lista deixa de ser recusado — e só isso: o endereço continua precisando ser https em produção, e continua valendo só para o que a INSTALAÇÃO configura. O endereço que uma empresa escolhe no painel dela segue sem poder apontar para dentro, esteja aqui ou não.",
+            "By default, this installation doesn't talk to its own network: an address like 10.0.0.5 or 192.168.1.20 is refused before any file or key leaves here. What's on this list stops being refused — and only that: the address still needs to be https in production, and it still only applies to what the INSTALLATION configures. The address a company chooses in its own panel still can't point inward, whether it's here or not.",
           )}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="space-y-1.5">
-          <Label htmlFor="destinos">{t("Um endereço por linha")}</Label>
+          <Label htmlFor="destinos">{t("One address per line")}</Label>
           <Textarea
             id="destinos"
             data-testid="destinos-internos"
@@ -73,7 +73,7 @@ export function FormularioDeDestinosInternos({ listaInicial, vemDoPiso }: Props)
           />
           <p className="text-xs text-muted-foreground">
             {t(
-              "Aceita um IP (10.1.2.7) ou uma faixa (10.1.0.0/16). Nome de máquina não entra: o que se confere é o endereço para o qual o nome aponta na hora, e não o nome.",
+              "Accepts an IP (10.1.2.7) or a range (10.1.0.0/16). Hostnames aren't accepted: what's checked is the address the name points to at the time, not the name.",
             )}
           </p>
         </div>
@@ -90,18 +90,18 @@ export function FormularioDeDestinosInternos({ listaInicial, vemDoPiso }: Props)
             className="rounded-md border border-border bg-muted/30 p-3 text-xs text-muted-foreground"
           >
             {t(
-              "Esta lista ainda vem do arquivo de configuração do servidor, porque nunca foi salva por aqui. Ao salvar, passa a valer o que está nesta tela, e o arquivo deixa de ser consultado.",
+              "This list still comes from the server's configuration file, because it has never been saved here. Once you save, what's on this screen takes effect, and the file stops being read.",
             )}
           </p>
         ) : null}
 
         <div className="flex items-center gap-3">
           <Button onClick={salvar} disabled={pendente} data-testid="salvar-destinos">
-            {pendente ? t("Salvando…") : t("Salvar")}
+            {pendente ? t("Saving…") : t("Save")}
           </Button>
           {salvo && !erro ? (
             <span className="text-sm text-muted-foreground" role="status">
-              {t("Lista salva.")}
+              {t("List saved.")}
             </span>
           ) : null}
         </div>
@@ -114,7 +114,7 @@ export function FormularioDeDestinosInternos({ listaInicial, vemDoPiso }: Props)
 
         <p className="rounded-md border border-amber-300/60 bg-amber-50 px-4 py-3 text-sm dark:border-amber-500/30 dark:bg-amber-950/20">
           {t(
-            "Cada endereço aqui é uma porta que este servidor passa a poder abrir para dentro da própria rede, levando junto a chave da instalação. Declare o endereço do serviço que você mesmo colocou lá — nunca uma faixa inteira por conveniência.",
+            "Each address here is a door this server can open into its own network, carrying the installation's key along with it. Declare the address of the service you put there yourself — never a whole range for convenience.",
           )}
         </p>
       </CardContent>

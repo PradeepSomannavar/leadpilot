@@ -84,7 +84,7 @@ describe("tenantSchema", () => {
       currency: "BRL",
       media_retention_days: 90,
       media_retention_enforced: true,
-      lost_reasons_extra: ["Sem orçamento"],
+      lost_reasons_extra: ["No budget"],
     });
     expect(r.success).toBe(true);
     // Zod ignora chave desconhecida; o que importa é ela NÃO sair do parse —
@@ -141,7 +141,7 @@ describe("pipelineConfigPatchSchema", () => {
 
   it("accepts partial vocabulary patch", () => {
     const r = pipelineConfigPatchSchema.safeParse({
-      vocabulary: { lead: "Cliente", won: "Pago" },
+      vocabulary: { lead: "Client", won: "Pago" },
     });
     expect(r.success).toBe(true);
   });
@@ -156,7 +156,7 @@ describe("pipelineConfigPatchSchema", () => {
   it("accepts well-formed fields", () => {
     const r = pipelineConfigPatchSchema.safeParse({
       fields: [{ key: "size", label: "Tamanho", type: "text" }],
-      lost_reasons: ["Concorrente", "Preço"],
+      lost_reasons: ["Concorrente", "Price"],
     });
     expect(r.success).toBe(true);
   });
@@ -182,7 +182,7 @@ describe("pipelineConfigPatchSchema — reabertura (#1538)", () => {
 
 describe("pipelineConfigPatchSchema — motivos de perda com categoria (#1537)", () => {
   it("continua aceitando lost_reasons só de texto — nenhum funil migra dado", () => {
-    const r = pipelineConfigPatchSchema.safeParse({ lost_reasons: ["Preço", "Sem perfil"] });
+    const r = pipelineConfigPatchSchema.safeParse({ lost_reasons: ["Price", "Sem perfil"] });
     expect(r.success).toBe(true);
   });
 
@@ -209,7 +209,7 @@ describe("pipelineConfigPatchSchema — motivos de perda com categoria (#1537)",
   });
 
   it("recusa objeto sem label e o teto de 50 motivos continua valendo", () => {
-    expect(pipelineConfigPatchSchema.safeParse({ lost_reasons: [{ categoria: "Cliente" }] }).success).toBe(
+    expect(pipelineConfigPatchSchema.safeParse({ lost_reasons: [{ categoria: "Client" }] }).success).toBe(
       false,
     );
     expect(
@@ -259,7 +259,7 @@ describe("pipelineConfigPatchSchema — entrada do Inbox por funil (#3011)", () 
   });
 
   it("não mexe em quem não tem a chave — ausente é o comportamento de hoje", () => {
-    const r = pipelineConfigPatchSchema.safeParse({ vocabulary: { lead: "Cliente" } });
+    const r = pipelineConfigPatchSchema.safeParse({ vocabulary: { lead: "Client" } });
     expect(r.success && r.data.entrada_do_inbox).toBeUndefined();
   });
 });

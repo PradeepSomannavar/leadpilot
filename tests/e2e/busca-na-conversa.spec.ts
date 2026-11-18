@@ -106,7 +106,7 @@ async function login(page: Page): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(creds.users.agent!.email);
   await page.locator("#password").fill(creds.password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app\//);
 }
 
@@ -183,7 +183,7 @@ test.describe("busca dentro da conversa", () => {
     await expect(bolhas(page)).toHaveCount(MENSAGENS_A.length, { timeout: 30_000 });
 
     // ── abrir a busca pela lupa
-    const lupa = page.getByRole("button", { name: "Buscar nesta conversa" });
+    const lupa = page.getByRole("button", { name: "Search this conversation" });
     await expect(lupa).toHaveAttribute("aria-expanded", "false");
     // A lupa acrescenta ~38px à barra. A barra PODE quebrar (ver o comentário
     // dela no ConversationHeader); a pergunta é se é a LUPA que a faz quebrar.
@@ -219,7 +219,7 @@ test.describe("busca dentro da conversa", () => {
       .toBe(barra.semLupa);
 
     await lupa.click();
-    const campo = page.getByRole("searchbox", { name: "Buscar nas mensagens carregadas" });
+    const campo = page.getByRole("searchbox", { name: "Search loaded messages" });
     await expect(campo).toBeVisible();
     await expect(campo, "o campo abre com o foco").toBeFocused();
     await expect(lupa).toHaveAttribute("aria-expanded", "true");
@@ -228,7 +228,7 @@ test.describe("busca dentro da conversa", () => {
     await campo.fill(TERMO);
     const contador = page
       .getByRole("status")
-      .filter({ hasText: "Resultados nas mensagens carregadas" });
+      .filter({ hasText: "Results in loaded messages" });
     await expect(contador).toHaveText(/Resultados nas mensagens carregadas:\s*2$/);
     await expect(page.locator('[data-search-match="true"]')).toHaveCount(2);
 
@@ -269,7 +269,7 @@ test.describe("busca dentro da conversa", () => {
     await campo.fill(TERMO);
     await expect(page.locator('[data-search-match="true"]')).toHaveCount(2);
 
-    const buscaDaLista = page.getByLabel("Buscar conversas", { exact: true });
+    const buscaDaLista = page.getByLabel("Search conversations", { exact: true });
     await buscaDaLista.fill(NOME_B);
     await itemDaLista(page, conversaB).click();
     await expect(itemDaLista(page, conversaB)).toHaveAttribute("aria-current", "true");
@@ -282,7 +282,7 @@ test.describe("busca dentro da conversa", () => {
       page.locator('[data-search-match="true"]'),
       "a conversa B tem o termo e ganhou a marca da busca feita em A",
     ).toHaveCount(0);
-    const lupaB = page.getByRole("button", { name: "Buscar nesta conversa" });
+    const lupaB = page.getByRole("button", { name: "Search this conversation" });
     await expect(lupaB).toHaveAttribute("aria-expanded", "false");
     await page.screenshot({ path: path.join(EVIDENCE, "2-outra-conversa-sem-busca.png") });
 
@@ -329,7 +329,7 @@ test.describe("perguntar ao acervo no painel da conversa", () => {
 
     if (count === 0) {
       await expect(page.getByTestId("acervo-motivo")).toHaveText(
-        "Este acervo ainda não tem material publicado.",
+        "This library doesn't have published material yet.",
         {
           timeout: 30_000,
         },
@@ -343,7 +343,7 @@ test.describe("perguntar ao acervo no painel da conversa", () => {
           .first(),
       ).toBeVisible({ timeout: 30_000 });
       await expect(
-        page.getByTestId("acervo-erro").filter({ hasText: "Não consegui consultar o acervo." }),
+        page.getByTestId("acervo-erro").filter({ hasText: "I couldn't query the library." }),
       ).toHaveCount(0);
     }
 

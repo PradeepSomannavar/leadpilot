@@ -211,7 +211,7 @@ describe("a compatibilidade do resultado da validacao", () => {
         position: { x: 0, y: 0 },
         config: { mode: "text", body: "Oi" },
       },
-      { id: "f", type: "end", label: "Fim", position: { x: 0, y: 0 }, config: { outcome: "exhausted" } },
+      { id: "f", type: "end", label: "End", position: { x: 0, y: 0 }, config: { outcome: "exhausted" } },
     ],
     edges: [
       { id: "e0", source: "t", target: "a", priority: 0, condition: { type: "always" } },

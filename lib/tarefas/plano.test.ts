@@ -23,7 +23,7 @@ const OUTRO = "77777777-0000-4000-8000-000000000007";
 
 const PLANO_3_PASSOS = {
   id: PLANO,
-  nome: "Proposta enviada",
+  nome: "Sent proposal",
   descricao: "Sequência de retorno da proposta comercial",
   passos: [
     {

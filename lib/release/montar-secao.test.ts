@@ -58,7 +58,7 @@ describe("montarSecao — o que a TELA da VPS vai mostrar", () => {
     // Se o aviso também ficasse no corpo, a tela o mostraria duas vezes — e a
     // segunda sem a distinção entre "aviso" e "changelog geral".
     expect(s.body).not.toContain("Edite o arquivo A.");
-    expect(s.body).not.toContain("Requer atenção");
+    expect(s.body).not.toContain("Requires attention");
   });
 
   it("nenhuma marcação sobra depois da conversão que a tela faz", () => {

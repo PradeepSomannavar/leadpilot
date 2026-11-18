@@ -59,10 +59,10 @@
  * não na tela, para todas as telas pedirem a MESMA tradução —
  * `lib/i18n/dicionario.ts` já tem esta chave com o espanhol.
  */
-export const ROTULO_ATENDENTE_SEM_NOME = "Atendente sem nome";
+export const ROTULO_ATENDENTE_SEM_NOME = "Agent with no name";
 
 /** A chave i18n do prefixo de quem tem id mas nenhum nome: `Atendente 7K2P`. */
-export const ROTULO_ATENDENTE = "Atendente";
+export const ROTULO_ATENDENTE = "Agent";
 
 /** O `t` do `useT()` (`lib/i18n/IdiomaProvider.tsx`): chave → texto no idioma. */
 export type Tradutor = (texto: string) => string;

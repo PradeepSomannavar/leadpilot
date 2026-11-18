@@ -297,7 +297,7 @@ describe("#3084 — POST com CPF repetido vira 409 contact_exists", () => {
       status: 409,
       code: "contact_exists",
       details: { contact_id: EXISTENTE },
-      message: "Já existe um contato com este CPF.",
+      message: "A contact with this CPF already exists.",
     });
 
     // O insert levou o hash do CPF; a releitura repetiu o filtro por organização
@@ -384,7 +384,7 @@ describe("#3084 — PATCH com e-mail repetido vira 409 contact_exists", () => {
       status: 409,
       code: "contact_exists",
       details: { contact_id: NOVO },
-      message: "Já existe um contato com este e-mail.",
+      message: "A contact with this email already exists.",
     });
 
     // O PATCH grava por `email`; a releitura usa a coluna GENERATED
@@ -497,7 +497,7 @@ describe("#3084 — PATCH pela tela reenvia o telefone do próprio contato", () 
       status: 409,
       code: "contact_exists",
       details: { contact_id: NOVO },
-      message: "Já existe um contato com este e-mail.",
+      message: "A contact with this email already exists.",
     });
   });
 

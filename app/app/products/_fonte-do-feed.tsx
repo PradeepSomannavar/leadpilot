@@ -49,7 +49,7 @@ export function FonteDoFeed({ fonte, podeEditar }: { fonte: FonteDoFeedNaTela | 
         setConferido({ ...corpo.data.resumo, recusa: corpo.data.recusa ?? null });
       } else {
         setConferido(null);
-        toast.success(t("Catálogo sincronizado com o feed."));
+        toast.success(t("Catalog synced with the feed."));
         router.refresh();
       }
     } catch (e) {
@@ -61,41 +61,41 @@ export function FonteDoFeed({ fonte, podeEditar }: { fonte: FonteDoFeedNaTela | 
 
   return (
     <section className="mb-6 rounded-lg border p-4 text-sm" data-testid="fonte-do-feed">
-      <h2 className="font-medium">{t("Catálogo por feed")}</h2>
+      <h2 className="font-medium">{t("Catalog by feed")}</h2>
       <p className="mt-1 text-muted-foreground">
         {t(
-          "O sistema de estoque da revenda publica a lista de produtos num endereço, e o catálogo acompanha sozinho a cada 2 horas. Produto que sai do feed é desativado, nunca apagado.",
+          "The reseller's inventory system publishes the product list at an address, and the catalog follows it on its own every 2 hours. A product that leaves the feed is deactivated, never deleted.",
         )}
       </p>
 
       {fonte ? (
         <div className="mt-3 space-y-1" data-testid="estado-do-feed">
           <p className="break-all">
-            <span className="text-muted-foreground">{t("Endereço:")}</span> {fonte.url}
+            <span className="text-muted-foreground">{t("Address:")}</span> {fonte.url}
           </p>
           <p>
-            <span className="text-muted-foreground">{t("Última leitura:")}</span>{" "}
-            {fonte.ultimaLeitura ?? t("ainda não leu")}
+            <span className="text-muted-foreground">{t("Last read:")}</span>{" "}
+            {fonte.ultimaLeitura ?? t("not read yet")}
           </p>
           {fonte.resumo ? (
             <p data-testid="resumo-do-feed">
-              {fonte.resumo.criados} {t("novos")} · {fonte.resumo.atualizados} {t("atualizados")} ·{" "}
-              {fonte.resumo.desativados} {t("desativados")} · {fonte.resumo.erros} {t("com erro")}
+              {fonte.resumo.criados} {t("new")} · {fonte.resumo.atualizados} {t("updated")} ·{" "}
+              {fonte.resumo.desativados} {t("deactivated")} · {fonte.resumo.erros} {t("with error")}
             </p>
           ) : null}
           {fonte.falhasSeguidas > 0 ? (
             <p className="rounded-md bg-destructive/10 p-2 text-destructive" role="alert" data-testid="falha-do-feed">
-              {t("A leitura do feed falhou {n} vez(es) seguida(s). Nada foi desativado por causa disso.").replace(
+              {t("Reading the feed failed {n} time(s) in a row. Nothing was deactivated because of it.").replace(
                 "{n}",
                 String(fonte.falhasSeguidas),
               )}{" "}
-              {fonte.ultimoErro ? `${t("Último motivo:")} ${fonte.ultimoErro}` : null}
+              {fonte.ultimoErro ? `${t("Last reason:")} ${fonte.ultimoErro}` : null}
             </p>
           ) : null}
         </div>
       ) : (
         <p className="mt-3 text-muted-foreground" data-testid="sem-feed">
-          {t("Nenhum feed cadastrado nesta empresa.")}
+          {t("No feed registered in this company.")}
         </p>
       )}
 
@@ -108,7 +108,7 @@ export function FonteDoFeed({ fonte, podeEditar }: { fonte: FonteDoFeedNaTela | 
               setConferido(null);
             }}
             placeholder="https://"
-            aria-label={t("Endereço do feed")}
+            aria-label={t("Feed address")}
             className="h-9 w-full max-w-md rounded-md border px-3"
             data-testid="url-do-feed"
           />
@@ -118,7 +118,7 @@ export function FonteDoFeed({ fonte, podeEditar }: { fonte: FonteDoFeedNaTela | 
               setFormato(e.target.value === "csv" ? "csv" : "json");
               setConferido(null);
             }}
-            aria-label={t("Formato do feed")}
+            aria-label={t("Feed format")}
             className="h-9 rounded-md border px-2"
             data-testid="formato-do-feed"
           >
@@ -131,24 +131,24 @@ export function FonteDoFeed({ fonte, podeEditar }: { fonte: FonteDoFeedNaTela | 
             onClick={() => void enviar(true)}
             data-testid="conferir-feed"
           >
-            {t("Conferir")}
+            {t("Check")}
           </Button>
           <Button disabled={ocupado || conferido === null || conferido.recusa !== null} onClick={() => void enviar(false)} data-testid="sincronizar-feed">
-            {t("Sincronizar")}
+            {t("Sync")}
           </Button>
         </div>
       ) : null}
 
       {conferido ? (
         <p className="mt-2 text-muted-foreground" data-testid="plano-do-feed">
-          {t("Se sincronizar agora:")} {conferido.criar} {t("novos")} · {conferido.atualizar} {t("atualizados")} ·{" "}
-          {conferido.desativar} {t("desativados")} · {conferido.inalterados} {t("sem mudança")} · {conferido.erros}{" "}
-          {t("com erro")}
+          {t("If synced now:")} {conferido.criar} {t("new")} · {conferido.atualizar} {t("updated")} ·{" "}
+          {conferido.desativar} {t("deactivated")} · {conferido.inalterados} {t("no change")} · {conferido.erros}{" "}
+          {t("with error")}
         </p>
       ) : null}
       {conferido?.recusa ? (
         <p className="mt-2 rounded-md bg-destructive/10 p-2 text-destructive" role="alert" data-testid="recusa-do-feed">
-          {t("Esta leitura não será aplicada:")} {conferido.recusa}
+          {t("This read won't be applied:")} {conferido.recusa}
         </p>
       ) : null}
     </section>

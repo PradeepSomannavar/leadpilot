@@ -17,18 +17,18 @@ vi.mock("@/hooks/external-db/useDadosExternos", () => ({
 }));
 
 const NADA_LIBERADO =
-  "Nenhuma tabela liberada ainda. Marque acima, em “O que o assistente pode ver”, as que podem ser lidas.";
+  "No table allowed yet. Check above, in “What the assistant can see”, the ones that can be read.";
 
 describe("ExploradorDeDados — catálogo vazio", () => {
   it("em modo lista, diz que nada foi liberado e aponta o painel", () => {
     render(<ExploradorDeDados connectionId="conn-1" soLiberadas />);
     expect(screen.getByText(NADA_LIBERADO)).toBeTruthy();
-    expect(screen.queryByText("Este banco não tem tabelas visíveis.")).toBeNull();
+    expect(screen.queryByText("This database has no visible tables.")).toBeNull();
   });
 
   it("fora do modo lista, o banco vazio continua dito como vazio", () => {
     render(<ExploradorDeDados connectionId="conn-1" />);
-    expect(screen.getByText("Este banco não tem tabelas visíveis.")).toBeTruthy();
+    expect(screen.getByText("This database has no visible tables.")).toBeTruthy();
     expect(screen.queryByText(NADA_LIBERADO)).toBeNull();
   });
 });

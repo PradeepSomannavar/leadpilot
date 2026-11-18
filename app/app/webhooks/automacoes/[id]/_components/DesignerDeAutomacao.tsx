@@ -46,11 +46,11 @@ export function DesignerDeAutomacao({ id }: { id: string }) {
       <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
         <p className="max-w-md text-sm text-text-muted">
           {isError
-            ? t("Não consegui carregar as automações agora. Recarregue a página; se continuar, avise quem cuida da instalação.")
-            : t("Esta automação não existe mais, ou não é desta organização.")}
+            ? t("I couldn't load the automations right now. Reload the page; if it keeps happening, tell whoever looks after the installation.")
+            : t("This automation no longer exists, or doesn't belong to this organization.")}
         </p>
         <Button asChild variant="secondary">
-          <Link href="/app/webhooks?aba=automacoes">{t("Voltar para as automações")}</Link>
+          <Link href="/app/webhooks?aba=automacoes">{t("Back to automations")}</Link>
         </Button>
       </div>
     );

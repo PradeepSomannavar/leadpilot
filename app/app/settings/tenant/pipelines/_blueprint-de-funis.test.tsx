@@ -41,7 +41,7 @@ beforeEach(() => {
   URL.revokeObjectURL = vi.fn();
 });
 
-describe("Exportar funis", () => {
+describe("Export pipelines", () => {
   it("baixa o arquivo e avisa", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response("{}", {
@@ -53,14 +53,14 @@ describe("Exportar funis", () => {
 
     fireEvent.click(screen.getByTestId("exportar-funis"));
 
-    await waitFor(() => expect(h.sucesso).toHaveBeenCalledWith("Funis exportados."));
+    await waitFor(() => expect(h.sucesso).toHaveBeenCalledWith("Pipelines exported."));
     expect(URL.createObjectURL).toHaveBeenCalledTimes(1);
   });
 
   it("recusa do servidor vira a frase dele, sem baixar nada", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response(
-        JSON.stringify({ error: { code: "state_conflict", message: "Não há funis para exportar." } }),
+        JSON.stringify({ error: { code: "state_conflict", message: "There are no pipelines to export." } }),
         { status: 409 },
       ),
     );
@@ -68,20 +68,20 @@ describe("Exportar funis", () => {
 
     fireEvent.click(screen.getByTestId("exportar-funis"));
 
-    await waitFor(() => expect(h.erro).toHaveBeenCalledWith("Não há funis para exportar."));
+    await waitFor(() => expect(h.erro).toHaveBeenCalledWith("There are no pipelines to export."));
     expect(URL.createObjectURL).not.toHaveBeenCalled();
   });
 });
 
-describe("Importar funis", () => {
+describe("Import pipelines", () => {
   async function escolherEImportar(conteudo: string) {
     montar();
     fireEvent.click(screen.getByTestId("importar-funis"));
-    const entrada = await screen.findByLabelText("Arquivo de funis (.json)");
+    const entrada = await screen.findByLabelText("Pipelines file (.json)");
     fireEvent.change(entrada, {
       target: { files: [new File([conteudo], "f.json", { type: "application/json" })] },
     });
-    const botao = screen.getByRole("button", { name: "Importar" });
+    const botao = screen.getByRole("button", { name: "Import" });
     await waitFor(() => expect(botao).not.toBeDisabled());
     fireEvent.click(botao);
   }
@@ -117,15 +117,15 @@ describe("Importar funis", () => {
     await escolherEImportar("{}");
     // O do rodapé — o X do canto chama `onOpenChange` e limparia mesmo sem o conserto.
     const resultado = await screen.findByTestId("importar-funis-resultado");
-    fireEvent.click(within(resultado).getByRole("button", { name: "Fechar" }));
+    fireEvent.click(within(resultado).getByRole("button", { name: "Close" }));
     fireEvent.click(screen.getByTestId("importar-funis"));
 
-    expect(await screen.findByLabelText("Arquivo de funis (.json)")).toBeTruthy();
+    expect(await screen.findByLabelText("Pipelines file (.json)")).toBeTruthy();
     expect(screen.queryByText("Funis criados: 1.")).toBeNull();
   });
 
   it("a recusa do servidor aparece como frase no diálogo", async () => {
-    const frase = "Este blueprint não é de funis.";
+    const frase = "This blueprint isn't for pipelines.";
     h.post.mockRejectedValue(new ApiError(422, "validation_failed", undefined, "r", frase));
 
     await escolherEImportar("{}");

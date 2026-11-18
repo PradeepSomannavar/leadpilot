@@ -40,7 +40,7 @@ function render(ui: ReactElement) {
 }
 
 function criarContato() {
-  return screen.getByRole("button", { name: "Criar contato" });
+  return screen.getByRole("button", { name: "Create contact" });
 }
 
 afterEach(() => {

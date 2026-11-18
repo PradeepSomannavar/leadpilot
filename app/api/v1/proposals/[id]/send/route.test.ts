@@ -135,7 +135,7 @@ function montarMundoDeEnvio(opts: MundoOpts = {}) {
     versao: 1,
     status: "rascunho",
     titulo: "Proposta de Teste",
-    condicoes: "Condições",
+    condicoes: "Terms",
     // Relativa ao relógio, nunca fixa. O envio só agenda o retorno se "agora + followupDias"
     // cair dentro da validade (route.ts, `dentroDaValidade`). Com "2026-12-31" fixo, os três
     // casos do retorno ficariam vermelhos sozinhos a partir de 2026-12-29 (medido com o relógio
@@ -169,7 +169,7 @@ function montarMundoDeEnvio(opts: MundoOpts = {}) {
   }
 
   const lead = { id: LEAD_ID, contact_id: CONTACT_ID, value_cents: 100000 };
-  const contato = { id: CONTACT_ID, name: "Cliente", display_name: "Cliente", email: "cli@test.com", phone_number: "5511" };
+  const contato = { id: CONTACT_ID, name: "Client", display_name: "Client", email: "cli@test.com", phone_number: "5511" };
   const conversa = {
     id: CONVERSA_ID,
     channel_session_id: CHANNEL_SESSION_ID,
@@ -185,7 +185,7 @@ function montarMundoDeEnvio(opts: MundoOpts = {}) {
     organization_id: ORG_ID,
     proposal_id: PROPOSTA_ID,
     product_id: opts.itemDeCatalogo ? "prod-1" : null,
-    descricao: opts.itemSemPreco ? "Item sem preço" : "Serviço",
+    descricao: opts.itemSemPreco ? "Item sem preço" : "Service",
     quantidade: 1,
     preco_unitario_cents: opts.itemSemPreco ? null : 500000,
     desconto_cents: 0,
@@ -207,7 +207,7 @@ function montarMundoDeEnvio(opts: MundoOpts = {}) {
     version: 1,
     sectionOrder: ["resumo"],
     sections: [
-      { id: "resumo", title: "Resumo", titleEs: null, body: "Projeto: {{project.name}}", bodyEs: null, required: true, conditional: false },
+      { id: "resumo", title: "Summary", titleEs: null, body: "Projeto: {{project.name}}", bodyEs: null, required: true, conditional: false },
     ],
     origem: "base",
   }));
@@ -996,7 +996,7 @@ describe("P1 — o documento chega ao cliente", () => {
     const res = await mundo.POST();
     expect(res.status).toBe(422);
     const body = await res.json();
-    expect(body.error.message).toContain("Nome do projeto");
+    expect(body.error.message).toContain("Project name");
   });
 });
 });

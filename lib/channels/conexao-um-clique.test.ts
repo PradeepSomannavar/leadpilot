@@ -77,7 +77,7 @@ const ctx: ContextoDaConexao = {
   organizationId: ORG,
   organizationNome: "Loja da Ana",
   userId: "22222222-2222-4222-8222-222222222222",
-  idioma: "es",
+  idioma: "en",
   segredo: SEGREDO,
   agora: AGORA,
   publicBase: "https://crm.exemplo.com",
@@ -104,7 +104,7 @@ const sessaoDaInstalacao = {
   id: "sessao-1",
   accountId: CONTA,
   phoneNumber: "+5511987650000",
-  displayName: "Loja",
+  displayName: "Store",
   status: "WORKING",
   webhookPathToken: "token-que-ja-entrega",
   hasApiKey: false,
@@ -340,7 +340,7 @@ describe("concluir", () => {
       existingId: "sessao-1",
       webhookPathToken: "token-que-ja-entrega",
       webhookSecretEncrypted: "cifrado:segredo-que-ja-assina",
-      displayName: "Loja",
+      displayName: "Store",
     });
     expect(h.registrar.mock.calls[0]?.[1]).toMatchObject({ sessionId: "sessao-1", legado: "w-1" });
   });

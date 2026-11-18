@@ -60,7 +60,7 @@ function semShrink(html: string): string {
 
 const TEMPLATES = [
   { id: "1", title: "Meu Pessoal", body: "Oi {{primeiro_nome}}", shortcut: "oi", owner_user_id: "u1" },
-  { id: "2", title: "Política da Equipe", body: "Política de troca", shortcut: null, owner_user_id: null },
+  { id: "2", title: "Política da Equipe", body: "Exchange policy", shortcut: null, owner_user_id: null },
   { id: "3", title: "Pessoal do Outro", body: "Segredo do colega", shortcut: null, owner_user_id: "u2" },
   {
     id: "4",
@@ -72,7 +72,7 @@ const TEMPLATES = [
   },
   {
     id: "5",
-    title: "Tabela",
+    title: "Table",
     body: "Olha a tabela",
     shortcut: null,
     owner_user_id: null,
@@ -99,7 +99,7 @@ function lista(grupos: GrupoDeRespostas[] | null | undefined) {
 
 const RECURSOS = [
   { id: "1", title: "Meu Pessoal", body: "Oi", mostrar_na_barra: true },
-  { id: "2", title: "Política da Equipe", body: "Política", mostrar_na_barra: true },
+  { id: "2", title: "Política da Equipe", body: "Policy", mostrar_na_barra: true },
   { id: "3", title: "Pessoal do Outro", body: "Segredo", mostrar_na_barra: true },
 ];
 
@@ -160,7 +160,7 @@ describe("#3245 — sem grupo, a lista é a de HOJE (byte a byte)", () => {
     const { container } = lista([]);
     expect(container.querySelectorAll('[data-testid="secao-de-respostas"]')).toHaveLength(0);
     expect(container.querySelectorAll("h2")).toHaveLength(0);
-    expect(screen.queryByLabelText("Renomear grupo")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Rename group")).not.toBeInTheDocument();
     // E a lista continua sendo UM droppable só, com o id de sempre.
     expect(container.querySelectorAll("ul")).toHaveLength(1);
     expect(container.querySelector("ul")!.getAttribute("data-rfd-droppable-id")).toBe(
@@ -192,7 +192,7 @@ describe("#3245 — com grupo, as seções", () => {
     // A resposta sem grupo NÃO some: ela aparece na seção do fim.
     const semGrupo = secoes.at(-1)!;
     expect(semGrupo.textContent).toContain("Pessoal do Outro");
-    expect(semGrupo.textContent).toContain("Tabela");
+    expect(semGrupo.textContent).toContain("Table");
   });
 
   it("só há seção 'Sem grupo' quando existe resposta sem grupo", () => {
@@ -213,7 +213,7 @@ describe("#3245 — com grupo, as seções", () => {
     // primeira resposta.
     expect(container.querySelector('[data-secao="grupo:g-fechamento"]')).not.toBeNull();
     // Dois grupos vazios (Fechamento e Objeção) mostram a frase de vazio.
-    expect(screen.getAllByText("Nenhuma resposta neste grupo.")).toHaveLength(2);
+    expect(screen.getAllByText("No replies in this group.")).toHaveLength(2);
   });
 
   it("cada seção é um droppable próprio — o arrasto é dentro da seção", () => {
@@ -260,8 +260,8 @@ describe("#3245 — com grupo, as seções", () => {
         podeGerirGrupos={false}
       />,
     );
-    expect(screen.queryByLabelText("Renomear grupo")).not.toBeInTheDocument();
-    expect(screen.queryByLabelText("Excluir grupo")).not.toBeInTheDocument();
-    expect(screen.queryByLabelText("Mover grupo para cima")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Rename group")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Delete group")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Move group up")).not.toBeInTheDocument();
   });
 });

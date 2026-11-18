@@ -116,12 +116,12 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   const org = authz.org.orgId;
   const admin = createAdminClient();
   const { data, error: erroLeitura } = await admin.from("organizations").select("settings").eq("id", org).single();
-  if (erroLeitura) return fail("internal_error", "Não foi possível salvar.", 500, { requestId });
+  if (erroLeitura) return fail("internal_error", "Couldn't save.", 500, { requestId });
   const { error } = await admin
     .from("organizations")
     .update({ settings: { ...(data.settings as Record<string, unknown>), lista_de_espera: parsed.data } })
     .eq("id", org);
-  if (error) return fail("internal_error", "Não foi possível salvar.", 500, { requestId });
+  if (error) return fail("internal_error", "Couldn't save.", 500, { requestId });
 
   void audit({
     action: "agenda.lista_de_espera_configurada",

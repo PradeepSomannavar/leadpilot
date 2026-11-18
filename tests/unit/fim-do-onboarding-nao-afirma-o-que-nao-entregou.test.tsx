@@ -55,9 +55,9 @@ describe("a última página do wizard concorda com o banco", () => {
     const texto = tela(itens, false);
 
     expect(texto, "a tela prometeu o que a pessoa pulou").not.toContain("já está de pé");
-    expect(texto).toContain("Quase lá!");
+    expect(texto).toContain("Almost there!");
     expect(texto).toContain(
-      "O passo da IA ficou para depois: ele ainda não foi treinado nem colocado no ar.",
+      "The AI step was left for later: it hasn't been trained or put online yet.",
     );
   });
 
@@ -65,17 +65,17 @@ describe("a última página do wizard concorda com o banco", () => {
     const texto = tela(todosCumpridos(), false);
 
     expect(texto).not.toContain("já está de pé");
-    expect(texto).toContain("Quase lá!");
+    expect(texto).toContain("Almost there!");
     expect(texto).toContain(
-      "Ele já foi treinado, mas o atendimento ainda não foi publicado — ele segue em rascunho.",
+      "It's already been trained, but the assistant hasn't been published yet — it's still a draft.",
     );
   });
 
   it("no ar e sem pendências: é a frase de sempre", () => {
     const texto = tela(todosCumpridos(), true);
 
-    expect(texto).toContain("Tudo pronto!");
-    expect(texto).toContain("Seu funcionário está montado. Daqui em diante é só acompanhar.");
+    expect(texto).toContain("All set!");
+    expect(texto).toContain("Your employee is set up. From here on, just keep an eye on it.");
   });
 
   it("no ar com passo pulado que NÃO é a IA: segue de pé, porque está mesmo", () => {
@@ -85,9 +85,9 @@ describe("a última página do wizard concorda com o banco", () => {
 
     const texto = tela(itens, true);
 
-    expect(texto).toContain("Tudo pronto!");
+    expect(texto).toContain("All set!");
     expect(texto).toContain(
-      "Seu funcionário já está de pé. O que ficou para depois continua te esperando.",
+      "Your employee is already up and running. What you left for later is still waiting for you.",
     );
   });
 });

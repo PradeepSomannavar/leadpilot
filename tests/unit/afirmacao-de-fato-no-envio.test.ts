@@ -334,7 +334,7 @@ describe("a guarda de promessa não muda — frase neutra verdadeira continua pa
       {
         ...entrada("decidindo", "Abrimos às 8h."),
         lerEvidencias: () => [
-          { origem: "conhecimento", referencia: "faq:1", titulo: "Horário", conteudo: "Abre das 8h às 18h." },
+          { origem: "conhecimento", referencia: "faq:1", titulo: "Hours", conteudo: "Abre das 8h às 18h." },
         ],
       },
       { ...DEPS, fetchImpl: fetchCom({ claim_0: 0.9, supported_0: 0.95, contradicts_0: 0.02 }).fetchImpl },
@@ -347,7 +347,7 @@ describe("a guarda de promessa não muda — frase neutra verdadeira continua pa
       {
         ...entrada("decidindo", "Abrimos às 8h."),
         lerEvidencias: () => [
-          { origem: "conhecimento", referencia: "faq:1", titulo: "Horário", conteudo: "Abre das 9h às 17h." },
+          { origem: "conhecimento", referencia: "faq:1", titulo: "Hours", conteudo: "Abre das 9h às 17h." },
         ],
       },
       { ...DEPS, fetchImpl: fetchCom({ claim_0: 0.9, supported_0: 0.05, contradicts_0: 0.6 }).fetchImpl },

@@ -123,7 +123,7 @@ describe("o que NÃO conta — e cada caso evita um falso sinal", () => {
 });
 
 describe("o agregado — o sinal só vira decisão quando alguém consegue LER", () => {
-  const nome = (id: string) => (id === ETAPA_B ? "Qualificando" : id === ETAPA_C ? "Negociando" : "Novo");
+  const nome = (id: string) => (id === ETAPA_B ? "Qualificando" : id === ETAPA_C ? "Negociando" : "New");
   const correcao = (etapa: string, tipo: "devolucao" | "redirecionamento") => ({
     etapaDaIa: etapa,
     etapaDaIaNome: nome(etapa),

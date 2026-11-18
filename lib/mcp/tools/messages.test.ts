@@ -36,7 +36,7 @@ const ctx = {
   supabase: {},
 } as unknown as McpContext;
 
-const input = { conversation_id: CONVERSATION_ID, body: "Oi!", type: "text" } as never;
+const input = { conversation_id: CONVERSATION_ID, body: "Hi!", type: "text" } as never;
 
 beforeEach(() => {
   mockedSend.mockReset();

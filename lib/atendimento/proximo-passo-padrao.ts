@@ -11,4 +11,4 @@
  * É texto do SISTEMA, não de quem atende: a tela traduz só este valor exato. O
  * próximo passo escrito por uma pessoa sai como ela escreveu — dado, não interface.
  */
-export const PROXIMO_PASSO_DA_MENSAGEM_NOVA = "Responder à nova mensagem do cliente";
+export const PROXIMO_PASSO_DA_MENSAGEM_NOVA = "Reply to the client's new message";

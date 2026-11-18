@@ -68,7 +68,7 @@ function canal(over: Partial<ChannelSession> = {}): ChannelSession {
   return {
     id: "canal-1",
     waha_session_name: "org_1111_aaa",
-    display_name: "Vendas",
+    display_name: "Sales",
     phone_number: "5511999999999",
     status: "WORKING",
     status_reason: null,
@@ -107,7 +107,7 @@ function itemDePacing(over: Partial<PacingKnobsItem> = {}): PacingKnobsItem {
     channel_session: {
       id: "canal-1",
       waha_session_name: "org_1111_aaa",
-      display_name: "Vendas",
+      display_name: "Sales",
       phone_number: "5511999999999",
       status: "WORKING",
       daily_message_limit: 250,
@@ -175,9 +175,9 @@ describe("#669 — painel não morre mudo quando a conexão sumiu da lista", () 
     expect(screen.getByTestId("anti-ban-indisponivel")).toHaveTextContent(
       /pode ter sido removida/,
     );
-    expect(screen.getByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
     // O "X" do painel também se chama "Fechar"; a saída do rodapé é a do teste.
-    expect(screen.getByTestId("anti-ban-fechar")).toHaveAccessibleName("Fechar");
+    expect(screen.getByTestId("anti-ban-fechar")).toHaveAccessibleName("Close");
     expect(screen.queryByTestId("anti-ban-form")).toBeNull();
   });
 
@@ -231,6 +231,6 @@ describe("#669 — painel não morre mudo quando a conexão sumiu da lista", () 
     fireEvent.click(screen.getByRole("button", { name: /Proteção de envio/ }));
 
     expect(await screen.findByTestId("anti-ban-indisponivel")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
   });
 });

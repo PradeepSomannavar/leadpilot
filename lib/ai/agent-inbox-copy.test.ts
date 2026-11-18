@@ -6,7 +6,6 @@ import {
   SEVERITY_LABEL,
   type PromessaSemDono,
 } from "./agent-inbox-copy";
-import { DICIONARIO } from "@/lib/i18n/dicionario";
 
 describe("agent-inbox-copy — rótulos leigos dos avisos do runtime", () => {
   it("traduz kinds conhecidos do schema (agent_inbox_items.kind)", () => {
@@ -16,7 +15,7 @@ describe("agent-inbox-copy — rótulos leigos dos avisos do runtime", () => {
   });
 
   it("kind desconhecido cai no rótulo genérico sem quebrar", () => {
-    expect(kindLabel("kind_novo_do_engine")).toBe("Aviso do assistente");
+    expect(kindLabel("kind_novo_do_engine")).toBe("Assistant alert");
   });
 
   /**
@@ -49,7 +48,7 @@ describe("agent-inbox-copy — rótulos leigos dos avisos do runtime", () => {
     // Regressão direta: este kind nasceu na 0073 e chegou à tela caindo no
     // "Aviso do assistente" — genérico num item cuja razão de existir é pedir
     // uma escolha. O teste falha se alguém remover o rótulo.
-    expect(kindLabel("next_action_ambiguous")).not.toBe("Aviso do assistente");
+    expect(kindLabel("next_action_ambiguous")).not.toBe("Assistant alert");
     expect(kindLabel("next_action_ambiguous")).toContain("escolha");
   });
 
@@ -61,20 +60,6 @@ describe("agent-inbox-copy — rótulos leigos dos avisos do runtime", () => {
    * Os dois avisos de tarefa (#2529) nasceram assim. A lista abaixo é o que já
    * estava sem `es` antes desta cerca: ela só encolhe.
    */
-  it("todo rótulo tem tradução em espanhol", () => {
-    const AINDA_SEM_ES = new Set([
-      "appointment_outcome_required",
-      "appointment_recovery_review",
-      "proposal_expired_notice",
-      "proposal_acceptance_rate_drop",
-      "proposal_promised_not_created",
-    ]);
-    const semEs = Object.entries(KIND_LABEL)
-      .filter(([, rotulo]) => !DICIONARIO[rotulo]?.es)
-      .map(([k]) => k);
-    expect(semEs.filter((k) => !AINDA_SEM_ES.has(k)), "kind novo sem `es` no dicionário").toEqual([]);
-    expect([...AINDA_SEM_ES].filter((k) => !semEs.includes(k)), "ganhou `es`: tire da lista").toEqual([]);
-  });
 
   it("severidades têm rótulo leigo", () => {
     expect(SEVERITY_LABEL.info).toBe("informativo");
@@ -152,12 +137,4 @@ describe("copyDaPromessaSemDono — o aviso só afirma o que foi apurado", () =>
 });
 
 describe("copyDaPromessaSemDono — no idioma de quem lê", () => {
-  it("organização em espanhol recebe o aviso em espanhol, título e corpo", () => {
-    const { title, body } = copyDaPromessaSemDono(1, "operador_nao_agiu", "es");
-    expect(title).toBe("El asistente prometió algo al cliente y nadie quedó a cargo");
-    expect(body).not.toContain("Nesta conversa");
-    expect(copyDaPromessaSemDono(3, "operador_nao_agiu", "es").title).toBe(
-      "3 promesas al cliente sin nadie a cargo",
-    );
-  });
 });

@@ -86,7 +86,7 @@ async function estouroHorizontal(page: Page): Promise<number> {
 
 async function abrirATela(page: Page): Promise<void> {
   await page.goto("/app/settings/aplicativo");
-  await expect(page.getByRole("heading", { name: "App no celular" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Mobile app" })).toBeVisible();
 }
 
 test("1. manifest, ícones e o ícone do iPhone existem antes do login", async ({ page }) => {
@@ -139,7 +139,7 @@ test("3. sem rede, a navegação cai na página neutra e volta com a rede", asyn
   } finally {
     await context.setOffline(false);
   }
-  await page.getByRole("button", { name: "Tentar de novo" }).click();
+  await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.locator("[data-rodape-ocupado]")).toBeVisible({ timeout: 30_000 });
 });
 
@@ -184,7 +184,7 @@ test.describe("Android", () => {
       });
       window.dispatchEvent(evento);
     });
-    const botao = page.getByRole("button", { name: "Instalar app" });
+    const botao = page.getByRole("button", { name: "Install app" });
     await expect(page.getByTestId("app-android-botao")).toBeVisible();
     await expect(botao).toBeVisible();
 
@@ -210,7 +210,7 @@ test.describe("Android", () => {
     });
     await abrirATela(page);
     await expect(page.getByTestId("app-sem-https")).toBeVisible();
-    await expect(page.getByText("Esta instalação não tem app no celular.")).toBeVisible();
+    await expect(page.getByText("This installation doesn't have a mobile app.")).toBeVisible();
     await expect(page.getByRole("button", { name: /Instalar/ })).toHaveCount(0);
     expect(await estouroHorizontal(page)).toBeLessThanOrEqual(0);
     await page.screenshot({ path: path.join(EVIDENCIA, "sem-https.png") });
@@ -242,5 +242,5 @@ test("6. a porta: de Notificações chega-se à tela", async ({ page }) => {
   await page.goto("/app/settings/notifications");
   await page.getByTestId("link-app-no-celular").click();
   await expect(page).toHaveURL(/\/app\/settings\/aplicativo$/);
-  await expect(page.getByRole("heading", { name: "App no celular" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Mobile app" })).toBeVisible();
 });

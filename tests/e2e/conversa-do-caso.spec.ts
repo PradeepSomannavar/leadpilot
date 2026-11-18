@@ -94,7 +94,7 @@ async function login(page: Page, email: string): Promise<void> {
     await expect(page.locator("#email")).toBeVisible({ timeout: ESPERA });
     await page.locator("#email").fill(email);
     await page.locator("#password").fill(creds.password);
-    await page.getByRole("button", { name: "Entrar", exact: true }).click();
+    await page.getByRole("button", { name: "Log in", exact: true }).click();
     try {
       await page.waitForURL(/\/app(\/|$)/, { timeout: 25_000 });
       return;
@@ -261,8 +261,8 @@ test.describe("conversar com a IA que abriu o caso", () => {
     const campo = chat.getByTestId("case-chat-campo");
     await expect(campo).toHaveValue("");
     const bolhasAntes = await chat.locator("time").count();
-    await chat.getByRole("button", { name: "Por que a IA não resolveu sozinha?" }).click();
-    await expect(campo).toHaveValue("Por que a IA não resolveu sozinha?");
+    await chat.getByRole("button", { name: "Why didn't the AI resolve this on its own?" }).click();
+    await expect(campo).toHaveValue("Why didn't the AI resolve this on its own?");
     expect(
       await chat.locator("time").count(),
       "clicar na sugestão não pode gastar uma chamada paga",
@@ -278,7 +278,7 @@ test.describe("conversar com a IA que abriu o caso", () => {
     // thread ser da equipe e não um log.
     const minhaBolha = chat.locator("div").filter({ hasText: marca }).last();
     await expect(minhaBolha).toBeVisible({ timeout: ESPERA });
-    await expect(chat.getByText("Pergunta da equipe").first()).toBeVisible({ timeout: ESPERA });
+    await expect(chat.getByText("Team question").first()).toBeVisible({ timeout: ESPERA });
     await expect(chat.locator("time").first()).toHaveAttribute("datetime", /\d{4}-\d{2}-\d{2}T/);
 
     // E a resposta da IA. O texto é o do dublê — prender a redação do modelo
@@ -366,7 +366,7 @@ test.describe("conversar com a IA que abriu o caso", () => {
     // `escalacao-ciclo.spec.ts` usam. Medido com `count()`: "strict mode
     // violation" é o vermelho que aparece longe da causa.
     expect(
-      await page.getByRole("button", { name: "Enviar", exact: true }).count(),
+      await page.getByRole("button", { name: "Send", exact: true }).count(),
       "o chat não pode criar um segundo botão Enviar",
     ).toBe(1);
     const primeiraTextarea = page.locator("textarea").first();
@@ -383,7 +383,7 @@ test.describe("conversar com a IA que abriu o caso", () => {
       chatDoColega.getByText(marca),
       "a conversa do caso é da equipe — quem chega depois tem de ver o que já foi perguntado",
     ).toBeVisible({ timeout: ESPERA });
-    await expect(chatDoColega.getByText("Pergunta da equipe").first()).toBeVisible();
+    await expect(chatDoColega.getByText("Team question").first()).toBeVisible();
     await captura(page, "50-colega-ve-a-pergunta");
 
     // ─── 10. VISIBILIDADE: quem não pode ver a conversa não vê o caso ─────
@@ -397,7 +397,7 @@ test.describe("conversar com a IA que abriu o caso", () => {
     // Os dois vazios valem: o cenário semeia o caso direto, sem agente com a chave
     // ligada, então a tela pode explicar a chave em vez do "Nenhum caso aberto".
     await expect(
-      page.getByTestId("casos-sem-chave").or(page.getByText("Nenhum caso aberto")),
+      page.getByTestId("casos-sem-chave").or(page.getByText("No open cases")),
     ).toBeVisible({ timeout: ESPERA });
     expect(
       await page.getByTestId("case-item").count(),

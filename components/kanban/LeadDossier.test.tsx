@@ -112,7 +112,7 @@ function montarDossie(lead = LEAD) {
       lead={lead}
       pipelineId="funil-1"
       fieldDefs={[]}
-      stageName="Novo"
+      stageName="New"
     />,
   );
 }
@@ -145,8 +145,8 @@ it("mostra a campanha do próprio negócio e omite conta e palavra-chave ausente
     source_metadata: { ad_platform: "google_ads", utm_campaign: "Pesquisa de verão" },
   });
   expect(screen.getByText("Pesquisa de verão")).toBeInTheDocument();
-  expect(screen.queryByText("Conta do Google Ads")).toBeNull();
-  expect(screen.queryByText("Palavra-chave")).toBeNull();
+  expect(screen.queryByText("Google Ads account")).toBeNull();
+  expect(screen.queryByText("Keyword")).toBeNull();
 });
 
 describe("a ordem das seções do dossiê (#3181)", () => {
@@ -165,7 +165,7 @@ describe("a ordem das seções do dossiê (#3181)", () => {
     // primeiro `<span>` do cabeçalho — o segundo é o sinal `+`/`−`, que é
     // `aria-hidden` mas continua no `textContent` do `<h3>`.
     const titulos = ordemDasSecoes().map((id) => secao(id).querySelector("h3 button span")?.textContent);
-    expect(titulos).toEqual(["Contato", "Dados do negócio", "Linha do tempo"]);
+    expect(titulos).toEqual(["Contact", "Deal details", "Timeline"]);
 
     // E os campos do negócio vêm ANTES de a linha do tempo começar: era
     // exatamente isso que a ordem antiga não entregava.
@@ -206,8 +206,8 @@ describe("a linha do tempo recolhida (#3181)", () => {
 
     expect(entradasVisiveis()).toEqual(["a6", "a5", "a4"]);
     expect(entradasVisiveis().length).toBeLessThanOrEqual(3);
-    expect(within(secao("linha-do-tempo")).getByRole("button", { name: "Ver tudo" })).toBeInTheDocument();
-    expect(within(secao("linha-do-tempo")).getByRole("button", { name: "Linha do tempo" })).toHaveAttribute(
+    expect(within(secao("linha-do-tempo")).getByRole("button", { name: "View all" })).toBeInTheDocument();
+    expect(within(secao("linha-do-tempo")).getByRole("button", { name: "Timeline" })).toHaveAttribute(
       "aria-expanded",
       "false",
     );
@@ -218,7 +218,7 @@ describe("a linha do tempo recolhida (#3181)", () => {
 
     await waitFor(() => expect(entradasVisiveis().length).toBe(6));
     // Nada de "ver tudo" com a lista inteira na tela: o botão não teria destino.
-    expect(screen.queryByRole("button", { name: "Ver tudo" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "View all" })).not.toBeInTheDocument();
   });
 
   it("o 'ver tudo' abre a seção com a lista completa", async () => {
@@ -226,7 +226,7 @@ describe("a linha do tempo recolhida (#3181)", () => {
     window.localStorage.setItem(CHAVE_DAS_SECOES_RECOLHIDAS, JSON.stringify(["linha-do-tempo"]));
     montarDossie();
 
-    const verTudo = await within(secao("linha-do-tempo")).findByRole("button", { name: "Ver tudo" });
+    const verTudo = await within(secao("linha-do-tempo")).findByRole("button", { name: "View all" });
     await user.click(verTudo);
 
     expect(secao("linha-do-tempo").getAttribute("data-recolhida")).toBe("nao");
@@ -239,7 +239,7 @@ describe("a linha do tempo recolhida (#3181)", () => {
     montarDossie();
 
     await waitFor(() => expect(entradasVisiveis()).toEqual(["a1"]));
-    expect(screen.queryByRole("button", { name: "Ver tudo" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "View all" })).not.toBeInTheDocument();
   });
 });
 
@@ -253,7 +253,7 @@ describe("o estado recolhido é LEMBRADO entre renderizações (#3181)", () => {
     const user = userEvent.setup();
     const primeiro = montarDossie();
 
-    await user.click(within(secao("linha-do-tempo")).getByRole("button", { name: "Linha do tempo" }));
+    await user.click(within(secao("linha-do-tempo")).getByRole("button", { name: "Timeline" }));
     expect(secao("linha-do-tempo").getAttribute("data-recolhida")).toBe("sim");
     expect(JSON.parse(window.localStorage.getItem(CHAVE_DAS_SECOES_RECOLHIDAS) ?? "[]")).toContain(
       "linha-do-tempo",
@@ -270,7 +270,7 @@ describe("o estado recolhido é LEMBRADO entre renderizações (#3181)", () => {
     const user = userEvent.setup();
     montarDossie();
 
-    await user.click(within(secao("contato")).getByRole("button", { name: "Contato" }));
+    await user.click(within(secao("contato")).getByRole("button", { name: "Contact" }));
 
     expect(secao("contato").getAttribute("data-recolhida")).toBe("sim");
     expect(secao("dados-do-negocio").getAttribute("data-recolhida")).toBe("nao");
@@ -284,7 +284,7 @@ describe("o estado recolhido é LEMBRADO entre renderizações (#3181)", () => {
     montarDossie();
 
     await waitFor(() => expect(secao("contato").getAttribute("data-recolhida")).toBe("sim"));
-    await user.click(within(secao("contato")).getByRole("button", { name: "Contato" }));
+    await user.click(within(secao("contato")).getByRole("button", { name: "Contact" }));
 
     expect(secao("contato").getAttribute("data-recolhida")).toBe("nao");
     expect(JSON.parse(window.localStorage.getItem(CHAVE_DAS_SECOES_RECOLHIDAS) ?? "[]")).toEqual([
@@ -307,7 +307,7 @@ describe("o estado recolhido é LEMBRADO entre renderizações (#3181)", () => {
 
     try {
       montarDossie();
-      await user.click(within(secao("linha-do-tempo")).getByRole("button", { name: "Linha do tempo" }));
+      await user.click(within(secao("linha-do-tempo")).getByRole("button", { name: "Timeline" }));
 
       // O clique vale nesta sessão; só não sobrevive a um F5.
       expect(secao("linha-do-tempo").getAttribute("data-recolhida")).toBe("sim");
@@ -335,7 +335,7 @@ describe("os campos do negócio continuam alcançáveis (#3181)", () => {
     // edição não pode descartar o que já foi digitado.
     expect(document.querySelector('[data-peca="campos"]')).not.toBeNull();
 
-    await user.click(screen.getByRole("button", { name: "Editar campos" }));
+    await user.click(screen.getByRole("button", { name: "Edit fields" }));
 
     expect(secao("dados-do-negocio").getAttribute("data-recolhida")).toBe("nao");
     expect(within(secao("dados-do-negocio")).getByRole("button", { expanded: true })).toBeInTheDocument();

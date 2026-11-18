@@ -50,10 +50,10 @@ export function SkillsDoAgente({ skills, value, onChange, disabled = false }: Pr
   return (
     <Card className="space-y-3 p-4" data-testid="agente-skills">
       <div>
-        <h3 className="text-sm font-medium">{t("Quais skills ele usa")}</h3>
+        <h3 className="text-sm font-medium">{t("Which skills it uses")}</h3>
         <p className="text-xs text-muted-foreground">
           {t(
-            "Skills são roteiros para situações específicas, como objeção de preço ou agendamento. Ele só carrega uma skill quando a conversa pede.",
+            "Skills are playbooks for specific situations, like a price objection or scheduling. It only loads a skill when the conversation calls for it.",
           )}
         </p>
       </div>
@@ -70,24 +70,24 @@ export function SkillsDoAgente({ skills, value, onChange, disabled = false }: Pr
           disabled={disabled}
         />
         <Label htmlFor="skills-todas" className="text-sm font-normal">
-          {t("Usar todas as skills da organização (padrão)")}
+          {t("Use all of the organization's skills (default)")}
         </Label>
       </div>
 
       {todas ? (
         <p className="text-xs text-muted-foreground" data-testid="skills-todas-explicacao">
-          {t("Toda skill instalada, inclusive as que você instalar depois, vale para este agente.")}
+          {t("Every installed skill, including the ones you install later, applies to this agent.")}
         </p>
       ) : (
         <>
           {skills.length === 0 && inexistentes.length === 0 ? (
             <p className="text-xs text-muted-foreground" data-testid="skills-sem-nenhuma-instalada">
-              {t("Esta organização ainda não tem skill nenhuma.")}{" "}
+              {t("This organization doesn't have any skills yet.")}{" "}
               <Link
                 href="/app/ai/skills"
                 className="font-medium text-foreground underline underline-offset-4"
               >
-                {t("Ver as skills")}
+                {t("See the skills")}
               </Link>
             </p>
           ) : (
@@ -128,7 +128,7 @@ export function SkillsDoAgente({ skills, value, onChange, disabled = false }: Pr
                       data-testid={`skill-${nome}-inexistente`}
                       className="ml-2 text-xs font-medium text-warning-fg"
                     >
-                      {t("marcada, mas não existe mais — desmarque para voltar a salvar")}
+                      {t("selected, but it no longer exists — unselect it to save again")}
                     </span>
                   </Label>
                 </div>
@@ -138,12 +138,12 @@ export function SkillsDoAgente({ skills, value, onChange, disabled = false }: Pr
 
           {marcadas.size === 0 ? (
             <p data-testid="skills-nenhuma-marcada" className="text-xs text-warning-fg">
-              {t("Nenhuma skill marcada: este agente não carrega skill nenhuma, nem as de plataforma. Só a que um roteiro de atendimento puxar continua valendo.")}
+              {t("No skills selected: this agent loads no skills at all, not even the platform ones. Only a skill pulled in by a support script still applies.")}
             </p>
           ) : null}
 
           <p className="text-xs text-muted-foreground" data-testid="skills-lista-propria-aviso">
-            {t("Uma skill instalada depois NÃO chega a este agente: marque aqui quando instalar. A que um roteiro de atendimento puxar vale mesmo fora desta lista.")}
+            {t("A skill installed later does NOT reach this agent: select it here when you install it. A skill pulled in by a support script applies even outside this list.")}
           </p>
         </>
       )}

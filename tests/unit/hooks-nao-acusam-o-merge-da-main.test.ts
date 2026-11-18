@@ -122,7 +122,7 @@ function fixture(): { dir: string; ponta: string; base: string } {
   copyFileSync(join(RAIZ, POPULACAO), join(dir, POPULACAO));
 
   git(dir, "init", "-q", "-b", "main");
-  git(dir, "config", "user.name", "Teste");
+  git(dir, "config", "user.name", "Test");
   git(dir, "config", "user.email", "teste@exemplo.invalid");
   git(dir, "config", "commit.gpgsign", "false");
 
@@ -353,7 +353,7 @@ describe("hooks não acusam o MERGE da main (#374)", () => {
     for (const hook of [MIG_CONTRIBUIDOR, MIG_MANTENEDOR]) {
       const r = rodar(dir, hook);
       expect(r.rc, `${hook}: ${r.saida.slice(0, 400)}`).toBe(1);
-      expect(r.saida).toContain("sem descrição");
+      expect(r.saida).toContain("no description");
     }
   });
 

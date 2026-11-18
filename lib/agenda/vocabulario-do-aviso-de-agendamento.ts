@@ -47,10 +47,10 @@ export type EventoDoAvisoDeAgendamento = (typeof EVENTOS_DO_AVISO_DE_AGENDAMENTO
 
 /** A frase de cada status, para a lista de entregas da tela. */
 export const FRASE_DO_STATUS_DE_AGENDAMENTO = {
-  pendente: "Aguardando envio",
-  enviado: "Enviado",
-  falhou: "Não saiu",
-  cancelado: "Cancelado",
-  para_o_resumo: "Vai no resumo das 7h",
-  no_resumo: "Entrou no resumo das 7h",
+  pendente: "Waiting to send",
+  enviado: "Sent",
+  falhou: "Not sent",
+  cancelado: "Canceled",
+  para_o_resumo: "Goes in the 7 a.m. summary",
+  no_resumo: "Included in the 7 a.m. summary",
 } as const satisfies Record<StatusDaEntregaDeAgendamento, string>;

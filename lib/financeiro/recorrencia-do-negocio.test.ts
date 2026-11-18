@@ -86,7 +86,7 @@ function bancoFalso(
           return resposta((opcoes.contas ?? [{ id: CONTA }])[0] ?? null);
         case "crm_pipelines":
           return resposta(
-            opcoes.nomeDoFunil === null ? null : { name: opcoes.nomeDoFunil ?? "Vendas" },
+            opcoes.nomeDoFunil === null ? null : { name: opcoes.nomeDoFunil ?? "Sales" },
           );
         case "organizations":
           return resposta({

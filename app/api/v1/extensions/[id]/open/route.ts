@@ -28,7 +28,7 @@ export async function POST(
     if (guide.revision !== input.expected_revision) {
       throw new ExtensionServiceError(
         "extension_revision_conflict",
-        "A configuração mudou em outra sessão. Recarregue antes de continuar.",
+        "The configuration changed in another session. Reload before continuing.",
       );
     }
     // O card tem de existir na versão VIGENTE. Uma aba aberta antes de uma troca de versão
@@ -40,7 +40,7 @@ export async function POST(
     if (card?.action.capability !== input.capability) {
       throw new ExtensionServiceError(
         "extension_card_unavailable",
-        "Este card não existe na versão instalada. Recarregamos o guia.",
+        "This card doesn't exist in the installed version. We reloaded the guide.",
       );
     }
     // O destino vem do MAPA, nunca de literal. Este ponto ficou com `/app/tasks` fixo depois
@@ -52,7 +52,7 @@ export async function POST(
     if (!href) {
       throw new ExtensionServiceError(
         "extension_card_unavailable",
-        "Este card não existe na versão instalada. Recarregamos o guia.",
+        "This card doesn't exist in the installed version. We reloaded the guide.",
       );
     }
     return ok({ href });

@@ -53,7 +53,7 @@ export function Origem({
     return (
       <span className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-700 dark:text-amber-400">
         <span aria-hidden className="size-1.5 rounded-full bg-amber-500" />
-        {t("Não configurado")}
+        {t("Not configured")}
       </span>
     );
   }
@@ -61,14 +61,14 @@ export function Origem({
     return (
       <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
         <span aria-hidden className="size-1.5 rounded-full bg-emerald-500" />
-        {t("Definido aqui nesta tela")}
+        {t("Set here on this screen")}
       </span>
     );
   }
   return (
     <span className="inline-flex items-center gap-1.5 text-xs font-medium text-text-muted">
       <span aria-hidden className="size-1.5 rounded-full bg-neutral-400" />
-      {t("Vem do arquivo de instalação do servidor")}
+      {t("Comes from the server's installation file")}
     </span>
   );
 }
@@ -99,7 +99,7 @@ export function CampoEditavel({ linha, idioma }: { linha: LinhaDaInstalacao; idi
       if (r.ok) {
         setValor("");
         setEstado(r.estado);
-        toast.success(t("Pronto, já está valendo."));
+        toast.success(t("Done, it's already in effect."));
       } else {
         toast.error(t(r.erro));
       }
@@ -111,7 +111,7 @@ export function CampoEditavel({ linha, idioma }: { linha: LinhaDaInstalacao; idi
       const r = await voltarConfiguracaoAoPadrao(definicao.chave);
       if (r.ok) {
         setEstado(r.estado);
-        toast.success(t("Voltou para o valor do arquivo de instalação."));
+        toast.success(t("Reverted to the value from the installation file."));
       } else {
         toast.error(t(r.erro));
       }
@@ -137,8 +137,8 @@ export function CampoEditavel({ linha, idioma }: { linha: LinhaDaInstalacao; idi
       {estado.configurado && (
         <p className="text-xs text-text-muted">
           {definicao.natureza === "segredo"
-            ? `${t("Guardado, terminando em")} ••••${estado.last4 ?? ""}`
-            : `${t("Agora:")} ${estado.valorVisivel}`}
+            ? `${t("Saved, ending in")} ••••${estado.last4 ?? ""}`
+            : `${t("Now:")} ${estado.valorVisivel}`}
         </p>
       )}
 
@@ -151,7 +151,7 @@ export function CampoEditavel({ linha, idioma }: { linha: LinhaDaInstalacao; idi
           value={valor}
           onChange={(e) => setValor(e.target.value)}
           placeholder={
-            estado.configurado ? t("Escreva para substituir") : t("Escreva para configurar")
+            estado.configurado ? t("Type to replace") : t("Type to configure")
           }
           className="min-w-0 flex-1"
           disabled={salvando}
@@ -168,7 +168,7 @@ export function CampoEditavel({ linha, idioma }: { linha: LinhaDaInstalacao; idi
           onClick={salvar}
           disabled={salvando || valor.trim().length === 0}
         >
-          {t("Salvar")}
+          {t("Save")}
         </Button>
         {estado.fonte === "banco" && (
           <Button
@@ -177,7 +177,7 @@ export function CampoEditavel({ linha, idioma }: { linha: LinhaDaInstalacao; idi
             onClick={limpar}
             disabled={salvando}
           >
-            {t("Voltar ao padrão")}
+            {t("Reset to default")}
           </Button>
         )}
       </div>

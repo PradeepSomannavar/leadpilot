@@ -40,7 +40,7 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
     tokenRole: "admin",
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.idioma ?? "pt-BR");
+  const t = (texto: string) => traduzir(texto, authz.idioma ?? "en");
   const { organizationId, supabase } = authz;
 
   const { data, error } = await supabase
@@ -51,8 +51,8 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
     .eq("id", vid)
     .maybeSingle();
 
-  if (error) return fail("internal_error", "Erro ao buscar version.", 500, { requestId });
-  if (!data) return fail("not_found", t("Version não encontrada."), 404, { requestId });
+  if (error) return fail("internal_error", "Error fetching version.", 500, { requestId });
+  if (!data) return fail("not_found", t("Version not found."), 404, { requestId });
   return ok(data, { requestId });
 }
 
@@ -74,7 +74,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
     tokenRole: "admin",
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.idioma ?? "pt-BR");
+  const t = (texto: string) => traduzir(texto, authz.idioma ?? "en");
   const { organizationId, actor } = authz;
 
   const teto = await tetoDeEscritaDoToken(authz, "ai_agents", requestId);
@@ -85,18 +85,18 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   try {
     raw = await req.json();
   } catch {
-    return fail("invalid_request", t("Body JSON inválido."), 400, { requestId });
+    return fail("invalid_request", t("Invalid JSON body."), 400, { requestId });
   }
   const parsed = versionPatchSchema.safeParse(raw);
   if (!parsed.success) {
-    return fail("validation_failed", t("Campos inválidos."), 422, {
+    return fail("validation_failed", t("Invalid fields."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });
   }
   const patch = parsed.data;
   if (Object.keys(patch).length === 0) {
-    return fail("invalid_request", "Body vazio.", 400, { requestId });
+    return fail("invalid_request", "Empty body.", 400, { requestId });
   }
 
   const admin = createAdminClient();
@@ -108,9 +108,9 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
     .eq("agent_id", id)
     .maybeSingle();
 
-  if (!existing) return fail("not_found", t("Version não encontrada."), 404, { requestId });
+  if (!existing) return fail("not_found", t("Version not found."), 404, { requestId });
   if (existing.status !== "draft") {
-    return fail("version_immutable", t("Apenas versões 'draft' podem ser editadas."), 409, {
+    return fail("version_immutable", t("Only 'draft' versions can be edited."), 409, {
       requestId,
       details: { current_status: existing.status },
     });
@@ -188,7 +188,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
     .single();
 
   if (error || !data) {
-    return fail("internal_error", "Erro ao atualizar version.", 500, { requestId });
+    return fail("internal_error", "Error updating version.", 500, { requestId });
   }
 
   void audit({

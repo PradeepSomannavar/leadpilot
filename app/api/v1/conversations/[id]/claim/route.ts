@@ -66,7 +66,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     expectedAssignee: input.expected_assignee,
   });
   if (error) return fail("internal_error", error.message, 500, { requestId });
-  if (!conv) return fail("state_conflict", t("Outro atendente já assumiu."), 409, { requestId });
+  if (!conv) return fail("state_conflict", t("Another agent already took it."), 409, { requestId });
 
   return ok(conv, { requestId });
 }

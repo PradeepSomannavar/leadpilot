@@ -39,7 +39,7 @@ const ROLE_VARIANTS: Record<
 const ROLE_LABELS: Record<string, string> = {
   admin: "Admin",
   manager: "Manager",
-  agent: "Agente",
+  agent: "Agent",
   viewer: "Viewer",
 };
 
@@ -97,11 +97,11 @@ export function UserDetailClient({ id }: UserDetailClientProps) {
   if (isError || !data?.data) {
     return (
       <div className="flex flex-col items-center justify-center gap-3 py-16 text-center text-muted-foreground">
-        <p className="text-sm font-medium">{t("Usuário não encontrado")}</p>
+        <p className="text-sm font-medium">{t("User not found")}</p>
         <Button asChild variant="outline" size="sm">
           <Link href="/admin/users">
             <CaretLeft size={14} aria-hidden />
-            {t("Voltar")}
+            {t("Back")}
           </Link>
         </Button>
       </div>
@@ -120,14 +120,14 @@ export function UserDetailClient({ id }: UserDetailClientProps) {
           className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground transition-colors"
         >
           <CaretLeft size={14} aria-hidden />
-          {t("Usuários")}
+          {t("Users")}
         </Link>
       </div>
 
       {/* Header */}
       <div className="space-y-1">
         <h1 className="text-2xl font-semibold tracking-tight">
-          {user.full_name ?? user.email ?? t("Usuário sem nome")}
+          {user.full_name ?? user.email ?? t("Unnamed user")}
         </h1>
         {user.full_name && (
           <p className="font-mono text-sm text-muted-foreground">{user.email}</p>
@@ -140,35 +140,35 @@ export function UserDetailClient({ id }: UserDetailClientProps) {
       {/* User info card */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-sm font-medium">{t("Informações do usuário")}</CardTitle>
+          <CardTitle className="text-sm font-medium">{t("User information")}</CardTitle>
         </CardHeader>
         <CardContent>
           <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-3">
             <div>
-              <dt className="text-xs text-muted-foreground mb-0.5">{t("Email confirmado")}</dt>
-              <dd>{user.email_confirmed_at ? absoluteDate(user.email_confirmed_at, localeDaData) : <Badge variant="warning">{t("Pendente")}</Badge>}</dd>
+              <dt className="text-xs text-muted-foreground mb-0.5">{t("Email confirmed")}</dt>
+              <dd>{user.email_confirmed_at ? absoluteDate(user.email_confirmed_at, localeDaData) : <Badge variant="warning">{t("Pending")}</Badge>}</dd>
             </div>
             <div>
-              <dt className="text-xs text-muted-foreground mb-0.5">{t("Último acesso")}</dt>
+              <dt className="text-xs text-muted-foreground mb-0.5">{t("Last access")}</dt>
               <dd className="text-sm">{relativeDate(user.last_sign_in_at, localeDaData)}</dd>
             </div>
             <div>
-              <dt className="text-xs text-muted-foreground mb-0.5">{t("Criado em")}</dt>
+              <dt className="text-xs text-muted-foreground mb-0.5">{t("Created on")}</dt>
               <dd className="text-sm">{absoluteDate(user.created_at, localeDaData)}</dd>
             </div>
             <div>
               <dt className="text-xs text-muted-foreground mb-0.5">MFA</dt>
               <dd>
                 {hasMfa ? (
-                  <Badge variant="success">{t("Ativo")}</Badge>
+                  <Badge variant="success">{t("Active")}</Badge>
                 ) : (
-                  <Badge variant="neutral">{t("Inativo")}</Badge>
+                  <Badge variant="neutral">{t("Inactive")}</Badge>
                 )}
               </dd>
             </div>
             {user.phone && (
               <div>
-                <dt className="text-xs text-muted-foreground mb-0.5">{t("Telefone")}</dt>
+                <dt className="text-xs text-muted-foreground mb-0.5">{t("Phone")}</dt>
                 <dd className="font-mono text-sm">{user.phone}</dd>
               </div>
             )}
@@ -186,7 +186,7 @@ export function UserDetailClient({ id }: UserDetailClientProps) {
         <CardContent className="p-0">
           {memberships.length === 0 ? (
             <p className="px-6 py-4 text-xs text-muted-foreground">
-              {t("Sem memberships registrados.")}
+              {t("No memberships on record.")}
             </p>
           ) : (
             <Table>
@@ -194,7 +194,7 @@ export function UserDetailClient({ id }: UserDetailClientProps) {
                 <TableRow>
                   <TableHead>Tenant</TableHead>
                   <TableHead className="w-[100px]">Role</TableHead>
-                  <TableHead className="w-[140px]">{t("Aceito em")}</TableHead>
+                  <TableHead className="w-[140px]">{t("Accepted on")}</TableHead>
                   <TableHead className="w-[100px]">{t("Status")}</TableHead>
                 </TableRow>
               </TableHeader>
@@ -224,9 +224,9 @@ export function UserDetailClient({ id }: UserDetailClientProps) {
                     </TableCell>
                     <TableCell>
                       {m.revoked_at ? (
-                        <Badge variant="error">{t("Revogado")}</Badge>
+                        <Badge variant="error">{t("Revoked")}</Badge>
                       ) : (
-                        <Badge variant="success">{t("Ativo")}</Badge>
+                        <Badge variant="success">{t("Active")}</Badge>
                       )}
                     </TableCell>
                   </TableRow>
@@ -241,13 +241,13 @@ export function UserDetailClient({ id }: UserDetailClientProps) {
       <Card>
         <CardHeader>
           <CardTitle className="text-sm font-medium">
-            {t("Audit recente")} ({recent_audit.length}{recent_audit.length === 50 ? "+" : ""})
+            {t("Recent audit")} ({recent_audit.length}{recent_audit.length === 50 ? "+" : ""})
           </CardTitle>
         </CardHeader>
         <CardContent>
           {recent_audit.length === 0 ? (
             <p className="text-xs text-muted-foreground">
-              {t("Nenhuma entrada de auditoria encontrada para este usuário.")}
+              {t("No audit entry found for this user.")}
             </p>
           ) : (
             <div className="space-y-3 max-h-96 overflow-auto pr-1">

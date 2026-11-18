@@ -30,7 +30,7 @@ const semNbsp = (s: string) => s.replace(/[  ]/g, " ");
 function pendente(over: Partial<Pendente>): Pendente {
   return {
     appointment_id: "11111111-1111-4111-8111-111111111111",
-    title: "Atendimento",
+    title: "Support",
     starts_at: "2026-09-01T10:00:00Z",
     contact_id: null,
     service_name: "Corte",
@@ -64,7 +64,7 @@ function lead(over: Partial<Lead>): Lead {
     organization_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
     pipeline_id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
     stage_id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
-    title: "Negócio",
+    title: "Deal",
     description: null,
     contact_id: null,
     value_cents: 0,

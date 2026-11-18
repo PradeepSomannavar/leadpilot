@@ -74,14 +74,14 @@ export function InboxKeyboardShortcuts({
     <AlertDialog open={confirmFecharOpen} onOpenChange={setConfirmFecharOpen}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{t("Fechar conversa?")}</AlertDialogTitle>
+          <AlertDialogTitle>{t("Close conversation?")}</AlertDialogTitle>
           <AlertDialogDescription>
-            {t("O atendimento é encerrado. Se o cliente escrever de novo, você pode reabrir.")}
+            {t("Support is closed. If the client writes again, you can reopen it.")}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>{t("Cancelar")}</AlertDialogCancel>
-          <AlertDialogAction onClick={onClose}>{t("Fechar")}</AlertDialogAction>
+          <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
+          <AlertDialogAction onClick={onClose}>{t("Close")}</AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

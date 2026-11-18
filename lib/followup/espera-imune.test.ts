@@ -41,7 +41,7 @@ function noWait(immune: boolean, duracao = VINTE_E_OITO_DIAS): FlowNode {
   return {
     id: "w1",
     type: "wait",
-    label: "Retorno",
+    label: "Follow-up",
     position: { x: 0, y: 0 },
     config: { mode: "fixed", duration_ms: duracao, ...(immune ? { immune_to_reply: true } : {}) },
   } as FlowNode;

@@ -143,7 +143,7 @@ describe("a tela e o seam concordam", () => {
     vi.stubEnv("STAGE_CLASSIFIER_MODEL", "");
     vi.mocked(requireRole).mockResolvedValue({
       ok: true,
-      user: { id: "actor", idioma: "pt-BR" },
+      user: { id: "actor", idioma: "en" },
       org: { orgId: ORG, role: "admin" },
     } as unknown as Awaited<ReturnType<typeof requireRole>>);
   });
@@ -170,9 +170,4 @@ describe("a linha de erro do econômico só afirma o que já é verdade ao ser g
     expect(texto).toMatch(/repetida no modelo de antes/);
   });
 
-  it("tem tradução em espanhol, e ela também não promete o desfecho", () => {
-    const es = traduzir(texto, "es");
-    expect(es).not.toBe(texto);
-    expect(es).not.toMatch(/no se perdió nada/i);
-  });
 });

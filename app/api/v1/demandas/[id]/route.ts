@@ -71,13 +71,13 @@ export async function PATCH(
   try {
     corpo = await req.json();
   } catch {
-    return fail("validation_failed", t("Corpo inválido."), 422, { requestId });
+    return fail("validation_failed", t("Invalid body."), 422, { requestId });
   }
   const parsed = patchSchema.safeParse(corpo);
   if (!parsed.success) {
     return fail(
       "validation_failed",
-      t("O próximo passo precisa ter de 3 a 500 caracteres."),
+      t("The next step needs to be between 3 and 500 characters."),
       422,
       { details: parsed.error.flatten().fieldErrors as Record<string, unknown>, requestId },
     );
@@ -122,7 +122,7 @@ export async function PATCH(
   // `organizations` engana exatamente assim. Aqui o `select` de volta é o que
   // separa "gravou" de "não achou/já fechada".
   if (!data) {
-    return fail("not_found", t("Demanda não encontrada, ou já encerrada."), 404, { requestId });
+    return fail("not_found", t("Case not found, or already closed."), 404, { requestId });
   }
 
   void audit({

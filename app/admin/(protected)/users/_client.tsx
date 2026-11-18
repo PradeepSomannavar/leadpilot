@@ -70,33 +70,33 @@ export function UsersClient() {
     <div className="space-y-6">
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{t("Usuários")}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("Users")}</h1>
         <p className="text-sm text-muted-foreground mt-1">
           {isLoading
-            ? t("Carregando...")
-            : `${total} ${total !== 1 ? t("usuários") : t("usuário")}${hasNextPage ? "+" : ""}`}
+            ? t("Loading...")
+            : `${total} ${total !== 1 ? t("users") : t("user")}${hasNextPage ? "+" : ""}`}
         </p>
       </div>
 
       {/* Filters */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:flex-wrap">
         <Input
-          placeholder={t("Buscar por email ou nome...")}
+          placeholder={t("Search by email or name...")}
           value={inputValue}
           onChange={(e) => handleSearch(e.target.value)}
           className="sm:w-72"
-          aria-label={t("Buscar usuários")}
+          aria-label={t("Search users")}
         />
 
         <Select
           value={filters.tenant_id ?? "all"}
           onValueChange={handleTenant}
         >
-          <SelectTrigger className="sm:w-52" aria-label={t("Filtrar por tenant")}>
+          <SelectTrigger className="sm:w-52" aria-label={t("Filter by tenant")}>
             <SelectValue placeholder="Tenant" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">{t("Todos os tenants")}</SelectItem>
+            <SelectItem value="all">{t("All tenants")}</SelectItem>
             {tenants.map((tenant) => (
               <SelectItem key={tenant.id} value={tenant.id}>
                 {tenant.display_name}
@@ -106,14 +106,14 @@ export function UsersClient() {
         </Select>
 
         <Select value={filters.role ?? "all"} onValueChange={handleRole}>
-          <SelectTrigger className="sm:w-40" aria-label={t("Filtrar por role")}>
+          <SelectTrigger className="sm:w-40" aria-label={t("Filter by role")}>
             <SelectValue placeholder="Role" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">{t("Todos os roles")}</SelectItem>
+            <SelectItem value="all">{t("All roles")}</SelectItem>
             <SelectItem value="admin">{t("Admin")}</SelectItem>
             <SelectItem value="manager">{t("Manager")}</SelectItem>
-            <SelectItem value="agent">{t("Agente")}</SelectItem>
+            <SelectItem value="agent">{t("Agent")}</SelectItem>
             <SelectItem value="viewer">{t("Viewer")}</SelectItem>
           </SelectContent>
         </Select>

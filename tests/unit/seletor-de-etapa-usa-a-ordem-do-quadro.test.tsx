@@ -125,8 +125,8 @@ function lead(id: string, stageId: string, pos: number): Lead {
 const DESORDENADAS: Stage[] = [
   etapa("s-3", "Negociação", 3000),
   etapa("s-0", "Coluna antiga", 500, { is_archived: true }),
-  etapa("s-1", "Entrada", 1000),
-  etapa("s-2", "Contato", 2000),
+  etapa("s-1", "Income", 1000),
+  etapa("s-2", "Contact", 2000),
 ];
 
 const ESPERADA = ["s-1", "s-2", "s-3"];
@@ -201,14 +201,14 @@ describe("a ordem do funil é uma só: quadro e seletor do card", () => {
 
     const card = screen.getByRole("group", { name: "Negócio: Negócio l-1" });
     const botao = Array.from(card.querySelectorAll("button")).find(
-      (b) => b.getAttribute("aria-label") === "Ações do negócio",
+      (b) => b.getAttribute("aria-label") === "Deal actions",
     )!;
     await user.click(botao);
-    await screen.findByRole("menuitem", { name: "Editar" });
+    await screen.findByRole("menuitem", { name: "Edit" });
 
     // A etapa do card é «Entrada» (s-1): sai da lista. «Negociação» fica por
     // último porque é a última do funil — não porque chegou primeiro.
-    expect(itensDoSeletor()).toEqual(["Contato", "Negociação"]);
+    expect(itensDoSeletor()).toEqual(["Contact", "Negociação"]);
     expect(itensDoSeletor()).not.toContain("Coluna antiga");
   });
 
@@ -230,10 +230,10 @@ describe("a ordem do funil é uma só: quadro e seletor do card", () => {
     );
 
     // Aqui só o menu é montado (sem o card em volta): o alvo é o seletor.
-    await user.click(screen.getByRole("button", { name: "Ações do negócio" }));
-    await screen.findByRole("menuitem", { name: "Editar" });
+    await user.click(screen.getByRole("button", { name: "Deal actions" }));
+    await screen.findByRole("menuitem", { name: "Edit" });
 
-    expect(itensDoSeletor()).toEqual(["Entrada", "Contato", "Negociação"]);
+    expect(itensDoSeletor()).toEqual(["Income", "Contact", "Negociação"]);
   });
 });
 

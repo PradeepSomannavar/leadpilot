@@ -42,7 +42,7 @@ type Context = { params: Promise<{ id: string }> };
  * toda cadeia carrega a organização ativa e o número do path.
  */
 const TABELA = "importacoes_de_historico";
-const ACERVO_DESLIGADO = "Ligue 'Guardar o histórico' e conecte o número de novo";
+const ACERVO_DESLIGADO = "Turn on 'Keep history' and connect the number again";
 
 /** A sessão da org, ou a resposta de erro (404 sem sessão, 500 se o banco falhou). */
 async function sessaoOuFalha(
@@ -53,7 +53,7 @@ async function sessaoOuFalha(
 ): Promise<{ sessao: SessaoDoHistorico } | { resposta: Response }> {
   try {
     const sessao = await lerSessaoDoHistorico(admin, orgId, id);
-    if (!sessao) return { resposta: fail("not_found", "Canal não encontrado.", 404, { requestId }) };
+    if (!sessao) return { resposta: fail("not_found", "Channel not found.", 404, { requestId }) };
     return { sessao };
   } catch (err) {
     logger.error("[historico] leitura da sessão falhou", { requestId, detail: err instanceof Error ? err.message : "erro" });

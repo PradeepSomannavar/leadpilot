@@ -424,7 +424,7 @@ describe("model and router prerequisites", () => {
         db,
         org,
         org,
-        [{ agent_id: channel, intent_name: "vendas", intent_description: "Vendas", examples: [] }],
+        [{ agent_id: channel, intent_name: "vendas", intent_description: "Sales", examples: [] }],
         "replace",
       ),
     ).rejects.toThrow("member_agent_not_found");

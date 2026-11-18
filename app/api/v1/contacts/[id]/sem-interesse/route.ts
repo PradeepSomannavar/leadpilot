@@ -40,7 +40,7 @@ export async function POST(_req: NextRequest, ctx: Context): Promise<Response> {
 
   const { id } = await ctx.params;
   if (!z.uuid().safeParse(id).success) {
-    return fail("validation_failed", t("Contato inválido."), 422, { requestId });
+    return fail("validation_failed", t("Invalid contact."), 422, { requestId });
   }
 
   const r = await registrarSemInteresse(createAdminClient(), {
@@ -57,10 +57,10 @@ export async function POST(_req: NextRequest, ctx: Context): Promise<Response> {
       { requestId },
     );
   }
-  if (r.motivo === "nao_encontrado") return fail("not_found", t("Contato não encontrado."), 404, { requestId });
+  if (r.motivo === "nao_encontrado") return fail("not_found", t("Contact not found."), 404, { requestId });
   if (r.motivo === "anonimizado") {
     // A mesma recusa do PATCH da ficha para contato anonimizado.
-    return fail("lgpd_anonymization_irreversible", t("Contato anonimizado — edição bloqueada (LGPD)."), 403, {
+    return fail("lgpd_anonymization_irreversible", t("Anonymized contact — editing blocked (LGPD)."), 403, {
       requestId,
     });
   }
@@ -72,7 +72,7 @@ export async function POST(_req: NextRequest, ctx: Context): Promise<Response> {
       { requestId },
     );
   }
-  return fail("internal_error", t("Não foi possível registrar que o contato não tem interesse."), 500, {
+  return fail("internal_error", t("Could not record that the contact is not interested."), 500, {
     requestId,
   });
 }
@@ -88,7 +88,7 @@ export async function DELETE(_req: NextRequest, ctx: Context): Promise<Response>
 
   const { id } = await ctx.params;
   if (!z.uuid().safeParse(id).success) {
-    return fail("validation_failed", t("Contato inválido."), 422, { requestId });
+    return fail("validation_failed", t("Invalid contact."), 422, { requestId });
   }
 
   const r = await desfazerSemInteresse(createAdminClient(), {
@@ -100,6 +100,6 @@ export async function DELETE(_req: NextRequest, ctx: Context): Promise<Response>
   if (r.desfeito || r.motivo === "sem_recusa") {
     return ok({ desfeito: r.desfeito }, { requestId });
   }
-  if (r.motivo === "nao_encontrado") return fail("not_found", t("Contato não encontrado."), 404, { requestId });
-  return fail("internal_error", t("Não foi possível desfazer a recusa."), 500, { requestId });
+  if (r.motivo === "nao_encontrado") return fail("not_found", t("Contact not found."), 404, { requestId });
+  return fail("internal_error", t("Could not undo the refusal."), 500, { requestId });
 }

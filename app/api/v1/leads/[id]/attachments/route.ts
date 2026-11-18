@@ -105,7 +105,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .maybeSingle();
 
   if (leadErr || !lead) {
-    return fail("not_found", t("Lead não encontrado."), 404, { requestId });
+    return fail("not_found", t("Lead not found."), 404, { requestId });
   }
 
   let query = supabase
@@ -122,7 +122,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const { data: rows, error: rowsErr } = await query;
   if (rowsErr) {
     logger.error("[leads/attachments] erro ao listar anexos", { error: rowsErr.message, requestId });
-    return fail("internal_error", t("Falha ao buscar anexos."), 500, { requestId });
+    return fail("internal_error", t("Failed to fetch attachments."), 500, { requestId });
   }
 
   const files = (rows ?? []).map((r) => serializarAnexo(r, leadId));
@@ -144,12 +144,12 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const corpo = await lerCorpoComTeto(req, MAX_BYTES + 1_048_576, {
     requestId,
     idioma: authz.user.idioma,
-    acimaDoTeto: t("O arquivo excede o limite de 50 MB."),
+    acimaDoTeto: t("The file exceeds the 50 MB limit."),
   });
   if (!corpo.ok) return corpo.response;
   const form = await corpo.corpo.formData().catch(() => null);
   if (!form) {
-    return fail("validation_failed", t("Requisição multipart inválida."), 400, { requestId });
+    return fail("validation_failed", t("Invalid multipart request."), 400, { requestId });
   }
 
   const file = form.get("file");
@@ -157,7 +157,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   const parsed = PostSchema.safeParse({ field_key: rawFieldKey });
   if (!parsed.success) {
-    return fail("validation_failed", parsed.error.issues[0]?.message ?? t("Parâmetro inválido."), 422, {
+    return fail("validation_failed", parsed.error.issues[0]?.message ?? t("Invalid parameter."), 422, {
       requestId,
     });
   }
@@ -165,15 +165,15 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const { field_key: fieldKey } = parsed.data;
 
   if (!(file instanceof File)) {
-    return fail("validation_failed", t("Arquivo não informado."), 422, { requestId });
+    return fail("validation_failed", t("File not provided."), 422, { requestId });
   }
 
   if (file.size > MAX_BYTES) {
-    return fail("payload_too_large", t("O arquivo excede o limite de 50 MB."), 413, { requestId });
+    return fail("payload_too_large", t("The file exceeds the 50 MB limit."), 413, { requestId });
   }
 
   if (!ALLOWED_MIMES.has(file.type.toLowerCase())) {
-    return fail("unsupported_media_type", t("Formato inválido. Envie PDF ou imagem (PNG, JPG, WebP)."), 415, {
+    return fail("unsupported_media_type", t("Invalid format. Upload a PDF or image (PNG, JPG, WebP)."), 415, {
       requestId,
       details: { mime: file.type },
     });
@@ -188,7 +188,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .maybeSingle();
 
   if (leadErr || !lead) {
-    return fail("not_found", t("Lead não encontrado."), 404, { requestId });
+    return fail("not_found", t("Lead not found."), 404, { requestId });
   }
 
   // Só se anexa a um campo `file` do NEGÓCIO que o funil deste lead declara.
@@ -197,7 +197,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     (c) => c.key === fieldKey,
   );
   if (!campo || campo.type !== "file" || escopoDoCampo(campo) !== "negocio") {
-    return fail("validation_failed", t("Este funil não tem um campo de arquivo com essa chave."), 422, {
+    return fail("validation_failed", t("This pipeline doesn't have a file field with that key."), 422, {
       requestId,
     });
   }
@@ -218,7 +218,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   if (uploadError) {
     logger.error("[leads/attachments] upload falhou", { detalhe: uploadError.message, requestId });
-    return fail("internal_error", t("Falha ao salvar arquivo no armazenamento."), 500, { requestId });
+    return fail("internal_error", t("Failed to save the file to storage."), 500, { requestId });
   }
 
   // Grava na tabela crm_lead_attachments
@@ -242,7 +242,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     logger.error("[leads/attachments] insert falhou", { detalhe: insertError?.message, requestId });
     // Tenta limpar o arquivo enviado para não deixar lixo no Storage
     await admin.storage.from(BUCKET).remove([storagePath]).catch(() => null);
-    return fail("internal_error", t("Falha ao registrar anexo no banco de dados."), 500, { requestId });
+    return fail("internal_error", t("Failed to record the attachment in the database."), 500, { requestId });
   }
 
   await audit({
@@ -305,12 +305,12 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
   try {
     body = await req.json();
   } catch {
-    return fail("invalid_request", t("Corpo JSON inválido."), 400, { requestId });
+    return fail("invalid_request", t("Invalid JSON body."), 400, { requestId });
   }
 
   const parsed = DeleteSchema.safeParse(body);
   if (!parsed.success) {
-    return fail("validation_failed", parsed.error.issues[0]?.message ?? t("Parâmetros inválidos."), 422, {
+    return fail("validation_failed", parsed.error.issues[0]?.message ?? t("Invalid parameters."), 422, {
       requestId,
     });
   }
@@ -328,7 +328,7 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
     .maybeSingle();
 
   if (leadErr || !lead) {
-    return fail("not_found", t("Lead não encontrado."), 404, { requestId });
+    return fail("not_found", t("Lead not found."), 404, { requestId });
   }
 
   // Busca o anexo existente
@@ -341,12 +341,12 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
     .maybeSingle();
 
   if (readErr || !anexo) {
-    return fail("not_found", t("Anexo não encontrado."), 404, { requestId });
+    return fail("not_found", t("Attachment not found."), 404, { requestId });
   }
   // A remoção do arquivo é com o cliente admin: só sob o prefixo deste negócio.
   if (anexo.storage_path && !isLeadAttachmentPathOwnedBy(anexo.storage_path, orgId, lead.id)) {
     logger.warn("[leads/attachments] caminho fora do negócio; nada removido", { attachmentId, requestId });
-    return fail("not_found", t("Anexo não encontrado."), 404, { requestId });
+    return fail("not_found", t("Attachment not found."), 404, { requestId });
   }
 
   // Remove do Storage
@@ -367,7 +367,7 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
 
   if (delErr) {
     logger.error("[leads/attachments] delete falhou", { detalhe: delErr.message, requestId });
-    return fail("internal_error", t("Falha ao remover anexo."), 500, { requestId });
+    return fail("internal_error", t("Failed to remove attachment."), 500, { requestId });
   }
 
   await audit({

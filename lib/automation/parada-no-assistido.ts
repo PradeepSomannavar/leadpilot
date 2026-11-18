@@ -105,12 +105,12 @@ export function acaoFicaParada(
 
 const NOME_DA_ACAO: Record<string, string> = {
   send_whatsapp_message: "WhatsApp",
-  send_email: "e-mail",
-  send_ai_message: "mensagem da IA",
-  start_message_flow: "sequência",
+  send_email: "email",
+  send_ai_message: "AI message",
+  start_message_flow: "sequence",
   // O mesmo rótulo do editor de automações, já traduzido no dicionário.
-  call_webhook: "Avisar outro sistema (webhook)",
-  ai_decide: "decisão da IA",
+  call_webhook: "Notify another system (webhook)",
+  ai_decide: "AI decision",
 };
 
 /**
@@ -138,9 +138,9 @@ export async function avisarAcoesParadas(
     organization_id: entrada.organizationId,
     kind: "other",
     severity: "warn",
-    title: traduzir("Automação esperando aprovação para falar com o cliente", idioma),
+    title: traduzir("Automation waiting for approval to talk to the customer", idioma),
     body: traduzir(
-      'Uma ação da IA no modo assistido disparou a automação "{regra}", e o que fala com o cliente ficou parado ({acoes}). O resto da automação já rodou. Dispare se quiser que a mensagem saia; marque como resolvido para descartar.',
+      'An AI action in assisted mode triggered the automation "{regra}", and what talks to the customer was held ({acoes}). The rest of the automation already ran. Send it if you want the message to go out; mark it as resolved to dismiss.',
       idioma,
     )
       // {acoes} antes: o nome da regra é do cliente e pode conter o marcador.
@@ -171,14 +171,14 @@ export async function avisarSequenciaParada(
     organization_id: entrada.organizationId,
     kind: "other",
     severity: "warn",
-    title: traduzir("Sequência esperando aprovação para falar com o cliente", idioma),
+    title: traduzir("Sequence waiting for approval to talk to the customer", idioma),
     body: (entrada.quantas === 1
       ? traduzir(
-          "Uma ação da IA no modo assistido levou o negócio a um ponto que inscreve o contato em uma sequência de follow-up, e a inscrição ficou parada. Se quiser que a sequência comece, inscreva o contato pelo painel dele na conversa; marque como resolvido para descartar.",
+          "An AI action in assisted mode moved the deal to a point that enrolls the contact in a follow-up sequence, and the enrollment was held. If you want the sequence to start, enroll the contact from their panel in the conversation; mark it as resolved to dismiss.",
           idioma,
         )
       : traduzir(
-          "Uma ação da IA no modo assistido levou o negócio a um ponto que inscreve o contato em {quantas} sequências de follow-up, e a inscrição ficou parada. Se quiser que a sequência comece, inscreva o contato pelo painel dele na conversa; marque como resolvido para descartar.",
+          "An AI action in assisted mode moved the deal to a point that enrolls the contact in {quantas} follow-up sequences, and the enrollment was held. If you want the sequences to start, enroll the contact from their panel in the conversation; mark it as resolved to dismiss.",
           idioma,
         )
     ).replace("{quantas}", String(entrada.quantas)),

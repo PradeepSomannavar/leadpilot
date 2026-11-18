@@ -19,7 +19,7 @@ describe("gerarModeloDoTexto", () => {
     respondeCom({
       nome: "Portal imobiliário",
       secoes: [
-        { id: "Resumo Geral", title: "Resumo", body: "Projeto {{project.name}} para {{client.company}}.", required: true, conditional: false },
+        { id: "Resumo Geral", title: "Summary", body: "Projeto {{project.name}} para {{client.company}}.", required: true, conditional: false },
         { id: "resumo_geral", title: "Resumo 2", body: "Outro texto.", required: false, conditional: true },
       ],
     });

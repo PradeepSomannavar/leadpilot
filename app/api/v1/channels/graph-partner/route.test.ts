@@ -45,7 +45,7 @@ const SESSAO = {
   id: "sess-1",
   phoneNumberId: "PN",
   wabaId: "WABA",
-  displayName: "Loja",
+  displayName: "Store",
   phoneNumber: "+5531",
   status: "WORKING",
   webhookPathToken: "tok123456789",
@@ -112,7 +112,7 @@ describe("ligado", () => {
 
   it("POST grava na organização da SESSÃO e o segredo provisório nunca é o do painel", async () => {
     h.find.mockResolvedValue(null);
-    h.validate.mockResolvedValue({ ok: true, phoneNumberId: "PN", wabaId: "WABA", displayPhoneNumber: "5531", verifiedName: "Loja" });
+    h.validate.mockResolvedValue({ ok: true, phoneNumberId: "PN", wabaId: "WABA", displayPhoneNumber: "5531", verifiedName: "Store" });
     const r = await POST(req("POST", { token: "sk_live_" + "x".repeat(30), organization_id: "org-do-corpo" }));
     expect(r.status).toBe(200);
     const gravado = h.save.mock.calls[0]![1];
@@ -140,7 +140,7 @@ describe("limite de números do plano", () => {
   it("⭐ gatilho de canais recusou: 409 plan_limit_reached com o número, e nada é auditado", async () => {
     h.ligado.mockReturnValue(true);
     h.find.mockResolvedValue(null);
-    h.validate.mockResolvedValue({ ok: true, phoneNumberId: "PN", wabaId: "WABA", displayPhoneNumber: "5531", verifiedName: "Loja" });
+    h.validate.mockResolvedValue({ ok: true, phoneNumberId: "PN", wabaId: "WABA", displayPhoneNumber: "5531", verifiedName: "Store" });
     // `saveGraphPartnerSession` devolve só `error.message` — a tradução lê a mensagem.
     h.save.mockResolvedValue({ error: "limite_do_plano:canais:2", channelSessionId: null });
     const r = await POST(req("POST", { token: "x".repeat(30) }));

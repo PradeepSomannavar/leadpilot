@@ -142,7 +142,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   }
 
   const { data, error } = await query.order("created_at", { ascending: false });
-  if (error) return fail("internal_error", "Erro ao listar agents.", 500, { requestId });
+  if (error) return fail("internal_error", "Error listing agents.", 500, { requestId });
 
   return ok(data ?? [], { requestId });
 }
@@ -164,7 +164,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     scope: "mcp:write",
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.idioma ?? "pt-BR");
+  const t = (texto: string) => traduzir(texto, authz.idioma ?? "en");
   const { organizationId, actor } = authz;
 
   const teto = await tetoDeEscritaDoToken(authz, "ai_agents", requestId);
@@ -176,7 +176,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   try {
     rawBody = await req.json();
   } catch {
-    return fail("invalid_request", t("Body JSON inválido."), 400, { requestId });
+    return fail("invalid_request", t("Invalid JSON body."), 400, { requestId });
   }
 
   const wantsMcp =
@@ -202,7 +202,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (!wantsMcp) {
     const parseLegado = agentCreateSchema.safeParse(rawBody);
     if (!parseLegado.success) {
-      return fail("validation_failed", t("Campos inválidos."), 422, {
+      return fail("validation_failed", t("Invalid fields."), 422, {
         requestId,
         details: parseLegado.error.flatten(),
       });
@@ -248,7 +248,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       // diagnóstico e varia com a instalação, vai concatenado.
       return fail(
         "validation_failed",
-        `${t("Não foi possível definir o provedor e o modelo deste agente.")} ${par.motivo}. Nada foi criado.`,
+        `${t("We couldn't set this agent's provider and model.")} ${par.motivo}. Nada foi criado.`,
         422,
         { requestId },
       );
@@ -264,7 +264,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
   const parsed = agentMcpCreateSchema.safeParse(corpo);
   if (!parsed.success) {
-    return fail("validation_failed", t("Campos inválidos."), 422, {
+    return fail("validation_failed", t("Invalid fields."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });
@@ -288,7 +288,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     if (ehNomeDeAgenteRepetido(agentError)) {
       return fail(CODIGO_NOME_DE_AGENTE_EM_USO, t(NOME_DE_AGENTE_EM_USO), 409, { requestId });
     }
-    return fail("internal_error", "Erro ao criar agent.", 500, { requestId });
+    return fail("internal_error", "Error creating agent.", 500, { requestId });
   }
   const { data: versionRow, error: versionError } = await admin
     .from("ai_agent_versions")
@@ -301,7 +301,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       .update({ archived_at: new Date().toISOString() })
       .eq("organization_id", organizationId)
       .eq("id", agentRow.id);
-    return fail("internal_error", t("Erro ao criar versão inicial."), 500, { requestId });
+    return fail("internal_error", t("Error creating initial version."), 500, { requestId });
   }
 
   void audit({

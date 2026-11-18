@@ -65,7 +65,7 @@ const CTX = {
   organization_id: ORG,
   actor: { type: "user" as const, id: "11111111-1111-4111-8111-111111111111" },
   requestId: "req-1",
-  idioma: "pt-BR" as const,
+  idioma: "en" as const,
 };
 
 const FICHA = {
@@ -75,7 +75,7 @@ const FICHA = {
   tags: [],
   email: null,
   phone_number: "+5511999998888",
-  name: "Cliente",
+  name: "Client",
   display_name: null,
   consent: {},
   custom_fields: {},

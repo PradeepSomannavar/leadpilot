@@ -92,22 +92,22 @@ export const CHAVE_DOS_MODULOS = "modulos_da_lateral";
  * `dicionario.ts` com espanhol.
  */
 export const ROTULO_DO_MODULO: Record<IdModuloDaLateral, string> = {
-  contato: "Contato",
-  "tags-do-contato": "Tags do contato",
-  carteira: "Carteira",
-  anuncio: "Anúncio de origem",
-  "perfil-enriquecido": "Sobre a empresa",
-  "tags-da-conversa": "Tags da conversa",
-  demandas: "Demandas abertas",
-  tarefas: "Tarefas desta demanda",
+  contato: "Contact",
+  "tags-do-contato": "Contact tags",
+  carteira: "Portfolio",
+  anuncio: "Source ad",
+  "perfil-enriquecido": "About the company",
+  "tags-da-conversa": "Conversation tags",
+  demandas: "Open cases",
+  tarefas: "Tasks for this request",
   followup: "Follow-up",
-  memoria: "Memória do contato",
-  roteiros: "Respostas dos roteiros de atendimento",
-  leads: "Negócios recentes",
-  compras: "Últimas compras",
-  pedidos: "Pedidos recentes",
-  atividade: "Atividade",
-  acervo: "Acervo",
+  memoria: "Contact memory",
+  roteiros: "Answers from support scripts",
+  leads: "Recent deals",
+  compras: "Latest purchases",
+  pedidos: "Recent orders",
+  atividade: "Activity",
+  acervo: "Library",
 };
 
 export interface ModuloDaLateral {

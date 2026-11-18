@@ -17,11 +17,11 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   const authz = await requireRole("admin", { requestId, resource: "cadencias" });
   if (!authz.ok) return authz.response;
   const parsed = schema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return fail("validation_failed", "Dados inválidos.", 422, { requestId });
+  if (!parsed.success) return fail("validation_failed", "Invalid data.", 422, { requestId });
   const admin = createAdminClient();
   if (!(await moduloLigado(admin, "cadencias"))) return fail("not_found", "Módulo indisponível.", 404, { requestId });
   const { data, error } = await admin.rpc("fn_cadencias_configurar", { p_organization_id: authz.org.orgId, p_enabled: parsed.data.enabled });
-  if (error || data !== true) return fail("internal_error", "Não foi possível salvar a configuração.", 500, { requestId });
+  if (error || data !== true) return fail("internal_error", "We couldn't save the settings.", 500, { requestId });
   void audit({ action: "cadencia.settings_updated", actorUserId: authz.user.id, organizationId: authz.org.orgId, resourceType: "organization", resourceId: authz.org.orgId, requestId, metadata: { enabled: parsed.data.enabled } });
   return ok(parsed.data, { requestId });
 }

@@ -100,7 +100,7 @@ async function main(): Promise<void> {
     .insert({
       organization_id: ORG,
       pipeline_id: pipelineId,
-      name: "Novo",
+      name: "New",
       slug: `qa-novo-${RUN}`,
       position: 1,
     } as never)

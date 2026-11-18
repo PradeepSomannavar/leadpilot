@@ -8,8 +8,8 @@ export const ROTULO_DO_MODELO: Record<string, string> = {
   landing_page: "Landing page",
   ecommerce: "E-commerce",
   catalogo_imobiliario: "Catálogo imobiliário",
-  site_profissional: "Site profissional",
+  site_profissional: "Professional website",
   sistema_web: "Sistema web",
-  automacao: "Automação",
+  automacao: "Automation",
   projeto_personalizado: "Projeto personalizado",
 };

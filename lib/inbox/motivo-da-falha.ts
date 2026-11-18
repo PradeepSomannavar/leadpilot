@@ -15,10 +15,10 @@ import type { Message } from "@/lib/types/messaging";
  * conversa ou num encaminhamento não há automação.
  */
 const FRASES_DA_CONVERSA: Record<string, string> = {
-  pre_go_live: "Envio automático bloqueado pelo modo de teste do canal.",
-  pre_go_live_indisponivel: "Não foi possível verificar o acesso da IA. Nenhuma mensagem foi enviada.",
-  org_suspensa: "Envio automático bloqueado: a organização está suspensa.",
-  channel_archived: "Este número foi excluído da Central de Conexões.",
+  pre_go_live: "Automatic sending blocked by the channel's test mode.",
+  pre_go_live_indisponivel: "We couldn't check the AI's access. No message was sent.",
+  org_suspensa: "Automatic sending blocked: the organization is suspended.",
+  channel_archived: "This number was removed from the Connections Center.",
 };
 
 /**
@@ -81,8 +81,8 @@ export function motivoDaFalhaDaMensagem(
   }
   if (recusa) {
     const { codigo: codigoDaRecusa, textoDoProvedor } = recusa;
-    if (codigoDaRecusa === "erro") return t("Não conseguimos montar os valores do modelo para este envio. Nada foi enviado.");
-    if (!textoDoProvedor || SINAL_DE_TEXTO_CRU.test(textoDoProvedor)) return t("Não foi possível enviar esta mensagem.");
+    if (codigoDaRecusa === "erro") return t("We couldn't build the template values for this send. Nothing was sent.");
+    if (!textoDoProvedor || SINAL_DE_TEXTO_CRU.test(textoDoProvedor)) return t("This message couldn't be sent.");
     // O código fica à vista: o `details` da plataforma às vezes vem sem ele.
     return (
       /^\d+$/.test(codigoDaRecusa) && !textoDoProvedor.includes(`#${codigoDaRecusa}`)
@@ -95,5 +95,5 @@ export function motivoDaFalhaDaMensagem(
     return t(FRASES_DE_FALHA[codigo] as string);
   }
   if (gravado && !SINAL_DE_TEXTO_CRU.test(gravado)) return gravado.slice(0, 300);
-  return t("Não foi possível enviar esta mensagem.");
+  return t("This message couldn't be sent.");
 }

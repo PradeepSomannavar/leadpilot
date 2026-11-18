@@ -20,7 +20,7 @@ describe("contrato de provedor de cobrança", () => {
   it.each([
     ["chave que não serve mais", new ErroDoProvedor(401, "api_key_expired", false, true), "credencial_invalida"],
     ["provedor fora do ar", new ErroDoProvedor(503, "api_error", true), "provedor_fora"],
-    ["sem resposta", new ErroDoProvedor(null, "sem_resposta", true), "provedor_fora"],
+    ["without a reply", new ErroDoProvedor(null, "sem_resposta", true), "provedor_fora"],
     ["resposta fora do formato", new ErroDoProvedor(200, "resposta_invalida", false), "leitura_invalida"],
     ["⭐ cliente que não existe nesta conta (chave de outra conta)", new ErroDoProvedor(404, "resource_missing", false), "leitura_invalida"],
     ["erro que não veio do adaptador (defeito nosso)", new Error("x"), "leitura_invalida"],

@@ -26,7 +26,7 @@ const LONGA = "O desfecho do passo anterior não foi “respondeu com interesse�
 
 describe("NodeCard — o texto não é cortado em uma linha", () => {
   it("o subtítulo quebra em duas linhas e guarda o texto inteiro no title", () => {
-    render(<NodeCard id="c1" visual={NODE_VISUALS.condition} label="Verificar condição" subtitle={LONGA} />);
+    render(<NodeCard id="c1" visual={NODE_VISUALS.condition} label="Check condition" subtitle={LONGA} />);
 
     const subtitulo = screen.getByTitle(LONGA);
     expect(subtitulo.className).toContain("line-clamp-2");
@@ -38,11 +38,11 @@ describe("NodeCard — o texto não é cortado em uma linha", () => {
       <NodeCard
         id="c1"
         visual={NODE_VISUALS.condition}
-        label="Verificar condição"
+        label="Check condition"
         subtitle="2 regras"
         branches={[
           { id: "regra-1", label: LONGA, check: null, kind: "match", condition: { type: "branch", branch_id: "regra-1" } },
-          { id: "else", label: "Nenhuma delas", check: null, kind: "fallback", condition: { type: "always" } },
+          { id: "else", label: "None of them", check: null, kind: "fallback", condition: { type: "always" } },
         ]}
       />,
     );
@@ -66,11 +66,11 @@ describe("NodeCard — regra que não aponta para etapa nenhuma se acusa no card
       <NodeCard
         id="c1"
         visual={NODE_VISUALS.condition}
-        label="Verificar condição"
+        label="Check condition"
         subtitle="2 regras"
         branches={[
           regraDeEtapa(valor),
-          { id: "else", label: "Nenhuma delas", check: null, kind: "fallback", condition: { type: "always" } },
+          { id: "else", label: "None of them", check: null, kind: "fallback", condition: { type: "always" } },
         ]}
       />,
     );

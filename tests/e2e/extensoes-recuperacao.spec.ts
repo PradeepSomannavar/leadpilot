@@ -39,7 +39,7 @@ async function login(page: Page, email: string, senha: string): Promise<void> {
   await page.goto("/login");
   await page.getByLabel(/e-?mail/i).fill(email);
   await page.getByLabel(/senha/i).fill(senha);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app(?:\/|$)/, { timeout: 60_000 });
 }
 
@@ -131,8 +131,8 @@ test("recupera preparação em HTTP real e mantém tema, idioma e fallback legí
     await expect(page.getByTestId("extension-catalog-admission")).toBeVisible({ timeout: 30_000 });
     await page.getByTestId("extension-catalog-file").setInputFiles(catalogo!.catalogo);
     await page.getByTestId("extension-catalog-submit").click();
-    await expect(page.getByText("Catálogo admitido e disponível para instalação.")).toBeVisible();
-    await page.getByRole("tab", { name: "Catálogo", exact: true }).click();
+    await expect(page.getByText("Catalog admitted and available for installation.")).toBeVisible();
+    await page.getByRole("tab", { name: "Catalog", exact: true }).click();
     await expect(
       page.getByTestId(
         `extension-install-${catalogo!.pacote.publisher}-${catalogo!.pacote.name}-${catalogo!.pacote.version}`,
@@ -163,7 +163,7 @@ test("recupera preparação em HTTP real e mantém tema, idioma e fallback legí
     await reloadEs;
     await expect(page.getByTestId("seletor-de-idioma")).toHaveText("ES");
     await expect(page.getByRole("heading", { name: "Extensiones", exact: true })).toBeVisible();
-    await page.getByRole("tab", { name: "Catálogo", exact: true }).click();
+    await page.getByRole("tab", { name: "Catalog", exact: true }).click();
     await expect(page.getByText("Texto disponible en portugués.").first()).toBeVisible();
     await expect(
       page.getByRole("button", { name: "Instalar versión revisada", exact: true }).first(),
@@ -175,8 +175,8 @@ test("recupera preparação em HTTP real e mantém tema, idioma e fallback legí
     await page.getByTestId("idioma-pt-BR").click();
     await reloadPt;
     await expect(page.getByTestId("seletor-de-idioma")).toHaveText("PT");
-    await expect(page.getByRole("heading", { name: "Extensões", exact: true })).toBeVisible();
-    await page.getByRole("tab", { name: "Catálogo", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Extensions", exact: true })).toBeVisible();
+    await page.getByRole("tab", { name: "Catalog", exact: true }).click();
   });
 
   await test.step("cancela em outra aba enquanto o download continua aberto", async () => {
@@ -232,9 +232,9 @@ test("recupera preparação em HTTP real e mantém tema, idioma e fallback legí
     });
     expect(receiver!.downloadPausadoContinuaAberto()).toBe(true);
     expect(receiver!.estatisticas().downloadPausadoFinalizado).toBe(false);
-    await expect(operacao).toContainText("Cancelada");
+    await expect(operacao).toContainText("Canceled");
     await expect(
-      abaCancelamento.getByText("Preparação cancelada. Este pedido não instalará a extensão."),
+      abaCancelamento.getByText("Preparation canceled. This request won't install the extension."),
     ).toBeVisible();
 
     receiver!.liberarDownloadPausado();
@@ -279,8 +279,8 @@ test("recupera preparação em HTTP real e mantém tema, idioma e fallback legí
     });
 
     const operacao = page.getByTestId(`extension-operation-${receiptInterrompido}`);
-    await expect(operacao).toContainText("Falhou", { timeout: 30_000 });
-    await expect(operacao).toContainText("Não foi possível baixar o pacote de extensão.");
+    await expect(operacao).toContainText("Failed", { timeout: 30_000 });
+    await expect(operacao).toContainText("We couldn't download the extension package.");
     await expect(operacao).toContainText("tente a instalação novamente");
     await expect(page.getByTestId(`extension-local-receipt-${receiptInterrompido}`)).toHaveCount(0);
     await expect(

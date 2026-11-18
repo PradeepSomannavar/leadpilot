@@ -44,7 +44,7 @@ test("conversões: instalação sem credenciais explica a ausência e permite re
       id: stage,
       organization_id: org,
       pipeline_id: pipeline,
-      name: "Ganho",
+      name: "Won",
       slug: "ganho",
       position: 1,
       is_won: true,
@@ -73,7 +73,7 @@ test("conversões: instalação sem credenciais explica a ausência e permite re
     });
     if (d) throw d;
     await page.goto("/app/settings/conversoes");
-    await expect(page.getByRole("heading", { name: "Conversões", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Conversions", exact: true })).toBeVisible();
     await expect(page.getByTestId("google-ads-nao-configurado")).toBeVisible();
     await expect(page.getByText(/Aceite da API não confirma atribuição/)).toBeVisible();
     const linha = page.getByRole("row").filter({ hasText: titulo });
@@ -81,10 +81,10 @@ test("conversões: instalação sem credenciais explica a ausência e permite re
     const resposta = page.waitForResponse(
       (r) => r.url().endsWith(`/leads/${lead}/conversion/retry`) && r.request().method() === "POST",
     );
-    await linha.getByRole("button", { name: "Verificar ou tentar novamente", exact: true }).click();
+    await linha.getByRole("button", { name: "Verify or try again", exact: true }).click();
     expect((await resposta).status()).toBe(200);
     await expect(
-      page.getByText("Reprocessamento agendado. Acompanhe o resultado nesta tela.").first(),
+      page.getByText("Reprocessing scheduled. Track the result on this screen.").first(),
     ).toBeVisible();
     const { data: eventos, error: e } = await admin
       .from("event_log")
@@ -152,7 +152,7 @@ test("regras de etapa da Meta: sem conexão direta, aparecem quando a venda sai 
   const pipeline = randomUUID(),
     stage = randomUUID();
   const etapa = `Orçamento enviado ${stage.slice(0, 8)}`;
-  const titulo = page.getByRole("heading", { name: "O que cada etapa do funil informa à Meta" });
+  const titulo = page.getByRole("heading", { name: "What each pipeline stage reports to Meta" });
   try {
     const { error: p } = await admin.from("crm_pipelines").insert({
       id: pipeline,
@@ -179,7 +179,7 @@ test("regras de etapa da Meta: sem conexão direta, aparecem quando a venda sai 
       .eq("id", org);
     if (e1) throw e1;
     await page.goto("/app/settings/conversoes");
-    await expect(page.getByRole("heading", { name: "Conversões", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Conversions", exact: true })).toBeVisible();
     await expect(titulo).toHaveCount(0);
 
     // Chave ligada: o evento de etapa sai pelo canal, e quem opera precisa ver
@@ -233,16 +233,16 @@ test("captura Google: configure pela tela, recarregue e leve wbraid ao link do W
   try {
     await page.goto("/app/settings/conversoes");
     const form = page.getByTestId("captura-google");
-    await form.getByLabel("Para qual WhatsApp mandar", { exact: true }).fill("+5511999999999");
+    await form.getByLabel("Which WhatsApp to send to", { exact: true }).fill("+5511999999999");
     await form
-      .getByLabel("Texto que a pessoa vai enviar", { exact: true })
+      .getByLabel("Text the person will send", { exact: true })
       .fill("Olá! Teste de origem. [ref:{token}]");
-    const ligado = form.getByRole("switch", { name: "Endereço de captura ligado", exact: true });
+    const ligado = form.getByRole("switch", { name: "Capture address on", exact: true });
     if ((await ligado.getAttribute("aria-checked")) !== "true") await ligado.click();
-    await form.getByRole("button", { name: "Salvar endereço de captura", exact: true }).click();
-    await expect(page.getByText("Endereço de captura salvo.", { exact: true })).toBeVisible();
+    await form.getByRole("button", { name: "Save capture address", exact: true }).click();
+    await expect(page.getByText("Capture address saved.", { exact: true })).toBeVisible();
     await page.reload();
-    await expect(form.getByLabel("Para qual WhatsApp mandar", { exact: true })).toHaveValue(
+    await expect(form.getByLabel("Which WhatsApp to send to", { exact: true })).toHaveValue(
       "+5511999999999",
     );
     const link = (await form.locator("code").innerText()).trim();
@@ -347,15 +347,15 @@ test("links nomeados: cadastro pela tela, captura pública e desativação", asy
   try {
     await page.goto("/app/settings/conversoes?aba=links");
     const pane = page.getByTestId("links-rastreaveis");
-    await pane.getByLabel("Nome", { exact: true }).fill(name);
-    await pane.getByLabel("WhatsApp com código do país").fill("+5511999999999");
-    await pane.getByLabel("Mensagem inicial").fill("Olá teste de link");
-    await pane.getByRole("button", { name: "Salvar link", exact: true }).click();
-    await expect(page.getByText("Link salvo.", { exact: true })).toBeVisible();
+    await pane.getByLabel("Name", { exact: true }).fill(name);
+    await pane.getByLabel("WhatsApp with country code").fill("+5511999999999");
+    await pane.getByLabel("Initial message").fill("Olá teste de link");
+    await pane.getByRole("button", { name: "Save link", exact: true }).click();
+    await expect(page.getByText("Link saved.", { exact: true })).toBeVisible();
     await page.reload();
     const row = pane.getByRole("row").filter({ hasText: name });
-    await row.getByRole("button", { name: "Editar", exact: true }).click();
-    await expect(pane.getByLabel("Nome", { exact: true })).toHaveValue(name);
+    await row.getByRole("button", { name: "Edit", exact: true }).click();
+    await expect(pane.getByLabel("Name", { exact: true })).toHaveValue(name);
     const { data: link, error: le } = await admin
       .from("ad_tracking_links")
       .select("id")
@@ -371,10 +371,10 @@ test("links nomeados: cadastro pela tela, captura pública e desativação", asy
     const dest = new URL(response.headers().location!);
     expect(dest.origin).toBe("https://wa.me");
     expect(dest.searchParams.get("text")).toMatch(/^Olá teste de link \[ref:[2-9A-HJ-NP-Z]{6}\]$/);
-    await pane.getByLabel("Link ativo", { exact: true }).uncheck();
-    await pane.getByRole("button", { name: "Salvar link", exact: true }).click();
+    await pane.getByLabel("Active link", { exact: true }).uncheck();
+    await pane.getByRole("button", { name: "Save link", exact: true }).click();
     await expect(
-      pane.getByText("Este link está desativado e não abre o WhatsApp. Ative e salve para usar.", {
+      pane.getByText("This link is disabled and won't open WhatsApp. Turn it on and save to use it.", {
         exact: true,
       }),
     ).toBeVisible();

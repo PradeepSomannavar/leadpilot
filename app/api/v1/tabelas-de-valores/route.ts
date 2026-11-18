@@ -65,13 +65,13 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (!authz.ok) return authz.response;
   const teto = await tetoDeEscritaDoToken(authz, "tabela_de_valores", requestId);
   if (teto) return teto;
-  const t = (texto: string) => traduzir(texto, authz.idioma ?? "pt-BR");
+  const t = (texto: string) => traduzir(texto, authz.idioma ?? "en");
   // Como na importação de prospecção: criar tabela de valores é operação de
   // tela. O `proxy.ts` já recusa o Bearer antes daqui (a rota não está em
   // `PUBLIC_PATHS`); esta linha deixa a intenção escrita no handler e cobre o
   // dia em que alguém abrir a porta sem lembrar do resto.
   if (authz.via === "token")
-    return fail("forbidden", t("Criar tabela de valores exige a tela."), 403, {
+    return fail("forbidden", t("Creating a price table requires the screen."), 403, {
       requestId,
       headers,
     });
@@ -80,14 +80,14 @@ export async function POST(req: NextRequest): Promise<Response> {
   try {
     corpo = await req.json();
   } catch {
-    return fail("validation_failed", t("Envie um JSON com o nome da tabela."), 422, {
+    return fail("validation_failed", t("Send a JSON with the table name."), 422, {
       requestId,
       headers,
     });
   }
   const campos = criarSchema.safeParse(corpo);
   if (!campos.success)
-    return fail("validation_failed", t("Confira o nome da tabela."), 422, {
+    return fail("validation_failed", t("Check the table name."), 422, {
       requestId,
       headers,
       details: campos.error.flatten().fieldErrors as Record<string, unknown>,

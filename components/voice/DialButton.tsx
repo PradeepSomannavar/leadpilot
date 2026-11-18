@@ -33,13 +33,13 @@ export function DialButton({ contactId, hasPhone, comoItemDeMenu = false }: Prop
   if (!sessionStatus?.configured || !sessionStatus.paired || !hasPhone) return null;
 
   const jaEmLigacao = !!call && call.status !== "ended";
-  const rotulo = jaEmLigacao ? t("Em ligação") : t("Chamar");
+  const rotulo = jaEmLigacao ? t("On a call") : t("Call");
   /**
    * A guia diz o EFEITO (#3003), não o gesto repetido: "Chamar" sozinho não
    * conta que a chamada sai pelo navegador de quem atende, nem que ela toca o
    * telefone da FICHA — que pode não ser o número por onde a conversa chegou.
    */
-  const guia = t("Liga para o telefone deste contato pelo navegador.");
+  const guia = t("Calls this contact's phone from the browser.");
 
   if (comoItemDeMenu) {
     return (

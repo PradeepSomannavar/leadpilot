@@ -112,13 +112,13 @@ export async function PUT(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   if (!resultado.ok) {
     switch (resultado.motivo) {
       case "conversa_nao_encontrada":
-        return fail("not_found", t("Conversa não encontrada."), 404, { requestId });
+        return fail("not_found", t("Conversation not found."), 404, { requestId });
       case "setor_inexistente":
-        return fail("unprocessable_entity", t("Setor inexistente nesta organização."), 422, {
+        return fail("unprocessable_entity", t("Department doesn't exist in this organization."), 422, {
           requestId,
         });
       case "conversa_encerrada":
-        return fail("conflict", t("A conversa está encerrada e não aceita mais setor."), 409, {
+        return fail("conflict", t("The conversation is closed and no longer accepts a department."), 409, {
           requestId,
         });
       case "falha_ao_gravar":
@@ -158,7 +158,7 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .eq("organization_id", orgId)
     .maybeSingle();
   if (error) return fail("internal_error", error.message, 500, { requestId });
-  if (!data) return fail("not_found", "Conversa não encontrada.", 404, { requestId });
+  if (!data) return fail("not_found", "Conversation not found.", 404, { requestId });
 
   const sectorId = (data as { sector_id: string | null }).sector_id;
   if (!sectorId) return ok({ sector: null }, { requestId });

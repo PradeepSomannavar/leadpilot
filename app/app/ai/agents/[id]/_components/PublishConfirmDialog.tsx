@@ -64,18 +64,18 @@ export function PublishConfirmDialog({
       <AlertDialogContent className="max-w-lg">
         <AlertDialogHeader>
           <AlertDialogTitle>
-            {t("Publicar v")}
+            {t("Publish v")}
             {draft.version_number}?
           </AlertDialogTitle>
           <AlertDialogDescription>
             {published ? (
               <>
-                {t("Esta versão se tornará a ativa no atendimento. A versão atual (")}
+                {t("This version will become the active one in conversations. The current version (")}
                 {`v${published.version_number}`}
-                {t(") continua guardada no histórico, mas deixa de atender.")}
+                {t(") stays saved in the history, but stops handling conversations.")}
               </>
             ) : (
-              t("Esta versão se tornará a ativa no atendimento. É a primeira publicação deste agente.")
+              t("This version will become the active one in conversations. It's the first publication of this agent.")
             )}
           </AlertDialogDescription>
         </AlertDialogHeader>
@@ -83,7 +83,7 @@ export function PublishConfirmDialog({
         <div className="space-y-2 rounded-md border border-border/60 p-3 text-xs">
           {providerChanged ? (
             <p>
-              <strong>{t("Empresa:")}</strong>{" "}
+              <strong>{t("Company:")}</strong>{" "}
               {published
                 ? `${rotuloDoProvedor(published.provider)} → ${rotuloDoProvedor(draft.provider)}`
                 : rotuloDoProvedor(draft.provider)}
@@ -91,34 +91,34 @@ export function PublishConfirmDialog({
           ) : null}
           {modelChanged ? (
             <p>
-              <strong>{t("Modelo:")}</strong>{" "}
+              <strong>{t("Model:")}</strong>{" "}
               {published ? `${published.model} → ${draft.model}` : draft.model}
             </p>
           ) : null}
           {toolsDiff.added.length > 0 ? (
             <p>
-              <strong>{t("Tools adicionadas:")}</strong> {toolsDiff.added.join(", ")}
+              <strong>{t("Tools added:")}</strong> {toolsDiff.added.join(", ")}
             </p>
           ) : null}
           {toolsDiff.removed.length > 0 ? (
             <p>
-              <strong>{t("Tools removidas:")}</strong> {toolsDiff.removed.join(", ")}
+              <strong>{t("Tools removed:")}</strong> {toolsDiff.removed.join(", ")}
             </p>
           ) : null}
           <p>
             <strong>{t("Prompt:")}</strong>{" "}
             {promptDeltaChars > 0
-              ? `${promptDeltaChars} ${t("caracteres a mais")}`
+              ? `${promptDeltaChars} ${t("more characters")}`
               : promptDeltaChars < 0
-                ? `${Math.abs(promptDeltaChars)} ${t("caracteres a menos")}`
-                : t("sem alteração")}
+                ? `${Math.abs(promptDeltaChars)} ${t("fewer characters")}`
+                : t("no change")}
           </p>
         </div>
 
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={isPending}>{t("Cancelar")}</AlertDialogCancel>
+          <AlertDialogCancel disabled={isPending}>{t("Cancel")}</AlertDialogCancel>
           <AlertDialogAction onClick={onConfirm} disabled={isPending}>
-            {isPending ? t("Publicando…") : `${t("Publicar v")}${draft.version_number}`}
+            {isPending ? t("Publishing…") : `${t("Publish v")}${draft.version_number}`}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

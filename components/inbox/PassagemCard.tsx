@@ -79,7 +79,7 @@ export function PassagemCard({ cartao, contatoId, onAssumir, assumindo }: Props)
         >
           <summary className="cursor-pointer text-xs text-muted-foreground">
             {t(cartao.motivo)}
-            {cartao.percebidoPeloJev && <> {t("(percebido pelo Jev)")}</>} · {hora}
+            {cartao.percebidoPeloJev && <> {t("(detected by Jev)")}</>} · {hora}
           </summary>
           <div className="mt-2">
             <Corpo cartao={cartao} tituloId={tituloId} />
@@ -131,7 +131,7 @@ function Corpo({ cartao, tituloId }: { cartao: CartaoDaPassagem; tituloId: strin
   if (cartao.anonimizada) {
     return (
       <p className="mt-1.5 text-xs text-muted-foreground">
-        {t("Este contato foi anonimizado a pedido dele. O contexto desta passagem foi apagado.")}
+        {t("This contact was anonymized at their request. The context of this handoff was deleted.")}
       </p>
     );
   }
@@ -140,17 +140,17 @@ function Corpo({ cartao, tituloId }: { cartao: CartaoDaPassagem; tituloId: strin
     <>
       <p className="mt-1.5 font-medium" data-testid="passagem-motivo">
         {t(cartao.motivo)}
-        {cartao.percebidoPeloJev && <> {t("(percebido pelo Jev)")}</>}
+        {cartao.percebidoPeloJev && <> {t("(detected by Jev)")}</>}
       </p>
 
       {cartao.clienteQuer !== null && (
-        <Secao rotulo={t("O cliente quer")}>
+        <Secao rotulo={t("The client wants")}>
           <p className="whitespace-pre-wrap break-words">{cartao.clienteQuer}</p>
         </Secao>
       )}
 
       {cartao.tentativas.length > 0 && (
-        <Secao rotulo={t("A IA já tentou")}>
+        <Secao rotulo={t("The AI already tried")}>
           <ol className="list-decimal space-y-0.5 pl-4" data-testid="passagem-tentativas">
             {cartao.tentativas.map((tentativa, i) => (
               <li key={`${tituloId}-t${i}`} className="whitespace-pre-wrap break-words">
@@ -166,7 +166,7 @@ function Corpo({ cartao, tituloId }: { cartao: CartaoDaPassagem; tituloId: strin
           precisa saber o que foi dito de quem interpretou — é a mitigação de
           injeção pelo histórico levada para a tela, não só para o prompt. */}
       {cartao.falaDoCliente !== null && (
-        <Secao rotulo={t("Últimas palavras do cliente")}>
+        <Secao rotulo={t("Client's last words")}>
           <blockquote className="whitespace-pre-wrap break-words border-l-2 border-border pl-2 italic">
             {`“${cartao.falaDoCliente}”`}
           </blockquote>
@@ -177,7 +177,7 @@ function Corpo({ cartao, tituloId }: { cartao: CartaoDaPassagem; tituloId: strin
           quem vai responder assume o que disser. Esconder a seção quando ela é o
           piso evita o cabeçalho órfão — três linhas para dizer nada. */}
       {cartao.resumo !== null && (
-        <Secao rotulo={t("Resumo da IA (confira)")}>
+        <Secao rotulo={t("AI summary (double-check)")}>
           <p className="whitespace-pre-wrap break-words" data-testid="passagem-resumo">
             {cartao.resumo}
           </p>
@@ -185,14 +185,14 @@ function Corpo({ cartao, tituloId }: { cartao: CartaoDaPassagem; tituloId: strin
       )}
 
       {cartao.textoDeQuemPassou !== null && (
-        <Secao rotulo={t("Escrito por quem passou")}>
+        <Secao rotulo={t("Written by whoever handed it off")}>
           <p className="whitespace-pre-wrap break-words">{cartao.textoDeQuemPassou}</p>
         </Secao>
       )}
 
       {cartao.semContexto && !cartao.anonimizada && (
         <p className="mt-1.5 text-xs text-muted-foreground">
-          {t("Sem resumo acumulado ainda — a conversa é recente. Role para cima para ver tudo o que foi dito.")}
+          {t("No accumulated summary yet — the conversation is recent. Scroll up to see everything that was said.")}
         </p>
       )}
 
@@ -202,12 +202,12 @@ function Corpo({ cartao, tituloId }: { cartao: CartaoDaPassagem; tituloId: strin
           data-testid="passagem-aviso-ao-cliente"
         >
           {cartao.aviso.avisado ? (
-            <span>{t("O cliente já foi avisado de que uma pessoa vai assumir.")}</span>
+            <span>{t("The client has already been notified that a person will take over.")}</span>
           ) : (
             <>
               <Warning size={13} weight="fill" aria-hidden className="mt-0.5 shrink-0" />
               <span>
-                {t("O cliente NÃO foi avisado — ele está esperando sem saber.")}
+                {t("The client was NOT notified — they're waiting without knowing.")}
                 {cartao.aviso.frase !== null && ` (${t(cartao.aviso.frase)})`}
               </span>
             </>
@@ -251,8 +251,8 @@ function Rodape({
     return (
       <p className="mt-2 text-[11px] text-muted-foreground">
         {cartao.assumidaPor === null
-          ? t("Alguém da equipe já assumiu este atendimento.")
-          : `${t("Assumida por")} ${cartao.assumidaPor}`}
+          ? t("Someone on the team has already taken over this conversation.")
+          : `${t("Taken over by")} ${cartao.assumidaPor}`}
       </p>
     );
   }
@@ -260,7 +260,7 @@ function Rodape({
   if (cartao.estado === "devolvida") {
     return (
       <p className="mt-2 text-[11px] text-muted-foreground">
-        {t("Atendimento devolvido ao automático — ninguém assumiu.")}
+        {t("Conversation returned to automatic — no one took over.")}
       </p>
     );
   }
@@ -270,7 +270,7 @@ function Rodape({
       return (
         <div className="mt-2.5 flex justify-end">
           <Button size="sm" onClick={onAssumir} disabled={assumindo} data-testid="passagem-assumir">
-            {assumindo ? t("Assumindo...") : t("Assumir e responder")}
+            {assumindo ? t("Taking over...") : t("Take over and reply")}
           </Button>
         </div>
       );
@@ -283,12 +283,12 @@ function Rodape({
           {contatoId !== null ? (
             <Button size="sm" variant="outline" asChild data-testid="passagem-abrir-contato">
               <Link href={`/app/contacts/${contatoId}`}>
-                {t("Abrir o contato para confirmar o bloqueio")}
+                {t("Open the contact to confirm the block")}
               </Link>
             </Button>
           ) : (
             <p className="text-[11px] text-muted-foreground">
-              {t("Confirme na ficha do contato se ele pediu para não receber mais mensagens.")}
+              {t("Confirm in the contact's profile whether they asked to stop receiving messages.")}
             </p>
           )}
         </div>
@@ -300,8 +300,8 @@ function Rodape({
       return (
         <p className="mt-2 text-[11px] text-muted-foreground">
           {cartao.acao.donoNome === null
-            ? t("Outra pessoa está atendendo. Se precisar assumir, use Transferir no topo da conversa.")
-            : `${cartao.acao.donoNome} ${t("está atendendo. Se precisar assumir, use Transferir no topo da conversa.")}`}
+            ? t("Someone else is handling this. If you need to take over, use Transfer at the top of the conversation.")
+            : `${cartao.acao.donoNome} ${t("is handling this. If you need to take over, use Transfer at the top of the conversation.")}`}
         </p>
       );
     case "nenhuma":

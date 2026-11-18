@@ -57,7 +57,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/auth/server", () => ({
   mfaEmDivida: vi.fn(async () => false),
-  loadAuthUser: vi.fn(async () => ({ id: USER, email: "dono@qa.local", full_name: "Dono" })),
+  loadAuthUser: vi.fn(async () => ({ id: USER, email: "dono@qa.local", full_name: "Owner" })),
   resolveActiveOrg: vi.fn(async () => ({ orgId: ORG, name: "QA", role: "admin" })),
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => clienteFalso() }));
@@ -219,7 +219,7 @@ interface Mundo {
 
 const CANAL = {
   id: "canal-1",
-  display_name: "Vendas",
+  display_name: "Sales",
   status: "WORKING",
   phone_number: "5511999999999",
   waha_session_name: "org_2222_aaa",

@@ -43,7 +43,7 @@ const ORG = "6e567068-fd1c-4f94-ae1f-40e0334be190";
 const CLINICA = "35bf4ac9-c5e0-4f7d-846a-99b1bcc92d69";
 /** O passo que hoje não tem destino — é o que a tela vai passar a mapear. */
 const PASSO = "qualified" as const;
-const ROTULO = "Qualificado";
+const ROTULO = "Qualified";
 
 interface Etapa {
   id: string;
@@ -88,7 +88,7 @@ async function login(page: Page): Promise<void> {
   await page.goto(`${APP}/login`);
   await page.locator("#email").fill(creds.users.manager!.email);
   await page.locator("#password").fill(creds.password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app\//);
 }
 
@@ -110,7 +110,7 @@ async function escolherNaTela(page: Page, nomeDaEtapa: string): Promise<void> {
   await secao.locator(`[data-testid="etapa-${PASSO}"]`).click();
   await page.getByRole("option", { name: nomeDaEtapa, exact: true }).click();
   await secao.locator('[data-testid="salvar-mapeamento"]').click();
-  await page.getByText("Escolhas salvas.").waitFor({ state: "visible", timeout: 15_000 });
+  await page.getByText("Choices saved.").waitFor({ state: "visible", timeout: 15_000 });
 }
 
 async function main(): Promise<void> {
@@ -203,7 +203,7 @@ async function main(): Promise<void> {
   await admin.from("crm_lead_activities").delete().eq("lead_id", leadId);
   await admin.from("crm_leads").delete().eq("id", leadId);
   await admin.from("contacts").delete().eq("id", contactId);
-  await escolherNaTela(page, "Não mover o card");
+  await escolherNaTela(page, "Don't move the card");
   await browser.close();
 
   const depois = await etapas();

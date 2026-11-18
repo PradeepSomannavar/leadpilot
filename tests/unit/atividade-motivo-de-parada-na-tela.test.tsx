@@ -109,11 +109,11 @@ describe("aba Atividade: o motivo de parada chega em português, com o detalhe t
       ]),
     );
 
-    expect(tela).toContain("Detalhe técnico:");
+    expect(tela).toContain("Technical detail:");
     expect(tela).toContain("TypeError: fetch failed");
     // Ordem: quem lê recebe primeiro a frase, depois o texto técnico.
     expect(tela.indexOf("Não deu para saber quem atende")).toBeLessThan(
-      tela.indexOf("Detalhe técnico:"),
+      tela.indexOf("Technical detail:"),
     );
   });
 
@@ -142,7 +142,7 @@ describe("aba Atividade: o motivo de parada chega em português, com o detalhe t
       corrida([{ type: "add_tag", status: "success", detail: { added: [] } }], "success"),
     );
 
-    expect(tela).not.toContain("Detalhe técnico:");
+    expect(tela).not.toContain("Technical detail:");
   });
 
   it("motivo que a guarda não conhece ainda aparece (código é melhor que silêncio)", () => {
@@ -202,6 +202,6 @@ describe("aba Atividade: o motivo de parada chega em português, com o detalhe t
     );
 
     expect(tela).toContain("a conversa passou para o atendimento humano");
-    expect(tela).not.toContain("Texto barrado:");
+    expect(tela).not.toContain("Blocked text:");
   });
 });

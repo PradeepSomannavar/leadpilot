@@ -58,13 +58,13 @@ export interface StageRow {
 export function grafoDeFluxo({ gatilho = true, pedeIA = false }: { gatilho?: boolean; pedeIA?: boolean } = {}) {
   const pos = { x: 0, y: 0 };
   const nodes: Array<Record<string, unknown>> = [];
-  if (gatilho) nodes.push({ id: "inicio", type: "trigger", label: "Início", position: pos, config: {} });
+  if (gatilho) nodes.push({ id: "inicio", type: "trigger", label: "Start", position: pos, config: {} });
   nodes.push(
     pedeIA
       ? { id: "toque", type: "action", label: "Toque", position: pos, config: { mode: "ai_message", prompt_hint: "Retome a proposta" } }
-      : { id: "toque", type: "action", label: "Toque", position: pos, config: { mode: "text", body: "Oi!" } },
+      : { id: "toque", type: "action", label: "Toque", position: pos, config: { mode: "text", body: "Hi!" } },
   );
-  nodes.push({ id: "fim", type: "end", label: "Fim", position: pos, config: { outcome: "converted" } });
+  nodes.push({ id: "fim", type: "end", label: "End", position: pos, config: { outcome: "converted" } });
   return { nodes, edges: [] };
 }
 
@@ -374,7 +374,7 @@ export function makeDb(opts: DbOpts = {}): Registro {
     leituras: [],
     tabelas: {
       crm_pipelines: (opts.pipelines ?? [
-        { id: PIPE, name: "Pedidos", organization_id: opts.pipelineOrg ?? ORG_ID },
+        { id: PIPE, name: "Orders", organization_id: opts.pipelineOrg ?? ORG_ID },
       ]) as unknown as Linha[],
       crm_stages: (opts.stages ?? []) as unknown as Linha[],
       crm_tasks: (opts.tasks ?? []) as unknown as Linha[],
@@ -754,7 +754,7 @@ export function authOk(role: "manager" | "admin" = "manager"): void {
     full_name: null,
     avatar_url: null,
     is_platform_admin: false,
-    idioma: "pt-BR" as const,
+    idioma: "en" as const,
     organizations: [{ organization_id: ORG_ID, organization_name: "Org", role }],
   };
   vi.mocked(requireRole).mockResolvedValue({
@@ -774,8 +774,8 @@ export function authOk(role: "manager" | "admin" = "manager"): void {
 export function funil(): StageRow[] {
   return [
     etapa({ id: "e3", name: "Pago", slug: "pago", position: 3000, is_won: true }),
-    etapa({ id: "e1", name: "Novo", slug: "novo", position: 1000 }),
-    etapa({ id: "e4", name: "Cancelado", slug: "cancelado", position: 4000, is_lost: true }),
-    etapa({ id: "e2", name: "Proposta", slug: "proposta", position: 2000 }),
+    etapa({ id: "e1", name: "New", slug: "novo", position: 1000 }),
+    etapa({ id: "e4", name: "Canceled", slug: "cancelado", position: 4000, is_lost: true }),
+    etapa({ id: "e2", name: "Proposal", slug: "proposta", position: 2000 }),
   ];
 }

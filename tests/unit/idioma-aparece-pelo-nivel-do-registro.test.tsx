@@ -112,7 +112,7 @@ describe("as telas de Configurações oferecem o que o registro deixa aparecer",
    * nome de cada língua nela própria.
    */
   function opcoesDoIdioma(): { valor: string; rotulo: string }[] {
-    const gatilho = screen.getByRole("combobox", { name: "Idioma" });
+    const gatilho = screen.getByRole("combobox", { name: "Language" });
     const nativo = gatilho.parentElement?.querySelector("select");
     expect(nativo, "o <select> nativo do campo Idioma não foi achado").toBeTruthy();
     return [...(nativo?.querySelectorAll("option") ?? [])]
@@ -129,7 +129,7 @@ describe("as telas de Configurações oferecem o que o registro deixa aparecer",
           email="dona@empresa.com"
           initialFullName="Dona da Empresa"
           initialAvatarUrl={null}
-          initialLocale="pt-BR"
+          initialLocale="en"
           initialTimezone="America/Sao_Paulo"
         />
       </IdiomaProvider>,
@@ -142,11 +142,11 @@ describe("as telas de Configurações oferecem o que o registro deixa aparecer",
       <IdiomaProvider locale="pt-BR">
         <TenantForm
           initial={{
-            display_name: "Empresa",
+            display_name: "Business",
             legal_name: "Empresa Ltda",
             cnpj: null,
             timezone: "America/Sao_Paulo",
-            locale: "pt-BR",
+            locale: "en",
             currency: "BRL",
             media_retention_days: 365,
             media_retention_enforced: true,

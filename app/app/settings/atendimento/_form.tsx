@@ -46,25 +46,19 @@ export interface AtendimentoConfig {
  */
 export const MODO_COPY: Record<RoutingMode, { titulo: string; corpo: string }> = {
   manual: {
-    titulo: "Cada um pega o que quiser",
+    titulo: "Everyone picks what they want",
     corpo:
-      "Todo cliente novo cai numa fila aberta e o primeiro atendente que clicar assume. " +
-      "Simples, e é onde nasce a discussão de quem furou a fila.",
+      "Every new client lands in an open queue and the first agent to click takes it. Simple, and it's where arguments about who cut the line start.",
   },
   round_robin: {
-    titulo: "Rodízio automático entre os atendentes",
+    titulo: "Automatic rotation among agents",
     corpo:
-      "Cliente 1 vai para o atendente A, cliente 2 para o B, e ao acabar a lista volta ao " +
-      "primeiro. Quem recebe é sempre quem está há mais tempo sem receber — entre os que " +
-      "estão disponíveis e dentro do horário. Ninguém escolhe, então não há fila furada.",
+      "Client 1 goes to agent A, client 2 to B, and once the list ends it goes back to the first. Whoever receives is always the one who's gone longest without receiving — among those who are available and within their hours. No one chooses, so no one cuts the line.",
   },
   load: {
-    titulo: "Vai para quem tem menos conversas na mão",
+    titulo: "Goes to whoever has the fewest conversations on hand",
     corpo:
-      "Cada cliente novo cai com quem está com MENOR número de conversas em aberto. Em caso " +
-      "de empate vale o rodízio — quem está há mais tempo sem receber leva. Entre os que estão " +
-      "disponíveis e dentro do horário, como nos outros modos. É o modo para time grande, " +
-      "onde deixar uma pessoa com tudo e outra parada custa caro.",
+      "Each new client goes to whoever has the FEWEST open conversations. On a tie, rotation applies — whoever has gone longest without receiving one gets it. Among those who are available and within working hours, as in the other modes. This is the mode for large teams, where leaving one person with everything and another idle is costly.",
   },
 };
 
@@ -96,30 +90,24 @@ export const MODO_COPY: Record<RoutingMode, { titulo: string; corpo: string }> =
  */
 const VISIBILIDADE_COPY: Record<VisibilityMode, { titulo: string; corpo: string }> = {
   all: {
-    titulo: "Todos veem tudo",
+    titulo: "Everyone sees everything",
     corpo:
-      "Qualquer atendente abre a conversa e o negócio de qualquer colega. Contatos, empresas " +
-      "e pessoas continuam visíveis para a empresa toda.",
+      "Any agent can open the conversation and the deal of any colleague. Contacts, companies and people remain visible to the whole company.",
   },
   own_and_unassigned: {
-    titulo: "Os seus, mais os que ainda não têm dono",
+    titulo: "Their own, plus the ones that don't have an owner yet",
     corpo:
-      "O atendente vê a própria carteira e a fila de quem chegou agora — conversas e negócios " +
-      "sem dono. O que já é de um colega fica fora. Contatos, empresas e pessoas continuam " +
-      "visíveis para a empresa toda, mesmo os de clientes que estão com um colega.",
+      "The agent sees their own portfolio and the queue of whoever just arrived — conversations and deals without an owner. What already belongs to a colleague stays out. Contacts, companies and people remain visible to the whole company, including those of customers who are with a colleague.",
   },
   own: {
-    titulo: "Só os seus",
+    titulo: "Only their own",
     corpo:
-      "O atendente vê apenas as conversas e os negócios direcionados a ele — nem a fila. " +
-      "Contatos, empresas e pessoas continuam visíveis para a empresa toda: a lista de " +
-      "Contatos não é recortada por este modo. Combine com o rodízio: sem alguém distribuindo, " +
-      "ninguém recebe nada e as telas ficam vazias.",
+      "The agent sees only the conversations and deals routed to them — not even the queue. Contacts, companies and people remain visible to the whole company: the Contacts list is not narrowed by this mode. Combine with rotation: without someone distributing, no one receives anything and the screens stay empty.",
   },
   own_and_sector: {
-    titulo: "Os seus e os do seu setor",
+    titulo: "Yours and your department's",
     corpo:
-      "O atendente vê a própria carteira e as conversas que estão no setor dele, inclusive as que estão com um colega do mesmo setor — é o modo para cobrir férias e ausências. As conversas dos outros setores continuam fora do alcance dele.",
+      "The agent sees their own portfolio and the conversations in their department, including those with a colleague in the same department — this mode covers vacations and absences. Conversations from other departments stay out of their reach.",
   },
 };
 
@@ -197,9 +185,9 @@ export function AtendimentoForm({
       try {
         await apiClient.patch("/api/v1/settings/routing", form);
         setSalvo(form);
-        toast.success(t("Distribuição de atendimento salva."));
+        toast.success(t("Support distribution saved."));
       } catch (err) {
-        toast.error(err instanceof Error ? t(err.message) : t("Não consegui salvar."));
+        toast.error(err instanceof Error ? t(err.message) : t("Couldn't save."));
       }
     });
   }
@@ -208,9 +196,9 @@ export function AtendimentoForm({
     <form onSubmit={salvar} className="flex max-w-3xl flex-col gap-6" data-testid="form-atendimento">
       <Card className="space-y-4 p-4">
         <div>
-          <h2 className="text-sm font-semibold">{t("Quem recebe o cliente novo")}</h2>
+          <h2 className="text-sm font-semibold">{t("Who receives the new client")}</h2>
           <p className="text-xs text-muted-foreground">
-            {t("Vale para conversa que chega sem dono.")}
+            {t("Applies to conversations that arrive without an owner.")}
           </p>
         </div>
         <div className="space-y-2">
@@ -231,7 +219,7 @@ export function AtendimentoForm({
         {form.mode !== "manual" ? (
           <div className="grid gap-4 border-t pt-4 sm:grid-cols-2">
             <div className="space-y-1">
-              <Label htmlFor="max_retries">{t("Tentativas antes de desistir")}</Label>
+              <Label htmlFor="max_retries">{t("Attempts before giving up")}</Label>
               <Input
                 id="max_retries"
                 type="number"
@@ -245,13 +233,13 @@ export function AtendimentoForm({
               />
               <p className="text-xs text-muted-foreground">
                 {t(
-                  "Quando não há ninguém disponível, o sistema tenta de novo mais tarde. Ao estourar, a conversa fica na fila esperando alguém.",
+                  "When no one is available, the system tries again later. Once it runs out of attempts, the conversation stays in the queue waiting for someone.",
                 )}
               </p>
             </div>
             <div className="space-y-1">
               <Label htmlFor="backoff_seconds">
-                {t("Espera entre tentativas (segundos)")}
+                {t("Wait between attempts (seconds)")}
               </Label>
               <Input
                 id="backoff_seconds"
@@ -271,10 +259,10 @@ export function AtendimentoForm({
 
       <Card className="space-y-4 p-4">
         <div>
-          <h2 className="text-sm font-semibold">{t("O que cada atendente enxerga")}</h2>
+          <h2 className="text-sm font-semibold">{t("What each agent sees")}</h2>
           <p className="text-xs text-muted-foreground">
-            {t("Restringe apenas quem tem o papel")} <strong>{t("Atendente")}</strong>.{" "}
-            {t("Gerente e administrador continuam vendo a operação inteira.")}
+            {t("Restricts only who has the role")} <strong>{t("Agent")}</strong>.{" "}
+            {t("Manager and admin still see the whole operation.")}
           </p>
         </div>
         <div className="space-y-2">
@@ -300,7 +288,7 @@ export function AtendimentoForm({
             className="rounded-md border border-border bg-muted/40 p-3 text-xs"
           >
             {t(
-              "Este modo usa os setores de atendimento: quem não está em nenhum setor vê só as conversas que são dele. No funil, os negócios continuam restritos aos seus.",
+              "This mode uses the support departments: anyone who isn't in a department sees only their own conversations. In the pipeline, deals stay limited to their own.",
             )}
           </p>
         ) : null}
@@ -310,9 +298,9 @@ export function AtendimentoForm({
             data-testid="aviso-combinacao-morta"
             className="rounded-md border border-amber-500/40 bg-amber-50/60 p-3 text-xs dark:bg-amber-900/10"
           >
-            {t("Com")} <strong>&ldquo;{t("só os seus")}&rdquo;</strong>{" "}
+            {t("With")} <strong>&ldquo;{t("only their own")}&rdquo;</strong>{" "}
             {t(
-              "e distribuição manual, ninguém enxerga a fila para pegar — e nenhum cliente é atendido. Ligue o rodízio para que alguém receba.",
+              "and manual distribution, no one sees the queue to pick from — and no client gets helped. Turn on rotation so someone receives them.",
             )}
           </p>
         ) : null}
@@ -320,10 +308,10 @@ export function AtendimentoForm({
 
       <Card className="space-y-4 p-4" data-testid="devolucao-ao-agente">
         <div>
-          <h2 className="text-sm font-semibold">{t("Quando a pessoa some, a IA volta?")}</h2>
+          <h2 className="text-sm font-semibold">{t("When the person disappears, does the AI take back over?")}</h2>
           <p className="text-xs text-muted-foreground">
             {t(
-              "Quando alguém assume uma conversa, o agente de IA para de responder nela até ser devolvido. Se ninguém devolve, o cliente que escreve de novo fica sem resposta.",
+              "When someone takes over a conversation, the AI agent stops responding in it until it's handed back. If no one hands it back, a client who writes again gets no response.",
             )}
           </p>
         </div>
@@ -340,18 +328,18 @@ export function AtendimentoForm({
           />
           <span className="space-y-1">
             <span className="block text-sm font-medium">
-              {t("Devolver ao agente sozinho depois de um tempo sem resposta da equipe")}
+              {t("Hand back to the agent automatically after a period without a reply from the team")}
             </span>
             <span className="block text-xs text-muted-foreground">
               {t(
-                "O tempo conta a partir do último sinal de uma pessoa na conversa: assumir, responder pela tela ou pelo celular. Só devolve onde há agente publicado. Desligado, vale a regra de sempre: a IA só volta quando alguém clica em Devolver.",
+                "The time counts from the last sign of a person in the conversation: taking over, replying from the screen, or from the phone. It only hands back where there's a published agent. If turned off, the usual rule applies: the AI only comes back when someone clicks Hand back.",
               )}
             </span>
           </span>
         </label>
         {devolveSozinho ? (
           <div className="max-w-xs space-y-1 border-t pt-4">
-            <Label htmlFor="handoff_return_after_minutes">{t("Minutos sem resposta da equipe")}</Label>
+            <Label htmlFor="handoff_return_after_minutes">{t("Minutes without a reply from the team")}</Label>
             <Input
               id="handoff_return_after_minutes"
               type="number"
@@ -367,7 +355,7 @@ export function AtendimentoForm({
             />
             <p className="text-xs text-muted-foreground">
               {t(
-                "De 5 minutos a 30 dias. Uma cotação com fornecedor leva dias — 5.000 minutos são três dias e meio. Sessenta minutos é a ordem de grandeza de um atendimento humano.",
+                "From 5 minutes to 30 days. A supplier quote takes days — 5,000 minutes is three and a half days. Sixty minutes is the order of magnitude of a human support interaction.",
               )}
             </p>
           </div>
@@ -377,17 +365,17 @@ export function AtendimentoForm({
       <Card className="space-y-4 p-4" data-testid="silencio-apos-resposta-pelo-celular">
         <div>
           <h2 className="text-sm font-semibold">
-            {t("Quando alguém responde pelo celular, a IA espera quanto tempo?")}
+            {t("When someone replies from their phone, how long does the AI wait?")}
           </h2>
           <p className="text-xs text-muted-foreground">
             {t(
-              "Quando alguém da equipe responde o cliente direto pelo celular, fora do sistema, o agente de IA fica calado naquela conversa por este tempo. Cada nova resposta pelo celular recomeça a contagem.",
+              "When someone on the team replies to the client directly from their phone, outside the system, the AI agent stays quiet in that conversation for this long. Each new reply from the phone restarts the count.",
             )}
           </p>
         </div>
         <div className="max-w-xs space-y-1">
           <Label htmlFor="manual_reply_silence_minutes">
-            {t("Minutos de silêncio da IA depois de uma resposta pelo celular")}
+            {t("Minutes of AI silence after a reply from the phone")}
           </Label>
           <Input
             id="manual_reply_silence_minutes"
@@ -402,7 +390,7 @@ export function AtendimentoForm({
           />
           <p className="text-xs text-muted-foreground">
             {t(
-              "Entre 5 minutos e 24 horas. O padrão é 60. Quem atende o dia inteiro pelo celular costuma preferir um prazo curto, como 15, para a IA voltar a responder entre um atendimento e outro.",
+              "Between 5 minutes and 24 hours. The default is 60. Teams that handle conversations from their phone all day usually prefer a short window, such as 15, so the AI resumes replying between one conversation and the next.",
             )}
           </p>
         </div>
@@ -411,11 +399,11 @@ export function AtendimentoForm({
       <Card className="space-y-4 p-4" data-testid="conversa-fica-com-quem-atendeu">
         <div>
           <h2 className="text-sm font-semibold">
-            {t("Quando alguém responde, a conversa fica com essa pessoa?")}
+            {t("When someone replies, does the conversation stay with that person?")}
           </h2>
           <p className="text-xs text-muted-foreground">
             {t(
-              "Desligado, vale a regra de sempre: responder pela tela cala a IA por alguns minutos, e a conversa encerrada que recebe mensagem nova volta para a fila.",
+              "If turned off, the usual rule applies: replying from the screen silences the AI for a few minutes, and a closed conversation that gets a new message goes back to the queue.",
             )}
           </p>
         </div>
@@ -431,10 +419,10 @@ export function AtendimentoForm({
             className="mt-1 h-4 w-4 shrink-0 accent-primary"
           />
           <span className="space-y-1">
-            <span className="block text-sm font-medium">{t("A conversa fica com quem atendeu")}</span>
+            <span className="block text-sm font-medium">{t("The conversation stays with whoever handled it")}</span>
             <span className="block text-xs text-muted-foreground">
               {t(
-                "Responder pelo Inbox numa conversa sem dono passa a assumi-la, e a IA fica calada até alguém devolver. Quando o cliente escreve numa conversa encerrada, ela volta direto para o último atendente, sem passar pela distribuição, se ele ainda faz parte da equipe.",
+                "Replying from the Inbox in a conversation without an owner takes it over, and the AI stays silent until someone hands it back. When the client writes in a closed conversation, it goes straight back to the last agent, without going through distribution, if they're still part of the team.",
               )}
             </span>
           </span>
@@ -443,11 +431,11 @@ export function AtendimentoForm({
 
       <div className="flex items-center gap-3">
         <Button type="submit" disabled={isPending || !sujo}>
-          {isPending ? t("Salvando…") : t("Salvar")}
+          {isPending ? t("Saving…") : t("Save")}
         </Button>
         {sujo ? (
           <span className="text-xs text-muted-foreground">
-            {t("Há mudanças não salvas.")}
+            {t("There are unsaved changes.")}
           </span>
         ) : null}
       </div>

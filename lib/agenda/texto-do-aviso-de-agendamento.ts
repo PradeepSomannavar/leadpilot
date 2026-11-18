@@ -37,11 +37,11 @@ import type { EventoDoAvisoDeAgendamento } from "./vocabulario-do-aviso-de-agend
 export type OrigemDoAgendamento = "ai" | "user" | "google" | "contact" | "system";
 
 const ROTULO_DA_ORIGEM: Record<OrigemDoAgendamento, string> = {
-  ai: "IA",
-  user: "Equipe",
-  google: "Google Agenda",
-  contact: "Cliente",
-  system: "Sistema",
+  ai: "AI",
+  user: "Team",
+  google: "Google Calendar",
+  contact: "Client",
+  system: "System",
 };
 
 /** Lê o autor que vier no payload; valor desconhecido vira `system`, nunca some. */
@@ -52,9 +52,9 @@ export function origemDoAutor(autor: unknown): OrigemDoAgendamento {
 }
 
 const TITULO_DO_EVENTO: Record<EventoDoAvisoDeAgendamento, string> = {
-  "appointment.created": "novo agendamento",
-  "appointment.rescheduled": "agendamento remarcado",
-  "appointment.cancelled": "agendamento cancelado",
+  "appointment.created": "new appointment",
+  "appointment.rescheduled": "appointment rescheduled",
+  "appointment.cancelled": "appointment canceled",
 };
 
 const ICONE_DO_EVENTO: Record<EventoDoAvisoDeAgendamento, string> = {
@@ -64,7 +64,7 @@ const ICONE_DO_EVENTO: Record<EventoDoAvisoDeAgendamento, string> = {
 };
 
 function localeDoIdioma(idioma: Idioma): string {
-  return idioma === "pt-BR" ? "pt-BR" : idioma;
+  return idioma === "en" ? "en" : idioma;
 }
 
 /**
@@ -141,13 +141,13 @@ export function montarAvisoDeAgendamento(aviso: AvisoDeAgendamento): string {
     "",
   ];
   const cliente = primeiroNome(aviso.cliente);
-  if (cliente) linhas.push(`${t("Cliente")}: ${cliente}`);
+  if (cliente) linhas.push(`${t("Client")}: ${cliente}`);
   const servico = curto(aviso.servico);
-  if (servico) linhas.push(`${t("Serviço")}: ${servico}`);
-  linhas.push(`${t("Quando")}: ${diaEHora(aviso.inicio, aviso.fuso, aviso.idioma)}`);
+  if (servico) linhas.push(`${t("Service")}: ${servico}`);
+  linhas.push(`${t("When")}: ${diaEHora(aviso.inicio, aviso.fuso, aviso.idioma)}`);
   const profissional = primeiroNome(aviso.profissional);
-  if (profissional) linhas.push(`${t("Profissional")}: ${profissional}`);
-  linhas.push(`${t("Origem")}: ${t(ROTULO_DA_ORIGEM[aviso.origem])}`);
+  if (profissional) linhas.push(`${t("Professional")}: ${profissional}`);
+  linhas.push(`${t("Source")}: ${t(ROTULO_DA_ORIGEM[aviso.origem])}`);
   return linhas.join("\n");
 }
 
@@ -180,13 +180,13 @@ export interface ResumoDoDia {
 export function montarResumoDoDia(resumo: ResumoDoDia): string {
   const t = (texto: string): string => traduzir(texto, resumo.idioma);
   const linhas = [
-    `☀️ ${resumo.marca}: ${t("agenda de hoje")} (${soODia(resumo.dia, resumo.fuso, resumo.idioma)})`,
+    `☀️ ${resumo.marca}: ${t("today's schedule")} (${soODia(resumo.dia, resumo.fuso, resumo.idioma)})`,
     "",
   ];
 
   const agenda = [...resumo.agenda].sort((a, b) => a.inicio.getTime() - b.inicio.getTime());
   if (agenda.length === 0) {
-    linhas.push(t("Nenhum agendamento para hoje."));
+    linhas.push(t("No appointments for today."));
   } else {
     for (const linha of agenda) {
       const partes = [soAHora(linha.inicio, resumo.fuso, resumo.idioma)];
@@ -195,14 +195,14 @@ export function montarResumoDoDia(resumo: ResumoDoDia): string {
       const servico = curto(linha.servico, 40);
       if (servico) partes.push(servico);
       const profissional = primeiroNome(linha.profissional);
-      if (profissional) partes.push(`${t("com")} ${profissional}`);
+      if (profissional) partes.push(`${t("with")} ${profissional}`);
       linhas.push(partes.join(" · "));
     }
   }
   linhas.push("", `${t("Total")}: ${agenda.length}`);
 
   if (resumo.daNoite.length > 0) {
-    linhas.push("", t("Durante a noite (22h às 7h):"));
+    linhas.push("", t("Overnight (10 p.m. to 7 a.m.):"));
     const daNoite = [...resumo.daNoite].sort((a, b) => a.inicio.getTime() - b.inicio.getTime());
     for (const m of daNoite) {
       const partes = [t(TITULO_DO_EVENTO[m.evento]), diaEHora(m.inicio, resumo.fuso, resumo.idioma)];
@@ -218,12 +218,12 @@ export function montarResumoDoDia(resumo: ResumoDoDia): string {
 export function montarTesteDoAvisoDeAgendamento(entrada: { marca: string; idioma: Idioma }): string {
   const t = (texto: string): string => traduzir(texto, entrada.idioma);
   return [
-    `📅 ${entrada.marca}: ${t("teste do aviso de agendamento")}`,
+    `📅 ${entrada.marca}: ${t("appointment alert test")}`,
     "",
-    t("Se esta mensagem chegou, os avisos de agendamento estão configurados e funcionando."),
+    t("If this message arrived, appointment alerts are set up and working."),
     "",
     t(
-      "Quando um horário for marcado, remarcado ou cancelado, chega aqui o primeiro nome do cliente, o serviço, o dia e a hora, quem atende e de onde veio. Às 7h chega o resumo do dia.",
+      "When an appointment is booked, rescheduled or canceled, the customer's first name, the service, the day and time, who's serving and where it came from arrive here. At 7 a.m. the day's summary arrives.",
     ),
   ].join("\n");
 }
@@ -248,13 +248,13 @@ export interface LembreteAoDono {
 function antecedencia(degrauMin: number, t: (texto: string) => string): string {
   if (degrauMin % 1440 === 0) {
     const dias = degrauMin / 1440;
-    return dias === 1 ? t("em 1 dia") : t("em {n} dias").replace("{n}", String(dias));
+    return dias === 1 ? t("in 1 day") : t("in {n} days").replace("{n}", String(dias));
   }
   if (degrauMin % 60 === 0) {
     const horas = degrauMin / 60;
-    return horas === 1 ? t("em 1 hora") : t("em {n} horas").replace("{n}", String(horas));
+    return horas === 1 ? t("in 1 hour") : t("in {n} hours").replace("{n}", String(horas));
   }
-  return t("em {n} minutos").replace("{n}", String(degrauMin));
+  return t("in {n} minutes").replace("{n}", String(degrauMin));
 }
 
 /**
@@ -267,13 +267,13 @@ function antecedencia(degrauMin: number, t: (texto: string) => string): string {
  */
 export function montarLembreteAoDono(l: LembreteAoDono): string {
   const t = (texto: string): string => traduzir(texto, l.idioma);
-  const linhas = [`⏰ ${l.marca}: ${t("lembrete de compromisso")} ${antecedencia(l.degrauMin, t)}`, ""];
+  const linhas = [`⏰ ${l.marca}: ${t("appointment reminder")} ${antecedencia(l.degrauMin, t)}`, ""];
   const cliente = primeiroNome(l.cliente);
-  if (cliente) linhas.push(`${t("Cliente")}: ${cliente}`);
+  if (cliente) linhas.push(`${t("Client")}: ${cliente}`);
   const servico = curto(l.servico);
-  if (servico) linhas.push(`${t("Serviço")}: ${servico}`);
-  linhas.push(`${t("Quando")}: ${diaEHora(l.inicio, l.fuso, l.idioma)}`);
-  if (l.link) linhas.push(`${t("Link da reunião:")} ${l.link}`);
-  else if (l.linkPendente) linhas.push(t("O link do Google Meet ainda está sendo criado; ele aparece no evento da sua agenda Google."));
+  if (servico) linhas.push(`${t("Service")}: ${servico}`);
+  linhas.push(`${t("When")}: ${diaEHora(l.inicio, l.fuso, l.idioma)}`);
+  if (l.link) linhas.push(`${t("Meeting link:")} ${l.link}`);
+  else if (l.linkPendente) linhas.push(t("The Google Meet link is still being created; it appears in the event on your Google Calendar."));
   return linhas.join("\n");
 }

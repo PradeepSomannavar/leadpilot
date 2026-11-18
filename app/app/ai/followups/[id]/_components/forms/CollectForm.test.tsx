@@ -42,7 +42,7 @@ const PERGUNTA: ConfigOf<"collect"> = {
   permite_correcao: true,
 };
 
-const NOME_DO_SELETOR = "Onde a resposta é guardada";
+const NOME_DO_SELETOR = "Where the answer is stored";
 
 describe("CollectForm — destino da gravação (#3363)", () => {
   it(
@@ -53,13 +53,13 @@ describe("CollectForm — destino da gravação (#3363)", () => {
       render(<CollectForm config={PERGUNTA} onChange={() => {}} />);
 
       const gatilho = screen.getByRole("combobox", { name: NOME_DO_SELETOR });
-      expect(gatilho.textContent).toContain("Ficha do contato");
+      expect(gatilho.textContent).toContain("Contact card");
 
       await user.click(gatilho);
       const itens = await screen.findAllByRole("option");
       expect(itens.map((i) => i.textContent)).toEqual([
-        "Ficha do contato",
-        "Card do negócio (cada negócio responde por si)",
+        "Contact card",
+        "Deal card (each deal answers for itself)",
       ]);
     },
   );
@@ -76,7 +76,7 @@ describe("CollectForm — destino da gravação (#3363)", () => {
 
     await user.click(screen.getByRole("combobox", { name: NOME_DO_SELETOR }));
     await user.click(
-      await screen.findByRole("option", { name: "Card do negócio (cada negócio responde por si)" }),
+      await screen.findByRole("option", { name: "Deal card (each deal answers for itself)" }),
     );
 
     expect(gravados.at(-1)).toEqual({
@@ -103,7 +103,7 @@ describe("CollectForm — destino da gravação (#3363)", () => {
       );
 
       await user.click(screen.getByRole("combobox", { name: NOME_DO_SELETOR }));
-      await user.click(await screen.findByRole("option", { name: "Ficha do contato" }));
+      await user.click(await screen.findByRole("option", { name: "Contact card" }));
 
       expect(gravados.at(-1)).not.toHaveProperty("destino");
     },
@@ -119,7 +119,7 @@ describe("CollectForm — destino da gravação (#3363)", () => {
       />,
     );
 
-    await user.type(screen.getByLabelText("Pergunta (o que a IA deve perguntar)"), "!");
+    await user.type(screen.getByLabelText("Question (what the AI should ask)"), "!");
     expect(gravados.length).toBeGreaterThan(0);
     expect(gravados.at(-1)).toHaveProperty("destino", "negocio");
   });

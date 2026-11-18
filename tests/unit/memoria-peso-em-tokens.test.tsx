@@ -42,7 +42,7 @@ beforeEach(() => vi.clearAllMocks());
 function entrada(over: Partial<OrgMemoryEntryRow>): OrgMemoryEntryRow {
   return {
     id: over.id ?? "e1",
-    title: over.title ?? "Horário",
+    title: over.title ?? "Hours",
     body: over.body ?? "Atendemos das 9h às 18h.",
     source: "manual",
     status: over.status ?? "active",
@@ -147,7 +147,7 @@ describe("LimiteDoAviso — o limite em vigor e a recomendação", () => {
     expect(screen.getByText(/Recomendado:/).textContent).toBe(
       "Recomendado: 1.500 tokens. A memória vai inteira em toda resposta de todo agente; o aviso só informa, nada é cortado.",
     );
-    expect(screen.getByText("Vale para toda a empresa. Só administradores podem mudar.")).toBeTruthy();
+    expect(screen.getByText("Applies to the whole company. Only administrators can change it.")).toBeTruthy();
   });
 
   it("quem publica escolhe o número; a tela grava pela action e passa o valor adiante", async () => {
@@ -156,12 +156,12 @@ describe("LimiteDoAviso — o limite em vigor e a recomendação", () => {
     render(<LimiteDoAviso limite={LIMITE} podeEditar onSalvo={onSalvo} />);
     const campo = screen.getByRole("spinbutton") as HTMLInputElement;
     expect(campo.value).toBe(String(LIMITE));
-    expect(screen.getByRole("button", { name: "Salvar" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
     fireEvent.change(campo, { target: { value: "3000" } });
-    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(onSalvo).toHaveBeenCalledWith(3_000));
     expect(definir).toHaveBeenCalledWith(3_000);
-    expect(toastFalso.success).toHaveBeenCalledWith("Salvo");
+    expect(toastFalso.success).toHaveBeenCalledWith("Saved");
   });
 
   it("recusa do servidor diz o motivo e não muda o limite em vigor", async () => {
@@ -169,9 +169,9 @@ describe("LimiteDoAviso — o limite em vigor e a recomendação", () => {
     const onSalvo = vi.fn();
     render(<LimiteDoAviso limite={LIMITE} podeEditar onSalvo={onSalvo} />);
     fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "2000" } });
-    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() =>
-      expect(toastFalso.error).toHaveBeenCalledWith("Só um administrador pode mudar esse limite."),
+      expect(toastFalso.error).toHaveBeenCalledWith("Only an administrator can change this limit."),
     );
     expect(onSalvo).not.toHaveBeenCalled();
   });

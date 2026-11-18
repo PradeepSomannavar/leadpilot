@@ -38,7 +38,7 @@ const adminClient = { marcador: "admin-client-do-teste" };
  */
 const clienteDaSessao = { marcador: "cliente-da-sessao-do-teste" };
 const conexoesDoSeam = [
-  { id: "sess-1", apelido: "Vendas", status: "FAILED" },
+  { id: "sess-1", apelido: "Sales", status: "FAILED" },
   { id: "sess-2", apelido: "Suporte", status: "SCAN_QR_CODE" },
 ];
 const listarConexoesCaidas = vi.fn(async () => conexoesDoSeam);

@@ -53,12 +53,12 @@ export function EstadoDoCatalogo({ podePreparar }: Props) {
       <CardHeader className="flex flex-row items-start justify-between gap-3">
         <div>
           <CardTitle className="flex flex-wrap items-center gap-2">
-            {t("Catálogo de produtos")}
+            {t("Product catalog")}
             {fonte ? <SourceStatusBadge source={fonte} /> : null}
           </CardTitle>
           <p className="mt-1 text-sm text-muted-foreground">
             {t(
-              "É para cá que os produtos da loja vão: o agente consulta esta fonte quando responde.",
+              "This is where the store's products go: the agent queries this source when replying.",
             )}
           </p>
         </div>
@@ -73,40 +73,40 @@ export function EstadoDoCatalogo({ podePreparar }: Props) {
               className={`mr-2 h-4 w-4 ${reindex.isPending ? "animate-spin" : ""}`}
               aria-hidden
             />
-            {reindex.isPending ? t("Preparando…") : t("Preparar de novo")}
+            {reindex.isPending ? t("Preparing…") : t("Prepare again")}
           </Button>
         ) : null}
       </CardHeader>
 
       <CardContent className="space-y-3 text-sm">
         {fontes.isLoading ? (
-          <p className="text-muted-foreground">{t("Lendo o estado do catálogo…")}</p>
+          <p className="text-muted-foreground">{t("Reading the catalog status…")}</p>
         ) : fontes.isError ? (
           // Falha de LEITURA não é falha da integração. A loja continua
           // conectada; o que não deu para ler foi o estado do acervo agora.
           <p className="text-muted-foreground" data-testid="catalogo-erro-leitura">
-            {t("Não consegui ler o estado do catálogo agora. A integração continua conectada.")}
+            {t("I couldn't read the catalog status right now. The integration stays connected.")}
           </p>
         ) : !fonte ? (
           <div className="space-y-2" data-testid="catalogo-vazio">
             <p className="text-muted-foreground">
               {t(
-                "O catálogo ainda não foi preparado. Assim que a loja enviar produtos, ele aparece aqui.",
+                "The catalog hasn't been prepared yet. As soon as the store sends products, it shows up here.",
               )}
             </p>
             <Link className="text-sm underline" href="/app/ai/knowledge/sources">
-              {t("Ver o acervo do agente")}
+              {t("View the agent's library")}
             </Link>
           </div>
         ) : (
           <>
             <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <dt className="font-medium">{t("Trechos preparados")}</dt>
+                <dt className="font-medium">{t("Prepared excerpts")}</dt>
                 <dd className="text-muted-foreground">{fonte.chunks_count}</dd>
               </div>
               <div>
-                <dt className="font-medium">{t("Preparado em")}</dt>
+                <dt className="font-medium">{t("Prepared on")}</dt>
                 <dd className="text-muted-foreground">
                   {fonte.last_indexed_at
                     ? new Date(fonte.last_indexed_at).toLocaleString(tag)
@@ -117,7 +117,7 @@ export function EstadoDoCatalogo({ podePreparar }: Props) {
 
             {fonte.last_index_error ? (
               <div>
-                <p className="font-medium">{t("Erro no último preparo")}</p>
+                <p className="font-medium">{t("Error in the last preparation")}</p>
                 <p className="text-muted-foreground" data-testid="catalogo-erro">
                   {fonte.last_index_error}
                 </p>
@@ -125,11 +125,11 @@ export function EstadoDoCatalogo({ podePreparar }: Props) {
             ) : null}
 
             <Link className="underline" href={`/app/ai/knowledge/sources/${fonte.id}`}>
-              {t("Abrir no Conhecimento")}
+              {t("Open in Knowledge")}
             </Link>
             {!podePreparar ? (
               <p className="text-xs text-muted-foreground">
-                {t("Só administradores podem preparar o catálogo de novo.")}
+                {t("Only administrators can prepare the catalog again.")}
               </p>
             ) : null}
           </>

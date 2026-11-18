@@ -18,7 +18,7 @@ describe("montarTranscricao", () => {
     const t = montarTranscricao([
       { direction: "inbound", body: null },
       { direction: "inbound", body: "  " },
-      { direction: "outbound", body: "Oi!" },
+      { direction: "outbound", body: "Hi!" },
     ]);
     expect(t).toBe("Atendente: Oi!");
   });
@@ -34,8 +34,8 @@ vi.mock("@/lib/agent-engine/edge/llm/run-model-call", async (importOriginal) => 
 });
 
 const CAMPOS: CampoParaSugestao[] = [
-  { caminho: "project.objective", rotulo: "Objetivo do projeto" },
-  { caminho: "scope.pages_list", rotulo: "Lista de páginas" },
+  { caminho: "project.objective", rotulo: "Project goal" },
+  { caminho: "scope.pages_list", rotulo: "Page list" },
 ];
 
 describe("sugerirValoresDaConversa", () => {
@@ -55,7 +55,7 @@ describe("sugerirValoresDaConversa", () => {
       pool: {} as never, cfg: {} as never, tenantId: "org-1",
     });
 
-    expect(r).toEqual([{ campo: "project.objective", rotulo: "Objetivo do projeto", valor: "Gerar contato de comprador" }]);
+    expect(r).toEqual([{ campo: "project.objective", rotulo: "Project goal", valor: "Gerar contato de comprador" }]);
     expect(vi.mocked(runModelCall)).toHaveBeenCalledWith(
       {}, {}, expect.objectContaining({ tenantId: "org-1", purpose: "proposal_fill_from_conversation" }),
     );
@@ -71,7 +71,7 @@ describe("sugerirValoresDaConversa", () => {
     } as never);
 
     const r = await sugerirValoresDaConversa({ campos: CAMPOS, transcricao: "x", pool: {} as never, cfg: {} as never, tenantId: "org-1" });
-    expect(r).toEqual([{ campo: "project.objective", rotulo: "Objetivo do projeto", valor: "Vender apartamentos" }]);
+    expect(r).toEqual([{ campo: "project.objective", rotulo: "Project goal", valor: "Vender apartamentos" }]);
   });
 
   it("valor vazio ou só espaço é descartado", async () => {
@@ -84,7 +84,7 @@ describe("sugerirValoresDaConversa", () => {
     } as never);
 
     const r = await sugerirValoresDaConversa({ campos: CAMPOS, transcricao: "x", pool: {} as never, cfg: {} as never, tenantId: "org-1" });
-    expect(r).toEqual([{ campo: "scope.pages_list", rotulo: "Lista de páginas", valor: "Home, Sobre, Contato" }]);
+    expect(r).toEqual([{ campo: "scope.pages_list", rotulo: "Page list", valor: "Home, Sobre, Contato" }]);
   });
 
   it("modelo não chama a tool: devolve lista vazia, nunca lança", async () => {

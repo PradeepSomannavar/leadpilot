@@ -834,7 +834,7 @@ export async function semearBase(): Promise<Contexto> {
         created_by_user_id: pessoa.helena,
       })),
     ),
-    "respostas rápidas",
+    "quick replies",
   );
 
   // ---------- funil: o "Pedidos" que a org ganha ao nascer vira "Pacientes" ----------
@@ -859,7 +859,7 @@ export async function semearBase(): Promise<Contexto> {
     await db.from("crm_stages").select("id").eq("pipeline_id", funil.id).order("position"),
     "etapas",
   ) as Array<{ id: string }>;
-  const NOMES = ["Primeiro contato", "Consulta agendada", "Em tratamento", "Retorno"];
+  const NOMES = ["First contact", "Consulta agendada", "Em tratamento", "Follow-up"];
   for (const [i, nome] of NOMES.entries()) {
     if (etapas[i])
       semErro(
@@ -934,7 +934,7 @@ export async function semearBase(): Promise<Contexto> {
           sent_at: msg.em,
           created_at: msg.em,
           ...(msg.status === "failed"
-            ? { error_message: demo("Não foi possível enviar esta mensagem.") }
+            ? { error_message: demo("This message couldn't be sent.") }
             : {}),
           ...(msg.quem === "ia" ? { metadata: { ai_generated: true } } : {}),
           ...(msg.grupo ? { metadata: { group_sender: msg.grupo } } : {}),

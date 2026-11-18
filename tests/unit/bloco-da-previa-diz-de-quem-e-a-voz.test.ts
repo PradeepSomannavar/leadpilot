@@ -41,7 +41,7 @@ const INBOUND = path.join(RAIZ, "lib/agent-engine/agent/inbound-turn.ts");
 
 /** O bloco do sandbox tal como estava ANTES do #3757 — a régua do "não mudou". */
 const SANDBOX_ANTES =
-  "MODO PRÉVIA: proponha a resposta com send_message. Operações são propostas separadas; nunca diga que executou uma proposta. Nenhum envio real acontece.";
+  "PREVIEW MODE: propose the reply with send_message. Operations are separate proposals; never say you executed a proposal. No real send happens.";
 
 describe("bloco do modo de prévia — assisted fala como o atendente", () => {
   it("⛔ o assisted NÃO recebe o bloco de MODO PRÉVIA (é o defeito do #3757)", () => {

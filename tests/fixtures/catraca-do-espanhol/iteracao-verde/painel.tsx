@@ -16,8 +16,8 @@
 const t = (texto: string) => texto;
 
 const TIPO_DA_ETAPA: Record<string, string> = {
-  concluida: "Concluída",
-  etapas: "Etapas do funil",
+  concluida: "Completed",
+  etapas: "Pipeline stages",
 };
 
 export function SeletorPorEntries() {

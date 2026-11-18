@@ -46,7 +46,7 @@ export async function PATCH(req: NextRequest, { params }: RouteParams): Promise<
 
   const parsed = updateGrupoSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return fail("validation_failed", t("Dados inválidos."), 422, {
+    return fail("validation_failed", t("Invalid data."), 422, {
       requestId,
       details: parsed.error.flatten().fieldErrors as Record<string, unknown>,
     });
@@ -62,11 +62,11 @@ export async function PATCH(req: NextRequest, { params }: RouteParams): Promise<
     .maybeSingle();
   if (error) {
     if (error.code === "23505") {
-      return fail("conflict", t("Já existe um grupo com esse nome."), 409, { requestId });
+      return fail("conflict", t("A group with that name already exists."), 409, { requestId });
     }
     return fail("internal_error", "Erro ao renomear o grupo.", 500, { requestId });
   }
-  if (!data) return fail("not_found", t("Grupo não encontrado."), 404, { requestId });
+  if (!data) return fail("not_found", t("Group not found."), 404, { requestId });
 
   void audit({
     action: "template_group.updated",
@@ -102,7 +102,7 @@ export async function DELETE(_req: NextRequest, { params }: RouteParams): Promis
     .select("id, name")
     .maybeSingle();
   if (error) return fail("internal_error", "Erro ao excluir o grupo.", 500, { requestId });
-  if (!apagado) return fail("not_found", t("Grupo não encontrado."), 404, { requestId });
+  if (!apagado) return fail("not_found", t("Group not found."), 404, { requestId });
 
   void audit({
     action: "template_group.deleted",

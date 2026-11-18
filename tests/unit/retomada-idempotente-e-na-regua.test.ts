@@ -47,7 +47,7 @@ function bancoFalso(opcoes: { settings?: Record<string, unknown>; retomadaAberta
               organization_id: ORG,
               pipeline_id: FUNIL,
               status: "lost",
-              title: "Consulta",
+              title: "Consultation",
               custom_fields: {},
               tags: [],
             },

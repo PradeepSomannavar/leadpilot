@@ -97,33 +97,33 @@ export type OrigemDaEscolha =
   | "jev_cobriu";
 
 export const EXPLICACAO_DA_ORIGEM: Record<OrigemDaEscolha, string> = {
-  agente_publicado: "Definido na versão publicada do agente.",
-  binding: "Escolhido por você no painel de provedores.",
-  variavel_de_ambiente: "Definido em variável de ambiente na instalação.",
+  agente_publicado: "Set in the agent's published version.",
+  binding: "Chosen by you in the providers panel.",
+  variavel_de_ambiente: "Set in an environment variable on the installation.",
   herdado_de_quem_chamou:
-    "Herdado de quem disparou a chamada — o agente publicado, ou o roteador de intenção.",
+    "Inherited from whoever triggered the call — the published agent, or the intent router.",
   economico_do_provedor:
-    "Modelo mais econômico do mesmo provedor — esta tarefa é uma classificação curta e não precisa do modelo do agente. Escolha outro no painel se preferir.",
+    "A cheaper model from the same provider — this task is a short classification and doesn't need the agent's model. Choose another one in the panel if you prefer.",
   // Esta linha é gravada ANTES de a reserva rodar: o desfecho dela ainda não
   // existe, e "nada se perdeu" seria falso quando a reserva também cai.
   economico_coberto_pela_reserva:
-    "O modelo econômico não respondeu; a chamada foi repetida no modelo de antes, e o resultado dessa repetição aparece numa linha própria.",
+    "The cheaper model didn't respond; the call was repeated with the previous model, and the result of that retry appears on its own line.",
   reserva_de_formato:
-    "O modelo escolhido para este ponto devolveu o resultado fora do formato duas vezes; a chamada foi repetida no modelo do agente.",
+    "The model chosen for this point returned the result in the wrong format twice; the call was repeated on the agent's model.",
   reserva_do_modelo:
-    "O modelo principal não estava disponível (cota, servidor ou tempo esgotado); a reserva configurada no agente respondeu esta chamada.",
-  padrao_da_organizacao: "Usando o padrão da organização.",
-  fixo_do_produto: "O produto resolve este ponto sozinho — não há modelo a escolher.",
+    "The main model wasn't available (quota, server or timeout); the fallback configured on the agent answered this call.",
+  padrao_da_organizacao: "Using the organization's default.",
+  fixo_do_produto: "The product handles this point on its own — there's no model to choose.",
   // Duas origens, uma por desfecho: a frase única ("se ele está em observação,
   // quem decide é…") não dizia o que aconteceu NAQUELA mensagem.
-  jev: "O Jev decidiu.",
+  jev: "Jev decided.",
   // Não "quem decidiu foi a IA de sempre": a mesma origem vale quando ela
   // falhou (valeu a regra de antes). O que é verdade nas duas é que ele não
   // decidiu. O clique de teste, que não entra na comparação, tem a sua.
-  jev_observacao: "O Jev observou: a resposta dele ficou registrada para comparar, e não decidiu nada.",
-  jev_teste: "Teste na tela do roteador — não entra na comparação.",
-  reserva_do_jev: "O Jev não respondeu; a IA de sempre mediu no lugar dele.",
-  jev_cobriu: "A IA de sempre falhou, mas o Jev já tinha medido esta mensagem: nada se perdeu.",
+  jev_observacao: "Jev observed: its response was logged for comparison, and it didn't decide anything.",
+  jev_teste: "Test on the router screen — not included in the comparison.",
+  reserva_do_jev: "Jev didn't respond; your regular AI measured in its place.",
+  jev_cobriu: "Your regular AI failed, but Jev had already measured this message: nothing was lost.",
 };
 
 /** Uma linha de `ai_purpose_bindings`, já filtrada por organização. */
@@ -500,7 +500,7 @@ export function decidirBinding(entrada: EntradaDaDecisao): DecisaoDeBinding {
         credentialId: null,
         baseUrl: null,
         origem: "fixo_do_produto",
-        motivo: "a escada de transcrição não foi resolvida nesta chamada — não há o que anunciar",
+        motivo: "the transcription ladder was not resolved in this call — there is nothing to announce",
         avisos,
       };
     }
@@ -557,7 +557,7 @@ export function decidirBinding(entrada: EntradaDaDecisao): DecisaoDeBinding {
   if (PONTOS_DO_AGENTE_PUBLICADO.has(entrada.pontoId) && entrada.agentePublicado !== null) {
     if (entrada.binding !== null && entrada.binding.is_enabled) {
       avisos.push(
-        "Este ponto usa o modelo definido na versão publicada do agente; a escolha do painel não se aplica.",
+        "This point uses the model set in the agent's published version; the dashboard's choice doesn't apply.",
       );
     }
     return daVersaoPublicada(entrada.agentePublicado, entrada.padraoDaOrganizacao, avisos);

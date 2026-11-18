@@ -42,13 +42,13 @@ import { useT } from "@/hooks/i18n/useT";
  * escondia.
  */
 const SCOPES: { id: string; label: string }[] = [
-  { id: "mcp:read", label: "Agentes de IA podem LER o CRM (MCP)" },
-  { id: "mcp:write", label: "Agentes de IA podem AGIR no CRM (MCP)" },
+  { id: "mcp:read", label: "AI agents can READ the CRM (MCP)" },
+  { id: "mcp:write", label: "AI agents can ACT in the CRM (MCP)" },
   // Sem isto o token nasce como 'agent' e as ferramentas de nível gerente
   // (criar lead, atribuir conversa) respondem "Role 'agent' insufficient".
   // O papel viaja junto dos escopos (ver lib/mcp/auth.ts) e também não
   // aparecia em lugar nenhum da interface.
-  { id: "role:manager", label: "Tratar o token como gerente (necessário p/ criar e atribuir)" },
+  { id: "role:manager", label: "Treat the token as a manager (required to create and assign)" },
   // #2052: as portas de configuração cobram `tokenRole: "admin"` no token
   // (`lib/api/auth-dual.ts`), e o papel do token SAI DESTES escopos
   // (`lib/mcp/auth.ts`, `scopesRole` — sem nada aqui o padrão é `agent`).
@@ -57,7 +57,7 @@ const SCOPES: { id: string; label: string }[] = [
   {
     id: "role:admin",
     label:
-      "Tratar o token como administrador: as permissões marcadas agem com poder de administrador (junto de AGIR no CRM, cria agentes de IA e rascunhos e configura, busca e pausa a prospecção)",
+      "Treat the token as an administrator: the checked permissions act with administrator power (together with ACT in the CRM, it creates AI agents and drafts and configures, searches and pauses prospecting)",
   },
   // #2052 / PR #2194: configurar o agente é escopo PRÓPRIO, nunca `mcp:*`. Um
   // token já emitido não ganha este poder na atualização: só quem cria um token
@@ -65,27 +65,27 @@ const SCOPES: { id: string; label: string }[] = [
   {
     id: "config:read",
     label:
-      "Ler a configuração do agente de IA e dos roteadores de IA (exige papel de administrador)",
+      "Read the configuration of the AI agent and of the AI routers (requires administrator role)",
   },
   {
     id: "config:write",
     label:
-      "Editar, testar, PUBLICAR, PAUSAR, DESLIGAR e ARQUIVAR o agente de IA que atende seus clientes, e criar, editar, testar e APAGAR os roteadores de IA que escolhem qual agente responde (exige papel de administrador)",
+      "Edit, test, PUBLISH, PAUSE, TURN OFF and ARCHIVE the AI agent that serves your customers, and create, edit, test and DELETE the AI routers that choose which agent replies (requires administrator role)",
   },
-  { id: "contacts:read", label: "Ler contatos" },
-  { id: "contacts:write", label: "Criar e editar contatos" },
-  { id: "leads:read", label: "Ler leads" },
-  { id: "leads:write", label: "Criar e editar leads" },
-  { id: "messages:read", label: "Ler mensagens" },
+  { id: "contacts:read", label: "Read contacts" },
+  { id: "contacts:write", label: "Create and edit contacts" },
+  { id: "leads:read", label: "Read leads" },
+  { id: "leads:write", label: "Create and edit leads" },
+  { id: "messages:read", label: "Read messages" },
   {
     id: "messages:derived:read",
     label:
-      "Ler transcrições de áudios e textos extraídos de mídia no histórico MCP (pode conter dados pessoais)",
+      "Read audio transcriptions and text extracted from media in the MCP history (may contain personal data)",
   },
-  { id: "messages:write", label: "Enviar mensagens" },
+  { id: "messages:write", label: "Send messages" },
   // #1613: sem esta linha o escopo existia na rota e ninguém conseguia concedê-lo.
-  { id: "messages:on_behalf", label: "Integração pode enviar em nome de um atendente" },
-  { id: "audit:read", label: "Ler o log de auditoria" },
+  { id: "messages:on_behalf", label: "Integration can send on behalf of an agent" },
+  { id: "audit:read", label: "Read the audit log" },
 ];
 
 export function ApiTokensClient() {
@@ -106,7 +106,7 @@ export function ApiTokensClient() {
   const onCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (scopes.length === 0) {
-      toast.error(t("Selecione ao menos um escopo."));
+      toast.error(t("Select at least one scope."));
       return;
     }
     try {
@@ -133,24 +133,24 @@ export function ApiTokensClient() {
     <>
       <div className="flex sm:justify-end">
         <Button onClick={() => setCreateOpen(true)} className="w-full sm:w-auto">
-          {t("Criar token")}
+          {t("Create token")}
         </Button>
       </div>
 
       {isLoading ? (
-        <p className="text-sm text-muted-foreground">{t("Carregando…")}</p>
+        <p className="text-sm text-muted-foreground">{t("Loading…")}</p>
       ) : tokens.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t("Nenhum token criado ainda.")}</p>
+        <p className="text-sm text-muted-foreground">{t("No token created yet.")}</p>
       ) : (
         <div className="rounded-md border">
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>{t("Nome")}</TableHead>
-                <TableHead>{t("Prefixo")}</TableHead>
-                <TableHead>{t("Escopos")}</TableHead>
+                <TableHead>{t("Name")}</TableHead>
+                <TableHead>{t("Prefix")}</TableHead>
+                <TableHead>{t("Scopes")}</TableHead>
                 <TableHead>Status</TableHead>
-                <TableHead>{t("Expira")}</TableHead>
+                <TableHead>{t("Expires")}</TableHead>
                 <TableHead className="w-[120px]" />
               </TableRow>
             </TableHeader>
@@ -172,9 +172,9 @@ export function ApiTokensClient() {
                   </TableCell>
                   <TableCell>
                     {tok.revoked_at ? (
-                      <Badge variant="destructive">{t("Revogado")}</Badge>
+                      <Badge variant="destructive">{t("Revoked")}</Badge>
                     ) : (
-                      <Badge variant="default">{t("Ativo")}</Badge>
+                      <Badge variant="default">{t("Active")}</Badge>
                     )}
                   </TableCell>
                   <TableCell className="text-sm text-muted-foreground">
@@ -190,10 +190,10 @@ export function ApiTokensClient() {
                         disabled={revoke.isPending}
                         onClick={async () => {
                           await revoke.mutateAsync(tok.id);
-                          toast.success(t("Token revogado."));
+                          toast.success(t("Token revoked."));
                         }}
                       >
-                        {t("Revogar")}
+                        {t("Revoke")}
                       </Button>
                     ) : null}
                   </TableCell>
@@ -207,24 +207,24 @@ export function ApiTokensClient() {
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{t("Criar novo token")}</DialogTitle>
-            <DialogDescription>{t("O plaintext será mostrado apenas uma vez.")}</DialogDescription>
+            <DialogTitle>{t("Create new token")}</DialogTitle>
+            <DialogDescription>{t("The plaintext will be shown only once.")}</DialogDescription>
           </DialogHeader>
           <form onSubmit={onCreate} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="t-name">{t("Nome")}</Label>
+              <Label htmlFor="t-name">{t("Name")}</Label>
               <Input
                 id="t-name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder={t("Worker de import")}
+                placeholder={t("Import worker")}
                 minLength={2}
                 maxLength={100}
                 required
               />
             </div>
             <div className="space-y-2">
-              <Label>{t("Escopos")}</Label>
+              <Label>{t("Scopes")}</Label>
               <div className="flex flex-wrap gap-2">
                 {SCOPES.map((s) => (
                   <button
@@ -244,7 +244,7 @@ export function ApiTokensClient() {
               </div>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="t-exp">{t("Expira em (dias) — opcional")}</Label>
+              <Label htmlFor="t-exp">{t("Expires in (days) — optional")}</Label>
               <Input
                 id="t-exp"
                 type="number"
@@ -257,10 +257,10 @@ export function ApiTokensClient() {
             </div>
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={() => setCreateOpen(false)}>
-                {t("Cancelar")}
+                {t("Cancel")}
               </Button>
               <Button type="submit" disabled={create.isPending}>
-                {t("Criar")}
+                {t("Create")}
               </Button>
             </DialogFooter>
           </form>
@@ -270,9 +270,9 @@ export function ApiTokensClient() {
       <Dialog open={!!created} onOpenChange={(o) => !o && setCreated(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{t("Token criado")}</DialogTitle>
+            <DialogTitle>{t("Token created")}</DialogTitle>
             <DialogDescription>
-              {t("Copie e guarde agora — não conseguiremos exibir novamente.")}
+              {t("Copy and save it now — we won't be able to show it again.")}
             </DialogDescription>
           </DialogHeader>
           {created ? (
@@ -285,18 +285,18 @@ export function ApiTokensClient() {
                 variant="secondary"
                 onClick={() => {
                   void copyToClipboard(created.plaintext).then((ok) => {
-                    if (ok) toast.success(t("Token copiado."));
-                    else toast.error(t("Não foi possível copiar — selecione o token acima."));
+                    if (ok) toast.success(t("Token copied."));
+                    else toast.error(t("Couldn't copy — select the token above."));
                   });
                 }}
               >
-                {t("Copiar para clipboard")}
+                {t("Copy to clipboard")}
               </Button>
               <p className="text-xs text-muted-foreground">{created._warning}</p>
             </div>
           ) : null}
           <DialogFooter>
-            <Button onClick={() => setCreated(null)}>{t("Fechar")}</Button>
+            <Button onClick={() => setCreated(null)}>{t("Close")}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

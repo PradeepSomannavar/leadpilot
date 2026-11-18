@@ -82,7 +82,7 @@ const ID_DA_LISTA_DE_ARQUIVADOS = "funis-arquivados";
 function textoDoErro(e: unknown, t: (texto: string) => string): string {
   if (e instanceof ApiError) return t(e.message);
   if (e instanceof Error && e.message) return e.message;
-  return t("Não consegui completar essa ação. Tente de novo.");
+  return t("I couldn't complete that action. Try again.");
 }
 
 export function FunisClient({
@@ -243,17 +243,17 @@ export function FunisClient({
           if (e.key === "Enter") criarFunil();
           if (e.key === "Escape") setNovo(null);
         }}
-        placeholder={t("Nome do funil — ex.: Consultas, Obras, Matrículas")}
-        aria-label={t("Nome do novo funil")}
+        placeholder={t("Pipeline name — e.g.: Consultations, Construction, Enrollments")}
+        aria-label={t("New pipeline name")}
         data-testid="nome-do-novo-funil"
         disabled={ocupado}
       />
       <div className="flex gap-2">
         <Button onClick={criarFunil} disabled={ocupado || !novo.trim()} data-testid="confirmar-novo-funil">
-          {t("Criar funil")}
+          {t("Create pipeline")}
         </Button>
         <Button variant="ghost" onClick={() => setNovo(null)} disabled={ocupado}>
-          {t("Cancelar")}
+          {t("Cancel")}
         </Button>
       </div>
     </Card>
@@ -284,7 +284,7 @@ export function FunisClient({
         data-testid="arquivados-abrir"
       >
         <Archive size={16} className="mr-2" aria-hidden />
-        {t("Funis arquivados")} ({arquivados.length})
+        {t("Archived pipelines")} ({arquivados.length})
         {arquivoAberto ? (
           <CaretUp size={16} className="ml-2" aria-hidden />
         ) : (
@@ -296,7 +296,7 @@ export function FunisClient({
         <>
           <p className="text-xs text-muted-foreground" data-testid="arquivados-explicacao">
             {t(
-              "Funil arquivado não aparece na lista nem recebe negócio novo. Abrir é leitura: nada muda até você tirar do arquivo. Traga de volta para usar outra vez, ou exclua de vez para liberar o nome.",
+              "An archived pipeline doesn't appear in the list or receive new deals. Opening it is read-only: nothing changes until you unarchive it. Bring it back to use it again, or delete it permanently to free up the name.",
             )}
           </p>
           <ul
@@ -324,7 +324,7 @@ export function FunisClient({
                     <Link
                       href={`/app/pipelines/${funil.id}`}
                       className="min-h-6 min-w-0 flex-1 truncate py-0.5 text-sm text-muted-foreground underline-offset-2 hover:text-text hover:underline"
-                      aria-label={`${t("Abrir")} «${funil.name}» ${t("sem tirar do arquivo")}`}
+                      aria-label={`${t("Open")} «${funil.name}» ${t("without unarchiving")}`}
                       data-testid={`abrir-arquivado-${funil.id}`}
                     >
                       {funil.name}
@@ -339,7 +339,7 @@ export function FunisClient({
                         data-testid={`desarquivar-${funil.id}`}
                       >
                         <ArrowBendUpLeft size={16} className="mr-1" aria-hidden />{" "}
-                        {t("Tirar do arquivo")}
+                        {t("Unarchive")}
                       </Button>
                       <Button
                         variant="ghost"
@@ -351,7 +351,7 @@ export function FunisClient({
                         disabled={ocupado}
                         data-testid={`excluir-arquivado-${funil.id}`}
                       >
-                        <Trash size={16} className="mr-1" aria-hidden /> {t("Excluir de vez")}
+                        <Trash size={16} className="mr-1" aria-hidden /> {t("Delete permanently")}
                       </Button>
                     </div>
                   </div>
@@ -386,11 +386,11 @@ export function FunisClient({
                     >
                       <AlertDialogHeader>
                         <AlertDialogTitle>
-                          {t("Excluir de vez")} «{funil.name}»?
+                          {t("Delete permanently")} «{funil.name}»?
                         </AlertDialogTitle>
                         <AlertDialogDescription>
                           {t(
-                            "Isso não tem volta: o funil e as etapas dele somem. Se ele já recebeu negócio, a exclusão é recusada e ele continua arquivado.",
+                            "This can't be undone: the pipeline and its stages disappear. If it has already received a deal, the deletion is refused and it stays archived.",
                           )}
                         </AlertDialogDescription>
                       </AlertDialogHeader>
@@ -412,7 +412,7 @@ export function FunisClient({
                           disabled={ocupado}
                           data-testid={`excluir-cancelar-${funil.id}`}
                         >
-                          {t("Cancelar")}
+                          {t("Cancel")}
                         </AlertDialogCancel>
                         {/*
                           `preventDefault` porque o `AlertDialogAction` fecha o
@@ -430,7 +430,7 @@ export function FunisClient({
                             excluirDoArquivo(funil.id);
                           }}
                         >
-                          {t("Excluir de vez")}
+                          {t("Delete permanently")}
                         </AlertDialogAction>
                       </AlertDialogFooter>
                     </AlertDialogContent>
@@ -457,7 +457,7 @@ export function FunisClient({
           <EmptyPipeline
             primary={
               podeGerenciar
-                ? { label: t("Criar meu primeiro funil"), onClick: () => setNovo("") }
+                ? { label: t("Create my first pipeline"), onClick: () => setNovo("") }
                 : undefined
             }
           />
@@ -486,7 +486,7 @@ export function FunisClient({
           {podeImportar ? <ImportarLeads funis={funis} /> : null}
           {podeGerenciar && novo === null ? (
             <Button onClick={() => setNovo("")} disabled={ocupado} data-testid="novo-funil" className="w-full sm:w-auto">
-              <Plus size={16} className="mr-2" aria-hidden /> {t("Novo funil")}
+              <Plus size={16} className="mr-2" aria-hidden /> {t("New pipeline")}
             </Button>
           ) : null}
         </div>
@@ -524,7 +524,7 @@ export function FunisClient({
                     <Button
                       variant="ghost"
                       size="icon"
-                      aria-label={`${t("Subir")} «${funil.name}» ${t("na lista")}`}
+                      aria-label={`${t("Move up")} «${funil.name}» ${t("in the list")}`}
                       data-testid={`subir-${funil.id}`}
                       disabled={ocupado || i === 0}
                       onClick={() => aplicar(funil.id, { depois_de: vizinhoAoMover(funis, i, "subir") })}
@@ -534,7 +534,7 @@ export function FunisClient({
                     <Button
                       variant="ghost"
                       size="icon"
-                      aria-label={`${t("Descer")} «${funil.name}» ${t("na lista")}`}
+                      aria-label={`${t("Move down")} «${funil.name}» ${t("in the list")}`}
                       data-testid={`descer-${funil.id}`}
                       disabled={ocupado || i === funis.length - 1}
                       onClick={() => aplicar(funil.id, { depois_de: vizinhoAoMover(funis, i, "descer") })}
@@ -563,7 +563,7 @@ export function FunisClient({
                           if (e.key === "Enter") aplicar(funil.id, { name: renomeandoAqui.nome });
                           if (e.key === "Escape") setRenomeando(null);
                         }}
-                        aria-label={`${t("Novo nome de")} «${funil.name}»`}
+                        aria-label={`${t("New name for")} «${funil.name}»`}
                         data-testid={`nome-${funil.id}`}
                         disabled={ocupado}
                       />
@@ -573,10 +573,10 @@ export function FunisClient({
                         disabled={ocupado || !renomeandoAqui.nome.trim()}
                         data-testid={`salvar-nome-${funil.id}`}
                       >
-                        {t("Salvar")}
+                        {t("Save")}
                       </Button>
                       <Button variant="ghost" size="sm" onClick={() => setRenomeando(null)} disabled={ocupado}>
-                        {t("Cancelar")}
+                        {t("Cancel")}
                       </Button>
                     </div>
                   ) : (
@@ -589,12 +589,12 @@ export function FunisClient({
                         <span className="text-sm font-medium group-hover:underline">{funil.name}</span>
                         {funil.is_default && (
                           <Badge variant="secondary" className="text-[10px]">
-                            {t("Padrão")}
+                            {t("Default")}
                           </Badge>
                         )}
                         {clientesLigado && funil.is_client_pipeline && (
                           <Badge variant="secondary" className="text-[10px]">
-                            {t("Clientes")}
+                            {t("Clients")}
                           </Badge>
                         )}
                       </span>
@@ -624,7 +624,7 @@ export function FunisClient({
                       disabled={ocupado}
                       data-testid={`renomear-${funil.id}`}
                     >
-                      <PencilSimple size={16} className="mr-1" aria-hidden /> {t("Renomear")}
+                      <PencilSimple size={16} className="mr-1" aria-hidden /> {t("Rename")}
                     </Button>
                     {!funil.is_default && (
                       <Button
@@ -634,7 +634,7 @@ export function FunisClient({
                         disabled={ocupado}
                         data-testid={`padrao-${funil.id}`}
                       >
-                        <Check size={16} className="mr-1" aria-hidden /> {t("Tornar padrão")}
+                        <Check size={16} className="mr-1" aria-hidden /> {t("Make default")}
                       </Button>
                     )}
                     {/*
@@ -655,8 +655,8 @@ export function FunisClient({
                       >
                         <Check size={16} className="mr-1" aria-hidden />{" "}
                         {funil.is_client_pipeline
-                          ? t("Deixar de ser funil de clientes")
-                          : t("Funil de clientes")}
+                          ? t("Stop being the client pipeline")
+                          : t("Client pipeline")}
                       </Button>
                     )}
                     <Button
@@ -669,7 +669,7 @@ export function FunisClient({
                       disabled={ocupado}
                       data-testid={`arquivar-${funil.id}`}
                     >
-                      <Archive size={16} className="mr-1" aria-hidden /> {t("Arquivar")}
+                      <Archive size={16} className="mr-1" aria-hidden /> {t("Archive")}
                     </Button>
                   </div>
                 )}
@@ -691,9 +691,9 @@ export function FunisClient({
                     </p>
                   ) : (
                     <p className="text-sm leading-relaxed">
-                      {t("Arquivar")} «{funil.name}»?{" "}
+                      {t("Archive")} «{funil.name}»?{" "}
                       {t(
-                        "Ele sai desta lista e para de receber negócio novo. O histórico continua guardado, e nada é apagado.",
+                        "It leaves this list and stops receiving new deals. The history stays saved, and nothing is deleted.",
                       )}
                     </p>
                   )}
@@ -704,7 +704,7 @@ export function FunisClient({
                       disabled={ocupado}
                       data-testid={`arquivar-confirmar-${funil.id}`}
                     >
-                      {t("Arquivar")}
+                      {t("Archive")}
                     </Button>
                     {/* Excluir de vez só passa no funil que NUNCA recebeu negócio.
                         A tela não sabe disso antes de perguntar — e não precisa
@@ -718,10 +718,10 @@ export function FunisClient({
                       disabled={ocupado}
                       data-testid={`excluir-${funil.id}`}
                     >
-                      {t("Excluir de vez")}
+                      {t("Delete permanently")}
                     </Button>
                     <Button variant="ghost" size="sm" onClick={() => setArquivando(null)} disabled={ocupado}>
-                      {t("Cancelar")}
+                      {t("Cancel")}
                     </Button>
                   </div>
                 </Card>
@@ -745,16 +745,16 @@ export function FunisClient({
       {clientesLigado ? (
         <p className="mt-4 text-xs text-muted-foreground" data-testid="funis-rodape-clientes">
           {t(
-            "Quem já tem atendimento marcado entra pelo funil de clientes. Sem um funil marcado, entra pelo padrão.",
+            "Anyone who already has an appointment scheduled enters through the client pipeline. Without a pipeline marked, they enter through the default one.",
           )}
         </p>
       ) : (
         <p className="mt-4 text-xs text-muted-foreground" data-testid="funis-rodape-clientes">
           {t(
-            "Para separar quem já é cliente, ligue “Clientes pela agenda” em Configurações › Tipos de agendamento. Enquanto estiver desligado, todo contato novo entra pelo funil padrão.",
+            "To separate out who's already a client, turn on “Clients by calendar” in Settings › Appointment types. While it's off, every new contact enters through the default pipeline.",
           )}{" "}
           <Link href="/app/settings/tenant/agenda" className="underline" data-testid="funis-rodape-ligar">
-            {t("Abrir Tipos de agendamento")}
+            {t("Open Appointment types")}
           </Link>
         </p>
       )}

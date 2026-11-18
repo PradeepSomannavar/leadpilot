@@ -46,7 +46,7 @@ function usuario(): AuthUser {
     full_name: null,
     avatar_url: null,
     is_platform_admin: false,
-    idioma: "pt-BR",
+    idioma: "en",
     organizations: [{ organization_id: ORG_ID, organization_name: "Org", role: "manager" }],
   } as AuthUser;
 }
@@ -151,10 +151,10 @@ function fakeSupabase(dados: Record<string, Linha[]>, rpc: Resposta, erroEm?: st
 }
 
 const ETAPAS: Linha[] = [
-  { id: "A", name: "Contato", pipeline_id: "f1", position: 1 },
-  { id: "B", name: "Proposta", pipeline_id: "f1", position: 2 },
+  { id: "A", name: "Contact", pipeline_id: "f1", position: 1 },
+  { id: "B", name: "Proposal", pipeline_id: "f1", position: 2 },
 ];
-const FUNIS: Linha[] = [{ id: "f1", name: "Vendas", position: 1 }];
+const FUNIS: Linha[] = [{ id: "f1", name: "Sales", position: 1 }];
 const RPC_OK: Resposta = {
   data: { cliente: { turnos_p50: 6, turnos_p90: 12, descadastros: 2 } },
   error: null,

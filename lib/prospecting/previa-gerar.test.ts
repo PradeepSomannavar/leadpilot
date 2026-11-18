@@ -178,13 +178,13 @@ describe("gerarPreviaDoCandidato", () => {
       return mocks.generate.mock.calls[0]![2] as { dados: Record<string, string>; instrucao: string };
     };
     const primeira = await chamada("first_message");
-    expect(primeira.dados["Auditoria"]).toBeTruthy();
+    expect(primeira.dados["Audit"]).toBeTruthy();
     expect(primeira.dados["Detalhe"]).toBe("Página de erro");
-    expect(primeira.instrucao).toContain("Estratégia de abordagem");
+    expect(primeira.instrucao).toContain("Outreach strategy");
     const segunda = await chamada("second_message");
-    expect(segunda.dados).not.toHaveProperty("Auditoria");
+    expect(segunda.dados).not.toHaveProperty("Audit");
     expect(segunda.dados).not.toHaveProperty("Detalhe");
-    expect(segunda.instrucao).not.toContain("Estratégia de abordagem");
+    expect(segunda.instrucao).not.toContain("Outreach strategy");
   });
 
   it("o modelo não produziu texto: ia_falhou com o motivo, sem texto", async () => {

@@ -70,7 +70,7 @@ export function useSaveFollowupFlowDraft(id: string) {
       qc.setQueryData<FollowupFlowDetailRow>(followupFlowQueryKey(id), (prev) =>
         prev ? { ...prev, ...updated } : prev,
       );
-      toast.success(t("Rascunho salvo."));
+      toast.success(t("Draft saved."));
     },
     onError: (err) => showApiError(err),
   });
@@ -92,7 +92,7 @@ export function usePublishFollowupFlow(id: string) {
     onSuccess: (data) => {
       qc.invalidateQueries({ queryKey: followupFlowQueryKey(id) });
       qc.invalidateQueries({ queryKey: ["followup", "flows", "list"] });
-      toast.success(t("Fluxo publicado."));
+      toast.success(t("Flow published."));
       // OS AVISOS DO GATILHO, um a um, no momento em que a pessoa está olhando.
       // Eles não reprovam a publicação (ver `avisosDoGatilho`), e guardá-los
       // para depois é guardá-los para nunca. `duration` longa de propósito: a
@@ -115,7 +115,7 @@ export function useDeleteFollowupFlow() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["followup", "flows", "list"] });
-      toast.success(t("Fluxo excluído."));
+      toast.success(t("Flow deleted."));
     },
     onError: (err) => showApiError(err),
   });
@@ -135,7 +135,7 @@ export function useDisableFollowupFlow(id: string) {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: followupFlowQueryKey(id) });
       qc.invalidateQueries({ queryKey: ["followup", "flows", "list"] });
-      toast.success(t("Fluxo desativado."));
+      toast.success(t("Flow disabled."));
     },
     onError: (err) => showApiError(err),
   });
@@ -153,7 +153,7 @@ export function useRollbackFollowupFlow(id: string) {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: followupFlowQueryKey(id) });
-      toast.success(t("Fluxo revertido para a versão anterior."));
+      toast.success(t("Flow reverted to the previous version."));
     },
     onError: (err) => showApiError(err),
   });
@@ -174,7 +174,7 @@ export function useUpdateTriggerConfig(id: string) {
       qc.setQueryData<FollowupFlowDetailRow>(followupFlowQueryKey(id), (prev) =>
         prev ? { ...prev, ...updated } : prev,
       );
-      toast.success(t("Gatilho atualizado."));
+      toast.success(t("Trigger updated."));
     },
     onError: (err) => showApiError(err),
   });
@@ -193,7 +193,7 @@ export function useRenameFollowupFlow() {
         prev ? { ...prev, ...updated } : prev,
       );
       qc.invalidateQueries({ queryKey: ["followup", "flows", "list"] });
-      toast.success(t("Fluxo renomeado."));
+      toast.success(t("Flow renamed."));
     },
   });
 }
@@ -212,7 +212,7 @@ export function useUpdateHandoffPolicy(id: string) {
       qc.setQueryData<FollowupFlowDetailRow>(followupFlowQueryKey(id), (prev) =>
         prev ? { ...prev, ...updated } : prev,
       );
-      toast.success(t("Política de handoff atualizada."));
+      toast.success(t("Handoff policy updated."));
     },
     onError: (err) => showApiError(err),
   });
@@ -239,7 +239,7 @@ export function useUpdateSendWhenAssigned(id: string) {
       qc.setQueryData<FollowupFlowDetailRow>(followupFlowQueryKey(id), (prev) =>
         prev ? { ...prev, ...updated } : prev,
       );
-      toast.success(t("Opção de envio com a conversa atribuída atualizada."));
+      toast.success(t("Assigned-conversation sending option updated."));
     },
     onError: (err) => showApiError(err),
   });

@@ -25,8 +25,8 @@ const SEVERITY_VARIANTS: Record<IncidentSeverity, "error" | "warning" | "info"> 
 };
 
 const SEVERITY_LABELS: Record<IncidentSeverity, string> = {
-  critical: "Crítico",
-  warning: "Atenção",
+  critical: "Critical",
+  warning: "Warning",
   info: "Info",
 };
 
@@ -37,9 +37,9 @@ const STATUS_VARIANTS: Record<IncidentStatus, "neutral" | "info" | "success"> = 
 };
 
 const STATUS_LABELS: Record<IncidentStatus, string> = {
-  open: "Aberto",
-  acknowledged: "Reconhecido",
-  resolved: "Resolvido",
+  open: "Open",
+  acknowledged: "Acknowledged",
+  resolved: "Resolved",
 };
 
 // ---------------------------------------------------------------------------
@@ -68,11 +68,11 @@ export function IncidentDetailClient({ id }: IncidentDetailClientProps) {
   if (error || !data?.data) {
     return (
       <div className="flex flex-col items-center justify-center gap-3 py-16 text-center text-muted-foreground">
-        <p className="text-sm font-medium">{t("Incidente não encontrado")}</p>
+        <p className="text-sm font-medium">{t("Incident not found")}</p>
         <Button asChild variant="outline" size="sm">
           <Link href="/admin/incidents">
             <CaretLeft size={14} aria-hidden />
-            {t("Voltar")}
+            {t("Back")}
           </Link>
         </Button>
       </div>
@@ -92,7 +92,7 @@ export function IncidentDetailClient({ id }: IncidentDetailClientProps) {
           className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground transition-colors"
         >
           <CaretLeft size={14} aria-hidden />
-          {t("Incidentes")}
+          {t("Incidents")}
         </Link>
       </div>
 
@@ -116,7 +116,7 @@ export function IncidentDetailClient({ id }: IncidentDetailClientProps) {
             )}
           </div>
           <p className="text-xs text-muted-foreground">
-            {t("Criado")}{" "}
+            {t("Created")}{" "}
             {formatDistanceToNow(new Date(incident.created_at), {
               addSuffix: true,
               locale: localeDaData,
@@ -159,7 +159,7 @@ export function IncidentDetailClient({ id }: IncidentDetailClientProps) {
           <CardContent>
             {incident.audit_trail.length === 0 ? (
               <p className="text-xs text-muted-foreground">
-                {t("Nenhuma entrada de auditoria encontrada.")}
+                {t("No audit entry found.")}
               </p>
             ) : (
               <div className="space-y-3 max-h-80 overflow-auto pr-1">
@@ -191,7 +191,7 @@ export function IncidentDetailClient({ id }: IncidentDetailClientProps) {
       {status === "resolved" && incident.resolution_note && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-sm font-medium">{t("Resolução")}</CardTitle>
+            <CardTitle className="text-sm font-medium">{t("Resolution")}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
             <p className="text-sm text-foreground whitespace-pre-wrap">
@@ -199,7 +199,7 @@ export function IncidentDetailClient({ id }: IncidentDetailClientProps) {
             </p>
             {incident.resolved_at && (
               <p className="text-xs text-muted-foreground">
-                {t("Resolvido em")}{" "}
+                {t("Resolved on")}{" "}
                 {format(new Date(incident.resolved_at), "dd/MM/yyyy HH:mm", {
                   locale: localeDaData,
                 })}

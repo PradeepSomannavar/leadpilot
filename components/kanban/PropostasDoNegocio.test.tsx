@@ -18,7 +18,7 @@ describe("PropostasDoNegocio", () => {
 
   it("lista as propostas com número/versão/status/total/validade", async () => {
     vi.mocked(apiClient.get).mockResolvedValue({
-      data: [{ id: "p1", titulo: "Site", status: "enviada", total_cents: 500000, moeda: "BRL", numero: 42, ano: 2026, versao: 1, valid_until: "2026-10-01", created_at: "2026-09-01" }],
+      data: [{ id: "p1", titulo: "Website", status: "enviada", total_cents: 500000, moeda: "BRL", numero: 42, ano: 2026, versao: 1, valid_until: "2026-10-01", created_at: "2026-09-01" }],
     } as never);
     renderComQuery(<PropostasDoNegocio leadId="lead-1" pipelineId="pipe-1" />);
     expect(await screen.findByText(/0042\/2026/)).toBeInTheDocument();

@@ -158,9 +158,9 @@ function baseLead(overrides: Row = {}): Row {
 
 function baseStages(overrides: Row = {}) {
   return [
-    { id: OPEN_STAGE, organization_id: ORG, pipeline_id: PIPELINE, is_won: false, is_lost: false, is_archived: false, position: 1, name: "Aberto" },
+    { id: OPEN_STAGE, organization_id: ORG, pipeline_id: PIPELINE, is_won: false, is_lost: false, is_archived: false, position: 1, name: "Open" },
     { id: WON_STAGE, organization_id: ORG, pipeline_id: PIPELINE, is_won: true, is_lost: false, is_archived: false, position: 2, name: "Pago", ...overrides },
-    { id: LOST_STAGE, organization_id: ORG, pipeline_id: PIPELINE, is_won: false, is_lost: true, is_archived: false, position: 3, name: "Perdido" },
+    { id: LOST_STAGE, organization_id: ORG, pipeline_id: PIPELINE, is_won: false, is_lost: true, is_archived: false, position: 3, name: "Lost" },
   ];
 }
 
@@ -201,7 +201,7 @@ describe("encerraDemanda", () => {
     const db = makeDb({
       leads: [baseLead()],
       stages: [
-        { id: OPEN_STAGE, organization_id: ORG, pipeline_id: PIPELINE, is_won: false, is_lost: false, is_archived: false, position: 1, name: "Aberto" },
+        { id: OPEN_STAGE, organization_id: ORG, pipeline_id: PIPELINE, is_won: false, is_lost: false, is_archived: false, position: 1, name: "Open" },
         { id: SEGUNDA_GANHO, organization_id: ORG, pipeline_id: PIPELINE, is_won: true, is_lost: false, is_archived: false, position: 9, name: "Pago parcial" },
         { id: WON_STAGE, organization_id: ORG, pipeline_id: PIPELINE, is_won: true, is_lost: false, is_archived: false, position: 2, name: "Pago" },
       ],
@@ -391,7 +391,7 @@ describe("encerraDemanda", () => {
     ).rejects.toMatchObject({
       code: "required_fields_missing",
       status: 422,
-      details: { faltando: [{ chave: "won_reason", rotulo: "Motivo do ganho" }] },
+      details: { faltando: [{ chave: "won_reason", rotulo: "Win reason" }] },
     });
     expect(db.updates).toEqual([]);
   });

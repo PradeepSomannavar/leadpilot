@@ -391,10 +391,10 @@ describe("cliente admin falso — insert e upsert", () => {
 
   it("upsert com id novo insere a linha", async () => {
     const { db, linhas } = novo({ linhas: { contacts: contatos() } });
-    await db.from("contacts").upsert({ id: "c9", organization_id: ORG_A, nome: "Nova" });
+    await db.from("contacts").upsert({ id: "c9", organization_id: ORG_A, nome: "New" });
 
     expect(linhas.contacts).toHaveLength(5);
-    expect(linhas.contacts?.find((linha) => linha.id === "c9")).toMatchObject({ nome: "Nova" });
+    expect(linhas.contacts?.find((linha) => linha.id === "c9")).toMatchObject({ nome: "New" });
   });
 
   it("upsert de outra organização é acusado", async () => {

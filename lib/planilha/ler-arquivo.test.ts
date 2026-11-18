@@ -82,7 +82,7 @@ describe("parseImportFile — teto de linhas", () => {
 describe("parseImportFile — formato", () => {
   it("recusa .txt", async () => {
     const r = await parseImportFile(csv("empresa;telefone\nA;1\n"), "lista.txt");
-    expect(r).toEqual({ ok: false, error: "Formato não suportado — envie .csv ou .xlsx." });
+    expect(r).toEqual({ ok: false, error: "Unsupported format — upload a .csv or .xlsx." });
   });
 });
 
@@ -151,8 +151,8 @@ describe("parseImportFile — XLSX", () => {
   it("preserva a posição de linhas esparsas sem contar as lacunas no teto", async () => {
     const r = await parseImportFile(
       xlsx({
-        abas: [{ nome: "Lista", arquivo: "sheet1.xml" }],
-        compartilhados: ["Empresa", "Padaria Um", "Padaria Dois"],
+        abas: [{ nome: "List", arquivo: "sheet1.xml" }],
+        compartilhados: ["Business", "Padaria Um", "Padaria Dois"],
         celulas: () =>
           "<sheetData>" +
           '<row r="1"><c r="A1" t="s"><v>0</v></c></row>' +
@@ -167,7 +167,7 @@ describe("parseImportFile — XLSX", () => {
     expect(r).toEqual({
       ok: true,
       sheet: {
-        headers: ["Empresa"],
+        headers: ["Business"],
         rows: [["Padaria Um"], ["Padaria Dois"]],
         rowNumbers: [5, 12],
       },
@@ -178,10 +178,10 @@ describe("parseImportFile — XLSX", () => {
     const r = await parseImportFile(
       xlsx({
         abas: [
-          { nome: "Lista", arquivo: "sheet2.xml" },
-          { nome: "Ignorada", arquivo: "sheet1.xml" },
+          { nome: "List", arquivo: "sheet2.xml" },
+          { nome: "Ignored", arquivo: "sheet1.xml" },
         ],
-        compartilhados: ["Empresa", "Telefone", "Site", "Padaria Um"],
+        compartilhados: ["Business", "Phone", "Website", "Padaria Um"],
         celulas: () =>
           "<sheetData>" +
           '<row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c><c r="C1" t="s"><v>2</v></c></row>' +
@@ -192,7 +192,7 @@ describe("parseImportFile — XLSX", () => {
     );
     expect(r.ok).toBe(true);
     if (!r.ok) return;
-    expect(r.sheet.headers).toEqual(["Empresa", "Telefone", "Site"]);
+    expect(r.sheet.headers).toEqual(["Business", "Phone", "Website"]);
     // A célula vazia no fim e o número do telefone chegam como texto, do jeito que o parser
     // de prospecção espera (ele normaliza para E.164 depois).
     expect(r.sheet.rows).toEqual([["Padaria Um", "11999990000", ""]]);
@@ -200,7 +200,7 @@ describe("parseImportFile — XLSX", () => {
 
   it("um xlsx sem abas legíveis não vira planilha vazia silenciosa", async () => {
     const r = await parseImportFile(
-      xlsx({ abas: [{ nome: "Lista", arquivo: "sheet1.xml" }], celulas: () => "<sheetData/>" }),
+      xlsx({ abas: [{ nome: "List", arquivo: "sheet1.xml" }], celulas: () => "<sheetData/>" }),
       "lista.xlsx",
     );
     expect(r.ok).toBe(false);

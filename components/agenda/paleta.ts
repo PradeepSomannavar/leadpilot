@@ -13,11 +13,11 @@ import type { TrilhaDeCor } from "./tipos";
  */
 export const TRILHAS: ReadonlyArray<{ trilha: TrilhaDeCor; nome: string }> = [
   { trilha: 1, nome: "Telha" },
-  { trilha: 2, nome: "Âmbar" },
-  { trilha: 3, nome: "Oliva" },
+  { trilha: 2, nome: "Amber" },
+  { trilha: 3, nome: "Olive" },
   { trilha: 4, nome: "Turquesa" },
-  { trilha: 5, nome: "Azul" },
-  { trilha: 6, nome: "Índigo" },
+  { trilha: 5, nome: "Blue" },
+  { trilha: 6, nome: "Indigo" },
   { trilha: 7, nome: "Violeta" },
   { trilha: 8, nome: "Framboesa" },
 ];

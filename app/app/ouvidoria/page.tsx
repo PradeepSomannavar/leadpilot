@@ -36,7 +36,7 @@ import { TabelaDeManifestacoes } from "./_tabela";
  * cai em 1, e o tamanho da página não é parâmetro.
  */
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Ouvidoria" };
+export const metadata: Metadata = { title: "Ombudsman" };
 
 export default async function OuvidoriaPage({
   searchParams,
@@ -66,9 +66,9 @@ export default async function OuvidoriaPage({
   return (
     <main className="flex h-full flex-col gap-6 md:p-6">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">{t("Ouvidoria")}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("Ombudsman")}</h1>
         <p className="text-sm text-muted-foreground">
-          {t("Manifestações recebidas pela empresa. Só quem a organização autoriza lê o relato.")}
+          {t("Submissions received by the company. Only those the organization authorizes can read the account.")}
         </p>
         <div className="mt-3">
           <EntradaDaOuvidoria ligada={ouvidoriaLigada(organizacao?.settings)} />

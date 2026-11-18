@@ -40,20 +40,20 @@ export const TOOLS_ATENDIMENTO = declararTools([
   {
     name: "crm_search_contacts",
     category: "read",
-    rotulo: "Procurar cliente",
+    rotulo: "Search for a client",
     explicacao:
-      "Encontra um cliente pelo nome, telefone ou e-mail, para o agente saber com quem está falando antes de responder.",
-    oQueToca: "Cadastro de clientes",
+      "Finds a client by name, phone, or email, so the agent knows who they're talking to before replying.",
+    oQueToca: "Client records",
     risco: "seguro",
     pacotes: ["atender", "vender"],
   },
   {
     name: "crm_get_contact",
     category: "read",
-    rotulo: "Ver ficha do cliente",
+    rotulo: "View client record",
     explicacao:
-      "Abre a ficha completa de um cliente: dados de contato, histórico e por onde ele chegou até a empresa.",
-    oQueToca: "Cadastro de clientes",
+      "Opens a client's full profile: contact details, history, and how they reached the company.",
+    oQueToca: "Client records",
     // Ver o bloco acima: mesma leitura, mesma conclusão (#2158).
     risco: "seguro",
     pacotes: ["atender", "vender"],
@@ -71,12 +71,12 @@ export const TOOLS_ATENDIMENTO = declararTools([
     // Esta linha é o encontro de dois trabalhos que não se viram: a remoção do
     // campo veio pela branch do Índice de Atrito e a ferramenta veio pelo #194.
     // Nenhum dos dois gerou conflito de texto — o `tsc` é que reprovou no merge.
-    rotulo: "Anotar dado que o cliente informou",
+    rotulo: "Note down information the client provided",
     explicacao:
       "Guarda o dado informado para revisão humana. A empresa pode permitir, em Configurações › Distribuição " +
       "de atendimento, preencher telefone vazio ou nome vazio. Nome exige mensagem real do próprio contato " +
       "neste atendimento; nome preexistente diferente e e-mail continuam aguardando confirmação.",
-    oQueToca: "Cadastro de clientes",
+    oQueToca: "Client records",
     // `atencao`, não `critico`: nada sai para o cliente, e os ÚNICOS dados que
     // entram na ficha por conta desta ferramenta são o telefone de um cadastro
     // SEM número (#2593) e o nome de um cadastro SEM nome (#3784) — sozinhos,
@@ -107,40 +107,40 @@ export const TOOLS_ATENDIMENTO = declararTools([
   {
     name: "crm_list_conversations",
     category: "read",
-    rotulo: "Listar conversas",
+    rotulo: "List conversations",
     explicacao:
-      "Mostra as conversas em andamento, quem está cuidando de cada uma e a posição de cada cliente na fila de espera.",
-    oQueToca: "Atendimento",
+      "Shows the ongoing conversations, who's handling each one, and each client's position in the waiting queue.",
+    oQueToca: "Support",
     risco: "seguro",
     pacotes: ["atender", "escalar"],
   },
   {
     name: "crm_get_conversation",
     category: "read",
-    rotulo: "Ver uma conversa",
+    rotulo: "View a conversation",
     explicacao:
-      "Abre os detalhes de uma conversa: quem está atendendo, marcadores aplicados e há quanto tempo o cliente espera.",
-    oQueToca: "Atendimento",
+      "Opens a conversation's details: who's handling it, tags applied, and how long the client has been waiting.",
+    oQueToca: "Support",
     risco: "seguro",
     pacotes: ["atender", "escalar"],
   },
   {
     name: "crm_get_conversation_history",
     category: "read",
-    rotulo: "Ler o histórico da conversa",
+    rotulo: "Read the conversation history",
     explicacao:
-      "Lê as mensagens já trocadas com o cliente, para o agente responder sem pedir que ele repita o que já contou.",
-    oQueToca: "Atendimento",
+      "Reads the messages already exchanged with the client, so the agent can reply without asking them to repeat what they already said.",
+    oQueToca: "Support",
     risco: "seguro",
     pacotes: ["atender"],
   },
   {
     name: "crm_send_whatsapp_message",
     category: "write",
-    rotulo: "Enviar mensagem no WhatsApp",
+    rotulo: "Send WhatsApp message",
     explicacao:
-      "Envia uma mensagem de WhatsApp para o cliente. Ele recebe de verdade, no celular dele, e não dá para desfazer.",
-    oQueToca: "Atendimento",
+      "Sends a WhatsApp message to the client. They really receive it, on their phone, and it can't be undone.",
+    oQueToca: "Support",
     risco: "critico",
     pacotes: ["atender"],
   },
@@ -152,7 +152,7 @@ export const TOOLS_ATENDIMENTO = declararTools([
       "Envia um material da empresa já cadastrado — catálogo em PDF, tabela de preços, ficha — " +
       "como documento no WhatsApp, com a legenda que acompanha. O arquivo sai do material " +
       "cadastrado, não de um link: nada é lido nem consultado pela IA.",
-    oQueToca: "Atendimento",
+    oQueToca: "Support",
     // `critico` como `crm_send_whatsapp_message`: alcança o cliente de verdade e
     // não dá para desfazer. Crítica não entra por pacote (`entraPorPacote`), então
     // ligar "Atender e responder" não dá ao agente o direito de mandar arquivo.
@@ -171,7 +171,7 @@ export const TOOLS_ATENDIMENTO = declararTools([
     explicacao:
       "Cria o cadastro do cliente se ele ainda não existir, abre uma conversa nova no número de " +
       "WhatsApp escolhido e manda a primeira mensagem para ele — de verdade, no celular dele.",
-    oQueToca: "Atendimento",
+    oQueToca: "Support",
     risco: "critico",
     // Nasce para automação externa (ex.: prospecção que acabou de captar um
     // cliente novo), não para o agente conversacional em turno — por isso
@@ -188,7 +188,7 @@ export const TOOLS_ATENDIMENTO = declararTools([
       "Guarda um texto vindo de outro sistema (ERP, formulário) na conversa, para a pessoa que atende revisar e enviar. " +
       "Nada sai para o cliente por conta desta ação: o texto aparece no campo de resposta com o aviso de origem, " +
       "e só o clique de quem atende manda a mensagem.",
-    oQueToca: "Atendimento",
+    oQueToca: "Support",
     // `atencao`, não `critico`: a ação em si não alcança o cliente — ela prepara
     // uma sugestão que uma pessoa precisa confirmar. O peso do envio continua
     // sendo do `crm_send_whatsapp_message`, que segue `critico`.

@@ -126,7 +126,7 @@ describe("Seletor de canal ao iniciar conversa nova (#2382)", () => {
         canal({ id: "canal-pecas", display_name: "Peças", phone_number: "+5517999990001" }),
         canal({
           id: "canal-vendas",
-          display_name: "Vendas",
+          display_name: "Sales",
           phone_number: "+5517999990002",
           provider: "meta_cloud",
         }),
@@ -137,7 +137,7 @@ describe("Seletor de canal ao iniciar conversa nova (#2382)", () => {
     fireEvent.click(screen.getByRole("button", { name: "iniciar" }));
 
     const dialogo = await screen.findByRole("dialog");
-    expect(dialogo).toHaveTextContent("Escolha o canal para iniciar a conversa");
+    expect(dialogo).toHaveTextContent("Choose the channel to start the conversation");
 
     // Nome, número e tipo de cada opção — e não só o provider.
     const pecas = screen.getByRole("radio", { name: /Peças/ });
@@ -149,14 +149,14 @@ describe("Seletor de canal ao iniciar conversa nova (#2382)", () => {
     expect(screen.getByRole("radio", { name: /999990001/ })).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: /999990002/ })).toBeInTheDocument();
     // Estado de cada canal, na própria opção.
-    expect(screen.getAllByText("Conectado")).toHaveLength(2);
+    expect(screen.getAllByText("Connected")).toHaveLength(2);
 
     // Nada foi criado ainda: o seletor vem ANTES da conversa.
     expect(fetchMock).not.toHaveBeenCalled();
     expect(aoAbrirMock).not.toHaveBeenCalled();
 
     fireEvent.click(vendas);
-    fireEvent.click(screen.getByRole("button", { name: "Iniciar conversa" }));
+    fireEvent.click(screen.getByRole("button", { name: "Start conversation" }));
 
     await waitFor(() => expect(aoAbrirMock).toHaveBeenCalledWith("conv-9"));
     expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -192,7 +192,7 @@ describe("Seletor de canal ao iniciar conversa nova (#2382)", () => {
         canal({ id: "canal-a", display_name: "Peças", phone_number: "+5517999990001" }),
         canal({
           id: "canal-b",
-          display_name: "Vendas",
+          display_name: "Sales",
           phone_number: "+5517999990002",
           provider: "meta_cloud",
         }),
@@ -223,7 +223,7 @@ describe("Seletor de canal ao iniciar conversa nova (#2382)", () => {
     const caido = screen.getByRole("radio", { name: /Vendas caído/ });
     expect(caido).toBeDisabled();
     // O estado está na OPÇÃO (o `<label>` em volta), que é o que quem lê vê.
-    expect(caido.closest("label")).toHaveTextContent("Caiu");
+    expect(caido.closest("label")).toHaveTextContent("Dropped");
 
     // O que sobrou é escolhível, e o diálogo não deixa confirmar sem escolha.
     expect(screen.getByRole("radio", { name: /Peças/ })).not.toBeDisabled();
@@ -258,7 +258,7 @@ describe("Seletor de canal ao iniciar conversa nova (#2382)", () => {
       data: [
         canal({
           id: "canal-caido",
-          display_name: "Vendas",
+          display_name: "Sales",
           phone_number: "+5517999990001",
           status: "STOPPED",
         }),

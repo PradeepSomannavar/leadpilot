@@ -50,7 +50,7 @@ describe("carregaEtapasCitadas", () => {
 
   it("filtra pela organização e devolve «Etapa · Funil», com o arquivamento", async () => {
     const { cliente, pedido } = clienteFalso({
-      data: [{ id: ID_A, name: "Pago", is_archived: true, is_lost: false, crm_pipelines: { name: "Vendas", settings: null } }],
+      data: [{ id: ID_A, name: "Pago", is_archived: true, is_lost: false, crm_pipelines: { name: "Sales", settings: null } }],
       error: null,
     });
     const r = await carregaEtapasCitadas(cliente, "org-1", [condicao("c1", [{ field: "lead_stage", op: "eq", value: ID_A }])]);

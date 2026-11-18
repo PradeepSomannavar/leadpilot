@@ -132,7 +132,7 @@ export function VideoCallButton({
           data-testid="btn-videochamada"
           // GUIA CURTA (#3003): "Vídeo" não diz que o link vai pelo CHAT — e é
           // ele que o cliente recebe, não uma chamada que toca sozinha.
-          title={t("Abre uma sala de vídeo e manda o link dela pelo chat desta conversa.")}
+          title={t("Opens a video room and sends its link through this conversation's chat.")}
           // O menu não fecha no clique: o diálogo é FILHO deste componente, e
           // fechar o menu o desmontaria junto.
           onSelect={(e) => {
@@ -141,18 +141,18 @@ export function VideoCallButton({
           }}
         >
           <VideoCamera size={16} weight="bold" aria-hidden className="mr-2" />
-          {t("Vídeo")}
+          {t("Video")}
         </DropdownMenuItem>
       ) : (
         <Button
           variant="outline"
           className="shrink-0"
           onClick={() => abrir(true)}
-          title={t("Abre uma sala de vídeo e manda o link dela pelo chat desta conversa.")}
+          title={t("Opens a video room and sends its link through this conversation's chat.")}
           data-testid="btn-videochamada"
         >
           <VideoCamera size={16} weight="bold" aria-hidden />
-          <span>{t("Vídeo")}</span>
+          <span>{t("Video")}</span>
         </Button>
       )}
 
@@ -208,9 +208,9 @@ function DialogoVideo({
     // `copyToClipboard` e nunca a API crua de clipboard: self-host em
     // http://IP não tem isSecureContext, e lá o clipboard direto nem existe.
     const ok = await copyToClipboard(url);
-    if (ok) toast.success(t("Link da videochamada copiado."));
+    if (ok) toast.success(t("Video call link copied."));
     else
-      toast.error(t("Não consegui copiar o link. Selecione e copie da barra de endereço."));
+      toast.error(t("I couldn't copy the link. Select it and copy it from the address bar."));
   }, [url, t]);
 
   const enviarLink = useCallback(() => {
@@ -219,13 +219,13 @@ function DialogoVideo({
       { conversation_id: conversationId, body: url },
       {
         onSuccess: () => {
-          toast.success(t("Link da videochamada enviado na conversa."));
+          toast.success(t("Video call link sent in the conversation."));
           onFechar();
         },
         onError: () => {
           // O erro detalhado já vem do showApiError; aqui só o convite a
           // copiar o link, que é a saída que não depende do canal.
-          toast.error(t("Não consegui enviar o link. Copie e cole na conversa."));
+          toast.error(t("I couldn't send the link. Copy and paste it into the conversation."));
         },
       },
     );
@@ -235,17 +235,17 @@ function DialogoVideo({
     <Dialog open onOpenChange={(v) => !v && onFechar()}>
       <DialogContent className="flex max-h-[90vh] max-w-2xl flex-col gap-4">
         <DialogHeader>
-          <DialogTitle>{t("Videochamada")}</DialogTitle>
+          <DialogTitle>{t("Video call")}</DialogTitle>
           <DialogDescription>
             {t(
-              "A sala abre em uma aba nova: é lá que o navegador pede câmera e microfone.",
+              "The room opens in a new tab: that's where the browser asks for camera and microphone.",
             )}
           </DialogDescription>
         </DialogHeader>
 
         <p className="text-sm text-muted-foreground">
           {t(
-            "Envie o link pelo chat e o contato entra pelo celular, sem instalar nada. A sala vale só para esta chamada.",
+            "Send the link through the chat and the contact joins from their phone, without installing anything. The room is only valid for this call.",
           )}
         </p>
 
@@ -255,7 +255,7 @@ function DialogoVideo({
                 `window.opener` — sem isso, a sala aberta manipularia a tela
                 do atendimento de quem abriu. */}
             <a href={url} target="_blank" rel="noopener noreferrer">
-              <span className="truncate">{t("Abrir sala em nova aba")}</span>
+              <span className="truncate">{t("Open room in new tab")}</span>
               <ArrowSquareOut size={16} aria-hidden />
             </a>
           </Button>
@@ -274,18 +274,18 @@ function DialogoVideo({
 
         <DialogFooter className="gap-2 sm:justify-between">
           <Button variant="ghost" onClick={onFechar}>
-            {t("Fechar")}
+            {t("Close")}
           </Button>
           <div className="flex gap-2">
             <Button variant="outline" onClick={copiar} data-testid="btn-copiar-link-video">
-              {t("Copiar link")}
+              {t("Copy link")}
             </Button>
             <Button
               onClick={enviarLink}
               disabled={enviar.isPending || !envioLiberado}
               data-testid="btn-enviar-link-video"
             >
-              {enviar.isPending ? t("Enviando…") : t("Enviar link na conversa")}
+              {enviar.isPending ? t("Sending…") : t("Send link in the conversation")}
             </Button>
           </div>
         </DialogFooter>

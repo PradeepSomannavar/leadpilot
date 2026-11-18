@@ -64,7 +64,7 @@ function ResultadosDaBusca({
 
   if (q.isLoading) return <Skeleton className="h-16 w-full" />;
   if (q.isError) {
-    return <p className="text-sm text-error-fg">{t("Não foi possível buscar agora.")}</p>;
+    return <p className="text-sm text-error-fg">{t("We couldn't search right now.")}</p>;
   }
 
   // Anonimizada ou já absorvida não é ficha que se junta: a lista já esconde as
@@ -75,7 +75,7 @@ function ResultadosDaBusca({
   );
 
   if (candidatos.length === 0) {
-    return <p className="py-4 text-center text-sm text-muted-foreground">{t("Nenhuma ficha encontrada.")}</p>;
+    return <p className="py-4 text-center text-sm text-muted-foreground">{t("No record found.")}</p>;
   }
 
   return (
@@ -89,7 +89,7 @@ function ResultadosDaBusca({
             </span>
           </span>
           <Button size="sm" variant="outline" onClick={() => onComparar(c)}>
-            {t("Comparar")}
+            {t("Compare")}
           </Button>
         </li>
       ))}
@@ -162,9 +162,9 @@ export function JuntarComOutraFicha({ contatoAtual, open, onOpenChange }: Props)
     <Dialog open={open} onOpenChange={fechar}>
       <DialogContent className="max-h-[85vh] max-w-3xl overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{t("Juntar com outra ficha")}</DialogTitle>
+          <DialogTitle>{t("Merge with another record")}</DialogTitle>
           <DialogDescription>
-            {t("Escolha a ficha que vai ser absorvida. Confira os dois cadastros antes de juntar.")}
+            {t("Choose the record that will be absorbed. Check both records before merging.")}
           </DialogDescription>
         </DialogHeader>
 
@@ -174,13 +174,13 @@ export function JuntarComOutraFicha({ contatoAtual, open, onOpenChange }: Props)
               type="search"
               value={termo}
               onChange={(e) => setTermo(e.target.value)}
-              placeholder={t("Buscar por nome ou telefone…")}
-              aria-label={t("Buscar por nome ou telefone…")}
+              placeholder={t("Search by name or phone…")}
+              aria-label={t("Search by name or phone…")}
               autoFocus
             />
             {busca.length < 2 ? (
               <p className="text-sm text-muted-foreground">
-                {t("Digite um nome ou telefone para achar a outra ficha.")}
+                {t("Type a name or phone to find the other record.")}
               </p>
             ) : (
               <ResultadosDaBusca
@@ -199,10 +199,10 @@ export function JuntarComOutraFicha({ contatoAtual, open, onOpenChange }: Props)
             />
             <div className="flex flex-wrap items-center justify-between gap-2">
               <Button variant="ghost" size="sm" onClick={() => setEscolhida(null)}>
-                {t("Voltar à busca")}
+                {t("Back to search")}
               </Button>
               <Button size="sm" onClick={() => setConfirmando(true)} disabled={merge.isPending}>
-                {merge.isPending ? t("Juntando…") : t("Juntar")}
+                {merge.isPending ? t("Merging…") : t("Merge")}
               </Button>
             </div>
             <ConfirmarJuncao
@@ -218,7 +218,7 @@ export function JuntarComOutraFicha({ contatoAtual, open, onOpenChange }: Props)
 
         <DialogFooter>
           <Button variant="ghost" onClick={() => fechar(false)}>
-            {t("Fechar")}
+            {t("Close")}
           </Button>
         </DialogFooter>
       </DialogContent>

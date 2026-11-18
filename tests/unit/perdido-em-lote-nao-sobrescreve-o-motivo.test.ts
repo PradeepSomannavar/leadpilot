@@ -122,7 +122,7 @@ function clienteStub(estado: Estado) {
           // A etapa de DESTINO do lote.
           maybeSingle: () =>
             Promise.resolve({
-              data: { id: PERDIDO_ID, name: "Perdido", is_lost: true, is_won: false },
+              data: { id: PERDIDO_ID, name: "Lost", is_lost: true, is_won: false },
               error: null,
             }),
           // Os NOMES das etapas envolvidas (origem de cada card + destino).
@@ -131,7 +131,7 @@ function clienteStub(estado: Estado) {
               data: [
                 { id: NEGOCIANDO_ID, name: "Negociando" },
                 { id: PERDIDO_ANTIGO_ID, name: "Perdido (antigo)" },
-                { id: PERDIDO_ID, name: "Perdido" },
+                { id: PERDIDO_ID, name: "Lost" },
               ],
               error: null,
             }).then(onF),
@@ -186,7 +186,7 @@ function sessao(estado: Estado) {
     full_name: null,
     avatar_url: null,
     is_platform_admin: false,
-    idioma: "pt-BR" as const,
+    idioma: "en" as const,
     organizations: [{ organization_id: ORG_ID, organization_name: "Org", role: "manager" as Role }],
   };
   vi.mocked(requireRole).mockImplementation(async () => ({

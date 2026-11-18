@@ -76,9 +76,9 @@ export async function POST(
   const { id } = await params;
 
   const atuais = await fotosAtuais(orgId, id);
-  if (atuais === null) return fail("not_found", t("Produto não encontrado."), 404, { requestId });
+  if (atuais === null) return fail("not_found", t("Product not found."), 404, { requestId });
   if (atuais.length >= MAXIMO_DE_FOTOS) {
-    return fail("validation_failed", t("Cada produto tem no máximo 5 fotos."), 422, { requestId });
+    return fail("validation_failed", t("Each product can have up to 5 photos."), 422, { requestId });
   }
 
   // O teto vale também para o envio sem tamanho declarado; o file.size abaixo
@@ -86,21 +86,21 @@ export async function POST(
   const corpo = await lerCorpoComTeto(req, TAMANHO_MAXIMO_DA_FOTO + 1_048_576, {
     requestId,
     idioma: authz.user.idioma,
-    acimaDoTeto: t("A foto precisa ter até 5 MB."),
+    acimaDoTeto: t("The photo must be up to 5 MB."),
   });
   if (!corpo.ok) return corpo.response;
   const form = await corpo.corpo.formData().catch(() => null);
   const file = form?.get("file");
   if (!(file instanceof File)) {
-    return fail("validation_failed", t("Campo 'file' (multipart) obrigatório."), 422, { requestId });
+    return fail("validation_failed", t("'file' field (multipart) is required."), 422, { requestId });
   }
   if (file.size > TAMANHO_MAXIMO_DA_FOTO) {
-    return fail("payload_too_large", t("A foto precisa ter até 5 MB."), 413, { requestId });
+    return fail("payload_too_large", t("The photo must be up to 5 MB."), 413, { requestId });
   }
   const bytes = new Uint8Array(await file.arrayBuffer());
   const tipo = farejarTipo(bytes);
   if (!tipo) {
-    return fail("unsupported_media_type", t("A foto precisa ser JPG ou PNG."), 415, {
+    return fail("unsupported_media_type", t("The photo must be JPG or PNG."), 415, {
       requestId,
       details: { content_type_declarado: file.type || null },
     });
@@ -152,19 +152,19 @@ export async function PUT(
 
   const parsed = ordemSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return fail("validation_failed", t("Dados inválidos."), 422, {
+    return fail("validation_failed", t("Invalid data."), 422, {
       requestId,
       details: parsed.error.flatten().fieldErrors as Record<string, unknown>,
     });
   }
 
   const atuais = await fotosAtuais(orgId, id);
-  if (atuais === null) return fail("not_found", t("Produto não encontrado."), 404, { requestId });
+  if (atuais === null) return fail("not_found", t("Product not found."), 404, { requestId });
 
   const conferida = conferirNovaOrdem(atuais, parsed.data.fotos);
   if (!conferida.ok) {
     // A tela está atrás do banco (outra aba mexeu) ou o corpo foi forjado.
-    return fail("conflict", t("As fotos mudaram. Recarregue a página."), 409, { requestId });
+    return fail("conflict", t("The photos changed. Reload the page."), 409, { requestId });
   }
 
   if (!(await gravarFotos(orgId, id, parsed.data.fotos))) {

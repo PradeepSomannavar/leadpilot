@@ -46,9 +46,9 @@ export default async function SetupAiPage() {
   return (
     <div className="space-y-6">
       <header>
-        <h2 className="text-2xl font-semibold tracking-tight">{traduzir("Treine seu funcionário", idioma)}</h2>
+        <h2 className="text-2xl font-semibold tracking-tight">{traduzir("Train your employee", idioma)}</h2>
         <p className="text-sm text-muted-foreground">
-          {traduzir("Quem ele é, como fala e o que pode prometer. Dá para mudar tudo depois.", idioma)}
+          {traduzir("Who it is, how it talks, and what it can promise. You can change all of it later.", idioma)}
         </p>
       </header>
       {/*

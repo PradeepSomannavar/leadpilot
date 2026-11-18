@@ -55,7 +55,7 @@ export function ExportarRespostasButton() {
         const corpo = (await res.json().catch(() => null)) as {
           error?: { message?: string };
         } | null;
-        throw new Error(corpo?.error?.message || t("Erro ao exportar respostas rápidas."));
+        throw new Error(corpo?.error?.message || t("Error exporting quick replies."));
       }
       return {
         blob: await res.blob(),
@@ -72,12 +72,12 @@ export function ExportarRespostasButton() {
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
-      toast.success(t("Respostas rápidas exportadas."));
+      toast.success(t("Quick replies exported."));
       // A mídia não viaja (o caminho no bucket é desta organização): quem
       // exporta tem de saber que as respostas vão chegar como texto.
       if (midiasDeFora > 0) {
         toast.warning(
-          t("Mídias que ficaram de fora, porque o arquivo leva só o texto: {n}.").replace(
+          t("Media left out, because the file carries only the text: {n}.").replace(
             "{n}",
             String(midiasDeFora),
           ),
@@ -98,7 +98,7 @@ export function ExportarRespostasButton() {
       data-testid="exportar-respostas"
     >
       <DownloadSimple aria-hidden />
-      {exportar.isPending ? t("Exportando…") : t("Exportar")}
+      {exportar.isPending ? t("Exporting…") : t("Export")}
     </Button>
   );
 }
@@ -133,7 +133,7 @@ export function ImportarRespostasDialog() {
     // A frase do servidor diz o motivo (já existe, só áudio, versão…), já traduzida.
     onError: (err: unknown) =>
       setErro(
-        err instanceof Error && err.message ? err.message : t("Erro ao aplicar o blueprint."),
+        err instanceof Error && err.message ? err.message : t("Error applying the blueprint."),
       ),
   });
 
@@ -150,7 +150,7 @@ export function ImportarRespostasDialog() {
     setTexto(null);
     if (!arquivo) return;
     if (arquivo.size > TAMANHO_MAXIMO) {
-      setErro(t("O arquivo passa de 2 MB."));
+      setErro(t("The file is over 2 MB."));
       return;
     }
     setTexto(await arquivo.text());
@@ -163,7 +163,7 @@ export function ImportarRespostasDialog() {
     try {
       arquivo = JSON.parse(texto ?? "");
     } catch {
-      setErro(t("O arquivo não é um JSON válido."));
+      setErro(t("The file isn't valid JSON."));
       return;
     }
     importar.mutate(arquivo);
@@ -178,7 +178,7 @@ export function ImportarRespostasDialog() {
         className="w-full sm:w-auto"
         data-testid="importar-respostas"
       >
-        <UploadSimple aria-hidden /> {t("Importar")}
+        <UploadSimple aria-hidden /> {t("Import")}
       </Button>
       <Dialog
         open={aberto}
@@ -189,10 +189,10 @@ export function ImportarRespostasDialog() {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{t("Importar respostas rápidas")}</DialogTitle>
+            <DialogTitle>{t("Import quick replies")}</DialogTitle>
             <DialogDescription>
               {t(
-                "Use o arquivo baixado em «Exportar», desta ou de outra organização. Ele só é aplicado numa organização que ainda não tem respostas compartilhadas, e nunca substitui nada.",
+                "Use the file downloaded in «Export», from this or another organization. It's only applied in an organization that doesn't have shared replies yet, and never replaces anything.",
               )}
             </DialogDescription>
           </DialogHeader>
@@ -200,7 +200,7 @@ export function ImportarRespostasDialog() {
           {resultado ? (
             <div className="space-y-3" data-testid="importar-respostas-resultado">
               <p className="text-sm">
-                {t("Respostas importadas como compartilhadas: {n}.").replace(
+                {t("Replies imported as shared: {n}.").replace(
                   "{n}",
                   String(resultado.importadas),
                 )}
@@ -208,13 +208,13 @@ export function ImportarRespostasDialog() {
               {resultado.sem_texto > 0 && (
                 <p className="text-sm text-text-muted">
                   {t(
-                    "Respostas só de áudio que ficaram de fora, porque o arquivo não leva a mídia: {n}.",
+                    "Audio-only replies left out, because the file doesn't carry the media: {n}.",
                   ).replace("{n}", String(resultado.sem_texto))}
                 </p>
               )}
               <DialogFooter>
                 <Button type="button" onClick={() => setAberto(false)}>
-                  {t("Fechar")}
+                  {t("Close")}
                 </Button>
               </DialogFooter>
             </div>
@@ -222,7 +222,7 @@ export function ImportarRespostasDialog() {
             <form onSubmit={aoImportar} className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="importar-respostas-arquivo">
-                  {t("Arquivo de respostas rápidas (.json)")}
+                  {t("Quick replies file (.json)")}
                 </Label>
                 <Input
                   id="importar-respostas-arquivo"
@@ -236,7 +236,7 @@ export function ImportarRespostasDialog() {
                   e mídia ficam na origem. */}
               <p className="text-xs text-text-muted">
                 {t(
-                  "As respostas chegam sem grupo, numa lista só, e sem imagem nem áudio: o arquivo leva o texto, o atalho e a ordem.",
+                  "Replies arrive without a group, in a single list, and without images or audio: the file carries the text, the shortcut and the order.",
                 )}
               </p>
               {erro && (
@@ -255,10 +255,10 @@ export function ImportarRespostasDialog() {
                   onClick={() => setAberto(false)}
                   disabled={importar.isPending}
                 >
-                  {t("Cancelar")}
+                  {t("Cancel")}
                 </Button>
                 <Button type="submit" disabled={importar.isPending || !texto}>
-                  {importar.isPending ? t("Importando…") : t("Importar")}
+                  {importar.isPending ? t("Importing…") : t("Import")}
                 </Button>
               </DialogFooter>
             </form>

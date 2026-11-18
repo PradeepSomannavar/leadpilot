@@ -126,19 +126,19 @@ export function montarChecklist(d: DadosDaVisaoGeral): PassoDoChecklist[] {
     {
       id: "chave",
       feito: d.provedor !== null && d.chaveLast4 !== null,
-      titulo: "Conecte sua conta do provedor de pagamento",
+      titulo: "Connect your payment provider account",
       comoFazer:
         d.urlDoWebhook === null
-          ? "Antes: seu sistema precisa estar num endereço https público (ex.: https://crm.example.com). Configure o domínio com HTTPS e volte aqui."
-          : "Na aba Conexão, cole a chave secreta de teste e clique em Testar e conectar.",
+          ? "First: your system needs to be at a public https address (e.g.: https://crm.example.com). Set up the domain with HTTPS and come back here."
+          : "On the Connection tab, paste the secret test key and click Test and connect.",
       href: "/admin/cobranca?aba=conexao",
     },
     {
       id: "plano",
       feito: d.planoDoCadastro,
-      titulo: "Crie um plano e marque o do cadastro",
+      titulo: "Create a plan and mark the sign-up one",
       comoFazer:
-        "Na aba Planos, crie o plano que as empresas vão assinar e clique em Usar no cadastro. Sem ele, quem se cadastra não ganha teste grátis nem tem o que assinar.",
+        "On the Plans tab, create the plan companies will subscribe to and click Use at sign-up. Without it, new sign-ups don't get a free trial or have anything to subscribe to.",
       href: "/admin/cobranca?aba=planos",
     },
     {
@@ -148,38 +148,38 @@ export function montarChecklist(d: DadosDaVisaoGeral): PassoDoChecklist[] {
       // no Asaas, não: a releitura do cron ativa sem aviso nenhum, e um aviso
       // cadastrado à mão com o token errado passaria por pronto.
       feito: d.ultimoAvisoEm !== null || (!asaas && d.compraConcluida),
-      titulo: "Receba o primeiro aviso de pagamento",
+      titulo: "Receive the first payment notification",
       comoFazer: asaas
-        ? "Ele chega sozinho quando alguém assina ou paga. Se, ao conectar, o sistema pediu para cadastrar o aviso à mão no Asaas, confira lá a URL e o token (perdeu o token? Conecte de novo para gerar outro). A compra de teste do passo seguinte dispara o primeiro aviso."
-        : "Ele chega sozinho quando alguém paga. Faça a compra de teste do passo seguinte.",
+        ? "It arrives on its own when someone subscribes or pays. If, when connecting, the system asked you to register the notification by hand in Asaas, check the URL and token there (lost the token? Connect again to generate another one). The test purchase in the next step triggers the first notification."
+        : "It arrives on its own when someone pays. Make the test purchase in the next step.",
       href: asaas ? "/admin/cobranca?aba=conexao" : null,
     },
     {
       id: "compra",
       feito: d.compraConcluida,
-      titulo: "Conclua uma compra de teste",
+      titulo: "Complete a test purchase",
       comoFazer:
         d.modo === "producao"
-          ? "Em produção, faça uma compra real de valor baixo com uma empresa sua e cancele depois — ou pule este passo."
+          ? "In production, make a real low-value purchase with one of your companies and cancel it afterwards — or skip this step."
           : asaas
-            ? "Crie uma empresa de teste com outro e-mail seu (ex.: voce+teste@example.com), abra o convite numa janela anônima, clique em Assinar em Plano e cobrança informando um CPF válido e, no painel do sandbox do Asaas, confirme o recebimento da cobrança."
-            : "Crie uma empresa de teste com outro e-mail seu (ex.: voce+teste@seudominio.com), abra o convite numa janela anônima, clique em Assinar em Plano e cobrança e pague com o cartão 4242 4242 4242 4242 (qualquer validade futura e qualquer CVC).",
+            ? "Create a test company with another email of yours (e.g.: you+test@example.com), open the invitation in a private window, click Subscribe in Plan and billing providing a valid CPF and, in the Asaas sandbox dashboard, confirm receipt of the charge."
+            : "Create a test company with another email of yours (e.g.: you+test@yourdomain.com), open the invitation in a private window, click Subscribe in Plan and billing and pay with card 4242 4242 4242 4242 (any future expiry date and any CVC).",
       href: "/admin/tenants/new",
     },
     {
       id: "email",
       feito: d.emailPronto,
-      titulo: "Configure o envio de e-mail",
-      comoFazer: "Sem e-mail, os avisos de atraso só aparecem dentro do sistema.",
+      titulo: "Set up email sending",
+      comoFazer: "Without email, overdue alerts only appear inside the system.",
       href: "/admin/email",
     },
     {
       id: "publicar",
       feito: d.modo === "producao",
-      titulo: "Troque para a chave de produção",
+      titulo: "Switch to the production key",
       comoFazer: asaas
-        ? "Quando a compra de teste der certo, cole em Conexão a chave de produção do Asaas (começa com $aact_prod_). Até lá, clientes reais NÃO conseguem pagar."
-        : "Quando a compra de teste der certo, cole em Conexão a chave de produção (sk_live_ ou rk_live_). Até lá, clientes reais NÃO conseguem pagar.",
+        ? "When the test purchase works, paste the Asaas production key (it starts with $aact_prod_) in Connection. Until then, real customers can NOT pay."
+        : "When the test purchase works, paste the production key (sk_live_ or rk_live_) in Connection. Until then, real customers can NOT pay.",
       href: "/admin/cobranca?aba=conexao",
     },
   ];

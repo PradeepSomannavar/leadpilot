@@ -65,8 +65,8 @@ import type { InstalledSkill, SkillsState } from "@/hooks/ai/useSkills";
 
 /** Literal de `app/app/ai/skills/_client.tsx` — copiado do código, não de memória. */
 const AVISO =
-  "Há uma versão nova desta skill no catálogo. Se você editou esta cópia, suas alterações ficam só no Histórico de versões: ao adotar, a versão nova do catálogo passa a ser a ativa. Confira antes de adotar.";
-const TITULO = "Se você adotar a versão do catálogo, muda:";
+  "There is a new version of this skill in the catalog. If you edited this copy, your changes stay only in the Version history: once you adopt it, the new catalog version becomes the active one. Review before adopting.";
+const TITULO = "If you adopt the catalog version, this changes:";
 
 /** Skill instalada do catálogo com versão nova publicada e comparativo completo. */
 function skillComVersaoNova(): InstalledSkill {
@@ -106,7 +106,7 @@ describe("painel de Skills — versão nova do catálogo chega ao olho", () => {
     pintar([skillComVersaoNova()]);
 
     expect(screen.getByText(AVISO)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Adotar versão nova" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Adopt new version" })).toBeInTheDocument();
   });
 
   it(`o título literal «${TITULO}» aparece quando há comparativo`, () => {

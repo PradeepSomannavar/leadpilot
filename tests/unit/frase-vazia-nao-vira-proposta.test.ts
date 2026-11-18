@@ -23,15 +23,15 @@ const IDS = { tenantId: "org-1", leadId: "contato-1" };
 
 /** Só a frase que não diz nada. Sem acento, sem caixa, e o mesmo em espanhol. */
 const GENERICAS = [
-  "Responder o cliente",
+  "Respond to the client",
   "responder ao cliente.",
   "Responder cliente",
   "Responder o lead",
   "Responder à dúvida do cliente",
   "Responder a nova mensagem do cliente",
-  "Atender o cliente",
+  "Serve the client",
   "Retornar ao cliente",
-  "Responder",
+  "Reply",
   "Responder al cliente",
 ];
 
@@ -70,7 +70,7 @@ function banco(atual: { stage: string; next_action: string | null } | null = nul
 describe("update_lead_state com uma frase que não diz nada", () => {
   it("não grava a frase, não avança a identidade da proposta e avisa o modelo", async () => {
     const { db, upserts } = banco();
-    const r = await applyLeadStateUpdate(db, IDS, { next_action: "Responder o cliente" });
+    const r = await applyLeadStateUpdate(db, IDS, { next_action: "Respond to the client" });
 
     expect(upserts[0]?.[4]).toBeNull(); // next_action
     expect(upserts[0]?.[5]).toBe(false); // reescreveu a proposta?
@@ -82,7 +82,7 @@ describe("update_lead_state com uma frase que não diz nada", () => {
     const r = await applyLeadStateUpdate(db, IDS, {
       stage: "contacted",
       reason: "cliente respondeu",
-      next_action: "Responder o cliente",
+      next_action: "Respond to the client",
     });
 
     expect(r.ok && r.transition).toMatchObject({ from: "new", to: "contacted" });
@@ -92,7 +92,7 @@ describe("update_lead_state com uma frase que não diz nada", () => {
 
   it("a proposta que já estava no card fica como estava", async () => {
     const { db, upserts } = banco({ stage: "new", next_action: "Enviar o orçamento até sexta" });
-    await applyLeadStateUpdate(db, IDS, { next_action: "Responder o cliente" });
+    await applyLeadStateUpdate(db, IDS, { next_action: "Respond to the client" });
 
     expect(upserts[0]?.[4]).toBe("Enviar o orçamento até sexta");
     expect(upserts[0]?.[5]).toBe(false);

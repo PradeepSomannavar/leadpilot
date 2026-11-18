@@ -10,7 +10,7 @@ import { traduzir } from "@/lib/i18n/dicionario";
 import { tituloDaTelaPublica } from "@/lib/i18n/titulo-da-tela-publica";
 
 // A aba no idioma do visitante, como o corpo (`lib/i18n/titulo-da-tela-publica.ts`).
-export const generateMetadata = () => tituloDaTelaPublica((t) => t("Entrar"));
+export const generateMetadata = () => tituloDaTelaPublica((t) => t("Log in"));
 
 export default async function LoginPage({
   searchParams,
@@ -37,7 +37,7 @@ export default async function LoginPage({
   return (
     <div className="space-y-6">
       <div className="space-y-1.5 text-center">
-        <h1 className="text-2xl font-semibold tracking-tight">{t("Entrar")}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("Log in")}</h1>
         <p className="text-sm text-muted-foreground">{marca.nome}</p>
       </div>
       {reset === "success" && (
@@ -45,7 +45,7 @@ export default async function LoginPage({
           className="rounded-md border border-primary/30 bg-primary/10 px-3 py-2 text-sm"
           role="status"
         >
-          {t("Senha redefinida com sucesso. Entre com a nova senha.")}
+          {t("Password reset successfully. Log in with your new password.")}
         </div>
       )}
       {error === "link_invalido" && (
@@ -53,7 +53,7 @@ export default async function LoginPage({
           className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
           role="alert"
         >
-          {t("Link inválido ou expirado. Peça um novo em Recuperar senha ou refaça o cadastro.")}
+          {t("Invalid or expired link. Request a new one from Reset password or sign up again.")}
         </div>
       )}
       {/*
@@ -67,7 +67,7 @@ export default async function LoginPage({
           role="alert"
         >
           {t(
-            "Sua conta foi confirmada, mas o convite não vale mais — ele expirou ou foi emitido para outro e-mail. Peça um novo a quem te convidou. Não criamos uma empresa nova para você, porque não era isso que você estava fazendo.",
+            "Your account has been confirmed, but the invite is no longer valid — it expired or was issued for a different email. Ask whoever invited you for a new one. We didn't create a new company for you, because that's not what you were trying to do.",
           )}
         </div>
       )}
@@ -77,7 +77,7 @@ export default async function LoginPage({
           role="alert"
         >
           {t(
-            "Sua conta foi confirmada, mas esta instalação aceita cadastro apenas por convite — então não criamos uma empresa para você. Peça um convite a quem administra o sistema; o link dele já traz tudo o que falta.",
+            "Your account has been confirmed, but this installation only accepts sign-up by invite — so we didn't create a company for you. Ask whoever administers the system for an invite; its link already brings everything that's missing.",
           )}
         </div>
       )}
@@ -87,11 +87,11 @@ export default async function LoginPage({
           role="alert"
         >
           {t(
-            "Este link veio do modelo de e-mail padrão do Supabase, que não fecha o acesso nesta instalação — pedir outro link não resolve. Quem administra o sistema precisa configurar os modelos de e-mail: na nuvem do Supabase, com ",
+            "This link came from Supabase's default email template, which doesn't lock down access on this installation — requesting another link won't fix it. Whoever administers the system needs to configure the email templates: on Supabase Cloud, with ",
           )}
           <code>marca-emails.sh</code>
           {t(
-            "; num Supabase próprio, apontando GOTRUE_MAILER_TEMPLATES_* para as rotas /email-templates/ do app.",
+            "; on a self-hosted Supabase, pointing GOTRUE_MAILER_TEMPLATES_* to the app's /email-templates/ routes.",
           )}
         </div>
       )}
@@ -101,7 +101,7 @@ export default async function LoginPage({
           role="alert"
         >
           {t(
-            "Sua conta foi confirmada, mas houve um erro ao preparar seu ambiente. Tente entrar novamente em instantes.",
+            "Your account has been confirmed, but there was an error preparing your environment. Try logging in again in a moment.",
           )}
         </div>
       )}
@@ -118,7 +118,7 @@ export default async function LoginPage({
           role="alert"
         >
           {t(
-            "Não foi possível concluir a entrada com o Google. Tente novamente — se acontecer de novo, entre com e-mail e senha.",
+            "Couldn't finish signing in with Google. Try again — if it happens again, sign in with email and password.",
           )}
         </div>
       )}
@@ -127,7 +127,7 @@ export default async function LoginPage({
           className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
           role="alert"
         >
-          {t("A entrada com o Google foi cancelada antes de terminar. Nada mudou na sua conta.")}
+          {t("Signing in with Google was canceled before finishing. Nothing changed on your account.")}
         </div>
       )}
       {/* A terceira recusa da entrada com Google: a conta está confirmada, mas o
@@ -140,7 +140,7 @@ export default async function LoginPage({
           role="alert"
         >
           {t(
-            "O acesso desta conta foi retirado por quem administra o sistema — então não criamos uma empresa nova para você. Se o acesso deveria continuar, peça a quem administra para restaurá-lo; se você está entrando em outra equipe, peça um convite.",
+            "This account's access was revoked by your system admin — so we didn't create a new company for you. If your access should continue, ask your admin to restore it; if you're joining a different team, ask for an invite.",
           )}
         </div>
       )}
@@ -152,16 +152,16 @@ export default async function LoginPage({
             href="/login/forgot"
             className="text-muted-foreground underline underline-offset-4 hover:text-foreground"
           >
-            {t("Esqueci minha senha")}
+            {t("Forgot my password")}
           </Link>
         </p>
         <p className="text-muted-foreground">
-          {t("Não tem conta?")}{" "}
+          {t("Don't have an account?")}{" "}
           <Link
             href={convite && invite ? `/signup?invite=${encodeURIComponent(invite)}` : "/signup"}
             className="font-medium text-foreground underline underline-offset-4"
           >
-            {t("Criar conta")}
+            {t("Create account")}
           </Link>
         </p>
       </div>

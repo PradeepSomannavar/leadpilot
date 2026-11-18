@@ -39,7 +39,7 @@ function valorDoCampo(ficha: Record<string, unknown>, campo: Campo, idioma: stri
   }
   const bruto = ficha[campo.slug];
   if (bruto === null || bruto === undefined || bruto === "") return "—";
-  if (campo.tipo === "booleano") return bruto ? "Sim" : "Não";
+  if (campo.tipo === "booleano") return bruto ? "Yes" : "No";
   if (campo.tipo === "data" || campo.tipo === "data_hora") {
     const d = new Date(String(bruto));
     return Number.isNaN(d.getTime()) ? String(bruto) : d.toLocaleDateString(idioma);
@@ -106,7 +106,7 @@ export function FichasDoModulo({
     return (
       <Card>
         <CardContent className="py-4 text-sm text-muted-foreground">
-          {t("Não foi possível carregar o que este módulo guarda. O resto da ficha segue normal.")}
+          {t("We couldn't load what this module stores. The rest of the record works normally.")}
         </CardContent>
       </Card>
     );
@@ -141,7 +141,7 @@ export function FichasDoModulo({
       </CardHeader>
       <CardContent>
         {dados.fichas.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t("Nada guardado aqui ainda.")}</p>
+          <p className="text-sm text-muted-foreground">{t("Nothing stored here yet.")}</p>
         ) : (
           <table className="w-full text-sm">
             <thead>

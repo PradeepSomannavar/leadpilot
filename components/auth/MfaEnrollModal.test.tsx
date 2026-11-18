@@ -31,19 +31,19 @@ describe("MfaEnrollModal — a espera tem teto", () => {
 
     render(<MfaEnrollModal motivo="escolha" />);
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Iniciar configuração" }));
+      fireEvent.click(screen.getByRole("button", { name: "Start setup" }));
       await vi.advanceTimersByTimeAsync(100);
     });
-    expect(screen.getByText("Gerando QR code...")).toBeInTheDocument();
+    expect(screen.getByText("Generating QR code...")).toBeInTheDocument();
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(TETO_DA_ESPERA_MS + 500);
     });
 
-    expect(screen.queryByText("Gerando QR code...")).not.toBeInTheDocument();
+    expect(screen.queryByText("Generating QR code...")).not.toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "Não recebemos a resposta do servidor. Recarregue a página para tentar de novo.",
+      "We didn't receive the server's response. Reload the page to try again.",
     );
-    expect(screen.getByRole("button", { name: "Iniciar configuração" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Start setup" })).toBeEnabled();
   });
 });

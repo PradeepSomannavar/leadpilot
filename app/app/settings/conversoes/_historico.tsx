@@ -25,19 +25,19 @@ import { ReprocessarConversao } from "./_reprocessar";
 import { LinkDoNegocio } from "./_linkDoNegocio";
 
 const ROTULO_DO_PERIODO: Record<(typeof PERIODOS)[number], string> = {
-  hoje: "Hoje",
-  "24h": "Últimas 24h",
-  "7d": "7 dias",
-  "30d": "30 dias",
-  tudo: "Todo o período",
+  hoje: "Today",
+  "24h": "Last 24h",
+  "7d": "7 days",
+  "30d": "30 days",
+  tudo: "All time",
 };
 
 const ROTULO_DA_SITUACAO: Record<Situacao, string> = {
-  todas: "Todos os status",
-  entregue: "Entregues",
-  falha: "Falhas",
-  aguardando: "Aguardando",
-  nao_enviado: "Não enviados",
+  todas: "All statuses",
+  entregue: "Delivered",
+  falha: "Failures",
+  aguardando: "Waiting",
+  nao_enviado: "Not sent",
 };
 
 const ESTILO_DA_SITUACAO: Record<Exclude<Situacao, "todas">, string> = {
@@ -48,10 +48,10 @@ const ESTILO_DA_SITUACAO: Record<Exclude<Situacao, "todas">, string> = {
 };
 
 const ROTULO_CURTO: Record<Exclude<Situacao, "todas">, string> = {
-  entregue: "Entregue",
-  falha: "Falhou",
-  aguardando: "Aguardando",
-  nao_enviado: "Não enviado",
+  entregue: "Delivered",
+  falha: "Failed",
+  aguardando: "Waiting",
+  nao_enviado: "Not sent",
 };
 
 export function HistoricoDeEnvios({
@@ -71,14 +71,14 @@ export function HistoricoDeEnvios({
   const t = (texto: string) => traduzir(texto, idioma);
   const paginas = Math.max(1, Math.ceil(total / TAMANHO_DA_PAGINA));
   const eventos = [
-    { valor: "Purchase", rotulo: "Compra" },
-    { valor: "LeadSubmitted", rotulo: "Nascimento por anúncio" },
+    { valor: "Purchase", rotulo: "Purchase" },
+    { valor: "LeadSubmitted", rotulo: "Birth from ad" },
     ...regras.map((r) => ({ valor: r.eventName, rotulo: r.label })),
   ];
   const rotuloVisivel = (evento: string) => {
     if (!evento.startsWith("MetaEtapa:")) return t(rotuloDoEvento(evento, regras));
     const nome = regras.find((r) => r.eventName === evento)?.label;
-    return nome ? `${t("Entrada na etapa")} ${nome}` : t("Entrada na etapa");
+    return nome ? `${t("Entry into stage")} ${nome}` : t("Entry into stage");
   };
   const link = (pagina: number) => {
     const p = new URLSearchParams({
@@ -98,7 +98,7 @@ export function HistoricoDeEnvios({
       <form method="get" className="flex flex-wrap items-end gap-3 rounded-md border p-4">
         <input type="hidden" name="aba" value="historico" />
         <label className="flex flex-col gap-1 text-xs">
-          {t("Período")}
+          {t("Period")}
           <select
             name="periodo"
             defaultValue={filtros.periodo}
@@ -126,13 +126,13 @@ export function HistoricoDeEnvios({
           </select>
         </label>
         <label className="flex flex-col gap-1 text-xs">
-          {t("Evento")}
+          {t("Event")}
           <select
             name="evento"
             defaultValue={filtros.evento}
             className="rounded-md border bg-background p-2 text-sm"
           >
-            <option value="">{t("Todos os eventos")}</option>
+            <option value="">{t("All events")}</option>
             {eventos.map((e) => (
               <option key={e.valor} value={e.valor}>
                 {rotuloVisivel(e.valor)}
@@ -141,23 +141,23 @@ export function HistoricoDeEnvios({
           </select>
         </label>
         <label className="flex flex-col gap-1 text-xs">
-          {t("Plataforma")}
+          {t("Platform")}
           <select
             name="plataforma"
             defaultValue={filtros.plataforma}
             className="rounded-md border bg-background p-2 text-sm"
           >
-            <option value="">{t("Todas")}</option>
+            <option value="">{t("All")}</option>
             <option value="google_ads">Google Ads</option>
             <option value="meta_ads">Meta Ads</option>
           </select>
         </label>
         <label className="flex min-w-48 flex-1 flex-col gap-1 text-xs">
-          {t("Buscar por negócio")}
+          {t("Search by deal")}
           <input
             name="busca"
             defaultValue={filtros.busca}
-            placeholder={t("Nome do negócio")}
+            placeholder={t("Deal name")}
             className="rounded-md border bg-background p-2 text-sm"
           />
         </label>
@@ -165,7 +165,7 @@ export function HistoricoDeEnvios({
           type="submit"
           className="rounded-md border bg-primary px-4 py-2 text-sm text-primary-foreground"
         >
-          {t("Filtrar")}
+          {t("Filter")}
         </button>
       </form>
 
@@ -175,7 +175,7 @@ export function HistoricoDeEnvios({
 
       {linhas.length === 0 ? (
         <p className="rounded-md border p-4 text-sm text-muted-foreground">
-          {t("Nenhum envio com estes filtros.")}
+          {t("No submissions match these filters.")}
         </p>
       ) : (
         <ul className="flex flex-col divide-y rounded-md border">
@@ -197,7 +197,7 @@ export function HistoricoDeEnvios({
                         </span>
                       </p>
                       <p className="truncate text-xs text-muted-foreground">
-                        {l.tituloDoLead ?? t("(sem título)")} ·{" "}
+                        {l.tituloDoLead ?? t("(untitled)")} ·{" "}
                         {new Date(l.tentadoEm).toLocaleString(idioma)}
                       </p>
                     </div>
@@ -211,36 +211,36 @@ export function HistoricoDeEnvios({
                     {l.motivo && <p>{t(MOTIVO_LEGIVEL[l.motivo] ?? l.motivo)}</p>}
                     {l.detalhe && <p className="text-muted-foreground">{l.detalhe}</p>}
                     <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
-                      <dt className="text-muted-foreground">{t("ID do evento")}</dt>
+                      <dt className="text-muted-foreground">{t("Event ID")}</dt>
                       <dd className="font-mono break-all">{l.eventoId ?? "—"}</dd>
                       {l.protocolo && (
                         <>
-                          <dt className="text-muted-foreground">{t("Protocolo")}</dt>
+                          <dt className="text-muted-foreground">{t("Protocol")}</dt>
                           <dd className="font-mono break-all">{l.protocolo}</dd>
                         </>
                       )}
                       {l.acaoGoogle && (
                         <>
-                          <dt className="text-muted-foreground">{t("Ação de conversão")}</dt>
+                          <dt className="text-muted-foreground">{t("Conversion action")}</dt>
                           <dd className="font-mono">{l.acaoGoogle}</dd>
                         </>
                       )}
-                      <dt className="text-muted-foreground">{t("Valor")}</dt>
+                      <dt className="text-muted-foreground">{t("Value")}</dt>
                       <dd>
                         {l.valorCentavos === null
-                          ? t("sem valor")
+                          ? t("no value")
                           : formatCentsBRL(l.valorCentavos)}
                       </dd>
                       {l.ocorridoEm && (
                         <>
-                          <dt className="text-muted-foreground">{t("Aconteceu em")}</dt>
+                          <dt className="text-muted-foreground">{t("Happened on")}</dt>
                           <dd>{new Date(l.ocorridoEm).toLocaleString(idioma)}</dd>
                         </>
                       )}
                     </dl>
                     <div className="flex flex-wrap gap-2">
                       <LinkDoNegocio className="underline underline-offset-2" leadId={l.leadId}>
-                        {t("Abrir negócio")}
+                        {t("Open deal")}
                       </LinkDoNegocio>
                       {situacao !== "entregue" && (
                         <ReprocessarConversao leadId={l.leadId} idioma={idioma} evento={l.evento} />
@@ -256,12 +256,12 @@ export function HistoricoDeEnvios({
 
       {paginas > 1 && (
         <nav className="flex items-center justify-between text-sm">
-          {filtros.pagina > 1 ? <a href={link(filtros.pagina - 1)}>{t("Anterior")}</a> : <span />}
+          {filtros.pagina > 1 ? <a href={link(filtros.pagina - 1)}>{t("Previous")}</a> : <span />}
           <span className="text-muted-foreground">
-            {t("Página")} {filtros.pagina} {t("de")} {paginas}
+            {t("Page")} {filtros.pagina} {t("of")} {paginas}
           </span>
           {filtros.pagina < paginas ? (
-            <a href={link(filtros.pagina + 1)}>{t("Próxima")}</a>
+            <a href={link(filtros.pagina + 1)}>{t("Next")}</a>
           ) : (
             <span />
           )}

@@ -81,10 +81,10 @@ describe("RankingsDeNegociosGanhos", () => {
     responder(relatorio());
     render(<RankingsDeNegociosGanhos {...PERIODO} />);
 
-    expect(screen.getByText("Nenhum negócio ganho no período.")).toBeTruthy();
+    expect(screen.getByText("No deals won in the period.")).toBeTruthy();
     // Nenhuma tabela é desenhada — zero na tela leria como "vendemos nada".
     expect(screen.queryByRole("table")).toBeNull();
-    expect(screen.queryByText("Tags que mais vendem")).toBeNull();
+    expect(screen.queryByText("Top-selling tags")).toBeNull();
     semBotaoQueMudaDado();
   });
 
@@ -121,8 +121,8 @@ describe("RankingsDeNegociosGanhos", () => {
 
     // O número de faturamento é o da tela de Faturamento — aqui não há outro.
     expect(screen.queryByText("Faturamento do período")).toBeNull();
-    expect(screen.getByText("Tags que mais vendem")).toBeTruthy();
-    expect(screen.getByText("Clientes que mais compram")).toBeTruthy();
+    expect(screen.getByText("Top-selling tags")).toBeTruthy();
+    expect(screen.getByText("Top-buying customers")).toBeTruthy();
     expect(screen.getByText("plano")).toBeTruthy();
     expect(screen.getByText("Ana")).toBeTruthy();
     semBotaoQueMudaDado();

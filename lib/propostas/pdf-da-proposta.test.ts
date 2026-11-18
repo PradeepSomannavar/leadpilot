@@ -108,7 +108,7 @@ beforeEach(() => {
 describe("montarPdfDaProposta", () => {
   it("sem permitirPendencias, campo faltando recusa com o motivo", async () => {
     estado.camposFaltando = [
-      { caminho: "project.name", rotulo: "Nome do projeto", onde: "briefing", secoes: ["resumo"] },
+      { caminho: "project.name", rotulo: "Project name", onde: "briefing", secoes: ["resumo"] },
     ];
     const resultado = await montarPdfDaProposta(montarAdmin() as never, ORG_ID, propostaBase("site"), {
       numero: 1,
@@ -122,7 +122,7 @@ describe("montarPdfDaProposta", () => {
 
   it("com permitirPendencias, campo faltando devolve ok", async () => {
     estado.camposFaltando = [
-      { caminho: "project.name", rotulo: "Nome do projeto", onde: "briefing", secoes: ["resumo"] },
+      { caminho: "project.name", rotulo: "Project name", onde: "briefing", secoes: ["resumo"] },
     ];
     const resultado = await montarPdfDaProposta(montarAdmin() as never, ORG_ID, propostaBase("site"), {
       numero: 1,

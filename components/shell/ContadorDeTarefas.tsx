@@ -41,7 +41,7 @@ export function ContadorDeTarefas({ compacto }: { compacto: boolean }) {
   const { tarefas } = useTasks({ aberto: true, assigned_to: "me" }, { refetchInterval: 60_000 });
   const emAberto = tarefas.filter((tarefa) => tarefaEstaAberta(tarefa.status)).length;
   if (emAberto === 0) return null;
-  const rotulo = emAberto === 1 ? t("1 tarefa em aberto") : `${emAberto} ${t("tarefas em aberto")}`;
+  const rotulo = emAberto === 1 ? t("1 open task") : `${emAberto} ${t("open tasks")}`;
   return (
     <span
       data-testid="contador-de-tarefas"

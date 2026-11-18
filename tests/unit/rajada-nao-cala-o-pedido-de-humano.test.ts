@@ -89,7 +89,7 @@ describe("rajada coalescida: o turno responde à 1ª e OUVE a 2ª", () => {
 
   it("registro concorrente sem corpo não vira mensagem pendente", () => {
     const comVazio = [
-      { direction: "outbound", body: "Oi!", sent_at: "2026-09-06T09:00:00-04:00" },
+      { direction: "outbound", body: "Hi!", sent_at: "2026-09-06T09:00:00-04:00" },
       { direction: "inbound", body: SEGUNDA, sent_at: "2026-09-06T09:03:00-04:00" },
       { direction: "inbound", body: "   ", sent_at: "2026-09-06T09:03:02-04:00" },
     ] as unknown as LeadContext["messages"];

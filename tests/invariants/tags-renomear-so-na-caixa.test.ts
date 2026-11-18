@@ -143,7 +143,7 @@ describe("renomear só na caixa: prospecção -> Prospecção (issue #3507)", ()
   it("contato e conversa continuam em minúscula, o filtro acha os dois contatos e só há UMA grafia em uso", async () => {
     await semear();
 
-    const r = await operar(GOV_ORG, "renomear", "prospecção", "Prospecção", null);
+    const r = await operar(GOV_ORG, "renomear", "prospecção", "Prospecting", null);
     expect((r.rows[0].r as Retorno).alterou).toBe(true);
 
     // (a) As DUAS colunas minúsculas por contrato não ganham a caixa digitada.
@@ -159,10 +159,10 @@ describe("renomear só na caixa: prospecção -> Prospecção (issue #3507)", ()
     expect(await grafiasEmUso("prospecção")).toEqual(["prospecção"]);
 
     // (d) O NOME DE EXIBIÇÃO guarda o que foi digitado, com a cor de antes.
-    expect(await vocabulario()).toEqual([{ tag: "Prospecção", cor: "#ab4aba" }]);
+    expect(await vocabulario()).toEqual([{ tag: "Prospecting", cor: "#ab4aba" }]);
 
     // (e) O negócio aceita caixa mista: recebe o nome como foi digitado.
-    expect(await tagsDe("crm_leads", GOV_LEAD)).toEqual(["Prospecção"]);
+    expect(await tagsDe("crm_leads", GOV_LEAD)).toEqual(["Prospecting"]);
 
     // (f) A tela de Tags (que agrupa por `lower()`) mostra UMA linha, e a
     //     contagem é a inteira: 2 contatos e 2 conversas, não metade em cada
@@ -178,7 +178,7 @@ describe("renomear só na caixa: prospecção -> Prospecção (issue #3507)", ()
     const [linha] = linhas;
     expect(linha?.uso_em_contatos).toBe(2);
     expect(linha?.uso_em_conversas).toBe(2);
-    expect(linha?.tag).toBe("Prospecção");
+    expect(linha?.tag).toBe("Prospecting");
   });
 
   it("CONTROLE POSITIVO: destino realmente diferente e em minúscula troca nas três tabelas", async () => {
@@ -199,13 +199,13 @@ describe("renomear só na caixa: prospecção -> Prospecção (issue #3507)", ()
   it("o MESMO defeito com outro nome: destino 'Qualificado' grava minúscula em contato e conversa, e a caixa no negócio", async () => {
     await semear();
 
-    await operar(GOV_ORG, "renomear", "prospecção", "Qualificado", null);
+    await operar(GOV_ORG, "renomear", "prospecção", "Qualified", null);
 
     expect(await tagsDe("contacts", GOV_CONTACT_1)).toEqual(["qualificado", "vip"]);
     expect(await tagsDe("conversations", GOV_CONV_CLAIM)).toEqual(["qualificado", "urgente"]);
     expect(await contatosNoFiltro("qualificado")).toBe(2);
-    expect(await tagsDe("crm_leads", GOV_LEAD)).toEqual(["Qualificado"]);
-    expect(await vocabulario()).toEqual([{ tag: "Qualificado", cor: "#ab4aba" }]);
+    expect(await tagsDe("crm_leads", GOV_LEAD)).toEqual(["Qualified"]);
+    expect(await vocabulario()).toEqual([{ tag: "Qualified", cor: "#ab4aba" }]);
   });
 
   it("fora do vocabulário, a tela de Tags mostra a grafia DIGITADA, não a minúscula do contato", async () => {

@@ -10,7 +10,7 @@ export const tenantCreationFields = {
     .string()
     .min(2)
     .max(40)
-    .regex(/^[a-z0-9-]+$/, "Apenas letras minúsculas, números e hífens"),
+    .regex(/^[a-z0-9-]+$/, "Only lowercase letters, numbers, and hyphens"),
   legal_name: z.string().max(255).optional(),
   cnpj: z.string().max(18).optional(),
   plan: z.enum(["standard", "pro", "enterprise"]),

@@ -7,7 +7,7 @@ import { traduzir } from "@/lib/i18n/dicionario";
 import { tituloDaTelaPublica } from "@/lib/i18n/titulo-da-tela-publica";
 
 // A aba no idioma do visitante, como o corpo (`lib/i18n/titulo-da-tela-publica.ts`).
-export const generateMetadata = () => tituloDaTelaPublica((t) => t("Recuperar acesso"));
+export const generateMetadata = () => tituloDaTelaPublica((t) => t("Recover access"));
 
 export default async function RecoveryPage({
   searchParams,
@@ -27,9 +27,9 @@ export default async function RecoveryPage({
   return (
     <div className="space-y-6">
       <div className="space-y-1.5 text-center">
-        <h1 className="text-2xl font-semibold tracking-tight">{t("Recuperar acesso")}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("Recover access")}</h1>
         <p className="text-sm text-muted-foreground">
-          {t("Use um código de recuperação para reconfigurar sua autenticação em duas etapas.")}
+          {t("Use a recovery code to reset your two-step authentication.")}
         </p>
       </div>
       <RecoveryForm next={next} />
@@ -38,7 +38,7 @@ export default async function RecoveryPage({
           href={next ? `/login?next=${encodeURIComponent(next)}` : "/login"}
           className="text-muted-foreground underline-offset-4 hover:underline"
         >
-          {t("Voltar ao login")}
+          {t("Back to login")}
         </Link>
       </div>
     </div>

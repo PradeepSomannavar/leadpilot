@@ -54,18 +54,18 @@ async function login(page: Page, email: string): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(creds.password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app\//, { timeout: PRAZO });
 }
 
 async function novoFluxo(page: Page, nome: string): Promise<string> {
   await page.goto("/app/ai/followups");
-  await page.getByRole("button", { name: "Novo fluxo" }).click();
+  await page.getByRole("button", { name: "New flow" }).click();
   const dialogo = page.getByRole("dialog");
-  const campoNome = dialogo.getByLabel("Nome");
+  const campoNome = dialogo.getByLabel("Name");
   await expect(campoNome).toBeFocused({ timeout: PRAZO });
   await campoNome.fill(nome);
-  await dialogo.getByRole("button", { name: "Criar fluxo" }).click();
+  await dialogo.getByRole("button", { name: "Create flow" }).click();
   await expect(dialogo).not.toBeVisible({ timeout: PRAZO });
   await page.locator("li", { hasText: nome }).getByRole("link").click();
   await page.waitForURL(/\/app\/ai\/followups\/[0-9a-f-]+$/, { timeout: PRAZO });
@@ -205,7 +205,7 @@ async function ligar(page: Page, origem: string, destino: string, ramo?: string)
  */
 async function publicarEExigirSucesso(page: Page): Promise<void> {
   await page.getByTestId("publish-button").click();
-  const toast = page.getByText("Fluxo publicado.");
+  const toast = page.getByText("Flow published.");
   const recusa = page.locator('[data-testid^="node-error-"]').first();
   await expect
     .poll(
@@ -306,26 +306,26 @@ test.describe("o cartão do nó diz o que o motor faz", () => {
     const painel = page.getByTestId("node-config-panel");
     await expect(painel).toBeVisible({ timeout: PRAZO });
 
-    await painel.getByRole("combobox", { name: "Como as regras decidem o caminho" }).click();
-    await page.getByRole("option", { name: "Uma saída por regra" }).click();
+    await painel.getByRole("combobox", { name: "How the rules decide the path" }).click();
+    await page.getByRole("option", { name: "One output per rule" }).click();
 
     const regra1 = painel.getByTestId("condition-check-0");
-    await regra1.getByRole("combobox", { name: "Valor" }).click();
+    await regra1.getByRole("combobox", { name: "Value" }).click();
     await page.getByRole("option", { name: nomeDaEtapa }).click();
     await expect(painel).toContainText(`O lead está na etapa “${nomeDaEtapa}”`);
 
     // A segunda regra é numérica: o formulário grava NÚMERO, e é o que o motor compara.
-    await painel.getByRole("button", { name: "Condição", exact: true }).click();
+    await painel.getByRole("button", { name: "Condition", exact: true }).click();
     const regra2 = painel.getByTestId("condition-check-1");
-    await regra2.getByRole("combobox", { name: "Campo" }).click();
-    await page.getByRole("option", { name: "Passos já dados no fluxo", exact: true }).click();
+    await regra2.getByRole("combobox", { name: "Field" }).click();
+    await page.getByRole("option", { name: "Steps already taken in the flow", exact: true }).click();
     // O operador é escolhido de propósito: trocar o campo preserva o operador
     // quando ele continua válido (a regra nasce em "é exatamente" por vir de
     // "está na etapa"), e quem monta o fluxo escolhe o que quer comparar.
-    await regra2.getByRole("combobox", { name: "Operador" }).click();
-    await page.getByRole("option", { name: "é pelo menos", exact: true }).click();
-    await regra2.getByLabel("Valor").fill("3");
-    await regra2.getByLabel("Valor").blur();
+    await regra2.getByRole("combobox", { name: "Operator" }).click();
+    await page.getByRole("option", { name: "is at least", exact: true }).click();
+    await regra2.getByLabel("Value").fill("3");
+    await regra2.getByLabel("Value").blur();
 
     await fecharPainel(page);
 
@@ -337,7 +337,7 @@ test.describe("o cartão do nó diz o que o motor faz", () => {
     await expect(page.getByTestId(`node-branch-${condicaoId}-regra-2`)).toHaveText(
       "O fluxo já deu pelo menos 3 passos",
     );
-    await expect(page.getByTestId(`node-branch-${condicaoId}-else`)).toHaveText("Nenhuma delas");
+    await expect(page.getByTestId(`node-branch-${condicaoId}-else`)).toHaveText("None of them");
     expect(await cartaoCondicao.textContent(), "o identificador da etapa não pode chegar à tela").not.toMatch(UUID_RX);
     // Nenhuma saída marcada como "etapa que não existe": a regra aponta para uma etapa viva.
     await expect(page.locator(`[data-testid^="node-branch-${condicaoId}-"][data-regra-sem-etapa]`)).toHaveCount(0);
@@ -345,11 +345,11 @@ test.describe("o cartão do nó diz o que o motor faz", () => {
     // ─── 3. os outros dois cartões do print ──────────────────────────────
     await expect(page.locator(`[data-testid="node-card-${classifyId}"]`)).toContainText("2 classes · espera 15 min");
     await expect(page.getByTestId(`node-branch-${classifyId}-Interessado`)).toHaveText("Interessado");
-    await expect(page.getByTestId(`node-branch-${classifyId}-no_reply`)).toHaveText("Sem resposta");
+    await expect(page.getByTestId(`node-branch-${classifyId}-no_reply`)).toHaveText("No response");
     // "Sempre" ao lado de saídas específicas prometia o que o motor não faz.
-    await expect(page.getByTestId(`node-branch-${classifyId}-else`)).toHaveText("Outros casos");
+    await expect(page.getByTestId(`node-branch-${classifyId}-else`)).toHaveText("Other cases");
     await expect(page.locator(`[data-testid="node-card-${repeatId}"]`)).toContainText("até 12 voltas");
-    await expect(page.getByTestId(`node-branch-${repeatId}-else`)).toHaveText("Outros casos");
+    await expect(page.getByTestId(`node-branch-${repeatId}-else`)).toHaveText("Other cases");
     for (const cartao of [condicaoId, classifyId, repeatId]) {
       expect(await page.locator(`[data-testid="node-card-${cartao}"]`).textContent()).not.toMatch(/\bgrace\b/i);
     }
@@ -371,9 +371,9 @@ test.describe("o cartão do nó diz o que o motor faz", () => {
     // ─── 5. regra sem valor não publica, e o aviso diz QUAL ──────────────
     await page.locator(`[data-testid="node-card-${condicaoId}"]`).click();
     await expect(painel).toBeVisible({ timeout: PRAZO });
-    await painel.getByRole("button", { name: "Condição", exact: true }).click(); // regra 3, em branco
+    await painel.getByRole("button", { name: "Condition", exact: true }).click(); // regra 3, em branco
     await fecharPainel(page);
-    await page.getByRole("button", { name: "Salvar" }).click();
+    await page.getByRole("button", { name: "Save" }).click();
     await expect(page.getByTestId("dirty-indicator")).toHaveCount(0, { timeout: PRAZO });
     await page.getByTestId("publish-button").click();
     // O cartão mostra o PRIMEIRO erro inline e junta TODOS no `title` — num grafo
@@ -417,9 +417,9 @@ test.describe("o cartão do nó diz o que o motor faz", () => {
     await page.locator(`[data-testid="node-card-${condicaoId}"]`).click();
     const painel = page.getByTestId("node-config-panel");
     await expect(painel).toBeVisible({ timeout: PRAZO });
-    await painel.getByRole("combobox", { name: "Como as regras decidem o caminho" }).click();
-    await page.getByRole("option", { name: "Uma saída por regra" }).click();
-    await painel.getByTestId("condition-check-0").getByRole("combobox", { name: "Valor" }).click();
+    await painel.getByRole("combobox", { name: "How the rules decide the path" }).click();
+    await page.getByRole("option", { name: "One output per rule" }).click();
+    await painel.getByTestId("condition-check-0").getByRole("combobox", { name: "Value" }).click();
     await page.getByRole("option", { name: nomeDaEtapa }).click();
     await fecharPainel(page);
 
@@ -427,7 +427,7 @@ test.describe("o cartão do nó diz o que o motor faz", () => {
     await ligar(page, condicaoId, fimDaEtapa, "regra-1");
     await ligar(page, condicaoId, fimDoResto, "else");
 
-    await page.getByRole("button", { name: "Salvar" }).click();
+    await page.getByRole("button", { name: "Save" }).click();
     await expect(page.getByTestId("dirty-indicator")).toHaveCount(0, { timeout: PRAZO });
     await publicarEExigirSucesso(page);
 

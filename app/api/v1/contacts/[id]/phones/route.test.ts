@@ -193,7 +193,7 @@ describe("POST /api/v1/contacts/[id]/phones", () => {
 
     expect(res.status).toBe(409);
     expect(corpo.error.code).toBe("phone_in_use");
-    expect(corpo.error.message).toBe("Este número já está em outra ficha.");
+    expect(corpo.error.message).toBe("This number is already on another record.");
     expect(vi.mocked(audit)).not.toHaveBeenCalled();
   });
 

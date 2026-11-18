@@ -76,7 +76,7 @@ it("a segunda anotação ESPERA a primeira confirmar e soma em cima dela", async
     await a.query(anotar, [f.org, f.lead, JSON.stringify({ orcamento: "5000" })]);
 
     // B chega no meio: tem de ficar esperando, não passar por cima.
-    const pendente = b.query(anotar, [f.org, f.lead, JSON.stringify({ prazo: "30 dias" })]);
+    const pendente = b.query(anotar, [f.org, f.lead, JSON.stringify({ prazo: "30 days" })]);
     await esperandoTrava(observer, bpid);
 
     await a.query("commit");
@@ -84,8 +84,8 @@ it("a segunda anotação ESPERA a primeira confirmar e soma em cima dela", async
     await b.query("commit");
 
     // A resposta de B já traz a chave de A: ele releu depois de esperar.
-    expect(resposta.rows[0].campos).toEqual({ orcamento: "5000", prazo: "30 dias" });
-    expect(await ler(f.lead)).toEqual({ orcamento: "5000", prazo: "30 dias" });
+    expect(resposta.rows[0].campos).toEqual({ orcamento: "5000", prazo: "30 days" });
+    expect(await ler(f.lead)).toEqual({ orcamento: "5000", prazo: "30 days" });
   } finally {
     await a.query("rollback").catch(() => undefined);
     await b.query("rollback").catch(() => undefined);

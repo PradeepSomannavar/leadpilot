@@ -22,9 +22,9 @@ export function TarefasNoCard({ tarefas }: { tarefas?: ResumoDasTarefas }) {
   if (!tarefas || tarefas.abertas === 0) return null;
 
   const descricao =
-    `${tarefas.abertas} ${tarefas.abertas === 1 ? t("tarefa aberta") : t("tarefas abertas")}` +
+    `${tarefas.abertas} ${tarefas.abertas === 1 ? t("open task") : t("open tasks")}` +
     (tarefas.atrasadas > 0
-      ? ` · ${tarefas.atrasadas} ${tarefas.atrasadas === 1 ? t("atrasada") : t("atrasadas")}`
+      ? ` · ${tarefas.atrasadas} ${tarefas.atrasadas === 1 ? t("overdue") : t("overdue")}`
       : "");
 
   return (

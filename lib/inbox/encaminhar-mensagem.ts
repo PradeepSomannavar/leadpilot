@@ -138,21 +138,21 @@ export function mensagemDoMotivo(
 ): string {
   switch (motivo) {
     case "apagada":
-      return t("Esta mensagem foi apagada e não pode ser encaminhada.");
+      return t("This message was deleted and can't be forwarded.");
     case "midia_aguardando":
       return t(
-        "A mídia desta mensagem ainda não chegou ao CRM. Tente encaminhar de novo em alguns segundos.",
+        "This message's media hasn't reached the CRM yet. Try forwarding again in a few seconds.",
       );
     case "midia_falhou":
       return t(
-        "Não consegui preparar a mídia desta mensagem para o encaminhamento. Tente de novo em instantes.",
+        "I couldn't prepare this message's media for forwarding. Try again in a moment.",
       );
     // Sem "tente de novo": esta mídia nunca vai poder ser copiada (ex.: a
     // proposta em PDF, que mora fora da pasta da conversa).
     case "midia_indisponivel":
-      return t("Esta mídia não pode ser encaminhada.");
+      return t("This media can't be forwarded.");
     case "sem_conteudo":
-      return t("Só é possível encaminhar mensagens de texto ou mídia.");
+      return t("Only text or media messages can be forwarded.");
   }
 }
 
@@ -217,7 +217,7 @@ async function lerOrigem(supabase: SB, ctx: HandlerCtx, messageId: string): Prom
       "not_found",
       undefined,
       ctx.requestId,
-      traduzir("Mensagem não encontrada.", ctx.idioma ?? "pt-BR"),
+      traduzir("Message not found.", ctx.idioma ?? "en"),
     );
   }
   return data as unknown as MensagemDeOrigem;
@@ -239,7 +239,7 @@ async function validarDestino(
   ctx: HandlerCtx,
   conversationIdDestino: string,
 ): Promise<void> {
-  const t = (texto: string) => traduzir(texto, ctx.idioma ?? "pt-BR");
+  const t = (texto: string) => traduzir(texto, ctx.idioma ?? "en");
 
   const { data: destino, error: erroDestino } = await supabase
     .from("conversations")
@@ -257,7 +257,7 @@ async function validarDestino(
       "destino_invalido",
       undefined,
       ctx.requestId,
-      t("Escolha uma conversa de destino desta organização."),
+      t("Choose a destination conversation from this organization."),
     );
   }
   if (!linha.channel_session_id) {
@@ -266,7 +266,7 @@ async function validarDestino(
       "destino_sem_canal",
       undefined,
       ctx.requestId,
-      t("A conversa de destino não tem canal de envio."),
+      t("The destination conversation has no sending channel."),
     );
   }
 
@@ -285,7 +285,7 @@ async function validarDestino(
       "destino_sem_canal",
       undefined,
       ctx.requestId,
-      t("A conversa de destino não tem canal de envio."),
+      t("The destination conversation has no sending channel."),
     );
   }
   if (canalDesativado((sessao as { metadata?: unknown }).metadata)) {
@@ -294,7 +294,7 @@ async function validarDestino(
       "canal_desativado",
       undefined,
       ctx.requestId,
-      t("O canal da conversa de destino está desativado. Reative-o para encaminhar."),
+      t("The destination conversation's channel is turned off. Turn it back on to forward."),
     );
   }
 }
@@ -312,7 +312,7 @@ export async function encaminharMensagem(
   ctx: HandlerCtx,
   params: EncaminharParams,
 ): Promise<Message> {
-  const t = (texto: string) => traduzir(texto, ctx.idioma ?? "pt-BR");
+  const t = (texto: string) => traduzir(texto, ctx.idioma ?? "en");
   const origem = await lerOrigem(supabase, ctx, params.messageId);
 
   const motivo = motivoParaNaoEncaminhar(origem);

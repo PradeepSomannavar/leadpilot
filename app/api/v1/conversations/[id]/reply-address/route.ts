@@ -39,7 +39,7 @@ export async function GET(_req: NextRequest, ctx: Context): Promise<Response> {
   const organizationId = authz.org.orgId;
 
   if (!UUID_RE.test(id)) {
-    return fail("not_found", "Conversa não encontrada.", 404, { requestId });
+    return fail("not_found", "Conversation not found.", 404, { requestId });
   }
 
   const supabase = await createClient();
@@ -51,10 +51,10 @@ export async function GET(_req: NextRequest, ctx: Context): Promise<Response> {
     .eq("id", id)
     .maybeSingle();
   if (errConversa) {
-    return fail("internal_error", "Não foi possível ler a conversa.", 500, { requestId });
+    return fail("internal_error", "Couldn't read the conversation.", 500, { requestId });
   }
   if (!bruta) {
-    return fail("not_found", "Conversa não encontrada.", 404, { requestId });
+    return fail("not_found", "Conversation not found.", 404, { requestId });
   }
 
   const conversa = bruta as unknown as {
@@ -79,7 +79,7 @@ export async function GET(_req: NextRequest, ctx: Context): Promise<Response> {
     }
     // Mesma resposta das portas irmãs da conversa (spec 21, D10).
     if (ehContatoPessoal(ficha)) {
-      return fail("not_found", "Conversa não encontrada.", 404, { requestId });
+      return fail("not_found", "Conversation not found.", 404, { requestId });
     }
     if (ficha) {
       principal = { phone_number: ficha.phone_number ?? null, lid: ficha.wa_lid ?? null };

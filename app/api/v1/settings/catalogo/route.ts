@@ -40,14 +40,14 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   const orgId = authz.org.orgId;
 
   const parsed = patchSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return fail("validation_failed", t("Campos inválidos."), 422, { requestId });
+  if (!parsed.success) return fail("validation_failed", t("Invalid fields."), 422, { requestId });
 
   // Admin client: a RLS de `organizations` só deixa platform admin escrever, e o
   // cliente de sessão casaria zero linhas dizendo sucesso (issue #144).
   const db = createAdminClient();
   const lido = await db.from("organizations").select("settings").eq("id", orgId).maybeSingle();
   // Leitura que falhou não vira `settings` vazio: o update apagaria o resto da configuração.
-  if (lido.error || !lido.data) return fail("internal_error", t("Falha ao salvar."), 500, { requestId });
+  if (lido.error || !lido.data) return fail("internal_error", t("Could not save."), 500, { requestId });
 
   const settings = lido.data.settings as Record<string, unknown> | null;
   const catalogo = settings?.catalogo;
@@ -65,9 +65,9 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   )
     .select("id")
     .maybeSingle();
-  if (salvo.error) return fail("internal_error", t("Falha ao salvar."), 500, { requestId });
+  if (salvo.error) return fail("internal_error", t("Could not save."), 500, { requestId });
   if (!salvo.data) {
-    return fail("conflict", t("A configuração mudou. Recarregue a página e tente novamente."), 409, { requestId });
+    return fail("conflict", t("The settings changed. Reload the page and try again."), 409, { requestId });
   }
 
   for (const [chave, valor] of Object.entries(parsed.data) as [keyof typeof ACAO_DA_CHAVE, boolean][]) {

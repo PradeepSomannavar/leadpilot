@@ -38,18 +38,18 @@ import { LIMITE_FILTROS, LIMITE_LINHAS, LIMITE_RESPOSTA_BYTES } from "@/lib/exte
 import { ComoCriarAcesso } from "./ComoCriarAcesso";
 
 const MODOS_TLS = [
-  { valor: "require", rotulo: "Obrigatório (padrão)" },
-  { valor: "verify-full", rotulo: "Verificar certificado e host" },
-  { valor: "verify-ca", rotulo: "Verificar certificado" },
-  { valor: "prefer", rotulo: "Preferir TLS" },
-  { valor: "disable", rotulo: "Sem TLS (rede local confiável)" },
+  { valor: "require", rotulo: "Required (default)" },
+  { valor: "verify-full", rotulo: "Verify certificate and host" },
+  { valor: "verify-ca", rotulo: "Verify certificate" },
+  { valor: "prefer", rotulo: "Prefer TLS" },
+  { valor: "disable", rotulo: "No TLS (trusted local network)" },
 ] as const;
 
 /** "nenhum" é só da tela: vira `null` nos dois campos ao salvar. */
 const IDENTIFICADORES = [
-  { valor: "nenhum", rotulo: "Não configurado" },
-  { valor: "phone", rotulo: "Telefone do cliente" },
-  { valor: "email", rotulo: "E-mail do cliente" },
+  { valor: "nenhum", rotulo: "Not configured" },
+  { valor: "phone", rotulo: "Customer phone" },
+  { valor: "email", rotulo: "Customer email" },
 ] as const;
 type Identificador = (typeof IDENTIFICADORES)[number]["valor"];
 
@@ -66,11 +66,11 @@ const KB_MIN = Math.ceil(LIMITE_RESPOSTA_BYTES.minimo / KB);
 const KB_MAX = Math.floor(LIMITE_RESPOSTA_BYTES.maximo / KB);
 
 const schema = z.object({
-  label: z.string().trim().min(1, "Obrigatório").max(80),
-  host: z.string().trim().min(1, "Obrigatório").max(255),
+  label: z.string().trim().min(1, "Required").max(80),
+  host: z.string().trim().min(1, "Required").max(255),
   port: z.coerce.number().int().min(1, "Porta inválida").max(65535, "Porta inválida"),
-  database_name: z.string().trim().min(1, "Obrigatório").max(128),
-  username: z.string().trim().min(1, "Obrigatório").max(128),
+  database_name: z.string().trim().min(1, "Required").max(128),
+  username: z.string().trim().min(1, "Required").max(128),
   password: z.string().max(2048),
   max_rows: z.coerce
     .number()
@@ -175,7 +175,7 @@ export function FormularioDeConexao({ open, onOpenChange, conexao }: Props) {
     }
 
     if (identificador !== "nenhum" && parsed.data.customer_key_column.length === 0) {
-      setErros({ customer_key_column: t("Informe o nome da coluna.") });
+      setErros({ customer_key_column: t("Enter the column name.") });
       return;
     }
     const chaveDoCliente =
@@ -186,7 +186,7 @@ export function FormularioDeConexao({ open, onOpenChange, conexao }: Props) {
     // Ao editar, senha em branco significa "manter a guardada"; ao criar, a
     // senha é obrigatória. A rota recusa o contrário — barrar aqui explica antes.
     if (!editando && parsed.data.password.length === 0) {
-      setErros({ password: t("Informe a senha do banco.") });
+      setErros({ password: t("Enter the database password.") });
       return;
     }
 
@@ -208,7 +208,7 @@ export function FormularioDeConexao({ open, onOpenChange, conexao }: Props) {
           ...chaveDoCliente,
           ...(parsed.data.password ? { password: parsed.data.password } : {}),
         });
-        toast.success(t("Conexão atualizada."));
+        toast.success(t("Connection updated."));
       } else {
         const criada = await criarConexao({
           db_type: dbType,
@@ -225,7 +225,7 @@ export function FormularioDeConexao({ open, onOpenChange, conexao }: Props) {
           max_response_bytes: parsed.data.max_response_kb * KB,
           ...chaveDoCliente,
         });
-        toast.success(t("Conexão criada. Agora escolha o que o assistente pode ler."));
+        toast.success(t("Connection created. Now choose what the assistant can read."));
         destino = `/app/integracao-dados/${criada.id}?fontes=1`;
       }
       await qc.invalidateQueries({ queryKey: conexoesExternasQueryKey });
@@ -242,10 +242,10 @@ export function FormularioDeConexao({ open, onOpenChange, conexao }: Props) {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>{editando ? t("Editar conexão") : t("Conectar banco de dados")}</DialogTitle>
+          <DialogTitle>{editando ? t("Edit connection") : t("Connect database")}</DialogTitle>
           <DialogDescription>
             {t(
-              "A senha é cifrada antes de gravar e nunca é mostrada de volta. A conexão é somente leitura e só aceita TLS por padrão.",
+              "The password is encrypted before saving and is never shown again. The connection is read-only and only accepts TLS by default.",
             )}
           </DialogDescription>
         </DialogHeader>
@@ -255,7 +255,7 @@ export function FormularioDeConexao({ open, onOpenChange, conexao }: Props) {
             além da janela e o overflow-x-auto dele nunca entra em ação. */}
         <form onSubmit={salvar} className="min-w-0 space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="ext-motor">{t("Tipo de banco")}</Label>
+            <Label htmlFor="ext-motor">{t("Database type")}</Label>
             <Select value={dbType} onValueChange={trocarMotor} disabled={editando}>
               <SelectTrigger id="ext-motor">
                 <SelectValue />
@@ -270,23 +270,23 @@ export function FormularioDeConexao({ open, onOpenChange, conexao }: Props) {
             </Select>
             {editando && (
               <p className="text-xs text-muted-foreground">
-                {t("O tipo de banco não muda depois de criado. Para trocar, apague a conexão e crie outra.")}
+                {t("The database type doesn't change after creation. To switch, delete the connection and create another one.")}
               </p>
             )}
             {dbType === "mysql" && (
               <p className="text-xs text-muted-foreground">
-                {t("No MySQL, conecte com um usuário só de leitura (apenas SELECT). Se for um WordPress, crie uma view com os dados que o assistente deve ver.")}
+                {t("In MySQL, connect with a read-only user (SELECT only). If it's WordPress, create a view with the data the assistant should see.")}
               </p>
             )}
             <ComoCriarAcesso motor={dbType} />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="ext-label">{t("Nome da conexão")}</Label>
+            <Label htmlFor="ext-label">{t("Connection name")}</Label>
             <Input
               id="ext-label"
               value={label}
               onChange={(e) => setLabel(e.target.value)}
-              placeholder={t("Ex: CRM de assinaturas")}
+              placeholder={t("E.g.: Subscriptions CRM")}
               maxLength={80}
             />
             {erros.label && <p className="text-xs text-destructive">{erros.label}</p>}
@@ -308,7 +308,7 @@ export function FormularioDeConexao({ open, onOpenChange, conexao }: Props) {
               {erros.host && <p className="text-xs text-destructive">{erros.host}</p>}
             </div>
             <div className="space-y-2">
-              <Label htmlFor="ext-port">{t("Porta")}</Label>
+              <Label htmlFor="ext-port">{t("Port")}</Label>
               <Input
                 id="ext-port"
                 value={port}
@@ -320,7 +320,7 @@ export function FormularioDeConexao({ open, onOpenChange, conexao }: Props) {
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="ext-database">{t("Banco de dados")}</Label>
+            <Label htmlFor="ext-database">{t("Database")}</Label>
             <Input
               id="ext-database"
               value={database}
@@ -334,7 +334,7 @@ export function FormularioDeConexao({ open, onOpenChange, conexao }: Props) {
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2">
-              <Label htmlFor="ext-user">{t("Usuário")}</Label>
+              <Label htmlFor="ext-user">{t("User")}</Label>
               <Input
                 id="ext-user"
                 value={username}
@@ -344,21 +344,21 @@ export function FormularioDeConexao({ open, onOpenChange, conexao }: Props) {
               {erros.username && <p className="text-xs text-destructive">{erros.username}</p>}
             </div>
             <div className="space-y-2">
-              <Label htmlFor="ext-password">{t("Senha")}</Label>
+              <Label htmlFor="ext-password">{t("Password")}</Label>
               <Input
                 id="ext-password"
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 autoComplete="new-password"
-                placeholder={editando ? t("Guardada — preencha só para trocar") : undefined}
+                placeholder={editando ? t("Saved — fill in only to change it") : undefined}
               />
               {erros.password && <p className="text-xs text-destructive">{erros.password}</p>}
             </div>
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="ext-ssl">{t("Segurança da conexão (TLS)")}</Label>
+            <Label htmlFor="ext-ssl">{t("Connection security (TLS)")}</Label>
             <Select value={sslMode} onValueChange={setSslMode}>
               <SelectTrigger id="ext-ssl">
                 <SelectValue />
@@ -375,24 +375,24 @@ export function FormularioDeConexao({ open, onOpenChange, conexao }: Props) {
 
           <div className="flex items-center justify-between rounded-md border p-3">
             <div>
-              <Label htmlFor="ext-enabled">{t("Conexão ativa")}</Label>
+              <Label htmlFor="ext-enabled">{t("Active connection")}</Label>
               <p className="text-xs text-muted-foreground">
-                {t("Desative para o agente parar de usar esta fonte sem apagar o cadastro.")}
+                {t("Turn off for the agent to stop using this source without deleting the record.")}
               </p>
             </div>
             <Switch id="ext-enabled" checked={enabled} onCheckedChange={setEnabled} />
           </div>
 
           <fieldset className="space-y-3 rounded-md border p-3">
-            <legend className="px-1 text-sm font-medium">{t("Cliente nas conversas")}</legend>
+            <legend className="px-1 text-sm font-medium">{t("Customer in conversations")}</legend>
             <p className="text-xs text-muted-foreground">
               {t(
-                "Na conversa com um cliente, o assistente só lê as linhas em que esta coluna é igual ao telefone ou ao e-mail de quem está falando. Sem isso, ele consulta este banco nas conversas sem limitar ao cliente.",
+                "In a conversation with a customer, the assistant only reads the rows where this column matches the phone or email of the person talking. Without it, the assistant queries this database in conversations without limiting it to the customer.",
               )}
             </p>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-2">
-                <Label htmlFor="ext-key-kind">{t("O que identifica o cliente")}</Label>
+                <Label htmlFor="ext-key-kind">{t("What identifies the customer")}</Label>
                 <Select value={identificador} onValueChange={(v) => setIdentificador(v as Identificador)}>
                   <SelectTrigger id="ext-key-kind">
                     <SelectValue />
@@ -407,7 +407,7 @@ export function FormularioDeConexao({ open, onOpenChange, conexao }: Props) {
                 </Select>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="ext-key-column">{t("Nome da coluna")}</Label>
+                <Label htmlFor="ext-key-column">{t("Column name")}</Label>
                 <Input
                   id="ext-key-column"
                   value={colunaDoCliente}
@@ -423,19 +423,19 @@ export function FormularioDeConexao({ open, onOpenChange, conexao }: Props) {
             </div>
             {identificador === "phone" && (
               <p className="text-[11px] text-muted-foreground">
-                {t("O telefone precisa estar gravado só com números, com ou sem o código do país ou o sinal + (5511999998888, 11999998888 ou +5511999998888).")}
+                {t("The phone must be stored as digits only, with or without the country code or the + sign (5511999998888, 11999998888 or +5511999998888).")}
               </p>
             )}
           </fieldset>
 
           <fieldset className="space-y-3 rounded-md border p-3">
-            <legend className="px-1 text-sm font-medium">{t("Limites de leitura")}</legend>
+            <legend className="px-1 text-sm font-medium">{t("Read limits")}</legend>
             <p className="text-xs text-muted-foreground">
-              {t("Quanto o assistente e a grade podem ler desta fonte. Aumente se o seu processo precisar.")}
+              {t("How much the assistant and the grid can read from this source. Increase it if your process needs more.")}
             </p>
             <div className="grid grid-cols-3 gap-3">
               <div className="space-y-2">
-                <Label htmlFor="ext-max-rows">{t("Linhas por consulta")}</Label>
+                <Label htmlFor="ext-max-rows">{t("Rows per query")}</Label>
                 <Input
                   id="ext-max-rows"
                   value={maxRows}
@@ -448,7 +448,7 @@ export function FormularioDeConexao({ open, onOpenChange, conexao }: Props) {
                 {erros.max_rows && <p className="text-xs text-destructive">{erros.max_rows}</p>}
               </div>
               <div className="space-y-2">
-                <Label htmlFor="ext-max-filters">{t("Filtros por consulta")}</Label>
+                <Label htmlFor="ext-max-filters">{t("Filters per query")}</Label>
                 <Input
                   id="ext-max-filters"
                   value={maxFilters}
@@ -461,7 +461,7 @@ export function FormularioDeConexao({ open, onOpenChange, conexao }: Props) {
                 {erros.max_filters && <p className="text-xs text-destructive">{erros.max_filters}</p>}
               </div>
               <div className="space-y-2">
-                <Label htmlFor="ext-max-response">{t("Resposta para a IA (KB)")}</Label>
+                <Label htmlFor="ext-max-response">{t("Response for the AI (KB)")}</Label>
                 <Input
                   id="ext-max-response"
                   value={maxResponseKb}
@@ -480,10 +480,10 @@ export function FormularioDeConexao({ open, onOpenChange, conexao }: Props) {
 
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={salvando}>
-              {t("Cancelar")}
+              {t("Cancel")}
             </Button>
             <Button type="submit" disabled={salvando}>
-              {salvando ? t("Salvando…") : t("Salvar")}
+              {salvando ? t("Saving…") : t("Save")}
             </Button>
           </DialogFooter>
         </form>

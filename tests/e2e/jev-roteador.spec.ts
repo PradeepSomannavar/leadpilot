@@ -285,10 +285,10 @@ test.describe("Jev no roteador — Testar classificação, pela tela", () => {
       await expect(cartao.getByTestId("jev-tarefa-manipulacao")).toBeVisible();
       const roteador = cartao.getByTestId("jev-tarefa-roteador");
       await expect(roteador).toHaveAttribute("data-estado", "observando");
-      await expect(roteador).toContainText("Escolher qual agente atende");
-      await expect(roteador).toContainText("Só observa");
+      await expect(roteador).toContainText("Choose which agent handles it");
+      await expect(roteador).toContainText("Only observes");
       // "Nova", e com o que ela quer dizer: o selo sozinho não explicava nada.
-      await expect(roteador).toContainText("Nova");
+      await expect(roteador).toContainText("New");
       await expect(cartao.getByTestId("jev-nova-roteador")).toContainText("nada muda para o cliente");
       // Há roteador ativo: a tarefa roda, e não aparece "Não roda".
       await expect(cartao.getByTestId("jev-sem-roteador-roteador")).toHaveCount(0);
@@ -297,10 +297,10 @@ test.describe("Jev no roteador — Testar classificação, pela tela", () => {
 
     await test.step("Testar classificação: a sua IA e o Jev, lado a lado", async () => {
       await page.goto(`/app/ai/routers/${semeado.roteador}`);
-      await page.getByPlaceholder("Ex.: oi, quero saber o preço do plano premium").fill(FRASE);
+      await page.getByPlaceholder("E.g.: hi, I want to know the price of the premium plan").fill(FRASE);
       const [resposta] = await Promise.all([
         page.waitForResponse((r) => r.url().includes(`/api/v1/ai/routers/${semeado.roteador}/test`)),
-        page.getByRole("button", { name: "Testar classificação" }).click(),
+        page.getByRole("button", { name: "Test classification" }).click(),
       ]);
       expect(resposta.status(), "o teste do roteador foi recusado").toBe(200);
 
@@ -348,10 +348,10 @@ test.describe("Jev no roteador — Testar classificação, pela tela", () => {
 
     await test.step("o roteador legado começa com quatro mensagens e aceita oito pela tela", async () => {
       await page.goto(`/app/ai/routers/${semeado.roteador}`);
-      const campo = page.getByLabel("Mensagens anteriores para o roteamento");
+      const campo = page.getByLabel("Previous messages for routing");
       await expect(campo).toHaveValue("4");
       await campo.fill("8");
-      await page.getByRole("button", { name: "Salvar", exact: true }).click();
+      await page.getByRole("button", { name: "Save", exact: true }).click();
       await expect(async () => {
         const r = await page.request.get(`/api/v1/ai/routers/${semeado.roteador}`);
         expect(r.status()).toBe(200);
@@ -366,20 +366,20 @@ test.describe("Jev no roteador — Testar classificação, pela tela", () => {
 
     await test.step("o administrador liga a decisão independente e alcança os resultados", async () => {
       const cartao = await abrirOCartao(page);
-      await cartao.getByTestId("jev-tarefa-roteador").getByRole("button", { name: "Deixar o Jev decidir" }).click();
-      await page.getByRole("alertdialog").getByRole("button", { name: "Deixar o Jev decidir" }).click();
+      await cartao.getByTestId("jev-tarefa-roteador").getByRole("button", { name: "Let Jev decide" }).click();
+      await page.getByRole("alertdialog").getByRole("button", { name: "Let Jev decide" }).click();
       await expect(cartao.getByTestId("jev-tarefa-roteador")).toHaveAttribute("data-estado", "decidindo");
-      await page.getByLabel("Como o roteador consulta as IAs").selectOption("sob_demanda");
-      await expect(page.getByText("A IA de sempre só é chamada se o Jev falhar ou estiver inseguro.")).toBeVisible();
+      await page.getByLabel("How the router queries the AIs").selectOption("sob_demanda");
+      await expect(page.getByText("The usual AI is only called if Jev fails or is unsure.")).toBeVisible();
       const leitura = await page.request.get("/api/v1/ai/jev");
       expect((await leitura.json()).data.config.modo_roteador).toBe("sob_demanda");
       await page.evaluate(() => window.scrollTo(0, 0));
       await page.screenshot({ path: test.info().outputPath("jev-roteador-sob-demanda.png"), fullPage: true });
       await page.goto(`/app/ai/routers/${semeado.roteador}`);
-      await page.getByPlaceholder("Ex.: oi, quero saber o preço do plano premium").fill(FRASE);
+      await page.getByPlaceholder("E.g.: hi, I want to know the price of the premium plan").fill(FRASE);
       const [previa] = await Promise.all([
         page.waitForResponse((r) => r.url().includes(`/api/v1/ai/routers/${semeado.roteador}/test`)),
-        page.getByRole("button", { name: "Testar classificação" }).click(),
+        page.getByRole("button", { name: "Test classification" }).click(),
       ]);
       expect(previa.status()).toBe(200);
       expect((await previa.json()).data.ia_consultada).toBe(false);
@@ -399,19 +399,19 @@ test.describe("Jev no roteador — Testar classificação, pela tela", () => {
         confianca_final: 0.92, modelo_jev: "jev-1.13.0", tempo_total_ms: 280,
         custo_jev_cents: 0.0016, custo_tradicional_cents: 0, custo_incompleto: false,
       } as never), "semear a decisão de demonstração");
-      await page.getByRole("link", { name: "Ver resultados do roteamento" }).click();
+      await page.getByRole("link", { name: "View routing results" }).click();
       await expect(page.getByTestId("resultados-roteamento")).toBeVisible();
-      await expect(page.getByRole("heading", { name: "Resultados do roteamento" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Routing results" })).toBeVisible();
       const caso = page.getByTestId(`roteamento-${decisao}`);
       await expect(caso).toContainText("suporte");
-      await caso.getByLabel("Revisão", { exact: true }).selectOption("correto");
+      await caso.getByLabel("Review", { exact: true }).selectOption("correto");
       await expect(async () => {
         const { data, error } = await admin.from("jev_router_decisions" as "jev_observacoes")
           .select("revisao").eq("organization_id", orgId).eq("id", decisao).single();
         expect(error).toBeNull();
         expect((data as unknown as { revisao: string }).revisao).toBe("correto");
       }).toPass();
-      await expect(caso.getByLabel("Revisão", { exact: true })).toHaveValue("correto");
+      await expect(caso.getByLabel("Review", { exact: true })).toHaveValue("correto");
       await page.evaluate(() => window.scrollTo(0, 0));
       await page.screenshot({ path: test.info().outputPath("jev-roteador-resultados.png"), fullPage: true });
     });

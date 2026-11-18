@@ -27,8 +27,8 @@ const CUTOFF = new Date(AGORA.getTime() - 120 * 60_000).toISOString();
 /** Grafo mínimo válido: só texto fixo (nenhum agente é exigido). */
 const GRAFO = {
   nodes: [
-    { id: "t1", type: "trigger", label: "Início", position: { x: 0, y: 0 }, config: {} },
-    { id: "e1", type: "end", label: "Fim", position: { x: 0, y: 0 }, config: { outcome: "converted" } },
+    { id: "t1", type: "trigger", label: "Start", position: { x: 0, y: 0 }, config: {} },
+    { id: "e1", type: "end", label: "End", position: { x: 0, y: 0 }, config: { outcome: "converted" } },
   ],
   edges: [{ id: "t1-e1", source: "t1", target: "e1", priority: 0, condition: { type: "always" } }],
 };

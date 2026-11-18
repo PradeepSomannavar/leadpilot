@@ -39,15 +39,15 @@ const LIMITE = 280;
  * "Sem mensagens"), não um rótulo de tipo.
  */
 export const ROTULO_DO_TIPO: Record<string, string> = {
-  image: "Imagem",
-  audio: "Áudio",
-  video: "Vídeo",
-  document: "Documento",
-  sticker: "Figurinha",
-  location: "Localização compartilhada",
-  contact: "Contato",
-  reaction: "Reação",
-  system: "Sistema",
+  image: "Image",
+  audio: "Audio",
+  video: "Video",
+  document: "Document",
+  sticker: "Sticker",
+  location: "Shared location",
+  contact: "Contact",
+  reaction: "Reaction",
+  system: "System",
 };
 
 /**

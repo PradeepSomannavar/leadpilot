@@ -83,7 +83,7 @@ export async function POST(
   if (!authz.ok) return authz.response;
   const t = (text: string) => traduzir(text, authz.user.idioma);
   if (!(await apresentacaoDoCatalogoLigada(createAdminClient(), authz.org.orgId))) {
-    return fail("module_disabled", t("A apresentação do catálogo está desligada nesta empresa."), 422, { requestId });
+    return fail("module_disabled", t("Catalog presentation is turned off for this company."), 422, { requestId });
   }
   const parsedParams = paramsSchema.safeParse(await params);
   if (!parsedParams.success) {
@@ -92,13 +92,13 @@ export async function POST(
   const productId = parsedParams.data.id;
   const organizationId = authz.org.orgId;
   if (!(await productExists(organizationId, productId))) {
-    return fail("not_found", t("Produto não encontrado."), 404, { requestId });
+    return fail("not_found", t("Product not found."), 404, { requestId });
   }
 
   const corpo = await lerCorpoComTeto(request, TAMANHO_MAXIMO_DO_AUDIO + 1_048_576, {
     requestId,
     idioma: authz.user.idioma,
-    acimaDoTeto: t("O áudio precisa ter até 16 MB."),
+    acimaDoTeto: t("The audio must be up to 16 MB."),
   });
   if (!corpo.ok) return corpo.response;
   const form = await corpo.corpo.formData().catch(() => null);
@@ -114,7 +114,7 @@ export async function POST(
   if (file.size <= 0 || file.size > TAMANHO_MAXIMO_DO_AUDIO) {
     return fail(
       file.size > TAMANHO_MAXIMO_DO_AUDIO ? "payload_too_large" : "validation_failed",
-      t(file.size > TAMANHO_MAXIMO_DO_AUDIO ? "O áudio precisa ter até 16 MB." : "O arquivo está vazio."),
+      t(file.size > TAMANHO_MAXIMO_DO_AUDIO ? "The audio must be up to 16 MB." : "O arquivo está vazio."),
       file.size > TAMANHO_MAXIMO_DO_AUDIO ? 413 : 422,
       { requestId },
     );
@@ -138,7 +138,7 @@ export async function POST(
         notaDeVoz: true,
       });
   if (!isOggOpus(normalized.buffer)) {
-    return fail("unsupported_media_type", t("O áudio precisa ser OGG/Opus, WebM/Opus ou M4A válido."), 415, {
+    return fail("unsupported_media_type", t("The audio must be valid OGG/Opus, WebM/Opus or M4A."), 415, {
       requestId,
       details: { content_type_declarado: file.type || null },
     });
@@ -146,7 +146,7 @@ export async function POST(
   // A conversão pode crescer o arquivo (m4a longo vira Opus maior): o teto que
   // o bucket e a CHECK impõem vale para o que vai ser guardado, não para a entrada.
   if (normalized.buffer.length > TAMANHO_MAXIMO_DO_AUDIO) {
-    return fail("payload_too_large", t("O áudio precisa ter até 16 MB."), 413, { requestId });
+    return fail("payload_too_large", t("The audio must be up to 16 MB."), 413, { requestId });
   }
 
   const path = `${organizationId}/${productId}/${randomUUID()}.ogg`;
@@ -237,19 +237,19 @@ export async function DELETE(
   if (!authz.ok) return authz.response;
   const t = (text: string) => traduzir(text, authz.user.idioma);
   if (!(await apresentacaoDoCatalogoLigada(createAdminClient(), authz.org.orgId))) {
-    return fail("module_disabled", t("A apresentação do catálogo está desligada nesta empresa."), 422, { requestId });
+    return fail("module_disabled", t("Catalog presentation is turned off for this company."), 422, { requestId });
   }
   const parsedParams = paramsSchema.safeParse(await params);
   const parsedBody = catalogProductPresentationAudioMutationSchema.safeParse(
     await request.json().catch(() => null),
   );
   if (!parsedParams.success || !parsedBody.success) {
-    return fail("validation_failed", t("Dados inválidos."), 422, { requestId });
+    return fail("validation_failed", t("Invalid data."), 422, { requestId });
   }
   const productId = parsedParams.data.id;
   const organizationId = authz.org.orgId;
   if (!(await productExists(organizationId, productId))) {
-    return fail("not_found", t("Produto não encontrado."), 404, { requestId });
+    return fail("not_found", t("Product not found."), 404, { requestId });
   }
 
   let current: CatalogProductPresentationRow | null;

@@ -50,7 +50,7 @@ function productWithPhotos(path = FOTO_JPG): ResolvedCatalogPresentation {
       enabled: true,
       kind: "text",
       title: null,
-      text_content: "Descrição",
+      text_content: "Description",
       use_catalog_photos: true,
       show_price: false,
       audio_storage_path: null,

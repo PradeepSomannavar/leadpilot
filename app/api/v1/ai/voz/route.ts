@@ -134,7 +134,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
 
   const parsed = corpoDoPatch.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return fail("invalid_body", t("corpo inválido"), 422, { requestId, details: parsed.error.issues });
+    return fail("invalid_body", t("invalid body"), 422, { requestId, details: parsed.error.issues });
   }
   const corpo = parsed.data;
 

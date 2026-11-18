@@ -38,7 +38,7 @@ const pool = new pg.Pool({
 });
 
 const DONA = { name: "Dona", phone: "+5511999990000", lid: null };
-const CLIENTE = { name: "Cliente", phone: "+5511888880000", lid: null };
+const CLIENTE = { name: "Client", phone: "+5511888880000", lid: null };
 
 /**
  * Uma conversa com o MESMO roteiro de mensagens, `is_group` parametrizado.
@@ -142,7 +142,7 @@ describe("#2729 — cada recebida do grupo chega ao modelo com quem a escreveu",
     // participante do grupo é colado numa fala que não foi dele.
     const enviada = ctx.messages.find((m) => m.direction === "outbound");
     expect(enviada).toBeDefined();
-    expect(enviada!.sender).toEqual({ name: "Celular", phone: null });
+    expect(enviada!.sender).toEqual({ name: "Mobile", phone: null });
   });
 
   it("controle 1:1: a recebida não carrega participante — o autor é o contato da ficha", async () => {
@@ -151,6 +151,6 @@ describe("#2729 — cada recebida do grupo chega ao modelo com quem a escreveu",
     expect(recebidas.every((m) => !("sender" in m))).toBe(true);
     // A enviada também tem autor aqui, e é o mesmo rótulo da tela (#4580).
     const enviada = ctx.messages.find((m) => m.direction === "outbound");
-    expect(enviada!.sender).toEqual({ name: "Celular", phone: null });
+    expect(enviada!.sender).toEqual({ name: "Mobile", phone: null });
   });
 });

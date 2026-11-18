@@ -190,26 +190,26 @@ test("fechar canal preserva demanda, desfecho explícito e nova entrada volta à
     await page.goto("/login");
     await page.getByLabel(/e-?mail/i).fill(email);
     await page.getByLabel(/senha/i).fill(password);
-    await page.getByRole("button", { name: "Entrar", exact: true }).click();
+    await page.getByRole("button", { name: "Log in", exact: true }).click();
     await page.waitForURL(/\/app(?:\/|$)/);
     await abrirConversa(page, conversation);
     const panel = page.getByTestId("inbox-demandas");
-    await expect(panel.getByText("Demanda vigente neste canal")).toBeVisible(PRAZO_DA_RECARGA);
+    await expect(panel.getByText("Active case in this channel")).toBeVisible(PRAZO_DA_RECARGA);
     await expect(page.getByTestId("inbox-memoria")).toContainText("Preferência de horário");
     // DoD 12 para a issue #908: o rótulo do botão que CRIA o lead provado pela
     // tela, não só em jsdom. O painel é `flex flex-wrap` e o rótulo ficou mais
     // longo — se ele quebrar a fileira ou sumir, é aqui que aparece. Cabe nesta
     // spec, e não numa nova, porque o painel já está montado neste ponto: spec
     // nova custaria mais um login e mais um seed ao relógio do CI.
-    await expect(page.getByRole("button", { name: "Novo negócio", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "New deal", exact: true })).toBeVisible();
     // Fechar não é mais `window.confirm()` (bloqueado em iframe, ignora o
     // tema) — é o `AlertDialog` da casa. O botão que abre e o que confirma
     // têm o MESMO rótulo "Fechar"; o segundo clique escopado ao
     // `alertdialog` é o que desambigua.
-    await page.getByRole("button", { name: "Fechar", exact: true }).click();
+    await page.getByRole("button", { name: "Close", exact: true }).click();
     await page
       .getByRole("alertdialog")
-      .getByRole("button", { name: "Fechar", exact: true })
+      .getByRole("button", { name: "Close", exact: true })
       .click();
     await expect
       .poll(
@@ -226,16 +226,16 @@ test("fechar canal preserva demanda, desfecho explícito e nova entrada volta à
         ?.status,
     ).toBe("open");
     await expect(
-      panel.getByRole("button", { name: "Encerrar demanda", exact: true }),
+      panel.getByRole("button", { name: "Close case", exact: true }),
     ).toBeVisible();
     await page.screenshot({
       path: `${evidence}/task4-conversa-fechada-demanda-aberta.png`,
       fullPage: true,
     });
-    await panel.getByRole("button", { name: "Encerrar demanda", exact: true }).click();
-    await panel.getByLabel("Desfecho da demanda").selectOption("resolvida");
-    await panel.getByRole("button", { name: "Confirmar desfecho", exact: true }).click();
-    await expect(panel).toContainText("Nenhuma demanda aberta.");
+    await panel.getByRole("button", { name: "Close case", exact: true }).click();
+    await panel.getByLabel("Case outcome").selectOption("resolvida");
+    await panel.getByRole("button", { name: "Confirm outcome", exact: true }).click();
+    await expect(panel).toContainText("No open cases.");
     await expect(page.getByTestId("inbox-memoria")).toContainText("Histórico encerrado");
     medidor.marcar("antes_da_entrada_2");
     await inbound("Voltei para novo atendimento");
@@ -244,12 +244,12 @@ test("fechar canal preserva demanda, desfecho explícito e nova entrada volta à
     // com a MESMA rajada de buscas canceladas) foi o servidor demorando ~4s em
     // pedidos que nunca são cancelados — causa não explicada, issue #2399.
     // O prazo explícito ainda reprova o painel que nunca atualiza.
-    await expect(panel.getByText("Demanda vigente neste canal")).toBeVisible(PRAZO_DA_RECARGA);
+    await expect(panel.getByText("Active case in this channel")).toBeVisible(PRAZO_DA_RECARGA);
     medidor.marcar("depois_da_asseracao_240");
     await page.goto("/app/inbox?filter=unassigned");
     await page.getByText("Voltei para novo atendimento", { exact: true }).first().click();
     await expect(
-      page.getByTestId("inbox-demandas").getByText("Demanda vigente neste canal"),
+      page.getByTestId("inbox-demandas").getByText("Active case in this channel"),
     ).toBeVisible(PRAZO_DA_RECARGA);
     const current = await db
       .from("conversations")
@@ -258,13 +258,13 @@ test("fechar canal preserva demanda, desfecho explícito e nova entrada volta à
       .single();
     expect(current.data?.current_demanda_id).not.toBe(demand);
     expect(current.data?.status).toBe("open");
-    await page.getByRole("button", { name: "Assumir", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Liberar", exact: true })).toBeVisible();
-    await expect(page.getByText("Sem responsável", { exact: true })).toHaveCount(0);
+    await page.getByRole("button", { name: "Take over", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Release", exact: true })).toBeVisible();
+    await expect(page.getByText("No owner", { exact: true })).toHaveCount(0);
     await page
-      .getByRole("textbox", { name: "Mensagem", exact: true })
+      .getByRole("textbox", { name: "Message", exact: true })
       .fill("Olá, vamos cuidar deste novo atendimento.");
-    await page.getByRole("button", { name: "Enviar", exact: true }).click();
+    await page.getByRole("button", { name: "Send", exact: true }).click();
     await expect.poll(() => hits.filter((url) => url.includes("sendText")).length).toBe(1);
     await expect(
       page.getByText("Olá, vamos cuidar deste novo atendimento.", { exact: true }).first(),
@@ -272,10 +272,10 @@ test("fechar canal preserva demanda, desfecho explícito e nova entrada volta à
     const box = await page.getByTestId("inbox-demandas").boundingBox();
     expect(box?.width).toBeGreaterThan(150);
     await page.screenshot({ path: `${evidence}/task4-reaberto-respondido.png`, fullPage: true });
-    await page.getByRole("button", { name: "Fechar", exact: true }).click();
+    await page.getByRole("button", { name: "Close", exact: true }).click();
     await page
       .getByRole("alertdialog")
-      .getByRole("button", { name: "Fechar", exact: true })
+      .getByRole("button", { name: "Close", exact: true })
       .click();
     await expect
       .poll(
@@ -290,12 +290,12 @@ test("fechar canal preserva demanda, desfecho explícito e nova entrada volta à
     await page.goto("/app/ai/cases");
     await page.getByTestId("case-item").filter({ hasText: "Caso de atendimento anterior" }).click();
     await page.getByRole("radio", { name: /Não consigo — passar pra humano/ }).click();
-    await page.getByPlaceholder("Escreva sua resposta para a IA...").fill("Resposta registrada após mudança do atendimento");
-    await page.getByRole("button", { name: "Enviar", exact: true }).click();
-    await expect(page.getByText("Resposta registrada; não repassada porque o atendimento mudou. Revise a conversa.", { exact: true })).toBeVisible();
+    await page.getByPlaceholder("Write your response for the AI...").fill("Resposta registrada após mudança do atendimento");
+    await page.getByRole("button", { name: "Send", exact: true }).click();
+    await expect(page.getByText("Response recorded; not forwarded because the conversation changed. Review the conversation.", { exact: true })).toBeVisible();
     expect(hits.filter((url) => url.includes("sendText"))).toHaveLength(1);
     await page.goto("/app/ai/inbox");
-    await expect(page.getByRole("heading", { name: "Central de avisos" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Notification center" })).toBeVisible();
     await expect(page.getByTestId("inbox-item")).toContainText("Resposta registrada; atendimento mudou");
     await page.screenshot({ path: `${evidence}/task4-caso-obsoleto-aviso.png`, fullPage: true });
     await abrirConversa(page, conversation);
@@ -305,7 +305,7 @@ test("fechar canal preserva demanda, desfecho explícito e nova entrada volta à
     await expect(page.getByTestId("inbox-memoria")).toContainText("Historial cerrado — sin tareas pendientes", PRAZO_DA_RECARGA);
     await expect(page.getByTestId("inbox-memoria")).toContainText("Resuelto");
     await page.screenshot({ path: `${evidence}/task4-historico-es.png`, fullPage: true });
-    await page.getByRole("button", { name: "Reabrir", exact: true }).click();
+    await page.getByRole("button", { name: "Reopen", exact: true }).click();
     await expect.poll(async () => (await db.from("conversations").select("status").eq("organization_id",org).eq("id",conversation).single()).data?.status).toBe("open");
     await page.getByRole("button", { name: "Cerrar", exact: true }).click();
     await page
@@ -328,13 +328,13 @@ test("fechar canal preserva demanda, desfecho explícito e nova entrada volta à
 test("silêncio consulta proveniência real pelo PostgREST: legado e reabertura não viram nova autorização", async () => {
   const org = await insert("organizations", { slug: `silence-${randomUUID()}`, display_name: "Silêncio local", legal_name: "Silêncio local" });
   try {
-    const contact = await insert("contacts", { organization_id: org, name: "Silêncio", phone_number: "+5511988776554" });
+    const contact = await insert("contacts", { organization_id: org, name: "Silence", phone_number: "+5511988776554" });
     const session = await insert("channel_sessions", { organization_id: org, waha_session_name: randomUUID(), status: "WORKING", webhook_secret_encrypted: "\\x00" });
     const conversation = await insert("conversations", { organization_id: org, contact_id: contact, channel_session_id: session, status: "open" });
     const rpc = async (name: string, args: Record<string, unknown>) => { const result = await db.rpc(name, args); if (result.error) throw result.error; return result.data; };
     const inbound = async (at: string) => {
-      const id = await insert("messages", { organization_id: org, contact_id: contact, conversation_id: conversation, channel_session_id: session, type: "text", direction: "inbound", status: "received", sent_via: "ai", sent_at: at, body: "Mensagem" });
-      await rpc("fn_mark_conversation_message", { p_conv: conversation, p_direction: "inbound", p_preview: "Mensagem", p_at: at });
+      const id = await insert("messages", { organization_id: org, contact_id: contact, conversation_id: conversation, channel_session_id: session, type: "text", direction: "inbound", status: "received", sent_via: "ai", sent_at: at, body: "Message" });
+      await rpc("fn_mark_conversation_message", { p_conv: conversation, p_direction: "inbound", p_preview: "Message", p_at: at });
       return id;
     };
     const old = await inbound(new Date(Date.now() - 600_000).toISOString());

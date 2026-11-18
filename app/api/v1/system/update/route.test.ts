@@ -100,7 +100,7 @@ it("a recusa nomeia as duas saídas da preparação: quem pediu retoma, qualquer
     new NextRequest("http://localhost/api/v1/system/update", { method: "POST" }),
   );
   const { error } = await response.json();
-  expect(error.message).toContain("Atividade recente");
+  expect(error.message).toContain("Recent activity");
   expect(error.message).toContain("quem pediu pode retomar o pedido");
   expect(error.message).toContain("qualquer responsável pela instalação pode cancelá-lo");
 });
@@ -117,7 +117,7 @@ it("não disfarça falha de infraestrutura como conflito de extensão", async ()
 it("support_readonly não dispara atualização: 403 forbidden_scope, nada gravado", async () => {
   const { EscritaDePlatformAdminNegada } = await import("@/lib/auth/requirePlatformAdmin");
   mocks.escrita.mockRejectedValueOnce(
-    new EscritaDePlatformAdminNegada("forbidden_scope", "somente leitura"),
+    new EscritaDePlatformAdminNegada("forbidden_scope", "read-only"),
   );
   const response = await POST(
     new NextRequest("http://localhost/api/v1/system/update", { method: "POST" }),
@@ -219,7 +219,7 @@ it("a volta também obedece a cerca de atualização em andamento", async () => 
   );
   const res = await POST(reqDeVolta());
   expect(res.status).toBe(409);
-  expect((await res.json()).error.message).toContain("Já existe uma atualização em andamento.");
+  expect((await res.json()).error.message).toContain("An update is already in progress.");
   expect(mocks.audit).not.toHaveBeenCalled();
 });
 
@@ -350,7 +350,7 @@ it("a força também obedece a cerca de atualização em andamento", async () =>
   );
   const res = await POST(reqDeForca());
   expect(res.status).toBe(409);
-  expect((await res.json()).error.message).toContain("Já existe uma atualização em andamento.");
+  expect((await res.json()).error.message).toContain("An update is already in progress.");
   expect(logger.info).not.toHaveBeenCalled();
   expect(mocks.audit).not.toHaveBeenCalled();
 });

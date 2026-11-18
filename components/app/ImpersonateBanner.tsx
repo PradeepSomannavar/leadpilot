@@ -77,18 +77,18 @@ export function ImpersonateBanner({
     >
       <span>
         {ended
-          ? t("Acompanhamento encerrado")
+          ? t("Assist session ended")
           : impersonating.agencyId
-            ? t("Administrando cliente da agência")
-            : t("Suporte à organização")}{" "}
+            ? t("Managing an agency client")
+            : t("Organization support")}{" "}
         <strong>{impersonating.tenantName}</strong>
         {!ended &&
           (impersonating.accessMode === "support_readonly"
-            ? ` — ${t("Somente leitura")}`
-            : ` — ${t("Edição permitida")}`)}
+            ? ` — ${t("Read only")}`
+            : ` — ${t("Editing allowed")}`)}
       </span>
       <Button size="sm" variant="outline" onClick={handleEnd} disabled={busy || !hidratado}>
-        {impersonating.agencyId ? t("Voltar à agência") : t("Sair do acompanhamento")}
+        {impersonating.agencyId ? t("Back to the agency") : t("Exit assist session")}
       </Button>
     </div>
   );

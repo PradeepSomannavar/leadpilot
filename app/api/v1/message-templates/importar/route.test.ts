@@ -222,7 +222,7 @@ describe("POST /message-templates/importar", () => {
         blueprint([
           { titulo: "Boas-vindas", corpo: "Olá!", atalho: "bv", mostrar_na_barra: true },
           // `ordem` forjada no arquivo é ignorada: quem manda é a posição.
-          { titulo: "Preço", corpo: "R$ ...", ordem: 137.5 },
+          { titulo: "Price", corpo: "R$ ...", ordem: 137.5 },
         ]),
       ),
     );
@@ -253,7 +253,7 @@ describe("POST /message-templates/importar", () => {
       {
         organization_id: ORG,
         owner_user_id: null,
-        title: "Preço",
+        title: "Price",
         body: "R$ ...",
         shortcut: null,
         mostrar_na_barra: true,
@@ -268,7 +268,7 @@ describe("POST /message-templates/importar", () => {
       { organization_id: ORG, owner_user_id: null, title: "Já existe", body: "", shortcut: null },
     ]);
 
-    const res = await POST(await pedido(blueprint([{ titulo: "Nova", corpo: "x" }])));
+    const res = await POST(await pedido(blueprint([{ titulo: "New", corpo: "x" }])));
 
     expect(res.status).toBe(409);
     expect((await res.json()).error.code).toBe("state_conflict");
@@ -501,7 +501,7 @@ describe("POST /message-templates/importar", () => {
       await pedido(
         blueprint([
           { titulo: "Script interno", corpo: "texto sensível" },
-          { titulo: "Áudio", corpo: "" },
+          { titulo: "Audio", corpo: "" },
         ]),
       ),
     );

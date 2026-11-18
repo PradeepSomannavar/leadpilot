@@ -57,7 +57,7 @@ describe("cancelamento atualiza as duas leituras do follow-up", () => {
     await waitFor(() => expect(result.current.dossie.data?.status).toBe("cancelled"));
     await waitFor(() => expect(result.current.fila.data?.pages[0]?.data[0]?.status).toBe("cancelled"));
     expect(post).toHaveBeenCalledWith(`/api/v1/ai/followups/enrollments/${ID}/cancel`, {});
-    expect(sucesso).toHaveBeenCalledWith("Follow-up cancelado.");
+    expect(sucesso).toHaveBeenCalledWith("Follow-up canceled.");
   });
 
   it("recusa do servidor conserva o estado lido e mostra o erro", async () => {

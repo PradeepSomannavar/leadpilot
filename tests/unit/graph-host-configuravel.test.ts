@@ -79,7 +79,7 @@ function corpoDaResposta(url: string): unknown {
   if (url.includes("/events")) return { events_received: 1 };
   if (url.includes("message_templates")) return { data: [] };
   if (url.includes("/subscribed_apps")) return { success: true };
-  return { display_phone_number: "5541999999999", verified_name: "Canal", quality_rating: "GREEN" };
+  return { display_phone_number: "5541999999999", verified_name: "Channel", quality_rating: "GREEN" };
 }
 
 beforeEach(() => {

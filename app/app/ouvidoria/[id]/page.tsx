@@ -43,15 +43,15 @@ import { MudarStatus } from "./_status";
  * bom: a tela oferece exatamente o que a action aceita, sem cópia da régua.
  */
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Ouvidoria" };
+export const metadata: Metadata = { title: "Ombudsman" };
 
 const CANAL_ROTULO: Record<CanalDaOuvidoria, string> = {
   whatsapp: "WhatsApp",
-  web: "Site",
-  email: "E-mail",
-  telefone: "Telefone",
-  presencial: "Presencial",
-  outro: "Outro",
+  web: "Website",
+  email: "Email",
+  telefone: "Phone",
+  presencial: "In person",
+  outro: "Other",
 };
 
 /**
@@ -59,9 +59,9 @@ const CANAL_ROTULO: Record<CanalDaOuvidoria, string> = {
  * passa por `t()` — traduzir `em_analise` daria "em_analise" em qualquer idioma.
  */
 const STATUS_ROTULO: Record<StatusDaOuvidoria, string> = {
-  recebida: "Recebida",
-  em_analise: "Em análise",
-  concluida: "Concluída",
+  recebida: "Received",
+  em_analise: "Under review",
+  concluida: "Completed",
 };
 
 function dataLegivel(iso: string, idioma: Idioma): string {
@@ -89,14 +89,14 @@ export default async function ManifestacaoDaOuvidoriaPage({
   if (!resultado.ok) {
     return (
       <main className="flex h-full flex-col gap-4 md:p-6">
-        <h1 className="text-2xl font-semibold tracking-tight">{t("Ouvidoria")}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("Ombudsman")}</h1>
         <p className="text-sm text-muted-foreground">
           {resultado.error === "not_found"
-            ? t("Manifestação não encontrada.")
-            : t("Não foi possível carregar a manifestação.")}
+            ? t("Submission not found.")
+            : t("We couldn't load the submission.")}
         </p>
         <Button asChild variant="outline" size="sm" className="w-fit">
-          <Link href="/app/ouvidoria">{t("Voltar para a lista")}</Link>
+          <Link href="/app/ouvidoria">{t("Back to the list")}</Link>
         </Button>
       </main>
     );
@@ -109,18 +109,18 @@ export default async function ManifestacaoDaOuvidoriaPage({
     <main className="flex h-full flex-col gap-6 md:p-6">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs text-muted-foreground">{t("Protocolo")}</p>
+          <p className="text-xs text-muted-foreground">{t("Protocol")}</p>
           <h1 className="font-mono text-xl font-semibold tracking-tight">{m.protocolo}</h1>
         </div>
         <Button asChild variant="ghost" size="sm" className="text-xs">
-          <Link href="/app/ouvidoria">{t("Voltar para a lista")}</Link>
+          <Link href="/app/ouvidoria">{t("Back to the list")}</Link>
         </Button>
       </header>
 
       <Card className="flex flex-col gap-4 p-4">
         <dl className="grid grid-cols-2 gap-3 text-sm md:grid-cols-4">
           <div>
-            <dt className="text-xs text-muted-foreground">{t("Canal")}</dt>
+            <dt className="text-xs text-muted-foreground">{t("Channel")}</dt>
             <dd>{t(CANAL_ROTULO[m.canal] ?? m.canal)}</dd>
           </div>
           <div>
@@ -132,17 +132,17 @@ export default async function ManifestacaoDaOuvidoriaPage({
             </dd>
           </div>
           <div>
-            <dt className="text-xs text-muted-foreground">{t("Recebida em")}</dt>
+            <dt className="text-xs text-muted-foreground">{t("Received on")}</dt>
             <dd className="whitespace-nowrap">{dataLegivel(m.createdAt, acesso.user.idioma)}</dd>
           </div>
           <div>
-            <dt className="text-xs text-muted-foreground">{t("Última atualização")}</dt>
+            <dt className="text-xs text-muted-foreground">{t("Last update")}</dt>
             <dd className="whitespace-nowrap">{dataLegivel(m.updatedAt, acesso.user.idioma)}</dd>
           </div>
         </dl>
 
         <div className="flex flex-col gap-2 border-t border-border pt-4">
-          <h2 className="text-sm font-medium">{t("Relato")}</h2>
+          <h2 className="text-sm font-medium">{t("Account")}</h2>
           {/* O texto é o dado sigiloso: sai como foi registrado, sem resumo e
               sem reescrita. `whitespace-pre-wrap` porque a quebra de linha de
               quem escreveu é parte do relato. */}

@@ -133,7 +133,7 @@ describe("auditoria das rotas de material do acervo", () => {
 
   it("enviar arquivo: registra ai.knowledge_source_created", async () => {
     const form = new FormData();
-    form.set("name", "Política de troca");
+    form.set("name", "Exchange policy");
     form.set("file", new File([TEXTO_SECRETO], "politica.md", { type: "text/markdown" }));
     const res = await enviarArquivo(
       new NextRequest("http://localhost/api/v1/ai/knowledge/sources/upload", { method: "POST", body: form }),

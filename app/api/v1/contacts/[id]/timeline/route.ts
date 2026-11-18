@@ -51,7 +51,7 @@ export async function GET(
     return fail("unauthenticated", "Auth required.", 401, { requestId });
   }
   const authUser = await loadAuthUser();
-  const t = (texto: string) => traduzir(texto, authUser?.idioma ?? "pt-BR");
+  const t = (texto: string) => traduzir(texto, authUser?.idioma ?? "en");
 
   const url = new URL(req.url);
   const types = url.searchParams.getAll("type").filter(Boolean);
@@ -63,7 +63,7 @@ export async function GET(
   if (cursorRaw) {
     cursor = decodeCursor(cursorRaw);
     if (!cursor) {
-      return fail("invalid_cursor", t("Cursor inválido."), 400, { requestId });
+      return fail("invalid_cursor", t("Invalid cursor."), 400, { requestId });
     }
   }
 
@@ -74,7 +74,7 @@ export async function GET(
     .eq("id", contactId)
     .maybeSingle();
   if (cErr) return fail("internal_error", cErr.message, 500, { requestId });
-  if (!contactRow) return fail("not_found", t("Contato não encontrado."), 404, { requestId });
+  if (!contactRow) return fail("not_found", t("Contact not found."), 404, { requestId });
 
   // Resolve owned lead ids first.
   const { data: leadRows, error: lErr } = await supabase

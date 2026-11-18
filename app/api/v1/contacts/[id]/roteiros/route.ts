@@ -44,7 +44,7 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
   if (!authz.ok) return authz.response;
   const t = (texto: string) => traduzir(texto, authz.user.idioma);
   if (!(await moduloLigado(createAdminClient(), "fluxos_atendimento"))) {
-    return fail("not_found", t("Recurso não encontrado."), 404, { requestId });
+    return fail("not_found", t("Resource not found."), 404, { requestId });
   }
 
   const supabase = await createClient();
@@ -55,7 +55,7 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
     .eq("id", id)
     .maybeSingle();
   if (contatoErr) return fail("internal_error", contatoErr.message, 500, { requestId });
-  if (!contato) return fail("not_found", t("Contato não encontrado."), 404, { requestId });
+  if (!contato) return fail("not_found", t("Contact not found."), 404, { requestId });
   // Anonimizado: as respostas foram apagadas e o que sobra (nome do roteiro,
   // datas) é histórico de uma pessoa que pediu para sair. Nenhuma tela mostra —
   // a ficha e o painel da conversa passam os dois por aqui.

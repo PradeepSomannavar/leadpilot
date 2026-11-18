@@ -274,7 +274,7 @@ describe('graph-schema', () => {
       it('accepts extra redações no mesmo passo', () => {
         const result = actionConfigSchema.safeParse({
           mode: 'text',
-          body: 'Oi {{primeiro_nome}}, tudo bem?',
+          body: 'Hi {{primeiro_nome}}, how are you?',
           variacoes: ['Olá {{primeiro_nome}}! Como você está?', '{{primeiro_nome}}, posso te chamar?'],
         });
         expect(result.success).toBe(true);
@@ -300,7 +300,7 @@ describe('graph-schema', () => {
         const node = {
           id: 'action-1',
           type: 'action',
-          label: 'Mensagem',
+          label: 'Message',
           position: { x: 0, y: 0 },
           config: { mode: 'text', body: 'Oi', variacoes: ['Olá'] },
         };
@@ -575,7 +575,7 @@ describe('graph-schema', () => {
 
   describe('collectConfigSchema (pergunta do fluxo de atendimento)', () => {
     it('aceita uma pergunta mínima e aplica os defaults', () => {
-      const result = collectConfigSchema.safeParse({ key: 'cidade', label: 'Cidade' });
+      const result = collectConfigSchema.safeParse({ key: 'cidade', label: 'City' });
       expect(result.success).toBe(true);
       if (result.success) {
         expect(result.data.type).toBe('text');
@@ -585,14 +585,14 @@ describe('graph-schema', () => {
     });
 
     it('recusa chave com maiúscula (o CHECK do banco é minúsculo)', () => {
-      const result = collectConfigSchema.safeParse({ key: 'Cidade', label: 'Cidade' });
+      const result = collectConfigSchema.safeParse({ key: 'City', label: 'City' });
       expect(result.success).toBe(false);
     });
 
     it('tipo select exige opções', () => {
-      expect(collectConfigSchema.safeParse({ key: 'cor', label: 'Cor', type: 'select' }).success).toBe(false);
+      expect(collectConfigSchema.safeParse({ key: 'cor', label: 'Color', type: 'select' }).success).toBe(false);
       expect(
-        collectConfigSchema.safeParse({ key: 'cor', label: 'Cor', type: 'select', options: ['Azul'] }).success,
+        collectConfigSchema.safeParse({ key: 'cor', label: 'Color', type: 'select', options: ['Blue'] }).success,
       ).toBe(true);
     });
   });
@@ -643,8 +643,8 @@ describe('graph-schema', () => {
 
   describe('flowGraphSchema.settings (configurações do fluxo)', () => {    const grafoMinimo = (settings?: unknown) => ({
       nodes: [
-        { id: 't', type: 'trigger', label: 'Início', position: { x: 0, y: 0 }, config: {} },
-        { id: 'e', type: 'end', label: 'Fim', position: { x: 0, y: 0 }, config: { outcome: 'converted' } },
+        { id: 't', type: 'trigger', label: 'Start', position: { x: 0, y: 0 }, config: {} },
+        { id: 'e', type: 'end', label: 'End', position: { x: 0, y: 0 }, config: { outcome: 'converted' } },
       ],
       edges: [],
       ...(settings === undefined ? {} : { settings }),
@@ -831,7 +831,7 @@ describe('graph-schema', () => {
 
     it('accepts match_reply with save_to and if_exists', () => {
       const result = matchReplyConfigSchema.safeParse({
-        branches: [{ id: 'br_sim', label: 'Sim', op: 'contains', pattern: 'sim' }],
+        branches: [{ id: 'br_sim', label: 'Yes', op: 'contains', pattern: 'sim' }],
         grace_timeout_ms: 900_000,
         save_to: { kind: 'lead_custom', key: 'endereco' },
         if_exists: 'confirm',
@@ -846,7 +846,7 @@ describe('graph-schema', () => {
         label: 'Casar texto',
         position: { x: 300, y: 300 },
         config: {
-          branches: [{ id: 'br_sim', label: 'Sim', op: 'contains', pattern: 'sim' }],
+          branches: [{ id: 'br_sim', label: 'Yes', op: 'contains', pattern: 'sim' }],
           grace_timeout_ms: 900_000,
         },
       });
@@ -860,7 +860,7 @@ describe('graph-schema', () => {
         label: 'Casar texto',
         position: { x: 0, y: 0 },
         config: {
-          branches: [{ id: 'br_sim', label: 'Sim', op: 'eq', pattern: 'ok' }],
+          branches: [{ id: 'br_sim', label: 'Yes', op: 'eq', pattern: 'ok' }],
           grace_timeout_ms: 899_999,
         },
       });
@@ -1284,7 +1284,7 @@ describe('graph-schema', () => {
    */
   const LEGACY_V1_GRAPH = {
     nodes: [
-      { id: 't1', type: 'trigger', label: 'Início', position: { x: 0, y: 0 }, config: {} },
+      { id: 't1', type: 'trigger', label: 'Start', position: { x: 0, y: 0 }, config: {} },
       {
         id: 'a1',
         type: 'action',
@@ -1319,7 +1319,7 @@ describe('graph-schema', () => {
       {
         id: 'e1',
         type: 'end',
-        label: 'Fim',
+        label: 'End',
         position: { x: 0, y: 480 },
         config: { outcome: 'exhausted' },
       },
@@ -1369,12 +1369,12 @@ describe('graph-schema', () => {
         { id: 'frio', label: 'frio', check: null, kind: 'match', condition: { type: 'class_match', value: 'frio' } },
         {
           id: NO_REPLY_BRANCH_ID,
-          label: 'Sem resposta',
+          label: 'No response',
           check: null,
           kind: 'match',
           condition: { type: 'class_match', value: 'no_reply' },
         },
-        { id: FALLBACK_BRANCH_ID, label: 'Outros casos', check: null, kind: 'fallback', condition: { type: 'always' } },
+        { id: FALLBACK_BRANCH_ID, label: 'Other cases', check: null, kind: 'fallback', condition: { type: 'always' } },
       ]);
     });
 
@@ -1383,19 +1383,19 @@ describe('graph-schema', () => {
       expect(nodeBranches(node)).toStrictEqual([
         {
           id: CONDITION_TRUE_BRANCH_ID,
-          label: 'Sim',
+          label: 'Yes',
           check: null,
           kind: 'match',
           condition: { type: 'cond_result', value: true },
         },
         {
           id: CONDITION_FALSE_BRANCH_ID,
-          label: 'Não',
+          label: 'No',
           check: null,
           kind: 'match',
           condition: { type: 'cond_result', value: false },
         },
-        { id: FALLBACK_BRANCH_ID, label: 'Outros casos', check: null, kind: 'fallback', condition: { type: 'always' } },
+        { id: FALLBACK_BRANCH_ID, label: 'Other cases', check: null, kind: 'fallback', condition: { type: 'always' } },
       ]);
     });
 
@@ -1419,7 +1419,7 @@ describe('graph-schema', () => {
         { type: 'ai_classify', config: { classes: ['Interessado'], grace_timeout_ms: 900_000, target: 'last_reply' } },
         {
           type: 'match_reply',
-          config: { branches: [{ id: 'br_sim', label: 'Sim', op: 'eq', pattern: 'sim' }], grace_timeout_ms: 900_000 },
+          config: { branches: [{ id: 'br_sim', label: 'Yes', op: 'eq', pattern: 'sim' }], grace_timeout_ms: 900_000 },
         },
         { type: 'repeat', config: { max_count: 12 } },
       ];
@@ -1427,7 +1427,7 @@ describe('graph-schema', () => {
         const branches = nodeBranches(node);
         expect(branches.length, `${node.type} devia ter mais de uma saída`).toBeGreaterThan(1);
         const escape = branches.find((b) => b.kind === 'fallback')!;
-        expect(escape.label, `escape do ${node.type}`).toBe('Outros casos');
+        expect(escape.label, `escape do ${node.type}`).toBe('Other cases');
       }
 
       const porRegra = nodeBranches({
@@ -1438,7 +1438,7 @@ describe('graph-schema', () => {
           checks: [{ id: 'regra-1', field: 'tag', op: 'eq', value: 'vip' }],
         },
       });
-      expect(porRegra.find((b) => b.kind === 'fallback')!.label).toBe('Nenhuma delas');
+      expect(porRegra.find((b) => b.kind === 'fallback')!.label).toBe('None of them');
     });
 
     it('leaves a node with a single output with exactly one branch: the fallback', () => {
@@ -1446,7 +1446,7 @@ describe('graph-schema', () => {
       for (const id of ['t1', 'a1', 'e1']) {
         const branches = nodeBranches(graph.nodes.find((n) => n.id === id)!);
         expect(branches).toStrictEqual([
-          { id: FALLBACK_BRANCH_ID, label: 'Sempre', check: null, kind: 'fallback', condition: { type: 'always' } },
+          { id: FALLBACK_BRANCH_ID, label: 'Always', check: null, kind: 'fallback', condition: { type: 'always' } },
         ]);
       }
     });
@@ -1616,7 +1616,7 @@ describe('graph-schema', () => {
           },
           {
             id: FALLBACK_BRANCH_ID,
-            label: 'Nenhuma delas',
+            label: 'None of them',
             check: null,
             kind: 'fallback',
             condition: { type: 'always' },
@@ -1663,12 +1663,12 @@ describe('graph-schema', () => {
         const node = flowNodeSchema.parse({
           id: 'mr1',
           type: 'match_reply',
-          label: 'Texto',
+          label: 'Text',
           position: { x: 0, y: 0 },
           config: {
             branches: [
-              { id: 'br_sim', label: 'Sim', op: 'eq', pattern: 'sim' },
-              { id: 'br_nao', label: 'Não', op: 'contains', pattern: 'nao' },
+              { id: 'br_sim', label: 'Yes', op: 'eq', pattern: 'sim' },
+              { id: 'br_nao', label: 'No', op: 'contains', pattern: 'nao' },
             ],
             grace_timeout_ms: 900_000,
           },

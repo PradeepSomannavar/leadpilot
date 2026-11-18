@@ -33,7 +33,7 @@ describe("POST /api/v1/pipelines/[id]/stages", () => {
     });
     const db = makeDb({ stages: funil() });
     const { POST } = await import("./route");
-    const res = await POST(reqPost({ name: "Retorno" }), ctx);
+    const res = await POST(reqPost({ name: "Follow-up" }), ctx);
     expect(res.status).toBe(401);
     expect(db.escritas).toEqual([]);
   });
@@ -47,7 +47,7 @@ describe("POST /api/v1/pipelines/[id]/stages", () => {
     authOk();
     makeDb({ stages: funil() });
     const { POST } = await import("./route");
-    await POST(reqPost({ name: "Retorno" }), ctx);
+    await POST(reqPost({ name: "Follow-up" }), ctx);
     expect(vi.mocked(requireRole).mock.calls[0]?.[0]).toBe("manager");
   });
 
@@ -63,7 +63,7 @@ describe("POST /api/v1/pipelines/[id]/stages", () => {
       stages: funil().map((e) => ({ ...e, organization_id: OUTRA_ORG })),
     });
     const { POST } = await import("./route");
-    const res = await POST(reqPost({ name: "Retorno" }), ctx);
+    const res = await POST(reqPost({ name: "Follow-up" }), ctx);
 
     expect(res.status).toBe(404);
     expect(db.escritas).toEqual([]);
@@ -119,10 +119,10 @@ describe("POST /api/v1/pipelines/[id]/stages", () => {
 
     const body = (await res.json()) as { data: { etapas: Array<{ id: string; name: string }> } };
     expect(body.data.etapas.map((e) => e.name)).toEqual([
-      "Novo",
-      "Proposta",
+      "New",
+      "Proposal",
       "Pago",
-      "Cancelado",
+      "Canceled",
       "Pós-venda",
     ]);
   });
@@ -137,7 +137,7 @@ describe("POST /api/v1/pipelines/[id]/stages", () => {
       ],
     });
     const { POST } = await import("./route");
-    const res = await POST(reqPost({ name: "Retorno" }), ctx);
+    const res = await POST(reqPost({ name: "Follow-up" }), ctx);
 
     expect(res.status).toBe(201);
     expect(db.escritas[0]?.patch).toMatchObject({ slug: "retorno-2" });
@@ -147,7 +147,7 @@ describe("POST /api/v1/pipelines/[id]/stages", () => {
     authOk();
     makeDb({ stages: funil() });
     const { POST } = await import("./route");
-    await POST(reqPost({ name: "Retorno" }), ctx);
+    await POST(reqPost({ name: "Follow-up" }), ctx);
 
     expect(vi.mocked(audit)).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -168,12 +168,12 @@ describe("POST /api/v1/pipelines/[id]/stages", () => {
       }),
     });
     const { POST } = await import("./route");
-    const res = await POST(reqPost({ name: "Retorno" }), ctx);
+    const res = await POST(reqPost({ name: "Follow-up" }), ctx);
 
     expect(res.status).toBe(409);
     const body = (await res.json()) as { error: { code: string; message: string } };
     expect(body.error.code).toBe("state_conflict");
-    expect(body.error.message).toContain("Retorno");
+    expect(body.error.message).toContain("Follow-up");
     // Sem esta metade, um 500 devolvendo a mensagem crua do Postgres também
     // conteria o nome da etapa e passaria: é o `not.toContain` que separa
     // "mensagem escrita para o usuário" de "vazamento do banco".
@@ -188,7 +188,7 @@ describe("POST /api/v1/pipelines/[id]/stages", () => {
       writeError: () => ({ code: "08006", message: "connection failure" }),
     });
     const { POST } = await import("./route");
-    const res = await POST(reqPost({ name: "Retorno" }), ctx);
+    const res = await POST(reqPost({ name: "Follow-up" }), ctx);
     expect(res.status).toBe(500);
     expect(audit).not.toHaveBeenCalled();
   });

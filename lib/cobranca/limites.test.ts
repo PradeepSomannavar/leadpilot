@@ -21,7 +21,7 @@ import {
 describe("traduzirLimiteDoPlano", () => {
   it("⭐ o PT402 do gatilho de canais vira 409 plan_limit_reached com o número", () => {
     expect(
-      traduzirLimiteDoPlano({ code: "PT402", message: "limite_do_plano:canais:2" }, "pt-BR"),
+      traduzirLimiteDoPlano({ code: "PT402", message: "limite_do_plano:canais:2" }, "en"),
     ).toEqual({
       code: "plan_limit_reached",
       message:
@@ -41,24 +41,16 @@ describe("traduzirLimiteDoPlano", () => {
     { code: "23505", message: "duplicate key value" },
     { code: "PT402", message: 42 },
   ])("%j não é limite do plano", (erro) => {
-    expect(traduzirLimiteDoPlano(erro, "pt-BR")).toBeNull();
+    expect(traduzirLimiteDoPlano(erro, "en")).toBeNull();
   });
 
-  it("as duas frases têm espanhol", () => {
-    expect(mensagemDoLimite("assentos", 5, "es")).toBe(
-      "Tu plan permite 5 personas y todas las plazas están ocupadas. Revoca el acceso de alguien en Equipo o cambia de plan en Configuración › Plan y facturación.",
-    );
-    expect(mensagemDoLimite("canais", 1, "es")).toBe(
-      "Tu plan permite 1 número conectado. Elimina un número en Conexiones o cambia de plan en Configuración › Plan y facturación.",
-    );
-  });
 
   it("teto 1 fala no singular — plano de uma pessoa só é comum, e '1 pessoas' é a tela dizendo que ninguém a leu", () => {
-    expect(mensagemDoLimite("assentos", 1, "pt-BR")).toBe(
-      "Seu plano permite 1 pessoa e a vaga está ocupada. Revogue o acesso de alguém em Equipe ou troque de plano em Configurações › Plano e cobrança.",
+    expect(mensagemDoLimite("assentos", 1, "en")).toBe(
+      "Your plan allows 1 person and the seat is taken. Revoke someone's access in Team or change plans in Settings › Plan and billing.",
     );
-    expect(mensagemDoLimite("canais", 1, "pt-BR")).toBe(
-      "Seu plano permite 1 número conectado. Exclua um número em Conexões ou troque de plano em Configurações › Plano e cobrança.",
+    expect(mensagemDoLimite("canais", 1, "en")).toBe(
+      "Your plan allows 1 connected number. Delete a number in Connections or change plans in Settings › Plan and billing.",
     );
   });
 });

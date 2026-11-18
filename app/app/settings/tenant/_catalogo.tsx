@@ -29,14 +29,14 @@ export function CatalogoDaEmpresaForm({ inicial }: { inicial: Chaves }) {
       (Object.keys(chaves) as (keyof Chaves)[]).filter((k) => chaves[k] !== salvo[k]).map((k) => [k, chaves[k]]),
     );
     if (Object.keys(mudou).length === 0) {
-      toast.success(t("Catálogo salvo."));
+      toast.success(t("Catalog saved."));
       return;
     }
     startTransition(async () => {
       try {
         await apiClient.patch("/api/v1/settings/catalogo", mudou);
         setSalvo(chaves);
-        toast.success(t("Catálogo salvo."));
+        toast.success(t("Catalog saved."));
       } catch (e) {
         showApiError(e);
       }
@@ -45,7 +45,7 @@ export function CatalogoDaEmpresaForm({ inicial }: { inicial: Chaves }) {
 
   return (
     <Card className="space-y-3 p-4">
-      <h2 className="text-sm font-medium">{t("Catálogo")}</h2>
+      <h2 className="text-sm font-medium">{t("Catalog")}</h2>
       <label className="flex items-start gap-2 text-sm">
         <input
           type="checkbox"
@@ -55,10 +55,10 @@ export function CatalogoDaEmpresaForm({ inicial }: { inicial: Chaves }) {
           data-testid="catalogo-apresentacao-ligada"
         />
         <span>
-          {t("Usar a apresentação de produtos pela IA")}
+          {t("Use AI product presentations")}
           <span className="block text-xs text-muted-foreground">
             {t(
-              "Cada produto pode ter uma apresentação própria, em texto ou áudio, com fotos e preço, que o atendente de IA envia em sequência. Desligar esconde a seção, mas não apaga o que já foi cadastrado.",
+              "Each product can have its own presentation, in text or audio, with photos and price, which the AI agent sends in sequence. Turning it off hides the section but does not erase what was already saved.",
             )}
           </span>
         </span>
@@ -72,16 +72,16 @@ export function CatalogoDaEmpresaForm({ inicial }: { inicial: Chaves }) {
           data-testid="catalogo-capacidade-ligada"
         />
         <span>
-          {t("Usar o campo Capacidade nos produtos")}
+          {t("Use the Capacity field on products")}
           <span className="block text-xs text-muted-foreground">
             {t(
-              "Mostra o campo em Produtos e na planilha, para 128GB, 1TB ou 500ml, e o atendente de IA passa a procurar por ele. Desligar esconde o campo, mas não apaga o que já foi cadastrado.",
+              "Shows the field in Products and in the spreadsheet, for 128GB, 1TB or 500ml, and the AI agent starts searching by it. Turning it off hides the field but does not erase what was already saved.",
             )}
           </span>
         </span>
       </label>
       <Button type="button" size="sm" disabled={isPending} onClick={salvar} data-testid="catalogo-salvar">
-        {t("Aplicar ajustes do catálogo")}
+        {t("Apply catalog settings")}
       </Button>
     </Card>
   );

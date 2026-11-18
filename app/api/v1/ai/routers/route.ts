@@ -63,7 +63,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     .eq("organization_id", organizationId)
     .order("created_at", { ascending: false });
   if (routersErr) {
-    return fail("internal_error", "Erro ao listar routers.", 500, { requestId });
+    return fail("internal_error", "Error listing routers.", 500, { requestId });
   }
 
   const { data: memberRows, error: membersErr } = await admin
@@ -71,7 +71,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     .select("router_id")
     .eq("organization_id", organizationId);
   if (membersErr) {
-    return fail("internal_error", "Erro ao contar membros dos routers.", 500, { requestId });
+    return fail("internal_error", "Error counting router members.", 500, { requestId });
   }
 
   const counts = new Map<string, number>();
@@ -101,7 +101,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     tokenRole: "admin",
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.idioma ?? "pt-BR");
+  const t = (texto: string) => traduzir(texto, authz.idioma ?? "en");
   const { organizationId, actor } = authz;
 
   const teto = await tetoDeEscritaDoToken(authz, "ai_routers", requestId);
@@ -112,12 +112,12 @@ export async function POST(req: NextRequest): Promise<Response> {
   try {
     rawBody = await req.json();
   } catch {
-    return fail("invalid_request", t("Body JSON inválido."), 400, { requestId });
+    return fail("invalid_request", t("Invalid JSON body."), 400, { requestId });
   }
 
   const parsed = createRouterSchema.safeParse(rawBody);
   if (!parsed.success) {
-    return fail("validation_failed", t("Campos inválidos."), 422, {
+    return fail("validation_failed", t("Invalid fields."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });
@@ -146,10 +146,10 @@ export async function POST(req: NextRequest): Promise<Response> {
     () => base().maybeSingle(),
   );
   if (sessionErr) {
-    return fail("internal_error", t("Erro ao verificar o número de WhatsApp."), 500, { requestId });
+    return fail("internal_error", t("Error verifying the WhatsApp number."), 500, { requestId });
   }
   if (!session) {
-    return fail("channel_session_not_found", t("Número de WhatsApp não encontrado nesta organização."), 404, {
+    return fail("channel_session_not_found", t("WhatsApp number not found in this organization."), 404, {
       requestId,
     });
   }
@@ -169,9 +169,9 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   if (insErr || !created) {
     if (insErr?.code === "23505") {
-      return fail("router_already_exists", t("Este número já tem um roteador ativo."), 409, { requestId });
+      return fail("router_already_exists", t("This number already has an active router."), 409, { requestId });
     }
-    return fail("internal_error", "Erro ao criar router.", 500, { requestId });
+    return fail("internal_error", "Error creating router.", 500, { requestId });
   }
 
   void audit({

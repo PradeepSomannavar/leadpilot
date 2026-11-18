@@ -56,7 +56,7 @@ export function SeletorDeContato({ escolhido, onEscolher }: Props) {
   if (escolhido) {
     return (
       <div className="space-y-2">
-        <Label>{t("Contato")}</Label>
+        <Label>{t("Contact")}</Label>
         <div className="flex items-center justify-between rounded-md border px-3 py-2">
           <div className="min-w-0">
             <p className="truncate text-sm">{rotuloDoContato(escolhido, t)}</p>
@@ -70,7 +70,7 @@ export function SeletorDeContato({ escolhido, onEscolher }: Props) {
             type="button"
             variant="ghost"
             size="sm"
-            aria-label={t("Trocar contato")}
+            aria-label={t("Change contact")}
             onClick={() => onEscolher(null)}
           >
             <X size={16} />
@@ -82,10 +82,10 @@ export function SeletorDeContato({ escolhido, onEscolher }: Props) {
 
   return (
     <div className="space-y-2">
-      <Label htmlFor="contato-do-lead">{t("Contato")}</Label>
+      <Label htmlFor="contato-do-lead">{t("Contact")}</Label>
       <Input
         id="contato-do-lead"
-        placeholder={t("Procure pelo nome ou telefone")}
+        placeholder={t("Search by name or phone")}
         value={termo}
         onChange={(e) => setTermo(e.target.value)}
       />
@@ -110,10 +110,10 @@ export function SeletorDeContato({ escolhido, onEscolher }: Props) {
         </ul>
       )}
       {busca !== "" && achados.length === 0 && !lista.isLoading && (
-        <p className="text-xs text-muted-foreground">{t("Nenhum contato com esse nome ou telefone.")}</p>
+        <p className="text-xs text-muted-foreground">{t("No contacts with that name or phone.")}</p>
       )}
       <Button type="button" variant="outline" size="sm" onClick={() => setCriando(true)}>
-        {t("Criar contato")}
+        {t("Create contact")}
       </Button>
       {criando && (
         <NewContactDialog

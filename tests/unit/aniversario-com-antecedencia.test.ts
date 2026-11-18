@@ -195,7 +195,7 @@ function contato(id: string, md: number): Linha {
   return {
     id,
     organization_id: ORG,
-    name: "Cliente",
+    name: "Client",
     tags: [],
     birthdate: null,
     birthday_md: md,

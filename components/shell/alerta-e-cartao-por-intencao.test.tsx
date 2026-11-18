@@ -107,7 +107,7 @@ const NOVO: AgentInboxItem = {
   ref_id: "prop-nova",
   status: "open",
   created_at: "2026-11-12T10:00:00Z",
-  destination: { estado: "disponivel", rotulo: "Abrir proposta", href: "/app/proposals/prop-nova" },
+  destination: { estado: "disponivel", rotulo: "Open proposal", href: "/app/proposals/prop-nova" },
 };
 
 /** Carga da Central: objeto novo a cada chamada, porque o efeito só refaz com `data` novo. */
@@ -157,7 +157,7 @@ describe("#3170 — a casca pede o destino por intenção, não na montagem", ()
     expect(cartao).toBeTruthy();
     expect(regua.rsc).toEqual([]);
 
-    const abrir = screen.getByRole("link", { name: "Abrir proposta" });
+    const abrir = screen.getByRole("link", { name: "Open proposal" });
     fireEvent.focus(abrir);
     expect(regua.intencao).toEqual([NOVO.destination.estado === "disponivel" ? NOVO.destination.href : CENTRAL]);
   });

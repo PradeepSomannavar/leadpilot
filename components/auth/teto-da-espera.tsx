@@ -104,9 +104,9 @@ export function AvisoSemResposta() {
       role="alert"
       className="space-y-2 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
     >
-      <p>{t("Não recebemos a resposta do servidor. Recarregue a página para tentar de novo.")}</p>
+      <p>{t("We didn't receive the server's response. Reload the page to try again.")}</p>
       <Button type="button" variant="link" onClick={() => window.location.reload()}>
-        {t("Recarregar a página")}
+        {t("Reload the page")}
       </Button>
     </div>
   );

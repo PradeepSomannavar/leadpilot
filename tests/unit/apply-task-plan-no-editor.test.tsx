@@ -42,7 +42,7 @@ import "@/lib/automation/actions/apply-task-plan";
 
 const PLANO = {
   id: "proposta-enviada",
-  nome: "Proposta enviada",
+  nome: "Sent proposal",
   descricao: null,
   passos: [
     {
@@ -87,7 +87,7 @@ function ctx(): ActionCtx {
     admin: {} as ActionCtx["admin"],
     organizationId: "org-1",
     ruleId: "rule-1",
-    ruleName: "Regra",
+    ruleName: "Rule",
     requestId: "evt-1",
     event: {
       id: "evt-1",
@@ -129,7 +129,7 @@ describe("ActionConfigForm: o seletor dos planos cadastrados", () => {
 
     const { container } = montar({ type: "apply_task_plan", config: { plano_id: "" } });
 
-    expect(screen.getByText("Plano de tarefa")).toBeInTheDocument();
+    expect(screen.getByText("Task plan")).toBeInTheDocument();
     await waitFor(() =>
       expect(apiClient.get).toHaveBeenCalledWith("/api/v1/settings/task-plans"),
     );
@@ -144,7 +144,7 @@ describe("ActionConfigForm: o seletor dos planos cadastrados", () => {
     // Espera a lista CHEGAR: enquanto carrega, o Select fica `disabled` e o
     // gatilho não abre — clicar antes mediria o carregamento, não o seletor.
     await screen.findByText(
-      "Cada aplicação cria as tarefas do plano na ordem e não duplica — a marca da aplicação é a prova.",
+      "Each application creates the plan tasks in order and never duplicates — the application mark is the proof.",
     );
     const gatilho = container.querySelector("button");
     expect(gatilho, "o seletor não renderizou gatilho").not.toBeNull();
@@ -153,7 +153,7 @@ describe("ActionConfigForm: o seletor dos planos cadastrados", () => {
     // jsdom consegue produzir sem mouse de verdade.
     fireEvent.click(gatilho!);
 
-    const opcao = await screen.findByText("Proposta enviada");
+    const opcao = await screen.findByText("Sent proposal");
     fireEvent.click(opcao);
 
     expect(onChange).toHaveBeenCalledWith({
@@ -168,7 +168,7 @@ describe("ActionConfigForm: o seletor dos planos cadastrados", () => {
     montar({ type: "apply_task_plan", config: { plano_id: "" } });
 
     expect(
-      await screen.findByText("Nenhum plano cadastrado ainda. Cadastre em Tarefas › Planos."),
+      await screen.findByText("No plans registered yet. Create one in Tasks › Plans."),
     ).toBeInTheDocument();
   });
 });

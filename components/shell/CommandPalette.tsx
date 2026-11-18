@@ -52,10 +52,10 @@ export function CommandPalette({
       onOpenChange={onOpenChange}
       destinos={visiveis}
       grupos={NAV_GROUPS}
-      titulo={t("Buscar telas")}
-      rotuloLista={t("Telas")}
+      titulo={t("Search screens")}
+      rotuloLista={t("Screens")}
       placeholder={t(
-        "Buscar por nome, objetivo ou função (ex: leads, agenda, prompt, whatsapp)...",
+        "Search by name, purpose, or function (e.g.: leads, calendar, prompt, whatsapp)...",
       )}
     />
   );

@@ -211,7 +211,7 @@ export async function quadroDoNumero(
 /** A frase do erro, no idioma de quem está atendendo. */
 export const MENSAGEM_DO_NUMERO: Record<CodigoDoNumero, string> = {
   [CODIGO_NUMERO_DE_OUTRO]:
-    "Esta conversa está no número de outro atendente, e você tem número próprio. Responda ao cliente pela conversa do seu número, ou peça que esta seja transferida para você.",
+    "This conversation is on another agent's number, and you have your own number. Reply to the customer from the conversation on your number, or ask for this one to be transferred to you.",
 };
 
 /**
@@ -298,12 +298,12 @@ export async function conversaQueContinua(
  */
 export function modeloDaContinua(c: Pick<ConversaQueContinua, "nome" | "propria">): string {
   if (c.propria) {
-    return "Esta conversa continua no seu número, em outra conversa do mesmo contato. Abra a conversa para responder.";
+    return "This conversation continues on your number, in another conversation with the same contact. Open that conversation to reply.";
   }
   if (c.nome) {
-    return "Esta conversa continua pelo número de {nome}, em outra conversa do mesmo contato. Abra a conversa para responder.";
+    return "This conversation continues on {nome}'s number, in another conversation with the same contact. Open that conversation to reply.";
   }
-  return "Esta conversa continua em outra conversa do mesmo contato, no número de outro atendente. Abra a conversa para responder.";
+  return "This conversation continues in another conversation with the same contact, on another agent's number. Open that conversation to reply.";
 }
 
 /** O modelo já traduzido e com o nome de quem atende — o caminho do servidor. */

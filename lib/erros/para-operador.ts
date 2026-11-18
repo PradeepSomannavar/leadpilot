@@ -57,17 +57,17 @@ export interface ErroDoBanco {
  */
 export const FRASES = {
   /** Reaproveitada: já existia no dicionário para o mesmo desfecho. */
-  generica: "Não foi possível salvar. Tente de novo.",
-  sem_permissao: "Sua conta não tem permissão para salvar esta configuração.",
-  repetido: "Já existe um registro com esses dados.",
-  referencia: "O registro referenciado não existe mais. Atualize a página.",
-  obrigatorio: "Falta um campo obrigatório. Preencha e salve de novo.",
-  valor_invalido: "Um dos valores enviados não é aceito pelo servidor.",
-  espera: "A gravação demorou mais que o esperado e nada foi salvo. Tente de novo.",
-  cor_da_marca: "A cor da marca precisa ser um hexadecimal de seis dígitos, como #1a2b3c.",
-  caminho_do_logo: "O caminho do logo não é aceito. Envie a imagem de novo.",
-  sessao: "Sua sessão expirou. Entre de novo.",
-  mfa: "Confirme a verificação em duas etapas.",
+  generica: "Couldn't save. Try again.",
+  sem_permissao: "Your account doesn't have permission to save this setting.",
+  repetido: "A record with this data already exists.",
+  referencia: "The referenced record no longer exists. Refresh the page.",
+  obrigatorio: "A required field is missing. Fill it in and save again.",
+  valor_invalido: "One of the values sent isn't accepted by the server.",
+  espera: "Saving took longer than expected and nothing was saved. Try again.",
+  cor_da_marca: "The brand color must be a six-digit hexadecimal, like #1a2b3c.",
+  caminho_do_logo: "The logo path isn't accepted. Upload the image again.",
+  sessao: "Your session expired. Sign in again.",
+  mfa: "Confirm two-step verification.",
 } as const;
 
 export type FraseDoOperador = (typeof FRASES)[keyof typeof FRASES];
@@ -137,7 +137,7 @@ function pareceSessaoExpirada(erro: ErroDoBanco): boolean {
  * NUNCA devolve o texto cru, nem vazio: o pior desfecho aqui é a genérica, que
  * ainda diz o que fazer ("tente de novo") sem nomear constraint nenhuma.
  */
-export function mensagemParaOperador(erro: ErroDoBanco | null | undefined, idioma: Idioma = "pt-BR"): string {
+export function mensagemParaOperador(erro: ErroDoBanco | null | undefined, idioma: Idioma = "en"): string {
   const e = erro ?? {};
   const texto = e.message ?? "";
 
@@ -192,5 +192,5 @@ export function respostaParaOperador(
     detail: erro?.message ?? null,
     hint: erro?.hint ?? null,
   });
-  return { ok: false, error: mensagemParaOperador(erro, opcoes.idioma ?? "pt-BR") };
+  return { ok: false, error: mensagemParaOperador(erro, opcoes.idioma ?? "en") };
 }

@@ -82,7 +82,7 @@ describe("o grep dos testes continua achando o recorte 1 em inbound-turn", () =>
 });
 
 describe("a abertura continua montando o que ela montava", () => {
-  const contexto = { contact: { name: "Cliente", email: null }, messages: [] } as never;
+  const contexto = { contact: { name: "Client", email: null }, messages: [] } as never;
 
   it("o ritual volta com checkpoint, resumo acumulado e estado do funil", () => {
     const t = turno.ritualBlocks(null, null, contexto, "sem notas", false).join("\n");

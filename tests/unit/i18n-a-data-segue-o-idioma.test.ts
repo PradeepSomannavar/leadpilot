@@ -189,7 +189,7 @@ describe("a camada de data traduz de verdade", () => {
   it("a data REALMENTE muda de idioma — não é só um objeto diferente", async () => {
     const { format } = await import("date-fns");
     const dia = new Date("2026-03-05T12:00:00Z");
-    const saidas = IDIOMAS.map((i) => format(dia, "EEEE, d 'de' MMMM", { locale: localeDeData(i) }));
+    const saidas = IDIOMAS.map((i) => format(dia, "EEEE, MMMM d", { locale: localeDeData(i) }));
     expect(new Set(saidas).size, `os idiomas renderizaram a mesma data: ${saidas.join(" | ")}`).toBe(
       IDIOMAS.length,
     );

@@ -35,58 +35,58 @@ const CURADORIA: {
 }[] = [
   {
     href: "/app/inbox",
-    comoChamar: "As conversas",
-    porQue: "É aqui que as conversas chegam, com você e ele atendendo lado a lado.",
+    comoChamar: "The conversations",
+    porQue: "This is where conversations arrive, with you and it responding side by side.",
     comoFunciona: [
-      "O cliente manda uma mensagem no WhatsApp",
-      "Ele responde sozinho, seguindo as regras da casa que você escreveu",
-      "Se você entrar na conversa, ele sai da frente e deixa você atender",
+      "The client sends a message on WhatsApp",
+      "It responds on its own, following the house rules you wrote",
+      "If you join the conversation, it steps aside and lets you take over",
     ],
   },
   {
     href: "/app/kanban",
-    comoChamar: "O quadro de clientes",
-    porQue: "Cada cliente vira um card, e ele mesmo move o card conforme a conversa anda.",
+    comoChamar: "The client board",
+    porQue: "Each client becomes a card, and it moves the card on its own as the conversation progresses.",
     comoFunciona: [
-      "Cada cliente vira um cartão, na primeira coluna",
-      "Conforme a conversa avança, ele move o cartão de coluna sozinho",
-      "Você arrasta o cartão na mão quando quiser — o quadro é seu",
+      "Each client becomes a card, in the first column",
+      "As the conversation progresses, it moves the card between columns on its own",
+      "You can drag the card by hand whenever you want — the board is yours",
     ],
   },
   {
     href: "/app/ai/followups",
-    comoChamar: "Voltar a falar com quem sumiu",
-    porQue: "Para nenhum cliente sumir no silêncio — ele volta a falar sozinho, na hora certa.",
+    comoChamar: "Reconnect with people who disappeared",
+    porQue: "So no client disappears into silence — it reaches back out on its own, at the right time.",
     // A peça mais técnica do produto, e a que mais assusta quem lê o nome. Os
     // passos abaixo são o comportamento real: `reactivity.ts` reage a mensagem
     // recebida, a pedido de parar e a atendimento humano; `intervencao.ts` é
     // quem dá as quatro formas de mexer no meio do caminho.
     comoFunciona: [
-      "O cliente para de responder no meio da conversa",
-      "Depois do tempo que você definir, ele manda uma mensagem puxando o assunto",
-      "Se o cliente responder, o retorno para na hora — ninguém é perseguido",
-      "Se o cliente pedir para parar, ele para e não volta a escrever",
-      "E você pode pausar, adiar, pular um passo ou cancelar quando quiser",
+      "The client stops responding in the middle of the conversation",
+      "After the time you set, it sends a message bringing up the topic again",
+      "If the client responds, the follow-up stops right away — no one is chased",
+      "If the client asks to stop, it stops and doesn't write again",
+      "And you can pause, postpone, skip a step, or cancel whenever you want",
     ],
   },
   {
     href: "/app/radar",
-    comoChamar: "O que está esfriando",
-    porQue: "Quem esfriou e ainda está aberto, para você agir antes de perder.",
+    comoChamar: "What's going cold",
+    porQue: "Who's gone cold and is still open, so you can act before losing them.",
     comoFunciona: [
-      "Ele observa há quanto tempo cada negócio em aberto não tem resposta",
-      "Os que estão esfriando sobem para o topo desta lista",
-      "Você decide quem merece um empurrão seu, em vez de descobrir tarde demais",
+      "It tracks how long each open deal has gone without a response",
+      "The ones going cold rise to the top of this list",
+      "You decide who deserves a nudge from you, instead of finding out too late",
     ],
   },
   {
     href: "/app/ai/inbox",
-    comoChamar: "Quando ele pede ajuda",
-    porQue: "Quando ele trava em algo que só uma pessoa resolve, o pedido aparece aqui.",
+    comoChamar: "When it asks for help",
+    porQue: "When it gets stuck on something only a person can solve, the request shows up here.",
     comoFunciona: [
-      "Ele encontra algo que não pode decidir sozinho — um desconto, uma exceção, um caso estranho",
-      "Em vez de inventar, ele para e abre um pedido aqui",
-      "Você decide, e ele volta a andar com a sua resposta",
+      "It runs into something it can't decide on its own — a discount, an exception, a strange case",
+      "Instead of making something up, it stops and opens a request here",
+      "You decide, and it moves forward again with your answer",
     ],
   },
   {
@@ -102,32 +102,32 @@ const CURADORIA: {
     // Fica DEPOIS de "Quando ele pede ajuda" de propósito: a pergunta só é
     // compreensível depois de a pessoa saber que existe um pedido de ajuda.
     href: "/app/ai/cases/avisos",
-    comoChamar: "Ser avisado no seu WhatsApp",
-    porQue: "Você não fica com o sistema aberto o dia todo — mas fica com o WhatsApp.",
+    comoChamar: "Get notified on your WhatsApp",
+    porQue: "You don't keep the system open all day — but you do keep WhatsApp open.",
     // Comportamento real do motor (`lib/escalacao/aviso-ao-suporte.ts`): o aviso
     // sai na ABERTURA do caso, uma vez, e o número escolhido só recebe — o que
     // chegar nele é descartado antes de virar contato. A exceção é a opção
     // "Responder casos por este WhatsApp" (desligada por padrão), que aceita
     // RESPONDER/PERGUNTAR (`lib/escalacao/resposta-whatsapp-ao-caso.ts`).
     comoFunciona: [
-      "Você escolhe um número da equipe para receber os avisos",
-      "Quando ele trava e abre um pedido de ajuda, chega uma mensagem nesse número, na hora",
-      "A mensagem traz o assunto e um link que abre o atendimento — e nunca o telefone do cliente",
-      "Responder àquele número não chega ao cliente: ele é só da equipe",
-      "Se você ligar a opção, a equipe também orienta a IA respondendo ao aviso com RESPONDER ou PERGUNTAR",
+      "You choose a team number to receive alerts",
+      "When it gets stuck and opens a help request, a message arrives at that number, right away",
+      "The message brings the subject and a link that opens the conversation — and never the client's phone number",
+      "Replying to that number doesn't reach the client: it's for the team only",
+      "If you turn the option on, the team can also guide the AI by replying to the alert with RESPONDER or PERGUNTAR",
     ],
   },
   {
     href: "/app/ai/proposals",
-    comoChamar: "As ideias dele",
-    porQue: "Com o tempo ele sugere as próprias melhorias — e você decide se entram.",
+    comoChamar: "Its ideas",
+    porQue: "Over time it suggests its own improvements — and you decide whether they go live.",
     // `apply-proposal.ts`: nada auto-aplica. O clique de aplicar é o gate humano,
     // e o que ele faz é criar uma versão NOVA do agente — a publicada não muda
     // até o ponteiro virar.
     comoFunciona: [
-      "Ele acompanha os próprios atendimentos e percebe o que poderia ir melhor",
-      "Escreve a sugestão aqui, em português, e espera",
-      "Nada muda sozinho: só entra em vigor quando VOCÊ aprovar",
+      "It tracks its own conversations and notices what could go better",
+      "Writes the suggestion here, in Portuguese, and waits",
+      "Nothing changes on its own: it only takes effect when YOU approve it",
     ],
   },
 ];

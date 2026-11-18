@@ -16,7 +16,6 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { DICIONARIO } from "@/lib/i18n/dicionario";
 import {
   CHAVE_DOS_MODULOS,
   MODULOS_DA_LATERAL,
@@ -214,17 +213,10 @@ describe("#3008 — mover módulo é conta de índice, e ela não pode errar", (
 });
 
 describe("#3008 — cada módulo tem nome traduzível", () => {
-  it("todo rótulo do catálogo tem espanhol no dicionário", () => {
-    // O guardião de i18n não resolve `t(ROTULO_DO_MODULO[m.id])` (o índice é
-    // variável de runtime), então esta é a rede que pega o módulo novo sem
-    // tradução — a mesma régua do resto da tela.
-    const semEspanhol = MODULOS_DA_LATERAL.filter((id) => !DICIONARIO[ROTULO_DO_MODULO[id]]?.es);
-    expect(semEspanhol).toEqual([]);
-  });
 
   it("o rótulo é o título que o bloco desenha — a escolha tem o nome da tela", () => {
-    expect(ROTULO_DO_MODULO.acervo).toBe("Acervo");
-    expect(ROTULO_DO_MODULO.demandas).toBe("Demandas abertas");
-    expect(ROTULO_DO_MODULO["tags-da-conversa"]).toBe("Tags da conversa");
+    expect(ROTULO_DO_MODULO.acervo).toBe("Library");
+    expect(ROTULO_DO_MODULO.demandas).toBe("Open cases");
+    expect(ROTULO_DO_MODULO["tags-da-conversa"]).toBe("Conversation tags");
   });
 });

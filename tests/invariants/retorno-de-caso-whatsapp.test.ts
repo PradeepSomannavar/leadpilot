@@ -69,9 +69,9 @@ beforeEach(async () => {
     pool,
     { tenantId: org, conversationId: conv },
     {
-      title: "Escolha",
+      title: "Choose",
       summary: "Conferir opção",
-      blocker: "Confirmação",
+      blocker: "Confirmation",
       contextSnapshot: {
         service_boundary: {
           organization_id: org,
@@ -340,7 +340,7 @@ it("isolamento, alteração do destino e nova fronteira impedem reaproveitamento
  */
 async function cobraFronteiraVencida() {
   const caso = await getCaseAwaitingLead(pool, org, conv);
-  expect(caso).toMatchObject({ id: caseId, eventId: askId, title: "Escolha", ask: null });
+  expect(caso).toMatchObject({ id: caseId, eventId: askId, title: "Choose", ask: null });
   const bloco = blocoDoCasoAguardandoCliente(caso);
   expect(bloco).toContain(caseId);
   expect(bloco).not.toContain("Qual opção?");
@@ -357,7 +357,7 @@ async function cobraFronteiraVencida() {
   expect(e.payload.case_event_id).toBe(provided.rows[0].id);
   expect(await marcaDaResposta(e.payload.case_event_id)).toBe(true);
   expect((await lerEventosDoCaso(pool, org, caseId)).at(-1)).toMatchObject({
-    rotulo: "O cliente respondeu fora do atendimento atual (sem aviso no WhatsApp)",
+    rotulo: "The customer replied outside the current service (no WhatsApp notice)",
     corpo: "Primeira opção",
   });
   expect(await current(e)).toBeNull();

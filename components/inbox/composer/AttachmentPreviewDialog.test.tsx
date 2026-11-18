@@ -57,7 +57,7 @@ function montar(files: File[], legendaInicial: string | null = null, notaInterna
       onSend={onSend}
     />,
   );
-  return { onSend, enviar: () => fireEvent.click(screen.getByRole("button", { name: "Enviar" })) };
+  return { onSend, enviar: () => fireEvent.click(screen.getByRole("button", { name: "Send" })) };
 }
 
 describe("o diálogo pede legenda só onde ela chega (#3151)", () => {
@@ -65,8 +65,8 @@ describe("o diálogo pede legenda só onde ela chega (#3151)", () => {
     montar([AUDIO]);
 
     expect(screen.getByRole("dialog")).toBeTruthy();
-    expect(screen.queryByLabelText("Legenda")).toBeNull();
-    expect(screen.queryByPlaceholderText("Legenda (opcional)")).toBeNull();
+    expect(screen.queryByLabelText("Caption")).toBeNull();
+    expect(screen.queryByPlaceholderText("Caption (optional)")).toBeNull();
   });
 
   it("⭐ áudio com a legenda inicial do recurso: o envio NÃO leva texto", () => {
@@ -85,7 +85,7 @@ describe("o diálogo pede legenda só onde ela chega (#3151)", () => {
     (_tipo, file) => {
       const { onSend, enviar } = montar([file]);
 
-      fireEvent.change(screen.getByLabelText("Legenda"), { target: { value: "  Olha isso  " } });
+      fireEvent.change(screen.getByLabelText("Caption"), { target: { value: "  Olha isso  " } });
       enviar();
 
       expect(onSend).toHaveBeenCalledWith("Olha isso");
@@ -95,7 +95,7 @@ describe("o diálogo pede legenda só onde ela chega (#3151)", () => {
   it("CONTROLE: fila MISTA (imagem + áudio) mantém o campo e a legenda inicial", () => {
     const { onSend, enviar } = montar([IMAGEM, AUDIO], "Olha a tabela");
 
-    expect(screen.getByLabelText("Legenda")).toHaveValue("Olha a tabela");
+    expect(screen.getByLabelText("Caption")).toHaveValue("Olha a tabela");
     enviar();
 
     expect(onSend).toHaveBeenCalledWith("Olha a tabela");
@@ -106,7 +106,7 @@ describe("o diálogo pede legenda só onde ela chega (#3151)", () => {
     // sumir só porque a CAPA não a leva.
     const { onSend, enviar } = montar([AUDIO, IMAGEM], "Olha a tabela");
 
-    expect(screen.getByLabelText("Legenda")).toHaveValue("Olha a tabela");
+    expect(screen.getByLabelText("Caption")).toHaveValue("Olha a tabela");
     enviar();
 
     expect(onSend).toHaveBeenCalledWith("Olha a tabela");
@@ -117,7 +117,7 @@ describe("o diálogo pede legenda só onde ela chega (#3151)", () => {
     // nota. Esconder o campo aqui tiraria o texto da nota, não um texto morto.
     const { onSend, enviar } = montar([AUDIO], null, true);
 
-    fireEvent.change(screen.getByLabelText("Legenda"), { target: { value: " Ouvir antes de ligar " } });
+    fireEvent.change(screen.getByLabelText("Caption"), { target: { value: " Ouvir antes de ligar " } });
     enviar();
 
     expect(onSend).toHaveBeenCalledWith("Ouvir antes de ligar");

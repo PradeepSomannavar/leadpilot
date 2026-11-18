@@ -20,7 +20,7 @@ import { traduzir } from "@/lib/i18n/dicionario";
 import { AvisoDeAgendamento } from "./_components/AvisoDeAgendamento";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Aviso de agendamento" };
+export const metadata: Metadata = { title: "Appointment alert" };
 
 export default async function AvisoDeAgendamentoPage() {
   const user = await requireAuth();
@@ -34,10 +34,10 @@ export default async function AvisoDeAgendamentoPage() {
   return (
     <div className="flex h-full flex-col gap-6 p-6">
       <header className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">{traduzir("Aviso de agendamento", idioma)}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{traduzir("Appointment alert", idioma)}</h1>
         <p className="text-sm text-muted-foreground">
           {traduzir(
-            "Receba no WhatsApp cada horário marcado, remarcado ou cancelado, e às 7h o resumo do dia.",
+            "Get each booked, rescheduled or canceled appointment on WhatsApp, and at 7 a.m. the day's summary.",
             idioma,
           )}
         </p>

@@ -213,7 +213,7 @@ describe("painel de segurança — o que se confere antes de enviar", () => {
         // A que não consulta modelo diz que não custa — e NÃO manda a pessoa a
         // Provedores escolher um modelo que ela não usa.
         expect(linha.textContent).toContain("Não custa nada");
-        expect(linha.textContent).not.toContain("Provedores de IA");
+        expect(linha.textContent).not.toContain("AI providers");
       }
     }
   });

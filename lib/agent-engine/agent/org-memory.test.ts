@@ -35,12 +35,12 @@ describe('loadOrgMemory', () => {
   it('resolve doc pelo ponteiro e entries active em ordem estável', async () => {
     const pool = poolSeq([
       { rows: [{ content: 'Regras da org.' }] },
-      { rows: [{ id: 'e1', title: 'Horário', body: 'Atendemos 8h-18h.', valid_until: null, fuso: null }] },
+      { rows: [{ id: 'e1', title: 'Hours', body: 'Atendemos 8h-18h.', valid_until: null, fuso: null }] },
     ]);
     const mem = await loadOrgMemory(pool, 'org1');
     expect(mem).toEqual({
       content: 'Regras da org.',
-      entries: [{ id: 'e1', title: 'Horário', body: 'Atendemos 8h-18h.', valid_until: null }],
+      entries: [{ id: 'e1', title: 'Hours', body: 'Atendemos 8h-18h.', valid_until: null }],
     });
   });
 
@@ -143,7 +143,7 @@ describe('renderOrgMemory', () => {
   it('o prazo NÃO aparece no texto que o modelo lê — a validade é do motor, não da fala', () => {
     const out = renderOrgMemory({
       content: null,
-      entries: [{ id: 'e1', title: 'Programação', body: 'Sexta: Fulano.', valid_until: '2026-10-30' }],
+      entries: [{ id: 'e1', title: 'Schedule', body: 'Sexta: Fulano.', valid_until: '2026-10-30' }],
     });
     expect(out).toBe(
       [

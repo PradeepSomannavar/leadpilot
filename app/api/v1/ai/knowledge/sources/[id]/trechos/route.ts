@@ -52,7 +52,7 @@ export async function GET(
     return fail("internal_error", "Erro ao ler o material.", 500, { requestId });
   }
   if (!fonte) {
-    return fail("not_found", t("Material não encontrado."), 404, { requestId });
+    return fail("not_found", t("Material not found."), 404, { requestId });
   }
 
   const versaoAtiva = (fonte as { active_kb_version_id: string | null }).active_kb_version_id;

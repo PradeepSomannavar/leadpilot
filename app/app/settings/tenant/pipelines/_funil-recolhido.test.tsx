@@ -85,9 +85,9 @@ const VAZIO = {
 /** As etapas do funil, prefixadas para que as duas seções não colidam em testid. */
 function etapas(prefixo: string): EtapaDoFunil[] {
   return [
-    { id: `${prefixo}-1`, name: "Novo contato", is_won: false, is_lost: false },
+    { id: `${prefixo}-1`, name: "New contact", is_won: false, is_lost: false },
     { id: `${prefixo}-2`, name: "Em conversa", is_won: false, is_lost: false },
-    { id: `${prefixo}-3`, name: "Fechado", is_won: true, is_lost: false },
+    { id: `${prefixo}-3`, name: "Closed", is_won: true, is_lost: false },
   ];
 }
 
@@ -105,7 +105,7 @@ function funil(id: string, nome: string): PipelineRow {
   };
 }
 
-const VENDAS = funil(DONO, "Vendas");
+const VENDAS = funil(DONO, "Sales");
 const LOCACAO = funil(FILIAL, "Locação");
 
 function montar(
@@ -157,7 +157,7 @@ describe("a tela dos funis — recolhido é o padrão, aberto é um por vez", ()
     expect(screen.getByTestId("nome-f-1")).not.toBeVisible();
 
     // O NOME continua na tela: é o que identifica o funil recolhido.
-    expect(screen.getByText("Vendas")).toBeVisible();
+    expect(screen.getByText("Sales")).toBeVisible();
     expect(screen.getByText("Locação")).toBeVisible();
 
     for (const id of [DONO, FILIAL]) {
@@ -244,7 +244,7 @@ describe("a tela dos funis — recolhido é o padrão, aberto é um por vez", ()
     expect(campo).toBeVisible();
 
     await user.clear(campo);
-    await user.type(campo, "Primeiro contato");
+    await user.type(campo, "First contact");
     await user.tab();
 
     // O mesmo PATCH de antes do recolhimento, na mesma rota: esconder não
@@ -252,7 +252,7 @@ describe("a tela dos funis — recolhido é o padrão, aberto é um por vez", ()
     await waitFor(() => expect(apiClient.patch).toHaveBeenCalledTimes(1));
     expect(vi.mocked(apiClient.patch).mock.calls[0]).toEqual([
       `/api/v1/pipelines/${DONO}/stages/d-1`,
-      { name: "Primeiro contato" },
+      { name: "First contact" },
     ]);
   });
 

@@ -36,26 +36,26 @@ const PERDA_OUTRO_FUNIL = "dddddddd-4444-4444-8444-444444444444";
 function comEtapas() {
   etapasDoFluxo = {
     etapas: [
-      { stageId: COMUM, stageName: "Proposta", pipelineId: "p1", pipelineName: "Vendas", isPerda: false, settingsDoFunil: null },
+      { stageId: COMUM, stageName: "Proposal", pipelineId: "p1", pipelineName: "Sales", isPerda: false, settingsDoFunil: null },
       {
         stageId: PERDA,
-        stageName: "Perdido",
+        stageName: "Lost",
         pipelineId: "p1",
-        pipelineName: "Vendas",
+        pipelineName: "Sales",
         isPerda: true,
-        settingsDoFunil: { lost_reasons: ["Sem orçamento"] },
+        settingsDoFunil: { lost_reasons: ["No budget"] },
       },
       {
         stageId: PERDA_MESMO_FUNIL,
         stageName: "Perdido 2",
         pipelineId: "p1",
-        pipelineName: "Vendas",
+        pipelineName: "Sales",
         isPerda: true,
-        settingsDoFunil: { lost_reasons: ["Sem orçamento"] },
+        settingsDoFunil: { lost_reasons: ["No budget"] },
       },
       {
         stageId: PERDA_OUTRO_FUNIL,
-        stageName: "Perdido",
+        stageName: "Lost",
         pipelineId: "p2",
         pipelineName: "Suporte",
         isPerda: true,
@@ -79,8 +79,8 @@ describe("MoveLeadForm — motivo da perda", () => {
     comEtapas();
     renderizar({ stage_id: COMUM });
 
-    expect(screen.queryByLabelText("Motivo da perda")).toBeNull();
-    expect(screen.queryByText("Escolha o motivo da perda.")).toBeNull();
+    expect(screen.queryByLabelText("Loss reason")).toBeNull();
+    expect(screen.queryByText("Choose the loss reason.")).toBeNull();
   });
 
   it("etapa de perda mostra o seletor obrigatório com as opções do funil", async () => {
@@ -88,10 +88,10 @@ describe("MoveLeadForm — motivo da perda", () => {
     const user = usuario();
     renderizar({ stage_id: PERDA });
 
-    await user.click(screen.getByRole("combobox", { name: "Motivo da perda" }));
-    expect(await screen.findByRole("option", { name: "Sem orçamento" })).toBeInTheDocument();
-    expect(screen.getByRole("option", { name: "Outro motivo" })).toBeInTheDocument();
-    expect(screen.getByText("Escolha o motivo da perda.")).toBeInTheDocument();
+    await user.click(screen.getByRole("combobox", { name: "Loss reason" }));
+    expect(await screen.findByRole("option", { name: "No budget" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Other reason" })).toBeInTheDocument();
+    expect(screen.getByText("Choose the loss reason.")).toBeInTheDocument();
   });
 
   it("escolher o motivo grava lost_reason no config", async () => {
@@ -99,26 +99,26 @@ describe("MoveLeadForm — motivo da perda", () => {
     const user = usuario();
     const gravados = renderizar({ stage_id: PERDA });
 
-    await user.click(screen.getByRole("combobox", { name: "Motivo da perda" }));
-    await user.click(await screen.findByRole("option", { name: "Sem orçamento" }));
+    await user.click(screen.getByRole("combobox", { name: "Loss reason" }));
+    await user.click(await screen.findByRole("option", { name: "No budget" }));
 
-    expect(gravados.at(-1)).toEqual({ stage_id: PERDA, lost_reason: "Sem orçamento" });
+    expect(gravados.at(-1)).toEqual({ stage_id: PERDA, lost_reason: "No budget" });
   });
 
   it("perda com motivo não mostra o erro", () => {
     comEtapas();
-    renderizar({ stage_id: PERDA, lost_reason: "Sem orçamento" });
+    renderizar({ stage_id: PERDA, lost_reason: "No budget" });
 
-    expect(screen.getByLabelText("Motivo da perda")).toBeInTheDocument();
-    expect(screen.queryByText("Escolha o motivo da perda.")).toBeNull();
+    expect(screen.getByLabelText("Loss reason")).toBeInTheDocument();
+    expect(screen.queryByText("Choose the loss reason.")).toBeNull();
   });
 
   it("trocar para etapa comum limpa o lost_reason", async () => {
     comEtapas();
     const user = usuario();
-    const gravados = renderizar({ stage_id: PERDA, lost_reason: "Sem orçamento" });
+    const gravados = renderizar({ stage_id: PERDA, lost_reason: "No budget" });
 
-    await user.click(screen.getByRole("combobox", { name: "Etapa de destino" }));
+    await user.click(screen.getByRole("combobox", { name: "Destination stage" }));
     await user.click(await screen.findByRole("option", { name: "Proposta · Vendas" }));
 
     expect(gravados.at(-1)).toEqual({ stage_id: COMUM });
@@ -127,20 +127,20 @@ describe("MoveLeadForm — motivo da perda", () => {
   it("perda para perda do mesmo funil mantém o motivo", async () => {
     comEtapas();
     const user = usuario();
-    const gravados = renderizar({ stage_id: PERDA, lost_reason: "Sem orçamento" });
+    const gravados = renderizar({ stage_id: PERDA, lost_reason: "No budget" });
 
-    await user.click(screen.getByRole("combobox", { name: "Etapa de destino" }));
+    await user.click(screen.getByRole("combobox", { name: "Destination stage" }));
     await user.click(await screen.findByRole("option", { name: "Perdido 2 · Vendas" }));
 
-    expect(gravados.at(-1)).toEqual({ stage_id: PERDA_MESMO_FUNIL, lost_reason: "Sem orçamento" });
+    expect(gravados.at(-1)).toEqual({ stage_id: PERDA_MESMO_FUNIL, lost_reason: "No budget" });
   });
 
   it("perda para perda de outro funil descarta o motivo que não está lá", async () => {
     comEtapas();
     const user = usuario();
-    const gravados = renderizar({ stage_id: PERDA, lost_reason: "Sem orçamento" });
+    const gravados = renderizar({ stage_id: PERDA, lost_reason: "No budget" });
 
-    await user.click(screen.getByRole("combobox", { name: "Etapa de destino" }));
+    await user.click(screen.getByRole("combobox", { name: "Destination stage" }));
     await user.click(await screen.findByRole("option", { name: "Perdido · Suporte" }));
 
     expect(gravados.at(-1)).toEqual({ stage_id: PERDA_OUTRO_FUNIL });
@@ -148,9 +148,9 @@ describe("MoveLeadForm — motivo da perda", () => {
 
   it("motivo gravado fora das opções mostra o seletor vazio e o erro", () => {
     comEtapas();
-    renderizar({ stage_id: PERDA_OUTRO_FUNIL, lost_reason: "Sem orçamento" });
+    renderizar({ stage_id: PERDA_OUTRO_FUNIL, lost_reason: "No budget" });
 
-    expect(screen.getByRole("combobox", { name: "Motivo da perda" })).toHaveTextContent("Escolha o motivo");
-    expect(screen.getByText("Escolha o motivo da perda.")).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Loss reason" })).toHaveTextContent("Choose the reason");
+    expect(screen.getByText("Choose the loss reason.")).toBeInTheDocument();
   });
 });

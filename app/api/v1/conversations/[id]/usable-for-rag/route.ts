@@ -101,7 +101,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     return fail("internal_error", error.message, 500, { requestId });
   }
   if (!data) {
-    return fail("not_found", t("Conversa não encontrada."), 404, { requestId });
+    return fail("not_found", t("Conversation not found."), 404, { requestId });
   }
 
   // O org vem da sessão (requireRole), nunca do corpo; a função confere que a

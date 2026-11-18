@@ -46,7 +46,7 @@ describe("updateCustomBrandingCss", () => {
     for (const entrada of ["body { color: red; }", { css: CSS } as never]) {
       expect(await updateCustomBrandingCss(entrada)).toEqual({
         ok: false,
-        error: "Esta ação exige acesso completo à instalação.",
+        error: "This action requires full access to the installation.",
       });
     }
     expect(mocks.gravarPelaTela).not.toHaveBeenCalled();
@@ -59,7 +59,7 @@ describe("updateCustomBrandingCss", () => {
 
     expect(resultado).toEqual({
       ok: false,
-      error: "Esta ação exige acesso completo à instalação.",
+      error: "This action requires full access to the installation.",
     });
     expect(mocks.loadAuthUser).not.toHaveBeenCalled();
     expect(mocks.gravarPelaTela).not.toHaveBeenCalled();
@@ -70,7 +70,7 @@ describe("updateCustomBrandingCss", () => {
 
     const resultado = await updateCustomBrandingCss(CSS);
 
-    expect(resultado).toEqual({ ok: false, error: "Confirme a verificação em duas etapas." });
+    expect(resultado).toEqual({ ok: false, error: "Confirm two-step verification." });
     expect(mocks.gravarPelaTela).not.toHaveBeenCalled();
   });
 

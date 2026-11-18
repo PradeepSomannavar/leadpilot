@@ -35,16 +35,16 @@ describe("ChannelHistorico", () => {
     get.mockResolvedValue(resposta(false, null));
     tela();
     expect(await screen.findByText(/Ligue 'Guardar o histórico' e conecte o número de novo/)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Ver prévia" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "View preview" })).toBeNull();
   });
 
   it("a prévia mostra os quatro números e a frase da IA", async () => {
     get.mockResolvedValue(resposta(true, { id: "i1", status: "previa", dias: 30, previa }));
     tela();
     expect(await screen.findByText("12 conversas, 340 mensagens, 20 áudios e 5 imagens")).toBeInTheDocument();
-    expect(screen.getByText("Nenhuma mensagem antiga será respondida pela IA nem dispara automação.")).toBeInTheDocument();
-    expect(screen.getByText("Áudios e imagens antigos que o WhatsApp não guarda mais aparecem como indisponíveis.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Importar" })).toBeInTheDocument();
+    expect(screen.getByText("No old message will be answered by the AI or trigger automations.")).toBeInTheDocument();
+    expect(screen.getByText("Old audios and images that WhatsApp no longer keeps appear as unavailable.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Import" })).toBeInTheDocument();
   });
 
   it("prévia parcial usa a frase 'Pelo menos'", async () => {
@@ -57,7 +57,7 @@ describe("ChannelHistorico", () => {
     get.mockResolvedValue(resposta(true, { id: "i1", status: "previa", dias: 30, previa }));
     post.mockResolvedValue({ data: { importacao: { id: "i1", status: "rodando" } } });
     tela();
-    fireEvent.click(await screen.findByRole("button", { name: "Importar" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Import" }));
     await waitFor(() => expect(post).toHaveBeenCalledWith("/api/v1/channel-sessions/c1/historico", { acao: "importar", importacaoId: "i1" }, expect.anything()));
   });
 
@@ -65,17 +65,17 @@ describe("ChannelHistorico", () => {
     get.mockResolvedValue(resposta(true, { id: "i1", status: "rodando", dias: 30, previa, conversas_feitas: 4 }));
     tela();
     expect(await screen.findByText("Importando: 4 de 12 conversas")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Cancelar" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeInTheDocument();
   });
 
   it("o período oferece 30, 90, 180 e 365 dias, e pede a prévia no escolhido", async () => {
     get.mockResolvedValue(resposta(true, null));
     post.mockResolvedValue({ data: {} });
     tela();
-    const periodo = await screen.findByRole("combobox", { name: "Período: últimos 30, 90, 180 ou 365 dias" });
+    const periodo = await screen.findByRole("combobox", { name: "Period: last 30, 90, 180 or 365 days" });
     expect([...(periodo as HTMLSelectElement).options].map((o) => o.value)).toEqual(["30", "90", "180", "365"]);
     fireEvent.change(periodo, { target: { value: "180" } });
-    fireEvent.click(screen.getByRole("button", { name: "Ver prévia" }));
+    fireEvent.click(screen.getByRole("button", { name: "View preview" }));
     await waitFor(() => expect(post).toHaveBeenCalled());
     expect(post.mock.calls[0]![1]).toMatchObject({ acao: "previa", dias: 180 });
   });
@@ -84,17 +84,17 @@ describe("ChannelHistorico", () => {
     get.mockResolvedValue(resposta(true, null));
     post.mockRejectedValue(new Error("502"));
     tela();
-    fireEvent.click(await screen.findByRole("button", { name: "Ver prévia" }));
-    expect(await screen.findByText("Contando as conversas…")).toBeInTheDocument();
-    expect(await screen.findByText("Não foi possível falar com o número agora. Tente de novo em instantes.")).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "View preview" }));
+    expect(await screen.findByText("Counting the conversations…")).toBeInTheDocument();
+    expect(await screen.findByText("We couldn't reach the number right now. Try again in a moment.")).toBeInTheDocument();
   });
 
   it("status erro mostra a frase e 'Tentar de novo' retoma", async () => {
     get.mockResolvedValue(resposta(true, { id: "i1", status: "erro", dias: 30, previa, erro: "x" }));
     post.mockResolvedValue({ data: { importacao: { id: "i1", status: "rodando" } } });
     tela();
-    expect(await screen.findByText("A importação parou por um erro.")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
+    expect(await screen.findByText("The import stopped because of an error.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(post).toHaveBeenCalledWith("/api/v1/channel-sessions/c1/historico", { acao: "retomar", importacaoId: "i1" }, expect.anything()));
   });
 
@@ -106,7 +106,7 @@ describe("ChannelHistorico", () => {
     const detalhe = await screen.findByText(/^Detalhe: messages_consulta: canal devolveu 414/);
     expect(detalhe.textContent!.length).toBeLessThan(200);
     expect(container.textContent).not.toMatch(new RegExp(["wa", "ha"].join(""), "i"));
-    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(post).toHaveBeenCalledWith("/api/v1/channel-sessions/c1/historico", { acao: "cancelar", importacaoId: "i1" }, expect.anything()));
   });
 
@@ -114,9 +114,9 @@ describe("ChannelHistorico", () => {
     get.mockResolvedValue(resposta(true, { id: "i1", status: "erro", dias: 30, previa, erro: "x" }));
     post.mockRejectedValue(new ApiError(409, "invalid_state_transition", undefined, "r1"));
     tela();
-    fireEvent.click(await screen.findByRole("button", { name: "Tentar de novo" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
     await waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith("A importação mudou enquanto você olhava. A tela foi atualizada com o estado atual."),
+      expect(toast.error).toHaveBeenCalledWith("The import changed while you were looking. The screen was updated with the current state."),
     );
     await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
   });
@@ -125,9 +125,9 @@ describe("ChannelHistorico", () => {
     get.mockResolvedValue(resposta(true, { id: "i1", status: "rodando", dias: 30, previa, conversas_feitas: 1 }));
     post.mockRejectedValue(new Error("fetch failed"));
     tela();
-    fireEvent.click(await screen.findByRole("button", { name: "Cancelar" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
     await waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith("Não foi possível falar com o número agora. Tente de novo em instantes."),
+      expect(toast.error).toHaveBeenCalledWith("We couldn't reach the number right now. Try again in a moment."),
     );
     await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
   });
@@ -136,18 +136,18 @@ describe("ChannelHistorico", () => {
     get.mockResolvedValue(resposta(true, null));
     post.mockRejectedValue(new ApiError(409, "state_conflict", undefined, "r1"));
     tela();
-    fireEvent.click(await screen.findByRole("button", { name: "Ver prévia" }));
-    expect(await screen.findByText("A importação mudou enquanto você olhava. A tela foi atualizada com o estado atual.")).toBeInTheDocument();
-    expect(screen.queryByText("Não foi possível falar com o número agora. Tente de novo em instantes.")).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: "View preview" }));
+    expect(await screen.findByText("The import changed while you were looking. The screen was updated with the current state.")).toBeInTheDocument();
+    expect(screen.queryByText("We couldn't reach the number right now. Try again in a moment.")).toBeNull();
     await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
   });
 
   it("concluída mostra o resumo e permite nova prévia", async () => {
     get.mockResolvedValue(resposta(true, { id: "i1", status: "concluida", dias: 30, previa, mensagens_gravadas: 300, midias_indisponiveis: 7 }));
     tela();
-    expect(await screen.findByText("Importação concluída")).toBeInTheDocument();
+    expect(await screen.findByText("Import completed")).toBeInTheDocument();
     expect(screen.getByText("300 mensagens trazidas; 7 áudios ou imagens não estavam mais disponíveis.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Ver prévia" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "View preview" })).toBeInTheDocument();
   });
 
   it("nenhuma frase menciona o transporte", async () => {

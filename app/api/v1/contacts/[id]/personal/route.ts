@@ -170,7 +170,7 @@ export async function POST(_req: NextRequest, ctx: Context): Promise<Response> {
   const t = (texto: string) => traduzir(texto, authz.user.idioma);
 
   if (!z.uuid().safeParse(id).success) {
-    return fail("validation_failed", t("Contato inválido."), 422, { requestId });
+    return fail("validation_failed", t("Invalid contact."), 422, { requestId });
   }
 
   const admin = createAdminClient();
@@ -183,11 +183,11 @@ export async function POST(_req: NextRequest, ctx: Context): Promise<Response> {
     .eq("id", id)
     .maybeSingle();
   if (leituraErro) {
-    return fail("internal_error", t("Não foi possível marcar o contato como pessoal."), 500, {
+    return fail("internal_error", t("Could not mark the contact as personal."), 500, {
       requestId,
     });
   }
-  if (!contato) return fail("not_found", t("Contato não encontrado."), 404, { requestId });
+  if (!contato) return fail("not_found", t("Contact not found."), 404, { requestId });
 
   // Idempotente na PROVA, não nos efeitos: quem já era pessoal não gera nova
   // auditoria nem nova linha de timeline (recontar a história a cada clique
@@ -207,7 +207,7 @@ export async function POST(_req: NextRequest, ctx: Context): Promise<Response> {
       .select("id, display_name, is_personal")
       .maybeSingle();
     if (updateErro || !data) {
-      return fail("internal_error", t("Não foi possível marcar o contato como pessoal."), 500, {
+      return fail("internal_error", t("Could not mark the contact as personal."), 500, {
         requestId,
       });
     }
@@ -249,7 +249,7 @@ export async function POST(_req: NextRequest, ctx: Context): Promise<Response> {
       .eq("organization_id", orgId)
       .eq("id", e.id);
     if (cancelaErro) {
-      return fail("internal_error", t("Não foi possível marcar o contato como pessoal."), 500, {
+      return fail("internal_error", t("Could not mark the contact as personal."), 500, {
         requestId,
       });
     }
@@ -290,7 +290,7 @@ export async function POST(_req: NextRequest, ctx: Context): Promise<Response> {
       .update({
         enabled: false,
         cancelled_at: agora,
-        cancel_reason: "Contato marcado como pessoal",
+        cancel_reason: "Contact marked as personal",
         updated_at: agora,
       })
       .eq("organization_id", orgId)
@@ -298,7 +298,7 @@ export async function POST(_req: NextRequest, ctx: Context): Promise<Response> {
       .eq("enabled", true)
       .select("id");
     if (retornoErro) {
-      return fail("internal_error", t("Não foi possível marcar o contato como pessoal."), 500, {
+      return fail("internal_error", t("Could not mark the contact as personal."), 500, {
         requestId,
       });
     }
@@ -333,7 +333,7 @@ export async function POST(_req: NextRequest, ctx: Context): Promise<Response> {
     .in("status", ["pending", "queued", "sent", "delivered", "read", "replied"])
     .select("id");
   if (campanhaErro) {
-    return fail("internal_error", t("Não foi possível marcar o contato como pessoal."), 500, {
+    return fail("internal_error", t("Could not mark the contact as personal."), 500, {
       requestId,
     });
   }
@@ -350,7 +350,7 @@ export async function POST(_req: NextRequest, ctx: Context): Promise<Response> {
     .in("status", ["new", "queued"])
     .select("id");
   if (prospeccaoErro) {
-    return fail("internal_error", t("Não foi possível marcar o contato como pessoal."), 500, {
+    return fail("internal_error", t("Could not mark the contact as personal."), 500, {
       requestId,
     });
   }
@@ -376,7 +376,7 @@ export async function POST(_req: NextRequest, ctx: Context): Promise<Response> {
       p_enforce_expected: false,
     });
     if (soltaErro) {
-      return fail("internal_error", t("Não foi possível marcar o contato como pessoal."), 500, {
+      return fail("internal_error", t("Could not mark the contact as personal."), 500, {
         requestId,
       });
     }
@@ -387,7 +387,7 @@ export async function POST(_req: NextRequest, ctx: Context): Promise<Response> {
       p_status: "closed",
     });
     if (fechaErro) {
-      return fail("internal_error", t("Não foi possível marcar o contato como pessoal."), 500, {
+      return fail("internal_error", t("Could not mark the contact as personal."), 500, {
         requestId,
       });
     }
@@ -425,7 +425,7 @@ export async function POST(_req: NextRequest, ctx: Context): Promise<Response> {
     .eq("organization_id", orgId)
     .eq("contact_id", id);
   if (ragErro) {
-    return fail("internal_error", t("Não foi possível marcar o contato como pessoal."), 500, {
+    return fail("internal_error", t("Could not mark the contact as personal."), 500, {
       requestId,
     });
   }
@@ -435,7 +435,7 @@ export async function POST(_req: NextRequest, ctx: Context): Promise<Response> {
     { p_org: orgId, p_contact: id },
   );
   if (trechosErro) {
-    return fail("internal_error", t("Não foi possível marcar o contato como pessoal."), 500, {
+    return fail("internal_error", t("Could not mark the contact as personal."), 500, {
       requestId,
     });
   }
@@ -489,7 +489,7 @@ export async function DELETE(_req: NextRequest, ctx: Context): Promise<Response>
   const t = (texto: string) => traduzir(texto, authz.user.idioma);
 
   if (!z.uuid().safeParse(id).success) {
-    return fail("validation_failed", t("Contato inválido."), 422, { requestId });
+    return fail("validation_failed", t("Invalid contact."), 422, { requestId });
   }
 
   const admin = createAdminClient();
@@ -500,11 +500,11 @@ export async function DELETE(_req: NextRequest, ctx: Context): Promise<Response>
     .eq("id", id)
     .maybeSingle();
   if (leituraErro) {
-    return fail("internal_error", t("Não foi possível desmarcar o contato como pessoal."), 500, {
+    return fail("internal_error", t("Could not unmark the contact as personal."), 500, {
       requestId,
     });
   }
-  if (!contato) return fail("not_found", t("Contato não encontrado."), 404, { requestId });
+  if (!contato) return fail("not_found", t("Contact not found."), 404, { requestId });
 
   // Idempotente na prova: quem já não era pessoal não gera nova auditoria.
   if ((contato as { is_personal?: boolean }).is_personal !== true) {
@@ -519,7 +519,7 @@ export async function DELETE(_req: NextRequest, ctx: Context): Promise<Response>
     .select("id, display_name, is_personal")
     .maybeSingle();
   if (updateErro || !desmarcado) {
-    return fail("internal_error", t("Não foi possível desmarcar o contato como pessoal."), 500, {
+    return fail("internal_error", t("Could not unmark the contact as personal."), 500, {
       requestId,
     });
   }

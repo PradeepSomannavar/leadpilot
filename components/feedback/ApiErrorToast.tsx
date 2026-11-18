@@ -28,58 +28,58 @@ type Variant = "error" | "warning" | "info";
 const COPY: Record<string, { variant: Variant; msg?: string }> = {
   body_malformed: {
     variant: "error",
-    msg: "Requisição inválida. Recarregue e tente de novo.",
+    msg: "Invalid request. Reload and try again.",
   },
   cursor_malformed: {
     variant: "error",
-    msg: "Falha ao paginar. Volte ao início.",
+    msg: "Failed to paginate. Go back to the start.",
   },
   validation_error: {
     variant: "error",
-    msg: "Dados inválidos. Confira os campos destacados.",
+    msg: "Invalid data. Check the highlighted fields.",
   },
   auth_required: {
     variant: "warning",
-    msg: "Sessão expirada. Faça login novamente.",
+    msg: "Session expired. Log in again.",
   },
   forbidden_role: {
     variant: "warning",
-    msg: "Você não tem permissão para esta ação.",
+    msg: "You don't have permission for this action.",
   },
   resource_not_found: {
     variant: "error",
-    msg: "Recurso não encontrado ou já removido.",
+    msg: "Resource not found or already removed.",
   },
   tenant_not_found: {
     variant: "error",
-    msg: "Organização não encontrada.",
+    msg: "Organization not found.",
   },
   idempotency_conflict: {
     variant: "warning",
-    msg: "Operação já processada.",
+    msg: "Operation already processed.",
   },
   conversation_already_claimed: {
     variant: "warning",
-    msg: "Outro atendente já assumiu.",
+    msg: "Another agent already took it.",
   },
   invalid_state: {
     variant: "warning",
-    msg: "Este caso já foi respondido ou fechado.",
+    msg: "This case has already been answered or closed.",
   },
   rate_limited: {
     variant: "warning",
-    msg: "Calma — muitas tentativas. Espere alguns segundos.",
+    msg: "Easy — too many attempts. Wait a few seconds.",
   },
   // Sem `msg`: a rota diz o que fazer (esperar, ou reparear), e o tom é de
   // espera, não de quebra — o número continua pareado.
   wacalls_not_connected: { variant: "warning" },
   lgpd_anonymization_irreversible: {
     variant: "error",
-    msg: "Esta ação não pode ser desfeita: o contato já foi anonimizado.",
+    msg: "This action can't be undone: the contact has already been anonymized.",
   },
   internal_error: {
     variant: "error",
-    msg: "Erro interno. Tente de novo em instantes.",
+    msg: "Internal error. Try again in a moment.",
   },
 
   // ---- Agenda ----
@@ -194,12 +194,12 @@ function toastFor(err: unknown, t: (texto: string) => string): void {
   if (tipo === "tempo_esgotado" || tipo === "sem_conexao") {
     const texto =
       tipo === "tempo_esgotado"
-        ? t("A consulta excedeu o tempo limite. Tente de novo.")
-        : t("Sem conexão com o servidor. Verifique a rede e tente de novo.");
+        ? t("The query timed out. Try again.")
+        : t("No connection to the server. Check the network and try again.");
     toast.warning(texto, { description: requestId ? `ID: ${requestId}` : undefined });
     return;
   }
-  const generico = t("Erro inesperado. Tente novamente.");
+  const generico = t("Unexpected error. Please try again.");
   if (requestId) {
     toast.error(generico, { description: `ID: ${requestId}` });
     return;

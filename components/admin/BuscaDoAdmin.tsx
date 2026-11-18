@@ -38,10 +38,10 @@ export function BuscaDoAdmin({
         onClick={() => setOpen(true)}
         // O rótulo visível some no celular (só o ícone cabe na barra), então o
         // nome acessível precisa existir fora do texto escondido.
-        aria-label={t("Buscar telas da instalação")}
+        aria-label={t("Search installation screens")}
       >
         <MagnifyingGlass size={14} aria-hidden />
-        <span className="max-lg:sr-only">{t("Buscar...")}</span>
+        <span className="max-lg:sr-only">{t("Search...")}</span>
         <kbd className="ml-2 hidden rounded-md border bg-muted px-1.5 py-0.5 text-[10px] lg:inline">
           ⌘K
         </kbd>

@@ -105,30 +105,30 @@ export default async function TagsPage({ searchParams }: { searchParams: Promise
       <CabecalhoDaSubTela titulo={t("Tags")} idioma={idioma}>
         <p className="max-w-2xl text-sm text-muted-foreground">
           {t(
-            "As etiquetas que os agentes, o Inbox e o funil usam nesta organização. Renomear ou juntar corrige também as regras de agente que escrevem a etiqueta, na mesma operação.",
+            "The tags that agents, the Inbox, and the pipeline use in this organization. Renaming or merging also fixes the agent rules that write the tag, in the same operation.",
           )}
         </p>
       </CabecalhoDaSubTela>
 
       <form method="get" className="flex max-w-xl items-center gap-2">
-        <Input name="busca" aria-label={t("Buscar etiquetas")} placeholder={t("Buscar etiquetas")}
+        <Input name="busca" aria-label={t("Search tags")} placeholder={t("Search tags")}
           defaultValue={search} maxLength={60}/>
-        <Button type="submit">{t("Buscar")}</Button>
+        <Button type="submit">{t("Search")}</Button>
       </form>
       {error || !result.success ? (
         // A falha NÃO vira lista vazia: "nenhuma etiqueta" e "não consegui ler"
         // levam o operador a decisões opostas (uma convida a criar tudo de novo).
         <div className="rounded-md border border-destructive/40 bg-destructive/10 p-4 text-sm">
-          {t("Não foi possível carregar as etiquetas agora. Recarregue a página.")}
+          {t("We couldn't load the tags right now. Reload the page.")}
         </div>
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-3 text-sm">
-            <span>{total} {total === 1 ? t("Etiqueta") : t("etiquetas")} · {t("Página")} {pageNumber} / {pageCount}</span>
-            {pageNumber > 1 && <Link className="underline" href={pageUrl(pageNumber-1)}>{t("Anterior")}</Link>}
-            {pageNumber < pageCount && <Link className="underline" href={pageUrl(pageNumber+1)}>{t("Próxima")}</Link>}
+            <span>{total} {total === 1 ? t("Tag") : t("tags")} · {t("Page")} {pageNumber} / {pageCount}</span>
+            {pageNumber > 1 && <Link className="underline" href={pageUrl(pageNumber-1)}>{t("Previous")}</Link>}
+            {pageNumber < pageCount && <Link className="underline" href={pageUrl(pageNumber+1)}>{t("Next")}</Link>}
           </div>
-          {total === 0 ? <p>{t("Nenhuma etiqueta encontrada.")}</p> :
+          {total === 0 ? <p>{t("No tags found.")}</p> :
             <PainelDeTags key={pageNumber+":"+search} tags={result.data.items as LinhaDeVocabulario[]} idioma={idioma} paginado />}
         </>
       )}

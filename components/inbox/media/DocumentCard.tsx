@@ -46,7 +46,7 @@ export function DocumentCard({
   const nome = fileName?.trim() || null;
   const extensao = extensaoDoDocumento(mime, storagePath);
   const label =
-    nome ?? (extensao ? t("Documento {ext}").replace("{ext}", extensao) : t("Documento"));
+    nome ?? (extensao ? t("Document {ext}").replace("{ext}", extensao) : t("Document"));
   const tamanho = formatBytes(sizeBytes);
   return (
     <div
@@ -83,7 +83,7 @@ export function DocumentCard({
         href={src ?? mediaDownloadSrc(messageId)}
         target="_blank"
         rel="noreferrer"
-        aria-label={`${t("Baixar")} ${label} (${tamanho})`}
+        aria-label={`${t("Download")} ${label} (${tamanho})`}
         className="flex shrink-0 items-center justify-center p-2 opacity-70 transition-opacity hover:opacity-100 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
       >
         <DownloadSimple size={18} aria-hidden />

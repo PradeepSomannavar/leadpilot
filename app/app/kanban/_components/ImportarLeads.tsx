@@ -80,7 +80,7 @@ export function ImportarLeads({
       if (!res.ok || !("data" in json)) {
         setErro(
           ("error" in json ? json.error?.message : undefined) ??
-            t("Não consegui ler essa planilha."),
+            t("I couldn't read that spreadsheet."),
         );
         return;
       }
@@ -89,7 +89,7 @@ export function ImportarLeads({
       setResumo(json.data);
       onImportado?.();
     } catch {
-      setErro(t("Não consegui enviar o arquivo."));
+      setErro(t("I couldn't upload the file."));
     } finally {
       setEnviando(false);
       if (arquivoRef.current) arquivoRef.current.value = "";
@@ -99,24 +99,24 @@ export function ImportarLeads({
   return (
     <>
       <Button variant="outline" onClick={() => setAberto(true)} data-testid="abrir-importar-leads">
-        {t("Importar planilha")}
+        {t("Import spreadsheet")}
       </Button>
 
       <Dialog open={aberto} onOpenChange={setAberto}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>{t("Importar leads de uma planilha")}</DialogTitle>
+            <DialogTitle>{t("Import leads from a spreadsheet")}</DialogTitle>
           </DialogHeader>
 
           <div className="space-y-4">
             <p className="text-sm text-muted-foreground">
               {t(
-                "Um arquivo CSV com uma linha por lead. Os leads entram na primeira etapa aberta do funil escolhido.",
+                "A CSV file with one row per lead. Leads enter the first open stage of the chosen pipeline.",
               )}
             </p>
 
             <div className="space-y-1.5">
-              <Label htmlFor="funil-de-destino">{t("Funil de destino")}</Label>
+              <Label htmlFor="funil-de-destino">{t("Destination pipeline")}</Label>
               <Select value={funilId} onValueChange={setFunilId}>
                 <SelectTrigger id="funil-de-destino">
                   <SelectValue />
@@ -149,7 +149,7 @@ export function ImportarLeads({
               data-testid="escolher-planilha"
             >
               <UploadSimple size={16} aria-hidden />
-              {enviando ? t("Importando…") : t("Escolher o arquivo CSV")}
+              {enviando ? t("Importing…") : t("Choose the CSV file")}
             </Button>
 
             {/* Rota de API que devolve o arquivo com `content-disposition:
@@ -160,7 +160,7 @@ export function ImportarLeads({
               className="block text-xs text-muted-foreground underline"
               data-testid="modelo-de-leads"
             >
-              {t("Baixar planilha modelo")}
+              {t("Download template spreadsheet")}
             </a>
 
             {erro ? (
@@ -172,19 +172,19 @@ export function ImportarLeads({
             {resumo ? (
               <div className="rounded-lg border p-3 text-sm" data-testid="resumo-da-importacao">
                 <p className="font-medium">
-                  {resumo.criados} {t("leads criados")} · {resumo.contatos_criados}{" "}
-                  {t("contatos novos")} · {resumo.total_linhas} {t("linhas na planilha")}
+                  {resumo.criados} {t("leads created")} · {resumo.contatos_criados}{" "}
+                  {t("new contacts")} · {resumo.total_linhas} {t("rows in the spreadsheet")}
                 </p>
                 {resumo.colunas_ignoradas.length > 0 ? (
                   <p className="mt-2 text-xs text-muted-foreground">
-                    {t("Colunas que não reconheci:")} {resumo.colunas_ignoradas.join(", ")}
+                    {t("Columns I didn't recognize:")} {resumo.colunas_ignoradas.join(", ")}
                   </p>
                 ) : null}
                 {resumo.erros.length > 0 ? (
                   <ul className="mt-2 max-h-40 space-y-0.5 overflow-y-auto text-xs text-muted-foreground">
                     {resumo.erros.map((e) => (
                       <li key={`${e.linha}-${e.motivo}`}>
-                        {t("Linha")} {e.linha}: {e.motivo}
+                        {t("Row")} {e.linha}: {e.motivo}
                       </li>
                     ))}
                   </ul>

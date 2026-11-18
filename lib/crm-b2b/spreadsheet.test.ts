@@ -45,7 +45,7 @@ describe("parseImportFile — XLSX", () => {
     expect(r).toEqual({
       ok: true,
       sheet: {
-        headers: ["Empresa", "CNPJ", "Pessoa", "Telefone"],
+        headers: ["Business", "CNPJ", "Person", "Phone"],
         rows: [
           ["Silva & Filhos", "11222333000181", "José Silva", "(85) 99999-1111"],
           ["Só a empresa", "", "", ""],
@@ -61,7 +61,7 @@ describe("parseImportFile — XLSX", () => {
     const lixo = await parseImportFile(strToU8("não é zip").buffer as ArrayBuffer, "x.xlsx");
     expect(lixo).toEqual({ ok: false, error: "Não consegui ler o arquivo XLSX." });
     const xls = await parseImportFile(new ArrayBuffer(10), "antigo.xls");
-    expect(xls).toEqual({ ok: false, error: "Formato não suportado — envie .csv ou .xlsx." });
+    expect(xls).toEqual({ ok: false, error: "Unsupported format — upload a .csv or .xlsx." });
   });
 
   it("CSV continua pelo parser dos contatos (Excel em português, com `;`)", async () => {
@@ -69,7 +69,7 @@ describe("parseImportFile — XLSX", () => {
     expect(r).toEqual({
       ok: true,
       sheet: {
-        headers: ["Empresa", "CNPJ"],
+        headers: ["Business", "CNPJ"],
         rows: [["ACME", "11.222.333/0001-81"]],
         rowNumbers: [2],
       },

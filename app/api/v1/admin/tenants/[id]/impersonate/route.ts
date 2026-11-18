@@ -22,7 +22,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   let ctx;
   try { ctx = await requirePlatformAdmin(); }
   catch (err) { return falhaDaEscritaDePlatformAdmin(err, requestId, "Administração da plataforma necessária."); }
-  if (await mfaEmDividaEstrita()) return fail("mfa_required", "Confirme a verificação em duas etapas.", 403, { requestId });
+  if (await mfaEmDividaEstrita()) return fail("mfa_required", "Confirm two-step verification.", 403, { requestId });
   if (!isImpersonateSecretReady()) return fail("upstream_unavailable", "Acompanhamento não configurado nesta instalação.", 503, { requestId });
   const user = await loadAuthUser();
   if (!user) return fail("unauthenticated", "Entre novamente.", 401, { requestId });

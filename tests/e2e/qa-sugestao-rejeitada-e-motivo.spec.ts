@@ -125,7 +125,7 @@ async function fixture(pool: pg.Pool) {
     organization_id: org,
     agent_id: agent,
     source_type: "faq",
-    name: "Atendimento",
+    name: "Support",
     status: "ready",
   });
   const knowledge = await inserir("ai_knowledge_versions", {
@@ -183,7 +183,7 @@ async function entrar(page: Page, f: Fixture) {
   await page.goto("/login");
   await page.getByLabel(/e-?mail/i).fill(f.email);
   await page.getByLabel(/senha/i).fill(senha);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app(?:\/|$)/, { timeout: 60_000 });
 }
 
@@ -195,7 +195,7 @@ const painel = (page: Page) => page.locator('section[aria-label="Assistência do
  * página servir aos dois estados.
  */
 const botaoSugerir = (page: Page) =>
-  page.getByRole("button", { name: "Sugerir resposta", exact: true });
+  page.getByRole("button", { name: "Suggest reply", exact: true });
 
 test.afterAll(async () => {
   for (const org of orgs) {
@@ -228,10 +228,10 @@ test("rejeitar tira a sugestão da tela e diz que rejeitou; sem agente publicado
     // `invalidateQueries` do cliente e o poll de 4s do painel. Sob carga a
     // janela estoura, e o vermelho que sai é "o ambiente estava lento", não
     // "a tela não mostrou" — medido numa rodada em que cada caso levou 60s.
-    await expect(painel(page).getByText("Sugestão para revisar", { exact: true })).toBeVisible({
+    await expect(painel(page).getByText("Suggestion to review", { exact: true })).toBeVisible({
       timeout: 20_000,
     });
-    await expect(painel(page).getByLabel("Resposta sugerida")).toBeVisible({ timeout: 20_000 });
+    await expect(painel(page).getByLabel("Suggested reply")).toBeVisible({ timeout: 20_000 });
     await page.screenshot({
       path: "evidence/triagem-14set/740-a-sugestao-na-tela.png",
       fullPage: false,
@@ -242,26 +242,26 @@ test("rejeitar tira a sugestão da tela e diz que rejeitou; sem agente publicado
     // Antes do conserto a rejeitada continuava sendo `drafts[0]` e ficava na
     // tela para sempre — caixa desabilitada, sem botão de fechar.
     await painel(page)
-      .getByLabel("Feedback para a próxima sugestão")
+      .getByLabel("Feedback for the next suggestion")
       .fill("Muito formal para esta cliente.");
-    await painel(page).getByRole("button", { name: "Rejeitar", exact: true }).click();
+    await painel(page).getByRole("button", { name: "Reject", exact: true }).click();
 
     // A confirmação vem PRIMEIRO nesta ordem de propósito: ela é um toast, que
     // some sozinho — esperar antes por outros elementos poderia encontrá-lo já
     // dispensado, e o vermelho seria do relógio, não da tela.
     await expect(
-      page.getByText("Sugestão rejeitada. O feedback será usado na próxima sugestão.", {
+      page.getByText("Suggestion rejected. Your feedback will be used for the next suggestion.", {
         exact: true,
       }),
       "a tela esvaziou sem dizer que a sugestão foi rejeitada",
     ).toBeVisible({ timeout: 20_000 });
 
     await expect(
-      page.getByLabel("Resposta sugerida"),
+      page.getByLabel("Suggested reply"),
       "cliquei em Rejeitar e o texto recusado continua na tela",
     ).toHaveCount(0, { timeout: 20_000 });
     await expect(
-      page.getByRole("button", { name: "Rejeitar", exact: true }),
+      page.getByRole("button", { name: "Reject", exact: true }),
       "a sugestão rejeitada continua oferecendo os botões de decisão",
     ).toHaveCount(0);
     // E o BLOCO INTEIRO sai com ela (issue #3027): sem rascunho, a faixa volta a
@@ -306,7 +306,7 @@ test("rejeitar tira a sugestão da tela e diz que rejeitou; sem agente publicado
     expect((await recusa.json()).error.code).toBe("reply_no_agent");
     await expect(
       page.getByText(
-        "Nenhum agente publicado atende este canal. Publique uma versão do agente em IA › Agentes.",
+        "No published agent handles this channel. Publish a version of the agent in AI › Agents.",
         { exact: false },
       ),
       "a falha não disse o motivo na tela",

@@ -97,7 +97,7 @@ describe("contador de tarefas no menu", () => {
     tarefas = comStatus("pending");
     render(<ContadorDeTarefas compacto={false} />);
     expect(screen.getByTestId("contador-de-tarefas").getAttribute("aria-label")).toBe(
-      "1 tarefa em aberto",
+      "1 open task",
     );
   });
 
@@ -126,7 +126,7 @@ function sessao(papel: Role = "agent") {
     full_name: "Ana",
     avatar_url: null,
     is_platform_admin: false,
-    idioma: "pt-BR" as const,
+    idioma: "en" as const,
     organizations: [{ organization_id: ORG, organization_name: "Org", role: papel }],
   };
   vi.mocked(requireRole).mockImplementation(async (min: Role) =>

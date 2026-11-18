@@ -49,27 +49,27 @@ export interface PropsDasAcoes {
 const BASE = "/api/v1/cobranca/assinatura";
 /** Código da API → frase do dicionário. Nunca a `message` do servidor, que não é traduzida. */
 const FRASE_DO_ERRO: Record<string, string> = {
-  rate_limited: "Muitas tentativas seguidas. Aguarde um minuto e tente de novo.",
-  provedor_indisponivel: "O provedor de pagamento não respondeu. Nada mudou; tente de novo em alguns minutos.",
-  provedor_recusou: "O provedor de pagamento recusou o pedido. Fale com quem administra o sistema.",
-  checkout_em_preparo: "Já estamos gerando o seu link de pagamento. Aguarde alguns segundos.",
-  checkout_em_aberto: "Há um link de pagamento em aberto com o plano atual. Conclua o pagamento ou aguarde o link expirar para trocar de plano.",
-  pagamento_em_andamento: "Você já tem um pagamento em andamento. Use o link para concluir.",
-  sem_link_de_pagamento: "Não há cobrança aberta para pagar agora. Atualize o cartão em Gerenciar pagamento: a próxima tentativa sai sozinha.",
-  provedor_nao_conectado: "O administrador do sistema ainda não conectou a cobrança.",
-  not_found: "Sua empresa não tem plano de cobrança.",
-  documento_invalido: "Confira o CPF ou CNPJ: os dígitos não batem.",
-  documento_obrigatorio: "Informe o CPF ou CNPJ de quem paga.",
-  documento_recusado: "O provedor de pagamento não aceitou este CPF ou CNPJ. Confira o número ou informe outro documento.",
-  pagamento_pendente: "Regularize o pagamento antes de trocar de plano.",
+  rate_limited: "Too many attempts in a row. Wait a minute and try again.",
+  provedor_indisponivel: "The payment provider didn't respond. Nothing changed; try again in a few minutes.",
+  provedor_recusou: "The payment provider rejected the request. Talk to whoever manages the system.",
+  checkout_em_preparo: "We're already generating your payment link. Wait a few seconds.",
+  checkout_em_aberto: "There's an open payment link with the current plan. Complete the payment or wait for the link to expire to change plans.",
+  pagamento_em_andamento: "You already have a payment in progress. Use the link to complete it.",
+  sem_link_de_pagamento: "There's no open charge to pay right now. Update the card in Manage payment: the next attempt goes out on its own.",
+  provedor_nao_conectado: "The system administrator hasn't connected billing yet.",
+  not_found: "Your company has no billing plan.",
+  documento_invalido: "Check the tax ID (CPF or CNPJ): the digits don't match.",
+  documento_obrigatorio: "Enter the payer's tax ID (CPF or CNPJ).",
+  documento_recusado: "The payment provider didn't accept this tax ID (CPF or CNPJ). Check the number or enter another document.",
+  pagamento_pendente: "Settle the payment before changing plans.",
   pagamento_do_periodo_pendente:
-    'A mensalidade de agora ainda não foi paga. Pague em "Pagar agora" e troque de plano depois que o pagamento for confirmado (Pix: minutos; boleto: até 1 dia útil).',
-  troca_em_preparo: "Estamos preparando o ajuste proporcional. Aguarde alguns segundos e tente novamente.",
-  troca_pendente: "Conclua ou aguarde a cobrança proporcional antes de solicitar outra troca de plano.",
-  pagamento_nao_registrado: "A cobrança foi iniciada, mas não conseguimos registrar o pagamento. Tente novamente; se houver uma cobrança aberta, fale com o suporte.",
-  periodo_indisponivel: "Não foi possível calcular o período pago. Atualize a assinatura e tente novamente.",
+    'The current monthly fee hasn\'t been paid yet. Pay in "Pay now" and change plans after the payment is confirmed (Pix: minutes; bank slip: up to 1 business day).',
+  troca_em_preparo: "We're preparing the prorated adjustment. Wait a few seconds and try again.",
+  troca_pendente: "Complete or wait for the prorated charge before requesting another plan change.",
+  pagamento_nao_registrado: "The charge was started, but we couldn't record the payment. Try again; if there's an open charge, contact support.",
+  periodo_indisponivel: "We couldn't calculate the paid period. Refresh the subscription and try again.",
 };
-const FRASE_GENERICA = "Não foi possível concluir agora. Tente de novo.";
+const FRASE_GENERICA = "Couldn't complete this right now. Try again.";
 type Leitura = { estado: EstadoDaAssinatura | null; assinaturas_vivas: number; org_operante: boolean };
 
 /**
@@ -148,7 +148,7 @@ export function AcoesDaAssinatura(p: PropsDasAcoes) {
         const passos = (Object.keys(FRASE_DO_EXCEDENTE) as Array<keyof typeof FRASE_DO_EXCEDENTE>)
           .filter((r) => (excedente[r] ?? 0) > 0)
           .map((r) => t(FRASE_DO_EXCEDENTE[r]).replace("{n}", String(excedente[r])));
-        setRecado([t("O uso atual não cabe no plano escolhido. Para trocar, primeiro:"), ...passos].join(" "));
+        setRecado([t("Current usage doesn't fit in the chosen plan. To change, first:"), ...passos].join(" "));
       } else if (e instanceof ApiError) {
         setRecado(t(FRASE_DO_ERRO[e.code] ?? FRASE_GENERICA));
       } else {
@@ -167,9 +167,9 @@ export function AcoesDaAssinatura(p: PropsDasAcoes) {
       router.push("/app");
       return true;
     }
-    if (r.estado === "ativa") setRecado(t("Pagamento confirmado. Obrigado!"));
-    else if (r.estado === "trial" && r.assinaturas_vivas > 0) setRecado(t("Tudo certo: a primeira cobrança sai no fim do teste grátis."));
-    else setRecado(t("Ainda não identificamos o pagamento. Se pagou por boleto, a compensação leva até 1 dia útil."));
+    if (r.estado === "ativa") setRecado(t("Payment confirmed. Thank you!"));
+    else if (r.estado === "trial" && r.assinaturas_vivas > 0) setRecado(t("All set: the first charge goes out at the end of the free trial."));
+    else setRecado(t("We haven't detected the payment yet. If you paid by bank slip (boleto), clearance takes up to 1 business day."));
     router.refresh();
     return false;
   }
@@ -183,7 +183,7 @@ export function AcoesDaAssinatura(p: PropsDasAcoes) {
     for (let tentativa = 0; tentativa < (p.noHub ? 4 : 1); tentativa += 1) {
       if (tentativa > 0) {
         if (!montado.current) return true;
-        setRecado(t("Confirmando seu pagamento…"));
+        setRecado(t("Confirming your payment…"));
         await new Promise((pronto) => setTimeout(pronto, 30_000));
         if (!montado.current) return true;
       }
@@ -213,12 +213,12 @@ export function AcoesDaAssinatura(p: PropsDasAcoes) {
     <div className="max-w-xl space-y-3">
       {soPeloPortal && (
         <p className="text-sm">
-          {t("Não há cobrança aberta para pagar agora. Atualize o cartão em Gerenciar pagamento: a próxima tentativa sai sozinha.")}
+          {t("There's no open charge to pay right now. Update the card in Manage payment: the next attempt goes out on its own.")}
         </p>
       )}
       {podeAssinar && pedeDocumento && (
         <div className="space-y-1">
-          <Label htmlFor="documento-de-quem-paga">{t("CPF ou CNPJ de quem paga")}</Label>
+          <Label htmlFor="documento-de-quem-paga">{t("Payer's tax ID (CPF or CNPJ)")}</Label>
           <Input
             id="documento-de-quem-paga"
             className="max-w-xs"
@@ -230,43 +230,43 @@ export function AcoesDaAssinatura(p: PropsDasAcoes) {
           />
           <p id="documento-de-quem-paga-ajuda" className="text-xs text-muted-foreground">
             {documentoErrado
-              ? t("Confira o CPF ou CNPJ: os dígitos não batem.")
-              : t("Vai direto para o Asaas, que emite a cobrança neste documento; não fica guardado neste sistema. Confira antes de assinar: para trocar depois, fale com quem administra o sistema.")}
+              ? t("Check the tax ID (CPF or CNPJ): the digits don't match.")
+              : t("Goes straight to Asaas, which issues the charge to this document; it isn't stored in this system. Check it before subscribing: to change it later, talk to whoever manages the system.")}
           </p>
         </div>
       )}
       {fatura && (
         <div className="space-y-2 rounded-md border p-3 text-sm">
-          <p>{t("Sua fatura está pronta. Pague por Pix, boleto ou cartão.")}</p>
+          <p>{t("Your invoice is ready. Pay by Pix, bank slip (boleto) or card.")}</p>
           <Button asChild>
             <a href={fatura} target="_blank" rel="noopener noreferrer">
-              {t("Abrir a fatura")}
+              {t("Open the invoice")}
             </a>
           </Button>
         </div>
       )}
       {p.provedor === "asaas" && (fatura !== null || link !== null) && (
         <p className="text-xs text-muted-foreground">
-          {t("A fatura abre no Asaas, numa nova aba. Depois de pagar, volte aqui e clique em Já paguei: Pix confirma em minutos; boleto, em até 1 dia útil.")}
+          {t("The invoice opens in Asaas, in a new tab. After paying, come back here and click I've paid: Pix confirms in minutes; bank slip, within 1 business day.")}
         </p>
       )}
       <div className="flex flex-wrap gap-2">
         {soPeloPortal && (
           <Button disabled={ocupado} onClick={gerenciar}>
-            {t("Gerenciar pagamento")}
+            {t("Manage payment")}
           </Button>
         )}
         {link && (
           <Button asChild>
             <a href={link} target="_blank" rel="noopener noreferrer">
               {/* Asaas em dia: o link é a cobrança seguinte, gerada até 40 dias antes. "Pagar agora" ao lado de "Em dia" leria como dívida. */}
-              {p.provedor === "asaas" && p.estado === "ativa" ? t("Adiantar a próxima mensalidade") : t("Pagar agora")}
+              {p.provedor === "asaas" && p.estado === "ativa" ? t("Pay the next monthly fee early") : t("Pay now")}
             </a>
           </Button>
         )}
         {linkDoAjuste && (
           <Button asChild variant="outline">
-            <a href={linkDoAjuste} target="_blank" rel="noopener noreferrer">{t("Pagar ajuste do upgrade")}</a>
+            <a href={linkDoAjuste} target="_blank" rel="noopener noreferrer">{t("Pay the upgrade adjustment")}</a>
           </Button>
         )}
         {podeAssinar && (
@@ -287,7 +287,7 @@ export function AcoesDaAssinatura(p: PropsDasAcoes) {
               })
             }
           >
-            {t(p.estado === "cancelada" ? "Assinar de novo" : "Assinar")}
+            {t(p.estado === "cancelada" ? "Subscribe again" : "Subscribe")}
           </Button>
         )}
         {podeDizerQuePagou && (
@@ -300,27 +300,27 @@ export function AcoesDaAssinatura(p: PropsDasAcoes) {
               })
             }
           >
-            {t("Já paguei")}
+            {t("I've paid")}
           </Button>
         )}
         {temPortal && p.temProvedor && p.assinaturasVivas > 0 && !soPeloPortal && (
           <Button variant="outline" disabled={ocupado} onClick={gerenciar}>
-            {t("Gerenciar pagamento")}
+            {t("Manage payment")}
           </Button>
         )}
         {podeTrocar && !trocando && (
           <Button variant="outline" disabled={ocupado} onClick={() => setTrocando(true)}>
-            {t("Trocar de plano")}
+            {t("Change plan")}
           </Button>
         )}
         {p.trocaStatus && (
           <p className="basis-full text-sm text-muted-foreground" role="status">
-            {t(p.trocaStatus === "criando" ? "Estamos preparando o ajuste proporcional. Aguarde alguns segundos." : "Há um ajuste proporcional esperando pagamento. Escolher outro plano cancela esse ajuste.")}
+            {t(p.trocaStatus === "criando" ? "We're preparing the prorated adjustment. Wait a few seconds." : "There's a prorated adjustment awaiting payment. Choosing another plan cancels that adjustment.")}
           </p>
         )}
         {podeCancelar && !cancelando && (
           <Button variant="ghost" disabled={ocupado} onClick={() => setCancelando(true)}>
-            {t("Cancelar assinatura")}
+            {t("Cancel subscription")}
           </Button>
         )}
       </div>
@@ -329,7 +329,7 @@ export function AcoesDaAssinatura(p: PropsDasAcoes) {
         <div className="space-y-3 rounded-md border p-3">
           <div className="flex flex-wrap items-end gap-2">
           <div className="space-y-1">
-            <Label htmlFor="novo-plano">{t("Novo plano")}</Label>
+            <Label htmlFor="novo-plano">{t("New plan")}</Label>
             <select id="novo-plano" className="h-9 rounded-md border bg-background px-2 text-sm" value={novo} onChange={(e) => setNovo(e.target.value)}>
               {p.planosParaTroca.map((plano) => (
                 <option key={plano.id} value={plano.id}>
@@ -343,12 +343,12 @@ export function AcoesDaAssinatura(p: PropsDasAcoes) {
             <div className="grid gap-2 text-sm sm:grid-cols-2" aria-live="polite">
               {[p.planoAtual, selecionado].map((plano, i) => (
                 <section key={plano.id} className="rounded-md bg-muted/40 p-3">
-                  <h3 className="font-medium">{i === 0 ? t("Plano atual") : t("Novo plano")}: {plano.nome}</h3>
-                  <p>{reais(plano.preco_cents)} / {plano.intervalo === "ano" ? t("ano") : t("mês")}</p>
+                  <h3 className="font-medium">{i === 0 ? t("Current plan") : t("New plan")}: {plano.nome}</h3>
+                  <p>{reais(plano.preco_cents)} / {plano.intervalo === "ano" ? t("year") : t("month")}</p>
                   <ul className="mt-2 space-y-1 text-muted-foreground">
-                    <li>{t("Pessoas")}: {plano.max_assentos ?? t("sem limite")}</li>
-                    <li>{t("Números conectados")}: {plano.max_canais ?? t("sem limite")}</li>
-                    <li>{t("IA por mês")}: {plano.teto_ia_usd_cents === null ? t("sem limite") : dolares(plano.teto_ia_usd_cents)}</li>
+                    <li>{t("People")}: {plano.max_assentos ?? t("no limit")}</li>
+                    <li>{t("Connected numbers")}: {plano.max_canais ?? t("no limit")}</li>
+                    <li>{t("AI per month")}: {plano.teto_ia_usd_cents === null ? t("no limit") : dolares(plano.teto_ia_usd_cents)}</li>
                   </ul>
                 </section>
               ))}
@@ -357,14 +357,14 @@ export function AcoesDaAssinatura(p: PropsDasAcoes) {
           {selecionado && selecionado.preco_cents > (p.planoAtual?.preco_cents ?? 0) && (
             <p className="text-sm">
               {ajusteProporcional === null
-                ? t("Não foi possível calcular o proporcional com os dados do período pago. Nenhuma troca será realizada.")
+                ? t("We couldn't calculate the prorated amount from the paid period data. No change will be made.")
                 : ajusteProporcional === 0
-                  ? `${t("O ajuste proporcional é zero; o novo plano entra na próxima renovação")}: ${dia(p.proximoVencimento)}.`
-                  : `${t("Ajuste proporcional estimado para hoje")}: ${reais(ajusteProporcional)}. ${t("A data da próxima renovação permanece")}: ${dia(p.proximoVencimento)}.`}
+                  ? `${t("The prorated adjustment is zero; the new plan takes effect at the next renewal")}: ${dia(p.proximoVencimento)}.`
+                  : `${t("Estimated prorated adjustment for today")}: ${reais(ajusteProporcional)}. ${t("The next renewal date stays the same")}: ${dia(p.proximoVencimento)}.`}
             </p>
           )}
           {selecionado && p.planoAtual && selecionado.preco_cents <= p.planoAtual.preco_cents && (
-            <p className="text-sm text-muted-foreground">{t("O plano escolhido e seus limites passam a valer na próxima renovação. A fatura atual mantém o valor e o vencimento.")}</p>
+            <p className="text-sm text-muted-foreground">{t("The chosen plan and its limits take effect at the next renewal. The current invoice keeps its amount and due date.")}</p>
           )}
           <Button
             disabled={ocupado || !novo}
@@ -375,26 +375,26 @@ export function AcoesDaAssinatura(p: PropsDasAcoes) {
                 if (r.url_pagamento) {
                   if (p.provedor === "asaas") setFatura(linkDePagamentoSeguro(r.url_pagamento));
                   else abrirNoNavegador(r.url_pagamento);
-                  setRecado(t("Pague o ajuste proporcional para aplicar o novo plano. Seus limites atuais permanecem até a confirmação."));
+                  setRecado(t("Pay the prorated adjustment to apply the new plan. Your current limits stay until it's confirmed."));
                   return;
                 }
                 setRecado(
                   r.quando === "agendado" && r.vale_a_partir_de
-                    ? t("O novo plano vale a partir de {data}.").replace("{data}", dia(r.vale_a_partir_de))
-                    : t("Plano trocado."),
+                    ? t("The new plan applies from {data}.").replace("{data}", dia(r.vale_a_partir_de))
+                    : t("Plan changed."),
                 );
                 router.refresh();
               })
             }
           >
-            {t("Confirmar troca")}
+            {t("Confirm change")}
           </Button>
         </div>
       )}
 
       {cancelando && (
         <div className="space-y-2 rounded-md border p-3 text-sm">
-          <p>{t("Você mantém o acesso até o fim do período já pago. Não há reembolso proporcional.")}</p>
+          <p>{t("You keep access until the end of the period already paid. There's no prorated refund.")}</p>
           <Button
             variant="destructive"
             disabled={ocupado}
@@ -402,12 +402,12 @@ export function AcoesDaAssinatura(p: PropsDasAcoes) {
               void agir(async () => {
                 const { data: r } = await apiClient.post<{ data: { acesso_ate: string | null } }>(`${BASE}/cancelar`, {});
                 setCancelando(false);
-                setRecado(t("Você mantém o acesso até {data}.").replace("{data}", dia(r.acesso_ate)));
+                setRecado(t("You keep access until {data}.").replace("{data}", dia(r.acesso_ate)));
                 router.refresh();
               })
             }
           >
-            {t("Confirmar cancelamento")}
+            {t("Confirm cancellation")}
           </Button>
         </div>
       )}

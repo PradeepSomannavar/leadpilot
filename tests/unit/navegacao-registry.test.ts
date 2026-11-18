@@ -177,7 +177,7 @@ describe("hubSections", () => {
     // dia contra o que se define uma vez. Lista EXATA: `toContain` deixaria uma
     // tela nova entrar sem que ninguém decidisse de que lado dela ela cai.
     const secoes = hubSections("crm", true, null);
-    expect(secoes.map((s) => s.section)).toEqual(["O dia a dia da venda", "Preparar a venda", "Fechar a venda"]);
+    expect(secoes.map((s) => s.section)).toEqual(["The day-to-day of selling", "Prepare the sale", "Close the sale"]);
     expect(secoes.flatMap((s) => s.items.map((i) => i.href))).toEqual([
       "/app/prospecting",
       // Doc 208 (A): a fila de espera da agenda. Só com o módulo instalado.
@@ -222,7 +222,7 @@ describe("hubSections", () => {
 
   it("agrupa a IA nas três etapas da jornada, na ordem", () => {
     const secoes = hubSections("ia", true, null).map((s) => s.section);
-    expect(secoes).toEqual(["Montar o agente", "Ensinar o agente", "Acompanhar o agente"]);
+    expect(secoes).toEqual(["Set up the agent", "Teach the agent", "Monitor the agent"]);
   });
 
   it("o hub mostra também o que já está no sidebar — é inventário, não sobra", () => {

@@ -9,8 +9,8 @@ const MODELO: ModeloBase = {
   version: 1,
   sectionOrder: ["resumo", "diagnostico", "obrigatoria_e_condicional", "fantasma"],
   sections: [
-    { id: "resumo", title: "Resumo", titleEs: null, body: "Projeto: {{project.name}}", bodyEs: null, required: true, conditional: false },
-    { id: "diagnostico", title: "Diagnóstico", titleEs: null, body: "Achado: {{survey.findings}}", bodyEs: null, required: false, conditional: true },
+    { id: "resumo", title: "Summary", titleEs: null, body: "Projeto: {{project.name}}", bodyEs: null, required: true, conditional: false },
+    { id: "diagnostico", title: "Diagnostics", titleEs: null, body: "Achado: {{survey.findings}}", bodyEs: null, required: false, conditional: true },
     { id: "obrigatoria_e_condicional", title: "Garantia", titleEs: null, body: "Prazo de garantia: {{warranty.days}}", bodyEs: null, required: true, conditional: true },
     { id: "sem_id_correspondente", title: "Nunca aparece", titleEs: null, body: "x", bodyEs: null, required: false, conditional: false },
   ],
@@ -19,7 +19,7 @@ const MODELO: ModeloBase = {
 describe("renderizarDocumento", () => {
   it("renderiza na ordem de sectionOrder, com as variáveis substituídas", () => {
     const doc = renderizarDocumento(MODELO, { project: { name: "Site Catálogo" } });
-    expect(doc.secoes[0]).toMatchObject({ id: "resumo", title: "Resumo", body: "Projeto: Site Catálogo" });
+    expect(doc.secoes[0]).toMatchObject({ id: "resumo", title: "Summary", body: "Projeto: Site Catálogo" });
   });
 
   it("seção condicional SEM nenhum dado é omitida por inteiro (§7 item 3)", () => {

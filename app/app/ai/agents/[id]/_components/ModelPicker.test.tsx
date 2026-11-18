@@ -82,7 +82,7 @@ describe("ModelPicker — busca, preço e modelo salvo", () => {
     const user = await abrir();
     expect(screen.getAllByRole("option")).toHaveLength(4);
 
-    await user.type(screen.getByRole("textbox", { name: "Buscar modelo" }), "LUNA");
+    await user.type(screen.getByRole("textbox", { name: "Search model" }), "LUNA");
 
     const opcoes = screen.getAllByRole("option");
     expect(opcoes).toHaveLength(1);
@@ -93,7 +93,7 @@ describe("ModelPicker — busca, preço e modelo salvo", () => {
     montar("");
     const user = await abrir();
 
-    await user.type(screen.getByRole("textbox", { name: "Buscar modelo" }), "deepseek-v4");
+    await user.type(screen.getByRole("textbox", { name: "Search model" }), "deepseek-v4");
 
     expect(screen.getAllByRole("option")).toHaveLength(1);
   });
@@ -102,17 +102,17 @@ describe("ModelPicker — busca, preço e modelo salvo", () => {
     montar("");
     const user = await abrir();
 
-    await user.type(screen.getByRole("textbox", { name: "Buscar modelo" }), "zzzz");
+    await user.type(screen.getByRole("textbox", { name: "Search model" }), "zzzz");
 
     expect(screen.queryAllByRole("option")).toHaveLength(0);
-    expect(screen.getByText("Nenhum modelo encontrado")).toBeInTheDocument();
+    expect(screen.getByText("No model found")).toBeInTheDocument();
   });
 
   it("Enter na busca escolhe o primeiro resultado e fecha a lista", async () => {
     const onChange = montar("");
     const user = await abrir();
 
-    await user.type(screen.getByRole("textbox", { name: "Buscar modelo" }), "luna{Enter}");
+    await user.type(screen.getByRole("textbox", { name: "Search model" }), "luna{Enter}");
 
     expect(onChange).toHaveBeenCalledWith("openai/gpt-6-luna", { contextWindow: 1_050_000 });
     expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
@@ -128,7 +128,7 @@ describe("ModelPicker — busca, preço e modelo salvo", () => {
     const icone = within(luna).getByTestId("preco-do-modelo");
 
     const rotulo = (icone.getAttribute("aria-label") ?? "").replace(/ /g, " ");
-    expect(rotulo).toContain("Preço por 1 milhão de tokens");
+    expect(rotulo).toContain("Price per 1 million tokens");
     expect(rotulo).toContain("Entrada US$ 0,10");
     expect(rotulo).toContain("Saída US$ 0,50");
   });
@@ -156,9 +156,9 @@ describe("ModelPicker — busca, preço e modelo salvo", () => {
         .getByTestId("preco-do-modelo")
         .getAttribute("aria-label");
 
-    expect(rotuloDe(/Sem Preço/)).toContain("Preço não informado");
-    expect(rotuloDe(/Sem Preço/)).not.toContain("Grátis");
-    expect(rotuloDe(/De Graça/)).toContain("Grátis");
+    expect(rotuloDe(/Sem Preço/)).toContain("Price not provided");
+    expect(rotuloDe(/Sem Preço/)).not.toContain("Free");
+    expect(rotuloDe(/De Graça/)).toContain("Free");
   });
 
   it("modelo salvo que a lista não oferece (:batch) continua visível e avisa o porquê", async () => {
@@ -174,7 +174,7 @@ describe("ModelPicker — busca, preço e modelo salvo", () => {
 
     const gatilho = await screen.findByRole("combobox");
     // Primeiro "Carregando…" (nunca o id cru), depois o nome de exibição.
-    expect(gatilho).toHaveTextContent("Carregando…");
+    expect(gatilho).toHaveTextContent("Loading…");
     await waitFor(() => expect(gatilho).toHaveTextContent("OpenAI: GPT-6 Luna"));
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });

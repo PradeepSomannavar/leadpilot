@@ -236,7 +236,7 @@ async function entrar(page: Page) {
   await page.goto("/login");
   await page.locator("#email").fill(usuario.email);
   await page.locator("#password").fill(creds.password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app(\/|$)/, { timeout: ESPERA });
   return creds;
 }

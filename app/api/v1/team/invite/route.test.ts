@@ -65,7 +65,7 @@ beforeEach(() => {
   h.role.mockResolvedValue({
     ok: true,
     user: { id: "admin", email: "admin@x.test", full_name: "Admin", idioma: "pt-BR" },
-    org: { orgId: ORG, name: "Empresa" },
+    org: { orgId: ORG, name: "Business" },
   });
   h.emitir.mockResolvedValue({
     convite: { id: "conv-1", expires_at: "2026-10-01T00:00:00Z" },

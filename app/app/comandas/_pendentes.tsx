@@ -96,9 +96,9 @@ export function AtendimentosSemComanda({
 
   return (
     <section className="rounded-md border border-border p-3">
-      <h2 className="mb-1 text-sm font-semibold">{t("Atendimentos sem comanda")}</h2>
+      <h2 className="mb-1 text-sm font-semibold">{t("Appointments without a service order")}</h2>
       <p className="mb-2 text-xs text-text-muted">
-        {t("Já aconteceram e ninguém faturou. Marque o que quer cobrar.")}
+        {t("They've already happened and haven't been billed. Mark what you want to charge for.")}
       </p>
 
       <ul className="mb-3 space-y-1">
@@ -122,7 +122,7 @@ export function AtendimentosSemComanda({
               </span>
               <span className="tabular-nums">
                 {semPreco ? (
-                  <span className="text-xs text-danger">{t("sem preço no serviço")}</span>
+                  <span className="text-xs text-danger">{t("no price set on the service")}</span>
                 ) : (
                   formatCents(p.suggested_price_cents ?? 0, p.currency ?? moeda)
                 )}
@@ -135,13 +135,13 @@ export function AtendimentosSemComanda({
       {podeLancar && faturaveis.length > 0 ? (
         <div className="flex flex-wrap items-end gap-2 border-t border-border pt-3">
           <select
-            aria-label={t("Forma de pagamento")}
+            aria-label={t("Payment method")}
             value={formaId}
             data-testid="forma-do-lote"
             onChange={(e) => setFormaId(e.target.value)}
             className="rounded-md border border-border bg-surface-elevated p-2 text-sm text-text"
           >
-            <option value="">{t("Forma de pagamento")}</option>
+            <option value="">{t("Payment method")}</option>
             {formas.map((f) => (
               <option key={f.id} value={f.id}>
                 {f.name}
@@ -159,7 +159,7 @@ export function AtendimentosSemComanda({
               })
             }
           >
-            {t("Faturar")}{" "}
+            {t("Bill")}{" "}
             {total.size > 0
               ? `(${formatSomaPorMoeda(total, formatCents, { primeira: moeda })})`
               : ""}
@@ -172,7 +172,7 @@ export function AtendimentosSemComanda({
           {escolhida && !escolhida.account_id ? (
             <p className="w-full text-xs text-danger">
               {t(
-                "Esta forma de pagamento ainda não tem conta de destino. Defina em Configurações › Financeiro.",
+                "This payment method doesn't have a destination account yet. Set it in Settings › Finance.",
               )}
             </p>
           ) : null}

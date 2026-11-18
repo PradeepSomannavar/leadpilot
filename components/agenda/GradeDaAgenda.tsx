@@ -307,11 +307,11 @@ function CamadaDeMarcacao({
             disabled={livre === null}
             aria-label={
               livre
-                ? t("Marcar às {hora} de {data}")
+                ? t("Book at {hora} on {data}")
                     .replace("{hora}", livre.rotulo)
-                    .replace("{data}", format(dia, t("d 'de' MMMM"), { locale: localeDaData }))
-                : t("{data} às {hora} — {motivo}")
-                    .replace("{data}", format(dia, t("d 'de' MMMM"), { locale: localeDaData }))
+                    .replace("{data}", format(dia, t("MMMM d"), { locale: localeDaData }))
+                : t("{data} at {hora} — {motivo}")
+                    .replace("{data}", format(dia, t("MMMM d"), { locale: localeDaData }))
                     .replace("{hora}", rotulo)
                     .replace("{motivo}", razao)
             }
@@ -363,7 +363,7 @@ function trechoNoDia(
 
 /** "14:00–15:30", ou "o dia todo" quando o trecho cobre o dia inteiro da grade. */
 function rotuloDoTrecho(trecho: { de: number; ate: number }, t: (s: string) => string): string {
-  if (trecho.de === 0 && trecho.ate === 24 * 60) return t("o dia todo");
+  if (trecho.de === 0 && trecho.ate === 24 * 60) return t("all day");
   const hhmm = (m: number) =>
     `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
   return `${hhmm(trecho.de)}–${hhmm(trecho.ate)}`;
@@ -413,7 +413,7 @@ function FaixaFechada({
   // Fechamento todo fora da janela desenhada (22h–23h, por exemplo): não há
   // onde pô-lo, e uma faixa de altura zero só confundiria o teste e o leitor.
   if (fim <= topo) return null;
-  const texto = [t("Fechado"), mostrarQuem ? pessoa?.nome : null, fechamento.motivo]
+  const texto = [t("Closed"), mostrarQuem ? pessoa?.nome : null, fechamento.motivo]
     .filter(Boolean)
     .join(" · ");
 
@@ -538,17 +538,17 @@ function BlocoDeAgendamento({
       // `titulo` é DADO DO OPERADOR — a rota grava `title ?? tipo.name`, e
       // `tipo.name` é o nome que ele cadastrou em Tipos de agendamento. Passá-lo
       // por `t()` fazia "Retorno" virar "Seguimiento" na leitura de tela.
-      aria-label={`${agendamento.titulo}, ${rotuloHora(comeca, fuso)} ${t("às")} ${rotuloHora(termina, fuso)}${
-        agendamento.quemSeraAtendido ? `, ${t("com")} ${agendamento.quemSeraAtendido}` : ""
-      }${pessoa ? `, ${t("atendido por")} ${pessoa.nome}` : ""}${
+      aria-label={`${agendamento.titulo}, ${rotuloHora(comeca, fuso)} ${t("at")} ${rotuloHora(termina, fuso)}${
+        agendamento.quemSeraAtendido ? `, ${t("with")} ${agendamento.quemSeraAtendido}` : ""
+      }${pessoa ? `, ${t("handled by")} ${pessoa.nome}` : ""}${
         // A equipe entra no rótulo SEMPRE, inclusive no compromisso curto em que
         // a linha visível não cabe: é a única pista de que este bloco não é só
         // do responsável para quem lê a agenda com leitor de tela (#4006).
         convidados.length > 0
-          ? `, ${t("com a equipe")} ${convidados.map((p) => p.nome).join(", ")}`
+          ? `, ${t("with the team")} ${convidados.map((p) => p.nome).join(", ")}`
           : ""
       }${
-        doGoogle ? `, ${t("ocupado na agenda do Google")}` : ""
+        doGoogle ? `, ${t("busy on Google Calendar")}` : ""
       }`}
       className={cn(
         "absolute flex flex-col items-start overflow-hidden rounded-sm px-1.5 py-0.5 text-left",
@@ -618,7 +618,7 @@ function BlocoDeAgendamento({
           data-testid={`convidados-do-compromisso-${agendamento.id}`}
           className="ml-1 truncate text-[10px] leading-3 text-text-muted"
         >
-          {t("Com a equipe:")} {convidados.map((p) => p.nome).join(", ")}
+          {t("With the team:")} {convidados.map((p) => p.nome).join(", ")}
         </span>
       )}
     </button>
@@ -948,8 +948,8 @@ function VisaoDeMes({
                       style={{ background: HACHURA_DO_FECHAMENTO }}
                     >
                       {trecho.de === 0 && trecho.ate === 24 * 60
-                        ? t("Fechado")
-                        : `${rotuloDoTrecho(trecho, t)} ${t("Fechado")}`}
+                        ? t("Closed")
+                        : `${rotuloDoTrecho(trecho, t)} ${t("Closed")}`}
                     </div>,
                   ];
                 })}

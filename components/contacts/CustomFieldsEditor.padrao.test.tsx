@@ -56,7 +56,7 @@ describe("a mensagem do campo vira erro no formulário", () => {
     const erro = screen.getByRole("alert");
     expect(erro).toHaveTextContent("Use só números separados por vírgula, ex.: 2,9");
     // NUNCA a mensagem genérica quando o campo tem a sua.
-    expect(erro).not.toHaveTextContent("Valor fora do formato esperado para este campo.");
+    expect(erro).not.toHaveTextContent("Value does not match the expected format for this field.");
   });
 
   it("o valor que casa o padrão limpa o erro", async () => {
@@ -79,7 +79,7 @@ describe("a mensagem do campo vira erro no formulário", () => {
     await user.type(screen.getByLabelText("Localizador"), "abc");
 
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "Valor fora do formato esperado para este campo.",
+      "Value does not match the expected format for this field.",
     );
   });
 });
@@ -87,18 +87,18 @@ describe("a mensagem do campo vira erro no formulário", () => {
 describe("campo sem padrão continua livre — byte a byte o de sempre", () => {
   it("texto qualquer, num campo sem `padrao`, não gera erro nenhum", async () => {
     const user = userEvent.setup();
-    pintar([{ key: "observacao", label: "Observação", type: "text" }]);
+    pintar([{ key: "observacao", label: "Note", type: "text" }]);
 
-    await user.type(screen.getByLabelText("Observação"), "livre, com números 123 e ç cã");
+    await user.type(screen.getByLabelText("Note"), "livre, com números 123 e ç cã");
 
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("`mensagem_padrao` sozinha (sem `padrao`) não restringe nada", async () => {
     const user = userEvent.setup();
-    pintar([{ key: "obs", label: "Observação", type: "text", mensagem_padrao: "só números" }]);
+    pintar([{ key: "obs", label: "Note", type: "text", mensagem_padrao: "só números" }]);
 
-    await user.type(screen.getByLabelText("Observação"), "texto qualquer");
+    await user.type(screen.getByLabelText("Note"), "texto qualquer");
 
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });

@@ -23,7 +23,7 @@ export function diasDeTesteRestantes(
  * `ceil` dá 1 também para quem tem 2 horas de teste.
  */
 export function fraseDaFaixa(dias: number): string {
-  return dias === 1 ? "Seu teste grátis termina nas próximas 24 horas." : "Seu teste grátis termina em {n} dias.";
+  return dias === 1 ? "Your free trial ends in the next 24 hours." : "Your free trial ends in {n} days.";
 }
 
 export type FaixaDaCobranca =

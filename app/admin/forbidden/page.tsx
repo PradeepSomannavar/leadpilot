@@ -30,19 +30,19 @@ export default async function AdminForbiddenPage() {
     <IdiomaProvider locale={idioma}>
       <main className="flex min-h-screen items-center justify-center p-8">
         <Card className="w-full max-w-lg p-8 text-center">
-          <h1 className="text-2xl font-semibold">{traduzir("Acesso negado", idioma)}</h1>
+          <h1 className="text-2xl font-semibold">{traduzir("Access denied", idioma)}</h1>
           <p className="mt-3 text-sm text-muted-foreground">
             {traduzir(
-              "Esta área é restrita a administradores da plataforma com MFA ativo. Se você acredita que isso é um erro, contate o time de operações.",
+              "This area is restricted to platform administrators with active MFA. If you believe this is a mistake, contact the operations team.",
               idioma,
             )}
           </p>
           <div className="mt-6 flex justify-center gap-2">
             <Button asChild variant="outline">
-              <Link href="/">{traduzir("Início", idioma)}</Link>
+              <Link href="/">{traduzir("Start", idioma)}</Link>
             </Button>
             <Button asChild>
-              <Link href="/app">{traduzir("Voltar para /app", idioma)}</Link>
+              <Link href="/app">{traduzir("Back to /app", idioma)}</Link>
             </Button>
           </div>
         </Card>

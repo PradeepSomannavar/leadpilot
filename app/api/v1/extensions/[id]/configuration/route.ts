@@ -26,7 +26,7 @@ export async function PUT(
     if (authz.user.support) {
       throw new ExtensionServiceError(
         "forbidden",
-        "Saia do acompanhamento para configurar extensões.",
+        "Exit tracking mode to configure extensions.",
         403,
       );
     }

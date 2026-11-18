@@ -49,8 +49,8 @@ let tabelaId = "";
  */
 const PLANILHA: SheetMatrix = {
   headers: [
-    "Código",
-    "Descrição",
+    "Code",
+    "Description",
     "Valor de partida (R$)",
     "Valor limite (R$)",
     "Valor de partida (US$)",
@@ -119,7 +119,7 @@ describe("tabela de valores — importar com prévia", () => {
     expect(recusada.codigo).toBe("limite_menor_que_partida");
     expect(recusada.codigo_do_procedimento).toBe("3030");
     expect(recusada.detalhe).toBe("R$");
-    expect(recusada.motivo).toBe("O valor limite é menor que o valor de partida.");
+    expect(recusada.motivo).toBe("The limit value is lower than the starting value.");
     expect(previa.resumo.limite_menor_que_partida).toBe(1);
   });
 

@@ -38,10 +38,10 @@ it("conecta com o token colado e limpa o campo — o token não volta para a tel
   h.get.mockResolvedValue({ data: desconectado });
   h.post.mockResolvedValue({ data: { connected: true } });
   mount();
-  await screen.findByText("Não conectado");
+  await screen.findByText("Not connected");
 
-  const campo = screen.getByLabelText("Token do robô") as HTMLInputElement;
-  const botao = screen.getByRole("button", { name: "Conectar" });
+  const campo = screen.getByLabelText("Bot token") as HTMLInputElement;
+  const botao = screen.getByRole("button", { name: "Connect" });
   expect(botao).toHaveProperty("disabled", true);
 
   fireEvent.change(campo, { target: { value: "123456789:AAH-um-token-bem-comprido" } });
@@ -59,6 +59,6 @@ it("conectado: mostra o robô e desconecta pela exclusão neutra da conexão", a
   mount();
   expect((await screen.findByTestId("canal-bot-nome")).textContent).toBe("Acme");
 
-  fireEvent.click(screen.getByRole("button", { name: "Desconectar" }));
+  fireEvent.click(screen.getByRole("button", { name: "Disconnect" }));
   await waitFor(() => expect(h.remove).toHaveBeenCalledWith("/api/v1/channel-sessions/sess-1"));
 });

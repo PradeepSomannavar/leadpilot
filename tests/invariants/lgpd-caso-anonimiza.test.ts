@@ -320,7 +320,7 @@ describe("0280 — a cascata de LGPD alcança o caso que a IA abriu", () => {
       expect(campoDoAviso(aviso, "status"), `o aviso de \`${braco}\` seguiu aberto`).toBe(
         "resolved",
       );
-      expect(campoDoAviso(aviso, "body")).toBe("Contato anonimizado.");
+      expect(campoDoAviso(aviso, "body")).toBe("Contact anonymized.");
       expect(campoDoAviso(aviso, "ref_id")).toBe("<null>");
       expect(campoDoAviso(aviso, "resolved_at")).not.toBe("<null>");
     },

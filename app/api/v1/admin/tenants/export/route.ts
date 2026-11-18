@@ -78,7 +78,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   // errado aqui é como quem integra descobre que a URL mudou.
   const formato = (req.nextUrl.searchParams.get("formato") ?? "csv").toLowerCase();
   if (formato !== "csv") {
-    return fail("validation_failed", t("Formato não suportado: use ?formato=csv."), 422, {
+    return fail("validation_failed", t("Unsupported format: use ?formato=csv."), 422, {
       requestId,
     });
   }

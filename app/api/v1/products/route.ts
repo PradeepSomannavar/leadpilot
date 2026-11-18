@@ -114,7 +114,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const parsed = produtoCreateSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return fail("validation_failed", t("Dados inválidos."), 422, {
+    return fail("validation_failed", t("Invalid data."), 422, {
       requestId,
       details: parsed.error.flatten().fieldErrors as Record<string, unknown>,
     });
@@ -125,7 +125,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     parsed.data.capacidade &&
     !(await capacidadesDaOrganizacao(supabase, authz.org.orgId)).includes("capacidade_do_produto")
   ) {
-    return fail("validation_failed", t("A capacidade do produto está desligada nesta empresa."), 422, { requestId });
+    return fail("validation_failed", t("Product capacity is turned off for this company."), 422, { requestId });
   }
 
   // A moeda vem da organização, nunca do corpo — ver `moedaDaOrganizacao()`.
@@ -188,7 +188,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     // 23505 = já existe produto com este código nesta organização. A recusa
     // nomeia o campo porque quem lê é quem digitou.
     if (error.code === "23505") {
-      return fail("conflict", t("Já existe um produto com esse código."), 409, { requestId });
+      return fail("conflict", t("A product with that code already exists."), 409, { requestId });
     }
     return fail("internal_error", "Erro ao salvar o produto.", 500, { requestId });
   }

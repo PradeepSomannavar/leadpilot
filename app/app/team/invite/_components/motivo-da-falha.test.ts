@@ -3,7 +3,7 @@ import { descreverMotivoDaFalha } from "./motivo-da-falha";
 
 describe("descreverMotivoDaFalha", () => {
   it("already_member vira frase, não código cru", () => {
-    expect(descreverMotivoDaFalha("already_member")).toBe("Já é membro desta organização.");
+    expect(descreverMotivoDaFalha("already_member")).toBe("Already a member of this organization.");
   });
 
   it("código desconhecido não some: devolve o próprio código", () => {

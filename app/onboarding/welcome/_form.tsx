@@ -45,7 +45,7 @@ export function WelcomeForm({ defaultOrgName, orgId }: { defaultOrgName: string;
       className="space-y-5 rounded-lg border bg-background p-6"
       action={(formData) => {
         if (!accepted) {
-          toast.error(t("Aceite os termos para continuar."));
+          toast.error(t("Accept the terms to continue."));
           return;
         }
         startTransition(async () => {
@@ -53,7 +53,7 @@ export function WelcomeForm({ defaultOrgName, orgId }: { defaultOrgName: string;
           if (res && !res.ok) {
             toast.error(
               res.error === "organization_changed"
-                ? t("A empresa ativa mudou. Recarregue a página antes de continuar.")
+                ? t("The active company changed. Reload the page before continuing.")
                 : `Falha: ${res.error}`,
             );
           }
@@ -61,7 +61,7 @@ export function WelcomeForm({ defaultOrgName, orgId }: { defaultOrgName: string;
       }}
     >
       <div className="space-y-2">
-        <Label htmlFor="display_name">{t("Como se chama o seu negócio?")}</Label>
+        <Label htmlFor="display_name">{t("What's your business called?")}</Label>
         <Input
           id="display_name"
           name="display_name"
@@ -73,7 +73,7 @@ export function WelcomeForm({ defaultOrgName, orgId }: { defaultOrgName: string;
         />
         <p className="text-xs text-muted-foreground">
           {t(
-            "É o nome que aparece para o seu time e nos relatórios. Pode ser clínica, loja, escritório — o que for seu.",
+            "It's the name your team sees and that shows up in reports. It can be a clinic, a shop, an office — whatever yours is.",
           )}
         </p>
       </div>
@@ -86,24 +86,24 @@ export function WelcomeForm({ defaultOrgName, orgId }: { defaultOrgName: string;
         uma instalação que nunca pergunta em que ramo entrou.
       */}
       <div className="space-y-2">
-        <Label htmlFor="o_que_faz">{t("O que vocês fazem?")}</Label>
+        <Label htmlFor="o_que_faz">{t("What do you do?")}</Label>
         <Input
           id="o_que_faz"
           name="o_que_faz"
           value={oQueFaz}
           onChange={(e) => setOQueFaz(e.target.value)}
           maxLength={280}
-          placeholder={t("Ex.: clínica odontológica, ou venda de roupa fitness pelo WhatsApp")}
+          placeholder={t("E.g.: a dental clinic, or selling fitness wear over WhatsApp")}
         />
         <p className="text-xs text-muted-foreground">
           {t(
-            "Uma linha basta. É com isso que seu funcionário aprende com quem ele está falando — e que a gente monta o quadro de clientes do seu jeito.",
+            "One line is enough. That's how your employee learns who they're talking to — and how we build your client board your way.",
           )}
         </p>
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="timezone">{t("Onde você atende")}</Label>
+        <Label htmlFor="timezone">{t("Where you work")}</Label>
         <Select value={timezone} onValueChange={setTimezone}>
           <SelectTrigger id="timezone">
             <SelectValue />
@@ -122,7 +122,7 @@ export function WelcomeForm({ defaultOrgName, orgId }: { defaultOrgName: string;
             momento — que outra aba pode ter trocado. */}
         <input type="hidden" name="organization_id" value={orgId} />
         <p className="text-xs text-muted-foreground">
-          {t("Decide o horário em que seu funcionário pode falar com clientes.")}
+          {t("Decide the hours your employee can talk to clients.")}
         </p>
       </div>
 
@@ -135,13 +135,13 @@ export function WelcomeForm({ defaultOrgName, orgId }: { defaultOrgName: string;
           required
         />
         <span>
-          {t("Li e aceito os")}{" "}
+          {t("I've read and accept the")}{" "}
           <a className="underline" href="/legal/terms" target="_blank" rel="noreferrer">
-            {t("Termos de Uso")}
+            {t("Terms of Use")}
           </a>{" "}
-          {t("e a")}{" "}
+          {t("and the")}{" "}
           <a className="underline" href="/legal/privacy" target="_blank" rel="noreferrer">
-            {t("Política de Privacidade")}
+            {t("Privacy Policy")}
           </a>
           .
         </span>
@@ -149,7 +149,7 @@ export function WelcomeForm({ defaultOrgName, orgId }: { defaultOrgName: string;
 
       <div className="flex sm:justify-end">
         <Button type="submit" disabled={pending || !accepted} className="w-full sm:w-auto">
-          {pending ? t("Salvando...") : t("Continuar")}
+          {pending ? t("Saving...") : t("Continue")}
         </Button>
       </div>
     </form>

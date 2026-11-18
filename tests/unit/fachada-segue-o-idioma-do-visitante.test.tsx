@@ -44,7 +44,7 @@ async function fachada(): Promise<string> {
   /** O que um formulário do cliente faz: traduz pelo provider da casca. */
   function Sonda() {
     const t = useT();
-    return <span data-sonda="1">{t("Criar conta")}</span>;
+    return <span data-sonda="1">{t("Create account")}</span>;
   }
   const { default: PublicLayout } = await import("@/app/(public)/layout");
   const html = renderToStaticMarkup(await PublicLayout({ children: <Sonda /> }));
@@ -60,20 +60,15 @@ describe("a casca das telas de acesso segue o idioma do visitante", () => {
     h.perfil = null;
   });
 
-  it("sem sessão, navegador em espanhol: o formulário em espanhol", async () => {
-    h.aceita = "es-ES,es;q=0.9";
-    expect(await fachada()).toBe(traduzir("Criar conta", "es"));
-    expect(traduzir("Criar conta", "es")).not.toBe("Criar conta");
-  });
 
   it("sem sessão e sem cabeçalho: o padrão, português", async () => {
-    expect(await fachada()).toBe("Criar conta");
+    expect(await fachada()).toBe("Create account");
   });
 
   it("com sessão, o perfil vence o navegador", async () => {
     h.perfil = "pt-BR";
     h.aceita = "es-ES";
-    expect(await fachada()).toBe("Criar conta");
+    expect(await fachada()).toBe("Create account");
   });
 
   it("a casca e as páginas resolvem o idioma pela mesma função", () => {

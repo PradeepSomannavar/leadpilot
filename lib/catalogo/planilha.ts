@@ -165,7 +165,7 @@ function fotosDaLinha(
 
   const invalida = (url: string): { motivo: string } => ({
     motivo: t(
-      'foto não reconhecida ("{url}") — use o endereço completo, começando com http:// ou https://',
+      'photo not recognized ("{url}") — use the full address, starting with http:// or https://',
     ).replace("{url}", () => url),
   });
 
@@ -177,7 +177,7 @@ function fotosDaLinha(
   if (urls.length > MAXIMO_DE_FOTOS) {
     return {
       motivo: t(
-        "a linha traz {quantidade} fotos — o produto aceita até {limite}. Deixe as {limite} primeiras na coluna.",
+        "the row has {quantidade} photos — the product accepts up to {limite}. Keep the first {limite} in the column.",
       )
         .replace("{quantidade}", String(urls.length))
         .replaceAll("{limite}", String(MAXIMO_DE_FOTOS)),
@@ -253,7 +253,7 @@ export function lerPlanilha(
 ): ResultadoDaLeitura | { erro: string } {
   const _t = t || ((x) => x);
   const linhas = parseCsv(conteudo).filter((l) => l.some((c) => c.trim() !== ""));
-  if (linhas.length === 0) return { erro: _t("A planilha está vazia.") };
+  if (linhas.length === 0) return { erro: _t("The spreadsheet is empty.") };
 
   const cabecalho = linhas[0]!;
   const mapa = new Map<number, string>();
@@ -304,13 +304,13 @@ export function lerPlanilha(
     // entregaria frase torta.
     const pedido =
       faltando.length === 2
-        ? _t("A planilha precisa de uma coluna de nome e de preço. Encontrei: ")
+        ? _t("The spreadsheet needs a name column and a price column. Found: ")
         : faltando[0] === "nome"
-          ? _t("A planilha precisa de uma coluna de nome. Encontrei: ")
-          : _t("A planilha precisa de uma coluna de preço. Encontrei: ");
+          ? _t("The spreadsheet needs a name column. Found: ")
+          : _t("The spreadsheet needs a price column. Found: ");
     return {
       erro:
-        pedido + (cabecalho.filter((c) => c.trim()).join(", ") || _t("nenhuma coluna")) + ".",
+        pedido + (cabecalho.filter((c) => c.trim()).join(", ") || _t("no column")) + ".",
     };
   }
 
@@ -329,7 +329,7 @@ export function lerPlanilha(
 
     const nome = valor("nome").replace(/\s+/g, " ");
     if (nome === "") {
-      erros.push({ linha: numeroNaPlanilha, motivo: _t("sem nome do produto") });
+      erros.push({ linha: numeroNaPlanilha, motivo: _t("no product name") });
       continue;
     }
 
@@ -339,7 +339,7 @@ export function lerPlanilha(
       erros.push({
         linha: numeroNaPlanilha,
         motivo:
-          _t("preço não reconhecido (") + `"${valor("preco")}"` + ")" + _t(" — escreva assim: 5.499,00"),
+          _t("price not recognized (") + `"${valor("preco")}"` + ")" + _t(" — write it like this: 5,499.00"),
       });
       continue;
     }
@@ -349,7 +349,7 @@ export function lerPlanilha(
     if (custoTexto !== "" && custo_cents === null) {
       erros.push({
         linha: numeroNaPlanilha,
-        motivo: _t("custo não reconhecido (") + `"${custoTexto}"` + ")",
+        motivo: _t("cost not recognized (") + `"${custoTexto}"` + ")",
       });
       continue;
     }
@@ -361,7 +361,7 @@ export function lerPlanilha(
     if (quantidade === null) {
       erros.push({
         linha: numeroNaPlanilha,
-        motivo: _t('quantidade inválida ("{valor}") — use um inteiro de 0 a 2147483647')
+        motivo: _t('invalid quantity ("{valor}") — use a whole number from 0 to 2147483647')
           .replace("{valor}", () => qtdTexto),
       });
       continue;
@@ -371,7 +371,7 @@ export function lerPlanilha(
     // que a planilha não disse, e o agente a repetiria ao cliente.
     const capacidade = valor("capacidade");
     if (capacidade.length > LIMITE_DA_CAPACIDADE) {
-      erros.push({ linha: numeroNaPlanilha, motivo: _t("capacidade com mais de 60 caracteres") });
+      erros.push({ linha: numeroNaPlanilha, motivo: _t("capacity longer than 60 characters") });
       continue;
     }
 
@@ -400,9 +400,9 @@ export function lerPlanilha(
       // aos pedaços, cada trecho novo é mais uma chave que pode faltar.
       const frase =
         anterior.codigo === codigo
-          ? _t('código repetido na planilha ("{codigo}") — já está na linha {linha}')
+          ? _t('duplicate code in the spreadsheet ("{codigo}") — already on row {linha}')
           : _t(
-              'código repetido na planilha ("{codigo}") — já está na linha {linha}, escrito "{anterior}". Maiúsculas e minúsculas não mudam o código.',
+              'duplicate code in the spreadsheet ("{codigo}") — already on row {linha}, written "{anterior}". Upper and lower case don\'t change the code.',
             );
       const valores: Record<string, string> = {
         codigo,

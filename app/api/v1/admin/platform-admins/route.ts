@@ -118,7 +118,7 @@ export async function GET(_req: NextRequest) {
       r !== null && "unavailable" in r,
   );
   if (indisponivel) {
-    return fail("upstream_unavailable", "Auth indisponível", 503, {
+    return fail("upstream_unavailable", "Auth unavailable", 503, {
       requestId,
       details: indisponivel.unavailable,
     });

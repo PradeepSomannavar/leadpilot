@@ -217,7 +217,7 @@ describe("importação do histórico: rotas (#999)", () => {
     vi.mocked(lerSessaoDoHistorico).mockResolvedValue({ guardarHistorico: false, nomeNoCanal: "sessao-1" });
     const r = await POST(req({ acao: "previa", dias: 90 }), context());
     expect(r.status).toBe(409);
-    expect((await r.json()).error.message).toContain("Ligue 'Guardar o histórico' e conecte o número de novo");
+    expect((await r.json()).error.message).toContain("Turn on 'Keep history' and connect the number again");
     expect(calcularPrevia).not.toHaveBeenCalled();
     expect(escritas).toEqual([]);
   });

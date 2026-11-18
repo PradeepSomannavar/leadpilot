@@ -25,7 +25,7 @@ import { createClient } from "@/lib/supabase/server";
 
 import { FormularioDaMeta } from "./_form";
 
-export const metadata = { title: "Meta de vendas" };
+export const metadata = { title: "Sales goal" };
 export const dynamic = "force-dynamic";
 
 export default async function MetaDeVendasPage() {
@@ -54,10 +54,10 @@ export default async function MetaDeVendasPage() {
 
   return (
     <div className="flex h-full flex-col gap-6 overflow-y-auto p-6">
-      <CabecalhoDaSubTela className="flex flex-col gap-2" titulo={t("Meta de vendas")} idioma={idioma}>
+      <CabecalhoDaSubTela className="flex flex-col gap-2" titulo={t("Sales goal")} idioma={idioma}>
         <p className="max-w-2xl text-sm text-muted-foreground">
           {t(
-            "Quanto a empresa quer vender neste mês. O Desempenho passa a mostrar o quanto já foi feito contra esse número — o realizado, o percentual e o quanto falta.",
+            "How much the company wants to sell this month. Performance then shows how much has been done against that number — the actual, the percentage and how much is left.",
           )}
         </p>
       </CabecalhoDaSubTela>
@@ -66,7 +66,7 @@ export default async function MetaDeVendasPage() {
 
       <p className="max-w-2xl text-xs text-muted-foreground">
         {t(
-          "Nesta primeira versão a meta é da EMPRESA inteira, para a quantidade de vendas ganhas: o que conta é o negócio fechado como ganho dentro do mês. Meta por vendedor, por período maior e por funil ficam para as próximas fatias.",
+          "In this first version the goal is for the WHOLE company, for the number of won sales: what counts is a deal closed as won within the month. Goals per salesperson, for longer periods and per pipeline come in the next slices.",
         )}
       </p>
     </div>

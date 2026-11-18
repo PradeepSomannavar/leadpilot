@@ -72,19 +72,19 @@ describe("Configurações › Segurança — confirmação por AlertDialog", () 
     const user = userEvent.setup();
     renderTela();
 
-    await user.click(screen.getByRole("button", { name: "Desligar" }));
+    await user.click(screen.getByRole("button", { name: "Turn off" }));
 
     const dialogo = await screen.findByRole("alertdialog");
-    expect(within(dialogo).getByText("Desligar a verificação em duas etapas?")).toBeTruthy();
+    expect(within(dialogo).getByText("Turn off two-step verification?")).toBeTruthy();
     expect(desligarMfa).not.toHaveBeenCalled();
 
-    await user.click(within(dialogo).getByRole("button", { name: "Cancelar" }));
+    await user.click(within(dialogo).getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(desligarMfa).not.toHaveBeenCalled();
 
-    await user.click(screen.getByRole("button", { name: "Desligar" }));
+    await user.click(screen.getByRole("button", { name: "Turn off" }));
     const dialogo2 = await screen.findByRole("alertdialog");
-    await user.click(within(dialogo2).getByRole("button", { name: "Desligar" }));
+    await user.click(within(dialogo2).getByRole("button", { name: "Turn off" }));
 
     await waitFor(() => expect(desligarMfa).toHaveBeenCalledTimes(1));
   });
@@ -93,12 +93,12 @@ describe("Configurações › Segurança — confirmação por AlertDialog", () 
     const user = userEvent.setup();
     renderTela();
 
-    await user.click(screen.getByRole("button", { name: "Regenerar códigos de recuperação" }));
+    await user.click(screen.getByRole("button", { name: "Regenerate recovery codes" }));
     const dialogo = await screen.findByRole("alertdialog");
-    expect(within(dialogo).getByText("Gerar novos códigos de recuperação?")).toBeTruthy();
+    expect(within(dialogo).getByText("Generate new recovery codes?")).toBeTruthy();
     expect(regenerar).not.toHaveBeenCalled();
 
-    await user.click(within(dialogo).getByRole("button", { name: "Confirmar" }));
+    await user.click(within(dialogo).getByRole("button", { name: "Confirm" }));
     await waitFor(() => expect(regenerar).toHaveBeenCalledTimes(1));
   });
 
@@ -106,12 +106,12 @@ describe("Configurações › Segurança — confirmação por AlertDialog", () 
     const user = userEvent.setup();
     renderTela();
 
-    await user.click(screen.getByRole("button", { name: "Sair de todos os dispositivos" }));
+    await user.click(screen.getByRole("button", { name: "Sign out of all devices" }));
     const dialogo = await screen.findByRole("alertdialog");
-    expect(within(dialogo).getByText("Sair de todos os dispositivos?")).toBeTruthy();
+    expect(within(dialogo).getByText("Sign out of all devices?")).toBeTruthy();
     expect(sair).not.toHaveBeenCalled();
 
-    await user.click(within(dialogo).getByRole("button", { name: "Confirmar" }));
+    await user.click(within(dialogo).getByRole("button", { name: "Confirm" }));
     await waitFor(() => expect(sair).toHaveBeenCalledTimes(1));
   });
 });
@@ -123,9 +123,9 @@ describe("Configurações › Segurança — regenerar sem o código desta sess�
     const user = userEvent.setup();
     renderTela();
 
-    await user.click(screen.getByRole("button", { name: "Regenerar códigos de recuperação" }));
+    await user.click(screen.getByRole("button", { name: "Regenerate recovery codes" }));
     const dialogo = await screen.findByRole("alertdialog");
-    await user.click(within(dialogo).getByRole("button", { name: "Confirmar" }));
+    await user.click(within(dialogo).getByRole("button", { name: "Confirm" }));
 
     await waitFor(() => expect(irAoDesafioDeMfa).toHaveBeenCalledTimes(1));
   });
@@ -135,8 +135,8 @@ describe("Configurações › Segurança — Exigir da equipe no celular (ADR-00
   it("Nível mínimo e Dias de carência têm 44px de altura abaixo de md", () => {
     // Contrato de classe: o jsdom não aplica media query, e nenhuma spec mede esta tela.
     renderTela({ podeExigirDaEquipe: true });
-    expect(screen.getByLabelText("Nível mínimo")).toHaveClass("max-md:min-h-11");
-    expect(screen.getByLabelText("Dias de carência")).toHaveClass("max-md:min-h-11");
+    expect(screen.getByLabelText("Minimum level")).toHaveClass("max-md:min-h-11");
+    expect(screen.getByLabelText("Grace days")).toHaveClass("max-md:min-h-11");
   });
 });
 
@@ -148,11 +148,11 @@ describe("Configurações › Segurança — sem códigos de recuperação váli
     renderTela({ semCodigos: true });
 
     expect(screen.getByText(AVISO)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Regenerar códigos de recuperação" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Regenerate recovery codes" })).toBeNull();
 
-    await user.click(screen.getByRole("button", { name: "Gere novos códigos de recuperação" }));
+    await user.click(screen.getByRole("button", { name: "Generate new recovery codes" }));
     const dialogo = await screen.findByRole("alertdialog");
-    await user.click(within(dialogo).getByRole("button", { name: "Confirmar" }));
+    await user.click(within(dialogo).getByRole("button", { name: "Confirm" }));
 
     await waitFor(() => expect(regenerar).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(screen.queryByText(AVISO)).toBeNull());

@@ -56,34 +56,34 @@ export interface TipoDeFonte {
 export const TIPOS_DE_FONTE = [
   {
     id: "faq",
-    rotulo: "Perguntas e respostas",
+    rotulo: "Questions and answers",
     oQueE:
-      "As dúvidas que se repetem, com a resposta pronta. É o formato que o agente cita melhor, porque cada resposta chega inteira.",
+      "The questions that come up again and again, with the answer ready. It's the format the agent cites best, because each answer arrives whole.",
     comoSePreenche: "texto_colado",
   },
   {
     id: "documento",
-    rotulo: "Documento",
+    rotulo: "Document",
     oQueE:
-      "Um texto do seu negócio — política de troca, tabela de preços, manual, contrato. Envie o arquivo (PDF, Markdown, CSV ou texto) ou cole o conteúdo.",
+      "A text from your business — exchange policy, price list, manual, contract. Upload the file (PDF, Markdown, CSV, or text) or paste the content.",
     comoSePreenche: "arquivo_ou_texto",
   },
   {
     id: "conversas",
-    rotulo: "Conversas anteriores",
+    rotulo: "Previous conversations",
     oQueE:
-      "Atendimentos já resolvidos que alguém marcou como aproveitáveis, com os dados pessoais removidos.",
+      "Resolved conversations that someone marked as reusable, with personal data removed.",
     comoSePreenche: "automatico",
     comoChega:
-      "Entra sozinha: conversas resolvidas que alguém marcar como aproveitáveis pela IA são anonimizadas e indexadas em lote.",
+      "Added automatically: resolved conversations someone marks as reusable by the AI are anonymized and indexed in batches.",
   },
   {
     id: "catalogo",
-    rotulo: "Catálogo de produtos",
-    oQueE: "Os produtos sincronizados da sua loja, com preço, descrição e disponibilidade.",
+    rotulo: "Product catalog",
+    oQueE: "The products synced from your store, with price, description, and availability.",
     comoSePreenche: "automatico",
     comoChega:
-      "Entra sozinho: os produtos vêm da sincronização com a sua loja, não de conteúdo digitado aqui.",
+      "Added automatically: products come from syncing with your store, not from content typed here.",
   },
 ] as const satisfies readonly TipoDeFonte[];
 // `as const satisfies` e não anotação de tipo: a anotação apagaria os literais e

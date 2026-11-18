@@ -6,7 +6,7 @@ import { ROLE_RANK } from "@/lib/auth/types";
 import { MetricsClient } from "./_components/MetricsClient";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Desempenho" };
+export const metadata: Metadata = { title: "Performance" };
 
 export default async function MetricsPage() {
   const user = await requireAuth();
@@ -22,11 +22,11 @@ export default async function MetricsPage() {
   return (
     <div className="flex h-full flex-col gap-6 md:p-6">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">{t("Desempenho")}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("Performance")}</h1>
         <p className="text-sm text-muted-foreground">
           {canCompare
-            ? t("Atrito, funil e performance por atendente nos últimos 30 dias.")
-            : t("Atrito, seu funil e sua performance nos últimos 30 dias.")}
+            ? t("Friction, pipeline, and performance by agent in the last 30 days.")
+            : t("Friction, your pipeline, and your performance in the last 30 days.")}
         </p>
       </header>
 

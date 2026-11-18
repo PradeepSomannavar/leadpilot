@@ -162,7 +162,7 @@ vi.mock("@/components/agenda/DetalheDoCompromisso", () => ({
 const TIPOS = [
   {
     id: "tipo-1",
-    nome: "Atendimento",
+    nome: "Support",
     duracaoMin: 30,
     donoId: null,
     localKind: null,

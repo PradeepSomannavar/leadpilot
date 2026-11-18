@@ -53,7 +53,7 @@ export async function GET(
     .eq("id", contactId)
     .maybeSingle();
   if (scopeError) return fail("internal_error", scopeError.message, 500, { requestId });
-  if (!contactScope) return fail("not_found", "Contato não encontrado.", 404, { requestId });
+  if (!contactScope) return fail("not_found", "Contact not found.", 404, { requestId });
 
   const { data: org, error: orgError } = await supabase
     .from("organizations")

@@ -62,8 +62,8 @@ describe("árvore da cadência", () => {
   it("valida o que impede ativar", () => {
     const vazio = passoVazio("email");
     const erros = validarPassos([vazio, { ...passoVazio("ramo"), id: "r" }]);
-    expect(erros.get(vazio.id)).toEqual(["Informe o assunto do e-mail.", "Escreva o corpo do e-mail."]);
-    expect(erros.get("r")).toEqual(["O ramo precisa de pelo menos um passo em um dos lados."]);
+    expect(erros.get(vazio.id)).toEqual(["Enter the email subject.", "Write the email body."]);
+    expect(erros.get("r")).toEqual(["The branch needs at least one step on one of the sides."]);
     expect(validarPassos(cadenciaDeExemplo().passos).size).toBe(0);
   });
 });

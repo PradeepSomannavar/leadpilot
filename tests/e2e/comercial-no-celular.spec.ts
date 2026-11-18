@@ -216,12 +216,12 @@ test.describe("vendas e dinheiro no celular", () => {
 
     // 1. Conexões.
     await page.goto("/app/connections");
-    const conectar = page.getByRole("button", { name: "Conectar novo WhatsApp" });
+    const conectar = page.getByRole("button", { name: "Connect new WhatsApp" });
     await expect(conectar).toBeVisible({ timeout: 30_000 });
-    await semRolagemNoMain(page, "Conexões");
-    await dentroDaTela(conectar, "Conectar novo WhatsApp");
-    await dentroDaTela(page.getByRole("button", { name: "Agendar pausa" }), "Agendar pausa");
-    const responsaveis = page.getByRole("link", { name: "Configurar responsáveis por número" });
+    await semRolagemNoMain(page, "Connections");
+    await dentroDaTela(conectar, "Connect new WhatsApp");
+    await dentroDaTela(page.getByRole("button", { name: "Schedule pause" }), "Schedule pause");
+    const responsaveis = page.getByRole("link", { name: "Configure owners by number" });
     expect((await medir(responsaveis)).height, "link de responsáveis").toBeGreaterThanOrEqual(PISO_DE_TOQUE);
     await foto("01-conexoes");
 
@@ -269,7 +269,7 @@ test.describe("vendas e dinheiro no celular", () => {
     };
     const item = page.getByTestId("radar-item").filter({ hasText: radar.radar.at_risk_title });
     await expect(item).toBeVisible({ timeout: 30_000 });
-    await dentroDaTela(item.getByTestId("radar-claim"), "Assumir");
+    await dentroDaTela(item.getByTestId("radar-claim"), "Take over");
     const titulo = item.getByText(radar.radar.at_risk_title, { exact: true });
     expect((await medir(titulo)).width, "o título do item espremido pelos botões").toBeGreaterThanOrEqual(150);
     const semPasso = page.getByTestId("radar-sem-passo-link").first();
@@ -295,14 +295,14 @@ test.describe("vendas e dinheiro no celular", () => {
     const primeiraCaixa = await linkDaProposta.evaluate((el) => el.getClientRects()[0]?.height ?? 0);
     expect(primeiraCaixa, "a caixa do link do título da proposta").toBeGreaterThanOrEqual(PISO_DE_TOQUE);
     expect((await medir(linkDaProposta)).right).toBeLessThanOrEqual(BORDA_DIREITA);
-    await semRolagemNoMain(page, "Propostas");
+    await semRolagemNoMain(page, "Proposals");
     await foto("04-propostas");
 
     // 5. Detalhe da proposta enviada.
     await page.goto(`/app/proposals/${ids.proposta}`);
-    const aceitar = page.getByRole("button", { name: "Marcar como aceita" });
+    const aceitar = page.getByRole("button", { name: "Mark as accepted" });
     await expect(aceitar).toBeVisible({ timeout: 30_000 });
-    for (const rotulo of ["Marcar como aceita", "Marcar como recusada", "Revisar esta proposta"]) {
+    for (const rotulo of ["Mark as accepted", "Mark as declined", "Review this proposal"]) {
       await dentroDaTela(page.getByRole("button", { name: rotulo }), rotulo);
     }
     await semRolagemNoMain(page, "Detalhe da proposta");
@@ -320,16 +320,16 @@ test.describe("vendas e dinheiro no celular", () => {
     await expect(pagar).toBeVisible({ timeout: 30_000 });
     const linha = page.locator("tr").filter({ has: pagar });
     expect(await linha.evaluate((el) => getComputedStyle(el).display)).toBe("flex");
-    const remover = linha.getByRole("button", { name: "Remover lançamento" });
+    const remover = linha.getByRole("button", { name: "Remove entry" });
     const p = await medir(pagar);
     const x = await medir(remover);
-    for (const [rotulo, caixaDoBotao] of [["Pagar", p], ["×", x]] as const) {
+    for (const [rotulo, caixaDoBotao] of [["Pay", p], ["×", x]] as const) {
       expect(caixaDoBotao.height, `${rotulo}: altura`).toBeGreaterThanOrEqual(PISO_DE_TOQUE);
       expect(caixaDoBotao.width, `${rotulo}: largura`).toBeGreaterThanOrEqual(PISO_DE_TOQUE);
       expect(caixaDoBotao.right, `${rotulo}: fora da tela`).toBeLessThanOrEqual(BORDA_DIREITA);
     }
     expect(p.right, "Pagar invade o ×").toBeLessThanOrEqual(x.left);
-    await semRolagemNoMain(page, "Faturamento");
+    await semRolagemNoMain(page, "Revenue");
     await foto("07-faturamento");
 
     // Controle: no computador, a linha é a de sempre e os botões voltam a texto.

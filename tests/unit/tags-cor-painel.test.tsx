@@ -46,7 +46,7 @@ function montar() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <PainelDeTags tags={[VIP, OBRA]} idioma="pt-BR" />
+      <PainelDeTags tags={[VIP, OBRA]} idioma="en" />
     </QueryClientProvider>,
   );
 }
@@ -79,11 +79,11 @@ describe("painel de Tags — a cor (issue #1271)", () => {
     montar();
 
     // A fileira abre na etiqueta clicada — a PRIMEIRA linha é a sem cor.
-    fireEvent.click(screen.getAllByRole("button", { name: "Cor" })[0]!);
-    fireEvent.click(screen.getByRole("button", { name: "Âmbar" }));
-    fireEvent.click(screen.getByRole("button", { name: "Confirmar" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "Color" })[0]!);
+    fireEvent.click(screen.getByRole("button", { name: "Amber" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
 
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Cor da etiqueta atualizada."));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Tag color updated."));
     expect(corpoEnviado()).toEqual({
       acao: "definir_cor",
       tag: "vip",
@@ -97,13 +97,13 @@ describe("painel de Tags — a cor (issue #1271)", () => {
 
     // A segunda linha JÁ tem cor: abrir precisa marcar a cor atual, senão
     // confirmar sem escolher apagaria o que estava lá.
-    fireEvent.click(screen.getAllByRole("button", { name: "Cor" })[1]!);
-    expect(screen.getByRole("button", { name: "Azul" }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(screen.getAllByRole("button", { name: "Color" })[1]!);
+    expect(screen.getByRole("button", { name: "Blue" }).getAttribute("aria-pressed")).toBe("true");
 
-    fireEvent.click(screen.getByRole("button", { name: "Sem cor" }));
-    fireEvent.click(screen.getByRole("button", { name: "Confirmar" }));
+    fireEvent.click(screen.getByRole("button", { name: "No color" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
 
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Cor da etiqueta atualizada."));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Tag color updated."));
     expect(corpoEnviado()).toEqual({ acao: "definir_cor", tag: "obra", destino: null, cor: null });
   });
 
@@ -115,8 +115,8 @@ describe("painel de Tags — a cor (issue #1271)", () => {
     const chipDaLista = screen.getAllByText("obra")[0]!;
     expect(pintado(chipDaLista)).toContain("background-color");
 
-    fireEvent.click(screen.getAllByRole("button", { name: "Cor" })[0]!);
-    fireEvent.click(screen.getByRole("button", { name: "Roxo" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "Color" })[0]!);
+    fireEvent.click(screen.getByRole("button", { name: "Purple" }));
 
     // A prévia é o chip do próprio "vip" com o tom ESCOLHIDO: escolher por
     // paleta sem ver o resultado seria adivinhação.
@@ -131,15 +131,15 @@ describe("painel de Tags — a cor (issue #1271)", () => {
     );
     montar();
 
-    fireEvent.click(screen.getAllByRole("button", { name: "Cor" })[0]!);
-    fireEvent.click(screen.getByRole("button", { name: "Âmbar" }));
-    fireEvent.click(screen.getByRole("button", { name: "Confirmar" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "Color" })[0]!);
+    fireEvent.click(screen.getByRole("button", { name: "Amber" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
 
     await waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith("Confira a etiqueta, o novo nome e a cor."),
+      expect(toast.error).toHaveBeenCalledWith("Check the tag, the new name, and the color."),
     );
     expect(toast.success).not.toHaveBeenCalled();
     // O diálogo continua aberto para tentar de novo.
-    expect(screen.getByRole("button", { name: "Confirmar" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Confirm" })).toBeTruthy();
   });
 });

@@ -23,7 +23,7 @@ import { esperarARevelacaoNasCargas, expect, test } from "./helpers/test";
 import { lerCreds, loginComoAdmin, loginComoDono } from "./helpers/login-admin";
 import { afirmarDonoDoServidor } from "./utils/precondicao";
 
-test.describe("Extensões da instalação", () => {
+test.describe("Installation extensions", () => {
   test.beforeAll(async () => {
     await afirmarDonoDoServidor(lerCreds().users.dono!.email);
   });

@@ -23,74 +23,74 @@ export const KIND_LABEL = {
   // Diz que ALGUÉM ESPERA, não que um registro envelheceu. "Caso parado há
   // 24h" descreve a tabela; do lado de lá existe uma pessoa que pediu algo e
   // não teve resposta, e é isso que faz quem lê a Central abrir o item.
-  case_stale: "Um atendimento espera decisão da equipe",
+  case_stale: "A conversation is waiting for the team's decision",
   appointment_outcome_required:"Confirme a presença no compromisso",
   appointment_recovery_review:"A recuperação precisa de uma decisão da equipe",
-  routing_unassigned: "Conversa aguardando responsável",
+  routing_unassigned: "Conversation waiting for an owner",
   // Diz o que ACONTECEU com o atendimento, não o nome do ajuste: a IA ficou com
   // a conversa o prazo inteiro e não chamou ninguém.
-  routing_ia_wait_expired: "A IA não passou a conversa no prazo",
-  qr_rescan: "Conexão do WhatsApp caiu — precisa escanear o QR de novo",
-  job_dead: "Uma tarefa do assistente falhou e parou de tentar",
-  event_dead: "Um evento recebido não pôde ser processado",
-  budget_exceeded: "O orçamento de IA foi atingido",
-  handoff: "O assistente passou um atendimento para um humano",
-  promotion_review: "Proposta de melhoria do assistente aguardando sua revisão",
-  judge_unaligned: "O avaliador de qualidade precisa de recalibragem",
-  followup_dead: "Um fluxo de follow-up parou de tentar",
-  snooze_expired: "O lead não respondeu no prazo que você definiu",
-  next_action_ambiguous: "Próxima ação sem negócio definido — precisa da sua escolha",
-  risk_backlog_seeded: "Negócios que já estavam parados — precisam de uma decisão",
-  reactivation_expired: "A sugestão de retomar contato venceu — decida",
+  routing_ia_wait_expired: "The AI didn't hand off the conversation in time",
+  qr_rescan: "WhatsApp connection dropped — you need to scan the QR code again",
+  job_dead: "An assistant task failed and stopped retrying",
+  event_dead: "An incoming event couldn't be processed",
+  budget_exceeded: "The AI budget was reached",
+  handoff: "The assistant handed a conversation off to a human",
+  promotion_review: "Assistant improvement proposal awaiting your review",
+  judge_unaligned: "The quality evaluator needs recalibration",
+  followup_dead: "A follow-up flow stopped retrying",
+  snooze_expired: "The lead didn't respond within the deadline you set",
+  next_action_ambiguous: "Next action with no deal defined — needs your choice",
+  risk_backlog_seeded: "Deals that were already stalled — need a decision",
+  reactivation_expired: "The suggestion to reconnect has expired — decide",
   // Diz o que ACONTECEU com o cliente, não o que falhou por dentro: o dono do
   // negócio precisa saber que um atendimento saiu capado, não que um token
   // colidiu. O motivo técnico fica no corpo do aviso, para quem for investigar.
-  capabilities_missing: "Um atendimento saiu sem as ferramentas que você ligou",
+  capabilities_missing: "A conversation ended without the tools you turned on",
   // Diz o que o CLIENTE viu, não o que o worker registrou: uma resposta que
   // ficou "enviando" para sempre é, do lado de lá, uma mensagem que nunca
   // chegou. O motivo técnico fica no corpo do aviso.
-  message_send_stuck: "Uma resposta ficou presa e não chegou ao cliente",
-  midia_nao_lida: "O agente não conseguiu ler uma foto ou áudio que o cliente enviou",
+  message_send_stuck: "A reply got stuck and didn't reach the client",
+  midia_nao_lida: "The agent couldn't read a photo or audio the client sent",
   // Diz o que o CLIENTE vive, não a configuração: do lado de lá as mensagens
   // chegam e ninguém responde. "Modo de teste sem número autorizado" descreve
   // o campo; "a IA não responde ninguém" é o que faz o operador agir.
-  canal_mudo_sem_numero: "Um canal está em modo de teste — a IA não responde ninguém nele",
+  canal_mudo_sem_numero: "A channel is in test mode — the AI doesn't respond to anyone on it",
   // Diz o que ACONTECEU e a consequência para quem está do outro lado. "Pausado"
   // sozinho descreve o toggle que alguém clicou; "não recebe nem envia
   // mensagens" é o que muda para quem estava esperando mensagem neste canal —
   // e é a frase que faz quem lê no outro turno abrir o item.
-  canal_pausado: "Um canal foi pausado — não recebe nem envia mensagens",
+  canal_pausado: "A channel was paused — it neither receives nor sends messages",
   // Diz o que o CLIENTE está esperando, não o que o sistema deixou de gravar.
   // "Promessa não cumprida" é a única frase que faz o dono do negócio agir: do
   // lado de lá existe uma pessoa que ouviu um compromisso e está aguardando.
   // O que a PLATAFORMA decidiu, não o assistente. O texto diz o que mudou e
   // por que importa agora — quem lê a Central quer saber se pode trabalhar, não
   // qual evento chegou.
-  channel_template_review: "Um modelo de mensagem mudou de situação na revisão",
+  channel_template_review: "A message template changed status in the review",
   // Diz o CANAL porque a frase acima não diz, e as duas podem coexistir na
   // mesma empresa: quem lê precisa saber em qual tela procurar o modelo.
-  channel_template_review_direct: "Um modelo do WhatsApp oficial mudou de situação na revisão",
-  channel_number_alert: "Seu número de WhatsApp precisa de atenção",
+  channel_template_review_direct: "An official WhatsApp template changed status during review",
+  channel_number_alert: "Your WhatsApp number needs attention",
   // "ninguém cumpriu" é um veredito que NENHUMA linha de código apura — o
   // sistema não sabe se a promessa foi cumprida, e agendar um retorno não é
   // cumprir. "ninguém ficou responsável" é exatamente o que `apuraDonoDaPromessa`
   // mede: houve ferramenta neste turno? há retorno vivo? Se não, ninguém assumiu.
-  promise_unfulfilled: "O assistente prometeu algo a um cliente e ninguém ficou responsável",
+  promise_unfulfilled: "The assistant promised something to a client and no one was left in charge",
   contact_proposal_expired:
-    "Uma informação que o assistente ouviu de um cliente venceu sem ninguém conferir",
+    "Information the assistant heard from a client expired without anyone checking it",
   // Diz o que ACONTECEU, e nunca que algo parou — contraste deliberado com
   // `budget_exceeded` ("foi atingido"). Quem lê este aviso ainda tem a IA
   // respondendo; confundir os dois faria o dono do negócio correr atrás de uma
   // parada que não houve, ou ignorar a que houve.
-  budget_warning: "O gasto de IA passou do aviso que você definiu",
+  budget_warning: "AI spending went over the alert threshold you set",
   // Diz o que ACONTECEU com o material, e nunca "a indexação falhou": quem
   // subiu um PDF quer saber que o agente ainda não sabe o que está nele.
-  conhecimento_nao_indexado: "Um material que você enviou não entrou na base de conhecimento",
+  conhecimento_nao_indexado: "A material you uploaded didn't make it into the knowledge base",
   // Diz o que ficou por fazer, não o que o sistema registrou: "chamada perdida"
   // é o fato, e o que a pessoa precisa saber é que alguém tentou falar e não
   // conseguiu. O motivo cru do upstream (`user_ended`, `do_not_disturb`) nunca
   // chega à tela — vira frase de gente no corpo do aviso, escrito pelo worker.
-  voice_call_missed: "Alguém ligou e ninguém atendeu",
+  voice_call_missed: "Someone called and no one answered",
   proposal_expired_notice: "Uma proposta venceu sem decisão",
   proposal_acceptance_rate_drop: "A taxa de aceite de propostas caiu",
   proposal_promised_not_created: "Uma proposta prometida não foi criada",
@@ -99,43 +99,43 @@ export const KIND_LABEL = {
   // que o caso continua aberto e que ninguém foi avisado por fora do CRM. O
   // código do erro (`canal_desconectado`, `teto_diario_do_numero`) vira frase no
   // CORPO do aviso, escrito pelo handler; aqui é só o título.
-  aviso_de_caso_nao_entregue: "Um aviso de atendimento não chegou ao WhatsApp da equipe",
+  aviso_de_caso_nao_entregue: "A conversation alert didn't reach the team's WhatsApp",
   // Diz o que o fluxo NÃO está fazendo, não o que falta no cadastro. "Sem
   // agente vinculado" descreve a linha do banco; do lado de lá existe gente que
   // devia estar recebendo mensagem e não recebe, e é isso que faz alguém abrir
   // o aviso. O passo que conserta fica no corpo.
-  followup_sem_agente: "Um follow-up está publicado e não está disparando",
+  followup_sem_agente: "A follow-up is published and isn't triggering",
   // Diz QUEM percebeu: o pedido não foi visto pela regra de hoje, e o aviso é
   // uma leitura do Jev — quem abre precisa saber que a conversa não foi passada
   // nem o contato bloqueado. O que fazer vai no corpo.
-  jev_pedido_de_humano: "Pedido para falar com uma pessoa, percebido pelo Jev",
-  jev_parar_de_receber: "Pedido para parar de receber mensagens, percebido pelo Jev",
-  proposta_travada: "Uma proposta ficou presa em envio e voltou a rascunho",
-  proposta_pronta_para_revisao: "Uma proposta está pronta para revisão",
+  jev_pedido_de_humano: "Request to talk to a person, detected by Jev",
+  jev_parar_de_receber: "Request to stop receiving messages, detected by Jev",
+  proposta_travada: "A proposal got stuck sending and went back to draft",
+  proposta_pronta_para_revisao: "A proposal is ready for review",
   // Rótulo do KIND, embaixo de todo item org_reativada. Desde a 0583 o `title`
   // que fn_reativar_organizacao grava varia ("há conversas para revisar" ou
   // "há agendamentos e follow-ups para revisar"), e o rótulo não promete nenhum
   // dos dois: o que parou está no corpo; o que fazer, na orientação.
-  org_reativada: "A conta foi reativada — há o que revisar",
+  org_reativada: "The account was reactivated — there's something to review",
   // Régua de cobrança ou teto de IA do plano: quem resolve é o admin, em Plano e cobrança.
-  cobranca: "Plano e cobrança da empresa precisam de atenção",
-  email_de_login_trocado: "O e-mail de login de uma pessoa da equipe foi trocado",
+  cobranca: "The company's plan and billing need attention",
+  email_de_login_trocado: "A team member's login email was changed",
   // Diz QUANDO o prazo está, não que "a tarefa vence": os dois avisos da mesma
   // família (#2529) têm de se ler diferentes num relance, e o que muda é se
   // ainda dá tempo de concluir ou se já é o vencimento que aconteceu.
-  task_due: "Uma tarefa está perto do vencimento",
-  task_overdue: "Uma tarefa venceu sem conclusão",
+  task_due: "A task is close to its due date",
+  task_overdue: "A task passed its due date without being completed",
   // Diz o que a CONEXÃO fez e o que ficou para trás, não o mecanismo da
   // recuperação. O resultado (quantas mensagens, por que parou) fica no corpo.
-  recuperacao_da_queda: "A conexão voltou de uma queda — recuperação das conversas",
+  recuperacao_da_queda: "The connection came back from an outage — conversation recovery",
   // Diz o que o CLIENTE viveu: escreveu, o número estava fora, e ninguém respondeu.
-  cliente_sem_resposta_na_queda: "Um cliente escreveu enquanto o número estava fora e ainda não teve resposta",
+  cliente_sem_resposta_na_queda: "A customer wrote while the number was down and hasn't had a reply yet",
   // Diz o que o CLIENTE vive: a conta que respondia por assinatura do ChatGPT
   // foi recusada e a IA parou. "Token expirado" é vocabulário de quem instalou;
   // "parou de responder" é o que faz quem lê a Central agir — e a ação é uma
   // só, reconectar em Credenciais.
-  assinatura_desconectada: "A conta do ChatGPT desconectou — a IA parou de responder",
-  other: "Aviso do assistente",
+  assinatura_desconectada: "The ChatGPT account disconnected — the AI stopped replying",
+  other: "Assistant alert",
 } as const satisfies Record<InboxKind, string>;
 
 export const SEVERITY_LABEL: Record<AgentInboxSeverity, string> = {
@@ -151,7 +151,7 @@ export const SEVERITY_LABEL: Record<AgentInboxSeverity, string> = {
  * cobrir esquecimento, que agora o compilador pega acima.
  */
 export function kindLabel(kind: string, t: (texto: string) => string = (texto) => texto): string {
-  return t((KIND_LABEL as Record<string, string>)[kind] ?? "Aviso do assistente");
+  return t((KIND_LABEL as Record<string, string>)[kind] ?? "Assistant alert");
 }
 
 /** Por que ninguém ficou responsável — o que muda é a AÇÃO que cabe a quem lê. */
@@ -185,27 +185,20 @@ export function copyDaPromessaSemDono(
    * veio, sem passar por `t()` —, então é na escrita que ele ganha o idioma de
    * quem vai ler, como o aviso de passagem para pessoa já fazia.
    */
-  idioma: Idioma = "pt-BR",
+  idioma: Idioma = "en",
 ): { title: string; body: string } {
   const title =
     quantas === 1
-      ? traduzir("O assistente prometeu algo ao cliente e ninguém ficou responsável", idioma)
-      : `${quantas} ${traduzir("promessas ao cliente sem ninguém responsável", idioma)}`;
+      ? traduzir("The assistant promised something to the client and no one was left in charge", idioma)
+      : `${quantas} ${traduzir("promises to the client with no one in charge", idioma)}`;
 
   const CORPO: Record<PromessaSemDono, string> = {
     operador_sem_ferramentas:
-      "Nesta conversa o assistente combinou algo com o cliente. Ele ainda não tem nenhuma " +
-      "capacidade marcada para registrar isso no sistema, então nada foi agendado nem anotado. " +
-      "Abra a conversa para ver o que foi combinado — e, na tela do assistente, marque o que ele " +
-      "pode fazer.",
+      "In this conversation the assistant agreed on something with the client. It doesn't have any capability marked yet to record this in the system, so nothing was scheduled or noted. Open the conversation to see what was agreed — and, on the assistant's screen, mark what it can do.",
     operador_nao_agiu:
-      "Nesta conversa o assistente combinou algo com o cliente e não registrou nenhum próximo " +
-      "passo para isso — não há retorno agendado. Abra a conversa, veja o que foi combinado e " +
-      "decida quem faz.",
+      "In this conversation the assistant agreed on something with the client and didn't record any next step for it — there's no follow-up scheduled. Open the conversation, check what was agreed, and decide who'll do it.",
     operador_nao_rodou:
-      "Nesta conversa o assistente combinou algo com o cliente, e a parte que organiza o sistema " +
-      "não rodou neste atendimento. Nada foi agendado. Abra a conversa para ver o que foi " +
-      "combinado e decida quem faz.",
+      "In this conversation the assistant agreed on something with the client, and the part that organizes the system didn't run in this conversation. Nothing was scheduled. Open the conversation to see what was agreed and decide who'll do it.",
   };
 
   return { title, body: traduzir(CORPO[porque], idioma) };

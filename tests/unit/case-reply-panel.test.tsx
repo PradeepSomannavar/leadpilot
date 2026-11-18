@@ -36,13 +36,13 @@ describe("CaseReplyPanel", () => {
 
     expect(screen.getByText(/aguardando o cliente responder/i)).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: /concluí/i })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Enviar" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
     expect(screen.getByPlaceholderText(/escreva sua resposta/i)).toBeDisabled();
   });
 
   it("botão Enviar desabilitado com texto vazio, mesmo em awaiting_human", () => {
     renderWith("awaiting_human");
-    expect(screen.getByRole("button", { name: "Enviar" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
   });
 
   it("nenhuma ação vem pré-selecionada e o envio exige escolher uma", () => {
@@ -58,11 +58,11 @@ describe("CaseReplyPanel", () => {
     fireEvent.change(screen.getByPlaceholderText(/escreva sua resposta/i), {
       target: { value: "Preciso do e-mail do pedido" },
     });
-    expect(screen.getByRole("button", { name: "Enviar" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
     expect(screen.getByText(/escolha uma das opções acima/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("radio", { name: /preciso de info do cliente/i }));
-    expect(screen.getByRole("button", { name: "Enviar" })).not.toBeDisabled();
+    expect(screen.getByRole("button", { name: "Send" })).not.toBeDisabled();
   });
 
   it("enviar com ação need_lead_info chama o POST com {action, body} e invalida as queries", async () => {
@@ -74,7 +74,7 @@ describe("CaseReplyPanel", () => {
       target: { value: "Qual seu CPF?" },
     });
 
-    const sendBtn = screen.getByRole("button", { name: "Enviar" });
+    const sendBtn = screen.getByRole("button", { name: "Send" });
     expect(sendBtn).not.toBeDisabled();
     fireEvent.click(sendBtn);
 
@@ -95,7 +95,7 @@ describe("CaseReplyPanel", () => {
     fireEvent.change(screen.getByPlaceholderText(/escreva sua resposta/i), {
       target: { value: "Concluído, avisei o cliente." },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Enviar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
 
     await waitFor(() => expect(showApiErrorMock).toHaveBeenCalled());
   });
@@ -115,7 +115,7 @@ describe("CaseReplyPanel", () => {
       { target: { value: "o cliente comprou em outra loja" } },
     );
 
-    const botao = screen.getByRole("button", { name: "Encerrar caso" });
+    const botao = screen.getByRole("button", { name: "Close case" });
     expect(botao).not.toBeDisabled();
     fireEvent.click(botao);
 
@@ -133,12 +133,12 @@ describe("CaseReplyPanel", () => {
     renderWith("awaiting_human");
 
     fireEvent.click(screen.getByRole("radio", { name: /encerrar sem avisar o cliente/i }));
-    expect(screen.getByRole("button", { name: "Encerrar caso" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Close case" })).toBeDisabled();
 
     fireEvent.change(
       screen.getByPlaceholderText(/por que este caso não precisa mais de resposta/i),
       { target: { value: "   " } },
     );
-    expect(screen.getByRole("button", { name: "Encerrar caso" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Close case" })).toBeDisabled();
   });
 });

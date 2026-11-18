@@ -178,7 +178,7 @@ describe("tenant redigido", () => {
       }),
     );
 
-    expect(screen.getByRole("link", { name: "Ver" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "View" })).toHaveAttribute(
       "href",
       "/admin/tenants/44444444-4444-4444-8444-444444444444",
     );
@@ -204,7 +204,7 @@ describe("suspender sem sair da listagem", () => {
     // é como se derruba a instalação errada.
     expect(within(dialogo).getByText("Delta")).toBeInTheDocument();
 
-    await user.click(within(dialogo).getByRole("button", { name: "Cancelar" }));
+    await user.click(within(dialogo).getByRole("button", { name: "Cancel" }));
 
     expect(suspender).not.toHaveBeenCalled();
     // Não navega: a posição na lista é preservada.

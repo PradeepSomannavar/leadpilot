@@ -36,7 +36,7 @@ vi.mock("@/hooks/followup/useEtapasDeGatilho", async (importOriginal) => {
       etapas: [
         {
           stageId: ETAPA_DO_FUNIL,
-          stageName: "Proposta enviada",
+          stageName: "Sent proposal",
           pipelineId: "funil-1",
           pipelineName: "Funil Comercial",
           isPerda: false,
@@ -73,7 +73,7 @@ describe("NodeConfigPanel — excluir nó", () => {
   it.each(NODE_TYPES)("oferece Excluir nó para o tipo %s e dispara onDelete", async (type) => {
     const onDelete = montar(type);
     const botao = screen.getByTestId("delete-node");
-    expect(botao).toHaveTextContent("Excluir nó");
+    expect(botao).toHaveTextContent("Delete node");
     await userEvent.setup({ delay: null }).click(botao);
     expect(onDelete).toHaveBeenCalledOnce();
   });
@@ -118,13 +118,13 @@ describe("NodeConfigPanel — o formulário do lembrete interno", () => {
   it("⭐ oferece título, prazo, atribuição e prioridade para o tipo internal_task", () => {
     const onChange = montarCom("internal_task");
 
-    const titulo = screen.getByLabelText("Título da tarefa");
+    const titulo = screen.getByLabelText("Task title");
     expect(titulo, "o campo que quem arrasta a caixa não conseguia alcançar").toHaveValue(
       "Ligar para {{contact.name}}",
     );
-    expect(screen.getByLabelText("Vence em (dias)")).toBeInTheDocument();
-    expect(screen.getByLabelText("Prioridade")).toBeInTheDocument();
-    expect(screen.getByLabelText("Atribuir a")).toBeInTheDocument();
+    expect(screen.getByLabelText("Due in (days)")).toBeInTheDocument();
+    expect(screen.getByLabelText("Priority")).toBeInTheDocument();
+    expect(screen.getByLabelText("Assign to")).toBeInTheDocument();
 
     fireEvent.change(titulo, { target: { value: "Ligar antes do fim do dia" } });
 
@@ -138,7 +138,7 @@ describe("NodeConfigPanel — o formulário do lembrete interno", () => {
   it("recusa título vazio e mantém a última configuração válida", () => {
     const onChange = montarCom("internal_task");
 
-    fireEvent.change(screen.getByLabelText("Título da tarefa"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Task title"), { target: { value: "" } });
 
     expect(screen.getByRole("alert"), "a recusa fica visível em vez de calada").toBeInTheDocument();
     expect(

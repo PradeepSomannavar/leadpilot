@@ -23,7 +23,7 @@ const BUSCA = {
   requires_scope: "mcp:read",
   rotulo: "Buscar contatos",
   explicacao: "Encontra o contato certo.",
-  o_que_toca: "Contatos",
+  o_que_toca: "Contacts",
   risco: "seguro",
   pacotes: ["atender"],
   marcavel: true,

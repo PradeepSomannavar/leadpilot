@@ -70,7 +70,7 @@ function novoMundo(): Mundo {
       contact_id: "c1",
       owner_user_id: "u1",
       event_type_id: "t1",
-      title: "Consulta",
+      title: "Consultation",
       created_by_kind: "ai",
     },
     canal: { id: CANAL, status: "WORKING", archived_at: null, aceitaMensagemLivre: true },
@@ -116,7 +116,7 @@ function db(): AvisoDeAgendamentoDb {
     destinoEhDaPropriaOrganizacao: async () => mundo.destinoProprio,
     contatoAnonimizado: async () => mundo.anonimizado,
     nomeDoContato: async () => "Maria Souza",
-    marcaDaOrganizacao: async () => ({ nome: "Clínica Sol", idioma: "pt-BR" }),
+    marcaDaOrganizacao: async () => ({ nome: "Clínica Sol", idioma: "en" }),
     carregaConfig: async () => mundo.config,
     fusoDaOrganizacao: async () => FUSO,
     carregaAgendamento: async () => mundo.agendamento,
@@ -257,7 +257,7 @@ describe("aplicaAvisoDeAgendamento", () => {
     expect(r.status).toBe("ok");
     expect(mundo.enviadas).toHaveLength(1);
     const corpo = mundo.enviadas[0]!;
-    expect(corpo).toContain("novo agendamento");
+    expect(corpo).toContain("new appointment");
     expect(corpo).toContain("Cliente: Maria");
     expect(corpo).not.toContain("Souza");
     expect(corpo).toContain("Serviço: Limpeza");
@@ -274,7 +274,7 @@ describe("aplicaAvisoDeAgendamento", () => {
       evento("appointment.rescheduled", "ev1", TARDE, { autor: "google" }),
     );
     expect(mundo.enviadas[0]).toContain("Origem: Google Agenda");
-    expect(mundo.enviadas[0]).toContain("agendamento remarcado");
+    expect(mundo.enviadas[0]).toContain("appointment rescheduled");
   });
 
   it("o MESMO evento entregue duas vezes sai uma vez só", async () => {
@@ -326,7 +326,7 @@ describe("aplicaAvisoDeAgendamento", () => {
     const r = await aplicaAvisoDeAgendamento(deps(TARDE), evento("appointment.cancelled", "ev2", TARDE));
     expect(r.status).toBe("ok");
     expect(mundo.enviadas).toHaveLength(2);
-    expect(mundo.enviadas[1]).toContain("agendamento cancelado");
+    expect(mundo.enviadas[1]).toContain("appointment canceled");
   });
 
   it("marcado e já cancelado quando o dreno chega: não avisa a marcação", async () => {
@@ -396,9 +396,9 @@ describe("aplicaResumoDoDia", () => {
     expect(r.status).toBe("ok");
     expect(mundo.enviadas).toHaveLength(1);
     const corpo = mundo.enviadas[0]!;
-    expect(corpo).toContain("agenda de hoje");
+    expect(corpo).toContain("today's schedule");
     expect(corpo).toContain("Total: 1");
-    expect(corpo).toContain("Durante a noite (22h às 7h):");
+    expect(corpo).toContain("Overnight (10 p.m. to 7 a.m.):");
     expect([...mundo.entregas.values()].find((e) => e.event_id === "ev1")?.status).toBe("no_resumo");
 
     const segunda = await aplicaResumoDoDia(deps(new Date(SETE_E_DEZ.getTime() + 10 * 60 * 1000)), ORG);
@@ -449,7 +449,7 @@ describe("aviso também no grupo do WhatsApp", () => {
     await aplicaAvisoDeAgendamento(deps(TARDE), evento("appointment.cancelled", "ev2", TARDE));
     expect(r.status).toBe("ok");
     expect(mundo.para).toEqual([NUMERO, GRUPO, NUMERO, GRUPO]);
-    expect(mundo.enviadas[3]).toContain("agendamento cancelado");
+    expect(mundo.enviadas[3]).toContain("appointment canceled");
   });
 
   it("cancelado quando só o número tinha recebido: o grupo não recebe cancelamento de horário que não viu", async () => {
@@ -465,7 +465,7 @@ describe("aviso também no grupo do WhatsApp", () => {
     expect(cancel.status).toBe("ok");
     expect(cancel.detail).toContain("grupo:cancelado=1:nada_a_avisar");
     expect(mundo.para).toEqual([NUMERO, NUMERO]);
-    expect(mundo.enviadas[1]).toContain("agendamento cancelado");
+    expect(mundo.enviadas[1]).toContain("appointment canceled");
 
     // A retomada do primeiro evento acha a entrega do grupo cancelada e não envia.
     await aplicaAvisoDeAgendamento(deps(depois), evento("appointment.created", "ev1", TARDE));
@@ -491,7 +491,7 @@ describe("aviso também no grupo do WhatsApp", () => {
     const resumo = await aplicaResumoDoDia(deps(SETE_E_DEZ), ORG);
     expect(resumo.status).toBe("ok");
     expect(mundo.para).toEqual([NUMERO, GRUPO]);
-    for (const corpo of mundo.enviadas) expect(corpo).toContain("Durante a noite (22h às 7h):");
+    for (const corpo of mundo.enviadas) expect(corpo).toContain("Overnight (10 p.m. to 7 a.m.):");
     expect([...mundo.entregas.values()].filter((e) => e.event_id).map((e) => e.status)).toEqual([
       "no_resumo",
       "no_resumo",

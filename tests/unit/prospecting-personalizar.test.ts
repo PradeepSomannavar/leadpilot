@@ -27,8 +27,8 @@ describe("personalizar", () => {
 
   it("override da org vence o mapa base", () => {
     expect(vocabularioDoNicho("clínica", { clinica: "convênios" })).toBe("convênios");
-    expect(vocabularioDoNicho("clínica", null)).toBe("agenda de pacientes");
-    expect(vocabularioDoNicho("clínica", {})).toBe("agenda de pacientes");
+    expect(vocabularioDoNicho("clínica", null)).toBe("patient scheduling");
+    expect(vocabularioDoNicho("clínica", {})).toBe("patient scheduling");
   });
 
   it("falha de banco vira vazio (fail-open)", async () => {

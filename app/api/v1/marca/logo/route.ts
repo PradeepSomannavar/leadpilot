@@ -164,7 +164,7 @@ type Recusa = { readonly codigo: string; readonly mensagem: string; readonly sta
 async function abrirContexto(escopo: Escopo): Promise<{ ctx: Contexto } | { recusa: Recusa }> {
   const user = await loadAuthUser();
   if (!user) {
-    return { recusa: { codigo: "unauthenticated", mensagem: "Faça login.", status: 401 } };
+    return { recusa: { codigo: "unauthenticated", mensagem: "Log in.", status: 401 } };
   }
 
   if (escopo === "instalacao") {
@@ -193,7 +193,7 @@ async function abrirContexto(escopo: Escopo): Promise<{ ctx: Contexto } | { recu
     return {
       recusa: {
         codigo: "org_suspended",
-        mensagem: traduzir("A conta desta empresa está suspensa.", user.idioma),
+        mensagem: traduzir("This company's account is suspended.", user.idioma),
         status: 403,
       },
     };
@@ -201,7 +201,7 @@ async function abrirContexto(escopo: Escopo): Promise<{ ctx: Contexto } | { recu
   const org = ativa.org;
   if (!org) {
     return {
-      recusa: { codigo: "forbidden_tenant", mensagem: "Sem organização ativa.", status: 403 },
+      recusa: { codigo: "forbidden_tenant", mensagem: "No active organization.", status: 403 },
     };
   }
   if (!escreveComoPlatformAdmin(user) && !roleAtLeast(org.role, "admin")) {
@@ -278,7 +278,7 @@ async function gravarCaminho(
         codigo: error.code,
         detalhe: error.message,
       });
-      return { codigo: "internal_error", mensagem: "Erro ao gravar o logo.", status: 500 };
+      return { codigo: "internal_error", mensagem: "Error saving the logo.", status: 500 };
     }
     // A troca aparece no próximo render sem esperar o TTL de 30s do memo.
     //
@@ -313,7 +313,7 @@ async function gravarCaminho(
       logger.error("[marca/logo] caminho recusado pelo banco", { detalhe: error.message });
       return {
         codigo: "validation_failed",
-        mensagem: "O caminho do logo não pertence a esta empresa.",
+        mensagem: "The logo path doesn't belong to this company.",
         status: 422,
       };
     }
@@ -321,12 +321,12 @@ async function gravarCaminho(
       codigo: error.code,
       detalhe: error.message,
     });
-    return { codigo: "internal_error", mensagem: "Erro ao gravar o logo.", status: 500 };
+    return { codigo: "internal_error", mensagem: "Error saving the logo.", status: 500 };
   }
   // A CATRACA DA ISSUE #144: `data` é o `row_count`. 0 significa que a
   // organização não casou o filtro, e sem esta linha a tela diria "salvo".
   if (data !== 1) {
-    return { codigo: "internal_error", mensagem: "O logo não foi gravado.", status: 500 };
+    return { codigo: "internal_error", mensagem: "The logo wasn't saved.", status: 500 };
   }
   return null;
 }
@@ -422,13 +422,13 @@ export async function POST(req: NextRequest): Promise<Response> {
   const corpo = await lerCorpoComTeto(req, TAMANHO_MAXIMO_DO_LOGO + 64 * 1024, {
     requestId,
     acimaDoTeto:
-      "O logo precisa ter até 512 KB. Arquivo maior vai inteiro para o navegador em toda página.",
+      "The logo needs to be up to 512 KB. A larger file goes entirely to the browser on every page.",
   });
   if (!corpo.ok) return corpo.response;
   const form = await corpo.corpo.formData().catch(() => null);
   const escopoLido = escopoSchema.safeParse(form?.get("escopo"));
   if (!escopoLido.success) {
-    return fail("validation_failed", "Campo 'escopo' inválido.", 422, { requestId });
+    return fail("validation_failed", "Invalid 'scope' field.", 422, { requestId });
   }
 
   const lido = lerAlvo(escopoLido.data, form?.get("peca"), form?.get("tema"));
@@ -446,7 +446,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     JANELA_SEGUNDOS,
   );
   if (!limite.allowed) {
-    return fail("rate_limited", "Muitas trocas de logo seguidas. Tente em alguns minutos.", 429, {
+    return fail("rate_limited", "Too many logo changes in a row. Try again in a few minutes.", 429, {
       requestId,
       headers: { "Retry-After": String(JANELA_SEGUNDOS) },
     });
@@ -454,12 +454,12 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const file = form?.get("file");
   if (!(file instanceof File)) {
-    return fail("validation_failed", "Campo 'file' (multipart) obrigatório.", 422, { requestId });
+    return fail("validation_failed", "'file' field (multipart) is required.", 422, { requestId });
   }
   if (file.size > TAMANHO_MAXIMO_DO_LOGO) {
     return fail(
       "payload_too_large",
-      "O logo precisa ter até 512 KB. Arquivo maior vai inteiro para o navegador em toda página.",
+      "The logo needs to be up to 512 KB. A larger file goes entirely to the browser on every page.",
       413,
       { requestId },
     );
@@ -470,7 +470,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (pareceSvg(bytes)) {
     return fail(
       "logo_svg_recusado",
-      "SVG não é aceito como logo: ele pode executar código quando aberto direto do endereço da imagem. Exporte o mesmo arquivo em PNG (fundo transparente) ou JPG.",
+      "SVG is not accepted as a logo: it can run code when opened directly from the image's address. Export the same file as PNG (transparent background) or JPG.",
       415,
       { requestId },
     );
@@ -478,7 +478,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const tipo = farejarTipo(bytes);
   if (!tipo) {
-    return fail("unsupported_media_type", "O logo precisa ser PNG ou JPG.", 415, {
+    return fail("unsupported_media_type", "The logo must be PNG or JPG.", 415, {
       requestId,
       // O que o cliente DISSE que mandou entra aqui e em lugar nenhum da decisão:
       // é o campo que o atacante escolhe, e guardá-lo é o que permite ver a
@@ -495,7 +495,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     .upload(caminho, bytes, { contentType: tipo, upsert: false });
   if (erroUp) {
     logger.error("[marca/logo] upload falhou", { detalhe: erroUp.message, requestId });
-    return fail("internal_error", "Erro ao subir o logo.", 500, { requestId });
+    return fail("internal_error", "Error uploading the logo.", 500, { requestId });
   }
 
   const recusa = await gravarCaminho(ctx, caminho, alvo);
@@ -531,7 +531,7 @@ export async function DELETE(req: NextRequest): Promise<Response> {
 
   const escopoLido = escopoSchema.safeParse(new URL(req.url).searchParams.get("escopo"));
   if (!escopoLido.success) {
-    return fail("validation_failed", "Parâmetro 'escopo' inválido.", 422, { requestId });
+    return fail("validation_failed", "Invalid 'escopo' parameter.", 422, { requestId });
   }
 
   const busca = new URL(req.url).searchParams;
@@ -550,7 +550,7 @@ export async function DELETE(req: NextRequest): Promise<Response> {
     JANELA_SEGUNDOS,
   );
   if (!limite.allowed) {
-    return fail("rate_limited", "Muitas trocas de logo seguidas. Tente em alguns minutos.", 429, {
+    return fail("rate_limited", "Too many logo changes in a row. Try again in a few minutes.", 429, {
       requestId,
       headers: { "Retry-After": String(JANELA_SEGUNDOS) },
     });

@@ -39,7 +39,7 @@ import {
   avisoDoEspelhoRecusado,
 } from "@/lib/agent-engine/edge/crm/move-lead-stage";
 
-const ETAPA = "Perdido";
+const ETAPA = "Lost";
 
 describe("a etapa de perda sem motivo vira AÇÃO para o humano, não incidente", () => {
   it("o aviso fala em negócio PERDIDO e em informar o motivo", () => {
@@ -64,7 +64,7 @@ describe("a etapa de perda sem motivo vira AÇÃO para o humano, não incidente"
       detalhe: "d",
       etapaDeDestino: ETAPA,
     });
-    const ACAO = "Marcar como perdido";
+    const ACAO = "Mark as lost";
 
     expect(aviso!.body).toContain(`"${ACAO}"`);
     expect(aviso!.body).not.toMatch(/mova o card/i);

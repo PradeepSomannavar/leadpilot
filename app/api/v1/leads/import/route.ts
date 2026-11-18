@@ -65,7 +65,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const corpo = await lerCorpoComTeto(req, CSV_MAX_BYTES + 64 * 1024, {
     requestId,
     idioma: authz.user.idioma,
-    acimaDoTeto: t("Arquivo maior que ") + `${Math.floor(CSV_MAX_BYTES / 1024 / 1024)}MB.`,
+    acimaDoTeto: t("File larger than ") + `${Math.floor(CSV_MAX_BYTES / 1024 / 1024)}MB.`,
   });
   if (!corpo.ok) return corpo.response;
 
@@ -73,7 +73,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   try {
     form = await corpo.corpo.formData();
   } catch {
-    return fail("validation_failed", t("Envie o arquivo como multipart/form-data."), 422, {
+    return fail("validation_failed", t("Send the file as multipart/form-data."), 422, {
       requestId,
     });
   }
@@ -100,7 +100,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     typeof (arquivo as { arrayBuffer?: unknown }).arrayBuffer === "function" &&
     typeof (arquivo as { size?: unknown }).size === "number";
   if (!pareceArquivo) {
-    return fail("validation_failed", t("Envie o arquivo no campo 'file'."), 422, { requestId });
+    return fail("validation_failed", t("Send the file in the 'file' field."), 422, { requestId });
   }
   const enviado = arquivo as unknown as File;
   // ⚠️ O funil vem do FORM, e é conferido contra a organização ativa logo
@@ -121,13 +121,13 @@ export async function POST(req: NextRequest): Promise<Response> {
   // tradução do #600, e as duas frases novas entraram no dicionário.
   let stageId = String(form.get("stage_id") ?? "");
   if (!pipelineId) {
-    return fail("validation_failed", t("Escolha o funil de destino."), 422, { requestId });
+    return fail("validation_failed", t("Choose the destination pipeline."), 422, { requestId });
   }
 
   if (enviado.size > CSV_MAX_BYTES) {
     return fail(
       "validation_failed",
-      t("Arquivo maior que ") + `${Math.floor(CSV_MAX_BYTES / 1024 / 1024)}MB.`,
+      t("File larger than ") + `${Math.floor(CSV_MAX_BYTES / 1024 / 1024)}MB.`,
       413,
       { requestId },
     );
@@ -145,7 +145,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (lido.leads.length > CSV_MAX_DATA_ROWS) {
     return fail(
       "validation_failed",
-      `${t("A planilha tem")} ${lido.leads.length} ${t("linhas; o limite é")} ${CSV_MAX_DATA_ROWS} ${t("por importação.")}`,
+      `${t("The spreadsheet has")} ${lido.leads.length} ${t("rows; the limit is")} ${CSV_MAX_DATA_ROWS} ${t("per import.")}`,
       422,
       { requestId },
     );
@@ -182,7 +182,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       return fail("internal_error", erroEtapa.message, 500, { requestId });
     }
     if (!primeiraEtapa) {
-      return fail("validation_failed", t("Este funil não tem etapas abertas."), 422, { requestId });
+      return fail("validation_failed", t("This pipeline has no open stages."), 422, { requestId });
     }
     stageId = (primeiraEtapa as { id: string }).id;
   }
@@ -250,7 +250,7 @@ export async function POST(req: NextRequest): Promise<Response> {
               // vez de reimportar a planilha inteira.
               resumo.erros.push({
                 linha: linha.linha,
-                motivo: t("o contato não pôde ser criado — o negócio entrou sem ele"),
+                motivo: t("the contact couldn't be created — the deal was created without it"),
               });
             } else {
               contactId = (criado as { id: string }).id;
@@ -295,7 +295,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       }
       resumo.erros.push({
         linha: linha.linha,
-        motivo: err instanceof Error ? err.message : t("linha recusada pelo banco"),
+        motivo: err instanceof Error ? err.message : t("row rejected by the database"),
       });
     }
   }

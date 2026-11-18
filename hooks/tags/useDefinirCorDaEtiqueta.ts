@@ -24,11 +24,11 @@ import { useT } from "@/hooks/i18n/useT";
 
 /** Cada recusa do servidor vira uma frase que diz O QUE FAZER (espelho do painel). */
 const ERRO_EM_PORTUGUES: Record<string, string> = {
-  validation_failed: "Confira a etiqueta e a cor.",
-  forbidden: "Só um gerente ou administrador da organização pode mudar as etiquetas.",
-  unauthenticated: "Sua sessão expirou. Entre de novo.",
-  mfa_required: "Confirme o segundo fator para mudar as etiquetas.",
-  forbidden_tenant: "Você não está em nenhuma organização ativa.",
+  validation_failed: "Check the tag and the color.",
+  forbidden: "Only a manager or organization admin can change tags.",
+  unauthenticated: "Your session expired. Sign in again.",
+  mfa_required: "Confirm your second factor to change tags.",
+  forbidden_tenant: "You're not in any active organization.",
 };
 
 export function useDefinirCorDaEtiqueta() {
@@ -57,7 +57,7 @@ export function useDefinirCorDaEtiqueta() {
       return true;
     } catch (erro) {
       const codigo = (erro as { code?: string } | null)?.code ?? "internal_error";
-      toast.error(t(ERRO_EM_PORTUGUES[codigo] ?? "Não foi possível concluir agora. Tente de novo."));
+      toast.error(t(ERRO_EM_PORTUGUES[codigo] ?? "Couldn't complete this right now. Try again."));
       return false;
     }
   }

@@ -98,7 +98,7 @@ function eventoDeLeadCriado(): EventRow {
   };
 }
 
-const CONTATO_LINHA = { id: CONTATO, organization_id: ORG, name: "Contato", tags: [] };
+const CONTATO_LINHA = { id: CONTATO, organization_id: ORG, name: "Contact", tags: [] };
 
 /**
  * O banco no MUNDO de uma execução do histórico: o lead com as etiquetas de

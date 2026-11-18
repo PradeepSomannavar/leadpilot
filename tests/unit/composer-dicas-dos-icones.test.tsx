@@ -76,23 +76,23 @@ const ICONES = [
   {
     nome: "anexos",
     rotulo: /anexar/i,
-    dica: "Anexar",
+    dica: "Attach",
     // A dica de outro ícone não pode vazar para este.
-    alheia: "Sugerir resposta",
+    alheia: "Suggest reply",
     montar: () => <AttachMenu onPick={vi.fn()} />,
   },
   {
     nome: "emoji",
     rotulo: /emoji/i,
     dica: "Emoji",
-    alheia: "Anexar",
+    alheia: "Attach",
     montar: () => <EmojiButton onPick={vi.fn()} />,
   },
   {
-    nome: "Sugerir resposta",
+    nome: "Suggest reply",
     rotulo: /sugerir resposta/i,
-    dica: "Sugerir resposta",
-    alheia: "Anexar",
+    dica: "Suggest reply",
+    alheia: "Attach",
     montar: () => <DraftReplyButton conversationId="conv-1" onDraft={vi.fn()} />,
   },
 ] as const;

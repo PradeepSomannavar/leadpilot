@@ -160,7 +160,7 @@ export async function rodarCampanhaEmTransmissao(
   if (!ops) {
     await pausar(admin, campanha.id, agora, {
       codigo: "transmissao_indisponivel",
-      detalhe: "Este número não faz broadcast. Troque a velocidade para Rápido e retome a campanha.",
+      detalhe: "This number doesn't do broadcast. Change the speed to Fast and resume the campaign.",
     });
     return { ...SO_O_CONTADOR, detalhe: "pausada:transmissao_indisponivel" };
   }
@@ -287,7 +287,7 @@ async function entregarAoProvedor(
       await pausar(admin, campanha.id, agora, {
         codigo: "transmissao_id_nao_gravado",
         detalhe:
-          "O CRM não conseguiu guardar o broadcast criado no provedor e o descartou, para a lista não sair duas vezes. Retome a campanha para tentar de novo.",
+          "The CRM couldn't save the broadcast created at the provider and discarded it, so the list doesn't go out twice. Resume the campaign to try again.",
       });
       return { ...SO_O_CONTADOR, pulados, detalhe: "pausada:transmissao_id_nao_gravado" };
     }
@@ -706,11 +706,11 @@ async function janelaAberta(
 }
 
 export const DETALHE_ACIMA_DO_TETO_DO_NUMERO =
-  "A lista inteira não cabe no teto diário deste número (Conexões › Proteção de envio). O broadcast não manda em partes: ponha no teto o nível de mensagens que a plataforma deu ao número, ou troque a velocidade para Rápido, e retome a campanha.";
+  "The whole list doesn't fit within this number's daily cap (Connections › Sending protection). Broadcast doesn't send in parts: set the cap to the messaging tier the platform gave the number, or change the speed to Fast, and resume the campaign.";
 export const DETALHE_ACIMA_DO_TETO_DA_CAMPANHA =
-  "A lista inteira, somada ao que esta campanha já mandou hoje e na última hora, passa do máximo por dia ou por hora dela, e o broadcast não manda em partes. Em «Ritmo desta campanha», salve com Broadcast para limpar o máximo ou troque a velocidade para Rápido, e retome a campanha.";
+  "The whole list, added to what this campaign already sent today and in the last hour, exceeds its maximum per day or per hour, and broadcast doesn't send in parts. In «This campaign's pace», save with Broadcast to clear the maximum or change the speed to Fast, and resume the campaign.";
 export const DETALHE_ENVIO_EM_VOO =
-  "Ainda há mensagens saindo pela velocidade anterior desta campanha, e o broadcast mandaria de novo a essas pessoas. Aguarde um minuto e retome a campanha. Se o aviso voltar, troque a velocidade para Rápido e retome.";
+  "There are still messages going out at this campaign's previous speed, and the broadcast would send to those people again. Wait a minute and resume the campaign. If the warning comes back, change the speed to Fast and resume.";
 
 /**
  * A lista inteira cabe no que o número e a campanha deixam mandar agora? Pura,
@@ -777,7 +777,7 @@ export async function modeloDaTransmissao(
   const name = campanha.provider_template_name?.trim() ?? "";
   const language = campanha.provider_template_language?.trim() ?? "";
   if (!name || !language) {
-    return { ok: false, codigo: "modelo_inexistente", detalhe: "Escolha o modelo aprovado da campanha." };
+    return { ok: false, codigo: "modelo_inexistente", detalhe: "Choose the campaign's approved template." };
   }
   const variaveis = variaveisDaCampanhaSchema.safeParse(campanha.provider_template_variables ?? {});
   const porPessoa = variaveis.success ? variaveisPorPessoa(variaveis.data) : [];
@@ -786,8 +786,7 @@ export async function modeloDaTransmissao(
       ok: false,
       codigo: "transmissao_variavel",
       detalhe:
-        "O broadcast manda o mesmo texto a todos, e este modelo usa dados de cada pessoa. " +
-        "Troque a velocidade para Rápido e retome a campanha.",
+        "Broadcast sends the same text to everyone, and this template uses each person's data. Change the speed to Fast and resume the campaign.",
     };
   }
 
@@ -798,8 +797,7 @@ export async function modeloDaTransmissao(
       ok: false,
       codigo: "transmissao_variavel",
       detalhe:
-        "Os destinatários têm valores diferentes no modelo, e o broadcast manda o mesmo a todos. " +
-        "Troque a velocidade para Rápido e retome a campanha.",
+        "Recipients have different values in the template, and broadcast sends the same to everyone. Change the speed to Fast and resume the campaign.",
     };
   }
 
@@ -810,7 +808,7 @@ export async function modeloDaTransmissao(
     language,
   });
   if (!definicao) {
-    return { ok: false, codigo: "modelo_inexistente", detalhe: "O modelo da campanha não existe mais neste número." };
+    return { ok: false, codigo: "modelo_inexistente", detalhe: "The campaign's template no longer exists on this number." };
   }
   const contrato = contratoDe(definicao);
   let components: ModeloDaTransmissao["components"] = [];
@@ -913,7 +911,7 @@ async function acompanhar(
     await falhar(admin, campanha.id, agora, {
       codigo: "transmissao_tudo_falhou",
       detalhe:
-        "A plataforma recusou o broadcast para todos os destinatários. Veja o motivo de cada pessoa na lista e confira o modelo e a qualidade do número antes de tentar de novo.",
+        "The platform rejected the broadcast for all recipients. See each person's reason in the list and check the template and the number's quality before trying again.",
     });
     return { ...SO_O_CONTADOR, detalhe: `transmissao:${estado}:${mudancas}:tudo_falhou` };
   }
@@ -1103,7 +1101,7 @@ async function fecharQuemFicou(
             sending_at: null,
             last_error_code: "transmissao_sem_registro",
             last_error_detail:
-              "O provedor não registrou este destinatário: o número não tem WhatsApp ou estava repetido na lista.",
+              "The provider didn't register this recipient: the number doesn't have WhatsApp or was repeated in the list.",
           },
     )
     .eq("campaign_id", campanhaId)
@@ -1157,13 +1155,13 @@ async function pausar(
 // ─── 3. O cancelamento ──────────────────────────────────────────────────────
 
 export const DETALHE_CANCELAMENTO_RECUSADO =
-  "Cancelada no CRM, mas o provedor recusou o cancelamento do broadcast, e o envio pode continuar. Confira no painel de broadcasts dele se o envio parou e apague o rascunho, se ele ainda estiver lá.";
+  "Canceled in the CRM, but the provider rejected canceling the broadcast, and sending may continue. Check their broadcast dashboard to see whether sending stopped and delete the draft, if it's still there.";
 export const DETALHE_CANCELAMENTO_SEM_CONEXAO =
-  "Cancelada no CRM, mas este número não fala mais com o provedor do broadcast, e o envio pode continuar. Confira no painel de broadcasts dele se o envio parou e apague o rascunho, se ele ainda estiver lá.";
+  "Canceled in the CRM, but this number no longer talks to the broadcast provider, and sending may continue. Check their broadcast dashboard to see whether sending stopped and delete the draft, if it's still there.";
 export const DETALHE_ENVIO_PODE_CONTINUAR =
-  "Cancelada no CRM, mas o provedor não confirmou que o broadcast parou, e o envio pode continuar. Confira no painel de broadcasts dele se o envio parou e apague o rascunho, se ele ainda estiver lá.";
+  "Canceled in the CRM, but the provider didn't confirm that the broadcast stopped, and sending may continue. Check their broadcast dashboard to see whether sending stopped and delete the draft, if it's still there.";
 export const DETALHE_RASCUNHO_NAO_APAGADO =
-  "Cancelada no CRM, mas o rascunho do broadcast pode ter ficado no provedor, com a lista. Confira no painel de broadcasts dele e apague-o.";
+  "Canceled in the CRM, but the broadcast draft may have stayed at the provider, with the list. Check their broadcast dashboard and delete it.";
 
 /** A campanha cancelada ganha UMA frase em «Último problema»: cada uma já diz tudo o que o operador tem a conferir. */
 async function avisarDoCancelamento(

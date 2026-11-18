@@ -120,7 +120,7 @@ describe("a revisão do documento aparece NO CARD do negócio (#3316)", () => {
         lead={LEAD}
         pipelineId="funil-1"
         fieldDefs={[]}
-        stageName="Novo"
+        stageName="New"
       />,
     );
 
@@ -132,8 +132,8 @@ describe("a revisão do documento aparece NO CARD do negócio (#3316)", () => {
 
     // E com o que se precisa para decidir: o valor, o "hoje" e o botão.
     expect(screen.getByText("ABC123")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Está certo, salvar" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Descartar" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "That's correct, save" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Discard" })).toBeInTheDocument();
 
     // A rota chamada é a do CARD deste negócio — não uma lista global.
     expect(vi.mocked(fetch).mock.calls[0]?.[0]).toBe("/api/v1/leads/lead-1/field-proposals");

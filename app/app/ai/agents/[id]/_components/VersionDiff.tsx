@@ -81,7 +81,7 @@ function buildFieldChanges(a: AgentVersionRow, b: AgentVersionRow): FieldChange[
   const fields: Array<[keyof AgentVersionRow, string]> = [
     ["provider", "Provider"],
     ["model", "Model"],
-    ["channel_session_id", "Canal"],
+    ["channel_session_id", "Channel"],
     ["max_steps", "max_steps"],
     ["token_budget", "token_budget"],
     ["cost_budget_cents", "cost_budget_cents"],
@@ -133,9 +133,9 @@ export function VersionDiff({ versionA, versionB }: Props) {
         <Badge variant="outline">v{versionB.version_number}</Badge>
       </div>
 
-      <Section title={t("Configuração")}>
+      <Section title={t("Configuration")}>
         {fields.length === 0 ? (
-          <p className="text-xs text-muted-foreground">{t("Sem mudanças.")}</p>
+          <p className="text-xs text-muted-foreground">{t("No changes.")}</p>
         ) : (
           // `overflow-x-auto` isolado: campos como `channel_session_id`
           // (uuid, monoespaçado) em 3 colunas passavam da largura de um
@@ -144,7 +144,7 @@ export function VersionDiff({ versionA, versionB }: Props) {
             <table className="w-full text-xs">
               <thead>
                 <tr className="text-left text-muted-foreground">
-                  <th className="py-1 pr-3">{t("Campo")}</th>
+                  <th className="py-1 pr-3">{t("Field")}</th>
                   <th className="py-1 pr-3">v{versionA.version_number}</th>
                   <th className="py-1">v{versionB.version_number}</th>
                 </tr>
@@ -164,10 +164,10 @@ export function VersionDiff({ versionA, versionB }: Props) {
       </Section>
 
       <Section title={t("Tools")}>
-        <Pills label={t("Adicionadas")} tone="add" items={tools.added} />
-        <Pills label={t("Removidas")} tone="del" items={tools.removed} />
+        <Pills label={t("Added")} tone="add" items={tools.added} />
+        <Pills label={t("Removed")} tone="del" items={tools.removed} />
         {tools.added.length === 0 && tools.removed.length === 0 ? (
-          <p className="text-xs text-muted-foreground">{t("Sem mudanças.")}</p>
+          <p className="text-xs text-muted-foreground">{t("No changes.")}</p>
         ) : null}
       </Section>
 
@@ -175,33 +175,33 @@ export function VersionDiff({ versionA, versionB }: Props) {
         {skillsModoMudou ? (
           <p className="text-xs" data-testid="diff-skills-modo">
             <span className="font-mono text-destructive">
-              {skillsA === null ? t("todas") : t("lista própria")}
+              {skillsA === null ? t("all") : t("own list")}
             </span>
             {" → "}
             <span className="font-mono text-emerald-600">
-              {skillsB === null ? t("todas") : t("lista própria")}
+              {skillsB === null ? t("all") : t("own list")}
             </span>
           </p>
         ) : null}
-        <Pills label={t("Adicionadas")} tone="add" items={skills.added} />
-        <Pills label={t("Removidas")} tone="del" items={skills.removed} />
+        <Pills label={t("Added")} tone="add" items={skills.added} />
+        <Pills label={t("Removed")} tone="del" items={skills.removed} />
         {!skillsModoMudou && skills.added.length === 0 && skills.removed.length === 0 ? (
-          <p className="text-xs text-muted-foreground">{t("Sem mudanças.")}</p>
+          <p className="text-xs text-muted-foreground">{t("No changes.")}</p>
         ) : null}
       </Section>
 
       <Section title={t("Handoff keywords")}>
-        <Pills label={t("Adicionadas")} tone="add" items={handoffKw.added} />
-        <Pills label={t("Removidas")} tone="del" items={handoffKw.removed} />
+        <Pills label={t("Added")} tone="add" items={handoffKw.added} />
+        <Pills label={t("Removed")} tone="del" items={handoffKw.removed} />
         {handoffKw.added.length === 0 && handoffKw.removed.length === 0 ? (
-          <p className="text-xs text-muted-foreground">{t("Sem mudanças.")}</p>
+          <p className="text-xs text-muted-foreground">{t("No changes.")}</p>
         ) : null}
       </Section>
 
       <Section title={t("Follow-up")}>
         {followupEnabledChanged ? (
           <p className="text-xs">
-            {t("Fluxos automáticos habilitados:")}{" "}
+            {t("Automatic flows enabled:")}{" "}
             <span className="font-mono text-destructive">
               {String(versionA.followup?.enabled ?? false)}
             </span>{" "}
@@ -213,19 +213,19 @@ export function VersionDiff({ versionA, versionB }: Props) {
         ) : null}
         {callbackEnabledChanged ? (
           <p className="text-xs">
-            {t("Retornos marcados pelo agente habilitados:")}{" "}
+            {t("Follow-ups scheduled by the agent enabled:")}{" "}
             <span className="font-mono text-destructive">{String(callbackEnabledA)}</span>
             {" → "}
             <span className="font-mono text-emerald-600">{String(callbackEnabledB)}</span>
           </p>
         ) : null}
-        <Pills label={t("Fluxos adicionados")} tone="add" items={followupFlows.added} />
-        <Pills label={t("Fluxos removidos")} tone="del" items={followupFlows.removed} />
+        <Pills label={t("Flows added")} tone="add" items={followupFlows.added} />
+        <Pills label={t("Flows removed")} tone="del" items={followupFlows.removed} />
         {!followupEnabledChanged &&
         !callbackEnabledChanged &&
         followupFlows.added.length === 0 &&
         followupFlows.removed.length === 0 ? (
-          <p className="text-xs text-muted-foreground">{t("Sem mudanças.")}</p>
+          <p className="text-xs text-muted-foreground">{t("No changes.")}</p>
         ) : null}
       </Section>
 

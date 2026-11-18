@@ -69,19 +69,19 @@ export function RetomarComoNovoNegocioDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t("Retomar como novo negócio")}</DialogTitle>
+          <DialogTitle>{t("Resume as a new deal")}</DialogTitle>
           <DialogDescription>
             {t(
-              "Este funil não reabre negócios encerrados. Retomar cria um negócio novo com o mesmo contato, copiando campos e tags, e guarda a ligação com este — o negócio original fica intacto, com o motivo dele.",
+              "This pipeline doesn't reopen closed deals. Resuming creates a new deal with the same contact, copying fields and tags, and keeps a link to this one — the original deal stays intact, with its reason.",
             )}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={criando}>
-            {t("Cancelar")}
+            {t("Cancel")}
           </Button>
           <Button onClick={() => void handleSubmit()} disabled={criando}>
-            {criando ? t("Retomando…") : t("Retomar")}
+            {criando ? t("Resuming…") : t("Resume")}
           </Button>
         </DialogFooter>
       </DialogContent>

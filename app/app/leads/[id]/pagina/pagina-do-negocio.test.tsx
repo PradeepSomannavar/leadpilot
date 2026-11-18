@@ -100,7 +100,7 @@ const LEAD = {
 } as unknown as Lead;
 
 const ETAPAS = [
-  { id: "etapa-1", name: "Novo" },
+  { id: "etapa-1", name: "New" },
   { id: "etapa-2", name: "Negociação" },
 ] as unknown as Stage[];
 
@@ -154,7 +154,7 @@ describe("a página do negócio (#4151)", () => {
 
     const voltar = screen.getByTestId("negocio-voltar");
     expect(voltar).toHaveAttribute("href", "/app/pipelines/funil-1?tag=quente");
-    expect(voltar).toHaveTextContent("Voltar");
+    expect(voltar).toHaveTextContent("Back");
     // Expandir é do PAINEL; numa página inteira o botão não teria destino.
     expect(screen.queryByTestId("dossie-expandir")).toBeNull();
   });
@@ -180,13 +180,13 @@ describe("a página do negócio (#4151)", () => {
     const esquerda = colunas.children[0] as HTMLElement;
     const direita = colunas.children[1] as HTMLElement;
 
-    expect(within(esquerda).getByText("Contato")).toBeInTheDocument();
-    expect(within(esquerda).getByText("Dados do negócio")).toBeInTheDocument();
-    expect(within(esquerda).queryByText("Linha do tempo")).toBeNull();
-    expect(within(direita).queryByText("Dados do negócio")).toBeNull();
+    expect(within(esquerda).getByText("Contact")).toBeInTheDocument();
+    expect(within(esquerda).getByText("Deal details")).toBeInTheDocument();
+    expect(within(esquerda).queryByText("Timeline")).toBeNull();
+    expect(within(direita).queryByText("Deal details")).toBeNull();
     // Tarefas e propostas são blocos próprios (aqui substituídos por
     // marcadores); a linha do tempo tem o título da seção.
     expect(direita.querySelector('[data-peca="tarefas"]')).not.toBeNull();
-    expect(within(direita).getByText("Linha do tempo")).toBeInTheDocument();
+    expect(within(direita).getByText("Timeline")).toBeInTheDocument();
   });
 });

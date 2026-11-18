@@ -134,7 +134,7 @@ export function EditarCampanha({ id }: { id: string }) {
     return (
       <div className="p-6">
         <Card className="p-6 text-center">
-          <p className="text-sm text-error-fg">{t("Não foi possível carregar a campanha.")}</p>
+          <p className="text-sm text-error-fg">{t("Could not load the campaign.")}</p>
         </Card>
       </div>
     );
@@ -143,18 +143,18 @@ export function EditarCampanha({ id }: { id: string }) {
   if (c.status !== "draft") {
     return (
       <div className="mx-auto max-w-3xl space-y-4 p-6">
-        <h1 className="text-2xl font-semibold tracking-tight">{t("Editar campanha")}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("Edit campaign")}</h1>
         <Card className="space-y-3 p-4">
           <p className="text-sm">
             {t(
-              "Esta campanha já foi preparada: cada pessoa da lista tem o texto que vai receber guardado. Para mudar o texto ou o público, volte a campanha para rascunho — isso descarta a lista montada.",
+              "This campaign has already been prepared: each person on the list has the text they'll receive saved. To change the text or the audience, turn the campaign back into a draft — this discards the built list.",
             )}
           </p>
           <p className="text-sm text-muted-foreground">
-            {t("O ritmo você ajusta na própria tela da campanha, sem descartar nada.")}
+            {t("You adjust the pace right on the campaign's own screen, without discarding anything.")}
           </p>
           <Button variant="outline" onClick={() => router.push(`/app/campaigns/${id}`)}>
-            {t("Voltar para a campanha")}
+            {t("Back to the campaign")}
           </Button>
         </Card>
       </div>
@@ -184,20 +184,20 @@ export function EditarCampanha({ id }: { id: string }) {
   return (
     <div className="mx-auto max-w-3xl space-y-4 p-6">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">{t("Editar campanha")}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("Edit campaign")}</h1>
         <p className="text-sm text-muted-foreground">
-          {t("Enquanto é rascunho, tudo muda. Depois de preparada, só o ritmo.")}
+          {t("While it's a draft, everything can change. Once prepared, only the pace can.")}
         </p>
       </header>
 
       <Card className="space-y-4 p-4">
-        <h2 className="font-medium">{t("Informações")}</h2>
+        <h2 className="font-medium">{t("Information")}</h2>
         <div className="space-y-2">
-          <Label htmlFor="e-nome">{t("Nome da campanha")}</Label>
+          <Label htmlFor="e-nome">{t("Campaign name")}</Label>
           <Input id="e-nome" value={nome} onChange={(e) => setNome(e.target.value)} />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="e-canal">{t("Enviar pelo número")}</Label>
+          <Label htmlFor="e-canal">{t("Send via the number")}</Label>
           <select
             id="e-canal"
             className="h-9 w-full rounded-md border border-border bg-surface px-2 text-sm"
@@ -216,7 +216,7 @@ export function EditarCampanha({ id }: { id: string }) {
           </select>
         </div>
         <fieldset className="space-y-2">
-          <legend className="text-sm font-medium">{t("Base legal do envio")}</legend>
+          <legend className="text-sm font-medium">{t("Legal basis for the send")}</legend>
           <label className="flex items-center gap-2 text-sm">
             <input
               type="radio"
@@ -224,7 +224,7 @@ export function EditarCampanha({ id }: { id: string }) {
               checked={baseLegal === "consent"}
               onChange={() => setBaseLegal("consent")}
             />
-            {t("Consentimento — estas pessoas pediram para receber")}
+            {t("Consent — these people asked to receive")}
           </label>
           <label className="flex items-center gap-2 text-sm">
             <input
@@ -233,11 +233,11 @@ export function EditarCampanha({ id }: { id: string }) {
               checked={baseLegal === "legitimate_interest"}
               onChange={() => setBaseLegal("legitimate_interest")}
             />
-            {t("Interesse legítimo — com avaliação (LIA) registrada")}
+            {t("Legitimate interest — with assessment (LIA) on record")}
           </label>
           {baseLegal === "legitimate_interest" && (
             <div className="space-y-2">
-              <Label htmlFor="e-lia">{t("Referência da avaliação (LIA)")}</Label>
+              <Label htmlFor="e-lia">{t("Assessment reference (LIA)")}</Label>
               <Input id="e-lia" value={liaRef} onChange={(e) => setLiaRef(e.target.value)} />
             </div>
           )}
@@ -245,28 +245,28 @@ export function EditarCampanha({ id }: { id: string }) {
       </Card>
 
       <Card className="space-y-4 p-4">
-        <h2 className="font-medium">{t("Público")}</h2>
+        <h2 className="font-medium">{t("Audience")}</h2>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-2">
-            <Label htmlFor="e-com-tags">{t("Com alguma destas etiquetas")}</Label>
+            <Label htmlFor="e-com-tags">{t("With any of these tags")}</Label>
             <Input
               id="e-com-tags"
               value={comAlgumaTag}
               onChange={(e) => setComAlgumaTag(e.target.value)}
-              placeholder={t("separe por vírgula")}
+              placeholder={t("separate with a comma")}
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="e-sem-tags">{t("Sem nenhuma destas etiquetas")}</Label>
+            <Label htmlFor="e-sem-tags">{t("Without any of these tags")}</Label>
             <Input
               id="e-sem-tags"
               value={semTags}
               onChange={(e) => setSemTags(e.target.value)}
-              placeholder={t("separe por vírgula")}
+              placeholder={t("separate with a comma")}
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="e-silencio">{t("Sem falar com a gente há (dias)")}</Label>
+            <Label htmlFor="e-silencio">{t("Hasn't talked to us in (days)")}</Label>
             <Input
               id="e-silencio"
               type="number"
@@ -276,7 +276,7 @@ export function EditarCampanha({ id }: { id: string }) {
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="e-limite">{t("Máximo de contatos nesta campanha")}</Label>
+            <Label htmlFor="e-limite">{t("Maximum contacts in this campaign")}</Label>
             <Input
               id="e-limite"
               type="number"
@@ -309,18 +309,18 @@ export function EditarCampanha({ id }: { id: string }) {
               })
             }
           >
-            {previa.isPending ? t("Contando…") : t("Ver quantas pessoas")}
+            {previa.isPending ? t("Counting…") : t("See how many people")}
           </Button>
           {previa.data && (
             <p className="text-sm">
-              <strong>{previa.data.elegiveis}</strong> {t("podem receber")}
-              {previa.data.excluidos > 0 ? ` · ${previa.data.excluidos} ${t("ficam de fora")}` : ""}
+              <strong>{previa.data.elegiveis}</strong> {t("can receive")}
+              {previa.data.excluidos > 0 ? ` · ${previa.data.excluidos} ${t("are left out")}` : ""}
             </p>
           )}
           {previa.data?.truncado && (
             <p className="text-sm text-amber-600">
               {t(
-                "O recorte bateu o teto de 20.000 negócios desta prévia — a lista pode estar incompleta. Refine o filtro para ver o todo.",
+                "The selection hit this preview's 20,000-deal cap — the list may be incomplete. Narrow the filter to see the whole set.",
               )}
             </p>
           )}
@@ -328,15 +328,15 @@ export function EditarCampanha({ id }: { id: string }) {
       </Card>
 
       <Card className="space-y-4 p-4">
-        <h2 className="font-medium">{t("Quem responder")}</h2>
+        <h2 className="font-medium">{t("Whoever replies")}</h2>
         <p className="text-sm text-muted-foreground">
           {t(
-            "Em branco, tudo segue como hoje: o card nasce no funil do número e quem atende é o agente publicado nele.",
+            "Blank keeps everything as it is today: the card is created in the number's pipeline, and whoever handles it is the agent published on it.",
           )}
         </p>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-2">
-            <Label htmlFor="e-funil">{t("Vira card no funil")}</Label>
+            <Label htmlFor="e-funil">{t("Becomes a card in the pipeline")}</Label>
             <select
               id="e-funil"
               className="h-9 w-full rounded-md border border-border bg-surface px-2 text-sm"
@@ -346,7 +346,7 @@ export function EditarCampanha({ id }: { id: string }) {
                 setEtapa("");
               }}
             >
-              <option value="">{t("Funil do número (padrão)")}</option>
+              <option value="">{t("Number's pipeline (default)")}</option>
               {(funis.data ?? []).map((f) => (
                 <option key={f.id} value={f.id}>
                   {f.name}
@@ -355,7 +355,7 @@ export function EditarCampanha({ id }: { id: string }) {
             </select>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="e-etapa">{t("Na etapa")}</Label>
+            <Label htmlFor="e-etapa">{t("In the stage")}</Label>
             <select
               id="e-etapa"
               className="h-9 w-full rounded-md border border-border bg-surface px-2 text-sm"
@@ -363,7 +363,7 @@ export function EditarCampanha({ id }: { id: string }) {
               onChange={(ev) => setEtapa(ev.target.value)}
               disabled={!funil}
             >
-              <option value="">{t("Primeira etapa do funil")}</option>
+              <option value="">{t("Pipeline's first stage")}</option>
               {(etapas.data ?? [])
                 .filter((x) => !x.is_won && !x.is_lost)
                 .map((x) => (
@@ -375,14 +375,14 @@ export function EditarCampanha({ id }: { id: string }) {
           </div>
         </div>
         <div className="space-y-2">
-          <Label htmlFor="e-agente">{t("Quem atende a resposta")}</Label>
+          <Label htmlFor="e-agente">{t("Who handles the reply")}</Label>
           <select
             id="e-agente"
             className="h-9 w-full rounded-md border border-border bg-surface px-2 text-sm"
             value={agente}
             onChange={(ev) => setAgente(ev.target.value)}
           >
-            <option value="">{t("Agente publicado no número (padrão)")}</option>
+            <option value="">{t("Agent published on the number (default)")}</option>
             {(agentes.data ?? []).map((a) => (
               <option key={a.id} value={a.id}>
                 {a.name}
@@ -393,7 +393,7 @@ export function EditarCampanha({ id }: { id: string }) {
       </Card>
 
       <Card className="space-y-4 p-4">
-        <h2 className="font-medium">{t("Mensagem")}</h2>
+        <h2 className="font-medium">{t("Message")}</h2>
         {ehOficial ? (
           <ModeloDaCampanha
             channelSessionId={canal}
@@ -407,21 +407,21 @@ export function EditarCampanha({ id }: { id: string }) {
               rows={6}
               value={texto}
               onChange={(e) => setTexto(e.target.value)}
-              aria-label={t("Texto da mensagem")}
+              aria-label={t("Message text")}
             />
             <PreviaComValores texto={texto} fonte="campanha" />
             <SeletorDeVariavel
               fonte="campanha"
               onInserir={(token) => setTexto((atual) => `${atual}${token}`)}
             />
-            <p className="text-sm text-muted-foreground">{t('Para não depender do dado, ponha um texto de reserva: {{primeiro_nome|"aluno"}}.')}</p>
+            <p className="text-sm text-muted-foreground">{t('To avoid depending on the data, add fallback text: {{primeiro_nome|"student"}}.')}</p>
           </>
         )}
       </Card>
 
       <div className="flex items-center justify-end gap-2">
         <Button variant="outline" onClick={() => router.push(`/app/campaigns/${id}`)}>
-          {t("Cancelar")}
+          {t("Cancel")}
         </Button>
         <Button
           disabled={!podeSalvar || salvar.isPending}
@@ -447,7 +447,7 @@ export function EditarCampanha({ id }: { id: string }) {
             router.push(`/app/campaigns/${id}`);
           }}
         >
-          {salvar.isPending ? t("Salvando…") : t("Salvar alterações")}
+          {salvar.isPending ? t("Saving…") : t("Save changes")}
         </Button>
       </div>
     </div>

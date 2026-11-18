@@ -75,7 +75,7 @@ function recusaDaFuncao(erro: { code?: string; message?: string } | null): Recus
     return {
       status: 403,
       code: "carteira_permissao_negada",
-      mensagem: "Seu papel não permite mudar a carteira do cliente.",
+      mensagem: "Your role doesn't allow changing the customer's portfolio.",
     };
   }
   if (bruto.includes("carteira_fora_da_posse")) {
@@ -93,27 +93,27 @@ function recusaDaFuncao(erro: { code?: string; message?: string } | null): Recus
       status: 422,
       code: "carteira_dono_invalido",
       mensagem:
-        "O dono precisa ser membro ativo desta empresa, com papel de atendente, gerente ou administrador. Quem só lê, e quem saiu da equipe, não é dono de carteira.",
+        "The owner must be an active member of this company with an agent, manager, or administrator role. Read-only members, and members who left the team, cannot own a portfolio.",
     };
   }
   if (bruto.includes("carteira_contato_nao_encontrado") || bruto.includes("carteira_contato_de_outra")) {
     return {
       status: 404,
       code: "contact_not_found",
-      mensagem: "Contato não encontrado nesta empresa.",
+      mensagem: "Contact not found in this company.",
     };
   }
   if (bruto.includes("carteira_origem_invalida") || bruto.includes("carteira_parametro_invalido")) {
     return {
       status: 422,
       code: "validation_failed",
-      mensagem: "A origem da carteira não é válida.",
+      mensagem: "The portfolio source is not valid.",
     };
   }
   return {
     status: 500,
     code: "carteira_nao_salva",
-    mensagem: "Não foi possível salvar a carteira do cliente.",
+    mensagem: "Could not save the client's portfolio.",
   };
 }
 
@@ -134,7 +134,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const lido = corpoSchema.safeParse(await req.json().catch(() => ({})));
   if (!lido.success) {
-    return fail("validation_failed", lido.error.issues[0]?.message ?? "corpo inválido", 422, {
+    return fail("validation_failed", lido.error.issues[0]?.message ?? "invalid body", 422, {
       requestId,
     });
   }
@@ -151,7 +151,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
     .eq("organization_id", orgId)
     .maybeSingle();
   if (erroDeLeitura) {
-    return fail("contact_not_found", t("Contato não encontrado nesta empresa."), 404, { requestId });
+    return fail("contact_not_found", t("Contact not found in this company."), 404, { requestId });
   }
   const antes = (contato as { carteira_user_id?: string | null } | null)?.carteira_user_id ?? null;
 
@@ -268,7 +268,7 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
     .eq("organization_id", orgId)
     .maybeSingle();
   if (error || !contato) {
-    return fail("contact_not_found", t("Contato não encontrado nesta empresa."), 404, { requestId });
+    return fail("contact_not_found", t("Contact not found in this company."), 404, { requestId });
   }
 
   const dono = (contato as { carteira_user_id?: string | null }).carteira_user_id ?? null;
@@ -365,7 +365,7 @@ async function registrarNumerosQueMudaram(p: {
       contactId: p.contactId,
       tipo: "conversation_transferred",
       actor: p.ator,
-      motivo: `Continua pelo número de ${conversa.assigned_to_user_name?.trim() || "outro atendente"}`,
+      motivo: `Continua pelo número de ${conversa.assigned_to_user_name?.trim() || "another agent"}`,
       payload: { numero_anterior: anterior, numero_novo: conversa.channel_session_id },
     });
   }

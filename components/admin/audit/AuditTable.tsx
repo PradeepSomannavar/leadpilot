@@ -57,7 +57,7 @@ export function AuditTableSkeleton() {
       <Table>
         <TableHeader>
           <TableRow>
-            {[t("Quando"), "Action", "Tenant", "Actor", t("Recurso"), ""].map((h) => (
+            {[t("When"), "Action", "Tenant", "Actor", t("Resource"), ""].map((h) => (
               <TableHead key={h}>{h}</TableHead>
             ))}
           </TableRow>
@@ -87,10 +87,10 @@ function EmptyState() {
   return (
     <div className="flex flex-col items-center justify-center rounded-lg border border-dashed py-16 text-center">
       <p className="text-sm font-medium text-muted-foreground">
-        {t("Nenhum evento encontrado")}
+        {t("No event found")}
       </p>
       <p className="mt-1 text-xs text-muted-foreground">
-        {t("Ajuste os filtros para ver entradas do audit log.")}
+        {t("Adjust the filters to see audit log entries.")}
       </p>
     </div>
   );
@@ -125,11 +125,11 @@ export function AuditTable({
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead className="w-[130px]">{t("Quando")}</TableHead>
+              <TableHead className="w-[130px]">{t("When")}</TableHead>
               <TableHead>Action</TableHead>
               <TableHead className="w-[130px]">Tenant</TableHead>
               <TableHead className="w-[160px]">Actor</TableHead>
-              <TableHead className="w-[180px]">{t("Recurso")}</TableHead>
+              <TableHead className="w-[180px]">{t("Resource")}</TableHead>
               <TableHead className="w-[60px]" />
             </TableRow>
           </TableHeader>
@@ -164,7 +164,7 @@ export function AuditTable({
                 </TableCell>
                 <TableCell>
                   <Button asChild variant="ghost" size="sm" className="h-7 px-2 text-xs">
-                    <Link href={`/admin/audit/${row.id}`}>{t("Ver")}</Link>
+                    <Link href={`/admin/audit/${row.id}`}>{t("View")}</Link>
                   </Button>
                 </TableCell>
               </TableRow>
@@ -181,7 +181,7 @@ export function AuditTable({
             disabled={isFetchingNextPage}
             onClick={onLoadMore}
           >
-            {isFetchingNextPage ? t("Carregando...") : t("Carregar mais")}
+            {isFetchingNextPage ? t("Loading...") : t("Load more")}
           </Button>
         </div>
       )}

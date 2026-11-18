@@ -35,7 +35,7 @@ function lookup(path: string, scope: Record<string, unknown>): unknown {
 function formatRecentMessages(ctx: BotContext): string {
   if (!ctx.recent_messages.length) return "(sem histórico)";
   const lines = ctx.recent_messages.slice(-20).map((m) => {
-    const role = m.direction === "inbound" ? "Cliente" : "Atendente";
+    const role = m.direction === "inbound" ? "Client" : "Agent";
     const body = (m.body ?? "").trim().slice(0, 500);
     return `- [${role}] ${body}`;
   });

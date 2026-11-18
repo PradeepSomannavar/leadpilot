@@ -56,7 +56,7 @@ async function entrar(page: Page, email: string): Promise<void> {
   await page.goto("/login");
   await page.getByLabel(/e-?mail/i).fill(email);
   await page.getByLabel(/senha/i).fill(senha);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL((url) => !url.pathname.startsWith("/login"), { timeout: 60_000 });
 }
 
@@ -130,16 +130,16 @@ test("o dono cria o plano, os limites valem pela tela, e prazo e desligar a chav
     // ── 1. O dono acha a porta e cria o plano ───────────────────────────────
     await entrar(page, dono.email);
     await page.goto("/admin/dashboard");
-    await page.getByRole("link", { name: "Cobrança" }).first().click();
+    await page.getByRole("link", { name: "Billing" }).first().click();
     await page.waitForURL("**/admin/cobranca");
     // PR 3a: /admin/cobranca em abas; a inicial é a Visão geral.
-    await page.getByRole("tab", { name: "Planos" }).click();
-    await page.getByLabel("Nome do plano").fill(NOME_DO_PLANO);
+    await page.getByRole("tab", { name: "Plans" }).click();
+    await page.getByLabel("Plan name").fill(NOME_DO_PLANO);
     await page.getByLabel("Preço (BRL)").fill("49,90");
-    await page.getByLabel("Dias de teste grátis").fill("5");
-    await page.getByLabel("Máximo de pessoas").fill("1");
-    await page.getByLabel("Máximo de números conectados").fill("1");
-    await page.getByRole("button", { name: "Salvar plano" }).click();
+    await page.getByLabel("Free trial days").fill("5");
+    await page.getByLabel("Maximum people").fill("1");
+    await page.getByLabel("Maximum connected numbers").fill("1");
+    await page.getByRole("button", { name: "Save plan" }).click();
     await expect(page.getByText(NOME_DO_PLANO)).toBeVisible();
     const plano = await db.from("cobranca_planos").select("id, preco_cents, max_assentos, max_canais, trial_dias").eq("nome", NOME_DO_PLANO).single();
     if (plano.error) throw plano.error;
@@ -152,8 +152,8 @@ test("o dono cria o plano, os limites valem pela tela, e prazo e desligar a chav
     // ── 2. Atribui o plano a B pelo card ────────────────────────────────────
     await page.goto(`/admin/tenants/${orgB}`);
     await page.locator("#plano-da-empresa").selectOption({ label: NOME_DO_PLANO });
-    await page.getByRole("button", { name: "Atribuir plano" }).click();
-    await expect(page.getByText("Teste grátis", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Assign plan" }).click();
+    await expect(page.getByText("Free trial", { exact: true })).toBeVisible();
     const assinatura = await db.from("cobranca_assinaturas").select("estado, plano_id").eq("organization_id", orgB).single();
     if (assinatura.error) throw assinatura.error;
     expect(assinatura.data).toEqual({ estado: "trial", plano_id: planoId });
@@ -169,7 +169,7 @@ test("o dono cria o plano, os limites valem pela tela, e prazo e desligar a chav
     await pB.goto("/app/team/invite");
     await expect(pB.getByText(/Seu teste grátis termina em 5 dias\./)).toBeVisible();
     await pB.locator("#emails").fill(`nova-${sufixo}@invariant.test`);
-    await pB.getByRole("button", { name: "Enviar convites" }).click();
+    await pB.getByRole("button", { name: "Send invites" }).click();
     await expect(pB.getByTestId("convite-limite-do-plano")).toContainText("Seu plano permite 1 pessoa e a vaga está ocupada.");
     const convites = await db.from("team_invites").select("id", { count: "exact", head: true }).eq("organization_id", orgB);
     if (convites.error) throw convites.error;
@@ -196,12 +196,12 @@ test("o dono cria o plano, os limites valem pela tela, e prazo e desligar a chav
     await suspenderPorCobranca(orgB, dono.id);
     expect(await estadoDaOrg(orgB)).toEqual({ status: "suspended", suspended_kind: "cobranca" });
     await page.goto(`/admin/tenants/${orgB}`);
-    await expect(page.getByRole("status").filter({ hasText: "Suspensa por falta de pagamento" })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "Suspended for non-payment" })).toBeVisible();
     // D-6: a tela diz o TIPO e não oferece o botão genérico, que a rota recusaria.
-    await expect(page.getByTestId("tipo-da-suspensao")).toHaveText("Suspensa por falta de pagamento");
-    await expect(page.getByRole("button", { name: "Reativar tenant" })).toHaveCount(0);
+    await expect(page.getByTestId("tipo-da-suspensao")).toHaveText("Suspended for non-payment");
+    await expect(page.getByRole("button", { name: "Reactivate tenant" })).toHaveCount(0);
     await page.locator("#prazo-ate").fill(diaDaqui(10));
-    await page.getByRole("button", { name: "Dar prazo" }).click();
+    await page.getByRole("button", { name: "Give extension" }).click();
     await expect.poll(async () => (await estadoDaOrg(orgB)).status).toBe("active");
     const prazo = await db.from("cobranca_assinaturas").select("prazo_extra_ate").eq("organization_id", orgB).single();
     if (prazo.error) throw prazo.error;
@@ -210,7 +210,7 @@ test("o dono cria o plano, os limites valem pela tela, e prazo e desligar a chav
     // ── 7. Suspensa de novo; desligar a chave libera ────────────────────────
     await suspenderPorCobranca(orgB, dono.id);
     await page.goto("/admin/sistema");
-    const interruptor = page.getByRole("switch", { name: "Cobrança dos seus clientes" });
+    const interruptor = page.getByRole("switch", { name: "Billing your customers" });
     await expect(interruptor).toHaveAttribute("aria-checked", "true");
     // A contagem esperada vem do banco (B já está suspensa por cobrança): a tela tem de somá-la.
     const suspensas = await db.from("organizations").select("id", { count: "exact", head: true })
@@ -228,7 +228,7 @@ test("o dono cria o plano, os limites valem pela tela, e prazo e desligar a chav
       .toBe("desligado");
     expect((await estadoDaOrg(orgB)).status).toBe("active");
     await page.goto("/admin/dashboard");
-    await expect(page.getByRole("link", { name: "Cobrança" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Billing" })).toHaveCount(0);
     expect((await page.goto("/admin/cobranca"))?.status()).toBe(404);
   } catch (erro) {
     falhaDoCenario = erro;

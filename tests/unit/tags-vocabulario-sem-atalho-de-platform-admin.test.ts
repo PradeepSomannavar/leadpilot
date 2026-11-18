@@ -138,7 +138,7 @@ describe("CONTROLE: com papel de gerente a porta abre — senão os casos acima 
 
   it.each([
     ["obra123-renomeada", "OBRA123-RENOMEADA"],
-    ["Prospecção", "prospecção"],
+    ["Prospecting", "prospecção"],
   ])("POST renomeia só a caixa de %s para %s sem barrar antes da RPC", async (tag, destino) => {
     const resposta = await postar({ acao: "renomear", tag, destino });
     expect(resposta.status, await resposta.clone().text()).toBe(200);

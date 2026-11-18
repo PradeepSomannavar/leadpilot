@@ -45,7 +45,7 @@ vi.mock("@/hooks/ai/useSkills", () => {
 
 import { SkillsClient, agentesSemASkill } from "@/app/app/ai/skills/_client";
 
-const TEXTO_ANTIGO = "instalada — já vale para os agentes desta organização.";
+const TEXTO_ANTIGO = "installed — it already applies to this organization's agents.";
 
 function estado(agentes: SkillsState["agentes_com_lista_propria"]): SkillsState {
   return {

@@ -134,7 +134,7 @@ export async function desistirDoAjuste(
   agora: Date,
 ): Promise<ResultadoDaTroca | null> {
   if (atual.troca_status === "criando" && atual.troca_reserva_ate && Date.parse(atual.troca_reserva_ate) > agora.getTime()) {
-    return recusa(409, "troca_em_preparo", "Estamos preparando o ajuste proporcional. Aguarde alguns segundos e tente novamente.");
+    return recusa(409, "troca_em_preparo", "We're preparing the prorated adjustment. Wait a few seconds and try again.");
   }
   if (atual.troca_status === "aguardando_pagamento" && atual.troca_pagamento_ref && atual.provedor) {
     const ad = adaptadorDe(atual.provedor);
@@ -148,7 +148,7 @@ export async function desistirDoAjuste(
       if (!(e instanceof ErroDoProvedor)) throw e;
       return e.transitorio
         ? recusa(503, "provedor_indisponivel", "O provedor de pagamento não respondeu. A troca não foi feita; tente de novo.")
-        : recusa(409, "troca_pendente", "Conclua ou aguarde a cobrança proporcional antes de solicitar outra troca de plano.");
+        : recusa(409, "troca_pendente", "Complete or wait for the prorated charge before requesting another plan change.");
     }
   }
   const { data, error } = await admin.from("cobranca_assinaturas").update({ ...SEM_TROCA, updated_at: agora.toISOString() })
@@ -171,7 +171,7 @@ export async function trocarPlanoDaOrg(
     .select("plano_id, plano_agendado_id, estado, trial_ate, provedor, provedor_cliente_id, provedor_assinatura_id, proximo_vencimento, periodo_pago_desde, checkout_url, checkout_expira_em, checkout_sessao_id, troca_id, plano_troca_pendente_id, troca_status, troca_pagamento_ref, troca_pagamento_url, troca_reserva_ate")
     .eq("organization_id", orgId)
     .maybeSingle();
-  if (error) return recusa(500, "internal_error", "Não foi possível ler a assinatura.");
+  if (error) return recusa(500, "internal_error", "We couldn't read the subscription.");
   const atual = lida as Atual | null;
   if (!atual) return recusa(404, "not_found", "Esta empresa não tem assinatura (é isenta).");
 
@@ -183,7 +183,7 @@ export async function trocarPlanoDaOrg(
   if (planoId === atual.plano_agendado_id) return nada("agendado");
   const origem = deps.origem ?? "empresa";
   const adaptadorDe = deps.adaptador ?? adaptadorPadrao;
-  if (EM_DIVIDA.includes(atual.estado)) return recusa(409, "pagamento_pendente", "Regularize o pagamento antes de trocar de plano.");
+  if (EM_DIVIDA.includes(atual.estado)) return recusa(409, "pagamento_pendente", "Settle the payment before changing plans.");
   const emTeste = atual.estado === "trial" && atual.trial_ate !== null && Date.parse(atual.trial_ate) > agora.getTime();
   if (!emTeste && !atual.provedor) {
     return recusa(409, "pagamento_pendente", "O teste grátis acabou e não há pagamento. A troca de plano vale depois da assinatura.");
@@ -213,7 +213,7 @@ export async function trocarPlanoDaOrg(
     ? { provedor: atual.provedor, id: atual.checkout_sessao_id }
     : null;
   if (bloqueia && sessaoAExperrar === null) {
-    return recusa(409, "checkout_em_aberto", "Há um link de pagamento em aberto com o plano atual. Conclua o pagamento ou aguarde o link expirar para trocar de plano.");
+    return recusa(409, "checkout_em_aberto", "There's an open payment link with the current plan. Complete the payment or wait for the link to expire to change plans.");
   }
   if (!desfazendo) {
     // Plano negociado: só o dono atribui (a tela da empresa nem o lista).
@@ -271,7 +271,7 @@ export async function trocarPlanoDaOrg(
       if (e.transitorio) {
         return recusa(503, "provedor_indisponivel", "O provedor de pagamento não respondeu. A troca não foi feita; tente de novo.");
       }
-      return recusa(409, "checkout_em_aberto", "Há um link de pagamento em aberto com o plano atual. Conclua o pagamento ou aguarde o link expirar para trocar de plano.");
+      return recusa(409, "checkout_em_aberto", "There's an open payment link with the current plan. Complete the payment or wait for the link to expire to change plans.");
     }
   }
 
@@ -286,7 +286,7 @@ export async function trocarPlanoDaOrg(
       return recusa(
         409,
         "pagamento_do_periodo_pendente",
-        'A mensalidade de agora ainda não foi paga. Pague em "Pagar agora" e troque de plano depois que o pagamento for confirmado (Pix: minutos; boleto: até 1 dia útil).',
+        'The current monthly fee hasn\'t been paid yet. Pay in "Pay now" and change plans after the payment is confirmed (Pix: minutes; bank slip: up to 1 business day).',
       );
     }
     if (atual.plano_troca_pendente_id === novo.id && atual.troca_status === "aguardando_pagamento" && atual.troca_pagamento_ref) {
@@ -300,7 +300,7 @@ export async function trocarPlanoDaOrg(
       const desistencia = await desistirDoAjuste(admin, orgId, atual, adaptadorDe, agora);
       if (desistencia) return desistencia;
     }
-    if (atual.troca_status === "criando" && atual.troca_reserva_ate && Date.parse(atual.troca_reserva_ate) > agora.getTime()) return recusa(409, "troca_em_preparo", "Estamos preparando o ajuste proporcional. Aguarde alguns segundos e tente novamente.");
+    if (atual.troca_status === "criando" && atual.troca_reserva_ate && Date.parse(atual.troca_reserva_ate) > agora.getTime()) return recusa(409, "troca_em_preparo", "We're preparing the prorated adjustment. Wait a few seconds and try again.");
     if (atual.troca_status === "criando" && atual.troca_id) {
       await admin.from("cobranca_assinaturas").update(SEM_TROCA).eq("organization_id", orgId).eq("troca_id", atual.troca_id);
     }
@@ -312,7 +312,7 @@ export async function trocarPlanoDaOrg(
       proximoVencimento: atual.proximo_vencimento ? new Date(atual.proximo_vencimento) : null,
       agora,
     });
-    if (valorCents === null) return recusa(409, "periodo_indisponivel", "Não foi possível calcular o período pago. Atualize a assinatura e tente novamente.");
+    if (valorCents === null) return recusa(409, "periodo_indisponivel", "We couldn't calculate the paid period. Refresh the subscription and try again.");
     if (valorCents > 0) {
       const id = randomUUID();
       const { data: reserva, error: erroReserva } = await admin.from("cobranca_assinaturas").update({
@@ -340,7 +340,7 @@ export async function trocarPlanoDaOrg(
           // assinatura. Tente invalidar a cobrança já criada no provedor.
           try { await adaptadorDe(provedorDaTroca.provedor).expirarSessao(pagamento.pagamentoRef); } catch { /* melhor esforço */ }
           await admin.from("cobranca_assinaturas").update(SEM_TROCA).eq("organization_id", orgId).eq("troca_id", id);
-          return recusa(500, "pagamento_nao_registrado", "A cobrança foi iniciada, mas não conseguimos registrar o pagamento. Tente novamente; se houver uma cobrança aberta, fale com o suporte.");
+          return recusa(500, "pagamento_nao_registrado", "The charge was started, but we couldn't record the payment. Try again; if there's an open charge, contact support.");
         }
         return { ok: true, changed: false, quando: "pagamento_pendente", planoId: atual.plano_id, planoAgendadoId: null, valeAPartirDe: null, de: atual.plano_id, urlPagamento: pagamento.url };
       } catch (e) {
@@ -360,7 +360,7 @@ export async function trocarPlanoDaOrg(
         return recusa(
           409,
           "pagamento_do_periodo_pendente",
-          'A mensalidade de agora ainda não foi paga. Pague em "Pagar agora" e troque de plano depois que o pagamento for confirmado (Pix: minutos; boleto: até 1 dia útil).',
+          'The current monthly fee hasn\'t been paid yet. Pay in "Pay now" and change plans after the payment is confirmed (Pix: minutes; bank slip: up to 1 business day).',
         );
       }
       if (e.transitorio) {

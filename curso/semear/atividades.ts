@@ -45,7 +45,7 @@ const NEGOCIOS = [
 /** Contato de cada negócio — o relatório mostra o nome dele ao lado do link. */
 const CONTATO_DO_NEGOCIO: Record<string, number> = { mariana: 1, fernanda: 5, 1: 2, 2: 3, 3: 4, 4: 6, 5: 7, 6: 12 };
 
-const ASSUMIU = "Assumiu o atendimento desta conversa";
+const ASSUMIU = "Took over support for this conversation";
 const NASCEU = "Primeira mensagem pelo WhatsApp";
 
 const ATIVIDADES: Atividade[] = [
@@ -64,7 +64,7 @@ const ATIVIDADES: Atividade[] = [
   { min: 2 * DIA + 30, quem: "helena", tipo: "appointment_scheduled", negocio: "fernanda", motivo: "Retorno com o Dr. Paulo na quinta às 9h30" },
   { min: 2 * DIA + 90, quem: "ana", tipo: "task_completed", negocio: 6, motivo: "Enviar as orientações de cuidado depois do clareamento" },
   { min: 2 * DIA + 240, quem: "carlos", tipo: "stage_changed", negocio: 6, motivo: "Movido de Em tratamento para Retorno" },
-  { min: 2 * DIA + 400, quem: "sistema", tipo: "lead_cooled", negocio: 2, motivo: "Sem resposta além do prazo deste estágio" },
+  { min: 2 * DIA + 400, quem: "sistema", tipo: "lead_cooled", negocio: 2, motivo: "No response past this stage's deadline" },
   { min: 3 * DIA + 20, quem: "helena", tipo: "conversation_claimed", negocio: 2, motivo: ASSUMIU },
   { min: 3 * DIA + 80, quem: "helena", tipo: "stage_changed", negocio: 2, motivo: "Movido de Primeiro contato para Consulta agendada" },
   { min: 3 * DIA + 150, quem: "bia", tipo: "ai_turn", negocio: 5, motivo: "Explicou como funciona a avaliação postural" },

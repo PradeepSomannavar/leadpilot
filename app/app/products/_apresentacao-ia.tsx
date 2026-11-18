@@ -22,10 +22,10 @@ import type { Produto } from "@/lib/schemas/produtos";
 type Envelope<T> = { data: T };
 
 const BLOCKER_LABEL: Record<PresentationBlocker, string> = {
-  incomplete_configuration: "Configuração incompleta: escreva o texto de apresentação.",
-  missing_audio: "Áudio ausente: envie um arquivo antes de ativar.",
-  missing_photos: "Fotos ausentes: cadastre fotos ou desative o uso das fotos.",
-  physical_limit_exceeded: "O limite físico estimado de mensagens foi excedido.",
+  incomplete_configuration: "Incomplete setup: write the introduction text.",
+  missing_audio: "Audio missing: upload a file before activating.",
+  missing_photos: "Photos missing: add photos or turn off using photos.",
+  physical_limit_exceeded: "The estimated physical message limit was exceeded.",
 };
 
 // A API pública confirma a existência do áudio sem expor o path privado. O
@@ -121,7 +121,7 @@ export function CatalogProductAiPresentation({
             data-testid="preview-apresentacao-audio"
           />
         ) : (
-          t("Áudio OGG/Opus")
+          t("OGG/Opus audio")
         );
       case "image": {
         const url = photoUrls[payload.media.storage_path];
@@ -132,18 +132,18 @@ export function CatalogProductAiPresentation({
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={url}
-                alt={`${product.nome} — ${t("foto")} ${payload.position + 1}`}
+                alt={`${product.nome} — ${t("photo")} ${payload.position + 1}`}
                 className="h-16 w-16 rounded-md border object-cover"
               />
             ) : null}
             <span>
-              {t("Fotos cadastradas")} {payload.position + 1}
+              {t("Saved photos")} {payload.position + 1}
             </span>
           </div>
         );
       }
       case "price":
-        return `${t("Preço")}: ${payload.text}`;
+        return `${t("Price")}: ${payload.text}`;
     }
   }
 
@@ -167,7 +167,7 @@ export function CatalogProductAiPresentation({
         },
       );
       setPresentation(response.data);
-      toast.success(t("Apresentação salva"));
+      toast.success(t("Introduction saved"));
     } catch (error) {
       showApiError(error);
     } finally {
@@ -188,13 +188,13 @@ export function CatalogProductAiPresentation({
       const body = (await response.json().catch(() => null)) as
         Envelope<CatalogProductPresentationPublic> | { error?: { message?: string } } | null;
       if (!response.ok || !body || !("data" in body)) {
-        toast.error(messageFrom(body, t("Não consegui enviar o áudio.")));
+        toast.error(messageFrom(body, t("I couldn't upload the audio.")));
         return;
       }
       setPresentation(body.data);
-      toast.success(t("Áudio salvo"));
+      toast.success(t("Audio saved"));
     } catch {
-      toast.error(t("Não consegui enviar o áudio."));
+      toast.error(t("I couldn't upload the audio."));
     } finally {
       setSaving(false);
       if (fileRef.current) fileRef.current.value = "";
@@ -209,7 +209,7 @@ export function CatalogProductAiPresentation({
         { expected_updated_at: draft.updated_at },
       );
       setPresentation(response.data);
-      toast.success(t("Áudio removido"));
+      toast.success(t("Audio removed"));
     } catch (error) {
       showApiError(error);
     } finally {
@@ -226,14 +226,14 @@ export function CatalogProductAiPresentation({
         aria-expanded={open}
         data-testid="abrir-apresentacao-ia"
       >
-        <span>{t("Apresentação pela IA")}</span>
+        <span>{t("Introduction by the AI")}</span>
         <span aria-hidden="true">{open ? "−" : "+"}</span>
       </button>
 
       {open ? (
         <div className="border-t p-3" data-testid="painel-apresentacao-ia">
           {loading && !presentation ? (
-            <p className="text-sm text-muted-foreground">{t("Carregando…")}</p>
+            <p className="text-sm text-muted-foreground">{t("Loading…")}</p>
           ) : (
             <>
               <div className="grid gap-3 sm:grid-cols-2">
@@ -244,11 +244,11 @@ export function CatalogProductAiPresentation({
                     onChange={(event) => change({ enabled: event.target.checked })}
                     data-testid="apresentacao-ativa"
                   />
-                  {t("Ativa")}
+                  {t("Active")}
                 </label>
 
                 <fieldset className="flex items-center gap-4 text-sm">
-                  <legend className="sr-only">{t("Tipo")}</legend>
+                  <legend className="sr-only">{t("Type")}</legend>
                   {(["text", "audio"] as const).map((kind) => (
                     <label key={kind} className="flex items-center gap-2">
                       <input
@@ -258,13 +258,13 @@ export function CatalogProductAiPresentation({
                         checked={draft.kind === kind}
                         onChange={() => change({ kind })}
                       />
-                      {t(kind === "text" ? "Texto" : "Áudio")}
+                      {t(kind === "text" ? "Text" : "Audio")}
                     </label>
                   ))}
                 </fieldset>
 
                 <label className="text-sm sm:col-span-2">
-                  {t("Título")} <span className="text-muted-foreground">{t("(opcional)")}</span>
+                  {t("Title")} <span className="text-muted-foreground">{t("(optional)")}</span>
                   <input
                     value={draft.title ?? ""}
                     onChange={(event) => change({ title: event.target.value || null })}
@@ -277,7 +277,7 @@ export function CatalogProductAiPresentation({
 
                 {draft.kind === "text" ? (
                   <label className="text-sm sm:col-span-2">
-                    {t("Texto de apresentação")}
+                    {t("Introduction text")}
                     <textarea
                       value={draft.text_content ?? ""}
                       onChange={(event) => change({ text_content: event.target.value || null })}
@@ -297,7 +297,7 @@ export function CatalogProductAiPresentation({
                         data-testid="apresentacao-audio"
                       />
                     ) : (
-                      <p className="text-sm text-muted-foreground">{t("Nenhum áudio enviado.")}</p>
+                      <p className="text-sm text-muted-foreground">{t("No audio uploaded.")}</p>
                     )}
                     <input
                       ref={fileRef}
@@ -318,7 +318,7 @@ export function CatalogProductAiPresentation({
                         disabled={saving}
                         onClick={() => fileRef.current?.click()}
                       >
-                        {t(draft.has_audio ? "Substituir áudio" : "Enviar áudio")}
+                        {t(draft.has_audio ? "Substituir áudio" : "Send audio")}
                       </Button>
                       {draft.has_audio ? (
                         <Button
@@ -328,12 +328,12 @@ export function CatalogProductAiPresentation({
                           disabled={saving}
                           onClick={() => void removeAudio()}
                         >
-                          {t("Remover áudio")}
+                          {t("Remove audio")}
                         </Button>
                       ) : null}
                     </div>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      {t("OGG/Opus, WebM/Opus ou M4A, até 16 MB. O arquivo é guardado como OGG/Opus.")}
+                      {t("OGG/Opus, WebM/Opus or M4A, up to 16 MB. The file is stored as OGG/Opus.")}
                     </p>
                   </div>
                 )}
@@ -345,7 +345,7 @@ export function CatalogProductAiPresentation({
                     onChange={(event) => change({ use_catalog_photos: event.target.checked })}
                     data-testid="apresentacao-usar-fotos"
                   />
-                  {t("Usar fotos cadastradas")}
+                  {t("Use saved photos")}
                 </label>
                 <label className="flex items-center gap-2 text-sm">
                   <input
@@ -354,7 +354,7 @@ export function CatalogProductAiPresentation({
                     onChange={(event) => change({ show_price: event.target.checked })}
                     data-testid="apresentacao-exibir-preco"
                   />
-                  {t("Exibir preço")}
+                  {t("Show price")}
                 </label>
               </div>
 
@@ -363,13 +363,13 @@ export function CatalogProductAiPresentation({
                 data-testid="preview-apresentacao"
               >
                 <div className="mb-2 flex items-center justify-between gap-3">
-                  <p className="text-sm font-medium">{t("Ordem de envio")}</p>
+                  <p className="text-sm font-medium">{t("Send order")}</p>
                   <span
                     className="text-xs text-muted-foreground"
                     data-testid="quantidade-mensagens"
                   >
                     {preparationResult?.ok ? preparationResult.prepared.physical_payload_count : 0}{" "}
-                    {t("mensagens físicas estimadas")}
+                    {t("estimated physical messages")}
                   </span>
                 </div>
                 {previewPayloads ? (
@@ -391,8 +391,8 @@ export function CatalogProductAiPresentation({
                     data-testid="estado-preview-apresentacao"
                   >
                     {!previewResult.ok && previewResult.error.code === "presentation_disabled"
-                      ? `${t("Apresentação pela IA")}: ${t("Desativada")}`
-                      : t("Configuração incompleta: escreva o texto de apresentação.")}
+                      ? `${t("Introduction by the AI")}: ${t("Disabled")}`
+                      : t("Incomplete setup: write the introduction text.")}
                   </p>
                 )}
               </div>
@@ -402,7 +402,7 @@ export function CatalogProductAiPresentation({
                   className="mt-3 rounded-md border border-warning bg-warning-bg p-3 text-sm text-warning-fg"
                   data-testid="bloqueios-apresentacao"
                 >
-                  <p className="font-medium">{t("Bloqueios")}</p>
+                  <p className="font-medium">{t("Blocks")}</p>
                   <ul className="mt-1 list-disc pl-5">
                     {previewBlockers.map((blocker) => (
                       <li key={blocker}>{t(BLOCKER_LABEL[blocker])}</li>
@@ -423,7 +423,7 @@ export function CatalogProductAiPresentation({
                 onClick={() => void save()}
                 data-testid="salvar-apresentacao-ia"
               >
-                {t(saving ? "Salvando…" : "Salvar apresentação")}
+                {t(saving ? "Saving…" : "Salvar apresentação")}
               </Button>
             </>
           )}

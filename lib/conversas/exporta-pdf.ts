@@ -250,14 +250,14 @@ function autorDaMensagem(
         | undefined)
     : undefined;
   if (emNomeDe) {
-    const nome = emNomeDe.user_name?.trim() || t("Atendente");
+    const nome = emNomeDe.user_name?.trim() || t("Agent");
     return emNomeDe.token_name ? `${nome} · ${t("via")} ${emNomeDe.token_name}` : nome;
   }
-  if (m.sent_via === "ai") return t("IA");
-  if (m.sent_via === "automation") return t("Automação");
-  if (m.sent_via === "system") return t("Sistema");
-  if (m.sent_via === "external_device") return t("Celular");
-  return (m.sent_by_user_id ? opcoes.nomesDosUsuarios?.get(m.sent_by_user_id) : null) || t("Atendente");
+  if (m.sent_via === "ai") return t("AI");
+  if (m.sent_via === "automation") return t("Automation");
+  if (m.sent_via === "system") return t("System");
+  if (m.sent_via === "external_device") return t("Mobile");
+  return (m.sent_by_user_id ? opcoes.nomesDosUsuarios?.get(m.sent_by_user_id) : null) || t("Agent");
 }
 
 /**
@@ -266,10 +266,10 @@ function autorDaMensagem(
  * e mostrá-la seria expor o que a pessoa pediu para tirar do ar).
  */
 function textoDaMensagem(m: MensagemParaPdf, t: (texto: string) => string): string {
-  if (m.revoked_at) return t("Mensagem apagada pelo autor.");
+  if (m.revoked_at) return t("Message deleted by the author.");
   const corpo = (m.body ?? "").trim() || (m.media_derived_text ?? "").trim();
   if (corpo === "") return `[${m.type}]`;
-  return m.edited_at ? `${corpo} ${t("(editada)")}` : corpo;
+  return m.edited_at ? `${corpo} ${t("(edited)")}` : corpo;
 }
 
 function instanteDe(m: MensagemParaPdf): number {
@@ -464,16 +464,16 @@ export async function montarPdfDaConversa(
   const controlador = org.legal_name?.trim() || org.display_name?.trim() || marca.appName || null;
 
   const dados: DadosDoPdf = {
-    titulo: t("Histórico da conversa"),
+    titulo: t("Conversation history"),
     subtitulo: `${rotuloDoContato(conversa.contato, t)} · ${conversa.channel ?? "—"}`,
     metadados: [
-      `${t("Conversa")}: ${conversa.id}`,
+      `${t("Conversation")}: ${conversa.id}`,
       `${t("Status")}: ${conversa.status ?? "—"}`,
-      `${t("Aberta em")}: ${formatarDataHora(conversa.created_at, fuso, idioma)}`,
-      `${t("Mensagens")}: ${linhas.length}`,
+      `${t("Opened on")}: ${formatarDataHora(conversa.created_at, fuso, idioma)}`,
+      `${t("Messages")}: ${linhas.length}`,
       ...(opcoes.exportadoPor
         ? [
-            `${t("Exportado por")}: ${t("{quem} em {quando}")
+            `${t("Exported by")}: ${t("{quem} on {quando}")
               .replace("{quem}", opcoes.exportadoPor)
               .replace("{quando}", formatarDataHora(geradoEm, fuso, idioma))}`,
           ]
@@ -481,14 +481,14 @@ export async function montarPdfDaConversa(
     ],
     aviso: opcoes.truncada
       ? t(
-          "Atenção: esta conversa ultrapassa o limite de mensagens por arquivo — só as mais recentes entram neste histórico.",
+          "Note: this conversation exceeds the message limit per file — only the most recent ones are included in this history.",
         )
       : null,
-    tituloDasMensagens: t("Mensagens"),
-    vazio: t("Nenhuma mensagem nesta conversa."),
+    tituloDasMensagens: t("Messages"),
+    vazio: t("No messages in this conversation."),
     linhas,
-    rotuloDeDirecao: (direcao) => (direcao === "inbound" ? t("recebida") : t("enviada")),
-    rotuloDePagina: t("página {atual} de {total}"),
+    rotuloDeDirecao: (direcao) => (direcao === "inbound" ? t("received") : t("sent")),
+    rotuloDePagina: t("page {atual} of {total}"),
     controlador,
     marca,
   };
@@ -503,7 +503,7 @@ export async function montarPdfDaConversa(
       conversationId: conversa.id,
       erro: erro instanceof Error ? erro.message : String(erro),
     });
-    return { ok: false, motivo: t("Não foi possível gerar o PDF desta conversa.") };
+    return { ok: false, motivo: t("We couldn't generate this conversation's PDF.") };
   }
 
   return { ok: true, buffer, nomeDoArquivo: nomeDeArquivo(conversa, geradoEm, fuso, idioma) };

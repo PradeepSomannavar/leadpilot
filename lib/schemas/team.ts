@@ -45,7 +45,7 @@ export type InviteMemberInput = z.infer<typeof inviteMemberSchema>;
 export const createTeamUserSchema = z
   .object({
     full_name: z.string().trim().min(2, "Informe o nome da pessoa").max(120),
-    email: z.string().email("Email inválido"),
+    email: z.string().email("Invalid email"),
     role: z.enum(ROLES),
     interface_settings: interfaceSettingsSchema.optional(),
   })

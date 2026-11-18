@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const ITEM = {
   id: "a1", kind: "cobranca", severity: "warn", title: "Não identificamos o pagamento de 05/10", body: "corpo", ref_kind: null, ref_id: null,
   status: "open", created_at: new Date().toISOString(),
-  destination: { estado: "disponivel", rotulo: "Abrir plano e cobrança", href: "/app/settings/billing" },
+  destination: { estado: "disponivel", rotulo: "Open plan and billing", href: "/app/settings/billing" },
 };
 const h = vi.hoisted(() => ({ itens: [] as unknown[] }));
 vi.mock("@/hooks/ai/useAgentInbox", () => ({
@@ -22,13 +22,13 @@ describe("Central — o aviso da cobrança paga em um clique", () => {
   it("⭐ com link: 'Pagar agora' abre a fatura, ao lado de 'Abrir plano e cobrança'", () => {
     h.itens = [{ ...ITEM, link_de_pagamento: "https://invoice.stripe.com/i/x" }];
     render(<AgentInboxList canResolve />);
-    expect(screen.getByRole("link", { name: "Pagar agora" }).getAttribute("href")).toBe("https://invoice.stripe.com/i/x");
-    expect(screen.getByRole("link", { name: "Abrir plano e cobrança" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Pay now" }).getAttribute("href")).toBe("https://invoice.stripe.com/i/x");
+    expect(screen.getByRole("link", { name: "Open plan and billing" })).toBeTruthy();
   });
 
   it("sem link: só o caminho para o plano", () => {
     h.itens = [ITEM];
     render(<AgentInboxList canResolve />);
-    expect(screen.queryByRole("link", { name: "Pagar agora" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Pay now" })).toBeNull();
   });
 });

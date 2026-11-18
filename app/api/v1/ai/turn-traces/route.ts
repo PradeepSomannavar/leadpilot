@@ -60,7 +60,7 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   const filtros = filtrosDaQuery.safeParse(Object.fromEntries(req.nextUrl.searchParams.entries()));
   if (!filtros.success) {
-    return fail("invalid_query", t("filtros inválidos"), 422, {
+    return fail("invalid_query", t("invalid filters"), 422, {
       requestId,
       details: filtros.error.issues,
     });
@@ -68,7 +68,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const { conversation_id, contact_id, job_id, status, tipo, desde, ate, limite } = filtros.data;
   const agora = new Date();
   if (desde !== undefined && desde > (ate ?? diaIso(agora))) {
-    return fail("invalid_query", t("filtros inválidos"), 422, { requestId });
+    return fail("invalid_query", t("invalid filters"), 422, { requestId });
   }
 
   // Um knob, dois leitores: o expurgo (cron) e esta rota. Ler o MESMO
@@ -98,7 +98,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   }
 
   const falhaNaConsulta = () =>
-    fail("query_failed", t("Erro interno. Tente de novo em instantes."), 500, { requestId });
+    fail("query_failed", t("Internal error. Try again in a moment."), 500, { requestId });
   try {
     const db = await createClient();
     let consulta = db

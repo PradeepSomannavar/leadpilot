@@ -145,12 +145,12 @@ async function avisoQueChegaNaCentral(
 
 describe("o aviso do espelho nomeia a etapa do FUNIL, não o passo interno (#3148)", () => {
   it("(a) a perda sem motivo mostra o nome do funil e NUNCA o rótulo interno", async () => {
-    const a = await avisoQueChegaNaCentral({ stages: funilComPerda("Perdido") }, "lost");
+    const a = await avisoQueChegaNaCentral({ stages: funilComPerda("Lost") }, "lost");
 
     expect(a.motivo).toBe("perda_sem_motivo");
     // O nome atravessou o caminho REAL: etapas → resolvedor → sync → espelho.
-    expect(a.nomeDaEtapa).toBe("Perdido");
-    expect(a.corpo).toContain("Perdido");
+    expect(a.nomeDaEtapa).toBe("Lost");
+    expect(a.corpo).toContain("Lost");
     // O defeito da issue: o passo interno do agente no texto para humano.
     expect(a.corpo).not.toContain("lost");
     expect(a.titulo).not.toContain("lost");
@@ -170,7 +170,7 @@ describe("o aviso do espelho nomeia a etapa do FUNIL, não o passo interno (#314
   it("(c) sem nome resolvido o aviso cai em texto legível — e não vaza o rótulo interno", async () => {
     // A recusa de ESCOPO decide ANTES de ler as etapas (não há consulta nova ao CRM
     // só para nomear): o nome genuinamente não existe neste ponto.
-    const a = await avisoQueChegaNaCentral({ stages: funilComPerda("Perdido") }, "lost", ["outro-funil"]);
+    const a = await avisoQueChegaNaCentral({ stages: funilComPerda("Lost") }, "lost", ["outro-funil"]);
 
     expect(a.motivo).toBe("fora_do_escopo");
     expect(a.nomeDaEtapa).toBeUndefined();
@@ -188,7 +188,7 @@ describe("o aviso do espelho nomeia a etapa do FUNIL, não o passo interno (#314
     const c: Cenario = {
       stages: funilDoTeste([
         { id: AVALIACAO, name: "Avaliação", agent_stage_hint: "qualifying", is_archived: false, is_lost: false },
-        { id: PROPOSTA, name: "Proposta enviada", agent_stage_hint: "negotiating", is_archived: false, is_lost: false },
+        { id: PROPOSTA, name: "Sent proposal", agent_stage_hint: "negotiating", is_archived: false, is_lost: false },
       ]),
       funil: {
         data: {
@@ -204,8 +204,8 @@ describe("o aviso do espelho nomeia a etapa do FUNIL, não o passo interno (#314
     const a = await avisoQueChegaNaCentral(c, "negotiating");
 
     expect(a.motivo).toBe("campos_obrigatorios");
-    expect(a.nomeDaEtapa).toBe("Proposta enviada");
-    expect(a.corpo).toContain("Proposta enviada");
+    expect(a.nomeDaEtapa).toBe("Sent proposal");
+    expect(a.corpo).toContain("Sent proposal");
     expect(a.corpo).not.toContain("negotiating");
   });
 

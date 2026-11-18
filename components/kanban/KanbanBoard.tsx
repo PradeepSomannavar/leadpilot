@@ -358,7 +358,7 @@ export function KanbanBoard({
   if (isError) {
     return (
       <Card className="m-4 p-6 text-sm text-text-muted">
-        {t("Falha ao carregar o board.")}
+        {t("Failed to load the board.")}
         {error instanceof Error ? ` ${error.message}` : null}
       </Card>
     );
@@ -371,7 +371,7 @@ export function KanbanBoard({
   if (etapasDoQuadro.length === 0) {
     return (
       <Card className="m-4 p-6 text-sm text-text-muted">
-        {t("Nenhum negócio neste funil ainda.")}
+        {t("No deals in this pipeline yet.")}
       </Card>
     );
   }

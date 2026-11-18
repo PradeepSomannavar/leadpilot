@@ -202,7 +202,7 @@ export function BarraDeRecursos({
           onClick={alternar}
           className="shrink-0 rounded-full border border-dashed border-border px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted"
         >
-          {t("mais")} ({restantes})
+          {t("more")} ({restantes})
         </button>
       )}
       {aberta && podeRecolher && (
@@ -212,7 +212,7 @@ export function BarraDeRecursos({
           onClick={alternar}
           className="shrink-0 rounded-full border border-dashed border-border px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted"
         >
-          {t("menos")}
+          {t("less")}
         </button>
       )}
     </>
@@ -223,7 +223,7 @@ export function BarraDeRecursos({
       <div
         data-testid="barra-de-recursos"
         role="toolbar"
-        aria-label={t("Respostas rápidas")}
+        aria-label={t("Quick replies")}
         className={CLASSE_DA_BARRA}
       >
         {secoes
@@ -262,7 +262,7 @@ export function BarraDeRecursos({
     <div
       data-testid="barra-de-recursos"
       role="toolbar"
-      aria-label={t("Respostas rápidas")}
+      aria-label={t("Quick replies")}
       className={CLASSE_DA_BARRA}
     >
       {visiveis.map((recurso) => (
@@ -336,7 +336,7 @@ function GrupoEmPopup({
         align="start"
         side="top"
         sideOffset={6}
-        aria-label={`${t("Respostas do grupo")}: ${grupo.name}`}
+        aria-label={`${t("Group replies")}: ${grupo.name}`}
         className="w-64 p-1"
       >
         <p className="px-2 pb-1 pt-0.5 text-[11px] font-medium text-muted-foreground">
@@ -399,7 +399,7 @@ function BotaoDeRecurso({
       data-recurso-id={recurso.id}
       data-recurso-tipo={leitura.ok ? leitura.tipo : "invalida"}
       onClick={() => onEscolher(recurso)}
-      title={motivos.length ? motivos.join(" — ") : t("Prepara no compositor — você revisa e envia")}
+      title={motivos.length ? motivos.join(" — ") : t("Prepares in the composer — you review and send")}
       className={
         bloco
           ? "flex min-h-11 w-full items-center rounded-md px-2 py-1.5 text-left text-xs font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-50 lg:min-h-0"

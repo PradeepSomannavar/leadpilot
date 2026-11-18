@@ -10,16 +10,16 @@ import {
 import { LEAD_STAGES } from '@/lib/agent-engine/agent/lead-state';
 
 const etapas = [
-  { id: 'e1', name: 'Novo', is_won: false, is_lost: false, agent_stage_hint: null },
-  { id: 'e2', name: 'Proposta', is_won: false, is_lost: false, agent_stage_hint: 'negotiating' },
-  { id: 'e3', name: 'Fechado', is_won: true, is_lost: false, agent_stage_hint: null },
-  { id: 'e4', name: 'Perdido', is_won: false, is_lost: true, agent_stage_hint: null },
+  { id: 'e1', name: 'New', is_won: false, is_lost: false, agent_stage_hint: null },
+  { id: 'e2', name: 'Proposal', is_won: false, is_lost: false, agent_stage_hint: 'negotiating' },
+  { id: 'e3', name: 'Closed', is_won: true, is_lost: false, agent_stage_hint: null },
+  { id: 'e4', name: 'Lost', is_won: false, is_lost: true, agent_stage_hint: null },
 ];
 
 /** Duas etapas que JÁ declaram passos — é onde permuta e conflito existem. */
 const permutaveis = [
   { id: 'p1', name: 'Avaliação', is_won: false, is_lost: false, agent_stage_hint: 'qualified' },
-  { id: 'p2', name: 'Proposta', is_won: false, is_lost: false, agent_stage_hint: 'qualifying' },
+  { id: 'p2', name: 'Proposal', is_won: false, is_lost: false, agent_stage_hint: 'qualifying' },
 ];
 
 describe('validarMapeamento', () => {

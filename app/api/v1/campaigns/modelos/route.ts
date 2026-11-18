@@ -43,7 +43,7 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   const parsed = querySchema.safeParse(Object.fromEntries(new URL(req.url).searchParams.entries()));
   if (!parsed.success) {
-    return fail("validation_failed", t("Escolha um número."), 422, { requestId });
+    return fail("validation_failed", t("Choose a number."), 422, { requestId });
   }
   const channelSessionId = parsed.data.channel_session_id;
 

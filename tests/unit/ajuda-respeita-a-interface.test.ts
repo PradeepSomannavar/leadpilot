@@ -52,7 +52,7 @@ describe("Ajuda respeita a mesma interface do menu", () => {
 
   it("o bloco de IA desaparece quando nenhum dos seus destinos é visível", () => {
     expect(blocos("viewer").map((bloco) => bloco.titulo)).toEqual([
-      "Começar a usar", "Sua empresa",
+      "Start using", "Your company",
     ]);
   });
 

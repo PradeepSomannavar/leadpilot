@@ -32,14 +32,14 @@ export default async function TrunkSettingsPage() {
 
   return (
     <div className="flex h-full flex-col gap-6 p-6">
-      <CabecalhoDaSubTela titulo={traduzir("Trunk SIP", idioma)} idioma={idioma}>
+      <CabecalhoDaSubTela titulo={traduzir("SIP trunk", idioma)} idioma={idioma}>
         <p className="text-sm text-muted-foreground">
           {traduzir(
-            "Credenciais de registro do seu provedor SIP (Asterisk/AudioSocket). Depois de salvar, aplique o bloco abaixo em",
+            "Registration credentials for your SIP provider (Asterisk/AudioSocket). After saving, apply the block below on",
             idioma,
           )}{" "}
           <code>asterisk/pjsip.conf</code>{" "}
-          {traduzir("na VPS — a aplicação ainda é manual.", idioma)}
+          {traduzir("on the VPS — applying it is still manual.", idioma)}
         </p>
       </CabecalhoDaSubTela>
       <TrunkSettingsClient initialData={(data as TrunkSettingsRow | null) ?? null} canWrite={canWrite} />

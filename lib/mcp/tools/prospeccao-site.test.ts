@@ -137,7 +137,7 @@ describe("crm_get_prospecting_site_audit — o que o agente lê", () => {
     expect(r).toMatchObject({
       disponivel: true,
       classe_do_site: "site-ruim",
-      tipo_do_site: "Site com problemas",
+      tipo_do_site: "Website with problems",
       verificado_em: "03/10/2026",
       provisoria: false,
     });
@@ -148,7 +148,7 @@ describe("crm_get_prospecting_site_audit — o que o agente lê", () => {
     // Site com WhatsApp TEM telefone de contato: a leitura acrescenta `tel` (#3723).
     expect(r.checklist.tem).toEqual([
       { codigo: "whatsapp", rotulo: "WhatsApp" },
-      { codigo: "tel", rotulo: "Telefone" },
+      { codigo: "tel", rotulo: "Phone" },
     ]);
     expect(r.checklist.falta).toEqual([{ codigo: "mapa", rotulo: ROTULOS_DO_CHECKLIST.mapa }]);
     expect(r.orientacao).toContain("Pode citar como fato");
@@ -369,9 +369,9 @@ describe("ofertas da campanha e a frase de automação na ferramenta", () => {
     );
     if (!r.disponivel) throw new Error("esperava análise disponível");
     expect(r.ofertas_da_campanha).toEqual([
-      "Automação do atendimento (CRM)",
-      "Site profissional",
-      "Automações e integrações (N8N)",
+      "Support automation (CRM)",
+      "Professional website",
+      "Automations and integrations (N8N)",
     ]);
   });
 
@@ -385,7 +385,7 @@ describe("ofertas da campanha e a frase de automação na ferramenta", () => {
       }),
     );
     if (!r.disponivel) throw new Error("esperava análise disponível");
-    expect(r.ofertas_da_campanha).toEqual(["Site profissional"]);
+    expect(r.ofertas_da_campanha).toEqual(["Professional website"]);
     expect(r.estrategia_de_abordagem.complementar).toBeNull();
   });
 
@@ -401,9 +401,9 @@ describe("ofertas da campanha e a frase de automação na ferramenta", () => {
       }),
     );
     if (!r.disponivel) throw new Error("esperava análise disponível");
-    expect(r.estrategia_de_abordagem.cenario).toBe("Site não-mobile");
+    expect(r.estrategia_de_abordagem.cenario).toBe("Site not mobile-friendly");
     expect(r.estrategia_de_abordagem.complementar).toBe(
-      "Além do site, o atendimento automatizado responde quem chama fora de hora, sem trocar ninguém da equipe.",
+      "Beyond the website, automated support answers people who reach out after hours, without replacing anyone on the team.",
     );
   });
 

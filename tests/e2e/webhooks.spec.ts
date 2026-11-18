@@ -77,7 +77,7 @@ async function login(page: Page, email: string): Promise<void> {
   await page.goto(`${APP_URL}/login`);
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(creds.password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app\//);
 }
 
@@ -136,7 +136,7 @@ test.describe("webhooks & automações — fluxo completo", () => {
       await page.waitForURL(/\/app\/webhooks/);
 
       // --- Step 2: aba "Receber dados" — criar fonte ---
-      await expect(page.getByRole("tab", { name: "Receber dados" })).toHaveAttribute(
+      await expect(page.getByRole("tab", { name: "Receive data" })).toHaveAttribute(
         "data-state",
         "active",
       );
@@ -152,7 +152,7 @@ test.describe("webhooks & automações — fluxo completo", () => {
         page.waitForResponse(
           (r) => r.url().includes("/api/v1/webhook-sources") && r.request().method() === "POST",
         ),
-        page.getByRole("button", { name: "Criar fonte" }).click(),
+        page.getByRole("button", { name: "Create source" }).click(),
       ]);
       expect(createRes.ok()).toBeTruthy();
       const createBody = (await createRes.json()) as {
@@ -163,17 +163,17 @@ test.describe("webhooks & automações — fluxo completo", () => {
       const pathToken = createBody.data.path_token;
       const sourceUrl = `${APP_URL}/api/v1/webhooks/in/${pathToken}`;
 
-      await expectToast(page, "Fonte criada. Agora é só conectar seu site.");
+      await expectToast(page, "Source created. Now just connect your site.");
 
       // --- Step 3: sheet da fonte abre sozinho; URL visível + lead de teste ---
       const sheet = page.getByRole("dialog").filter({ hasText: SOURCE_NAME });
       await expect(sheet.locator("code", { hasText: "/api/v1/webhooks/in/" }).first()).toBeVisible();
-      await sheet.getByRole("button", { name: "Enviar lead de teste" }).click();
-      await expectToast(page, "Funcionou! Um lead de teste entrou no seu funil.");
+      await sheet.getByRole("button", { name: "Send test lead" }).click();
+      await expectToast(page, "It worked! A test lead entered your pipeline.");
       await page.keyboard.press("Escape");
 
       // --- Step 4: aba Automações — criar regra + ligar ---
-      await page.getByRole("tab", { name: "Automações" }).click();
+      await page.getByRole("tab", { name: "Automations" }).click();
       await page.getByRole("button", { name: /Nova automação|Criar primeira automação/ }).click();
       const ruleSheet = page.getByRole("dialog");
       await expect(ruleSheet).toBeVisible();
@@ -181,29 +181,29 @@ test.describe("webhooks & automações — fluxo completo", () => {
 
       await ruleSheet.getByRole("combobox").first().click();
       await page
-        .getByRole("option", { name: "Quando entrar um contato novo (webhook)" })
+        .getByRole("option", { name: "When a new contact comes in (webhook)" })
         .click();
 
-      await ruleSheet.getByRole("combobox").filter({ hasText: "Adicionar ação" }).click();
-      await page.getByRole("option", { name: "Adicionar tag" }).click();
-      await page.getByPlaceholder("boas-vindas, novo-lead").fill(TAG);
+      await ruleSheet.getByRole("combobox").filter({ hasText: "Add action" }).click();
+      await page.getByRole("option", { name: "Add tag" }).click();
+      await page.getByPlaceholder("welcome, new-lead").fill(TAG);
 
       await Promise.all([
         page.waitForResponse(
           (r) => r.url().includes("/api/v1/automation-rules") && r.request().method() === "POST",
         ),
-        page.getByRole("button", { name: "Criar automação" }).click(),
+        page.getByRole("button", { name: "Create automation" }).click(),
       ]);
       ruleCreated = true;
-      await expectToast(page, "Automação criada — ligue quando estiver pronta.");
+      await expectToast(page, "Automation created — turn it on when you're ready.");
 
       const ruleTitle = page.getByText(RULE_NAME, { exact: true });
       const ruleCard = cardOf(ruleTitle);
-      await expect(ruleCard.getByText("Pausada")).toBeVisible();
+      await expect(ruleCard.getByText("Paused")).toBeVisible();
 
       await page.getByRole("switch", { name: `Ligar ${RULE_NAME}` }).click();
-      await expectToast(page, "Automação ligada.");
-      await expect(ruleCard.getByText("Ativa")).toBeVisible();
+      await expectToast(page, "Automation turned on.");
+      await expect(ruleCard.getByText("Active")).toBeVisible();
 
       // --- Step 5: dispara lead real direto na URL da fonte ---
       const directRes = await request.post(sourceUrl, {
@@ -295,7 +295,7 @@ test.describe("webhooks & automações — fluxo completo", () => {
       // A regra não tem condição — dispara tanto pro "Lead de Teste" (passo 3)
       // quanto pro lead real (passo 5), logo pode haver 2 cards com esse nome;
       // .first() basta pra confirmar que a automação rodou com sucesso.
-      await page.getByRole("tab", { name: "Atividade" }).click();
+      await page.getByRole("tab", { name: "Activity" }).click();
       const runTitle = page.getByText(RULE_NAME, { exact: true }).first();
       const runCard = cardOf(runTitle);
       let found = false;
@@ -314,7 +314,7 @@ test.describe("webhooks & automações — fluxo completo", () => {
       let diagnostico = "nenhuma tentativa registrada";
       for (let attempt = 0; attempt < 12; attempt++) {
         const cards = await runCard.count();
-        if (cards > 0 && (await runCard.getByText("Sucesso").count()) > 0) {
+        if (cards > 0 && (await runCard.getByText("Success").count()) > 0) {
           found = true;
           break;
         }
@@ -324,14 +324,14 @@ test.describe("webhooks & automações — fluxo completo", () => {
             : `tentativa ${attempt + 1}: card existe, e o texto dele é ${JSON.stringify(
                 (await runCard.first().innerText()).replace(/\s+/g, " ").trim().slice(0, 240),
               )}`;
-        await page.getByRole("button", { name: "Atualizar" }).click();
+        await page.getByRole("button", { name: "Refresh" }).click();
         await page.waitForTimeout(1000);
       }
       expect(
         found,
         `run da automação não apareceu com status Sucesso na aba Atividade. ${diagnostico}`,
       ).toBe(true);
-      await expect(runCard.getByText("Sucesso")).toBeVisible();
+      await expect(runCard.getByText("Success")).toBeVisible();
 
       // --- Step 8: /app/pipelines/{pipelineId} mostra o card com a tag ---
       await page.goto(`${APP_URL}/app/pipelines/${pipelineId}`);
@@ -370,7 +370,7 @@ test.describe("webhooks & automações — fluxo completo", () => {
       try {
         if (ruleCreated) {
           await page.goto(`${APP_URL}/app/webhooks`);
-          await page.getByRole("tab", { name: "Automações" }).click();
+          await page.getByRole("tab", { name: "Automations" }).click();
           const ruleTitle = page.getByText(RULE_NAME, { exact: true });
           // waitFor (não .count() imediato): a lista busca via rede após a
           // troca de aba — um count() síncrono aqui pegava 0 e pulava o
@@ -380,13 +380,13 @@ test.describe("webhooks & automações — fluxo completo", () => {
             .then(() => true)
             .catch(() => false);
           if (ruleVisible) {
-            await cardOf(ruleTitle).getByRole("button", { name: "Excluir automação" }).click();
-            await page.getByRole("button", { name: "Excluir", exact: true }).click();
-            await expectToast(page, "Automação excluída.");
+            await cardOf(ruleTitle).getByRole("button", { name: "Delete automation" }).click();
+            await page.getByRole("button", { name: "Delete", exact: true }).click();
+            await expectToast(page, "Automation deleted.");
           }
         }
         if (sourceId) {
-          await page.getByRole("tab", { name: "Receber dados" }).click();
+          await page.getByRole("tab", { name: "Receive data" }).click();
           const sourceTitle = page.getByText(SOURCE_NAME, { exact: true });
           const sourceVisible = await sourceTitle
             .waitFor({ state: "visible", timeout: 10_000 })
@@ -394,9 +394,9 @@ test.describe("webhooks & automações — fluxo completo", () => {
             .catch(() => false);
           if (sourceVisible) {
             await cardOf(sourceTitle).click();
-            await page.getByRole("button", { name: "Excluir fonte" }).click();
-            await page.getByRole("button", { name: "Excluir", exact: true }).click();
-            await expectToast(page, "Fonte excluída.");
+            await page.getByRole("button", { name: "Delete source" }).click();
+            await page.getByRole("button", { name: "Delete", exact: true }).click();
+            await expectToast(page, "Source deleted.");
           }
         }
       } catch (cleanupErr) {
@@ -451,7 +451,7 @@ testSemGravacao.describe("#3267 — uma vez por contato e o mesmo recibo nos doi
     try {
       conferir(await admin.from("organizations").insert({ id: outroOrg, slug: `uma-vez-${outroOrg}`, legal_name: "Empresa sintética B", display_name: "Empresa sintética B" }));
       conferir(await admin.from("crm_pipelines").insert({ id: pipeline, organization_id: org, name: nome, slug: slugDeFunil(nome) }));
-      conferir(await admin.from("crm_stages").insert({ id: stage, organization_id: org, pipeline_id: pipeline, name: "Entrada", slug: "entrada", position: 1 }));
+      conferir(await admin.from("crm_stages").insert({ id: stage, organization_id: org, pipeline_id: pipeline, name: "Income", slug: "entrada", position: 1 }));
       conferir(await admin.from("contacts").insert(contatos.map((id, i) => ({ id, organization_id: org, name: `Contato sintético ${i}` }))));
       await login(page, creds.users.manager!.email);
       const criada = await page.request.post(`${APP_URL}/api/v1/automation-rules`, { data: {
@@ -461,15 +461,15 @@ testSemGravacao.describe("#3267 — uma vez por contato e o mesmo recibo nos doi
       } });
       expect(criada.ok()).toBe(true); regra = (await criada.json()).data.id;
       await page.goto(`${APP_URL}/app/webhooks`);
-      await page.getByRole("tab", { name: "Automações", exact: true }).click();
+      await page.getByRole("tab", { name: "Automations", exact: true }).click();
       const card = cardOf(page.getByText(nome, { exact: true }));
-      await card.getByRole("button", { name: "Editar automação" }).click();
+      await card.getByRole("button", { name: "Edit automation" }).click();
       const editor = page.getByRole("dialog");
-      const opcao = editor.getByRole("checkbox", { name: "Rodar no máximo uma vez por contato" });
+      const opcao = editor.getByRole("checkbox", { name: "Run at most once per contact" });
       await expect(opcao).not.toBeChecked();
       await opcao.check();
       await Promise.all([page.waitForResponse((r) => r.url().endsWith(`/automation-rules/${regra}`) && r.request().method() === "PATCH"),
-        editor.getByRole("button", { name: "Salvar alterações" }).click()]);
+        editor.getByRole("button", { name: "Save changes" }).click()]);
       await expect(editor).not.toBeVisible();
       // O switch marca antes da rede: só a resposta confirma a persistência.
       const ativacao = page.waitForResponse((r) =>
@@ -527,7 +527,7 @@ testSemGravacao.describe("#3267 — uma vez por contato e o mesmo recibo nos doi
       expect(listaB.isError).not.toBe(true);
       expect(JSON.parse(listaB.content[0]!.text).execucoes).toEqual([]);
       expect((await lerMcp(tokenB, regra)).isError).toBe(true);
-      await page.getByRole("tab", { name: "Atividade", exact: true }).click();
+      await page.getByRole("tab", { name: "Activity", exact: true }).click();
       await expect(page.getByText("Detalhe técnico: TypeError · ECONNRESET", { exact: false })).toBeVisible();
       await expect(page.getByText(/este contato já passou por ela/)).toBeVisible();
       await expect(page.locator("body")).not.toContainText(pessoal);

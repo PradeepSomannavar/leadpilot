@@ -129,7 +129,7 @@ describe("capacidade — planilha", () => {
       ["A", de60],
       ["C", "1TB"],
     ]);
-    expect(r.erros).toEqual([{ linha: 3, motivo: "capacidade com mais de 60 caracteres" }]);
+    expect(r.erros).toEqual([{ linha: 3, motivo: "capacity longer than 60 characters" }]);
   });
 });
 

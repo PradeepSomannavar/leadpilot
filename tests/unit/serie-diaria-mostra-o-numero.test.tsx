@@ -55,7 +55,7 @@ const RELATORIO: RelatorioComJanela = {
   ],
   atividades: [],
   truncado: false,
-  vocabulario: { lead: "Lead", deal: "Negócio", won: "Ganho", lost: "Perdido" },
+  vocabulario: { lead: "Lead", deal: "Deal", won: "Won", lost: "Lost" },
 };
 
 describe("a série diária de Relatórios", () => {
@@ -108,7 +108,7 @@ describe("a linha do tempo de Atividades no celular", () => {
           {
             id: "a1",
             type: "lead.lost",
-            rotulo: "Perdido",
+            rotulo: "Lost",
             quando: "2026-10-22T12:00:00.000Z",
             atorNome: "Ana",
             atorForma: "filled",

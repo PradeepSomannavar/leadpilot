@@ -44,19 +44,19 @@ export const CODIGO_REABERTURA_CRIA_NOVO = "reabertura_cria_novo";
  * defeito que esta issue relata no clone.
  */
 export const RECUSA_REABERTURA_CRIA_NOVO =
-  "Este funil retoma como novo negócio: mover um negócio encerrado para uma etapa aberta não o reabre. Use POST /api/v1/leads/{id}/retomar para criar a nova tentativa.";
+  "This pipeline resumes as a new deal: moving a closed deal to an open stage doesn't reopen it. Use POST /api/v1/leads/{id}/retomar to create the new attempt.";
 
 /** A retomada recusa quem aponta para um negócio que NÃO está encerrado. */
 export const RECUSA_RETOMADA_LEAD_ABERTO =
-  "Este negócio já está aberto: a retomada cria um negócio NOVO a partir de um encerrado. Para mudar de etapa, mova o negócio que já existe.";
+  "This deal is already open: resuming creates a NEW deal from a closed one. To change stages, move the deal that already exists.";
 
 /** Etapa de fechamento ou arquivada não recebe a nova tentativa. */
 export const RECUSA_RETOMADA_ETAPA_INDISPONIVEL =
-  "A etapa escolhida não está disponível para a retomada: escolha uma etapa aberta deste funil.";
+  "The chosen stage isn't available for resuming: choose an open stage in this pipeline.";
 
 /** Sem `stage_id`, a retomada cai aqui quando o funil não tem etapa aberta. */
 export const RECUSA_RETOMADA_SEM_ETAPA =
-  "Este funil não tem etapa aberta para receber a nova tentativa.";
+  "This pipeline has no open stage to receive the new attempt.";
 
 /** A resposta de quem recusou: o mesmo par em rota (`fail`) e em handler (`ApiError`). */
 export interface RecusaDeReabertura {
@@ -125,6 +125,6 @@ export function recusaReabertura(p: {
   if (p.etapaDestino.is_won || p.etapaDestino.is_lost) return null;
   return {
     codigo: CODIGO_REABERTURA_CRIA_NOVO,
-    mensagem: traduzir(RECUSA_REABERTURA_CRIA_NOVO, p.idioma ?? "pt-BR"),
+    mensagem: traduzir(RECUSA_REABERTURA_CRIA_NOVO, p.idioma ?? "en"),
   };
 }

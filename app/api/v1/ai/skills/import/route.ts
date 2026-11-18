@@ -43,7 +43,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     requestId,
     idioma: authz.user.idioma,
     codigo: "skill_upload_too_large",
-    acimaDoTeto: t("O arquivo enviado é grande demais (máx. 5 MB por skill)."),
+    acimaDoTeto: t("The uploaded file is too large (max. 5 MB per skill)."),
   });
   if (!corpo.ok) return corpo.response;
 
@@ -51,12 +51,12 @@ export async function POST(req: NextRequest): Promise<Response> {
   try {
     formData = await corpo.corpo.formData();
   } catch {
-    return fail("invalid_request", t("Falha ao processar multipart/form-data."), 400, { requestId });
+    return fail("invalid_request", t("Failed to process multipart/form-data."), 400, { requestId });
   }
 
   const fileEntry = formData.get("file");
   if (!(fileEntry instanceof File)) {
-    return fail("invalid_request", t("Campo 'file' ausente ou inválido."), 400, { requestId });
+    return fail("invalid_request", t("'file' field missing or invalid."), 400, { requestId });
   }
 
   const zipBytes = new Uint8Array(await fileEntry.arrayBuffer());
@@ -76,7 +76,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     );
   } catch (err) {
     console.error("[skills-import] importSkillPackage falhou:", err);
-    return fail("internal_error", "Erro ao importar o pacote de skill.", 500, { requestId });
+    return fail("internal_error", "Error importing the skill package.", 500, { requestId });
   }
 
   await audit({

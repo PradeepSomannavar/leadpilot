@@ -97,6 +97,6 @@ describe("ehNomeDeAgenteRepetido", () => {
   it("o código e a frase são os mesmos que a rota devolve", () => {
     // Contrato de wire: mudar aqui sem mudar o consumidor quebra a tela.
     expect(CODIGO_NOME_DE_AGENTE_EM_USO).toBe("agent_name_taken");
-    expect(NOME_DE_AGENTE_EM_USO).toBe("Já existe um agente com esse nome.");
+    expect(NOME_DE_AGENTE_EM_USO).toBe("An agent with this name already exists.");
   });
 });

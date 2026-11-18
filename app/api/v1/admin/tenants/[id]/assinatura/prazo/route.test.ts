@@ -111,7 +111,7 @@ describe("POST /admin/tenants/[id]/assinatura/prazo — Dar prazo (D-6)", () => 
     h.ligada = false;
     expect((await POST(pedido({ ate: em(10) }), ctx())).status).toBe(404);
     h.ligada = true;
-    h.escrita.mockRejectedValueOnce(new EscritaDePlatformAdminNegada("forbidden_scope", "somente leitura"));
+    h.escrita.mockRejectedValueOnce(new EscritaDePlatformAdminNegada("forbidden_scope", "read-only"));
     expect((await POST(pedido({ ate: em(10) }), ctx())).status).toBe(403);
     expect((await POST(pedido({ ate: em(10) }), ctx("x"))).status).toBe(404);
     expect(h.banco.cadeias).toEqual([]);

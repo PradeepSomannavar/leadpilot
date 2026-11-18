@@ -132,7 +132,7 @@ export async function POST(
       if (campanha.channel_session_id === null) {
         return fail(
           "campanha_conteudo_invalido",
-          t("Campanha de e-mail ainda não é enviada: esta entrega guarda o assunto, o corpo e o público. O envio entra na fatia seguinte."),
+          t("Email campaigns aren't sent yet: this delivery stores the subject, body and audience. Sending comes in the next slice."),
           422,
           { requestId },
         );

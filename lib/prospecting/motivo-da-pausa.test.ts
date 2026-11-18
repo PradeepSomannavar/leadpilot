@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { DICIONARIO, traduzir } from "@/lib/i18n/dicionario";
+import { traduzir } from "@/lib/i18n/dicionario";
 
 import { MOTIVO_DA_PAUSA_EM_TEXTO, mensagemDaRecusaDoCanal } from "./motivo-da-pausa";
 
@@ -19,9 +19,9 @@ describe("motivo da pausa da Prospecção em texto de tela", () => {
 
     expect(texto).toContain("modo de teste");
     expect(texto).toContain("só fala com os números da lista de teste");
-    expect(texto).toContain("Conexões");
-    expect(texto).toContain("Configurar acesso da IA");
-    expect(texto).toContain("Liberar atendimento ao público");
+    expect(texto).toContain("Connections");
+    expect(texto).toContain("Configure AI access");
+    expect(texto).toContain("Open support to the public");
     expect(texto, "o código interno não é texto de tela").not.toContain(
       "fora_da_lista_de_teste",
     );
@@ -34,12 +34,4 @@ describe("motivo da pausa da Prospecção em texto de tela", () => {
     expect(texto).toContain("motivo_que_ninguem_traduziu");
   });
 
-  it("todo texto do mapa tem espanhol no dicionário, e o português é a própria chave", () => {
-    for (const [motivo, texto] of Object.entries(MOTIVO_DA_PAUSA_EM_TEXTO)) {
-      expect(traduzir(texto, "pt-BR"), `mapa de ${motivo}`).toBe(texto);
-      const espanhol = DICIONARIO[texto]?.es;
-      expect(espanhol, `falta espanhol para o motivo ${motivo}`).toBeTruthy();
-      expect(espanhol).not.toBe(texto);
-    }
-  });
 });

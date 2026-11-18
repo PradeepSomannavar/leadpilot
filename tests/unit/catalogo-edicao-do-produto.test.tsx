@@ -35,7 +35,7 @@ import { toast } from "sonner";
  *     o componente não tem teto nenhum, e é isto que este caso prova.
  */
 
-const TEXTOS = { titulo: "Produtos", subtitulo: "", vazio: "vazio", vazioDica: "" };
+const TEXTOS = { titulo: "Products", subtitulo: "", vazio: "vazio", vazioDica: "" };
 
 function produto(over: Partial<Produto> = {}): Produto {
   return {
@@ -94,7 +94,7 @@ describe("o corpo do PATCH leva só o que mudou", () => {
     const rascunho = { ...rascunhoDaEdicao(p), preco: "abc" };
     const { corpo, erro } = corpoDaEdicao(rascunho, p, semIdioma);
     expect(corpo).toEqual({});
-    expect(erro).toBe("Preço inválido. Escreva assim: 5.499,00");
+    expect(erro).toBe("Invalid price. Write it like this: 5,499.00");
   });
 
   it('nada mudou é corpo vazio — a rota devolveria 422 "Nada para alterar."', () => {
@@ -103,7 +103,7 @@ describe("o corpo do PATCH leva só o que mudou", () => {
   });
 
   it("limpar uma campo é mudança (e vira string vazia, não some da comparação)", () => {
-    const p = produto({ categoria: "Celular" });
+    const p = produto({ categoria: "Mobile" });
     const rascunho = { ...rascunhoDaEdicao(p), categoria: "" };
     expect(corpoDaEdicao(rascunho, p, semIdioma)).toEqual({ corpo: { categoria: "" } });
   });
@@ -186,7 +186,7 @@ describe("o botão Editar", () => {
       }),
     );
     expect(apiClient.patch).toHaveBeenCalledTimes(1);
-    expect(toast.success).toHaveBeenCalledWith("Produto atualizado");
+    expect(toast.success).toHaveBeenCalledWith("Product updated");
   });
 
   it("produto sincronizado abre somente leitura, com o aviso da origem", () => {
@@ -208,7 +208,7 @@ describe("o botão Editar", () => {
     fireEvent.click(screen.getByTestId("editar-IP15"));
     fireEvent.click(screen.getByTestId("salvar-edicao"));
 
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Nada para alterar."));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Nothing to change."));
     expect(apiClient.patch).not.toHaveBeenCalled();
   });
 

@@ -49,7 +49,7 @@ export async function GET(
     // opostos: dizer 404 para uma falha de leitura esconderia um defeito real, e
     // dizer 500 para um material de outra empresa confirmaria que ele existe.
     if (leitura.falha === "nao_encontrado") {
-      return fail("not_found", t("Material não encontrado."), 404, { requestId });
+      return fail("not_found", t("Material not found."), 404, { requestId });
     }
     return fail("internal_error", "Erro ao ler o material.", 500, { requestId });
   }

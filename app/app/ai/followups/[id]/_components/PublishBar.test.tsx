@@ -89,7 +89,7 @@ describe("PublishBar — excluir a seleção pede confirmação", () => {
     await usuario().click(screen.getByTestId("delete-selection"));
 
     const dialogo = await screen.findByRole("alertdialog");
-    expect(dialogo).toHaveTextContent("Excluir este nó?");
+    expect(dialogo).toHaveTextContent("Delete this node?");
     expect(dialogo).toHaveTextContent("Não é possível desfazer");
     expect(onDeleteSelection).not.toHaveBeenCalled();
   });
@@ -100,7 +100,7 @@ describe("PublishBar — excluir a seleção pede confirmação", () => {
 
     await user.click(screen.getByTestId("delete-selection"));
     const dialogo = await screen.findByRole("alertdialog");
-    await user.click(within(dialogo).getByRole("button", { name: "Cancelar" }));
+    await user.click(within(dialogo).getByRole("button", { name: "Cancel" }));
 
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(onDeleteSelection).not.toHaveBeenCalled();
@@ -112,7 +112,7 @@ describe("PublishBar — excluir a seleção pede confirmação", () => {
 
     await user.click(screen.getByTestId("delete-selection"));
     const dialogo = await screen.findByRole("alertdialog");
-    await user.click(within(dialogo).getByRole("button", { name: "Excluir" }));
+    await user.click(within(dialogo).getByRole("button", { name: "Delete" }));
 
     expect(onDeleteSelection).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
@@ -125,10 +125,10 @@ describe("PublishBar — excluir a seleção pede confirmação", () => {
     await user.click(screen.getByTestId("delete-selection"));
     const dialogo = await screen.findByRole("alertdialog");
 
-    expect(dialogo).toHaveTextContent("Excluir esta aresta?");
-    expect(dialogo).not.toHaveTextContent("Excluir este nó?");
+    expect(dialogo).toHaveTextContent("Delete this edge?");
+    expect(dialogo).not.toHaveTextContent("Delete this node?");
 
-    await user.click(within(dialogo).getByRole("button", { name: "Excluir" }));
+    await user.click(within(dialogo).getByRole("button", { name: "Delete" }));
     expect(onDeleteSelection).toHaveBeenCalledTimes(1);
   });
 

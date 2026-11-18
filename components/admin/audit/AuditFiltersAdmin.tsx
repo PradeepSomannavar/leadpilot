@@ -79,7 +79,7 @@ function MultiSelectPopover({
       <PopoverContent className="w-64 p-2" align="start">
         <div className="space-y-1">
           <Input
-            placeholder={t("Buscar...")}
+            placeholder={t("Search...")}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="h-8 text-sm"
@@ -89,13 +89,13 @@ function MultiSelectPopover({
               onClick={() => { onClear(); setSearch(""); }}
               className="w-full rounded-md px-2 py-1 text-left text-xs text-muted-foreground hover:bg-accent"
             >
-              {t("Limpar seleção")} ({selected.length})
+              {t("Clear selection")} ({selected.length})
             </button>
           )}
           <div className="max-h-52 overflow-y-auto space-y-0.5">
             {filtered.length === 0 && (
               <p className="px-2 py-4 text-center text-xs text-muted-foreground">
-                {t("Nenhum resultado")}
+                {t("No results")}
               </p>
             )}
             {filtered.map((o) => (
@@ -228,30 +228,30 @@ export function AuditFiltersAdmin({
         value={actorInput}
         onChange={(e) => handleActorChange(e.target.value)}
         className="h-9 w-60 text-sm"
-        aria-label={t("Filtrar por actor user ID")}
+        aria-label={t("Filter by actor user ID")}
       />
       <div className="flex items-center gap-1">
         <label className="text-xs text-muted-foreground sr-only" htmlFor="audit-from">
-          {t("De")}
+          {t("Of")}
         </label>
         <Input
           id="audit-from"
           type="datetime-local"
           className="h-9 w-48 text-sm"
           onChange={(e) => handleFromChange(e.target.value)}
-          aria-label={t("Data de início")}
+          aria-label={t("Start date")}
         />
       </div>
       <div className="flex items-center gap-1">
         <label className="text-xs text-muted-foreground sr-only" htmlFor="audit-to">
-          {t("Até")}
+          {t("Until")}
         </label>
         <Input
           id="audit-to"
           type="datetime-local"
           className="h-9 w-48 text-sm"
           onChange={(e) => handleToChange(e.target.value)}
-          aria-label={t("Data de fim")}
+          aria-label={t("End date")}
         />
       </div>
       {hasAnyFilter && (
@@ -262,7 +262,7 @@ export function AuditFiltersAdmin({
           onClick={clearAll}
         >
           <X size={14} aria-hidden />
-          {t("Limpar")}
+          {t("Clear")}
         </Button>
       )}
     </div>

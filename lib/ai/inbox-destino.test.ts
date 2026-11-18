@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { KIND_LABEL } from "./agent-inbox-copy";
 import { POLITICAS_DE_AVISO, REFERENCIAS_DE_AVISO, resolverDestinosDosAvisos } from "./inbox-destino";
-import { DICIONARIO } from "@/lib/i18n/dicionario";
 import { logger } from "@/lib/logger";
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn() } }));
 const ORG = "00000000-0000-4000-8000-000000000001";
@@ -36,7 +35,7 @@ describe("destinos da Central", () => {
       const l = leitor([...rows], failure);
       const [item] = await resolverDestinosDosAvisos(l.client, ORG, role, [aviso("other", "appointment")]);
       expect(item?.destination.estado).toBe(state);
-      if (state === "disponivel") expect(item?.destination).toMatchObject({ href: `/app/agenda?compromisso=${ID}`, rotulo: "Abrir compromisso" });
+      if (state === "disponivel") expect(item?.destination).toMatchObject({ href: `/app/agenda?compromisso=${ID}`, rotulo: "Open appointment" });
       else expect(item?.destination).not.toHaveProperty("href");
       expect(l.queries).toEqual(role === "viewer" ? [] : [{ table: "calendar_appointments", org: ORG, ids: [ID] }]);
     }
@@ -114,7 +113,7 @@ describe("destinos da Central", () => {
     expect(agente?.destination).toEqual({
       estado: "disponivel",
       href: "/app/inbox",
-      rotulo: "Abrir o Inbox",
+      rotulo: "Open the Inbox",
       orientacao: POLITICAS_DE_AVISO.org_reativada.orientacao,
     });
     const [leitura] = await resolverDestinosDosAvisos(leitor().client, ORG, "viewer", [aviso("org_reativada", null, null)]);
@@ -127,7 +126,7 @@ describe("destinos da Central", () => {
   it("o aviso do Jev leva à conversa como 'Abrir a conversa' — e só para quem a enxerga", async () => {
     for (const kind of ["jev_pedido_de_humano", "jev_parar_de_receber"]) {
       const [visivel] = await resolverDestinosDosAvisos(leitor().client, ORG, "agent", [aviso(kind)]);
-      expect(visivel?.destination, kind).toEqual({ estado: "disponivel", rotulo: "Abrir a conversa", href: `/app/inbox/${ID}` });
+      expect(visivel?.destination, kind).toEqual({ estado: "disponivel", rotulo: "Open the conversation", href: `/app/inbox/${ID}` });
       // A RLS da conversa decide: fora do alcance de quem lê, nem o link.
       const [oculta] = await resolverDestinosDosAvisos(leitor([]).client, ORG, "agent", [aviso(kind)]);
       expect(oculta?.destination.estado, kind).toBe("indisponivel");
@@ -135,7 +134,7 @@ describe("destinos da Central", () => {
   });
   it("apresentação do catálogo interrompida (other → conversa) abre a conversa só para quem a enxerga", async () => {
     const [admin] = await resolverDestinosDosAvisos(leitor().client, ORG, "admin", [aviso("other", "conversation")]);
-    expect(admin?.destination).toEqual({ estado: "disponivel", rotulo: "Abrir conversa", href: `/app/inbox/${ID}` });
+    expect(admin?.destination).toEqual({ estado: "disponivel", rotulo: "Open conversation", href: `/app/inbox/${ID}` });
     // Fora do alcance da RLS de quem lê: nem o link, nem a existência.
     const [oculta] = await resolverDestinosDosAvisos(leitor([]).client, ORG, "agent", [aviso("other", "conversation")]);
     expect(oculta?.destination.estado).toBe("indisponivel");
@@ -153,7 +152,7 @@ describe("destinos da Central", () => {
     expect(admin?.destination).toEqual({
       estado: "disponivel",
       href: "/app/settings/billing",
-      rotulo: "Abrir plano e cobrança",
+      rotulo: "Open plan and billing",
     });
     expect(outraOrg?.destination.estado).toBe("indisponivel");
     const [gestor] = await resolverDestinosDosAvisos(leitor().client, ORG, "manager", [
@@ -171,13 +170,13 @@ describe("destinos da Central", () => {
     expect(daRegua?.destination).toEqual({
       estado: "disponivel",
       href: "/app/settings/billing",
-      rotulo: "Abrir plano e cobrança",
+      rotulo: "Open plan and billing",
       orientacao: POLITICAS_DE_AVISO.cobranca.orientacao,
     });
     expect(doTetoDeIa?.destination).toEqual({
       estado: "disponivel",
       href: "/app/settings/billing",
-      rotulo: "Abrir plano e cobrança",
+      rotulo: "Open plan and billing",
     });
     expect(deOutraOrg?.destination.estado).toBe("indisponivel");
     // Plano é assunto do admin: o gestor vê o aviso e é mandado a quem administra.
@@ -187,26 +186,7 @@ describe("destinos da Central", () => {
 
   it("envio preso representa uma conversa, não todas", async () => {
     const [item] = await resolverDestinosDosAvisos(leitor().client, ORG, "agent", [aviso("message_send_stuck")]);
-    expect(item?.destination).toMatchObject({ rotulo: "Abrir uma conversa afetada" });
-  });
-  it("textos dinâmicos do catálogo e fallbacks têm espanhol", async () => {
-    const textos = new Set<string>(Object.values(REFERENCIAS_DE_AVISO).map(a => a.rotulo));
-    for (const [kind, p] of Object.entries(POLITICAS_DE_AVISO)) {
-      textos.add(p.orientacao);
-      for (const papel of ["agent", "admin"] as const) {
-        const items = await resolverDestinosDosAvisos(leitor().client, ORG, papel, [
-          aviso(kind, null, null), aviso(kind, "conversation", missing),
-          ...p.refs.map(ref => aviso(kind, ref, ref === "organization" || ref === "ai_budget" || ref === "plano" ? ORG : ID)),
-        ]);
-        for (const { destination } of items) {
-          if (destination.orientacao) textos.add(destination.orientacao);
-          if (destination.estado === "disponivel") textos.add(destination.rotulo);
-        }
-      }
-    }
-    const [unknown] = await resolverDestinosDosAvisos(leitor().client, ORG, "agent", [aviso("new-kind")]);
-    if (unknown?.destination.orientacao) textos.add(unknown.destination.orientacao);
-    for (const texto of textos) expect(DICIONARIO[texto]?.es, texto).toBeTruthy();
+    expect(item?.destination).toMatchObject({ rotulo: "Open an affected conversation" });
   });
 });
 

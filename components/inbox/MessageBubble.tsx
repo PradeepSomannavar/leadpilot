@@ -157,11 +157,11 @@ function AckIndicator({ status, deliveredAt, readAt, paradaSemConexao, saiSozinh
     // reenviada por ninguém quando o número volta, e fica com o botão.
     return saiSozinha ? (
       <span className="inline-flex items-center gap-0.5 font-semibold">
-        <Clock size={10} weight="bold" aria-hidden /> {t("Aguardando conexão")}
+        <Clock size={10} weight="bold" aria-hidden /> {t("Waiting for connection")}
       </span>
     ) : (
       <span className="inline-flex items-center gap-0.5 font-semibold">
-        <WarningOctagon size={10} weight="bold" aria-hidden /> {t("Não enviada — sem conexão")}
+        <WarningOctagon size={10} weight="bold" aria-hidden /> {t("Not sent — no connection")}
       </span>
     );
   }
@@ -171,13 +171,13 @@ function AckIndicator({ status, deliveredAt, readAt, paradaSemConexao, saiSozinh
   // em que acontecem (leitura > entrega > status), e o `status` fica como
   // último recurso para o canal que ainda usa o domínio fino.
   if (readAt || status === "read") {
-    return <Checks size={12} weight="bold" className="text-blue-400" aria-label={t("Lida")} />;
+    return <Checks size={12} weight="bold" className="text-blue-400" aria-label={t("Read")} />;
   }
   if (deliveredAt || status === "delivered") {
-    return <Checks size={12} weight="bold" className="text-current/70" aria-label={t("Entregue")} />;
+    return <Checks size={12} weight="bold" className="text-current/70" aria-label={t("Delivered")} />;
   }
   if (status === "sent") {
-    return <Check size={12} weight="bold" className="text-current/70" aria-label={t("Enviada")} />;
+    return <Check size={12} weight="bold" className="text-current/70" aria-label={t("Sent")} />;
   }
   return null;
 }
@@ -296,8 +296,8 @@ export function MessageBubble({
   })();
   const avisoDeExpiracao =
     diasDaRetencao !== null
-      ? t("Mídia apagada pela política de retenção ({n} dias)").replace("{n}", String(diasDaRetencao))
-      : t("Mídia apagada pela política de retenção.");
+      ? t("Media deleted by the retention policy ({n} days)").replace("{n}", String(diasDaRetencao))
+      : t("Media deleted by the retention policy.");
   const isContact = message.type === "contact";
   // Pino com coordenadas: o cartão substitui o corpo, que é só o mesmo link em texto.
   const localizacao = localizacaoDaMensagem(message);
@@ -350,10 +350,10 @@ export function MessageBubble({
   // quem lê o fio.
   const fraseDoPulo =
     pulo?.motivo === "em_atendimento"
-      ? t("O contato está na agenda agora — o fluxo está configurado para não enviar quando isso acontece.")
+      ? t("The contact is on the calendar right now — the flow is set not to send when that happens.")
       : pulo?.motivo === "presenca_pendente"
-        ? t("O compromisso do contato já terminou e a presença ainda não foi confirmada — o fluxo está configurado para não enviar quando isso acontece.")
-        : t("O contato tem compromisso marcado na agenda — o fluxo está configurado para não enviar quando isso acontece.");
+        ? t("The contact's appointment has already ended and attendance hasn't been confirmed yet — the flow is set not to send when that happens.")
+        : t("The contact has an appointment on the calendar — the flow is set not to send when that happens.");
   const paradaSemConexao = message.status === "queued" && Boolean(message.metadata?.queued_reason)
     && !message.metadata?._optimistic;
   // O MOTIVO à vista, e não só no Tooltip: o dedo não abre Tooltip. O texto
@@ -388,7 +388,7 @@ export function MessageBubble({
           | undefined)
       : undefined;
     if (emNomeDe) {
-      const nome = emNomeDe.user_name?.trim() || t("Atendente");
+      const nome = emNomeDe.user_name?.trim() || t("Agent");
       // "Fulano · via {token}": só a palavra "via" passa por `t()`; os nomes
       // são dado do operador e saem como cadastrados — traduzir nome próprio é
       // o mesmo erro de #1046.
@@ -402,23 +402,23 @@ export function MessageBubble({
       // "IA" passa por `t()`; o nome do agente sai como cadastrado (#1046).
       const gravado = message.metadata?.ai_actor_name;
       const nome = typeof gravado === "string" ? gravado.trim() : "";
-      return nome ? `${t("IA")} · ${nome}` : "IA";
+      return nome ? `${t("AI")} · ${nome}` : "AI";
     }
     // A REGRA falou, e não a IA: texto fixo de automação, follow-up ou lembrete
     // de agenda (#652). O ramo passou a existir porque o valor passou a ser
     // gravado — antes dele, um rótulo aqui seria promessa sem dado atrás.
-    if (message.sent_via === "automation") return "Automação";
+    if (message.sent_via === "automation") return "Automation";
     // A integração falou, a IA não. Sem este ramo a bolha omite a autoria e o
     // dono lê a conversa como se tudo tivesse saído do CRM — que é o defeito do
     // #866 visto de dentro da tela.
-    if (message.sent_via === "system") return "Sistema";
-    if (message.sent_via === "external_device") return "Celular";
+    if (message.sent_via === "system") return "System";
+    if (message.sent_via === "external_device") return "Mobile";
     if (message.sent_via === "user" || message.sent_via === "crm") {
       // "Você" exige as DUAS pontas: saber quem lê e saber quem enviou. Falta
       // qualquer uma, o rótulo cai para "Atendente" — que continua dizendo o
       // que `sent_via` de fato garante (um humano, pelo CRM) sem afirmar uma
       // identidade que o dado não sustenta.
-      if (viewerUserId != null && message.sent_by_user_id === viewerUserId) return "Você";
+      if (viewerUserId != null && message.sent_by_user_id === viewerUserId) return "You";
       // #4031: com o nome no PAYLOAD (resolvido uma vez por página na rota, que
       // é quem tem service role), o balão diz QUAL pessoa da equipe falou —
       // "Atendente · Andreia", no mesmo formato de "IA · Clara". Sem nome
@@ -428,7 +428,7 @@ export function MessageBubble({
       const nome = message.sent_by_user_id
         ? primeiroNomeDeQuemEnviou(message.sent_by_user_name)
         : null;
-      return nome ? `${t("Atendente")} · ${nome}` : "Atendente";
+      return nome ? `${t("Agent")} · ${nome}` : "Agent";
     }
     return null;
   })();
@@ -542,7 +542,7 @@ export function MessageBubble({
         {temMenu && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button type="button" aria-label={t("Opções da mensagem")} disabled={ocupado}
+              <button type="button" aria-label={t("Message options")} disabled={ocupado}
                 onClick={() => setReacoesFrequentes(cincoMaisUsados(lerContagens()))}
                 className={cn(
                   "absolute right-1 top-1 z-10 rounded-md p-0.5 transition-opacity focus-visible:outline-2 focus-visible:outline-offset-1",
@@ -567,28 +567,28 @@ export function MessageBubble({
               }}>
               {onResponder && (
                 <DropdownMenuItem onSelect={() => onResponder(message)}>
-                  <ArrowBendUpLeft size={16} aria-hidden />{t("Responder a esta mensagem")}
+                  <ArrowBendUpLeft size={16} aria-hidden />{t("Reply to this message")}
                 </DropdownMenuItem>
               )}
               {podeReagir && reacoesFrequentes.map((emoji) => (
-                <DropdownMenuItem key={emoji} aria-label={t("Reagir com {emoji}").replace("{emoji}", emoji)} onSelect={() => void enviarReacao(emoji).catch(() => undefined)}>
+                <DropdownMenuItem key={emoji} aria-label={t("React with {emoji}").replace("{emoji}", emoji)} onSelect={() => void enviarReacao(emoji).catch(() => undefined)}>
                   {emoji}
                 </DropdownMenuItem>
               ))}
               {podeReagir && (
                 <DropdownMenuItem onSelect={() => setSeletorDeReacaoAberto(true)}>
-                  {t("Mais emojis")}
+                  {t("More emojis")}
                 </DropdownMenuItem>
               )}
               {podeEncaminhar && (
                 <DropdownMenuItem onSelect={() => onEncaminhar?.(message)}>
-                  <ArrowBendUpRight size={16} aria-hidden />{t("Encaminhar")}
+                  <ArrowBendUpRight size={16} aria-hidden />{t("Forward")}
                 </DropdownMenuItem>
               )}
               {podeBaixar && (
                 <DropdownMenuItem asChild>
                   <a href={mediaDownloadSrc(message.id)} download>
-                    <DownloadSimple size={16} aria-hidden />{t("Baixar")}
+                    <DownloadSimple size={16} aria-hidden />{t("Download")}
                   </a>
                 </DropdownMenuItem>
               )}
@@ -598,14 +598,14 @@ export function MessageBubble({
                   setTexto(message.body ?? "");
                   setEditando(true);
                 }}>
-                  <PencilSimple size={16} aria-hidden />{t("Editar mensagem")}
+                  <PencilSimple size={16} aria-hidden />{t("Edit message")}
                 </DropdownMenuItem>
               )}
               {podeApagar && (
                 <>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onSelect={() => setApagando(true)} className="text-destructive focus:text-destructive">
-                    <Trash size={16} aria-hidden />{t("Apagar para todos")}
+                    <Trash size={16} aria-hidden />{t("Delete for everyone")}
                   </DropdownMenuItem>
                 </>
               )}
@@ -615,7 +615,7 @@ export function MessageBubble({
                   else setOcultando(true);
                 }}>
                   {ocultaNoCrm ? <PencilSimple size={16} aria-hidden /> : <Trash size={16} aria-hidden />}
-                  {t(ocultaNoCrm ? "Restaurar no CRM" : "Ocultar no CRM")}
+                  {t(ocultaNoCrm ? "Restore in the CRM" : "Hide in the CRM")}
                 </DropdownMenuItem>
               )}
             </DropdownMenuContent>
@@ -636,7 +636,7 @@ export function MessageBubble({
         {idDaCitada && (
           <CitacaoDaBolha
             aoTocar={onIrParaCitada ? () => onIrParaCitada(idDaCitada) : undefined}
-            rotulo={t("Ir para a mensagem citada")}
+            rotulo={t("Go to the quoted message")}
             className={cn(
               "mb-1 block w-full rounded-md border-l-2 px-2 py-1 text-left text-xs",
               isOutbound
@@ -651,8 +651,8 @@ export function MessageBubble({
           >
             <span className="block font-medium opacity-80">
               {citada
-                ? citada.direction === "outbound" ? t("Você") : t("Cliente")
-                : t("Mensagem citada")}
+                ? citada.direction === "outbound" ? t("You") : t("Client")
+                : t("Quoted message")}
             </span>
             {/*
               A CITADA PODE TER SIDO APAGADA — e aí o texto dela não volta aqui.
@@ -666,13 +666,13 @@ export function MessageBubble({
             */}
             <span className={cn("line-clamp-2 wrap-anywhere opacity-70", Boolean(citada?.revoked_at || citada?.metadata?.crm_hidden_at) && "italic")}>
               {!citada
-                ? t("Toque para carregar a original")
+                ? t("Tap to load the original")
                 : citada.revoked_at
-                ? t("Esta mensagem foi apagada")
+                ? t("This message was deleted")
                 : citada.metadata?.crm_hidden_at
-                ? t("Mensagem ocultada no CRM")
+                ? t("Message hidden in the CRM")
                 : citada.type === "contact"
-                ? resolveSharedContact(citada)?.name || t("Contato")
+                ? resolveSharedContact(citada)?.name || t("Contact")
                 : citada.body?.trim()
                 ? // Link dentro do <button> da citação é HTML inválido (controle
                   // interativo aninhado): o clique no endereço também dispararia
@@ -681,7 +681,7 @@ export function MessageBubble({
                   onIrParaCitada
                   ? citada.body.trim()
                   : <TextoComLinks texto={citada.body.trim()} />
-                : t("(sem texto)")}
+                : t("(no text)")}
             </span>
           </CitacaoDaBolha>
         )}
@@ -708,7 +708,7 @@ export function MessageBubble({
         {editando ? (
           <div ref={editorRef} className="space-y-2">
             <textarea
-              aria-label={t("Editar mensagem")}
+              aria-label={t("Edit message")}
               value={texto}
               onChange={(event) => setTexto(event.target.value)}
               onKeyDown={(event) => {
@@ -725,8 +725,8 @@ export function MessageBubble({
               className="min-h-20 w-full rounded-md border border-border bg-background p-2 text-base text-foreground md:text-sm"
             />
             <div className="flex justify-end gap-2">
-              <Button size="sm" variant="ghost" disabled={ocupado} onClick={() => setEditando(false)}>{t("Cancelar")}</Button>
-              <Button size="sm" disabled={ocupado || !texto.trim()} onClick={() => void salvarEdicao()}>{t("Salvar")}</Button>
+              <Button size="sm" variant="ghost" disabled={ocupado} onClick={() => setEditando(false)}>{t("Cancel")}</Button>
+              <Button size="sm" disabled={ocupado || !texto.trim()} onClick={() => void salvarEdicao()}>{t("Save")}</Button>
             </div>
           </div>
         ) : apagada ? (
@@ -737,7 +737,7 @@ export function MessageBubble({
                 (`textoDaApagadaApareceNaInbox`). */}
             {textoApagadoVisivel && message.body && (
               <div className="border-t border-current/20 pt-1">
-                <p className="text-[10px] opacity-70">{t("Visível só aqui no CRM")}</p>
+                <p className="text-[10px] opacity-70">{t("Visible only here in the CRM")}</p>
                 <p className="whitespace-pre-wrap wrap-anywhere leading-snug"><TextoComLinks texto={message.body} /></p>
               </div>
             )}
@@ -752,7 +752,7 @@ export function MessageBubble({
           </div>
         ) : ocultaNoCrm ? (
           <p className="whitespace-pre-wrap wrap-anywhere italic leading-snug opacity-60">
-            {t("Mensagem ocultada no CRM")}
+            {t("Message hidden in the CRM")}
           </p>
         ) : (
           <>
@@ -785,7 +785,7 @@ export function MessageBubble({
               >
                 <FileText size={11} weight="bold" aria-hidden />
                 <span className="truncate">
-                  {t("Modelo do WhatsApp")}
+                  {t("WhatsApp template")}
                   {message.template_name ? ` · ${message.template_name}` : ""}
                 </span>
               </div>
@@ -799,7 +799,7 @@ export function MessageBubble({
               // As opções como o cliente as vê: abaixo do texto, uma por linha.
               // Não são clicáveis aqui — quem responde é o cliente, no WhatsApp.
               <ul
-                aria-label={t("Opções enviadas ao cliente")}
+                aria-label={t("Options sent to the customer")}
                 className="mt-2 flex flex-col gap-1 border-t border-current/20 pt-2"
               >
                 {botoesDoModelo.map((botao, i) => (
@@ -830,7 +830,7 @@ export function MessageBubble({
             // que falta é avisar que ele mudou. Sem isso, um combinado de preço
             // ou endereço é lido como se sempre tivesse dito aquilo — e a
             // divergência só aparece quando alguém cobra o que não foi.
-            <span title={t("O autor editou esta mensagem")}>{t("editada")}</span>
+            <span title={t("The author edited this message")}>{t("edited")}</span>
           )}
           <span>{time}</span>
           {showCitationButton && (
@@ -848,7 +848,7 @@ export function MessageBubble({
               <Tooltip>
                 <TooltipTrigger asChild>
                   <span className="inline-flex items-center gap-0.5 font-semibold text-destructive">
-                    <WarningOctagon size={10} weight="fill" aria-hidden /> {t("Falhou")}
+                    <WarningOctagon size={10} weight="fill" aria-hidden /> {t("Failed")}
                   </span>
                 </TooltipTrigger>
                 <TooltipContent>{motivoDaFalha}</TooltipContent>
@@ -863,7 +863,7 @@ export function MessageBubble({
                     data-testid="selo-pulada-pela-agenda"
                     className="inline-flex items-center gap-0.5 font-semibold"
                   >
-                    <CalendarX size={10} weight="bold" aria-hidden /> {t("Pulada pela agenda")}
+                    <CalendarX size={10} weight="bold" aria-hidden /> {t("Skipped because of the calendar")}
                   </span>
                 </TooltipTrigger>
                 <TooltipContent>{fraseDoPulo}</TooltipContent>
@@ -884,23 +884,23 @@ export function MessageBubble({
                 <p className="text-xs leading-snug">{fraseDoPulo}</p>
                 {pulo.titulo && (
                   <p className="text-xs leading-snug opacity-80">
-                    {t("Compromisso: {titulo}").replace("{titulo}", pulo.titulo)}
+                    {t("Appointment: {titulo}").replace("{titulo}", pulo.titulo)}
                   </p>
                 )}
                 {puloHref && (
                   <Link href={puloHref} className="inline-flex text-xs underline">
-                    {t("Abrir compromisso")}
+                    {t("Open appointment")}
                   </Link>
                 )}
                 <p className="text-[10px] leading-snug opacity-70">
-                  {t("Para mandar mesmo assim, mude a escolha do fluxo ou escreva pelo campo de resposta.")}
+                  {t("To send anyway, change the flow's setting or write in the reply field.")}
                 </p>
               </div>
             )}
             {reenvio !== "nenhum" && (
               <Button size="sm" variant="secondary" disabled={ocupado}
                 onClick={() => (reenvio === "confirmar" ? setConfirmandoReenvio(true) : void reenviar(false))}>
-                {t("Tentar de novo")}
+                {t("Try again")}
               </Button>
             )}
           </div>
@@ -910,7 +910,7 @@ export function MessageBubble({
             role="img"
             data-testid="message-reactions"
             aria-label={reacoes
-              .map((r) => t(r.direction === "inbound" ? "Cliente reagiu com {emoji}" : "Atendente reagiu com {emoji}").replace("{emoji}", r.emoji))
+              .map((r) => t(r.direction === "inbound" ? "Client reacted with {emoji}" : "Agent reacted with {emoji}").replace("{emoji}", r.emoji))
               .join(", ")}
             className={cn(
               "absolute -bottom-3 flex items-center gap-0.5 rounded-full border border-border bg-background px-1.5 py-0.5 text-xs leading-none text-foreground shadow-sm",
@@ -925,7 +925,7 @@ export function MessageBubble({
       <Dialog open={seletorDeReacaoAberto} onOpenChange={setSeletorDeReacaoAberto}>
         <DialogContent className="w-fit max-w-[calc(100vw-2rem)] p-3 sm:max-w-fit">
           <DialogHeader>
-            <DialogTitle>{t("Escolha uma reação")}</DialogTitle>
+            <DialogTitle>{t("Choose a reaction")}</DialogTitle>
           </DialogHeader>
           {seletorDeReacaoAberto && (
             <Suspense fallback={<Skeleton className="h-[420px] w-[min(352px,calc(100vw-4rem))]" />}>
@@ -946,48 +946,48 @@ export function MessageBubble({
       <AlertDialog open={apagando} onOpenChange={setApagando}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t("Apagar mensagem para todos?")}</AlertDialogTitle>
-            <AlertDialogDescription>{t("O WhatsApp tentará remover esta mensagem também para o cliente.")}</AlertDialogDescription>
+            <AlertDialogTitle>{t("Delete message for everyone?")}</AlertDialogTitle>
+            <AlertDialogDescription>{t("WhatsApp will try to remove this message for the client too.")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={ocupado}>{t("Cancelar")}</AlertDialogCancel>
+            <AlertDialogCancel disabled={ocupado}>{t("Cancel")}</AlertDialogCancel>
             <Button variant="destructive" disabled={ocupado} onClick={async () => {
               if (!onApagar) return;
               setOcupado(true);
               try { await onApagar(); setApagando(false); }
               catch { /* Mantém a confirmação aberta se o canal recusar. */ }
               finally { setOcupado(false); }
-            }}>{t("Apagar para todos")}</Button>
+            }}>{t("Delete for everyone")}</Button>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
       <AlertDialog open={confirmandoReenvio} onOpenChange={setConfirmandoReenvio}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t("Enviar esta mensagem de novo?")}</AlertDialogTitle>
-            <AlertDialogDescription>{t("Pode ser que esta mensagem já tenha chegado. Confira no WhatsApp do cliente antes de enviar de novo.")}</AlertDialogDescription>
+            <AlertDialogTitle>{t("Send this message again?")}</AlertDialogTitle>
+            <AlertDialogDescription>{t("This message may have already arrived. Check the customer's WhatsApp before sending it again.")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={ocupado}>{t("Cancelar")}</AlertDialogCancel>
-            <Button disabled={ocupado} onClick={() => void reenviar(true)}>{t("Enviar de novo")}</Button>
+            <AlertDialogCancel disabled={ocupado}>{t("Cancel")}</AlertDialogCancel>
+            <Button disabled={ocupado} onClick={() => void reenviar(true)}>{t("Send again")}</Button>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
       <AlertDialog open={ocultando} onOpenChange={setOcultando}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t("Ocultar esta mensagem no CRM?")}</AlertDialogTitle>
-            <AlertDialogDescription>{t("A mensagem continua na conversa do cliente e no registro da empresa. Um gestor pode restaurá-la aqui.")}</AlertDialogDescription>
+            <AlertDialogTitle>{t("Hide this message in the CRM?")}</AlertDialogTitle>
+            <AlertDialogDescription>{t("The message stays in the client's conversation and in the company's record. A manager can restore it here.")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={ocupado}>{t("Cancelar")}</AlertDialogCancel>
+            <AlertDialogCancel disabled={ocupado}>{t("Cancel")}</AlertDialogCancel>
             <Button variant="destructive" disabled={ocupado} onClick={async () => {
               if (!onOcultar) return;
               setOcupado(true);
               try { await onOcultar(); setOcultando(false); }
               catch { /* O hook já informa a falha; preservar a confirmação. */ }
               finally { setOcupado(false); }
-            }}>{t("Ocultar no CRM")}</Button>
+            }}>{t("Hide in the CRM")}</Button>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

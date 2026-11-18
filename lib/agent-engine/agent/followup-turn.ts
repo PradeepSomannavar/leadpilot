@@ -204,11 +204,11 @@ export interface FollowupTurnDeps extends InboundTurnDeps {
 function humanizeElapsed(ms: number): string {
   if (ms >= DAY_MS) {
     const days = Math.floor(ms / DAY_MS);
-    return days === 1 ? '1 dia' : `${days} dias`;
+    return days === 1 ? '1 day' : `${days} dias`;
   }
   if (ms >= HOUR_MS) {
     const hours = Math.floor(ms / HOUR_MS);
-    return hours === 1 ? '1 hora' : `${hours} horas`;
+    return hours === 1 ? '1 hour' : `${hours} horas`;
   }
   return 'menos de uma hora';
 }

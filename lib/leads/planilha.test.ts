@@ -175,7 +175,7 @@ describe("lerPlanilhaDeLeads — planilha em espanhol", () => {
     const resultado = lerPlanilhaDeLeads("Nome,Teléfono,Correo\nLoja,11999998888,a@b.co\n");
     if ("erro" in resultado) throw new Error(`planilha recusada: ${resultado.erro}`);
     expect(resultado.colunasIgnoradas).toEqual([]);
-    expect(resultado.leads[0]).toMatchObject({ title: "Loja", telefone: "+5511999998888", email: "a@b.co" });
+    expect(resultado.leads[0]).toMatchObject({ title: "Store", telefone: "+5511999998888", email: "a@b.co" });
   });
 
   it("dois cabeçalhos do mesmo campo: o primeiro vale, o segundo é dito como ignorado", () => {

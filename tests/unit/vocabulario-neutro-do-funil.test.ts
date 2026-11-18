@@ -24,13 +24,13 @@ const RAIZ = join(__dirname, "..", "..");
 const ler = (rel: string) => readFileSync(join(RAIZ, rel), "utf8");
 
 const NEUTRO = {
-  lead: "Contato",
-  lead_plural: "Contatos",
-  deal: "Negócio",
-  deal_plural: "Negócios",
-  won: "Ganho",
-  lost: "Perdido",
-  stage: "Etapa",
+  lead: "Contact",
+  lead_plural: "Contacts",
+  deal: "Deal",
+  deal_plural: "Deals",
+  won: "Won",
+  lost: "Lost",
+  stage: "Stage",
   stage_plural: "Etapas",
 };
 

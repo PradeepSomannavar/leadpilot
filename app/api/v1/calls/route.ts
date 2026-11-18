@@ -86,7 +86,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const params = Object.fromEntries(new URL(req.url).searchParams.entries());
   const parsed = listCallsQuerySchema.safeParse(params);
   if (!parsed.success) {
-    return fail("validation_failed", "Query inválida.", 422, { requestId, details: parsed.error.flatten() });
+    return fail("validation_failed", "Invalid query.", 422, { requestId, details: parsed.error.flatten() });
   }
   const q = parsed.data;
 
@@ -194,7 +194,7 @@ export async function POST(req: NextRequest): Promise<Response> {
         .eq("id", contatoId)
         .maybeSingle();
       if ((alvo as { is_personal?: boolean } | null)?.is_personal === true) {
-        return fail("forbidden", "Contato marcado como pessoal.", 403, { requestId });
+        return fail("forbidden", "Contact marked as personal.", 403, { requestId });
       }
     }
   }

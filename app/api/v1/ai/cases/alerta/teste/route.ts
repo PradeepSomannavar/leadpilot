@@ -72,7 +72,7 @@ export async function POST(_req: NextRequest): Promise<Response> {
   if (!balde.allowed) {
     return fail(
       "rate_limited",
-      t("Você já mandou três testes nesta hora. Espere um pouco antes do próximo."),
+      t("You've already sent three tests this hour. Wait a bit before the next one."),
       429,
       {
         requestId,
@@ -95,7 +95,7 @@ export async function POST(_req: NextRequest): Promise<Response> {
     .eq("organization_id", orgId)
     .maybeSingle();
   if (error) {
-    return fail("internal_error", t("Não foi possível ler a configuração do aviso."), 500, {
+    return fail("internal_error", t("We couldn't read the alert settings."), 500, {
       requestId,
     });
   }
@@ -108,7 +108,7 @@ export async function POST(_req: NextRequest): Promise<Response> {
   if (!cfg?.channel_session_id) {
     return fail(
       "aviso_nao_configurado",
-      t("Escolha a conexão e o número e salve antes de mandar o teste."),
+      t("Choose the connection and the number and save before sending the test."),
       422,
       { requestId },
     );

@@ -54,12 +54,12 @@ function instante(minutos: number): string {
 function ag(id: string, situacao: SituacaoDoAgendamento, comecaEmMinutos = 120): Agendamento {
   return {
     id,
-    titulo: "Consulta",
+    titulo: "Consultation",
     quemSeraAtendido: `Paciente ${id}`,
     responsavelId: "ana",
     comeca: instante(comecaEmMinutos),
     termina: instante(comecaEmMinutos + 30),
-    tipo: "Consulta",
+    tipo: "Consultation",
     origem: "mcp",
     situacao,
   };

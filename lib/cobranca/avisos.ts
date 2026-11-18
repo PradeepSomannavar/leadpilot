@@ -44,50 +44,50 @@ export function textoDoAviso(
   switch (assunto) {
     case "trial_acabando":
       return {
-        titulo: comData("Seu teste grátis termina em {data}"),
-        corpo: t("Assine em Plano e cobrança para continuar usando sem interrupção."),
+        titulo: comData("Your free trial ends on {data}"),
+        corpo: t("Subscribe in Plan and billing to keep using it without interruption."),
         severidade: "info",
       };
     case "venceu":
       return o.origem === "teste"
         ? {
-            titulo: comData("Seu teste grátis acabou em {data}"),
-            corpo: t("Assine em Plano e cobrança para continuar usando. Sem a assinatura, a conta é suspensa em alguns dias."),
+            titulo: comData("Your free trial ended on {data}"),
+            corpo: t("Subscribe in Plan and billing to keep using it. Without a subscription, the account is suspended in a few days."),
             severidade: "warn",
           }
         : {
-            titulo: comData("Não identificamos o pagamento de {data}"),
-            corpo: t("Se você pagou por boleto, aguarde a compensação (até 1 dia útil). Se ainda não pagou, use o link de pagamento."),
+            titulo: comData("We haven't detected the payment for {data}"),
+            corpo: t("If you paid by bank slip (boleto), wait for clearance (up to 1 business day). If you haven't paid yet, use the payment link."),
             severidade: "warn",
           };
     case "suspende_em_breve":
       // Três destinos, três frases (#2753): quem nunca pagou nada recebe a
       // suspensão do teste, sem a tolerância de 5–30 dias do pagamento atrasado.
       return {
-        titulo: comData("Sua conta será suspensa em {data}"),
+        titulo: comData("Your account will be suspended on {data}"),
         corpo: t(
           o.origem === "cancelamento"
-            ? "Você cancelou a assinatura. Assine de novo em Plano e cobrança para continuar usando."
+            ? "You canceled the subscription. Subscribe again in Plan and billing to keep using it."
             : o.origem === "teste"
-              ? "Seu teste grátis terminou e não identificamos pagamento. Assine em Plano e cobrança até a data da suspensão para manter a conta ativa."
-              : "A suspensão acontece se o pagamento não for confirmado até lá. Pague pelo link para evitar.",
+              ? "Your free trial ended and we haven't detected payment. Subscribe in Plan and billing before the suspension date to keep the account active."
+              : "The suspension happens if the payment isn't confirmed by then. Pay through the link to avoid it.",
         ),
         severidade: "critical",
       };
     case "suspensa":
       return {
-        titulo: o.origem === "teste" ? t("Conta suspensa: o teste grátis terminou") : t("Conta suspensa por falta de pagamento"),
+        titulo: o.origem === "teste" ? t("Account suspended: the free trial ended") : t("Account suspended for non-payment"),
         corpo: t(
           o.origem === "teste"
-            ? "Seu teste grátis acabou sem pagamento, então a conta foi suspensa. Assine em Plano e cobrança para reativar na hora."
-            : "A empresa volta a funcionar sozinha, na hora, assim que o pagamento for confirmado.",
+            ? "Your free trial ended without payment, so the account was suspended. Subscribe in Plan and billing to reactivate right away."
+            : "The company starts working again on its own, right away, as soon as the payment is confirmed.",
         ),
         severidade: "critical",
       };
     case "liberada":
       return {
-        titulo: t("Sua conta foi liberada"),
-        corpo: t("Recebemos o pagamento e tudo voltou a funcionar. As conversas que chegaram durante a suspensão estão na Central, para revisão."),
+        titulo: t("Your account has been released"),
+        corpo: t("We received the payment and everything is working again. Conversations that arrived during the suspension are in the Center, for review."),
         severidade: "info",
       };
   }

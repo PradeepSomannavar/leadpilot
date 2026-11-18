@@ -34,7 +34,7 @@ function ligarHorario(organizationTimezone?: string): TriggerValue {
       organizationTimezone={organizationTimezone}
     />,
   );
-  fireEvent.click(screen.getByLabelText("Só atender em horário de funcionamento"));
+  fireEvent.click(screen.getByLabelText("Only respond during business hours"));
   expect(onChange).toHaveBeenCalledTimes(1);
   return onChange.mock.calls[0]![0] as TriggerValue;
 }

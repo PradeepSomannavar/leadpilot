@@ -126,7 +126,7 @@ describe("fn_create_contact_for_lead", () => {
   it("telefone de contato vivo recusa, e nem o contato nem o vínculo ficam pela metade", () => {
     const antes = contatosDaOrg(ORG_A);
     expect(
-      recusa(ATENDENTE_A, ORG_A, NEGOCIO_FONE_REPETIDO, { name: "Outra", phone_number: FONE_REPETIDO }),
+      recusa(ATENDENTE_A, ORG_A, NEGOCIO_FONE_REPETIDO, { name: "Other", phone_number: FONE_REPETIDO }),
     ).toContain("uniq_contacts_org_phone");
     expect(contatosDaOrg(ORG_A)).toBe(antes);
     expect(vinculoDo(NEGOCIO_FONE_REPETIDO)).toBe("sem");
@@ -143,7 +143,7 @@ describe("fn_create_contact_for_lead", () => {
   });
 
   it("viewer não cria", () => {
-    expect(recusa(LEITOR_A, ORG_A, NEGOCIO_DE_VIZINHO, { name: "Leitura" })).toContain("forbidden");
+    expect(recusa(LEITOR_A, ORG_A, NEGOCIO_DE_VIZINHO, { name: "Read" })).toContain("forbidden");
     expect(vinculoDo(NEGOCIO_DE_VIZINHO)).toBe("sem");
   });
 

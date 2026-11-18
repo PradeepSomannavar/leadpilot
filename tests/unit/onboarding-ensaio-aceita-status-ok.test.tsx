@@ -35,7 +35,7 @@ function ensaiarCom(payload: unknown) {
     })),
   );
   render(<TestarClient nome="Ana" agenteId="ag-1" versaoId="ver-1" />);
-  fireEvent.click(screen.getByRole("button", { name: "Mandar mensagem" }));
+  fireEvent.click(screen.getByRole("button", { name: "Send message" }));
 }
 
 afterEach(() => {

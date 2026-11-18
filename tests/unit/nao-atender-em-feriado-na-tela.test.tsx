@@ -35,14 +35,14 @@ describe("tela do agente: não atender em feriado nacional", () => {
   it("vem desligada", () => {
     render(<TriggerEditor value={COM_HORARIO} onChange={vi.fn()} />);
 
-    expect(screen.getByLabelText("Não atender em feriado nacional")).not.toBeChecked();
+    expect(screen.getByLabelText("Don't serve on national holidays")).not.toBeChecked();
   });
 
   it("ligar grava a chave no horário de funcionamento, sem mexer no resto", () => {
     const onChange = vi.fn();
     render(<TriggerEditor value={COM_HORARIO} onChange={onChange} />);
 
-    fireEvent.click(screen.getByLabelText("Não atender em feriado nacional"));
+    fireEvent.click(screen.getByLabelText("Don't serve on national holidays"));
 
     expect(onChange).toHaveBeenCalledTimes(1);
     const emitido = onChange.mock.calls[0]![0] as TriggerValue;
@@ -60,6 +60,6 @@ describe("tela do agente: não atender em feriado nacional", () => {
       />,
     );
 
-    expect(screen.queryByLabelText("Não atender em feriado nacional")).toBeNull();
+    expect(screen.queryByLabelText("Don't serve on national holidays")).toBeNull();
   });
 });

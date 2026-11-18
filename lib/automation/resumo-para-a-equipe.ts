@@ -83,10 +83,10 @@ export interface EntradaDoResumo {
  */
 export function montarResumoParaAEquipe(entrada: EntradaDoResumo): string {
   const t = (texto: string): string => traduzir(texto, entrada.idioma);
-  const linhas: string[] = [t("Resumo do lead para a equipe")];
+  const linhas: string[] = [t("Lead summary for the team")];
 
   const regra = entrada.regra.trim();
-  if (regra !== "") linhas.push(`${t("Regra")}: ${regra}`);
+  if (regra !== "") linhas.push(`${t("Rule")}: ${regra}`);
   linhas.push("");
 
   // O nome vem do WhatsApp do cliente (quem escreve é ele): mesma régua do
@@ -101,18 +101,18 @@ export function montarResumoParaAEquipe(entrada: EntradaDoResumo): string {
       ? formatarMoeda(entrada.lead.value_cents, (entrada.lead.currency ?? "BRL").toUpperCase())
       : null;
 
-  if (cliente) linhas.push(`${t("Cliente")}: ${cliente}`);
+  if (cliente) linhas.push(`${t("Client")}: ${cliente}`);
   // Mesma fronteira do CHECK `contacts_phone_e164_format`: fora dela, omite.
-  if (PHONE_REGEX.test(telefone)) linhas.push(`${t("Telefone")}: ${telefone}`);
-  if (valor) linhas.push(`${t("Valor")}: ${valor}`);
+  if (PHONE_REGEX.test(telefone)) linhas.push(`${t("Phone")}: ${telefone}`);
+  if (valor) linhas.push(`${t("Value")}: ${valor}`);
 
   // `0` é afirmação, não ausência: testar por truthiness esconderia o piso.
   const pontuacao = entrada.pontuacao;
   if (typeof pontuacao === "number" && Number.isFinite(pontuacao)) {
-    linhas.push(`${t("Pontuação")}: ${Math.max(0, Math.min(100, Math.round(pontuacao)))}%`);
+    linhas.push(`${t("Score")}: ${Math.max(0, Math.min(100, Math.round(pontuacao)))}%`);
   }
 
-  const corpo = sanitizarResumoParaAEquipe(linhas.join("\n"), { marca: t("Resumo automático") });
+  const corpo = sanitizarResumoParaAEquipe(linhas.join("\n"), { marca: t("Automatic summary") });
   const link = entrada.link?.trim() ?? "";
-  return link === "" ? corpo : `${corpo}\n\n${t("Abrir negócio")}: ${link}`;
+  return link === "" ? corpo : `${corpo}\n\n${t("Open deal")}: ${link}`;
 }

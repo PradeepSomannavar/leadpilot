@@ -31,8 +31,8 @@ const SEVERITY_VARIANTS: Record<IncidentSeverity, "error" | "warning" | "info"> 
 };
 
 const SEVERITY_LABELS: Record<IncidentSeverity, string> = {
-  critical: "Crítico",
-  warning: "Atenção",
+  critical: "Critical",
+  warning: "Warning",
   info: "Info",
 };
 
@@ -43,9 +43,9 @@ const STATUS_VARIANTS: Record<IncidentStatus, "neutral" | "info" | "success"> = 
 };
 
 const STATUS_LABELS: Record<IncidentStatus, string> = {
-  open: "Aberto",
-  acknowledged: "Reconhecido",
-  resolved: "Resolvido",
+  open: "Open",
+  acknowledged: "Acknowledged",
+  resolved: "Resolved",
 };
 
 function SeverityBadge({ severity }: { severity: IncidentSeverity }) {
@@ -86,10 +86,10 @@ export function IncidentsTableSkeleton() {
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead className="w-[140px]">{t("Quando")}</TableHead>
-            <TableHead>{t("Tipo")}</TableHead>
+            <TableHead className="w-[140px]">{t("When")}</TableHead>
+            <TableHead>{t("Type")}</TableHead>
             <TableHead className="w-[160px]">Tenant</TableHead>
-            <TableHead className="w-[110px]">{t("Severidade")}</TableHead>
+            <TableHead className="w-[110px]">{t("Severity")}</TableHead>
             <TableHead className="w-[120px]">{t("Status")}</TableHead>
             <TableHead className="w-[60px]" />
           </TableRow>
@@ -133,9 +133,9 @@ export function IncidentsTable({
     return (
       <div className="flex flex-col items-center justify-center gap-3 rounded-md border py-16 text-center text-muted-foreground">
         <Warning size={36} weight="duotone" className="opacity-40" aria-hidden />
-        <p className="text-sm font-medium">{t("Nenhum incidente encontrado")}</p>
+        <p className="text-sm font-medium">{t("No incident found")}</p>
         <p className="max-w-xs text-xs opacity-70">
-          {t("Ajuste os filtros para ver outros incidentes.")}
+          {t("Adjust the filters to see other incidents.")}
         </p>
       </div>
     );
@@ -147,10 +147,10 @@ export function IncidentsTable({
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead className="w-[140px]">{t("Quando")}</TableHead>
-              <TableHead>{t("Tipo")}</TableHead>
+              <TableHead className="w-[140px]">{t("When")}</TableHead>
+              <TableHead>{t("Type")}</TableHead>
               <TableHead className="w-[160px]">Tenant</TableHead>
-              <TableHead className="w-[110px]">{t("Severidade")}</TableHead>
+              <TableHead className="w-[110px]">{t("Severity")}</TableHead>
               <TableHead className="w-[120px]">{t("Status")}</TableHead>
               <TableHead className="w-[60px]" />
             </TableRow>
@@ -180,7 +180,7 @@ export function IncidentsTable({
                     href={`/admin/incidents/${row.id}`}
                     className="text-xs font-medium text-accent hover:underline"
                   >
-                    {t("Ver")}
+                    {t("View")}
                   </Link>
                 </TableCell>
               </TableRow>
@@ -197,7 +197,7 @@ export function IncidentsTable({
             onClick={onLoadMore}
             disabled={isFetchingNextPage}
           >
-            {isFetchingNextPage ? t("Carregando...") : t("Carregar mais")}
+            {isFetchingNextPage ? t("Loading...") : t("Load more")}
           </Button>
         </div>
       )}

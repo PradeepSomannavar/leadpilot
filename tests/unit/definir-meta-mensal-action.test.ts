@@ -39,7 +39,7 @@ vi.mock("@/lib/auth/server", () => ({
     platform_admin_scope: null,
     support: null,
   })),
-  resolveActiveOrg: vi.fn(async () => ({ orgId: ORG, name: "Loja", role: papel })),
+  resolveActiveOrg: vi.fn(async () => ({ orgId: ORG, name: "Store", role: papel })),
   mfaEmDivida: vi.fn(async () => emDivida),
 }));
 

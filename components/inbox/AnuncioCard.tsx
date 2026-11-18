@@ -66,7 +66,7 @@ export function AnuncioCard({
       )}
       <div className="min-w-0 flex-1 space-y-0.5">
         <div className="text-[10px] font-medium uppercase tracking-wide opacity-70">
-          {t("Anúncio da Meta")}
+          {t("Meta ad")}
         </div>
         {anuncio.titulo && <div className="truncate font-semibold">{anuncio.titulo}</div>}
         {anuncio.texto && (
@@ -81,7 +81,7 @@ export function AnuncioCard({
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1 font-medium underline underline-offset-2"
           >
-            {t("Ver anúncio")}
+            {t("View ad")}
             <ArrowSquareOut size={11} aria-hidden />
           </a>
         )}

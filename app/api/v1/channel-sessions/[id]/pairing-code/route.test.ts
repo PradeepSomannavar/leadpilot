@@ -68,7 +68,7 @@ it("rejects invalid path/body and injected org", async () => {
   expect(h.request).not.toHaveBeenCalled();
 });
 it("returns Retry-After on rate limit and does not audit a failed request", async () => {
-  h.request.mockRejectedValue(new PairingCodeError("rate_limited", "Aguarde", 429));
+  h.request.mockRejectedValue(new PairingCodeError("rate_limited", "Please wait", 429));
   const response = await call();
   expect(response.status).toBe(429);
   expect(response.headers.get("retry-after")).toBe("30");

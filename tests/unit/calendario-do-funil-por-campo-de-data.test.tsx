@@ -67,8 +67,8 @@ const FUNIL: Pipeline = {
   vocabulary: {},
   settings: {
     fields: [
-      { key: "data_inicio", label: "Data de início", type: "date" },
-      { key: "data_fim", label: "Data de fim", type: "date" },
+      { key: "data_inicio", label: "Start date", type: "date" },
+      { key: "data_fim", label: "End date", type: "date" },
     ],
   },
 };
@@ -78,7 +78,7 @@ const ETAPAS: Stage[] = [
     id: "etapa-1",
     organization_id: "org-1",
     pipeline_id: "p-2770",
-    name: "Proposta",
+    name: "Proposal",
     slug: "proposta",
     position: 1,
     color: null,
@@ -202,8 +202,8 @@ describe("a escolha do campo de data", () => {
     expect(screen.getByText("Tem data de início")).toBeInTheDocument();
     expect(screen.queryByText("Tem data de fim")).not.toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("combobox", { name: "Campo de data" }));
-    await userEvent.click(await screen.findByRole("option", { name: "Data de fim" }));
+    await userEvent.click(screen.getByRole("combobox", { name: "Date field" }));
+    await userEvent.click(await screen.findByRole("option", { name: "End date" }));
 
     expect(screen.getByText("Tem data de fim")).toBeInTheDocument();
     expect(screen.queryByText("Tem data de início")).not.toBeInTheDocument();
@@ -253,7 +253,7 @@ describe("o agrupamento por dia", () => {
   });
 
   it("sem o segundo campo, é um dia só", () => {
-    const l = negocio("l1", "Evento", { data_inicio: "2026-03-10", data_fim: "2026-03-12" });
+    const l = negocio("l1", "Event", { data_inicio: "2026-03-10", data_fim: "2026-03-12" });
     expect(diasDoNegocio(l, "data_inicio")).toEqual(["2026-03-10"]);
   });
 });

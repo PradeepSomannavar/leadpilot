@@ -46,7 +46,7 @@ async function login(page: Page, email: string, senha: string): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(senha);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app\//, { timeout: PRAZO_SOB_CARGA });
 }
 
@@ -107,20 +107,20 @@ test.describe("construtor de follow-up — a tela não fala em código (W2-LINGU
     // um `reload`, e o custo dele estourou o teto de 240s desta spec, que já
     // abre seis painéis e tira seis capturas.
     const criaModelo = await page.request.post("/api/v1/message-templates", {
-      data: { title: `E2E Linguagem ${Date.now()}`, body: "Oi {{nome}}, tudo bem?" },
+      data: { title: `E2E Linguagem ${Date.now()}`, body: "Hi {{nome}}, how are you?" },
     });
     expect(criaModelo.status(), "o seletor de modelo só existe se houver ao menos um").toBe(201);
 
     await page.goto("/app/ai/followups");
     const nomeDoFluxo = `E2E Linguagem ${Date.now()}`;
-    await page.getByRole("button", { name: "Novo fluxo" }).click();
+    await page.getByRole("button", { name: "New flow" }).click();
     const dialogo = page.getByRole("dialog");
-    const campoNome = dialogo.getByLabel("Nome");
+    const campoNome = dialogo.getByLabel("Name");
     // O Radix anima a abertura; um fill() antes do foco é engolido.
     await expect(campoNome).toBeFocused({ timeout: PRAZO_SOB_CARGA });
     await campoNome.fill(nomeDoFluxo);
     await expect(campoNome).toHaveValue(nomeDoFluxo);
-    await dialogo.getByRole("button", { name: "Criar fluxo" }).click();
+    await dialogo.getByRole("button", { name: "Create flow" }).click();
     await expect(dialogo).not.toBeVisible({ timeout: PRAZO_SOB_CARGA });
 
     await page.locator("li", { hasText: nomeDoFluxo }).getByRole("link").click();

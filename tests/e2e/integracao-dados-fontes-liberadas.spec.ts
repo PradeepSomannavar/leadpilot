@@ -158,9 +158,9 @@ test.describe("Painel — o que o assistente pode ver", () => {
     creds = await loginComoAdmin(page, creds);
     await page.goto(urlDoPainel());
     await expect(
-      page.getByText("Falta escolher o que o assistente pode ler. Até lá, ele não enxerga nada deste banco."),
+      page.getByText("You still need to choose what the assistant can read. Until then, it doesn't see anything in this database."),
     ).toBeVisible();
-    await expect(page.getByText("Nada liberado")).toBeVisible();
+    await expect(page.getByText("Nothing allowed")).toBeVisible();
     await page.screenshot({ path: evidencia("01-vazio.png") });
   });
 
@@ -169,13 +169,13 @@ test.describe("Painel — o que o assistente pode ver", () => {
     creds = await loginComoAdmin(page, creds);
     await page.goto(urlDoPainel());
     await page.getByRole("checkbox", { name: "Liberar public.pedidos" }).click();
-    await page.getByRole("button", { name: "Detalhes" }).click();
+    await page.getByRole("button", { name: "Details" }).click();
     const telefone = page.getByRole("checkbox", { name: "telefone" });
     await expect(telefone).toBeChecked();
     await expect(telefone).toBeDisabled();
-    await page.getByPlaceholder("Ex.: pedidos dos clientes, com status e valor").fill("pedidos dos clientes");
-    await page.getByRole("button", { name: "Salvar" }).click();
-    await expect(page.getByText("Lista salva. O assistente já usa a nova lista.")).toBeVisible();
+    await page.getByPlaceholder("E.g.: customer orders, with status and amount").fill("pedidos dos clientes");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByText("List saved. The assistant is already using the new list.")).toBeVisible();
     await page.screenshot({ path: evidencia("02-marcada.png") });
 
     const linha = await lerLinhaDoBanco();
@@ -190,7 +190,7 @@ test.describe("Painel — o que o assistente pode ver", () => {
     creds = await loginComoAdmin(page, creds);
     await page.goto(urlDoPainel());
     await expect(page.getByRole("checkbox", { name: "Liberar public.pedidos" })).toBeChecked();
-    await expect(page.getByText("1 tabela liberada")).toBeVisible();
+    await expect(page.getByText("1 table allowed")).toBeVisible();
     await page.reload();
     await expect(page.getByRole("checkbox", { name: "Liberar public.pedidos" })).toBeChecked();
     const caixa = await page.locator("aside").first().boundingBox();
@@ -201,18 +201,18 @@ test.describe("Painel — o que o assistente pode ver", () => {
     await simularCatalogo(page);
     creds = await loginComoAdmin(page, creds);
     await page.goto(urlDoPainel());
-    await page.getByRole("radio", { name: "Tudo que o usuário do banco enxerga" }).click();
+    await page.getByRole("radio", { name: "Everything the database user sees" }).click();
     await expect(
-      page.getByText("O assistente enxerga todas as tabelas que o usuário do banco enxerga."),
+      page.getByText("The assistant sees all the tables the database user sees."),
     ).toBeVisible();
     await expect(page.getByRole("checkbox", { name: "Liberar public.pedidos" })).toHaveCount(0);
-    await page.getByRole("button", { name: "Salvar" }).click();
-    await expect(page.getByText("Lista salva. O assistente já usa a nova lista.")).toBeVisible();
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByText("List saved. The assistant is already using the new list.")).toBeVisible();
     await page.screenshot({ path: evidencia("03-modo-tudo.png") });
     expect((await lerLinhaDoBanco()).source_mode).toBe("all");
 
-    await page.getByRole("radio", { name: "Só o que eu marcar (recomendado)" }).click();
-    await page.getByRole("button", { name: "Salvar" }).click();
+    await page.getByRole("radio", { name: "Only what I check (recommended)" }).click();
+    await page.getByRole("button", { name: "Save" }).click();
     // O aviso do primeiro salvamento ainda pode estar na tela: espere o BANCO mudar, não o aviso.
     await expect.poll(async () => (await lerLinhaDoBanco()).source_mode, { timeout: 15_000 }).toBe("list");
     const volta = await lerLinhaDoBanco();
@@ -226,13 +226,13 @@ test.describe("Painel — o que o assistente pode ver", () => {
     await page.goto("/login");
     await page.locator("#email").fill(creds.users.viewer!.email);
     await page.locator("#password").fill(creds.password);
-    await page.getByRole("button", { name: "Entrar", exact: true }).click();
+    await page.getByRole("button", { name: "Log in", exact: true }).click();
     await page.waitForURL(/\/app/, { timeout: 30_000 });
     await page.goto(urlDoPainel());
     await expect(page.getByText("public.pedidos")).toBeVisible();
     await expect(page.getByText("pedidos dos clientes")).toBeVisible();
     await expect(page.locator("#fontes input[type=checkbox]")).toHaveCount(0);
-    await expect(page.locator("#fontes").getByRole("button", { name: "Salvar" })).toHaveCount(0);
+    await expect(page.locator("#fontes").getByRole("button", { name: "Save" })).toHaveCount(0);
     expect(chamadas.catalog).toBe(0);
     await page.screenshot({ path: evidencia("04-somente-leitura.png") });
   });
@@ -242,6 +242,6 @@ test.describe("Painel — o que o assistente pode ver", () => {
     creds = await loginComoAdmin(page, creds);
     await page.goto("/app/integracao-dados");
     const cartao = page.locator("div.p-4", { has: page.getByRole("link", { name: NOME_DA_CONEXAO }) });
-    await expect(cartao.getByText("1 tabela liberada")).toBeVisible();
+    await expect(cartao.getByText("1 table allowed")).toBeVisible();
   });
 });

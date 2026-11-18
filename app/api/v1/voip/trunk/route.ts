@@ -68,12 +68,12 @@ export async function PUT(req: NextRequest): Promise<Response> {
   try {
     rawBody = await req.json();
   } catch {
-    return fail("invalid_request", "Body JSON inválido.", 400, { requestId });
+    return fail("invalid_request", "Invalid JSON body.", 400, { requestId });
   }
 
   const parsed = putSchema.safeParse(rawBody);
   if (!parsed.success) {
-    return fail("validation_failed", "Campos inválidos.", 422, { requestId, details: parsed.error.flatten() });
+    return fail("validation_failed", "Invalid fields.", 422, { requestId, details: parsed.error.flatten() });
   }
   const input = parsed.data;
 

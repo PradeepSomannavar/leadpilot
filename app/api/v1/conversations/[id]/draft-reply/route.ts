@@ -27,7 +27,7 @@ async function context(ctx: Ctx, requestId: string) {
     .eq("id", id)
     .maybeSingle();
   if (!conversation)
-    return { response: fail("not_found", t("Conversa não encontrada."), 404, { requestId }) } as const;
+    return { response: fail("not_found", t("Conversation not found."), 404, { requestId }) } as const;
   return { auth, conversation, t } as const;
 }
 export async function GET(_req: NextRequest, ctx: Ctx) {
@@ -53,7 +53,7 @@ export async function POST(_req: NextRequest, ctx: Ctx) {
     id: conversationId,
   } = c.conversation;
   if (!contactId || !channelId)
-    return fail("unprocessable", c.t("Conversa sem contato/canal."), 422, { requestId });
+    return fail("unprocessable", c.t("Conversation has no contact/channel."), 422, { requestId });
   try {
     const draft = await generateReplyDraft(getRequestPool(), requestTurnDeps(), {
       organizationId: c.auth.org.orgId,

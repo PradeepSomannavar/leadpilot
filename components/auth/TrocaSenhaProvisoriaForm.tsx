@@ -49,15 +49,15 @@ export function TrocaSenhaProvisoriaForm() {
     void enviar(() => trocarSenhaProvisoria(values), (res) => {
       if (!res) return;
       if (res.error === "same_password") {
-        setServerError(t("A senha nova precisa ser diferente da que você usou para entrar."));
+        setServerError(t("The new password must be different from the one you used to sign in."));
       } else if (res.error === "not_required") {
-        setServerError(t("Sua senha já foi trocada. Entre novamente com a senha nova."));
+        setServerError(t("Your password has already been changed. Sign in again with the new password."));
       } else if (res.error === "session_expired") {
-        setServerError(t("Sua sessão expirou. Entre novamente com a senha que você recebeu."));
+        setServerError(t("Your session expired. Sign in again with the password you received."));
       } else if (res.error === "validation_error") {
-        setServerError(t("Dados inválidos. Confira os campos."));
+        setServerError(t("Invalid data. Check the fields."));
       } else {
-        setServerError(t("Não foi possível trocar a senha agora. Tente novamente."));
+        setServerError(t("We couldn't change the password right now. Try again."));
       }
     });
   };
@@ -71,7 +71,7 @@ export function TrocaSenhaProvisoriaForm() {
       noValidate
     >
       <div className="space-y-1.5">
-        <Label htmlFor="password">{t("Nova senha")}</Label>
+        <Label htmlFor="password">{t("New password")}</Label>
         <div className="relative">
           <Input
             id="password"
@@ -85,7 +85,7 @@ export function TrocaSenhaProvisoriaForm() {
           <button
             type="button"
             className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:outline-hidden focus-visible:ring-inset"
-            aria-label={t(showPassword ? "Ocultar nova senha" : "Mostrar nova senha")}
+            aria-label={t(showPassword ? "Hide new password" : "Show new password")}
             aria-pressed={showPassword}
             onClick={() => setShowPassword((visible) => !visible)}
           >
@@ -98,7 +98,7 @@ export function TrocaSenhaProvisoriaForm() {
         <PasswordStrength password={password} />
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor="password_confirm">{t("Confirmar nova senha")}</Label>
+        <Label htmlFor="password_confirm">{t("Confirm new password")}</Label>
         <div className="relative">
           <Input
             id="password_confirm"
@@ -112,7 +112,7 @@ export function TrocaSenhaProvisoriaForm() {
             type="button"
             className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:outline-hidden focus-visible:ring-inset"
             aria-label={t(
-              showPasswordConfirm ? "Ocultar confirmação da senha" : "Mostrar confirmação da senha",
+              showPasswordConfirm ? "Hide password confirmation" : "Show password confirmation",
             )}
             aria-pressed={showPasswordConfirm}
             onClick={() => setShowPasswordConfirm((visible) => !visible)}
@@ -135,7 +135,7 @@ export function TrocaSenhaProvisoriaForm() {
       )}
       {semResposta && <AvisoSemResposta />}
       <Button type="submit" className="w-full" disabled={isPending}>
-        {isPending ? t("Salvando...") : t("Trocar senha e entrar")}
+        {isPending ? t("Saving...") : t("Change password and sign in")}
       </Button>
     </form>
   );

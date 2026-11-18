@@ -309,14 +309,14 @@ function CreateOrMoveLeadForm({
   return (
     <div className="grid gap-2 sm:grid-cols-2">
       <div className="space-y-1">
-        <Label>{t("Funil")}</Label>
+        <Label>{t("Pipeline")}</Label>
         <Select
           value={config.pipeline_id}
           onValueChange={(v) => onChange({ pipeline_id: v, stage_id: "" })}
           disabled={pipelinesLoading}
         >
           <SelectTrigger>
-            <SelectValue placeholder={t("Escolha o funil")} />
+            <SelectValue placeholder={t("Choose the pipeline")} />
           </SelectTrigger>
           <SelectContent>
             {pipelines.map((p) => (
@@ -328,7 +328,7 @@ function CreateOrMoveLeadForm({
         </Select>
       </div>
       <div className="space-y-1">
-        <Label>{t("Etapa")}</Label>
+        <Label>{t("Stage")}</Label>
         <Select
           value={config.stage_id}
           onValueChange={(v) => {
@@ -345,7 +345,7 @@ function CreateOrMoveLeadForm({
         >
           <SelectTrigger>
             <SelectValue
-              placeholder={config.pipeline_id ? t("Escolha a etapa") : t("Escolha o funil primeiro")}
+              placeholder={config.pipeline_id ? t("Choose the stage") : t("Choose the pipeline first")}
             />
           </SelectTrigger>
           <SelectContent>
@@ -359,13 +359,13 @@ function CreateOrMoveLeadForm({
       </div>
       {etapaDePerda ? (
         <div className="space-y-1 sm:col-span-2">
-          <Label htmlFor={`motivo-da-perda-${config.stage_id}`}>{t("Motivo da perda")}</Label>
+          <Label htmlFor={`motivo-da-perda-${config.stage_id}`}>{t("Loss reason")}</Label>
           <Select
             value={config.lost_reason ?? ""}
             onValueChange={(v) => onChange({ ...config, lost_reason: v })}
           >
             <SelectTrigger id={`motivo-da-perda-${config.stage_id}`}>
-              <SelectValue placeholder={t("Escolha o motivo da perda")} />
+              <SelectValue placeholder={t("Choose the loss reason")} />
             </SelectTrigger>
             <SelectContent>
               {motivos.map((opcao) => (
@@ -380,7 +380,7 @@ function CreateOrMoveLeadForm({
             </SelectContent>
           </Select>
           <p className="text-xs text-muted-foreground">
-            {t("Esta etapa fecha o negócio como perdido: a automação precisa dizer por quê.")}
+            {t("This stage closes the deal as lost: the automation needs to say why.")}
           </p>
         </div>
       ) : null}
@@ -404,7 +404,7 @@ function CreateOrMoveLeadForm({
  */
 function atalhosDaAutomacao(settings: unknown, t: ReturnType<typeof useT>): AtalhoDeVariavel[] {
   return [
-    { chave: "lead.title", rotulo: t("Título do lead"), grupo: "campo-do-negocio" },
+    { chave: "lead.title", rotulo: t("Lead title"), grupo: "campo-do-negocio" },
     ...camposDoFunil(settings as Parameters<typeof camposDoFunil>[0]).map((f) => ({
       chave: f.key,
       rotulo: f.label,
@@ -448,31 +448,31 @@ function SendWhatsappForm({
   return (
     <div className="space-y-2">
       <div className="space-y-1">
-        <Label>{t("Número de WhatsApp")}</Label>
+        <Label>{t("WhatsApp number")}</Label>
         <Select
           value={config.channel_session_id}
           onValueChange={(v) => onChange({ ...config, channel_session_id: v })}
         >
           <SelectTrigger>
-            <SelectValue placeholder={t("Escolha o número")} />
+            <SelectValue placeholder={t("Choose the number")} />
           </SelectTrigger>
           <SelectContent>
             {(sessions ?? []).map((s) => (
               <SelectItem key={s.id} value={s.id} disabled={s.status !== "WORKING"}>
-                {channelLabel(s) + (s.status !== "WORKING" ? t(" — desconectado") : "")}
+                {channelLabel(s) + (s.status !== "WORKING" ? t(" — disconnected") : "")}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
         {(sessions ?? []).some((s) => s.status !== "WORKING") ? (
           <p className="text-xs text-muted-foreground">
-            {t("Números desconectados aparecem desabilitados — reconecte em Conexões antes de usar.")}
+            {t("Disconnected numbers appear disabled — reconnect in Connections before using them.")}
           </p>
         ) : null}
       </div>
       <div className="space-y-1">
         <div className="flex items-center justify-between gap-2">
-          <Label>{t("Mensagem")}</Label>
+          <Label>{t("Message")}</Label>
           <SeletorDeVariavel fonte="automacao" onInserir={insertVar} extras={atalhos} />
         </div>
         <Textarea
@@ -480,18 +480,18 @@ function SendWhatsappForm({
           rows={4}
           value={config.template}
           onChange={(e) => onChange({ ...config, template: e.target.value })}
-          placeholder={t("Oi {{nome}}, tudo bem?")}
+          placeholder={t("Hi {{nome}}, how are you?")}
         />
         <PreviaComValores texto={config.template} fonte="automacao" />
         <p className="text-xs text-muted-foreground">
           {/* NÃO cravar "7h e 22h": a janela passou a vir dos ajustes DO NÚMERO
               (Conexões), no fuso da sua organização, e quem a mudou lá veria a
               tela continuar prometendo outro horário. Rótulo visível é contrato. */}
-          {t("Respeitamos a janela de envio e o limite diário configurados para esse número em Conexões — fora da janela, a mensagem espera a próxima.")}
+          {t("We respect the sending window and daily limit set for that number in Connections — outside the window, the message waits for the next one.")}
         </p>
       </div>
       <div className="space-y-1">
-        <Label htmlFor={midiaId}>{t("Imagem, vídeo, áudio ou documento (opcional)")}</Label>
+        <Label htmlFor={midiaId}>{t("Image, video, audio or document (optional)")}</Label>
         <Input
           id={midiaId}
           type="url"
@@ -500,7 +500,7 @@ function SendWhatsappForm({
           placeholder="https://…/oferta.pdf"
         />
         <p className="text-xs text-muted-foreground">
-          {t("Com uma imagem, um vídeo, um áudio ou um documento, a mensagem acima vira a legenda do arquivo (o áudio sai como mensagem de voz, sem legenda — o texto não vai junto). Em número oficial, fora da janela de 24h a mídia não sai — só um modelo aprovado.")}
+          {t("With an image, a video, an audio or a document, the message above becomes the file's caption (audio goes out as a voice message, without a caption — the text isn't sent with it). On an official number, outside the 24h window media doesn't go out — only an approved template.")}
         </p>
       </div>
       {/* #3813 — a escolha da agenda DESTE passo. */}
@@ -553,7 +553,7 @@ function SendEmailForm({
     // e-mail de propósito: no WhatsApp da equipe o corpo É o resumo, sem
     // modelo. `{{resumo}}` entra no contexto em `send-email.ts` e o resolvedor
     // a lê de lá; não é variável de CRM, por isso não está no catálogo.
-    { chave: "resumo", rotulo: t("Resumo do negócio"), grupo: "acao" },
+    { chave: "resumo", rotulo: t("Deal summary"), grupo: "acao" },
   ];
 
   const insertVar = (token: string) => {
@@ -573,7 +573,7 @@ function SendEmailForm({
     <div className="space-y-2">
       <div className="grid gap-2 sm:grid-cols-2">
         <div className="space-y-1">
-          <Label>{t("Destinatário")}</Label>
+          <Label>{t("Recipient")}</Label>
           <Select
             value={config.destinatario}
             onValueChange={(v) =>
@@ -584,47 +584,47 @@ function SendEmailForm({
             }
           >
             <SelectTrigger>
-              <SelectValue placeholder={t("Escolha quem recebe")} />
+              <SelectValue placeholder={t("Choose who receives")} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="contato">{t("E-mail do contato")}</SelectItem>
-              <SelectItem value="dono_do_lead">{t("E-mail do responsável do negócio")}</SelectItem>
-              <SelectItem value="membro_da_equipe">{t("E-mail de uma pessoa da equipe")}</SelectItem>
-              <SelectItem value="fixo">{t("Endereço fixo")}</SelectItem>
+              <SelectItem value="contato">{t("Contact's email")}</SelectItem>
+              <SelectItem value="dono_do_lead">{t("Deal owner's email")}</SelectItem>
+              <SelectItem value="membro_da_equipe">{t("A team member's email")}</SelectItem>
+              <SelectItem value="fixo">{t("Fixed address")}</SelectItem>
             </SelectContent>
           </Select>
         </div>
         <div className="space-y-1">
-          <Label>{t("Assunto")}</Label>
+          <Label>{t("Subject")}</Label>
           <Input
             value={config.assunto}
             onChange={(e) => onChange({ ...config, assunto: e.target.value })}
-            placeholder={t("Sua viagem para {{destino}}")}
+            placeholder={t("Your trip to {{destino}}")}
           />
         </div>
       </div>
       {config.destinatario === "fixo" ? (
         <div className="space-y-1">
-          <Label>{t("Endereço de e-mail")}</Label>
+          <Label>{t("Email address")}</Label>
           <Input
             value={config.email_fixo}
             onChange={(e) => onChange({ ...config, email_fixo: e.target.value })}
             placeholder="nome@empresa.com"
           />
           <p className="text-xs text-muted-foreground">
-            {t("Um endereço fixo recebe todos os envios desta regra.")}
+            {t("A fixed address receives every send from this rule.")}
           </p>
         </div>
       ) : null}
       {config.destinatario === "membro_da_equipe" ? (
         <div className="space-y-1">
-          <Label>{t("Pessoa da equipe")}</Label>
+          <Label>{t("Team member")}</Label>
           <Select
             value={config.membro_id}
             onValueChange={(v) => onChange({ ...config, membro_id: v })}
           >
             <SelectTrigger>
-              <SelectValue placeholder={t("Escolha quem recebe")} />
+              <SelectValue placeholder={t("Choose who receives")} />
             </SelectTrigger>
             <SelectContent>
               {(membros ?? []).map((m) => (
@@ -636,14 +636,14 @@ function SendEmailForm({
           </Select>
           <p className="text-xs text-muted-foreground">
             {t(
-              "A pessoa recebe no e-mail cadastrado no acesso dela, e o vínculo com a empresa é conferido no momento do envio.",
+              "The person receives it at the email registered in their login, and their link to the company is checked at send time.",
             )}
           </p>
         </div>
       ) : null}
       <div className="space-y-1">
         <div className="flex items-center justify-between gap-2">
-          <Label>{t("Corpo do e-mail")}</Label>
+          <Label>{t("Email body")}</Label>
           <SeletorDeVariavel fonte="automacao" onInserir={insertVar} extras={atalhos} />
         </div>
         <Textarea
@@ -651,43 +651,43 @@ function SendEmailForm({
           rows={5}
           value={config.corpo}
           onChange={(e) => onChange({ ...config, corpo: e.target.value })}
-          placeholder={t("Oi {{nome}}, tudo bem?")}
+          placeholder={t("Hi {{nome}}, how are you?")}
         />
         <PreviaComValores texto={config.corpo} fonte="automacao" />
       </div>
       <div className="space-y-1">
-        <Label>{t("Formato do corpo")}</Label>
+        <Label>{t("Body format")}</Label>
         <Select value={config.formato || "texto"} onValueChange={(v) => onChange({ ...config, formato: v })}>
           <SelectTrigger>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="texto">{t("Texto simples")}</SelectItem>
-            <SelectItem value="html">{t("HTML simples")}</SelectItem>
+            <SelectItem value="texto">{t("Plain text")}</SelectItem>
+            <SelectItem value="html">{t("Simple HTML")}</SelectItem>
           </SelectContent>
         </Select>
       </div>
       <p className="text-xs text-muted-foreground">
         {t(
-          "As variáveis do WhatsApp valem aqui: {{nome}}, {{primeiro_nome}}, {{lead.title}} e os campos do formulário como {{destino}}.",
+          "The WhatsApp variables work here: {{nome}}, {{primeiro_nome}}, {{lead.title}} and form fields like {{destino}}.",
         )}
       </p>
       <p className="text-xs text-muted-foreground">
-        {t('Para não depender do dado, ponha um texto de reserva: {{primeiro_nome|"aluno"}}.')}
+        {t('To avoid depending on the data, add fallback text: {{primeiro_nome|"student"}}.')}
       </p>
       <p className="text-xs text-muted-foreground">
-        {t("Para escrever uma data no formato do cliente, use {{campo|data}}.")}
+        {t("To write a date in the customer's format, use {{campo|data}}.")}
       </p>
       <p className="text-xs text-muted-foreground">
-        {t("Para a linha sumir quando o campo estiver vazio, envolva-a: {{#campo}}rótulo {{campo}}{{/campo}}.")}
+        {t("To make the line disappear when the field is empty, wrap it: {{#campo}}label {{campo}}{{/campo}}.")}
       </p>
       <p className="text-xs text-muted-foreground">
         {t(
-          "A variável Resumo do negócio leva o nome da regra, o cliente, o telefone, o valor, a pontuação e um atalho para o negócio no CRM (quando a instalação tem endereço público), e nada do que foi conversado com o cliente. O resto do corpo vai como você escrever, inclusive as outras variáveis.",
+          "The Deal summary variable carries the rule name, the customer, the phone, the value, the score and a shortcut to the deal in the CRM (when the installation has a public address), and nothing that was said in the conversation with the customer. The rest of the body goes out as you write it, including the other variables.",
         )}
       </p>
       <p className="text-xs text-muted-foreground">
-        {t("O envio usa o e-mail configurado em Admin › E-mail (SMTP ou Resend).")}
+        {t("The send uses the email configured in Admin › Email (SMTP or Resend).")}
       </p>
     </div>
   );
@@ -724,42 +724,42 @@ function SendAiMessageForm({
   return (
     <div className="space-y-3">
       <div className="space-y-1">
-        <Label>{t("Qual agente escreve")}</Label>
+        <Label>{t("Which agent writes")}</Label>
         <Select
           value={config.agent_id}
           onValueChange={(v) => onChange({ ...config, agent_id: v })}
         >
           <SelectTrigger>
-            <SelectValue placeholder={t("Escolha o agente")} />
+            <SelectValue placeholder={t("Choose the agent")} />
           </SelectTrigger>
           <SelectContent>
             {(agentes ?? []).map((a) => (
               <SelectItem key={a.id} value={a.id} disabled={!a.published_version_id}>
-                {a.name + (a.published_version_id ? "" : t(" — não publicado"))}
+                {a.name + (a.published_version_id ? "" : t(" — not published"))}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
         <p className="text-xs text-muted-foreground">
           {semPublicado
-            ? t("Nenhum agente está publicado. Publique um em Agentes de IA para poder usá-lo aqui.")
-            : t("Ele escreve com o mesmo tom e o mesmo conhecimento que usa no atendimento.")}
+            ? t("No agent is published. Publish one in AI Agents to be able to use it here.")
+            : t("It writes with the same tone and the same knowledge it uses in support.")}
         </p>
       </div>
 
       <div className="space-y-1">
-        <Label>{t("Número de WhatsApp")}</Label>
+        <Label>{t("WhatsApp number")}</Label>
         <Select
           value={config.channel_session_id}
           onValueChange={(v) => onChange({ ...config, channel_session_id: v })}
         >
           <SelectTrigger>
-            <SelectValue placeholder={t("Escolha o número")} />
+            <SelectValue placeholder={t("Choose the number")} />
           </SelectTrigger>
           <SelectContent>
             {(sessions ?? []).map((s) => (
               <SelectItem key={s.id} value={s.id} disabled={s.status !== "WORKING"}>
-                {channelLabel(s) + (s.status !== "WORKING" ? t(" — desconectado") : "")}
+                {channelLabel(s) + (s.status !== "WORKING" ? t(" — disconnected") : "")}
               </SelectItem>
             ))}
           </SelectContent>
@@ -767,7 +767,7 @@ function SendAiMessageForm({
       </div>
 
       <div className="space-y-1">
-        <Label htmlFor="ai-instruction">{t("O que a IA deve fazer com os dados")}</Label>
+        <Label htmlFor="ai-instruction">{t("What the AI should do with the data")}</Label>
         <Textarea
           id="ai-instruction"
           rows={4}
@@ -775,11 +775,11 @@ function SendAiMessageForm({
           value={config.instruction}
           onChange={(e) => onChange({ ...config, instruction: e.target.value })}
           placeholder={t(
-            "Ex.: Agradeça o interesse citando o segmento que a pessoa informou, mostre em uma frase como a gente resolve a dificuldade que ela descreveu, e pergunte qual o melhor horário para conversar.",
+            "E.g.: Thank them for their interest, mentioning the segment they gave, show in one sentence how we solve the difficulty they described, and ask what the best time to talk is.",
           )}
         />
         <p className="text-xs text-muted-foreground">
-          {t("O agente já sabe que é a PRIMEIRA mensagem, logo depois de a pessoa preencher o formulário, e recebe todos os campos que ela respondeu. Aqui você diz o que fazer com eles — quanto mais concreto, melhor a mensagem.")}
+          {t("The agent already knows this is the FIRST message, right after the person fills out the form, and it receives every field they answered. Here you say what to do with them — the more concrete, the better the message.")}
         </p>
       </div>
 
@@ -815,7 +815,7 @@ function AddTagForm({
     <div className="space-y-2">
       <div className="space-y-1">
         <Label htmlFor={tirar ? "remove-tag-tags" : "add-tag-tags"}>
-          {tirar ? t("Tags para tirar (separadas por vírgula)") : t("Tags (separadas por vírgula)")}
+          {tirar ? t("Tags to remove (comma-separated)") : t("Tags (comma-separated)")}
         </Label>
         <Input
           id={tirar ? "remove-tag-tags" : "add-tag-tags"}
@@ -830,14 +830,14 @@ function AddTagForm({
             // aqui apagaria a metade da tela que o operador acabou de preencher.
             onChange({ ...config, tags });
           }}
-          placeholder={t("boas-vindas, novo-lead")}
+          placeholder={t("welcome, new-lead")}
         />
       </div>
       {!tirar && (
         <fieldset className="space-y-2 rounded-md border p-3">
-          <legend className="px-1 text-sm font-medium">{t("Etiquetas automáticas do Google Ads (opcional)")}</legend>
+          <legend className="px-1 text-sm font-medium">{t("Automatic Google Ads tags (optional)")}</legend>
           <p className="text-xs text-muted-foreground">
-            {t("Escolha os dados de origem que viram etiquetas. Só se aplica a negócios identificados como Google Ads; campos ausentes são ignorados.")}
+            {t("Choose the source data that become tags. It only applies to deals identified as Google Ads; missing fields are ignored.")}
           </p>
           <div className="flex flex-wrap gap-x-4 gap-y-2">
             {CAMPOS_DE_ETIQUETA_GOOGLE_ADS.map((campo) => {
@@ -862,12 +862,12 @@ function AddTagForm({
             })}
           </div>
           <p className="text-xs text-muted-foreground">
-            {t("Até dez etiquetas no total, com até 60 caracteres cada. O nome inclui o ID quando disponível; nomes longos usam só o ID ou são ignorados.")}
+            {t("Up to ten tags in total, up to 60 characters each. The name includes the ID when available; long names use only the ID or are ignored.")}
           </p>
         </fieldset>
       )}
       <div className="space-y-1">
-        <Label>{tirar ? t("De onde tirar") : t("Destino da etiqueta")}</Label>
+        <Label>{tirar ? t("Where to remove from") : t("Tag destination")}</Label>
         <Select
           value={config.destino ?? "card"}
           onValueChange={(v) => onChange({ ...config, destino: v as "card" | "contato" })}
@@ -876,15 +876,15 @@ function AddTagForm({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="card">{tirar ? t("Do card") : t("Card (comportamento atual)")}</SelectItem>
-            <SelectItem value="contato">{tirar ? t("Do contato do lead") : t("Contato do lead")}</SelectItem>
+            <SelectItem value="card">{tirar ? t("From the card") : t("Card (current behavior)")}</SelectItem>
+            <SelectItem value="contato">{tirar ? t("From the lead's contact") : t("Lead contact")}</SelectItem>
           </SelectContent>
         </Select>
         {config.destino === "contato" && (
           <p className="text-xs text-muted-foreground">
             {tirar
-              ? t("Sem contato vinculado, nenhuma etiqueta é tirada.")
-              : t("Sem contato vinculado, a etiqueta não é aplicada.")}
+              ? t("Without a linked contact, no tag is removed.")
+              : t("With no linked contact, the tag is not applied.")}
           </p>
         )}
       </div>
@@ -933,12 +933,12 @@ function FilaDoRodizio({
   return (
     <div className="space-y-2">
   <div className="space-y-1">
-    <Label>{doFallback ? t("Fila do rodízio do fallback") : t("Fila do rodízio")}</Label>
+    <Label>{doFallback ? t("Fallback round-robin queue") : t("Rotation queue")}</Label>
     <p className="text-xs text-muted-foreground">
-      {t("Cada lead vai para a próxima pessoa da fila, nesta ordem. Quem está pausado é pulado sem sair da fila.")}
+      {t("Each lead goes to the next person in the queue, in this order. Anyone paused is skipped without leaving the queue.")}
     </p>
     {fila.length === 0 ? (
-      <p className="text-xs text-muted-foreground">{t("Ninguém na fila ainda. Adicione pelo menos uma pessoa.")}</p>
+      <p className="text-xs text-muted-foreground">{t("No one in the queue yet. Add at least one person.")}</p>
     ) : (
       <ol className="space-y-1" data-testid="fila-do-rodizio" aria-busy={carregandoMembros}>
         {fila.map((pessoa, i) => {
@@ -964,7 +964,7 @@ function FilaDoRodizio({
                   </span>
                 )}
                 {pessoa.pausado ? (
-                  <span className="shrink-0 text-xs text-muted-foreground">{t("pausado")}</span>
+                  <span className="shrink-0 text-xs text-muted-foreground">{t("paused")}</span>
                 ) : null}
               </div>
               <div className="ml-auto flex shrink-0 items-center">
@@ -972,7 +972,7 @@ function FilaDoRodizio({
                   type="button"
                   variant="ghost"
                   size="icon"
-                  aria-label={`${t("Subir na fila")}: ${nome}`}
+                  aria-label={`${t("Move up in the queue")}: ${nome}`}
                   disabled={i === 0}
                   onClick={() => trocar(i, i - 1)}
                 >
@@ -982,7 +982,7 @@ function FilaDoRodizio({
                   type="button"
                   variant="ghost"
                   size="icon"
-                  aria-label={`${t("Descer na fila")}: ${nome}`}
+                  aria-label={`${t("Move down in the queue")}: ${nome}`}
                   disabled={i === fila.length - 1}
                   onClick={() => trocar(i, i + 1)}
                 >
@@ -992,7 +992,7 @@ function FilaDoRodizio({
                   type="button"
                   variant="ghost"
                   size="icon"
-                  aria-label={`${pessoa.pausado ? t("Voltar ao rodízio") : t("Pausar no rodízio")}: ${nome}`}
+                  aria-label={`${pessoa.pausado ? t("Back to the rotation") : t("Pause in the rotation")}: ${nome}`}
                   onClick={() => aoMudarFila(fila.map((p, k) => (k === i ? { ...p, pausado: !p.pausado } : p)))}
                 >
                   {pessoa.pausado ? <Play size={16} aria-hidden /> : <Pause size={16} aria-hidden />}
@@ -1001,7 +1001,7 @@ function FilaDoRodizio({
                   type="button"
                   variant="ghost"
                   size="icon"
-                  aria-label={`${t("Tirar da fila")}: ${nome}`}
+                  aria-label={`${t("Remove from the queue")}: ${nome}`}
                   onClick={() => aoMudarFila(fila.filter((_, k) => k !== i))}
                 >
                   <X size={16} aria-hidden />
@@ -1015,10 +1015,10 @@ function FilaDoRodizio({
   </div>
   {foraDaFila.length > 0 ? (
     <div className="space-y-1">
-      <Label>{t("Adicionar à fila")}</Label>
+      <Label>{t("Add to the queue")}</Label>
       <Select value="" onValueChange={(v) => aoMudarFila([...fila, { user_id: v, pausado: false }])}>
         <SelectTrigger>
-          <SelectValue placeholder={t("Escolha quem entra no rodízio")} />
+          <SelectValue placeholder={t("Choose who joins the rotation")} />
         </SelectTrigger>
         <SelectContent>
           {foraDaFila.map((m) => (
@@ -1056,10 +1056,10 @@ function OpcoesDePassagem({
             pode passar a mover conversa por causa de uma tela nova. */}
         <div className="flex items-center justify-between gap-3 rounded-md border p-3">
           <div className="space-y-0.5">
-            <Label htmlFor="atribuir-passar-contato">{t("Passar também o contato (carteira)")}</Label>
+            <Label htmlFor="atribuir-passar-contato">{t("Also hand over the contact (portfolio)")}</Label>
             <p className="text-xs text-muted-foreground">
               {t(
-                "O cliente passa a ser deste atendente, no lugar do dono atual, e leva junto as conversas abertas que estavam com o dono anterior ou sem dono (as que a IA está atendendo ficam com a IA). Desligado, o cliente e as conversas ficam como estão.",
+                "The customer now belongs to this agent, in place of the current owner, and takes along the open conversations that were with the previous owner or without an owner (those the AI is handling stay with the AI). When off, the customer and the conversations stay as they are.",
               )}
             </p>
           </div>
@@ -1071,10 +1071,10 @@ function OpcoesDePassagem({
         </div>
         <div className="flex items-center justify-between gap-3 rounded-md border p-3">
           <div className="space-y-0.5">
-            <Label htmlFor="atribuir-passar-conversas">{t("Passar também as conversas abertas do contato")}</Label>
+            <Label htmlFor="atribuir-passar-conversas">{t("Also hand over the contact's open conversations")}</Label>
             <p className="text-xs text-muted-foreground">
               {t(
-                "As conversas abertas que hoje estão com qualquer outra pessoa vão para este atendente, como no botão Transferir. Esta opção não toca conversa encerrada nem conversa sem dono.",
+                "Open conversations currently with anyone else go to this agent, as with the Transfer button. This option doesn't touch closed conversations or conversations without an owner.",
               )}
             </p>
           </div>
@@ -1165,10 +1165,10 @@ function DestinoForm({ config, onChange }: { config: ConfigDoDestino; onChange: 
     <div className="space-y-2">
       <ModoDoAtribuir modo="destino" onChange={(modo) => trocarModo(modo, config, onChange)} />
       <div className="space-y-1">
-        <Label>{t("Destinos, na ordem em que são tentados")}</Label>
+        <Label>{t("Destinations, in the order they're tried")}</Label>
         <p className="text-xs text-muted-foreground">
           {t(
-            "Quem recebe é o que o negócio já tem: o responsável do negócio e, se ele não houver, o dono da carteira do cliente. Uma regra só para toda a equipe — o pós-venda de quem vendeu.",
+            "Who receives it is what the deal already has: the deal owner and, if there isn't one, the customer's portfolio owner. A single rule for the whole team — after-sales for whoever sold it.",
           )}
         </p>
         <ul className="space-y-1" data-testid="destinos-do-atribuir">
@@ -1180,12 +1180,12 @@ function DestinoForm({ config, onChange }: { config: ConfigDoDestino; onChange: 
             >
               <div className="space-y-0.5">
                 <Label htmlFor={`atribuir-destino-${destino}`}>
-                  {i + 1}. {destino === "responsavel_do_negocio" ? t("Responsável do negócio") : t("Dono da carteira do contato")}
+                  {i + 1}. {destino === "responsavel_do_negocio" ? t("Deal owner") : t("Contact's portfolio owner")}
                 </Label>
                 <p className="text-xs text-muted-foreground">
                   {destino === "responsavel_do_negocio"
-                    ? t("Quem está com o negócio hoje — no pós-venda, quem vendeu.")
-                    : t("Quem cuida do cliente, mesmo quando o negócio está com outra pessoa.")}
+                    ? t("Who has the deal today — in after-sales, who sold it.")
+                    : t("Who looks after the customer, even when the deal is with someone else.")}
                 </p>
               </div>
               <Switch
@@ -1199,14 +1199,14 @@ function DestinoForm({ config, onChange }: { config: ConfigDoDestino; onChange: 
         </ul>
         <p className="text-xs text-muted-foreground">
           {t(
-            "Quem não puder receber (saiu da equipe ou é só leitor) é pulado, e a regra segue para o próximo. A Atividade mostra qual destino decidiu.",
+            "Anyone who can't receive (left the team or is read-only) is skipped, and the rule moves on to the next. Activity shows which destination decided.",
           )}
         </p>
       </div>
       <div className="space-y-1">
-        <Label>{t("Se nenhum destino servir, atribuir a")}</Label>
+        <Label>{t("If no destination works, assign to")}</Label>
         <p className="text-xs text-muted-foreground">
-          {t("O fallback é obrigatório: é o que impede a regra de não atribuir e deixar o negócio sem dono em silêncio.")}
+          {t("The fallback is required: it's what keeps the rule from not assigning and leaving the deal without an owner silently.")}
         </p>
         <Select
           value={config.fallback.modo}
@@ -1216,8 +1216,8 @@ function DestinoForm({ config, onChange }: { config: ConfigDoDestino; onChange: 
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="fixo">{t("Uma pessoa fixa")}</SelectItem>
-            <SelectItem value="rodizio">{t("Em rodízio entre estas pessoas")}</SelectItem>
+            <SelectItem value="fixo">{t("A fixed person")}</SelectItem>
+            <SelectItem value="rodizio">{t("In rotation among these people")}</SelectItem>
           </SelectContent>
         </Select>
         {config.fallback.modo === "fixo" ? (
@@ -1229,7 +1229,7 @@ function DestinoForm({ config, onChange }: { config: ConfigDoDestino; onChange: 
             }}
           >
             <SelectTrigger>
-              <SelectValue placeholder={t("Escolha o atendente")} />
+              <SelectValue placeholder={t("Choose the agent")} />
             </SelectTrigger>
             <SelectContent>
               {(members ?? []).map((m) => (
@@ -1286,10 +1286,10 @@ function AssignOwnerForm({ config, onChange }: FormProps<ConfigDoAtribuir>) {
     <div className="space-y-2">
       <ModoDoAtribuir modo="fixo" onChange={(modo) => trocarModo(modo, config, onChange)} />
       <div className="space-y-1">
-        <Label>{t("Atendente")}</Label>
+        <Label>{t("Agent")}</Label>
         <Select value={config.user_id} onValueChange={(v) => onChange({ ...config, user_id: v })}>
           <SelectTrigger>
-            <SelectValue placeholder={t("Escolha o atendente")} />
+            <SelectValue placeholder={t("Choose the agent")} />
           </SelectTrigger>
           <SelectContent>
             {(members ?? []).map((m) => (
@@ -1310,15 +1310,15 @@ function ModoDoAtribuir({ modo, onChange }: { modo: ModoDaAtribuicao; onChange: 
   const t = useT();
   return (
     <div className="space-y-1">
-      <Label>{t("Como atribuir")}</Label>
+      <Label>{t("How to assign")}</Label>
       <Select value={modo} onValueChange={(v) => v !== modo && onChange(v as ModoDaAtribuicao)}>
         <SelectTrigger>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value="fixo">{t("Um atendente fixo")}</SelectItem>
-          <SelectItem value="rodizio">{t("Em rodízio entre estas pessoas")}</SelectItem>
-          <SelectItem value="destino">{t("Responsável do negócio ou dono da carteira")}</SelectItem>
+          <SelectItem value="fixo">{t("One fixed agent")}</SelectItem>
+          <SelectItem value="rodizio">{t("In rotation among these people")}</SelectItem>
+          <SelectItem value="destino">{t("Deal owner or portfolio owner")}</SelectItem>
         </SelectContent>
       </Select>
     </div>
@@ -1348,15 +1348,15 @@ function CreateTaskForm({
   return (
     <div className="grid gap-2 sm:grid-cols-2">
       <div className="space-y-1 sm:col-span-2">
-        <Label>{t("Título da tarefa")}</Label>
+        <Label>{t("Task title")}</Label>
         <Input
           value={config.titulo}
           onChange={(e) => onChange({ ...config, titulo: e.target.value })}
-          placeholder={t("Ligar para {{contact.name}} sobre {{lead.title}}")}
+          placeholder={t("Call {{contact.name}} about {{lead.title}}")}
         />
       </div>
       <div className="space-y-1">
-        <Label>{t("Vence em (dias)")}</Label>
+        <Label>{t("Due in (days)")}</Label>
         <Input
           type="number"
           min={0}
@@ -1366,21 +1366,21 @@ function CreateTaskForm({
         />
       </div>
       <div className="space-y-1">
-        <Label>{t("Prioridade")}</Label>
+        <Label>{t("Priority")}</Label>
         <Select value={config.prioridade} onValueChange={(v) => onChange({ ...config, prioridade: v })}>
           <SelectTrigger>
-            <SelectValue placeholder={t("Prioridade")} />
+            <SelectValue placeholder={t("Priority")} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="low">{t("Baixa")}</SelectItem>
-            <SelectItem value="medium">{t("Média")}</SelectItem>
-            <SelectItem value="high">{t("Alta")}</SelectItem>
-            <SelectItem value="urgent">{t("Urgente")}</SelectItem>
+            <SelectItem value="low">{t("Low")}</SelectItem>
+            <SelectItem value="medium">{t("Medium")}</SelectItem>
+            <SelectItem value="high">{t("High")}</SelectItem>
+            <SelectItem value="urgent">{t("Urgent")}</SelectItem>
           </SelectContent>
         </Select>
       </div>
       <div className="space-y-1 sm:col-span-2">
-        <Label>{t("Atribuir a")}</Label>
+        <Label>{t("Assign to")}</Label>
         <Select
           value={atribuido}
           onValueChange={(v) =>
@@ -1388,10 +1388,10 @@ function CreateTaskForm({
           }
         >
           <SelectTrigger>
-            <SelectValue placeholder={t("Dono do negócio")} />
+            <SelectValue placeholder={t("Deal owner")} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="dono_do_lead">{t("Dono do negócio")}</SelectItem>
+            <SelectItem value="dono_do_lead">{t("Deal owner")}</SelectItem>
             {(members ?? []).map((m) => (
               <SelectItem key={m.user_id} value={m.user_id}>
                 {rotuloDoMembro(m, t)}
@@ -1416,7 +1416,7 @@ function CallWebhookForm({
   return (
     <div className="space-y-2">
       <div className="space-y-1">
-        <Label>{t("Endereço (URL)")}</Label>
+        <Label>{t("Address (URL)")}</Label>
         <Input
           type="url"
           value={config.url}
@@ -1425,7 +1425,7 @@ function CallWebhookForm({
         />
       </div>
       <div className="space-y-1">
-        <Label>{t("Segredo (opcional)")}</Label>
+        <Label>{t("Secret (optional)")}</Label>
         <Input
           type="password"
           value={config.secret ?? ""}
@@ -1435,19 +1435,19 @@ function CallWebhookForm({
             const { secret_enc: _enc, ...rest } = config;
             onChange(next ? { ...rest, secret: next } : { ...rest, secret: undefined });
           }}
-          placeholder={hasStoredSecret ? t("•••••••• (definido — digite para trocar)") : t("uma senha só sua")}
+          placeholder={hasStoredSecret ? t("•••••••• (set — type to change)") : t("a password of your own")}
         />
         <p className="text-xs text-muted-foreground">
           {hasStoredSecret
-            ? t("Já existe um segredo guardado com segurança. Digitar aqui substitui; limpar remove.")
-            : t("Se preencher, enviaremos uma assinatura para o outro sistema conferir que fomos nós.")}
+            ? t("There's already a secret stored securely. Typing here replaces it; clearing removes it.")
+            : t("If you fill this in, we'll send a signature so the other system can confirm it was us.")}
         </p>
         {/* O guia de quem recebe (#1529). Pelo CAMINHO, em texto, e não link:
             numa instalação de marca própria um link para o repositório de
             origem apareceria para o cliente do revendedor — mesmo precedente
             do UpdatePanel, que aponta o CHANGELOG pelo nome do arquivo. */}
         <p className="text-xs text-muted-foreground">
-          {t("Como o outro sistema confere a assinatura e reconhece reenvios: guia de integração em docs/integracao/webhooks-de-saida.md, na documentação do projeto.")}
+          {t("How the other system checks the signature and recognizes resends: integration guide at docs/integracao/webhooks-de-saida.md, in the project's documentation.")}
         </p>
       </div>
       {/* Opt-in do responsável (#1612) — DESLIGADO é o padrão, e a frase diz o
@@ -1456,10 +1456,10 @@ function CallWebhookForm({
           para o rótulo e o campo não parecerem coisas diferentes. */}
       <div className="flex items-center justify-between gap-3 rounded-md border p-3">
         <div className="space-y-0.5">
-          <Label>{t("Incluir o responsável no corpo")}</Label>
+          <Label>{t("Include the assignee in the body")}</Label>
           <p className="text-xs text-muted-foreground">
             {t(
-              "Padrão: o aviso não diz quem atende. Ligue só se o outro sistema precisar do nome da equipe.",
+              "Default: the notice doesn't say who's attending. Turn this on only if the other system needs the team member's name.",
             )}
           </p>
         </div>
@@ -1516,7 +1516,7 @@ function StartMessageFlowForm({
   return (
     <div className="space-y-3">
       <div className="space-y-1">
-        <Label>{t("Tipo de fluxo")}</Label>
+        <Label>{t("Flow type")}</Label>
         <Select
           value={superficie}
           onValueChange={(v) =>
@@ -1532,20 +1532,20 @@ function StartMessageFlowForm({
           <SelectContent>
             <SelectItem value="followup">{t("Follow-up")}</SelectItem>
             {roteirosLigados || ehRoteiro ? (
-              <SelectItem value="atendimento">{t("Atendimento")}</SelectItem>
+              <SelectItem value="atendimento">{t("Support")}</SelectItem>
             ) : null}
           </SelectContent>
         </Select>
       </div>
       <div className="space-y-1">
-        <Label>{ehRoteiro ? t("Fluxo de atendimento") : t("Fluxo de follow-up")}</Label>
+        <Label>{ehRoteiro ? t("Support flow") : t("Follow-up flow")}</Label>
         <Select
           value={config.flow_pointer_id}
           onValueChange={(v) => onChange({ ...config, flow_pointer_id: v })}
           disabled={isLoading}
         >
           <SelectTrigger>
-            <SelectValue placeholder={t("Escolha um fluxo publicado")} />
+            <SelectValue placeholder={t("Choose a published flow")} />
           </SelectTrigger>
           <SelectContent>
             {active.map((f) => (
@@ -1559,13 +1559,13 @@ function StartMessageFlowForm({
           <p className="text-xs text-muted-foreground">
             {ehRoteiro
               ? t(
-                  "Nenhum fluxo de atendimento ativo. Publique um em Fluxos de atendimento para usá-lo aqui.",
+                  "No active support flow. Publish one under Support flows to use it here.",
                 )
-              : t("Nenhum fluxo ativo. Publique um follow-up em Follow-ups para usá-lo aqui.")}
+              : t("No active flow. Publish a follow-up in Follow-ups to use it here.")}
           </p>
         ) : (
           <p className="text-xs text-muted-foreground">
-            {t("Só entram fluxos publicados e ativos.")}
+            {t("Only published and active flows are included.")}
           </p>
         )}
         {/* O roteiro não EMPURRA mensagem ao ser aberto: ele vale no próximo
@@ -1574,7 +1574,7 @@ function StartMessageFlowForm({
         {ehRoteiro ? (
           <p className="text-xs text-muted-foreground">
             {t(
-              "O roteiro de atendimento acontece na conversa: a automação abre o atendimento e a primeira pergunta sai quando o cliente responder.",
+              "The support script runs inside the chat: the automation opens it and the first question goes out when the customer replies.",
             )}
           </p>
         ) : null}
@@ -1586,10 +1586,10 @@ function StartMessageFlowForm({
         {!ehRoteiro ? (
           <div className="mt-2 flex items-center justify-between gap-3 rounded-md border p-3">
             <div className="space-y-0.5">
-              <Label>{t("Tirar o contato de outro fluxo")}</Label>
+              <Label>{t("Remove the contact from another flow")}</Label>
               <p className="text-xs text-muted-foreground">
                 {t(
-                  "Se o contato já estiver em outro fluxo, ele sai daquele e entra neste. Fluxo pausado por uma pessoa não é trocado.",
+                  "If the contact is already in another flow, they leave it and enter this one. A flow paused by a person isn't swapped.",
                 )}
               </p>
             </div>
@@ -1629,14 +1629,14 @@ function ApplyTaskPlanForm({ config, onChange }: FormProps<{ plano_id: string }>
 
   return (
     <div className="space-y-1">
-      <Label>{t("Plano de tarefa")}</Label>
+      <Label>{t("Task plan")}</Label>
       <Select
         value={config.plano_id}
         onValueChange={(v) => onChange({ plano_id: v })}
         disabled={isLoading}
       >
         <SelectTrigger>
-          <SelectValue placeholder={t("Escolha um plano cadastrado")} />
+          <SelectValue placeholder={t("Choose a registered plan")} />
         </SelectTrigger>
         <SelectContent>
           {planos.map((p) => (
@@ -1651,12 +1651,12 @@ function ApplyTaskPlanForm({ config, onChange }: FormProps<{ plano_id: string }>
           o operador a desistir antes de a resposta chegar. */}
       {isLoading ? null : planos.length === 0 ? (
         <p className="text-xs text-muted-foreground">
-          {t("Nenhum plano cadastrado ainda. Cadastre em Tarefas › Planos.")}
+          {t("No plans registered yet. Create one in Tasks › Plans.")}
         </p>
       ) : (
         <p className="text-xs text-muted-foreground">
           {t(
-            "Cada aplicação cria as tarefas do plano na ordem e não duplica — a marca da aplicação é a prova.",
+            "Each application creates the plan tasks in order and never duplicates — the application mark is the proof.",
           )}
         </p>
       )}
@@ -1692,14 +1692,14 @@ function SetLeadDateFieldForm({
   return (
     <div className="grid gap-2 sm:grid-cols-2">
       <div className="space-y-1">
-        <Label>{t("Funil")}</Label>
+        <Label>{t("Pipeline")}</Label>
         <Select
           value={config.pipeline_id}
           onValueChange={(v) => onChange({ pipeline_id: v, campo: "" })}
           disabled={isLoading}
         >
-          <SelectTrigger aria-label={t("Funil")}>
-            <SelectValue placeholder={t("Escolha o funil")} />
+          <SelectTrigger aria-label={t("Pipeline")}>
+            <SelectValue placeholder={t("Choose the pipeline")} />
           </SelectTrigger>
           <SelectContent>
             {pipelines.map((p) => (
@@ -1711,15 +1711,15 @@ function SetLeadDateFieldForm({
         </Select>
       </div>
       <div className="space-y-1">
-        <Label>{t("Campo de data")}</Label>
+        <Label>{t("Date field")}</Label>
         <Select
           value={config.campo}
           onValueChange={(v) => onChange({ ...config, campo: v })}
           disabled={!config.pipeline_id}
         >
-          <SelectTrigger aria-label={t("Campo de data")}>
+          <SelectTrigger aria-label={t("Date field")}>
             <SelectValue
-              placeholder={config.pipeline_id ? t("Escolha o campo") : t("Escolha o funil primeiro")}
+              placeholder={config.pipeline_id ? t("Choose the field") : t("Choose the pipeline first")}
             />
           </SelectTrigger>
           <SelectContent>
@@ -1733,12 +1733,12 @@ function SetLeadDateFieldForm({
       </div>
       <p className="text-xs text-muted-foreground sm:col-span-2">
         {t(
-          "Grava a data do atendimento neste campo. Quem conta os dias é a regra “Quando faltarem N dias para uma data do funil”, com N negativo para agir depois do atendimento.",
+          "Saves the appointment date in this field. The rule “When N days remain until a pipeline date” counts the days, with a negative N to act after the appointment.",
         )}
       </p>
       {config.pipeline_id && campos.length === 0 ? (
         <p role="alert" className="text-xs text-destructive sm:col-span-2">
-          {t("Este funil não tem campo de data do negócio. Crie um nas configurações do funil para usar esta ação.")}
+          {t("This pipeline has no deal date field. Create one in the pipeline settings to use this action.")}
         </p>
       ) : null}
     </div>
@@ -1762,11 +1762,11 @@ function NotifyTeamForm() {
   const t = useT();
   return (
     <div className="space-y-1">
-      <Label>{t("WhatsApp da equipe")}</Label>
+      <Label>{t("Team WhatsApp")}</Label>
       <p className="text-xs text-muted-foreground">
-        {t("Vai para o WhatsApp cadastrado em Avisos.")}{" "}
+        {t("It goes to the WhatsApp number registered under Alerts.")}{" "}
         {t(
-          "O resumo leva o nome da regra, o cliente, o telefone, o valor, a pontuação e um atalho para o negócio no CRM (quando a instalação tem endereço público). O que foi conversado com o cliente não vai na mensagem.",
+          "The summary carries the rule name, the customer, the phone, the value, the score and a shortcut to the deal in the CRM (when the installation has a public address). What was said in the conversation with the customer is not in the message.",
         )}
       </p>
     </div>
@@ -1796,10 +1796,10 @@ function DefineSectorForm({
   return (
     <div className="space-y-2">
       <div className="space-y-1">
-        <Label>{t("Setor da conversa")}</Label>
+        <Label>{t("Conversation department")}</Label>
         {setores.isError ? (
           <p className="text-xs text-muted-foreground">
-            {t("Os setores de atendimento não estão disponíveis nesta instalação.")}
+            {t("Support departments aren't available in this installation.")}
           </p>
         ) : (
           <Select
@@ -1807,7 +1807,7 @@ function DefineSectorForm({
             onValueChange={(v) => onChange({ ...config, sector_id: v })}
           >
             <SelectTrigger>
-              <SelectValue placeholder={t("Escolha o setor")} />
+              <SelectValue placeholder={t("Choose the department")} />
             </SelectTrigger>
             <SelectContent>
               {lista.map((setor) => (
@@ -1820,16 +1820,16 @@ function DefineSectorForm({
         )}
         <p className="text-xs text-muted-foreground">
           {t(
-            "A conversa passa a ser distribuída para quem atende este setor. Se ela já tiver dono, continua com ele.",
+            "The conversation starts being distributed to whoever serves this department. If it already has an owner, it stays with them.",
           )}
         </p>
       </div>
       <div className="flex items-center justify-between gap-3">
         <div className="space-y-0.5">
-          <Label>{t("Sobrescrever o setor escolhido por uma pessoa")}</Label>
+          <Label>{t("Override the department chosen by a person")}</Label>
           <p className="text-xs text-muted-foreground">
             {t(
-              "Desligado, a regra só classifica conversa sem setor ou que ela mesma classificou antes.",
+              "When off, the rule only classifies conversations without a department or that it classified itself before.",
             )}
           </p>
         </div>

@@ -48,17 +48,17 @@ export async function POST(req: NextRequest) {
     return fail("validation_error", "Idempotency-Key deve ser UUID", 400, { requestId });
   }
   const corpo = corpoSchema.safeParse(await req.json().catch(() => ({})));
-  if (!corpo.success) return fail("validation_failed", "Pedido inválido.", 400, { requestId, details: corpo.error.flatten() });
+  if (!corpo.success) return fail("validation_failed", "Invalid request.", 400, { requestId, details: corpo.error.flatten() });
 
   let planoDaIntencao: string | undefined;
   if (corpo.data.continuar_cadastro === true) {
     try {
       const intencao = await lerIntencaoDeContratacao(admin, authz.user.id, authz.org.orgId);
-      if (!intencao) return fail("state_conflict", "Confira seu plano e continue para o pagamento.", 409, { requestId });
+      if (!intencao) return fail("state_conflict", "Review your plan and continue to payment.", 409, { requestId });
       planoDaIntencao = intencao.planoId;
     } catch (e) {
       logger.warn("cobranca.checkout.intencao_indisponivel", { requestId, organizationId: authz.org.orgId, erro: e instanceof Error ? e.message : "desconhecido" });
-      return fail("unavailable", "Não foi possível retomar sua contratação. Tente novamente.", 503, { requestId });
+      return fail("unavailable", "We couldn't resume your subscription. Try again.", 503, { requestId });
     }
   }
 
@@ -72,7 +72,7 @@ export async function POST(req: NextRequest) {
       organizationId: authz.org.orgId,
       motivo: e instanceof Error ? e.message : "desconhecido",
     });
-    return fail("internal_error", "Não foi possível ler os administradores da empresa.", 500, { requestId });
+    return fail("internal_error", "We couldn't read the company's administrators.", 500, { requestId });
   }
 
   const r = await gerarLinkDePagamento(admin, {

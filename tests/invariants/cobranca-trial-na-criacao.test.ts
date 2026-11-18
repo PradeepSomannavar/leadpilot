@@ -56,9 +56,9 @@ beforeAll(() => {
   tornarPlatformAdmin(EX_ADMIN, "full", DONO);
   sql(`update public.platform_admins set revoked_at = now(), revoked_by = '${DONO}', revoke_reason = 'fixture 0510'
         where user_id = '${EX_ADMIN}';`);
-  criarPlano({ id: PADRAO, nome: "Cadastro", trialDias: 7, padrao: true });
+  criarPlano({ id: PADRAO, nome: "Sign-up", trialDias: 7, padrao: true });
   criarPlano({ id: OUTRO, nome: "Escolhido pelo dono", trialDias: 30 });
-  criarPlano({ id: ARQUIVADO, nome: "Arquivado", trialDias: 10 });
+  criarPlano({ id: ARQUIVADO, nome: "Archived", trialDias: 10 });
   criarPlano({ id: HOJE, nome: "Sem teste grátis", trialDias: 0 });
   sql(`update public.cobranca_planos set arquivado_em = now() where id = '${ARQUIVADO}';`);
 });

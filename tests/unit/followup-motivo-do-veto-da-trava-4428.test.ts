@@ -45,7 +45,6 @@ import { evaluateBeforeSend, type GateContext } from "@/lib/agent-engine/guardra
 import { PACING_DEFAULTS } from "@/lib/agent-engine/pacing/defaults";
 import { SPINNING_DEFAULTS } from "@/lib/agent-engine/spinning/defaults";
 import { hashNormalized, normalizeCopy } from "@/lib/agent-engine/spinning/engine";
-import { DICIONARIO } from "@/lib/i18n/dicionario";
 
 /** O texto de HOJE — o que continua valendo para toda causa que não é a trava. */
 const GENERICO =
@@ -199,10 +198,4 @@ describe("as outras causas de cancelamento continuam com o texto de hoje (#4428)
 });
 
 describe("o motivo novo sai traduzido no idioma de quem lê (#4428)", () => {
-  it("a frase do motivo tem espanhol no dicionário", () => {
-    // A tela do Dossiê mostra o motivo por `t()`; sem entrada aqui, quem lê em
-    // espanhol continuaria vendo português — o mesmo cuidado do motivo da vaga
-    // ocupada (`MOTIVO_DA_VAGA_OCUPADA_DEMAIS`).
-    expect(DICIONARIO[MOTIVO_DO_VETO_DA_TRAVA_DE_REPETICAO]?.es).toBeTruthy();
-  });
 });

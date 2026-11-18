@@ -91,12 +91,12 @@ test("[P0] Asaas: conectar, assinar com CPF/CNPJ, pagar com Pix e cancelar mante
     // ── 1. O dono escolhe Asaas e conecta o sandbox ─────────────────────────
     await entrar(page, dono.email);
     await page.goto("/admin/cobranca");
-    await page.getByRole("tab", { name: "Conexão" }).click();
+    await page.getByRole("tab", { name: "Connection" }).click();
     await expect(page.getByText(/paga por Pix, boleto ou cartão/)).toBeVisible();
-    await page.getByLabel("Provedor").selectOption("asaas");
-    await page.getByLabel("Chave de API do Asaas").fill(CHAVE);
-    await page.getByRole("button", { name: "Testar e conectar" }).click();
-    await expect(page.getByText("MODO DE TESTE").first()).toBeVisible();
+    await page.getByLabel("Provider").selectOption("asaas");
+    await page.getByLabel("Asaas API key").fill(CHAVE);
+    await page.getByRole("button", { name: "Test and connect" }).click();
+    await expect(page.getByText("TEST MODE").first()).toBeVisible();
     await expect(page.getByText(`…${CHAVE.slice(-4)}`).first()).toBeVisible();
     const token = duble.asaas.tokenDoWebhook() ?? "";
     expect(token.length, "o webhook não nasceu pela API do dublê").toBeGreaterThanOrEqual(32);
@@ -123,17 +123,17 @@ test("[P0] Asaas: conectar, assinar com CPF/CNPJ, pagar com Pix e cancelar mante
     pB.setDefaultTimeout(20_000);
     await entrar(pB, adminB.email);
     await pB.goto("/app/settings/billing");
-    const documento = pB.getByLabel("CPF ou CNPJ de quem paga");
+    const documento = pB.getByLabel("Payer's tax ID (CPF or CNPJ)");
     expect((await documento.inputValue()).replace(/\D/g, ""), "não veio preenchido com o CNPJ do cadastro").toBe(CNPJ);
     await documento.fill(CNPJ.slice(0, 13) + String((Number(CNPJ.slice(13)) + 1) % 10));
-    await expect(pB.getByText("Confira o CPF ou CNPJ: os dígitos não batem.")).toBeVisible();
-    await expect(pB.getByRole("button", { name: "Assinar", exact: true })).toBeDisabled();
+    await expect(pB.getByText("Check the tax ID (CPF or CNPJ): the digits don't match.")).toBeVisible();
+    await expect(pB.getByRole("button", { name: "Subscribe", exact: true })).toBeDisabled();
     expect(duble.asaas.clienteDaOrg(orgB), "documento errado chegou ao provedor").toBeNull();
     await pB.screenshot({ path: `${EVIDENCIA}/checkout-asaas-documento.png`, fullPage: true });
     await documento.fill(CNPJ_COM_MASCARA);
-    await pB.getByRole("button", { name: "Assinar", exact: true }).click();
+    await pB.getByRole("button", { name: "Subscribe", exact: true }).click();
     // A fatura do Asaas não devolve o cliente: o sistema fica nesta aba, e a fatura abre noutra, pelo clique.
-    const abrirFatura = pB.getByRole("link", { name: "Abrir a fatura" });
+    const abrirFatura = pB.getByRole("link", { name: "Open the invoice" });
     await expect(abrirFatura).toBeVisible();
     await expect(pB, "o Assinar do Asaas tirou o cliente do sistema").toHaveURL(/\/app\/settings\/billing/);
     await expect(pB.getByText(/volte aqui e clique em Já paguei/)).toBeVisible();
@@ -157,7 +157,7 @@ test("[P0] Asaas: conectar, assinar com CPF/CNPJ, pagar com Pix e cancelar mante
 
     // ── 3. "Já paguei" sem pagar NÃO é assinar ──────────────────────────────
     // A aba original, sem navegar: é o caminho que o leigo tem (nenhum ?voltou=1 no Asaas).
-    await pB.getByRole("button", { name: "Já paguei" }).click();
+    await pB.getByRole("button", { name: "I've paid" }).click();
     await expect(pB.getByText(/1ª cobrança agendada/)).toBeVisible({ timeout: 60_000 });
     // A fase 3 gravou a assinatura que o Asaas já criou: sem ela, a troca de plano no teste não chegaria ao Asaas.
     await expect.poll(async () => assinaturaDe(orgB)).toMatchObject({
@@ -194,14 +194,14 @@ test("[P0] Asaas: conectar, assinar com CPF/CNPJ, pagar com Pix e cancelar mante
     expect(linhas.data.filter((l) => l.status === "error"), "aviso válido do Asaas sem empresa (o cliente foi gravado tarde demais)").toEqual([]);
     expect(await duble.asaas.enviarAvisoForjado(cliente), "aviso com token errado foi aceito").toBe(401);
     await pB.goto("/app/settings/billing");
-    await expect(pB.getByText("Em dia", { exact: true })).toBeVisible();
+    await expect(pB.getByText("Up to date", { exact: true })).toBeVisible();
     await pB.screenshot({ path: `${EVIDENCIA}/billing-asaas-em-dia.png`, fullPage: true });
 
     // ── 5. Cancelar: acesso até o fim do período PAGO ───────────────────────
     const fimDoPago = duble.asaas.cobrancasDe(cliente).find((c) => c.status === "PENDING")?.dueDate ?? "";
     expect(fimDoPago, "o dublê não gerou a cobrança do mês seguinte").not.toBe("");
-    await pB.getByRole("button", { name: "Cancelar assinatura" }).click();
-    await pB.getByRole("button", { name: "Confirmar cancelamento" }).click();
+    await pB.getByRole("button", { name: "Cancel subscription" }).click();
+    await pB.getByRole("button", { name: "Confirm cancellation" }).click();
     await expect(pB.getByText(`Você mantém o acesso até ${diaEMes(fimDoPago)}.`)).toBeVisible({ timeout: 30_000 });
     await drenarAte(request, "cancelada, com o período pago", async () => (await assinaturaDe(orgB)).estado === "cancelada");
     const linha = await db.from("cobranca_assinaturas").select("proximo_vencimento").eq("organization_id", orgB).single();

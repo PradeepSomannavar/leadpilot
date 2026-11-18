@@ -96,7 +96,7 @@ function sessao(pelaInstalacao: boolean): Record<string, unknown> {
     id: CANAL,
     provider: PARTNER_CHANNEL_PROVIDER,
     waha_session_name: null,
-    display_name: "Loja",
+    display_name: "Store",
     phone_number: "+5511999990000",
     meta_phone_number_id: null,
     meta_token_encrypted: null,

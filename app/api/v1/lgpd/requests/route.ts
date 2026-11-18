@@ -57,7 +57,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   });
   const parsed = querySchema.safeParse(rawParams);
   if (!parsed.success) {
-    return fail("validation_failed", t("Parâmetros inválidos."), 422, {
+    return fail("validation_failed", t("Invalid parameters."), 422, {
       details: parsed.error.flatten(),
       requestId,
     });

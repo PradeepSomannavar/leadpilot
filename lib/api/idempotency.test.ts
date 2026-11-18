@@ -440,7 +440,7 @@ describe("comIdempotencia", () => {
     // propaga sem deixar rastro. Com a reserva viva, a retentativa com a
     // mesma chave receberia `em_curso` por 60s de algo que já não acontece.
     const d = duble();
-    const falha = new Error("Erro ao criar template.");
+    const falha = new Error("Error creating template.");
 
     await expect(
       comIdempotencia(entrada(d, async () => { throw falha; })),

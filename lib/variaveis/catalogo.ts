@@ -92,12 +92,12 @@ export type GrupoDeVariavel = (typeof GRUPOS_DE_VARIAVEL)[number];
  * cabeçalho de lista (`SeletorDeVariavel`). É rótulo de tela, não dado.
  */
 export const ROTULO_DO_GRUPO: Readonly<Record<GrupoDeVariavel, string>> = {
-  contato: "Contato",
-  "campo-do-negocio": "Campo do negócio",
-  "campo-do-contato": "Campo do contato",
+  contato: "Contact",
+  "campo-do-negocio": "Deal field",
+  "campo-do-contato": "Contact field",
   // Grupo das variáveis que a AÇÃO preenche (o `{{resumo}}` do e-mail): não são
   // variáveis de CRM e por isso não estão no catálogo.
-  acao: "Da ação",
+  acao: "From the action",
 };
 
 /** Uma entrada do catálogo. Curinga (`lead.*`) termina em `.*` e cobre um mapa. */
@@ -132,9 +132,9 @@ export type RaizDeCampo = (typeof RAIZES_DE_CAMPO)[number];
  * é item de inserir, é DICA de como escrever o caminho. Chave do dicionário.
  */
 export const DICA_DO_CURINGA: Readonly<Record<RaizDeCampo, string>> = {
-  lead: "Para outro dado do negócio, escreva {{lead.nome_do_campo}}",
-  contato: "Para um campo do contato, escreva {{contato.nome_do_campo}}",
-  contact: "Para uma coluna do contato, escreva {{contact.nome_da_coluna}}",
+  lead: "For other deal data, write {{lead.nome_do_campo}}",
+  contato: "For a contact field, write {{contato.nome_do_campo}}",
+  contact: "For a contact column, write {{contact.nome_da_coluna}}",
 };
 
 /**
@@ -146,7 +146,7 @@ export const VARIAVEIS_DO_CATALOGO: readonly VariavelDoCatalogo[] = [
   {
     nome: "nome",
     grupo: "contato",
-    descricao: "Nome do contato, como está no cadastro",
+    descricao: "Contact's name, as it appears on file",
     exemplo: "Ana Souza",
     origem: {
       fonte: "contacts.name, com contacts.display_name como reserva",
@@ -162,7 +162,7 @@ export const VARIAVEIS_DO_CATALOGO: readonly VariavelDoCatalogo[] = [
   {
     nome: "primeiro_nome",
     grupo: "contato",
-    descricao: "Só a primeira palavra do nome",
+    descricao: "Only the first word of the name",
     exemplo: "Ana",
     origem: {
       fonte: "o mesmo `nome`, cortado no primeiro espaço",
@@ -176,7 +176,7 @@ export const VARIAVEIS_DO_CATALOGO: readonly VariavelDoCatalogo[] = [
   {
     nome: "saudacao",
     grupo: "contato",
-    descricao: "Bom dia / Boa tarde / Boa noite, na hora do envio",
+    descricao: "Good morning / Good afternoon / Good evening, at the time of sending",
     exemplo: "Boa tarde",
     origem: {
       fonte: "relógio do envio, no fuso do canal (nunca o do servidor)",
@@ -193,7 +193,7 @@ export const VARIAVEIS_DO_CATALOGO: readonly VariavelDoCatalogo[] = [
   {
     nome: "telefone",
     grupo: "contato",
-    descricao: "Telefone do contato, como está no cadastro",
+    descricao: "Contact's phone, as on file",
     exemplo: "+5511999998888",
     origem: {
       fonte: "contacts.phone_number (alias `{{telefone}}`)",
@@ -207,7 +207,7 @@ export const VARIAVEIS_DO_CATALOGO: readonly VariavelDoCatalogo[] = [
   {
     nome: "email",
     grupo: "contato",
-    descricao: "E-mail do contato, como está no cadastro",
+    descricao: "Contact's email, as on file",
     exemplo: "ana@exemplo.com",
     origem: {
       fonte: "contacts.email (alias `{{email}}`)",
@@ -221,7 +221,7 @@ export const VARIAVEIS_DO_CATALOGO: readonly VariavelDoCatalogo[] = [
     nome: "lead.*",
     grupo: "campo-do-negocio",
     descricao:
-      "Caminho do NEGÓCIO: campo personalizado (campanha, fluxo) ou coluna do card (automação)",
+      "DEAL path: custom field (campaign, flow) or card column (automation)",
     exemplo: "{{lead.gancho}} → “vi que vocês vendem bolo de casamento”",
     origem: {
       fonte: "crm_leads.custom_fields (jsonb) e as colunas de crm_leads",
@@ -239,7 +239,7 @@ export const VARIAVEIS_DO_CATALOGO: readonly VariavelDoCatalogo[] = [
   {
     nome: "contato.*",
     grupo: "campo-do-contato",
-    descricao: "Campo personalizado do CONTATO, escrito como `{{contato.<campo>}}`",
+    descricao: "CONTACT custom field, written as `{{contato.<campo>}}`",
     exemplo: "{{contato.link_previa}} → “https://<a-loja-do-cliente>/previa/ana”",
     origem: {
       fonte: "contacts.custom_fields (jsonb) do contato",
@@ -256,7 +256,7 @@ export const VARIAVEIS_DO_CATALOGO: readonly VariavelDoCatalogo[] = [
     nome: "contact.*",
     grupo: "campo-do-contato",
     descricao:
-      "Caminho do CONTATO na automação: `{{contact.<coluna>}}` ou `{{contact.custom_fields.<campo>}}`",
+      "CONTACT path in automation: `{{contact.<coluna>}}` or `{{contact.custom_fields.<campo>}}`",
     exemplo: "{{contact.phone_number}} → “+5511999998888”",
     origem: {
       fonte: "colunas de contacts e contacts.custom_fields (jsonb)",

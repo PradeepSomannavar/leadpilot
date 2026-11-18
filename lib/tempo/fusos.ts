@@ -31,38 +31,38 @@
  * termina — e a busca é justamente onde ele digita errado.
  */
 export const FUSOS_OFERECIDOS: { codigo: string; rotulo: string }[] = [
-  { codigo: "America/Asuncion", rotulo: "Assunção (Paraguai)" },
+  { codigo: "America/Asuncion", rotulo: "Asunción (Paraguay)" },
   { codigo: "America/Argentina/Buenos_Aires", rotulo: "Buenos Aires (Argentina)" },
-  { codigo: "America/Montevideo", rotulo: "Montevidéu (Uruguai)" },
+  { codigo: "America/Montevideo", rotulo: "Montevideo (Uruguay)" },
   { codigo: "America/Santiago", rotulo: "Santiago (Chile)" },
-  { codigo: "America/La_Paz", rotulo: "La Paz (Bolívia)" },
+  { codigo: "America/La_Paz", rotulo: "La Paz (Bolivia)" },
   { codigo: "America/Lima", rotulo: "Lima (Peru)" },
-  { codigo: "America/Bogota", rotulo: "Bogotá (Colômbia)" },
-  { codigo: "America/Guayaquil", rotulo: "Quito e Guayaquil (Equador)" },
-  { codigo: "America/Mexico_City", rotulo: "Cidade do México (México)" },
-  { codigo: "America/Sao_Paulo", rotulo: "São Paulo (Brasil)" },
-  { codigo: "America/Manaus", rotulo: "Manaus (Brasil)" },
-  { codigo: "America/Belem", rotulo: "Belém (Brasil)" },
-  { codigo: "America/Recife", rotulo: "Recife (Brasil)" },
-  { codigo: "America/Fortaleza", rotulo: "Fortaleza (Brasil)" },
+  { codigo: "America/Bogota", rotulo: "Bogotá (Colombia)" },
+  { codigo: "America/Guayaquil", rotulo: "Quito and Guayaquil (Ecuador)" },
+  { codigo: "America/Mexico_City", rotulo: "Mexico City (Mexico)" },
+  { codigo: "America/Sao_Paulo", rotulo: "São Paulo (Brazil)" },
+  { codigo: "America/Manaus", rotulo: "Manaus (Brazil)" },
+  { codigo: "America/Belem", rotulo: "Belém (Brazil)" },
+  { codigo: "America/Recife", rotulo: "Recife (Brazil)" },
+  { codigo: "America/Fortaleza", rotulo: "Fortaleza (Brazil)" },
   // Fora da América do Sul, e de propósito: quem instala em Angola fala
   // português e usava a lista inteira errada. Aditivo — `FUSO_PADRAO` segue
   // `America/Sao_Paulo`, então ninguém que já escolheu muda de relógio.
   { codigo: "Africa/Luanda", rotulo: "Luanda (Angola)" },
   // Mesmo motivo, em Portugal: sem Lisboa, quem opera lá ficava entre um fuso
   // do Brasil e UTC — e UTC erra uma hora no verão europeu.
-  { codigo: "Europe/Lisbon", rotulo: "Lisboa (Portugal)" },
+  { codigo: "Europe/Lisbon", rotulo: "Lisbon (Portugal)" },
   // O onboarding já oferecia estes (`FUSOS_DO_ONBOARDING`, abaixo) e esta lista
   // não: quem escolhia Madri no primeiro acesso abria Configurações e via o
   // <select> no padrão, porque `fusoOferecidoOuPadrao` cai em São Paulo para
   // fuso fora da lista. Roma entrou pelo mesmo caminho, a pedido de quem opera
   // da Itália.
-  { codigo: "America/Cuiaba", rotulo: "Cuiabá (Brasil)" },
-  { codigo: "America/Rio_Branco", rotulo: "Rio Branco (Brasil)" },
-  { codigo: "Europe/Madrid", rotulo: "Madri (Espanha)" },
-  { codigo: "Europe/Rome", rotulo: "Roma (Itália)" },
-  { codigo: "America/New_York", rotulo: "Nova York (EUA)" },
-  { codigo: "America/Los_Angeles", rotulo: "Los Angeles (EUA)" },
+  { codigo: "America/Cuiaba", rotulo: "Cuiabá (Brazil)" },
+  { codigo: "America/Rio_Branco", rotulo: "Rio Branco (Brazil)" },
+  { codigo: "Europe/Madrid", rotulo: "Madrid (Spain)" },
+  { codigo: "Europe/Rome", rotulo: "Rome (Italy)" },
+  { codigo: "America/New_York", rotulo: "New York (USA)" },
+  { codigo: "America/Los_Angeles", rotulo: "Los Angeles (USA)" },
   { codigo: "UTC", rotulo: "UTC" },
 ];
 
@@ -75,31 +75,31 @@ export const FUSOS_OFERECIDOS: { codigo: string; rotulo: string }[] = [
  * `tests/unit/fusos-uma-lista-so.test.ts`.
  */
 export const FUSOS_DO_ONBOARDING: { id: string; cidade: string }[] = [
-  { id: "America/Sao_Paulo", cidade: "São Paulo, Rio, Brasília, Sul e Sudeste" },
-  { id: "America/Recife", cidade: "Recife, Salvador, Fortaleza e Nordeste" },
-  { id: "America/Belem", cidade: "Belém e Pará" },
-  { id: "America/Manaus", cidade: "Manaus e Amazonas" },
-  { id: "America/Cuiaba", cidade: "Cuiabá e Mato Grosso" },
-  { id: "America/Rio_Branco", cidade: "Rio Branco e Acre" },
+  { id: "America/Sao_Paulo", cidade: "São Paulo, Rio, Brasília, South and Southeast" },
+  { id: "America/Recife", cidade: "Recife, Salvador, Fortaleza, and Northeast" },
+  { id: "America/Belem", cidade: "Belém and Pará" },
+  { id: "America/Manaus", cidade: "Manaus and Amazonas" },
+  { id: "America/Cuiaba", cidade: "Cuiabá and Mato Grosso" },
+  { id: "America/Rio_Branco", cidade: "Rio Branco and Acre" },
   // A América hispânica, porque a empresa nasce no fuso de quem se cadastra
   // (`lib/auth/perfil-da-empresa-nova.ts`): sem a cidade aqui, o primeiro passo
   // do onboarding mostrava São Paulo e regravava o fuso da empresa com ele.
   // Todos já estavam em `FUSOS_OFERECIDOS`, a lista de Configurações.
-  { id: "America/Asuncion", cidade: "Assunção" },
+  { id: "America/Asuncion", cidade: "Asunción" },
   { id: "America/Argentina/Buenos_Aires", cidade: "Buenos Aires" },
-  { id: "America/Montevideo", cidade: "Montevidéu" },
+  { id: "America/Montevideo", cidade: "Montevideo" },
   { id: "America/Santiago", cidade: "Santiago" },
   { id: "America/La_Paz", cidade: "La Paz" },
   { id: "America/Lima", cidade: "Lima" },
   { id: "America/Bogota", cidade: "Bogotá" },
-  { id: "America/Guayaquil", cidade: "Quito e Guayaquil" },
-  { id: "America/Mexico_City", cidade: "Cidade do México" },
-  { id: "Europe/Lisbon", cidade: "Lisboa" },
-  { id: "Europe/Madrid", cidade: "Madri" },
-  { id: "Europe/Rome", cidade: "Roma" },
-  { id: "America/New_York", cidade: "Nova York" },
+  { id: "America/Guayaquil", cidade: "Quito and Guayaquil" },
+  { id: "America/Mexico_City", cidade: "Mexico City" },
+  { id: "Europe/Lisbon", cidade: "Lisbon" },
+  { id: "Europe/Madrid", cidade: "Madrid" },
+  { id: "Europe/Rome", cidade: "Rome" },
+  { id: "America/New_York", cidade: "New York" },
   { id: "America/Los_Angeles", cidade: "Los Angeles" },
-  { id: "UTC", cidade: "Outro (horário universal)" },
+  { id: "UTC", cidade: "Other (universal time)" },
 ];
 
 /**

@@ -100,7 +100,7 @@ describe("confirmar no dossiê atualiza o campo visível sem apagar outro rascun
   it("conserva a escala na tela e o próximo Salvar leva somente a outra edição", async () => {
     const user = userEvent.setup();
     render(<LeadDossier open onOpenChange={() => undefined} lead={LEAD}
-      pipelineId="funil-1" fieldDefs={FIELD_DEFS} stageName="Novo" />);
+      pipelineId="funil-1" fieldDefs={FIELD_DEFS} stageName="New" />);
     const numero = screen.getByRole("spinbutton", { name: "Medida do documento" });
     const localizador = screen.getByRole("textbox", { name: "Localizador do card" });
     expect(numero).toHaveValue(0);
@@ -120,7 +120,7 @@ describe("confirmar no dossiê atualiza o campo visível sem apagar outro rascun
 
   it("trocar de card e voltar não reaplica uma confirmação antiga sobre um dado novo", async () => {
     const user = userEvent.setup();
-    const props = { open: true, onOpenChange: () => undefined, pipelineId: "funil-1", fieldDefs: FIELD_DEFS, stageName: "Novo" };
+    const props = { open: true, onOpenChange: () => undefined, pipelineId: "funil-1", fieldDefs: FIELD_DEFS, stageName: "New" };
     const { rerender } = render(<LeadDossier {...props} lead={LEAD} />);
     await user.click(await screen.findByRole("button", { name: /^Está certo, salvar$/ }));
     await waitFor(() => expect(screen.getByRole("spinbutton", { name: "Medida do documento" })).toHaveValue(1.234));

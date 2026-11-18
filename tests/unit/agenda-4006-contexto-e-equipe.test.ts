@@ -115,7 +115,7 @@ describe("#4006 · o bloco do negócio", () => {
   it("monta o texto literal que vai para a descrição do evento", () => {
     const bloco = montarBlocoDoNegocio({
       negocio: { id: LEAD, titulo: "Plano Anual – Clínica Rosa" },
-      etapa: "Proposta enviada",
+      etapa: "Sent proposal",
       produtos: [
         { descricao: "Implantação", quantidade: 1 },
         { descricao: "Mensalidade", quantidade: 12 },
@@ -386,7 +386,7 @@ describe("#4006 · o contexto lido do CRM", () => {
         organization_id: ORG,
         title: "Plano Anual – Clínica Rosa",
         stage_id: "etapa-1",
-        crm_stages: { name: "Proposta enviada" },
+        crm_stages: { name: "Sent proposal" },
       },
     ],
     contacts: [
@@ -473,6 +473,6 @@ describe("#4006 · o contexto lido do CRM", () => {
     });
     const bloco = await blocoDoNegocioDoEvento(db, ORG, agendamento, futuro);
     expect(bloco).not.toContain("Rosa de Souza");
-    expect(bloco).not.toContain("Telefone");
+    expect(bloco).not.toContain("Phone");
   });
 });

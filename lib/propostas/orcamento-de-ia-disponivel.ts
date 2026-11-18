@@ -87,7 +87,7 @@ export async function orcamentoDeIaDisponivel(
       return {
         disponivel: false,
         motivo:
-          "O orçamento mensal de IA desta organização foi atingido. Ajuste o limite em Uso de IA › Orçamento, ou aguarde a virada do mês.",
+          "This organization's monthly AI budget has been reached. Adjust the limit in AI usage › Budget, or wait for the month to roll over.",
       };
     }
     return { disponivel: true, motivo: null };

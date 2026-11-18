@@ -30,7 +30,7 @@ export function StatusToast() {
     handled.current = true;
 
     if (ok) {
-      toast.success(t("Nuvemshop conectada com sucesso."));
+      toast.success(t("Nuvemshop connected successfully."));
     } else if (error) {
       toast.error(t(ERROR_MESSAGES[error] ?? `Erro: ${error}`));
     }

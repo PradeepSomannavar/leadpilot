@@ -244,7 +244,7 @@ test.describe("kit visual da Agenda", () => {
     await expect(painel).toHaveAttribute("data-tempo", "confirmando", { timeout: ESPERA });
     await painel.getByTestId("confirmar-marcacao").click();
     await expect(painel).toHaveAttribute("data-tempo", "marcado", { timeout: ESPERA });
-    await expect(painel.getByText("Marcado.")).toBeVisible();
+    await expect(painel.getByText("Booked.")).toBeVisible();
   });
 
   test("quem pediu para não receber mensagem: marca igual, mas a tela avisa ANTES", async () => {
@@ -610,7 +610,7 @@ test.describe("kit visual da Agenda", () => {
     // Davi) — o que aparece é a constatação sobre a jornada, sem deduzir quem
     // falhou. A asserção cobrava o "ainda não publicou" da variante antiga
     // (achado da triagem do #1107, item 4).
-    await expect(aviso).toContainText("A jornada de atendimento ainda não foi publicada");
+    await expect(aviso).toContainText("The support schedule hasn't been published yet");
     // Diz o PRÓXIMO PASSO, não só a ausência — e o próximo passo é CLICÁVEL.
     //
     // Esta asserção era `toContainText(/configure|disponibilidade/i)`, e o texto

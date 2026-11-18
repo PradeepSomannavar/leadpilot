@@ -78,7 +78,7 @@ function envelopeDeReacao(reaction: Record<string, unknown> | undefined) {
             field: "messages",
             value: {
               metadata: { phone_number_id: "phone-1" },
-              contacts: [{ wa_id: CHAT, profile: { name: "Cliente" } }],
+              contacts: [{ wa_id: CHAT, profile: { name: "Client" } }],
               messages: [
                 {
                   id: "wamid.REACAO",
@@ -150,7 +150,7 @@ describe("o normalizador lê reaction.emoji e reaction.message_id (#2797)", () =
               field: "messages",
               value: {
                 metadata: { phone_number_id: "phone-1" },
-                contacts: [{ wa_id: CHAT, profile: { name: "Cliente" } }],
+                contacts: [{ wa_id: CHAT, profile: { name: "Client" } }],
                 messages: [
                   {
                     id: "wamid.NORMAL",

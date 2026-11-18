@@ -109,7 +109,7 @@ async function loginWithTotp(page: Page, email: string, secretTotp: string): Pro
   await page.goto("/login");
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(creds.password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/login\/mfa/);
 
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -244,10 +244,10 @@ test.describe("followup — jornada completa (Task 8.3)", () => {
     // =========================================================================
     const flowName = `E2E Jornada ${stamp}`;
     await page.goto("/app/ai/followups");
-    await page.getByRole("button", { name: "Novo fluxo" }).click();
+    await page.getByRole("button", { name: "New flow" }).click();
     const dialog = page.getByRole("dialog");
-    await dialog.getByLabel("Nome").fill(flowName);
-    await dialog.getByRole("button", { name: "Criar fluxo" }).click();
+    await dialog.getByLabel("Name").fill(flowName);
+    await dialog.getByRole("button", { name: "Create flow" }).click();
     await expect(dialog).not.toBeVisible();
     await page.locator("li", { hasText: flowName }).getByRole("link").click();
     await page.waitForURL(/\/app\/ai\/followups\/([0-9a-f-]+)$/);
@@ -290,22 +290,22 @@ test.describe("followup — jornada completa (Task 8.3)", () => {
     // outros 2 fins ficam no default "Esgotado", coerente com no_reply/fallback).
     await page.locator(`[data-testid="node-card-${classifyId}"]`).click();
     const panel = page.getByTestId("node-config-panel");
-    await panel.getByLabel("Classes (separadas por vírgula)").fill("positivo");
-    await panel.getByLabel("Classes (separadas por vírgula)").blur();
+    await panel.getByLabel("Classes (comma-separated)").fill("positivo");
+    await panel.getByLabel("Classes (comma-separated)").blur();
     // "1 classe", não "1 classes": o card conta em português, e esta linha fixava
     // o plural errado que o produto mostrava.
     await expect(page.locator(`[data-testid="node-card-${classifyId}"]`)).toContainText("1 classe · espera");
 
     await page.locator(`[data-testid="node-card-${actionId}"]`).click();
     const promptHint = "Pergunte com simpatia se ainda há interesse e ofereça ajuda para fechar.";
-    await panel.getByLabel("Instrução para a IA").fill(promptHint);
-    await panel.getByLabel("Instrução para a IA").blur();
+    await panel.getByLabel("Instruction for the AI").fill(promptHint);
+    await panel.getByLabel("Instruction for the AI").blur();
     await expect(page.locator(`[data-testid="node-card-${actionId}"]`)).toContainText("Pergunte com simpatia");
 
     await page.locator(`[data-testid="node-card-${endPositivoId}"]`).click();
     await panel.locator("#end-outcome").click();
-    await page.getByRole("option", { name: "Convertido", exact: true }).click();
-    await expect(page.locator(`[data-testid="node-card-${endPositivoId}"]`)).toContainText("Convertido");
+    await page.getByRole("option", { name: "Converted", exact: true }).click();
+    await expect(page.locator(`[data-testid="node-card-${endPositivoId}"]`)).toContainText("Converted");
 
     await page.locator(".react-flow__pane").click({ position: { x: 20, y: 20 } });
     await expect(page.getByTestId("node-config-sheet")).toHaveCount(0);
@@ -323,7 +323,7 @@ test.describe("followup — jornada completa (Task 8.3)", () => {
     await expect(page.locator(".react-flow__edge")).toHaveCount(6);
 
     await setEdgeCondition(page, "edge-4", "positivo");
-    await setEdgeCondition(page, "edge-5", "Sem resposta");
+    await setEdgeCondition(page, "edge-5", "No response");
     await page.locator(".react-flow__pane").click({ position: { x: 20, y: 20 } });
     await expect(page.getByTestId("edge-config-sheet")).toHaveCount(0);
 
@@ -338,7 +338,7 @@ test.describe("followup — jornada completa (Task 8.3)", () => {
     expect(trigCfgRes.status()).toBe(200);
 
     await page.getByTestId("publish-button").click();
-    await expect(page.getByText("Fluxo publicado.")).toBeVisible();
+    await expect(page.getByText("Flow published.")).toBeVisible();
     await expect(page.locator('[aria-label="status: Ativo"]')).toBeVisible();
     await page.screenshot({ path: path.join(ARTIFACTS_DIR, "followup-8.3-01-flow-published.png"), fullPage: true });
 
@@ -385,7 +385,7 @@ test.describe("followup — jornada completa (Task 8.3)", () => {
       await expect(page.getByRole("heading", { name: agentName })).toBeVisible();
       const followupHeading = page.getByRole("heading", { name: "Follow-up", exact: true });
       await followupHeading.scrollIntoViewIfNeeded();
-      const followupToggle = page.getByLabel("Habilitar gatilhos automáticos de follow-up");
+      const followupToggle = page.getByLabel("Enable automatic follow-up triggers");
       await followupToggle.click();
       await expect(followupToggle).toBeChecked();
       const flowCheckbox = page.getByLabel(flowName, { exact: true });
@@ -395,7 +395,7 @@ test.describe("followup — jornada completa (Task 8.3)", () => {
         path: path.join(ARTIFACTS_DIR, "followup-8.3-02-agent-followup-section.png"),
         fullPage: true,
       });
-      await page.getByRole("button", { name: "Salvar rascunho" }).click();
+      await page.getByRole("button", { name: "Save draft" }).click();
       await expect(page.getByText(/Rascunho v\d+ salvo\./)).toBeVisible();
 
       // Publica a version — sem isso o gate (Task 7.2) nunca libera o gatilho
@@ -489,14 +489,14 @@ test.describe("followup — jornada completa (Task 8.3)", () => {
       // cross-contato, então mais de um pointer de teste pode ter enrollado
       // o mesmo contato em runs anteriores (ver nota de cleanup abaixo).
       await page.goto("/app/ai/followups");
-      await page.getByRole("tab", { name: "Fila" }).click();
-      await page.getByLabel("Buscar contato").fill(seed.contactName);
+      await page.getByRole("tab", { name: "Queue" }).click();
+      await page.getByLabel("Search contact").fill(seed.contactName);
       const queueRow = page
         .locator('[data-testid="queue-row"]', { hasText: seed.contactName })
         .filter({ hasText: flowName });
       await expect(queueRow).toBeVisible();
       await expect(queueRow).toContainText(flowName);
-      await expect(queueRow.getByText("Ativo", { exact: true })).toBeVisible();
+      await expect(queueRow.getByText("Active", { exact: true })).toBeVisible();
       await page.screenshot({
         path: path.join(ARTIFACTS_DIR, "followup-8.3-03-queue-active.png"),
         fullPage: true,
@@ -578,8 +578,8 @@ test.describe("followup — jornada completa (Task 8.3)", () => {
     // [REAL UI] O operador abre o dossiê pela fila (clique no contato) e lê
     // que o fluxo ESPERA a resposta — não que travou.
     await page.goto("/app/ai/followups");
-    await page.getByRole("tab", { name: "Fila" }).click();
-    await page.getByLabel("Buscar contato").fill(seed.contactName);
+    await page.getByRole("tab", { name: "Queue" }).click();
+    await page.getByLabel("Search contact").fill(seed.contactName);
     const rowEsperando = page
       .locator('[data-testid="queue-row"]', { hasText: seed.contactName })
       .filter({ hasText: flowName });
@@ -587,7 +587,7 @@ test.describe("followup — jornada completa (Task 8.3)", () => {
     await rowEsperando.getByTestId("queue-abrir-dossie").click();
     await page.waitForURL(new RegExp(`/app/ai/followups/enrollments/${enrollmentId}`));
     const historia = page.getByTestId("dossie-timeline");
-    await expect(historia).toContainText("Esperando a resposta do cliente", { timeout: 30_000 });
+    await expect(historia).toContainText("Waiting for the client's reply", { timeout: 30_000 });
     await expect(historia).toContainText("o fluxo segue sem a resposta");
     await expect(historia).not.toContainText("classify_waiting");
     await page.screenshot({
@@ -647,13 +647,13 @@ test.describe("followup — jornada completa (Task 8.3)", () => {
 
       // `goto`, não `reload`: a página aberta agora é o dossiê (passo 6).
       await page.goto("/app/ai/followups");
-      await page.getByRole("tab", { name: "Fila" }).click();
-      await page.getByLabel("Buscar contato").fill(seed.contactName);
+      await page.getByRole("tab", { name: "Queue" }).click();
+      await page.getByLabel("Search contact").fill(seed.contactName);
       const finalRow = page
         .locator('[data-testid="queue-row"]', { hasText: seed.contactName })
         .filter({ hasText: flowName });
       await expect(finalRow).toBeVisible();
-      await expect(finalRow.getByText("Concluído", { exact: true })).toBeVisible();
+      await expect(finalRow.getByText("Completed", { exact: true })).toBeVisible();
       await page.screenshot({
         path: path.join(ARTIFACTS_DIR, "followup-8.3-04-queue-completed.png"),
         fullPage: true,

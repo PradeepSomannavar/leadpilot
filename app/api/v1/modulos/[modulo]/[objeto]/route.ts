@@ -35,7 +35,7 @@ export async function GET(
   const bruto = Object.fromEntries(new URL(request.url).searchParams);
   const query = querySchema.safeParse(bruto);
   if (!query.success) {
-    return fail("invalid_request", "Pedido inválido.", 400);
+    return fail("invalid_request", "Invalid request.", 400);
   }
 
   const alvo = await tabelaDoObjeto(modulo, objeto);

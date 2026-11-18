@@ -80,11 +80,11 @@ export default async function NuvemshopIntegrationPage() {
           */}
           <p className="mt-1 text-sm text-muted-foreground">
             {traduzir(
-              'Sincroniza pedidos e clientes via OAuth + webhooks. O catálogo de produtos vai para Agente de IA › Conhecimento, na fonte "Catálogo de produtos" — não para CRM › Produtos.',
+              'Syncs orders and customers via OAuth + webhooks. The product catalog goes to AI Agent › Knowledge, in the "Product catalog" source — not to CRM › Products.',
               idioma,
             )}{" "}
             <Link className="underline" href="/app/ai/knowledge/sources">
-              {traduzir("Abrir a fonte no Conhecimento", idioma)}
+              {traduzir("Open the source in Knowledge", idioma)}
             </Link>
           </p>
         </div>
@@ -93,22 +93,22 @@ export default async function NuvemshopIntegrationPage() {
       {!configured ? (
         <Card>
           <CardHeader>
-            <CardTitle>{traduzir("Integração não configurada", idioma)}</CardTitle>
+            <CardTitle>{traduzir("Integration not configured", idioma)}</CardTitle>
             <CardDescription>
               {traduzir("Configure", idioma)}{" "}
               <code className="rounded-md bg-muted px-1 py-0.5 text-xs">NUVEMSHOP_APP_ID</code>,{" "}
               <code className="rounded-md bg-muted px-1 py-0.5 text-xs">NUVEMSHOP_CLIENT_ID</code>{" "}
-              {traduzir("e", idioma)}{" "}
+              {traduzir("and", idioma)}{" "}
               <code className="rounded-md bg-muted px-1 py-0.5 text-xs">
                 NUVEMSHOP_CLIENT_SECRET
               </code>{" "}
-              {traduzir("em", idioma)}{" "}
+              {traduzir("in", idioma)}{" "}
               <code className="rounded-md bg-muted px-1 py-0.5 text-xs">.env.local</code>{" "}
-              {traduzir("para ativar a integração.", idioma)}
+              {traduzir("to activate the integration.", idioma)}
             </CardDescription>
           </CardHeader>
           <CardContent className="text-sm text-muted-foreground">
-            {traduzir("Obtenha as credenciais em", idioma)}{" "}
+            {traduzir("Get your credentials at", idioma)}{" "}
             <a
               className="underline"
               href="https://partners.tiendanube.com/"
@@ -123,16 +123,16 @@ export default async function NuvemshopIntegrationPage() {
       ) : !integration || integration.status === "disconnected" ? (
         <Card>
           <CardHeader>
-            <CardTitle>{traduzir("Conectar Nuvemshop", idioma)}</CardTitle>
+            <CardTitle>{traduzir("Connect Nuvemshop", idioma)}</CardTitle>
             <CardDescription>
-              {traduzir("Você será redirecionado para autorizar o app na sua loja.", idioma)}
+              {traduzir("You'll be redirected to authorize the app in your store.", idioma)}
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
             <ConnectButton disabled={!isAdmin} />
             {!isAdmin ? (
               <p className="text-xs text-muted-foreground">
-                {traduzir("Somente administradores podem conectar integrações.", idioma)}
+                {traduzir("Only admins can connect integrations.", idioma)}
               </p>
             ) : null}
           </CardContent>
@@ -143,12 +143,12 @@ export default async function NuvemshopIntegrationPage() {
             <CardHeader className="flex flex-row items-start justify-between gap-3">
               <div>
                 <CardTitle className="flex items-center gap-2">
-                  {traduzir("Conectado", idioma)}
+                  {traduzir("Connected", idioma)}
                   <Badge variant="secondary">{integration.status}</Badge>
                 </CardTitle>
                 <CardDescription>
-                  {traduzir("Loja", idioma)} #{integration.store_metadata?.store_id ?? "—"} ·{" "}
-                  {traduzir("última sync:", idioma)}{" "}
+                  {traduzir("Store", idioma)} #{integration.store_metadata?.store_id ?? "—"} ·{" "}
+                  {traduzir("last sync:", idioma)}{" "}
                   {integration.last_sync_at
                     ? new Date(integration.last_sync_at).toLocaleString(tagDeIdioma(idioma))
                     : "—"}
@@ -158,7 +158,7 @@ export default async function NuvemshopIntegrationPage() {
             </CardHeader>
             <CardContent className="space-y-3 text-sm">
               <div>
-                <span className="font-medium">{traduzir("Escopos:", idioma)}</span>{" "}
+                <span className="font-medium">{traduzir("Scopes:", idioma)}</span>{" "}
                 {integration.scopes.length > 0 ? (
                   <span className="text-muted-foreground">{integration.scopes.join(", ")}</span>
                 ) : (
@@ -166,7 +166,7 @@ export default async function NuvemshopIntegrationPage() {
                 )}
               </div>
               <div>
-                <span className="font-medium">{traduzir("Webhooks registrados:", idioma)}</span>{" "}
+                <span className="font-medium">{traduzir("Registered webhooks:", idioma)}</span>{" "}
                 <span className="text-muted-foreground">
                   {integration.webhook_subscriptions
                     ? Object.entries(integration.webhook_subscriptions).filter(

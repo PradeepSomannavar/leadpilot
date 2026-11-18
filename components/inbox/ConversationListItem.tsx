@@ -181,7 +181,7 @@ export function ConversationListItem({
   const visibleTags = tags.slice(0, 2);
   const overflow = tags.length - visibleTags.length;
   const hiddenTags = tags.slice(2);
-  const preview = conversation.last_message_preview?.trim() || t("Sem mensagens");
+  const preview = conversation.last_message_preview?.trim() || t("No messages");
   const truncated = preview.length > 60 ? `${preview.slice(0, 60)}…` : preview;
   const naFila = queuePosition !== undefined;
   /**
@@ -271,8 +271,8 @@ export function ConversationListItem({
    */
   const exemploMarcado = Boolean(conversation.usable_for_rag);
   const rotuloExemplo = exemploMarcado
-    ? t("Deixar de usar como exemplo")
-    : t("Usar como exemplo para a IA");
+    ? t("Stop using as an example")
+    : t("Use as an example for the AI");
 
   const temSelos =
     visibleTags.length > 0 ||
@@ -299,8 +299,8 @@ export function ConversationListItem({
           type="button"
           role="checkbox"
           aria-checked={selecionado}
-          aria-label={t("Selecionar conversa")}
-          title={t("Selecionar conversa")}
+          aria-label={t("Select conversation")}
+          title={t("Select conversation")}
           data-testid={`selecao-em-lote-${conversation.id}`}
           onClick={() => onAlternarSelecao(conversation.id)}
           className={cn(
@@ -372,7 +372,7 @@ export function ConversationListItem({
           <div className="mb-1 flex items-center gap-1.5">
             <span
               className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-accent-soft px-1 text-[10px] font-medium tabular-nums text-accent"
-              aria-label={`${t("Posição")} ${queuePosition} ${t("na fila")}`}
+              aria-label={`${t("Position")} ${queuePosition} ${t("in the queue")}`}
             >
               {queuePosition}º
             </span>
@@ -402,7 +402,7 @@ export function ConversationListItem({
             */}
             {conversation.is_group && (
               <Badge variant="secondary" className="h-4 shrink-0 px-1.5 text-[10px]">
-                {t("Grupo")}
+                {t("Group")}
               </Badge>
             )}
             {/*
@@ -419,10 +419,10 @@ export function ConversationListItem({
               <Badge
                 variant="default"
                 data-testid="selo-mencionado"
-                title={t("Você foi mencionado")}
+                title={t("You were mentioned")}
                 className="h-4 shrink-0 gap-1 px-1.5 text-[10px] font-normal"
               >
-                {t("Mencionado")}
+                {t("Mentioned")}
               </Badge>
             )}
           </span>
@@ -432,7 +432,7 @@ export function ConversationListItem({
             // na Fila é "desde quando o cliente ESPERA" (a mensagem mais antiga sem
             // resposta — #990), nas outras é "há quanto tempo a conversa mexeu". O
             // rótulo existe só onde a leitura muda.
-            title={naFila ? t("Desde quando o cliente espera resposta") : undefined}
+            title={naFila ? t("How long the client has been waiting for a reply") : undefined}
           >
             {time}
           </span>
@@ -472,7 +472,7 @@ export function ConversationListItem({
                 className="h-4 gap-1 px-1.5 text-[10px] font-normal text-accent"
               >
                 <Sparkle size={10} weight="fill" aria-hidden />
-                {t("Exemplo para a IA")}
+                {t("AI example")}
               </Badge>
             )}
             {visibleTags.map((t) => (
@@ -482,7 +482,7 @@ export function ConversationListItem({
               <span className="text-[10px] text-text-muted" title={hiddenTags.join(", ")}>+{overflow}</span>
             )}
             {mostrarAtendente && comando.quem === "humano" && (
-              <OwnerBadge ownerKind="user" ownerName={comando.nome ?? t("Atendente")} compacto />
+              <OwnerBadge ownerKind="user" ownerName={comando.nome ?? t("Agent")} compacto />
             )}
             {/* #2383: `min-w-0` + `max-w` + `truncate` — o mesmo tratamento do
                 badge do cabeçalho. Uma linha de badges é `flex-wrap`, então um
@@ -493,19 +493,19 @@ export function ConversationListItem({
               <Badge
                 variant="outline"
                 className="h-4 min-w-0 max-w-[9rem] gap-1 truncate px-1.5 text-[10px] font-normal text-text-muted"
-                title={`${t("Entrou por")} ${rotuloCanal}`}
+                title={`${t("Came in through")} ${rotuloCanal}`}
               >
                 <span className="truncate">{rotuloCanal}</span>
               </Badge>
             )}
             {c?.is_blocked && (
               <Badge variant="destructive" className="h-4 px-1.5 text-[10px]">
-                {t("Bloqueado")}
+                {t("Blocked")}
               </Badge>
             )}
             {c?.is_anonymized && (
               <Badge variant="outline" className="h-4 px-1.5 text-[10px]">
-                {t("Anonimizado")}
+                {t("Anonymized")}
               </Badge>
             )}
           </div>

@@ -17,7 +17,7 @@ vi.mock("@/app/actions/settings/updateComportamento", () => ({ updateComportamen
 
 import { FormularioDeModulos } from "@/app/admin/(protected)/sistema/_form";
 
-const NOME = "Cobrança dos seus clientes";
+const NOME = "Billing your customers";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -28,7 +28,7 @@ describe("/admin/sistema — o interruptor da cobrança", () => {
   it("ainda não ligável e desligada: sem linha; os outros módulos seguem", () => {
     render(<FormularioDeModulos ligados={[]} escondidos={["cobranca"]} suspensasPorCobranca={0} />);
     expect(screen.queryByRole("switch", { name: NOME })).toBeNull();
-    expect(screen.getByRole("switch", { name: "Banco de dados externo" })).toBeTruthy();
+    expect(screen.getByRole("switch", { name: "External database" })).toBeTruthy();
   });
 
   it("ligada: a linha aparece, avisa quantas serão liberadas, e desligar chama a action", async () => {

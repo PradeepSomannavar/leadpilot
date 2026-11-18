@@ -169,10 +169,10 @@ describe("lerPlanilha — todo apelido de coluna cai no seu campo", () => {
     ...["quantidade", "estoque", "qtd", "qtde", "qty"].map((a) => ["quantidade", a] as const),
     // es — como o Excel escreve, com acento e caixa. Os quatro primeiros grupos
     // já valiam por coincidirem com o português (Código, Categoría, Marca, Compra…).
-    ...["Código", "Referencia"].map((a) => ["codigo", a] as const),
+    ...["Code", "Referencia"].map((a) => ["codigo", a] as const),
     ...["Categoría", "Departamento"].map((a) => ["categoria", a] as const),
-    ...["Marca", "Fabricante"].map((a) => ["marca", a] as const),
-    ...["Compra"].map((a) => ["custo", a] as const),
+    ...["Branding", "Fabricante"].map((a) => ["marca", a] as const),
+    ...["Purchase"].map((a) => ["custo", a] as const),
     // …e os que só o espanhol escreve:
     ...["Nombre", "Producto", "Descripción", "Artículo"].map((a) => ["nome", a] as const),
     ...["Precio", "Precio de venta", "Venta"].map((a) => ["preco", a] as const),

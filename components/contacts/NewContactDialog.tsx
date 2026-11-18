@@ -238,7 +238,7 @@ export function NewContactDialog({
     const parsed = contactCreateSchemaDoPais(perfil).safeParse(payload);
     if (!parsed.success) {
       const first = parsed.error.issues[0];
-      setServerError(first?.message ?? t("Dados inválidos"));
+      setServerError(first?.message ?? t("Invalid data"));
       return;
     }
 
@@ -257,7 +257,7 @@ export function NewContactDialog({
       return;
     }
 
-    toast.success(t("Contato criado"));
+    toast.success(t("Contact created"));
     form.reset();
     setEtiquetaPendente(null);
     setEndereco(ENDERECO_VAZIO);
@@ -266,7 +266,7 @@ export function NewContactDialog({
     onCriado?.(contato);
     if (!abrir || !permitirIniciarConversa) return;
     if (!contato.phone_number) {
-      toast.info(t("Contato salvo. Cadastre um telefone para abrir a conversa."));
+      toast.info(t("Contact saved. Add a phone to open the conversation."));
       return;
     }
     setConversaAoSavar({ contact_id: contato.id, phone_number: contato.phone_number });
@@ -276,14 +276,14 @@ export function NewContactDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t("Novo contato")}</DialogTitle>
+          <DialogTitle>{t("New contact")}</DialogTitle>
           <DialogDescription>
-            {t("Preencha pelo menos um identificador (email ou telefone).")}
+            {t("Fill in at least one identifier (email or phone).")}
           </DialogDescription>
         </DialogHeader>
         {referenciaDoCard && (
           <details className="text-xs text-text-muted">
-            <summary>{t("Dados do negócio para conferência")}</summary>
+            <summary>{t("Deal details for review")}</summary>
             <p className="max-h-36 overflow-auto whitespace-pre-wrap">{referenciaDoCard}</p>
           </details>
         )}
@@ -297,7 +297,7 @@ export function NewContactDialog({
           className="space-y-4"
         >
           <div className="space-y-2">
-            <Label htmlFor="name">{t("Nome")}</Label>
+            <Label htmlFor="name">{t("Name")}</Label>
             <Input id="name" {...form.register("name")} />
           </div>
           <div className="space-y-2">
@@ -306,7 +306,7 @@ export function NewContactDialog({
           </div>
           <div className="space-y-2">
             <Label htmlFor="phone_number">
-              {perfil.codigo === PAIS_PADRAO ? t("Telefone (DDD + número)") : t("Telefone (E.164)")}
+              {perfil.codigo === PAIS_PADRAO ? t("Phone (area code + number)") : t("Phone (E.164)")}
             </Label>
             <Input
               id="phone_number"
@@ -318,7 +318,7 @@ export function NewContactDialog({
             {/* O documento é o do PAÍS da organização — a API já valida por ele
                 (`contactCreateSchemaDoPais`); só a tela escrevia "CPF" em duro. */}
             <Label htmlFor="cpf">
-              {perfil.documento.rotulo} ({t("opcional")})
+              {perfil.documento.rotulo} ({t("optional")})
             </Label>
             {/* Validação no CAMPO, não no rodapé (#3496).
                 O servidor já recusava o documento pelo perfil do país; a tela
@@ -346,7 +346,7 @@ export function NewContactDialog({
             )}
           </div>
           <div className="space-y-2">
-            <span className="text-sm font-medium">{t("Endereço")}</span>
+            <span className="text-sm font-medium">{t("Address")}</span>
             <CamposDeEndereco
               idPrefix="nc"
               valores={endereco}
@@ -378,7 +378,7 @@ export function NewContactDialog({
           </div>
           {campos.length > 0 && (
             <div className="space-y-3 rounded-md border border-border p-3">
-              <h3 className="text-sm font-medium">{t("Campos personalizados")}</h3>
+              <h3 className="text-sm font-medium">{t("Custom fields")}</h3>
               <CustomFieldsEditor
                 fields={campos}
                 mode="contact"
@@ -397,7 +397,7 @@ export function NewContactDialog({
               onClick={() => onOpenChange(false)}
               disabled={create.isPending}
             >
-              {t("Cancelar")}
+              {t("Cancel")}
             </Button>
             {/* O CAMINHO DA #3483: salvar e já cair na conversa do contato.
                 `handleSubmit` direto no clique (e não um submit que lê uma
@@ -411,11 +411,11 @@ export function NewContactDialog({
                 disabled={create.isPending || documentoInvalido}
                 onClick={form.handleSubmit((values) => void salvar(values, true))}
               >
-                {t("Salvar e iniciar conversa")}
+                {t("Save and start conversation")}
               </Button>
             )}
             <Button type="submit" disabled={create.isPending || documentoInvalido}>
-              {create.isPending ? t("Criando…") : t("Criar contato")}
+              {create.isPending ? t("Creating…") : t("Create contact")}
             </Button>
           </DialogFooter>
         </form>

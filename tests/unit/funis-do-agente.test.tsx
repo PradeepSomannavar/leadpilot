@@ -23,7 +23,7 @@ function funil(id: string, name: string, is_default = false): FunilDaResposta {
   return { id, name, slug: name.toLowerCase(), description: null, position: 1, is_default, is_client_pipeline: false };
 }
 
-const PEDIDOS = funil("11111111-1111-4111-8111-111111111111", "Pedidos", true);
+const PEDIDOS = funil("11111111-1111-4111-8111-111111111111", "Orders", true);
 const ANDREA = funil("22222222-2222-4222-8222-222222222222", "Comercial - Andrea");
 const SUPORTE = funil("33333333-3333-4333-8333-333333333333", "Suporte - IA");
 const TODOS = [PEDIDOS, ANDREA, SUPORTE];
@@ -32,7 +32,7 @@ describe("a marcação", () => {
   it("lista os funis da organização e marca só os escolhidos", () => {
     render(<FunisDoAgente funis={TODOS} value={[ANDREA.id]} onChange={() => {}} />);
     expect(screen.getByLabelText("Comercial - Andrea")).toBeChecked();
-    expect(screen.getByLabelText("Pedidos")).not.toBeChecked();
+    expect(screen.getByLabelText("Orders")).not.toBeChecked();
     expect(screen.getByLabelText("Suporte - IA")).not.toBeChecked();
   });
 
@@ -55,7 +55,7 @@ describe("a marcação", () => {
 
   it("em modo leitura, nada é clicável", () => {
     render(<FunisDoAgente funis={TODOS} value={[]} onChange={() => {}} disabled />);
-    expect(screen.getByLabelText("Pedidos")).toBeDisabled();
+    expect(screen.getByLabelText("Orders")).toBeDisabled();
   });
 });
 
@@ -75,7 +75,7 @@ describe("o que a tela EXPLICA", () => {
     // pode organizar — e nada nisso dá erro.
     render(<FunisDoAgente funis={TODOS} value={[ANDREA.id]} onChange={() => {}} />);
     const aviso = screen.getByTestId("agente-entrada-de-fora");
-    expect(aviso.textContent).toContain("Pedidos");
+    expect(aviso.textContent).toContain("Orders");
     expect(aviso.textContent).toMatch(/acumular/i);
   });
 
@@ -155,7 +155,7 @@ describe("a lacuna de tradução (passo 4)", () => {
     const caminho = screen.getByTestId("agente-funis-mudos-caminho");
     expect(caminho.textContent).toBe(`${grupo!.label} › ${grupo!.hub!.label} › ${etapas!.label}`);
     expect(caminho.getAttribute("href")).toBe(etapas!.href);
-    expect(screen.getByTestId("agente-funis-mudos").textContent).not.toContain("Configurações");
+    expect(screen.getByTestId("agente-funis-mudos").textContent).not.toContain("Settings");
   });
 
   it("funil NÃO marcado com a mesma lacuna fica quieto", () => {

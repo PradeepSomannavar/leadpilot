@@ -57,6 +57,6 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
     if (e instanceof ApiError) {
       return fail(e.code, e.message, e.status, { requestId, details: e.details });
     }
-    return fail("internal_error", t("Falha ao calcular a previsão do funil."), 500, { requestId });
+    return fail("internal_error", t("Failed to calculate the pipeline forecast."), 500, { requestId });
   }
 }

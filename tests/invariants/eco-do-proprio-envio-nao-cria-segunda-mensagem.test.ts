@@ -133,7 +133,7 @@ function eventoDaPlataforma(
     direction: "outgoing",
     text: "bom dia! seu pedido saiu para entrega",
     attachments: [],
-    sender: { phoneNumber: TELEFONE_A1, name: "Atendimento" },
+    sender: { phoneNumber: TELEFONE_A1, name: "Support" },
     sentAt: "2026-08-08T01:00:00.000Z",
     isRead: false,
     ...dentroDaMensagem,
@@ -334,7 +334,7 @@ describe("eco do próprio envio social (Zernio) — #1323 parte 2", () => {
       eventoDaPlataforma({
         conversationId: THREAD_CONHECIDA,
         platformMessageId: ECO_A1,
-        sender: { phoneNumber: TELEFONE_A1, name: "Atendimento" },
+        sender: { phoneNumber: TELEFONE_A1, name: "Support" },
         participantPhoneNumber: TELEFONE_A1,
       }),
     );
@@ -367,7 +367,7 @@ describe("eco do próprio envio social (Zernio) — #1323 parte 2", () => {
       eventoDaPlataforma({
         conversationId: THREAD_DESCONHECIDA,
         platformMessageId: ECO_A2,
-        sender: { phoneNumber: TELEFONE_A2, name: "Atendimento" },
+        sender: { phoneNumber: TELEFONE_A2, name: "Support" },
         participantPhoneNumber: TELEFONE_A2,
       }),
     );
@@ -389,7 +389,7 @@ describe("eco do próprio envio social (Zernio) — #1323 parte 2", () => {
         conversationId: THREAD_TERCEIRO,
         platformMessageId: SAIDA_TERCEIRO,
         text: "oi, sou eu aqui no celular do escritório",
-        sender: { phoneNumber: TELEFONE_B, name: "Atendimento" },
+        sender: { phoneNumber: TELEFONE_B, name: "Support" },
         participantPhoneNumber: TELEFONE_B,
       }),
     );

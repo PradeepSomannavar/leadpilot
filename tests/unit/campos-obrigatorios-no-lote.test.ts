@@ -86,7 +86,7 @@ function clienteStub(estado: Estado) {
             data:
               tabela === "crm_pipelines"
                 ? { settings: CAMPOS_DO_FUNIL }
-                : { id: PROPOSTA_ID, name: "Proposta enviada", is_lost: false, is_won: false },
+                : { id: PROPOSTA_ID, name: "Sent proposal", is_lost: false, is_won: false },
             error: null,
           }),
         then: (onF: (v: unknown) => unknown, onR?: (e: unknown) => unknown) => {
@@ -131,7 +131,7 @@ function sessao(estado: Estado) {
     full_name: null,
     avatar_url: null,
     is_platform_admin: false,
-    idioma: "pt-BR" as const,
+    idioma: "en" as const,
     organizations: [{ organization_id: ORG_ID, organization_name: "Org", role: "manager" as Role }],
   };
   vi.mocked(requireRole).mockImplementation(async (min: Role) => {
@@ -238,7 +238,7 @@ describe("mover o lote para uma etapa que exige campo (#1536)", () => {
       full_name: null,
       avatar_url: null,
       is_platform_admin: false,
-      idioma: "pt-BR" as const,
+      idioma: "en" as const,
       organizations: [{ organization_id: ORG_ID, organization_name: "Org", role: "manager" as Role }],
     };
     vi.mocked(requireRole).mockImplementation(async () => ({

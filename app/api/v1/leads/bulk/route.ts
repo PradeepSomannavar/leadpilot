@@ -78,7 +78,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
 
   if (input.lead_ids.length > MAX_BULK) {
-    return fail("bulk_too_large", `${t("Máximo")} ${MAX_BULK} ${t("leads por bulk.")}`, 422, { requestId });
+    return fail("bulk_too_large", `${t("Maximum")} ${MAX_BULK} ${t("leads per batch.")}`, 422, { requestId });
   }
 
   // G3-04: assign é reatribuição de dono em lote → piso ≥manager (spec 04 §6.5,
@@ -101,7 +101,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       if (!isServiceRoleConfigured()) {
         return fail(
           "owner_validation_unavailable",
-          t("Não foi possível validar o responsável agora. Tente novamente em instantes."),
+          t("Couldn't validate the owner right now. Try again in a moment."),
           422,
           { requestId },
         );
@@ -118,7 +118,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       if (!member || member.role === "viewer") {
         return fail(
           "invalid_owner",
-          t("Responsável não é um atendente ativo desta organização."),
+          t("The owner isn't an active agent in this organization."),
           422,
           { requestId },
         );
@@ -150,7 +150,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (!first) {
     return fail(
       "not_found",
-      t("Nenhum lead acessível na operação."),
+      t("No lead accessible in the operation."),
       404,
       { requestId },
     );
@@ -178,7 +178,7 @@ export async function POST(req: NextRequest): Promise<Response> {
         .maybeSingle();
       if (etapaErr) return fail("internal_error", etapaErr.message, 500, { requestId });
       if (!etapaDeDestino) {
-        return fail("not_found", t("Stage não encontrado."), 404, { requestId });
+        return fail("not_found", t("Stage not found."), 404, { requestId });
       }
 
       const motivoDoLote = input.params.lost_reason ?? null;
@@ -484,7 +484,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       if (!owner.ok || !owner.patch) {
         return fail(
           "validation_failed",
-          t("Um lead tem um dono: informe owner_user_id OU owner_agent_id."),
+          t("A lead has one owner: provide owner_user_id OR owner_agent_id."),
           422,
           { requestId },
         );

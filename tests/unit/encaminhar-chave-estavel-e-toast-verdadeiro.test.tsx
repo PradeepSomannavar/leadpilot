@@ -226,7 +226,7 @@ describe("encaminhar: o toast diz a verdade sobre o desfecho", () => {
       result.current.mutate(vars);
     });
 
-    expect(toastSuccess).toHaveBeenCalledWith("Mensagem encaminhada.");
+    expect(toastSuccess).toHaveBeenCalledWith("Message forwarded.");
     expect(toastError).not.toHaveBeenCalled();
   });
 });

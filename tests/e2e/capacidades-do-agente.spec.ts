@@ -115,7 +115,7 @@ async function login(page: Page, email: string): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(creds.password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app(\/|$)/);
 }
 
@@ -179,8 +179,8 @@ test.describe("Configurar o que o agente pode fazer", () => {
     await abrirConfiguracao(page);
 
     // Os 6 pacotes estão na tela, e o texto é o que uma pessoa lê — não id.
-    await expect(page.getByText("Atender e responder")).toBeVisible();
-    await expect(page.getByText("Vender e mover o funil")).toBeVisible();
+    await expect(page.getByText("Handle and reply")).toBeVisible();
+    await expect(page.getByText("Sell and move the pipeline")).toBeVisible();
     await expect(
       page.getByText(/O agente lê a conversa, entende o histórico/),
     ).toBeVisible();
@@ -324,8 +324,8 @@ test.describe("Configurar o que o agente pode fazer", () => {
     const lista = page.getByTestId("lista-avancada");
     await expect(lista).toBeVisible();
     await expect(lista).toContainText(ENVIO);
-    await expect(lista).toContainText("Enviar mensagem no WhatsApp");
-    await expect(lista).toContainText("Efeito que não dá para desfazer");
+    await expect(lista).toContainText("Send WhatsApp message");
+    await expect(lista).toContainText("Effect that can't be undone");
 
     const alturaDaLista = await lista.evaluate((el) => el.getBoundingClientRect().height);
     expect(alturaDaLista).toBeGreaterThan(200);

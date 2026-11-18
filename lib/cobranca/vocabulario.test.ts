@@ -135,8 +135,8 @@ const PLANOS_DE_HOJE: Array<{
     hoje: { assentos: 3, canais: 1, ia_usd_cents: 2_000 },
   },
   {
-    nome: "Profissional",
-    linha: { id: "be7c0000-0000-4000-8000-000000000002", nome: "Profissional", max_assentos: 5, max_canais: 2, teto_ia_usd_cents: 5_000 },
+    nome: "Professional",
+    linha: { id: "be7c0000-0000-4000-8000-000000000002", nome: "Professional", max_assentos: 5, max_canais: 2, teto_ia_usd_cents: 5_000 },
     hoje: { assentos: 5, canais: 2, ia_usd_cents: 5_000 },
   },
   {
@@ -202,10 +202,10 @@ describe("recurso fora do vocabulário NÃO cai em default", () => {
 
   it("a linha do plano também não pode chegar pela metade (SELECT sem a coluna)", () => {
     expect(() =>
-      declararPlano({ id: "x", nome: "Parcial", max_assentos: 3, max_canais: 1 }),
+      declararPlano({ id: "x", nome: "Partial", max_assentos: 3, max_canais: 1 }),
     ).toThrow(/teto_ia_usd_cents/);
     expect(() =>
-      declararPlano({ id: "x", nome: "Texto", max_assentos: 3, max_canais: "1", teto_ia_usd_cents: 2_000 }),
+      declararPlano({ id: "x", nome: "Text", max_assentos: 3, max_canais: "1", teto_ia_usd_cents: 2_000 }),
     ).toThrow(/max_canais/);
     expect(() =>
       declararPlano({ id: "x", nome: "Abaixo do piso", max_assentos: 3, max_canais: 1, teto_ia_usd_cents: 99 }),

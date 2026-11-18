@@ -51,8 +51,8 @@ function VisibleAlertsBell() {
       {...intencao("/app/ai/inbox")}
       aria-label={
         count > 0
-          ? `${t("Central de avisos")} — ${count} ${t("em aberto")}`
-          : t("Central de avisos")
+          ? `${t("Notification center")} — ${count} ${t("open")}`
+          : t("Notification center")
       }
       data-testid="alerts-bell"
       className="relative inline-flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground lg:h-9 lg:w-9"

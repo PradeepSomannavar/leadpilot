@@ -703,7 +703,7 @@ export const marcaDaOrganizacaoSchema = z.object({
     .trim()
     .max(254)
     .refine((valor) => valor === "" || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(valor), {
-      message: "Use um endereço de e-mail como contato@suaempresa.com",
+      message: "Use an email address like contact@yourcompany.com",
     })
     .nullable(),
 });
@@ -730,7 +730,7 @@ export const contaResendDaOrganizacaoSchema = z.object({
     .trim()
     .max(254)
     .refine((valor) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(valor), {
-      message: "Use um endereço de e-mail como contato@suaempresa.com",
+      message: "Use an email address like contact@yourcompany.com",
     }),
 });
 export type ContaResendDaOrganizacaoInput = z.infer<typeof contaResendDaOrganizacaoSchema>;
@@ -1088,7 +1088,7 @@ export function colegasPodemMexerNaAgendaLigado(settings: unknown): boolean {
  */
 /** O AVISO DE RISCO da opção — a frase que a tela mostra ao lado do interruptor. */
 export const AVISO_MEET_ABERTO =
-  "⚠ Com o Meet aberto, quem tiver o link da reunião entra sozinho, sem que ninguém o admita. O link é a porta: não o publique onde circula livremente.";
+  "⚠ With an open Meet, whoever has the meeting link gets in alone, with nobody admitting them. The link is the door: do not publish it where it circulates freely.";
 
 export function meetAbertoLigado(settings: unknown): boolean {
   const raiz =

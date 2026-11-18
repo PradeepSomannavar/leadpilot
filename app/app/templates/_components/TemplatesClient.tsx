@@ -207,7 +207,7 @@ export function TemplatesClient({ canShare, currentUserId }: Props) {
       // null`): a lista de respostas muda junto, e o cache dela é invalidado.
       void qc.invalidateQueries({ queryKey: CHAVE_DOS_GRUPOS });
       void qc.invalidateQueries({ queryKey: TEMPLATES_KEY });
-      toast.success(t("Grupo excluído. As respostas dele continuam na lista."));
+      toast.success(t("Group deleted. Its replies stay in the list."));
     },
   });
 
@@ -325,7 +325,7 @@ export function TemplatesClient({ canShare, currentUserId }: Props) {
         {/* A ação principal vem PRIMEIRO: o grupo é opcional, e quem chega à
             tela procurando "criar" acha a resposta rápida antes do grupo. */}
         <Button type="button" onClick={openNew} className="w-full sm:w-auto">
-          <Plus /> {t("Nova resposta rápida")}
+          <Plus /> {t("New quick reply")}
         </Button>
         {/* Só `manager+` cria grupo: é estrutura da organização, e a policy
             `message_template_groups_write` cobra o mesmo (migration 0808). */}
@@ -336,7 +336,7 @@ export function TemplatesClient({ canShare, currentUserId }: Props) {
             onClick={() => setGrupoEmEdicao({ id: null, nome: "" })}
             className="w-full sm:w-auto"
           >
-            <Plus /> {t("Novo grupo")}
+            <Plus /> {t("New group")}
           </Button>
         )}
         {/* O blueprint (#1995): levar as COMPARTILHADAS para outra organização.
@@ -349,7 +349,7 @@ export function TemplatesClient({ canShare, currentUserId }: Props) {
         )}
       </div>
       {!templates?.length ? (
-        <p className="text-sm text-muted-foreground">{t("Nenhuma resposta rápida ainda.")}</p>
+        <p className="text-sm text-muted-foreground">{t("No quick replies yet.")}</p>
       ) : (
         <ListaDeRespostas
           templates={lista}
@@ -358,7 +358,7 @@ export function TemplatesClient({ canShare, currentUserId }: Props) {
           onEditar={openEdit}
           onExcluir={(template) =>
             del.mutate(template.id, {
-              onSuccess: () => toast.success(t("Resposta rápida excluída.")),
+              onSuccess: () => toast.success(t("Quick reply deleted.")),
             })
           }
           aoSoltar={aoSoltar}
@@ -386,10 +386,10 @@ export function TemplatesClient({ canShare, currentUserId }: Props) {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              {grupoEmEdicao?.id ? t("Renomear grupo") : t("Novo grupo")}
+              {grupoEmEdicao?.id ? t("Rename group") : t("New group")}
             </DialogTitle>
             <DialogDescription>
-              {t("Grupos organizam as respostas por etapa da venda. Eles são opcionais.")}
+              {t("Groups organize replies by sales stage. They're optional.")}
             </DialogDescription>
           </DialogHeader>
           <form
@@ -404,7 +404,7 @@ export function TemplatesClient({ canShare, currentUserId }: Props) {
                   onSuccess: () => {
                     setGrupoEmEdicao(null);
                     toast.success(
-                      grupoEmEdicao?.id ? t("Grupo renomeado.") : t("Grupo criado."),
+                      grupoEmEdicao?.id ? t("Group renamed.") : t("Group created."),
                     );
                   },
                 },
@@ -412,14 +412,14 @@ export function TemplatesClient({ canShare, currentUserId }: Props) {
             }}
           >
             <div className="space-y-2">
-              <Label htmlFor="grupo-nome">{t("Nome do grupo")}</Label>
+              <Label htmlFor="grupo-nome">{t("Group name")}</Label>
               <Input
                 id="grupo-nome"
                 value={grupoEmEdicao?.nome ?? ""}
                 onChange={(evento) =>
                   setGrupoEmEdicao((atual) => (atual ? { ...atual, nome: evento.target.value } : atual))
                 }
-                placeholder={t("Atendimento inicial")}
+                placeholder={t("Initial support")}
                 minLength={1}
                 maxLength={60}
                 required
@@ -427,10 +427,10 @@ export function TemplatesClient({ canShare, currentUserId }: Props) {
             </div>
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={() => setGrupoEmEdicao(null)}>
-                {t("Cancelar")}
+                {t("Cancel")}
               </Button>
               <Button type="submit" disabled={salvarGrupo.isPending}>
-                {t("Salvar")}
+                {t("Save")}
               </Button>
             </DialogFooter>
           </form>

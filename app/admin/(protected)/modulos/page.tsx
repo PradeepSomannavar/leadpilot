@@ -6,7 +6,7 @@ import { traduzir } from "@/lib/i18n/dicionario";
 import { normalizarIdioma } from "@/lib/i18n/idiomas";
 import { listarModulos } from "@/lib/modulos/service";
 
-export const metadata = { title: "Módulos da instalação" };
+export const metadata = { title: "Installation modules" };
 export const dynamic = "force-dynamic";
 
 /**
@@ -29,10 +29,10 @@ export default async function Page() {
   return (
     <div className="space-y-6" data-testid="tela-modulos-da-instalacao">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{t("Módulos da instalação")}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("Installation modules")}</h1>
         <p className="mt-1 max-w-2xl text-sm text-text-muted">
           {t(
-            "Módulos opcionais com tabela própria, criados quando você instala — quem não instala não carrega as tabelas dele. Instalar aqui vale para todas as organizações desta instalação.",
+            "Optional modules with their own table, created when you install them — whoever doesn't install one doesn't load its tables. Installing here applies to every organization in this installation.",
           )}
         </p>
       </div>

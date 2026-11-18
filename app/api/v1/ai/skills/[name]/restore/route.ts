@@ -43,7 +43,7 @@ export async function POST(
   const { name: rawName } = await ctx.params;
   const nameParsed = nameSchema.safeParse(decodeURIComponent(rawName));
   if (!nameParsed.success) {
-    return fail("validation_failed", t("Nome de skill inválido."), 422, { requestId });
+    return fail("validation_failed", t("Invalid skill name."), 422, { requestId });
   }
   const name = nameParsed.data;
 
@@ -51,11 +51,11 @@ export async function POST(
   try {
     rawBody = await req.json();
   } catch {
-    return fail("invalid_request", t("Body JSON inválido."), 400, { requestId });
+    return fail("invalid_request", t("Invalid JSON body."), 400, { requestId });
   }
   const parsed = bodySchema.safeParse(rawBody);
   if (!parsed.success) {
-    return fail("validation_failed", t("Campos inválidos."), 422, { requestId });
+    return fail("validation_failed", t("Invalid fields."), 422, { requestId });
   }
 
   const admin = createAdminClient();
@@ -67,7 +67,7 @@ export async function POST(
     .eq("name", name)
     .maybeSingle();
   if (!versao) {
-    return fail("not_found", t("Versão não encontrada para esta skill."), 404, { requestId });
+    return fail("not_found", t("Version not found for this skill."), 404, { requestId });
   }
 
   await setSkillPointer(getSkillsPool(), {

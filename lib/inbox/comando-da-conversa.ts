@@ -425,20 +425,20 @@ export function comandoDaConversa(fatos: FatosDoComando, agora: Date = new Date(
  * NEGATIVO usa literalmente "Voltar para a IA" como a sabotagem que deve reprovar.
  */
 export const ROTULO_DO_COMANDO: Record<Comando["quem"], string> = {
-  humano: "Em atendimento",
-  automatico: "Automático atendendo",
-  ninguem: "Sem atendente",
-  aguardando: "Aguardando atendente",
-  encerrada: "Encerrada",
+  humano: "In progress",
+  automatico: "Automatic responding",
+  ninguem: "No agent",
+  aguardando: "Waiting for agent",
+  encerrada: "Closed",
 };
 
 export const ROTULO_DO_MOTIVO: Record<MotivoDoSilencio, string> = {
-  atendimento_pelo_celular: "Automático pausado — atendimento pelo celular (#on religa)",
-  atendente_no_comando: "Automático pausado — alguém assumiu",
-  contato_travado: "Automático pausado para este cliente",
-  pausado: "Automático pausado",
-  resposta_humana_recente: "Automático volta em instantes",
-  contato_descadastrado: "Cliente pediu para não receber mensagens",
+  atendimento_pelo_celular: "Automatic paused — handled from the phone (#on turns it back on)",
+  atendente_no_comando: "Automatic paused — someone took over",
+  contato_travado: "Automatic paused for this client",
+  pausado: "Automatic paused",
+  resposta_humana_recente: "Automatic resumes shortly",
+  contato_descadastrado: "Client asked not to receive messages",
 };
 
 /**
@@ -602,8 +602,8 @@ export function rotuloDaEspera(
   t: (texto: string) => string = (texto) => texto,
   locale?: Locale,
 ): string {
-  if (!desde) return t("Aguardando");
-  return `${t("Aguardando")} ${formatDistanceStrict(new Date(desde), agora, {
+  if (!desde) return t("Waiting");
+  return `${t("Waiting")} ${formatDistanceStrict(new Date(desde), agora, {
     addSuffix: true,
     ...(locale ? { locale } : {}),
   })}`;

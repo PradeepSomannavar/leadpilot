@@ -50,12 +50,12 @@ describe("envio no inbox", () => {
     );
     const { hook, pages, qc } = setup();
 
-    act(() => hook.result.current.mutate({ conversation_id: conversationId, body: "Resposta" }));
+    act(() => hook.result.current.mutate({ conversation_id: conversationId, body: "Reply" }));
     await waitFor(() => expect(pages()[0]!.data).toHaveLength(2));
     expect(pages()[0]!.data[1]!.id).toMatch(/^temp-/);
     expect(pages()[1]!.data.map((m) => m.id)).toEqual(["old"]);
 
-    const real = message("server-id", "Resposta");
+    const real = message("server-id", "Reply");
     // O canal pode entregar a linha real antes da resposta HTTP.
     qc.setQueryData<InfiniteData<Page>>(["messages", conversationId], (old) => ({
       ...old!,
@@ -79,7 +79,7 @@ describe("envio no inbox", () => {
     );
     const { hook, pages } = setup();
 
-    act(() => hook.result.current.mutate({ conversation_id: conversationId, body: "Resposta" }));
+    act(() => hook.result.current.mutate({ conversation_id: conversationId, body: "Reply" }));
     await waitFor(() => expect(pages()[0]!.data).toHaveLength(2));
     await act(async () => fail(new Error("Falha de rede")));
     await waitFor(() => expect(hook.result.current.isError).toBe(true));

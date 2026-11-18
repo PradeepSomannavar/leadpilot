@@ -25,8 +25,8 @@ const FONTE = {
   default_stage_id: "stage-1",
   field_map: {},
   form_fields: [
-    { key: "quantidade", label: "Quantidade", type: "number", required: false },
-    { key: "faturamento", label: "Faturamento", type: "currency", required: false },
+    { key: "quantidade", label: "Quantity", type: "number", required: false },
+    { key: "faturamento", label: "Revenue", type: "currency", required: false },
   ],
   redirect_to: null,
   is_active: true,

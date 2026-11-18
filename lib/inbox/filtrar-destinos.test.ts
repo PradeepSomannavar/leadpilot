@@ -6,7 +6,7 @@ const DESTINOS = [
   { id: "1", rotulo: "João" },
   { id: "2", rotulo: "Maria Conceição" },
   { id: "3", rotulo: "5511999999999" },
-  { id: "4", rotulo: "Sem nome" },
+  { id: "4", rotulo: "No name" },
   { id: "5", rotulo: "Begoña Müller" },
   { id: "6", rotulo: "Øyvind Strauß" },
 ];

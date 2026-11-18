@@ -29,12 +29,12 @@ import type { CaseEvent, CaseHumanAction, CaseStatus } from "@/hooks/ai/useCases
  * pessoa é handoff, não caso.
  */
 export const TIPOS_DE_CASO = {
-  agendamento: "Horário",
-  duvida: "Dúvida",
-  problema: "Algo deu errado",
-  financeiro: "Pagamento",
-  acesso: "Acesso ou cadastro",
-  outro: "Outro",
+  agendamento: "Hours",
+  duvida: "Question",
+  problema: "Something went wrong",
+  financeiro: "Payment",
+  acesso: "Access or sign-up",
+  outro: "Other",
 } as const;
 
 export type TipoDeCaso = keyof typeof TIPOS_DE_CASO;
@@ -63,11 +63,11 @@ export function tipoDeCasoLabel(kind: string): string {
 }
 
 export const STATUS_LABEL: Record<CaseStatus, string> = {
-  awaiting_human: "Aguardando você",
-  awaiting_lead: "Aguardando o cliente",
-  resolved: "Concluído",
-  escalated: "Virou atendimento humano",
-  cancelled: "Cancelado",
+  awaiting_human: "Waiting for you",
+  awaiting_lead: "Waiting for the client",
+  resolved: "Completed",
+  escalated: "Switched to human support",
+  cancelled: "Canceled",
 };
 
 export const STATUS_BADGE_VARIANT: Record<CaseStatus, "warning" | "info" | "success" | "neutral"> = {
@@ -83,10 +83,10 @@ export const STATUS_BADGE_VARIANT: Record<CaseStatus, "warning" | "info" | "succ
  * Sem entrada para `awaiting_human` de propósito — ali o painel está ativo.
  */
 export const CASE_REPLY_DISABLED_REASON: Partial<Record<CaseStatus, string>> = {
-  awaiting_lead: "Aguardando o cliente responder — a IA avisa você quando tiver a informação.",
-  resolved: "Este caso já foi concluído.",
-  escalated: "Este caso virou atendimento humano — não precisa mais de resposta aqui.",
-  cancelled: "Este caso foi cancelado.",
+  awaiting_lead: "Waiting for the customer to respond — the AI will notify you once it has the information.",
+  resolved: "This case has already been completed.",
+  escalated: "This case switched to human support — it no longer needs a response here.",
+  cancelled: "This case was canceled.",
 };
 
 export interface CaseActionOption {
@@ -99,18 +99,18 @@ export interface CaseActionOption {
 export const CASE_ACTIONS: CaseActionOption[] = [
   {
     action: "resolved",
-    label: "Concluí",
-    help: "A IA avisa o cliente e encerra o assunto.",
+    label: "Complete",
+    help: "The AI notifies the customer and closes the matter.",
   },
   {
     action: "need_lead_info",
-    label: "Preciso de info do cliente",
-    help: "A IA pergunta ao cliente e o caso volta pra você quando ele responder.",
+    label: "I need info from the customer",
+    help: "The AI asks the customer, and the case comes back to you once they respond.",
   },
   {
     action: "escalate",
-    label: "Não consigo — passar pra humano",
-    help: "Sai da IA: a conversa vira um atendimento humano de verdade.",
+    label: "I can't — hand off to a human",
+    help: "Leaves the AI: the conversation becomes a real human conversation.",
   },
 ];
 
@@ -126,32 +126,32 @@ export const CASE_ACTIONS: CaseActionOption[] = [
  */
 export const CASE_CLOSE_WITHOUT_REPLY = {
   action: "closed_without_reply",
-  label: "Encerrar sem avisar o cliente",
-  help: "Tira o caso da fila sem mandar nada: o cliente não recebe mensagem nenhuma.",
+  label: "Close without notifying the customer",
+  help: "Removes the case from the queue without sending anything: the customer doesn't receive any message.",
 } as const;
 
 export type CasePanelAction = CaseHumanAction | typeof CASE_CLOSE_WITHOUT_REPLY.action;
 
 const EVENT_LABEL: Record<CaseEvent["kind"], string> = {
-  opened: "A IA abriu o caso",
-  human_replied: "Você respondeu",
-  lead_asked: "A IA perguntou ao cliente",
-  lead_provided: "O cliente respondeu",
-  lead_unresponsive: "O cliente não respondeu a tempo",
-  resolved: "Concluído",
-  escalated: "Virou atendimento humano",
-  cancelled: "Cancelado",
+  opened: "The AI opened the case",
+  human_replied: "You responded",
+  lead_asked: "The AI asked the customer",
+  lead_provided: "The customer responded",
+  lead_unresponsive: "The customer didn't respond in time",
+  resolved: "Completed",
+  escalated: "Switched to human support",
+  cancelled: "Canceled",
   // Os dois que faltavam e o que nasce com a 0292. `Record<CaseEvent["kind"],
   // string>` é o que os cobra: acrescentar um kind no union do cliente sem
   // rótulo aqui para de compilar, em vez de virar enum cru na tela.
-  agent_noted: "A IA registrou o que aconteceu",
-  alert_sent: "Avisamos o suporte no WhatsApp",
+  agent_noted: "The AI logged what happened",
+  alert_sent: "We notified support on WhatsApp",
 };
 
 const HUMAN_ACTION_LABEL: Record<CaseHumanAction, string> = {
-  resolved: "Você concluiu o caso",
-  need_lead_info: "Você pediu uma informação ao cliente",
-  escalate: "Você decidiu passar para atendimento humano",
+  resolved: "You completed the case",
+  need_lead_info: "You asked the customer for information",
+  escalate: "You decided to hand off to human support",
 };
 
 /** Traduz um evento da timeline pra uma frase pt-br — nunca o enum cru. */
@@ -162,18 +162,18 @@ export function caseEventLabel(
   },
 ): string {
   if (event.kind === "opened" && event.actor_kind === "system") {
-    return "O sistema abriu o caso automaticamente";
+    return "The system opened the case automatically";
   }
   // Pelo WhatsApp de avisos não há usuário logado: "Você ..." atribuiria a
   // decisão a quem estiver olhando a tela.
   if (event.kind === "human_replied" && event.source === "whatsapp") {
-    return "A equipe respondeu pelo WhatsApp";
+    return "The team replied via WhatsApp";
   }
   if (event.kind === "human_replied" && event.human_action) {
     return HUMAN_ACTION_LABEL[event.human_action];
   }
   if (event.kind === "lead_provided" && event.fora_da_fronteira === "true") {
-    return "O cliente respondeu fora do atendimento atual (sem aviso no WhatsApp)";
+    return "The customer replied outside the current service (no WhatsApp notice)";
   }
-  return EVENT_LABEL[event.kind] ?? "Atualização do caso";
+  return EVENT_LABEL[event.kind] ?? "Case update";
 }

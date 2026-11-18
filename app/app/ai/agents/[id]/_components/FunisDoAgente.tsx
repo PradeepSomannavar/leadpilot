@@ -70,17 +70,17 @@ export function FunisDoAgente({ funis, value, onChange, cobertura, disabled = fa
   return (
     <Card className="space-y-3 p-4">
       <div>
-        <h3 className="text-sm font-medium">{t("Em que negócios ele pode mexer")}</h3>
+        <h3 className="text-sm font-medium">{t("Which deals it can touch")}</h3>
         <p className="text-xs text-muted-foreground">
           {t(
-            "Marque os funis que este assistente cuida. Ele conversa com qualquer cliente, mas só move, edita ou encerra negócio dos funis marcados aqui.",
+            "Check the pipelines this assistant manages. It talks with any client, but only moves, edits, or closes deals in the pipelines checked here.",
           )}
         </p>
       </div>
 
       {funis.length === 0 ? (
         <p className="text-xs text-muted-foreground">
-          {t("Você ainda não tem nenhum funil. Crie um em Funis para poder liberar o assistente.")}
+          {t("You don't have any pipelines yet. Create one in Pipelines to enable the assistant.")}
         </p>
       ) : (
         <div className="space-y-2" data-testid="agente-funis">
@@ -103,7 +103,7 @@ export function FunisDoAgente({ funis, value, onChange, cobertura, disabled = fa
                 {f.name}
                 {f.is_default ? (
                   <span className="ml-2 text-xs text-muted-foreground">
-                    {t("(é para cá que vão as conversas novas)")}
+                    {t("(this is where new conversations go)")}
                   </span>
                 ) : null}
                 {/* A lacuna de tradução só aparece no funil MARCADO: fora do
@@ -114,7 +114,7 @@ export function FunisDoAgente({ funis, value, onChange, cobertura, disabled = fa
                     data-testid={`funil-mudo-${f.id}`}
                     className="ml-2 text-xs text-warning-fg"
                   >
-                    {t("— ele não sabe organizar este funil ainda")}
+                    {t("— it doesn't know how to organize this pipeline yet")}
                   </span>
                 ) : null}
               </Label>
@@ -126,7 +126,7 @@ export function FunisDoAgente({ funis, value, onChange, cobertura, disabled = fa
       {value.length === 0 ? (
         <p data-testid="agente-sem-funil" className="text-xs text-muted-foreground">
           {t(
-            "Sem nenhum funil marcado, ele conversa com os clientes normalmente, mas não mexe em negócio nenhum — nem move, nem encerra, nem marca.",
+            "With no pipeline checked, it talks with clients normally, but doesn't touch any deals at all — it doesn't move, close, or tag them.",
           )}
         </p>
       ) : null}
@@ -134,18 +134,18 @@ export function FunisDoAgente({ funis, value, onChange, cobertura, disabled = fa
       {mudosMarcados.length > 0 ? (
         <p data-testid="agente-funis-mudos" className="text-xs text-warning-fg">
           {mudosMarcados.length === 1
-            ? `${t("Você marcou")} ${mudosMarcados[0]}${t(", mas ninguém disse ao assistente o que cada etapa desse funil significa — ele vai atender e deixar os negócios parados onde estão.")}`
-            : `${t("Você marcou")} ${mudosMarcados.length} ${t("funis em que ninguém disse ao assistente o que cada etapa significa — ele vai atender e deixar os negócios parados onde estão.")}`}{" "}
+            ? `${t("You checked")} ${mudosMarcados[0]}${t(", but nobody told the assistant what each stage of that pipeline means — it will respond and leave deals stuck where they are.")}`
+            : `${t("You checked")} ${mudosMarcados.length} ${t("pipelines where nobody told the assistant what each stage means — it will respond and leave deals stuck where they are.")}`}{" "}
           {/* O caminho é o do menu (`lib/navigation/catalogo.ts`): a tela das
               etapas mora no CRM desde a reorganização da navegação, e o texto
               antigo ("Configurações › Funis") mandava para um lugar que não existe. */}
-          {t("Isso se configura em")}{" "}
+          {t("This is configured in")}{" "}
           <Link
             href="/app/settings/tenant/pipelines"
             className="underline underline-offset-2"
             data-testid="agente-funis-mudos-caminho"
           >
-            {`CRM › ${t("Ver tudo em CRM")} › ${t("Etapas do funil")}`}
+            {`CRM › ${t("See all in CRM")} › ${t("Pipeline stages")}`}
           </Link>
           .
         </p>
@@ -153,8 +153,8 @@ export function FunisDoAgente({ funis, value, onChange, cobertura, disabled = fa
 
       {entradaDeFora ? (
         <p data-testid="agente-entrada-de-fora" className="text-xs text-warning-fg">
-          {t("As conversas novas viram negócio em")} <strong>{funilDeEntrada?.name}</strong>
-          {t(", que não está marcado. O assistente vai atender e os negócios vão se acumular ali sem que ele possa organizá-los.")}
+          {t("New conversations become deals in")} <strong>{funilDeEntrada?.name}</strong>
+          {t(", which isn't checked. The assistant will respond and deals will pile up there without it being able to organize them.")}
         </p>
       ) : null}
     </Card>

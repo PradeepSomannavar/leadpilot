@@ -50,8 +50,8 @@ const TAREFAS_POR_NEGOCIO = 12; // 1.200 linhas — acima dos 1.000 do PostgREST
 /** O funil com `settings` vazio: nenhum campo `file`, nenhum recorte ligado. */
 function banco(opts: DbOpts = {}) {
   return makeDb({
-    pipelines: [funilRow({ id: PIPE, name: "Pedidos", settings: { fields: [], lost_reasons: [] } })],
-    stages: [etapa({ id: "e1", name: "Novo", position: 1000 })],
+    pipelines: [funilRow({ id: PIPE, name: "Orders", settings: { fields: [], lost_reasons: [] } })],
+    stages: [etapa({ id: "e1", name: "New", position: 1000 })],
     ...opts,
   });
 }

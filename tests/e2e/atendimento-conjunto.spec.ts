@@ -93,7 +93,7 @@ test("convite chega em Minhas, permite resposta e revogação retira o acesso se
     await navegar(page, "/login");
     await page.locator("#email").fill(email);
     await page.locator("#password").fill(senha);
-    await page.getByRole("button", { name: "Entrar", exact: true }).click();
+    await page.getByRole("button", { name: "Log in", exact: true }).click();
     await page.waitForURL(/\/app/);
     await esperarARevelacao(page);
     return { id: data.user.id, page };
@@ -137,7 +137,7 @@ test("convite chega em Minhas, permite resposta e revogação retira o acesso se
     await convidada.page.getByRole("tab", { name: /Minhas/ }).click();
     // O zero vem da API real; a UX canônica omite o badge quando ele é zero.
     await esperarContagemMinhas(0);
-    await expect(convidada.page.getByRole("tab", { name: /Minhas/ })).toHaveText("Minhas");
+    await expect(convidada.page.getByRole("tab", { name: /Minhas/ })).toHaveText("Mine");
     await expect(convidada.page.getByText(nome, { exact: true })).toHaveCount(0);
     expect((await convidada.page.request.get(`/api/v1/conversations/${principal.id}`)).status()).toBe(404);
 
@@ -161,7 +161,7 @@ test("convite chega em Minhas, permite resposta e revogação retira o acesso se
     await expect(convidada.page.getByRole("tab", { name: /Minhas/ })).toContainText("1");
     await linhaConvidada.click();
     await expect(convidada.page.getByText(`Contexto sintético ${prefixo}`, { exact: true })).toBeVisible();
-    const caixa = convidada.page.getByPlaceholder("Escreva uma mensagem…", { exact: true });
+    const caixa = convidada.page.getByPlaceholder("Write a message…", { exact: true });
     await expect(caixa).toBeEnabled();
     const areaDaResposta = await caixa.boundingBox();
     expect(areaDaResposta?.width).toBeGreaterThan(160);
@@ -201,11 +201,11 @@ test("convite chega em Minhas, permite resposta e revogação retira o acesso se
     expect(areaDoGesto?.width).toBeGreaterThanOrEqual(44);
     expect(areaDoGesto?.height).toBeGreaterThanOrEqual(44);
     await gestaoDaParticipante.click();
-    await gestor.page.getByRole("menuitem", { name: "Remover participante", exact: true }).click();
+    await gestor.page.getByRole("menuitem", { name: "Remove participant", exact: true }).click();
     await expect(linhaConvidada).toHaveCount(0, { timeout: 15_000 });
     await esperarContagemMinhas(0);
-    await expect(convidada.page.getByRole("tab", { name: /Minhas/ })).toHaveText("Minhas");
-    await expect(convidada.page.getByText("Conversa não encontrada ou fora do seu acesso.", { exact: true })).toBeVisible();
+    await expect(convidada.page.getByRole("tab", { name: /Minhas/ })).toHaveText("Mine");
+    await expect(convidada.page.getByText("Conversation not found or outside your access.", { exact: true })).toBeVisible();
     expect((await convidada.page.request.get(`/api/v1/conversations/${principal.id}`)).status()).toBe(404);
     expect((await convidada.page.request.post("/api/v1/messages", { data: { conversation_id: principal.id, type: "text", body: "Convite revogado não envia" } })).status()).toBe(404);
     await convidar();

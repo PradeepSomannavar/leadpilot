@@ -51,9 +51,9 @@ export default async function MaterialPage({ params }: { params: Promise<{ id: s
   if (!leitura.ok) {
     return (
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-6">
-        <VoltarAoAcervo rotulo={t("Voltar ao acervo")} />
+        <VoltarAoAcervo rotulo={t("Back to the library")} />
         <p className="text-sm text-error-fg" data-testid="material-erro">
-          {t("Não consegui ler este material agora.")}
+          {t("I couldn't read this material right now.")}
         </p>
       </div>
     );
@@ -65,7 +65,7 @@ export default async function MaterialPage({ params }: { params: Promise<{ id: s
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
       <header className="space-y-2">
-        <VoltarAoAcervo rotulo={t("Voltar ao acervo")} />
+        <VoltarAoAcervo rotulo={t("Back to the library")} />
         <h1 className="text-2xl font-semibold tracking-tight" data-testid="material-nome">
           {material.nome}
         </h1>
@@ -81,13 +81,13 @@ export default async function MaterialPage({ params }: { params: Promise<{ id: s
                 className="rounded-lg border border-border bg-surface p-4"
               >
                 <p className="text-xs font-medium tracking-wide text-text-muted uppercase">
-                  {t("Pergunta")}
+                  {t("Question")}
                 </p>
                 <p className="mt-1 font-medium" data-testid={`material-pergunta-${i}`}>
                   {item.question}
                 </p>
                 <p className="mt-3 text-xs font-medium tracking-wide text-text-muted uppercase">
-                  {t("Resposta")}
+                  {t("Reply")}
                 </p>
                 <p
                   className="mt-1 text-sm break-words whitespace-pre-wrap"
@@ -120,9 +120,9 @@ export default async function MaterialPage({ params }: { params: Promise<{ id: s
 
         {material.truncado ? (
           <p className="text-xs text-text-muted">
-            {t("Mostrando os primeiros trechos de")} {material.total}.{" "}
+            {t("Showing the first passages of")} {material.total}.{" "}
             {t(
-              "Uma tela não folheia mil pedaços — o restante está no acervo e o agente alcança todos.",
+              "A screen can't page through a thousand snippets — the rest is in the library, and the agent can reach all of them.",
             )}
           </p>
         ) : null}

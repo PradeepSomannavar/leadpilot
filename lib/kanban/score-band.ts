@@ -15,9 +15,9 @@ export type ScoreBand = "frio" | "morno" | "quente";
 
 /** Os rótulos, exaustivos por construção — `Record` fechado, não `<string, string>`. */
 export const SCORE_BAND_LABELS = {
-  frio: "Frio",
-  morno: "Morno",
-  quente: "Quente",
+  frio: "Cold",
+  morno: "Warm",
+  quente: "Hot",
 } as const satisfies Record<ScoreBand, string>;
 
 /**

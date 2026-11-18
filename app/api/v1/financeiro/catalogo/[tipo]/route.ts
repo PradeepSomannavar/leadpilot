@@ -98,7 +98,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const lido = SCHEMA_POR_ENTIDADE[e.tipo].safeParse(await req.json().catch(() => ({})));
   if (!lido.success) {
-    return fail("validation_failed", t(lido.error.issues[0]?.message ?? "corpo inválido"), 422, {
+    return fail("validation_failed", t(lido.error.issues[0]?.message ?? "invalid body"), 422, {
       requestId,
     });
   }
@@ -185,7 +185,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   if (!lido.ok) return fail("validation_failed", t(lido.mensagem), 422, { requestId });
   const campos = lido.campos;
   if (Object.keys(campos).length === 0) {
-    return fail("validation_failed", t("Nenhum campo para alterar."), 422, { requestId });
+    return fail("validation_failed", t("No field to change."), 422, { requestId });
   }
 
   const supabase = await createClient();
@@ -211,7 +211,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
       });
     }
     if (error.code === "23514") {
-      return fail("validation_failed", t("Escolha ao menos uma pessoa ou um serviço."), 422, {
+      return fail("validation_failed", t("Choose at least one person or one service."), 422, {
         requestId,
       });
     }

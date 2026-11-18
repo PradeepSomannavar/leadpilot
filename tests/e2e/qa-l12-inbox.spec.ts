@@ -125,7 +125,7 @@ test.describe("Lote 12 — painel do contato no Inbox", () => {
     const etapaGanho = await insere("crm_stages", {
       organization_id: c.org_id,
       pipeline_id: funilLongoId,
-      name: "Fechado",
+      name: "Closed",
       slug: `fechado-${SUFIXO}`,
       position: 2000,
       is_won: true,
@@ -195,7 +195,7 @@ test.describe("Lote 12 — painel do contato no Inbox", () => {
     registra(`#944 · GET /crm-summary = ${rr.status()}`);
 
     // ── #909: o rótulo do botão é o TÍTULO do diálogo que ele abre ─────────
-    const botao = page.getByRole("button", { name: "Novo negócio" });
+    const botao = page.getByRole("button", { name: "New deal" });
     await expect(botao).toBeVisible({ timeout: 30_000 });
     registra(`#909 · rótulo do botão = "${await botao.innerText()}"`);
     await captura(page, "909-01-painel-com-botao-novo-lead");
@@ -204,21 +204,21 @@ test.describe("Lote 12 — painel do contato no Inbox", () => {
     await expect(dialogo).toBeVisible();
     const titulo = await dialogo.getByRole("heading").first().innerText();
     registra(`#909 · título do diálogo = "${titulo}"`);
-    expect(titulo.trim()).toBe("Novo negócio");
+    expect(titulo.trim()).toBe("New deal");
     await captura(page, "909-02-dialogo-mesmo-nome");
     await page.keyboard.press("Escape");
     await expect(dialogo).toHaveCount(0);
 
     // ── #944: Funil · Etapa e o desfecho pelas PALAVRAS FIXAS ─────────────
     const secao = page.locator('[data-testid="inbox-campos-lead"]');
-    await expect(secao.getByText("Negócios recentes")).toBeVisible();
+    await expect(secao.getByText("Recent deals")).toBeVisible();
     const texto = await secao.innerText();
     registra(`#944 · seção "Negócios recentes" = ${JSON.stringify(texto)}`);
 
     expect(texto, "o lead do funil ARQUIVADO não pode aparecer").not.toContain(`Fantasma ${SUFIXO}`);
     expect(texto).toContain(`Funil de Vendas Consultivas B2B Enterprise ${SUFIXO} · Proposta enviada ao comitê`);
     expect(texto).toContain(`Funil de Vendas Consultivas B2B Enterprise ${SUFIXO} · Fechado`);
-    expect(texto, 'o desfecho é "Ganho", nunca o "Pago" do vocabulário de e-commerce').toContain("Ganho");
+    expect(texto, 'o desfecho é "Ganho", nunca o "Pago" do vocabulário de e-commerce').toContain("Won");
     expect(texto).not.toContain("Pago");
 
     // O vocabulário GRAVADO no funil, para provar que a tela o ignorou de propósito.
@@ -249,13 +249,13 @@ test.describe("Lote 12 — painel do contato no Inbox", () => {
     await abreConversa(page, conversaId);
     await expect(page.getByText(`Cliente L12 ${SUFIXO}`).first()).toBeVisible({ timeout: 60_000 });
 
-    await page.getByRole("button", { name: "Tags do contato", exact: true }).click();
+    await page.getByRole("button", { name: "Contact tags", exact: true }).click();
     const rt = await respostaTags;
     const corpoTags = await rt.text();
     registra(`L12.G2.1 · GET /api/v1/contact-tags = ${rt.status()} · corpo = ${corpoTags.slice(0, 400)}`);
     expect(rt.status(), "a org tem contato SEM tag e contato COM tag").toBe(200);
 
-    const campo = page.getByLabel("Adicionar tag ao contato");
+    const campo = page.getByLabel("Add tag to contact");
     await expect(campo).toBeVisible();
 
     const chips = await page.getByRole("button", { name: /^\+ / }).allInnerTexts();
@@ -282,7 +282,7 @@ test.describe("Lote 12 — painel do contato no Inbox", () => {
     // #2789: para manager a sugestão abre o diálogo de cor; o PATCH sai no Adicionar.
     const dialogo = page.getByRole("dialog");
     await expect(dialogo).toBeVisible();
-    await dialogo.getByRole("button", { name: "Adicionar tag" }).click();
+    await dialogo.getByRole("button", { name: "Add tag" }).click();
     const r = await resposta;
     const { data: depois } = await admin.from("contacts").select("tags").eq("id", contatoId).single();
     registra(`#946 · PATCH = ${r.status()} · antes=${JSON.stringify(antes)} depois=${JSON.stringify(depois)}`);
@@ -451,15 +451,15 @@ test("resposta rápida usa a reserva sem nome e preserva o nome preenchido no en
     // O admin do seed tem uma organização: não existe seletor para trocar
     // para a própria empresa. O recibo real da criação confirma o escopo.
     await page.goto("/app/templates");
-    await page.getByRole("button", { name: "Nova resposta rápida", exact: true }).click();
+    await page.getByRole("button", { name: "New quick reply", exact: true }).click();
     const dialog = page.getByRole("dialog");
-    await expect(dialog.getByText('Para não depender do dado, ponha um texto de reserva: {{primeiro_nome|"aluno"}}.')).toBeVisible();
-    await dialog.getByLabel("Título", { exact: true }).fill(titulo);
-    await dialog.getByLabel("Mensagem", { exact: true }).fill('Oi {{primeiro_nome|"aluno"}}!');
-    await dialog.getByLabel("Atalho (opcional)").fill(atalho);
+    await expect(dialog.getByText('To avoid depending on the data, add fallback text: {{primeiro_nome|"student"}}.')).toBeVisible();
+    await dialog.getByLabel("Title", { exact: true }).fill(titulo);
+    await dialog.getByLabel("Message", { exact: true }).fill('Oi {{primeiro_nome|"aluno"}}!');
+    await dialog.getByLabel("Shortcut (optional)").fill(atalho);
     const [criada] = await Promise.all([
       page.waitForResponse((r) => new URL(r.url()).pathname === "/api/v1/message-templates" && r.request().method() === "POST"),
-      dialog.getByRole("button", { name: "Criar resposta rápida", exact: true }).click(),
+      dialog.getByRole("button", { name: "Create quick reply", exact: true }).click(),
     ]);
     expect(criada.ok()).toBe(true);
     const recibo = (await criada.json()) as { data: { id: string; organization_id: string } };
@@ -467,16 +467,16 @@ test("resposta rápida usa a reserva sem nome e preserva o nome preenchido no en
     const templateId = recibo.data.id;
     const escolher = async (esperado: string) => {
       await page.goto(`/app/inbox?id=${conversa}`);
-      const campo = page.getByRole("textbox", { name: "Mensagem", exact: true });
+      const campo = page.getByRole("textbox", { name: "Message", exact: true });
       await campo.fill(`/${atalho}`);
-      await page.getByRole("listbox", { name: "Templates de script" }).getByRole("button", { name: new RegExp(titulo) }).click();
+      await page.getByRole("listbox", { name: "Script templates" }).getByRole("button", { name: new RegExp(titulo) }).click();
       await expect(campo).toHaveValue(esperado);
     };
     for (const [nome, esperado] of [[null, "Oi aluno!"], ["Ana Souza", "Oi Ana!"]] as const) {
       const pessoa = await admin.from("contacts").update({ name: nome }).eq("organization_id", cc.org_id).eq("id", contato);
       expect(pessoa.error).toBeNull();
       await escolher(esperado);
-      await page.getByRole("button", { name: "Enviar", exact: true }).click();
+      await page.getByRole("button", { name: "Send", exact: true }).click();
       await expect.poll(() => recebidos.includes(esperado)).toBe(true);
       await expect(page.getByText(esperado, { exact: true })).toBeVisible();
     }

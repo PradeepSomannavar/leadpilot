@@ -113,14 +113,14 @@ describe("o bloco em texto", () => {
     const t = renderCompromissos(muitos);
 
     expect(/NÃO diga que esta é a lista completa/i.test(t)).toBe(true);
-    expect(t.split("\n").filter((l) => l.includes("Consulta")).length).toBe(
+    expect(t.split("\n").filter((l) => l.includes("Consultation")).length).toBe(
       MAXIMO_DE_COMPROMISSOS_NO_BLOCO,
     );
   });
 });
 
 describe("o bloco chega ao prompt", () => {
-  const contexto = { contact: { name: "Cliente", email: null } } as never;
+  const contexto = { contact: { name: "Client", email: null } } as never;
 
   it("⭐ o ritual de abertura carrega os compromissos", () => {
     const t = ritualBlocks(null, null, contexto, "sem notas", false, "- 2026-09-04T14:00:00Z — Consulta (confirmed)").join(

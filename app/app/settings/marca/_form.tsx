@@ -109,18 +109,18 @@ interface Props {
 
 /** Mensagem por código de recusa da server action. */
 const ERRO_EM_PORTUGUES: Record<string, string> = {
-  validation_failed: "Algum campo não está no formato esperado.",
-  unauthenticated: "Sua sessão expirou. Entre de novo para salvar.",
-  forbidden_tenant: "Não consegui identificar sua empresa. Recarregue a página.",
-  forbidden_role: "Só quem administra esta empresa pode mudar a marca.",
+  validation_failed: "Some field is not in the expected format.",
+  unauthenticated: "Your session expired. Sign in again to save.",
+  forbidden_tenant: "Couldn't identify your company. Reload the page.",
+  forbidden_role: "Only someone who administers this company can change the brand.",
   // A sessão está com um fator cadastrado mas não confirmado AGORA. Sem esta
   // linha o toast mostraria o código cru — a action passou a cobrar o segundo
   // fator, e o gate de MFA das telas não alcança Server Action.
-  mfa_required: "Confirme o código do seu aplicativo de duas etapas e tente de novo.",
+  mfa_required: "Confirm the code from your two-step verification app and try again.",
   // NUNCA "salvo com uma ressalva": este código existe justamente porque a
   // gravação não casou nenhuma linha, e a tela dizer "salvo" quando nada foi
   // gravado é a forma exata do defeito que a função SQL veio fechar.
-  nao_gravou: "A alteração não chegou ao banco — nada foi mudado. Tente de novo.",
+  nao_gravou: "The change didn't reach the database — nothing was changed. Try again.",
 };
 
 /**
@@ -131,19 +131,19 @@ const ERRO_EM_PORTUGUES: Record<string, string> = {
  * em inglês no meio de uma automação.
  */
 const ERRO_DA_CONTA_EM_PORTUGUES: Record<string, string> = {
-  validation_failed: "Confira a chave e o endereço de e-mail.",
-  unauthenticated: "Sua sessão expirou. Entre de novo para conectar.",
-  forbidden_tenant: "Não consegui identificar sua empresa. Recarregue a página.",
-  forbidden_role: "Só quem administra esta empresa pode conectar uma conta de e-mail.",
-  mfa_required: "Confirme o código do seu aplicativo de duas etapas e tente de novo.",
-  chave_recusada: "A Resend não aceitou esta chave. Confira se você copiou a chave da API dela.",
-  permissao_insuficiente: "Esta chave não permite consultar domínios. Crie uma chave Full Access na Resend e tente de novo.",
-  consulta_indisponivel: "Não consegui consultar a Resend agora. Tente de novo em instantes.",
-  envio_desabilitado: "O envio está desativado para este domínio na Resend. Ative-o no painel da Resend e tente de novo.",
-  sem_endereco: "Use um endereço de e-mail como contato@suaempresa.com",
-  cifra_indisponivel: "Não consegui guardar esta chave em segurança. Fale com quem instalou o sistema.",
-  nao_gravou: "A conta não chegou ao banco — nada foi conectado. Tente de novo.",
-  db_error: "Não consegui conectar a conta agora. Tente de novo.",
+  validation_failed: "Check the key and the email address.",
+  unauthenticated: "Your session expired. Sign in again to connect.",
+  forbidden_tenant: "Couldn't identify your company. Reload the page.",
+  forbidden_role: "Only whoever manages this company can connect an email account.",
+  mfa_required: "Confirm the code from your two-step verification app and try again.",
+  chave_recusada: "Resend didn't accept this key. Check that you copied its API key.",
+  permissao_insuficiente: "This key doesn't allow querying domains. Create a Full Access key in Resend and try again.",
+  consulta_indisponivel: "I couldn't query Resend right now. Try again in a moment.",
+  envio_desabilitado: "Sending is disabled for this domain in Resend. Enable it in the Resend dashboard and try again.",
+  sem_endereco: "Use an email address like contact@yourcompany.com",
+  cifra_indisponivel: "I couldn't store this key securely. Talk to whoever installed the system.",
+  nao_gravou: "The account didn't reach the database — nothing was connected. Try again.",
+  db_error: "I couldn't connect the account right now. Try again.",
 };
 
 const CLASSE_DO_TOM: Record<Tom, string> = {
@@ -168,9 +168,9 @@ function origemEmPortugues(
   origem: string,
   t: (texto: string) => string = (texto) => texto,
 ): string {
-  if (origem === "organizacao") return t("você definiu aqui");
-  if (origem === "padrao") return t("é o padrão do sistema");
-  return t("veio de quem instalou o sistema");
+  if (origem === "organizacao") return t("you set this here");
+  if (origem === "padrao") return t("is the system default");
+  return t("came from whoever installed the system");
 }
 
 function LinhaDeOrigem({ campo, valor }: { campo: string; valor: string }) {
@@ -302,14 +302,14 @@ export function FormularioDaMarcaDaOrganizacao({ gravada, contaResend, instalaca
     if (!derivada || !derivadaEscura || !degraus) return [];
     return [
       {
-        rotulo: t("Sua cor"),
+        rotulo: t("Your color"),
         hex: derivada.marca,
         indice: degraus.suaCor,
-        nota: degraus.suaCor === null ? t("fora da escala — fica só no logo") : undefined,
+        nota: degraus.suaCor === null ? t("outside the scale — only used in the logo") : undefined,
       },
-      { rotulo: t("Botões no modo claro"), hex: derivada.claro.accent, indice: degraus.claro },
+      { rotulo: t("Buttons in light mode"), hex: derivada.claro.accent, indice: degraus.claro },
       {
-        rotulo: t("Botões no modo escuro"),
+        rotulo: t("Buttons in dark mode"),
         // #2482: o escuro deriva da SEGUNDA semente quando ela existe.
         hex: derivadaEscura.escuro.accent,
         indice: degraus.escuro,
@@ -335,14 +335,14 @@ export function FormularioDaMarcaDaOrganizacao({ gravada, contaResend, instalaca
       email_reply_to: responderParaLimpo.length > 0 ? responderParaLimpo : null,
     });
     if (!lido.success) {
-      toast.error(t("Confira os campos: algum valor não está no formato esperado."));
+      toast.error(t("Check the fields: some value is not in the expected format."));
       return;
     }
 
     startTransition(async () => {
       const resultado = await updateMarcaDaOrganizacao(lido.data);
       if (resultado.ok) {
-        toast.success(t("Marca salva."));
+        toast.success(t("Brand saved."));
         // O bloco de cor e o nome no menu são emitidos pelo LAYOUT de `/app`, e a
         // action já revalidou `/app` como layout. O refresh é o que traz esse
         // render novo para esta aba — sem ele a pessoa salvaria, veria "ok" e
@@ -350,7 +350,7 @@ export function FormularioDaMarcaDaOrganizacao({ gravada, contaResend, instalaca
         router.refresh();
         return;
       }
-      toast.error(t(ERRO_EM_PORTUGUES[resultado.error] ?? "Não consegui salvar a marca agora."));
+      toast.error(t(ERRO_EM_PORTUGUES[resultado.error] ?? "Couldn't save the brand right now."));
       // Recusa que esta tela não sabe nomear não pode virar só um toast genérico:
       // o texto cru é o que torna o problema diagnosticável para quem tem acesso
       // ao servidor. Falhar fechado na ação, aberto na informação.
@@ -375,7 +375,7 @@ export function FormularioDaMarcaDaOrganizacao({ gravada, contaResend, instalaca
       if (resultado.ok) {
         setContaConectada(emailRemetenteResend.trim());
         setChaveResend("");
-        toast.success(t("Conta Resend conectada. Os e-mails das automações saem por ela agora."));
+        toast.success(t("Resend account connected. Automation emails go out through it now."));
         router.refresh();
         return;
       }
@@ -385,9 +385,9 @@ export function FormularioDaMarcaDaOrganizacao({ gravada, contaResend, instalaca
             // a montada em runtime — quem escolhe espanhol senão recebe português
             // (o gate de i18n cobre 100% das chamadas). O domínio entra depois.
             t(
-              "O domínio {dominio} ainda não está verificado na sua conta Resend. Verifique os registros dele no painel da Resend e tente de novo.",
+              "The domain {dominio} isn't verified in your Resend account yet. Check its records in the Resend dashboard and try again.",
             ).replace("{dominio}", resultado.details)
-          : t(ERRO_DA_CONTA_EM_PORTUGUES[resultado.error] ?? "Não consegui conectar a conta agora."),
+          : t(ERRO_DA_CONTA_EM_PORTUGUES[resultado.error] ?? "I couldn't connect the account right now."),
       );
     } finally {
       setSalvandoConta(false);
@@ -403,11 +403,11 @@ export function FormularioDaMarcaDaOrganizacao({ gravada, contaResend, instalaca
       if (resultado.ok) {
         setContaConectada(null);
         setEmailRemetenteResend("");
-        toast.success(t("Conta Resend desconectada. Os e-mails voltam para o remetente do sistema."));
+        toast.success(t("Resend account disconnected. Emails go back to the system sender."));
         router.refresh();
         return;
       }
-      setErroConta(t(ERRO_DA_CONTA_EM_PORTUGUES[resultado.error] ?? "Não consegui desconectar agora."));
+      setErroConta(t(ERRO_DA_CONTA_EM_PORTUGUES[resultado.error] ?? "I couldn't disconnect right now."));
     } finally {
       setSalvandoConta(false);
     }
@@ -417,11 +417,11 @@ export function FormularioDaMarcaDaOrganizacao({ gravada, contaResend, instalaca
     <form onSubmit={handleSubmit} className="max-w-3xl space-y-6">
       <Card className="space-y-4 p-6">
         <h2 className="text-base font-semibold tracking-tight text-text">
-          {t("Como sua empresa aparece")}
+          {t("How your company appears")}
         </h2>
 
         <div className="space-y-2">
-          <Label htmlFor="org_app_name">{t("Nome da sua empresa")}</Label>
+          <Label htmlFor="org_app_name">{t("Your company's name")}</Label>
           <Input
             id="org_app_name"
             value={nome}
@@ -433,13 +433,13 @@ export function FormularioDaMarcaDaOrganizacao({ gravada, contaResend, instalaca
             autoComplete="off"
           />
           <p className="text-xs text-text-muted">
-            {t("Aparece no menu lateral, para quem trabalha aqui. Deixe em branco para usar")}{" "}
+            {t("Appears in the sidebar menu, for people working here. Leave blank to use")}{" "}
             {semAOrganizacao.name}.
           </p>
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="org_accent_hex">{t("Cor da sua marca")}</Label>
+          <Label htmlFor="org_accent_hex">{t("Your brand color")}</Label>
           <div className="flex items-center gap-3">
             {/* Atalho, nunca o controle principal: o seletor do navegador escolhe
                 UM pixel e não mostra o que o sistema faz com ele. Quem ensina é a
@@ -452,7 +452,7 @@ export function FormularioDaMarcaDaOrganizacao({ gravada, contaResend, instalaca
                   : COR_NEUTRA_DO_SELETOR,
               }}
             >
-              <span className="sr-only">{t("Escolher a cor visualmente")}</span>
+              <span className="sr-only">{t("Choose the color visually")}</span>
               <input
                 type="color"
                 value={ehHexValido(hexLimpo) ? normalizarHex(hexLimpo) : COR_NEUTRA_DO_SELETOR}
@@ -473,12 +473,12 @@ export function FormularioDaMarcaDaOrganizacao({ gravada, contaResend, instalaca
             />
             {hexLimpo.length > 0 && !hexValido ? (
               <span className="text-sm text-error-fg">
-                {t("Use um código de cor como #7a5cd6.")}
+                {t("Use a color code like #7a5cd6.")}
               </span>
             ) : null}
           </div>
           <p id="ajuda-da-cor-da-organizacao" className="text-xs text-text-muted">
-            {t("Deixe em branco para voltar à cor que o sistema já usa.")}
+            {t("Leave blank to go back to the color the system already uses.")}
           </p>
         </div>
 
@@ -488,7 +488,7 @@ export function FormularioDaMarcaDaOrganizacao({ gravada, contaResend, instalaca
         */}
         <div className="space-y-2">
           <Label htmlFor="org_accent_dark_hex">
-            {t("Cor da sua marca no tema escuro (opcional)")}
+            {t("Your brand color in dark theme (optional)")}
           </Label>
           <div className="flex items-center gap-3">
             <label
@@ -499,7 +499,7 @@ export function FormularioDaMarcaDaOrganizacao({ gravada, contaResend, instalaca
                   : COR_NEUTRA_DO_SELETOR,
               }}
             >
-              <span className="sr-only">{t("Escolher a cor visualmente")}</span>
+              <span className="sr-only">{t("Choose the color visually")}</span>
               <input
                 type="color"
                 value={
@@ -524,12 +524,12 @@ export function FormularioDaMarcaDaOrganizacao({ gravada, contaResend, instalaca
             />
             {hexEscuroLimpo.length > 0 && !hexEscuroValido ? (
               <span className="text-sm text-error-fg">
-                {t("Use um código de cor como #7a5cd6.")}
+                {t("Use a color code like #7a5cd6.")}
               </span>
             ) : null}
           </div>
           <p id="ajuda-da-cor-escura-da-organizacao" className="text-xs text-text-muted">
-            {t("Deixe em branco para os dois modos usarem a cor acima.")}
+            {t("Leave blank so both modes use the color above.")}
           </p>
         </div>
 
@@ -537,7 +537,7 @@ export function FormularioDaMarcaDaOrganizacao({ gravada, contaResend, instalaca
           <div className="space-y-2">
             <p className="text-sm text-text-muted">
               {t(
-                "A partir da sua cor o sistema monta esta escala e escolhe, dentro dela, o tom que vai nos botões:",
+                "From your color, the system builds this scale and picks, from it, the shade that goes on the buttons:",
               )}
             </p>
             <TiraDeTons tons={derivada.rampa} legenda={legenda} />
@@ -546,7 +546,7 @@ export function FormularioDaMarcaDaOrganizacao({ gravada, contaResend, instalaca
                 esta linha, ver dois tons marcados na escala parece incoerência. */}
             <p className="text-xs text-text-muted">
               {t(
-                "No modo escuro o sistema usa naturalmente um tom mais claro da escala, para a cor não se perder no fundo escuro.",
+                "In dark mode the system naturally uses a lighter shade from the scale, so the color doesn't get lost on the dark background.",
               )}
             </p>
           </div>
@@ -586,16 +586,16 @@ export function FormularioDaMarcaDaOrganizacao({ gravada, contaResend, instalaca
       */}
       <Card className="space-y-4 p-6">
         <h2 className="text-base font-semibold tracking-tight text-text">
-          {t("Como seus e-mails saem")}
+          {t("How your emails go out")}
         </h2>
         <p className="text-sm text-text-muted">
           {t(
-            "Vale para os e-mails que as automações enviam ao seu cliente. O endereço de envio continua sendo o do sistema — o que muda é o nome que aparece e para onde vai a resposta.",
+            "Applies to the emails the automations send to your customer. The sending address is still the system's — what changes is the name shown and where replies go.",
           )}
         </p>
 
         <div className="space-y-2">
-          <Label htmlFor="org_email_from_name">{t("Nome de exibição")}</Label>
+          <Label htmlFor="org_email_from_name">{t("Display name")}</Label>
           <Input
             id="org_email_from_name"
             value={remetenteNome}
@@ -607,12 +607,12 @@ export function FormularioDaMarcaDaOrganizacao({ gravada, contaResend, instalaca
             autoComplete="off"
           />
           <p className="text-xs text-text-muted">
-            {t("É o que o cliente lê como remetente. Deixe em branco para usar o do sistema.")}
+            {t("It's what the customer reads as the sender. Leave blank to use the system's.")}
           </p>
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="org_email_reply_to">{t("Responder para")}</Label>
+          <Label htmlFor="org_email_reply_to">{t("Reply to")}</Label>
           <Input
             id="org_email_reply_to"
             value={responderPara}
@@ -624,11 +624,11 @@ export function FormularioDaMarcaDaOrganizacao({ gravada, contaResend, instalaca
           />
           {!responderParaValido ? (
             <span className="text-sm text-error-fg">
-              {t("Use um endereço de e-mail como contato@suaempresa.com")}
+              {t("Use an email address like contact@yourcompany.com")}
             </span>
           ) : null}
           <p className="text-xs text-text-muted">
-            {t("Para onde vai a resposta do cliente. Deixe em branco para usar o endereço do sistema.")}
+            {t("Where the customer's reply goes. Leave blank to use the system's address.")}
           </p>
         </div>
 
@@ -642,22 +642,22 @@ export function FormularioDaMarcaDaOrganizacao({ gravada, contaResend, instalaca
         */}
         <div className="space-y-3 border-t border-border pt-4">
           <p className="text-sm font-medium text-text">
-            {t("Conta Resend da sua empresa (opcional)")}
+            {t("Your company's Resend account (optional)")}
           </p>
           <p className="text-xs text-text-muted">
             {t(
-              "Se você conectar sua própria conta Resend, os e-mails das automações saem pelo SEU domínio e os registros de entrega ficam na sua conta. Os e-mails do sistema (convites, recuperação de senha, LGPD) continuam pelo remetente do sistema.",
+              "If you connect your own Resend account, automation emails go out from YOUR domain and the delivery records stay in your account. System emails (invitations, password recovery, LGPD) keep using the system sender.",
             )}
           </p>
 
           {contaResend.indisponivel ? (
             <p className="text-sm text-error-fg" role="alert">
-              {t("Não foi possível ler a conta de e-mail da empresa. Confira a conexão em Configurações › Marca e tente de novo.")}
+              {t("We couldn't read the company's email account. Check the connection in Settings › Brand and try again.")}
             </p>
           ) : contaConectada ? (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border px-3 py-2">
               <span className="text-sm text-text">
-                {t("Conectada")}:{" "}
+                {t("Connected")}:{" "}
                 <span className="font-mono">{contaConectada}</span>
                 {contaResend.last4 ? (
                   <span className="text-text-muted font-mono">{` (…${contaResend.last4})`}</span>
@@ -669,15 +669,15 @@ export function FormularioDaMarcaDaOrganizacao({ gravada, contaResend, instalaca
                 disabled={salvandoConta}
                 onClick={handleDesconectarResend}
               >
-                {t("Desconectar")}
+                {t("Disconnect")}
               </Button>
             </div>
           ) : (
-            <p className="text-xs text-text-muted">{t("Nenhuma conta Resend conectada.")}</p>
+            <p className="text-xs text-text-muted">{t("No Resend account connected.")}</p>
           )}
 
           <div className="space-y-2">
-            <Label htmlFor="org_resend_api_key">{t("Chave da API da Resend")}</Label>
+            <Label htmlFor="org_resend_api_key">{t("Resend API key")}</Label>
             <Input
               id="org_resend_api_key"
               type="password"
@@ -688,11 +688,11 @@ export function FormularioDaMarcaDaOrganizacao({ gravada, contaResend, instalaca
               autoComplete="off"
             />
             <p className="text-xs text-text-muted">
-              {t("Use uma chave Full Access para conferir o domínio da conta. A chave é cifrada e não volta à tela.")}
+              {t("Use a Full Access key to check the account's domain. The key is encrypted and doesn't come back to the screen.")}
             </p>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="org_resend_from_email">{t("E-mail de envio no seu domínio")}</Label>
+            <Label htmlFor="org_resend_from_email">{t("Sending email on your domain")}</Label>
             <Input
               id="org_resend_from_email"
               value={emailRemetenteResend}
@@ -703,7 +703,7 @@ export function FormularioDaMarcaDaOrganizacao({ gravada, contaResend, instalaca
             />
             <p className="text-xs text-text-muted">
               {t(
-                "O domínio deste endereço precisa estar verificado na sua conta Resend. Confiro na conexão.",
+                "This address's domain must be verified in your Resend account. I'll check when connecting.",
               )}
             </p>
           </div>
@@ -714,7 +714,7 @@ export function FormularioDaMarcaDaOrganizacao({ gravada, contaResend, instalaca
               disabled={salvandoConta || chaveResend.trim().length < 10 || emailRemetenteResend.trim().length === 0}
               onClick={handleConectarResend}
             >
-              {salvandoConta ? t("Conectando…") : t("Conectar conta Resend")}
+              {salvandoConta ? t("Connecting…") : t("Connect Resend account")}
             </Button>
           </div>
         </div>
@@ -732,16 +732,16 @@ export function FormularioDaMarcaDaOrganizacao({ gravada, contaResend, instalaca
       <Card className="space-y-3 p-6">
         <div>
           <h2 className="text-base font-semibold tracking-tight text-text">
-            {t("De onde vem cada coisa")}
+            {t("Where each thing comes from")}
           </h2>
           <p className="text-sm text-text-muted">
-            {t("Considerando o que está nos campos acima.")}
+            {t("Based on what's in the fields above.")}
           </p>
         </div>
 
         <div>
-          <LinhaDeOrigem campo={t("Nome")} valor={origemEmPortugues(resolvida.origens.nome, t)} />
-          <LinhaDeOrigem campo={t("Cor")} valor={origemEmPortugues(resolvida.origens.cor, t)} />
+          <LinhaDeOrigem campo={t("Name")} valor={origemEmPortugues(resolvida.origens.nome, t)} />
+          <LinhaDeOrigem campo={t("Color")} valor={origemEmPortugues(resolvida.origens.cor, t)} />
           <LinhaDeOrigem
             campo={t("Logo")}
             valor={origemEmPortugues(resolvida.origens.logoUrl, t)}
@@ -761,7 +761,7 @@ export function FormularioDaMarcaDaOrganizacao({ gravada, contaResend, instalaca
         {!serializacao.css && resolvida.cor ? (
           <p className="text-sm text-error-fg">
             {t(
-              "Do jeito que está, esta cor não chegaria à tela: o sistema continuaria com a cor que já usa.",
+              "As it stands, this color wouldn't reach the screen: the system would keep the color it already uses.",
             )}
           </p>
         ) : null}
@@ -774,17 +774,17 @@ export function FormularioDaMarcaDaOrganizacao({ gravada, contaResend, instalaca
       */}
       <Card className="space-y-2 p-6">
         <h2 className="text-base font-semibold tracking-tight text-text">
-          {t("O que isto ainda não muda")}
+          {t("What this doesn't change yet")}
         </h2>
         <ul className="list-disc space-y-1 pl-5 text-sm text-text-muted">
           <li>
             {t(
-              "O título da aba do navegador continua com o nome do sistema, e não com o da sua empresa.",
+              "The browser tab title still shows the system's name, not your company's.",
             )}
           </li>
           <li>
             {t(
-              "A tela de entrada é sempre a do sistema: quando alguém digita a senha, ainda não dá para saber de qual empresa ele é.",
+              "The login screen is always the system's: when someone types their password, there's still no way to know which company they belong to.",
             )}
           </li>
           {/*
@@ -797,12 +797,12 @@ export function FormularioDaMarcaDaOrganizacao({ gravada, contaResend, instalaca
           */}
           <li>
             {t(
-              "Os e-mails que este sistema envia (convite de time, pedidos de LGPD) já saem com o nome da sua empresa.",
+              "The emails this system sends (team invitations, LGPD requests) already go out with your company's name.",
             )}
           </li>
           <li>
             {t(
-              "Sem uma conta Resend conectada, o envio continua saindo pelo servidor de e-mail do sistema — o endereço do remetente (o domínio) não muda. Os e-mails do sistema (convites, recuperação de senha, LGPD) seguem pelo remetente do sistema mesmo com a conta conectada.",
+              "Without a connected Resend account, sending still goes through the system's email server — the sender address (the domain) doesn't change. System emails (invitations, password recovery, LGPD) keep using the system sender even with the account connected.",
             )}
           </li>
           <li>
@@ -816,7 +816,7 @@ export function FormularioDaMarcaDaOrganizacao({ gravada, contaResend, instalaca
           </li>
           <li>
             {t(
-              "O aplicativo de verificação em duas etapas continua registrando o nome do sistema: o cadastro acontece antes de saber de qual empresa a pessoa é.",
+              "The two-step verification app still registers under the system's name: the setup happens before knowing which company the person belongs to.",
             )}
           </li>
           {/*
@@ -827,7 +827,7 @@ export function FormularioDaMarcaDaOrganizacao({ gravada, contaResend, instalaca
           */}
           <li>
             {t(
-              "O logo que você subir aqui aparece no menu lateral, para quem trabalha nesta empresa. A tela de entrada continua com o logo de quem instalou o sistema: ali ainda não dá para saber de qual empresa a pessoa é.",
+              "The logo you upload here appears in the sidebar menu, for people working in this company. The login screen keeps the logo of whoever installed the system: there's still no way to know which company the person belongs to there.",
             )}
           </li>
         </ul>
@@ -838,7 +838,7 @@ export function FormularioDaMarcaDaOrganizacao({ gravada, contaResend, instalaca
           <span className="font-mono text-xs text-text-muted">{erroTecnico}</span>
         ) : null}
         <Button type="submit" disabled={isPending || !hexValido || !hexEscuroValido || !responderParaValido}>
-          {isPending ? t("Salvando…") : t("Salvar")}
+          {isPending ? t("Saving…") : t("Save")}
         </Button>
       </div>
     </form>

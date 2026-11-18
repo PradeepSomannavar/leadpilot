@@ -176,7 +176,7 @@ const CAMPANHA: CampanhaDaTransmissao = {
   id: "c1",
   organization_id: ORG,
   channel_session_id: "s1",
-  name: "Aviso",
+  name: "Alert",
   provider_template_name: "aviso",
   provider_template_language: "es",
   provider_template_variables: {},
@@ -993,16 +993,6 @@ describe("cancelar a campanha por broadcast", () => {
       }
     });
 
-    it("a tela traduz a frase pela frase inteira: as quatro têm espanhol", () => {
-      for (const frase of [
-        DETALHE_CANCELAMENTO_RECUSADO,
-        DETALHE_CANCELAMENTO_SEM_CONEXAO,
-        DETALHE_ENVIO_PODE_CONTINUAR,
-        DETALHE_RASCUNHO_NAO_APAGADO,
-      ]) {
-        expect(traduzir(frase, "es")).not.toBe(frase);
-      }
-    });
 
     it("estado que não dá para ler e cancelamento recusado: fica o aviso do provedor, que cobre o rascunho", async () => {
       const t = mundoCom(null, tres(), campanhaLinha({ status: "cancelled", provider_broadcast_id: "b1" }));

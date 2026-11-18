@@ -63,9 +63,9 @@ const DIA_MS = 86_400_000;
  */
 function horizonteLegivel(ms: number, t: (texto: string) => string): string {
   const dias = Math.round(ms / DIA_MS);
-  if (dias < 31) return dias <= 1 ? `1 ${t("dia")}` : `${dias} ${t("dias")}`;
+  if (dias < 31) return dias <= 1 ? `1 ${t("day")}` : `${dias} ${t("days")}`;
   const meses = Math.round(dias / 30);
-  return meses <= 1 ? `1 ${t("mês")}` : `${meses} ${t("meses")}`;
+  return meses <= 1 ? `1 ${t("month")}` : `${meses} ${t("months")}`;
 }
 
 export function ModelosDialog({ open, onOpenChange, nomesExistentes }: Props) {
@@ -109,7 +109,7 @@ export function ModelosDialog({ open, onOpenChange, nomesExistentes }: Props) {
             mensagem:
               err instanceof Error && err.message
                 ? t(err.message)
-                : t("Não consegui instalar o modelo. Tente de novo."),
+                : t("Couldn't install the template. Try again."),
           });
         },
       },
@@ -120,10 +120,10 @@ export function ModelosDialog({ open, onOpenChange, nomesExistentes }: Props) {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{t("Modelos prontos")}</DialogTitle>
+          <DialogTitle>{t("Ready-made templates")}</DialogTitle>
           <DialogDescription>
             {t(
-              "Fluxos com os textos já escritos, para as quatro vezes em que um paciente some no meio do caminho. Instalar não manda mensagem para ninguém: o fluxo nasce como rascunho para você revisar.",
+              "Flows with the texts already written, for the four moments when a patient disappears midway. Installing doesn't send a message to anyone: the flow starts as a draft for you to review.",
             )}
           </DialogDescription>
         </DialogHeader>
@@ -149,35 +149,35 @@ export function ModelosDialog({ open, onOpenChange, nomesExistentes }: Props) {
                     </div>
                     <p className="mt-1 text-sm text-text-muted">{t(modelo.resumo)}</p>
                   </div>
-                  {jaInstalado && <Badge variant="success">{t("Já instalado")}</Badge>}
+                  {jaInstalado && <Badge variant="success">{t("Already installed")}</Badge>}
                 </div>
 
                 <dl className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-text-muted">
                   <div className="flex items-center gap-1.5">
                     <PaperPlaneTilt size={13} aria-hidden />
-                    <dt className="sr-only">{t("Mensagens")}</dt>
+                    <dt className="sr-only">{t("Messages")}</dt>
                     <dd>
-                      {toquesDoModelo(modelo.grafo)} {t("mensagens, se ninguém responder")}
+                      {toquesDoModelo(modelo.grafo)} {t("messages, if no one replies")}
                     </dd>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <Clock size={13} aria-hidden />
-                    <dt className="sr-only">{t("Duração")}</dt>
+                    <dt className="sr-only">{t("Duration")}</dt>
                     <dd>
-                      {t("acompanha por")} {horizonteLegivel(horizonteDoModeloMs(modelo.grafo), t)}
+                      {t("follows up for")} {horizonteLegivel(horizonteDoModeloMs(modelo.grafo), t)}
                     </dd>
                   </div>
                 </dl>
 
                 <p className="text-xs text-text-muted">
-                  <span className="font-medium text-text">{t("Dispara quando")}:</span>{" "}
+                  <span className="font-medium text-text">{t("Triggers when")}:</span>{" "}
                   {t(modelo.oQueDispara)}
                 </p>
 
                 {modelo.pedeEtapa && (
                   <div className="space-y-1.5">
                     <Label htmlFor={`etapa-${modelo.id}`} className="text-xs">
-                      {t("Etapa do funil que dispara")}
+                      {t("Pipeline stage that triggers")}
                     </Label>
                     <Select
                       value={etapaEscolhida ?? ""}
@@ -188,7 +188,7 @@ export function ModelosDialog({ open, onOpenChange, nomesExistentes }: Props) {
                       <SelectTrigger id={`etapa-${modelo.id}`}>
                         <SelectValue
                           placeholder={
-                            carregando ? t("Carregando etapas…") : t("Escolha a etapa")
+                            carregando ? t("Loading stages…") : t("Choose the stage")
                           }
                         />
                       </SelectTrigger>
@@ -222,7 +222,7 @@ export function ModelosDialog({ open, onOpenChange, nomesExistentes }: Props) {
                     onClick={() => aoInstalar(modelo)}
                     disabled={instalando || faltaEtapa}
                   >
-                    {instalando ? t("Instalando…") : t("Instalar")}
+                    {instalando ? t("Installing…") : t("Install")}
                   </Button>
                 </div>
               </li>
@@ -232,7 +232,7 @@ export function ModelosDialog({ open, onOpenChange, nomesExistentes }: Props) {
 
         <p className="rounded-md bg-surface-elevated p-3 text-xs text-text-muted">
           {t(
-            "Depois de instalar: revise os textos no construtor, clique em Publicar e ligue o fluxo no seu agente (Agentes › Follow-up). Sem um agente publicado armando o fluxo, o gatilho automático não dispara.",
+            "After installing: review the texts in the builder, click Publish, and turn on the flow in your agent (Agents › Follow-up). Without a published agent arming the flow, the automatic trigger won't fire.",
           )}
         </p>
       </DialogContent>

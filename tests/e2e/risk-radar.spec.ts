@@ -42,14 +42,14 @@ async function login(page: Page, email: string): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(creds.password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app\//);
 }
 
 async function gotoRadar(page: Page): Promise<void> {
   await page.getByRole("link", { name: "Radar" }).click();
   await page.waitForURL(/\/app\/radar/);
-  await expect(page.getByRole("heading", { name: "Radar de risco" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Risk radar" })).toBeVisible();
 }
 
 function radarItem(page: Page) {
@@ -63,7 +63,7 @@ test("o atendente vê no Radar a demanda aberta que esfriou sem próximo passo",
   const item = radarItem(page);
   await expect(item).toBeVisible();
   await expect(item).toHaveAttribute("data-risk", "critico");
-  await expect(item.getByText("Crítico")).toBeVisible();
+  await expect(item.getByText("Critical")).toBeVisible();
   await expect(item.getByText(/Sem próximo passo/)).toBeVisible();
 });
 
@@ -73,11 +73,11 @@ test("o atendente assume a demanda direto do Radar e vira o responsável", async
 
   const item = radarItem(page);
   await expect(item).toBeVisible();
-  await expect(item.getByTestId("radar-assignee")).toHaveText("Sem dono");
+  await expect(item.getByTestId("radar-assignee")).toHaveText("No owner");
 
   await item.getByTestId("radar-claim").click();
 
   // Após assumir, o radar recarrega: a demanda passa a ter atendente e o botão some.
-  await expect(radarItem(page).getByTestId("radar-assignee")).toHaveText("Com atendente");
+  await expect(radarItem(page).getByTestId("radar-assignee")).toHaveText("With agent");
   await expect(radarItem(page).getByTestId("radar-claim")).toHaveCount(0);
 });

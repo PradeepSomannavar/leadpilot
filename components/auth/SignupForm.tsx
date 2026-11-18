@@ -127,17 +127,17 @@ export function SignupForm({
         return;
       }
       if (res.error === "rate_limited") {
-        setServerError(t("Muitas tentativas. Aguarde alguns minutos."));
+        setServerError(t("Too many attempts. Wait a few minutes."));
       } else if (res.error === "validation_error") {
         // As recusas do plano dizem o que fazer: "confira os campos" não diz.
         const recusaDoPlano = (res.details?.cobranca_plan_id as string[] | undefined)?.[0];
         setServerError(
           t(
             recusaDoPlano === "plano_indisponivel"
-              ? "Esse plano não está mais disponível. Recarregue a página e escolha outro."
+              ? "That plan is no longer available. Reload the page and choose another one."
               : recusaDoPlano === "plano_obrigatorio"
-                ? "Não foi possível carregar os planos agora. Recarregue a página e escolha um plano."
-                : "Dados inválidos. Confira os campos.",
+                ? "We couldn't load the plans right now. Reload the page and choose a plan."
+                : "Invalid data. Check the fields.",
           ),
         );
       } else if (res.error === "conta_ja_existe" && convite) {
@@ -152,7 +152,7 @@ export function SignupForm({
         // de novo nunca vai funcionar — é política, não falha transitória.
         setServerError(
           t(
-            "Esta instalação aceita cadastro apenas por convite. Se você foi convidado, use o link que chegou no seu e-mail.",
+            "This installation only accepts sign-up by invite. If you were invited, use the link that arrived in your email.",
           ),
         );
       } else if (res.error === "email_indisponivel") {
@@ -161,12 +161,12 @@ export function SignupForm({
         setServerError(
           t(
             convite
-              ? "Não conseguimos enviar o e-mail de confirmação, porque o envio de e-mails desta instalação não está configurado. Tentar de novo não resolve: avise quem convidou você."
-              : "Não conseguimos enviar o e-mail de confirmação, porque o envio de e-mails desta instalação não está configurado. Tentar de novo não resolve: avise quem administra o sistema.",
+              ? "We couldn't send the confirmation email, because email sending isn't configured on this installation. Trying again won't fix it: let the person who invited you know."
+              : "We couldn't send the confirmation email, because email sending isn't configured on this installation. Trying again won't fix it: let whoever administers the system know.",
           ),
         );
       } else {
-        setServerError(t("Não foi possível criar a conta. Tente novamente."));
+        setServerError(t("Couldn't create the account. Please try again."));
       }
     });
   };
@@ -175,12 +175,12 @@ export function SignupForm({
     const destino = `/login?next=${encodeURIComponent(`/team/accept-invite/${convite.token}`)}`;
     return (
       <div className="space-y-4 rounded-md border bg-muted/40 px-4 py-6 text-center" role="status">
-        <p className="text-sm font-medium">{t("Você já tem uma conta com este e-mail")}</p>
+        <p className="text-sm font-medium">{t("You already have an account with this email")}</p>
         <p className="text-sm text-muted-foreground">
-          {t("Entre com ela para aceitar o convite — não é preciso criar outra.")}
+          {t("Log in with it to accept the invite — there's no need to create another one.")}
         </p>
         <Button asChild className="w-full">
-          <Link href={destino}>{t("Entrar e aceitar o convite")}</Link>
+          <Link href={destino}>{t("Log in and accept the invite")}</Link>
         </Button>
       </div>
     );
@@ -189,12 +189,12 @@ export function SignupForm({
   if (sentTo) {
     return (
       <div className="space-y-2 rounded-md border bg-muted/40 px-4 py-6 text-center" role="status">
-        <p className="text-sm font-medium">{t("Confirme seu e-mail")}</p>
+        <p className="text-sm font-medium">{t("Confirm your email")}</p>
         <p className="text-sm text-muted-foreground">
-          {t("Enviamos um link de confirmação para")} <strong>{sentTo}</strong>.{" "}
-          {t("Abra o e-mail e clique no link para ativar sua conta.")}
+          {t("We sent a confirmation link to")} <strong>{sentTo}</strong>.{" "}
+          {t("Open the email and click the link to activate your account.")}
           {!convite && planoSelecionado?.trial_dias === 0 && (
-            <> {t("Seu plano está preservado. Depois da confirmação, continue para o pagamento.")}</>
+            <> {t("Your plan is saved. After confirmation, continue to payment.")}</>
           )}
         </p>
       </div>
@@ -211,7 +211,7 @@ export function SignupForm({
       */}
       {convite && (
         <div className="space-y-1.5">
-          <Label htmlFor="full_name">{t("Seu nome")}</Label>
+          <Label htmlFor="full_name">{t("Your name")}</Label>
           <Input
             id="full_name"
             type="text"
@@ -227,7 +227,7 @@ export function SignupForm({
       )}
       {!convite && (
         <div className="space-y-1.5">
-          <Label htmlFor="org_name">{t("Nome da empresa")}</Label>
+          <Label htmlFor="org_name">{t("Company name")}</Label>
           <Input
             id="org_name"
             type="text"
@@ -243,22 +243,22 @@ export function SignupForm({
       )}
       {!convite && planos.length > 0 && (
         <div className="space-y-1.5">
-          <Label htmlFor="cobranca_plan_id">{t("Plano")}</Label>
+          <Label htmlFor="cobranca_plan_id">{t("Plan")}</Label>
           <select id="cobranca_plan_id" className="h-10 w-full rounded-md border bg-background px-3 text-sm" {...register("cobranca_plan_id")}>
             {planos.map((plano) => (
               <option key={plano.id} value={plano.id}>
-                {plano.nome} — {formatCents(plano.preco_cents, plano.moeda)} / {plano.intervalo === "ano" ? t("ano") : t("mês")}
-                {plano.trial_dias > 0 ? ` · ${plano.trial_dias} ${t("dias de teste")}` : ` · ${t("sem período de teste")}`}
+                {plano.nome} — {formatCents(plano.preco_cents, plano.moeda)} / {plano.intervalo === "ano" ? t("year") : t("month")}
+                {plano.trial_dias > 0 ? ` · ${plano.trial_dias} ${t("trial days")}` : ` · ${t("no trial period")}`}
               </option>
             ))}
           </select>
           {planoSelecionado && (
             <div data-plan-context role="status" aria-live="polite" className="rounded-lg border bg-muted/30 p-3 text-sm">
-              <p className="text-xs text-muted-foreground">{t("Plano selecionado")}</p>
+              <p className="text-xs text-muted-foreground">{t("Selected plan")}</p>
               <p className="mt-1 font-semibold">{planoSelecionado.nome}</p>
               <p className="mt-1 text-muted-foreground">
                 {formatCents(planoSelecionado.preco_cents, planoSelecionado.moeda)}
-                {planoSelecionado.intervalo === "ano" ? " / " + t("ano") + " · " + t("pagamento anual de uma vez") : " / " + t("mês")}
+                {planoSelecionado.intervalo === "ano" ? " / " + t("year") + " · " + t("annual payment upfront") : " / " + t("month")}
               </p>
             </div>
           )}
@@ -281,7 +281,7 @@ export function SignupForm({
         )}
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor="password">{t("Senha")}</Label>
+        <Label htmlFor="password">{t("Password")}</Label>
         <div className="relative">
           <Input
             id="password"
@@ -298,7 +298,7 @@ export function SignupForm({
             onClick={() => setShowPassword((visible) => !visible)}
           >
             {/* Nome em sr-only, não aria-label: getByLabel(/senha/i) casa aria-label e acharia o botão junto do campo. */}
-            <span className="sr-only">{t(showPassword ? "Ocultar senha" : "Mostrar senha")}</span>
+            <span className="sr-only">{t(showPassword ? "Hide password" : "Show password")}</span>
             {showPassword ? <EyeSlash size={20} aria-hidden /> : <Eye size={20} aria-hidden />}
           </button>
         </div>
@@ -308,7 +308,7 @@ export function SignupForm({
         <PasswordStrength password={password} />
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor="password_confirm">{t("Confirmar senha")}</Label>
+        <Label htmlFor="password_confirm">{t("Confirm password")}</Label>
         <div className="relative">
           <Input
             id="password_confirm"
@@ -327,8 +327,8 @@ export function SignupForm({
             <span className="sr-only">
               {t(
                 showPasswordConfirm
-                  ? "Ocultar confirmação da senha"
-                  : "Mostrar confirmação da senha",
+                  ? "Hide password confirmation"
+                  : "Show password confirmation",
               )}
             </span>
             {showPasswordConfirm ? (
@@ -352,7 +352,7 @@ export function SignupForm({
       )}
       {semResposta && <AvisoSemResposta />}
       <Button type="submit" className="w-full" disabled={isPending}>
-        {isPending ? t("Criando conta...") : t(!convite && planoSelecionado?.trial_dias === 0 ? "Criar conta e continuar para pagamento" : "Criar conta")}
+        {isPending ? t("Creating account...") : t(!convite && planoSelecionado?.trial_dias === 0 ? "Create account and continue to payment" : "Create account")}
       </Button>
     </form>
   );

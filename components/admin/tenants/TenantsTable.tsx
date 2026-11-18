@@ -32,10 +32,10 @@ const STATUS_VARIANTS: Record<
 };
 
 const STATUS_LABELS: Record<string, string> = {
-  active: "Ativo",
+  active: "Active",
   onboarding: "Onboarding",
-  suspended: "Suspenso",
-  redacted: "Redigido",
+  suspended: "Suspended",
+  redacted: "Anonymized",
 };
 
 function StatusBadge({
@@ -94,7 +94,7 @@ export function TenantsTableSkeleton() {
       <Table>
         <TableHeader>
           <TableRow>
-            {["Slug", t("Nome"), "CNPJ", t("Status"), t("Users"), t("Conversas"), t("Criado em"), ""].map(
+            {["Slug", t("Name"), "CNPJ", t("Status"), t("Users"), t("Conversations"), t("Created on"), ""].map(
               (h) => (
                 <TableHead key={h}>{h}</TableHead>
               ),
@@ -140,9 +140,9 @@ export function TenantsTable({
     return (
       <div className="flex flex-col items-center justify-center gap-3 rounded-md border py-16 text-center text-muted-foreground">
         <Buildings size={36} weight="duotone" className="opacity-40" aria-hidden />
-        <p className="text-sm font-medium">{t("Nenhum tenant encontrado")}</p>
+        <p className="text-sm font-medium">{t("No tenant found")}</p>
         <p className="max-w-xs text-xs opacity-70">
-          {t("Ajuste os filtros ou crie um novo tenant.")}
+          {t("Adjust the filters or create a new tenant.")}
         </p>
       </div>
     );
@@ -155,14 +155,14 @@ export function TenantsTable({
           <TableHeader>
             <TableRow>
               <TableHead className="w-[140px]">Slug</TableHead>
-              <TableHead>{t("Nome")}</TableHead>
+              <TableHead>{t("Name")}</TableHead>
               <TableHead className="w-[130px]">CNPJ</TableHead>
               <TableHead className="w-[110px]">{t("Status")}</TableHead>
               <TableHead className="w-[70px] text-right">{t("Users")}</TableHead>
-              <TableHead className="w-[90px] text-right">{t("Conversas")}</TableHead>
-              <TableHead className="w-[90px]">{t("Criado em")}</TableHead>
+              <TableHead className="w-[90px] text-right">{t("Conversations")}</TableHead>
+              <TableHead className="w-[90px]">{t("Created on")}</TableHead>
               <TableHead className="w-[124px]">
-                <span className="sr-only">{t("Ações")}</span>
+                <span className="sr-only">{t("Actions")}</span>
               </TableHead>
             </TableRow>
           </TableHeader>
@@ -203,7 +203,7 @@ export function TenantsTable({
             onClick={onLoadMore}
             disabled={isFetchingNextPage}
           >
-            {isFetchingNextPage ? t("Carregando...") : t("Carregar mais")}
+            {isFetchingNextPage ? t("Loading...") : t("Load more")}
           </Button>
         </div>
       )}

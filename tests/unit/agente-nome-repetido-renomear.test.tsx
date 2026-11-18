@@ -37,7 +37,7 @@ function abrir() {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <RenameAgentDialog
-        agent={{ id: "agente-1", name: "Vendas" } as never}
+        agent={{ id: "agente-1", name: "Sales" } as never}
         open
         onOpenChange={fechar}
       />
@@ -54,7 +54,7 @@ describe("renomear para um nome que já existe na organização", () => {
     await waitFor(() => expect(renomear).toHaveBeenCalledWith("agente-1", "Recepção"));
 
     const frase = await screen.findByRole("alert");
-    expect(frase).toHaveTextContent("Já existe um agente com esse nome.");
+    expect(frase).toHaveTextContent("An agent with this name already exists.");
     expect(campo.getAttribute("aria-describedby")).toBe(frase.id);
     expect(campo).toHaveAttribute("aria-invalid", "true");
     expect(campo.value).toBe("Recepção");
@@ -75,7 +75,7 @@ describe("renomear para um nome que já existe na organização", () => {
 });
 
 it("o complemento do Salvar rascunho existe em es (dicionário) e en (catálogo)", () => {
-  const frase = "O rascunho foi salvo; o nome do agente não mudou.";
+  const frase = "The draft was saved; the agent's name did not change.";
   const dicionario = readFileSync(join(process.cwd(), "lib/i18n/dicionario.ts"), "utf8");
   expect(dicionario).toContain(`"${frase}": { es: "El borrador se guardó; el nombre del agente no cambió." }`);
   const en = JSON.parse(

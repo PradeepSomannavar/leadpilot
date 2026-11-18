@@ -34,7 +34,7 @@ export function RepeatForm({
 
   return (
     <div className="space-y-2">
-      <Label htmlFor="repeat-max">{t("No máximo quantas voltas")}</Label>
+      <Label htmlFor="repeat-max">{t("Maximum number of rounds")}</Label>
       <Input
         id="repeat-max"
         type="number"
@@ -44,7 +44,7 @@ export function RepeatForm({
         onChange={(e) => commit(e.target.value)}
       />
       <p className="text-xs text-text-muted">
-        {t("A última resposta vira o número de voltas (ex.: 4 filhos). O teto evita um loop sem fim.")}
+        {t("The last reply becomes the number of rounds (e.g.: 4 children). The cap prevents an endless loop.")}
       </p>
       {error && <p className="text-xs text-error-fg">{error}</p>}
     </div>

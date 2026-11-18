@@ -272,7 +272,7 @@ describe("trocarPlanoDaOrg", () => {
     trocarNoProvedor.mockRejectedValueOnce(new ErroDoProvedor(503, "api_error", true));
     const r = await trocar("mini");
     expect(r).toMatchObject({ ok: false, status: 503 });
-    expect((r as { message: string }).message).not.toContain("Nada mudou");
+    expect((r as { message: string }).message).not.toContain("Nothing changed");
   });
 
   it.each([
@@ -349,7 +349,7 @@ describe("trocarPlanoDaOrg", () => {
 });
 
 const FRASE_DO_PERIODO_PENDENTE =
-  'A mensalidade de agora ainda não foi paga. Pague em "Pagar agora" e troque de plano depois que o pagamento for confirmado (Pix: minutos; boleto: até 1 dia útil).';
+  'The current monthly fee hasn\'t been paid yet. Pay in "Pay now" and change plans after the payment is confirmed (Pix: minutes; bank slip: up to 1 business day).';
 
 describe("troca no teste grátis com a assinatura já criada no provedor (Asaas, PR 3b)", () => {
   const FATURA = "https://sandbox.asaas.com/i/pay_1";

@@ -116,7 +116,7 @@ export function AgentEditor({ agentId, initialData, readOnly = false }: Props) {
   }, [agent]);
 
   if (!agent || !formState || !baselineState) {
-    return <p className="text-sm text-muted-foreground">{t("Carregando agent…")}</p>;
+    return <p className="text-sm text-muted-foreground">{t("Loading agent…")}</p>;
   }
 
   const dirty = JSON.stringify(formState) !== JSON.stringify(baselineState);
@@ -137,14 +137,14 @@ export function AgentEditor({ agentId, initialData, readOnly = false }: Props) {
     if (!grCheck.success) {
       const flat = grCheck.error.flatten();
       const firstErr =
-        Object.values(flat.fieldErrors)[0]?.[0] ?? flat.formErrors[0] ?? t("Guardrails inválidos.");
-      toast.error(`${t("Guardrails inválidos")}: ${firstErr}`);
+        Object.values(flat.fieldErrors)[0]?.[0] ?? flat.formErrors[0] ?? t("Invalid guardrails.");
+      toast.error(`${t("Invalid guardrails")}: ${firstErr}`);
       return;
     }
 
     const patch = diffPatch(baselineState, formState);
     if (Object.keys(patch).length === 0) {
-      toast.info(t("Nada para salvar."));
+      toast.info(t("Nothing to save."));
       return;
     }
 
@@ -152,8 +152,8 @@ export function AgentEditor({ agentId, initialData, readOnly = false }: Props) {
     if (!validated.success) {
       const flat = validated.error.flatten();
       const firstErr =
-        Object.values(flat.fieldErrors)[0]?.[0] ?? flat.formErrors[0] ?? t("Campos inválidos.");
-      toast.error(`${t("Erro ao salvar")}: ${firstErr}`);
+        Object.values(flat.fieldErrors)[0]?.[0] ?? flat.formErrors[0] ?? t("Invalid fields.");
+      toast.error(`${t("Error saving")}: ${firstErr}`);
       return;
     }
 
@@ -179,33 +179,33 @@ export function AgentEditor({ agentId, initialData, readOnly = false }: Props) {
         <div>
           <h2 className="text-xl font-semibold tracking-tight">{agent.name}</h2>
           <p className="text-xs text-muted-foreground">
-            {agent.is_default ? `${t("Agent default")} · ` : ""}
-            {t("Criado em")} {new Date(agent.created_at).toLocaleDateString(tagDoIdioma)}
+            {agent.is_default ? `${t("Default agent")} · ` : ""}
+            {t("Created on")} {new Date(agent.created_at).toLocaleDateString(tagDoIdioma)}
           </p>
         </div>
         <div className="flex gap-2">
           <Button variant="outline" onClick={handleReset} disabled={!dirty || disabled}>
-            {t("Descartar")}
+            {t("Discard")}
           </Button>
           <Button onClick={handleSave} disabled={!dirty || disabled}>
-            {update.isPending ? t("Salvando…") : t("Salvar")}
+            {update.isPending ? t("Saving…") : t("Save")}
           </Button>
         </div>
       </div>
 
       <Tabs defaultValue="general">
         <TabsList>
-          <TabsTrigger value="general">{t("Geral")}</TabsTrigger>
-          <TabsTrigger value="model">{t("Modelo")}</TabsTrigger>
+          <TabsTrigger value="general">{t("General")}</TabsTrigger>
+          <TabsTrigger value="model">{t("Model")}</TabsTrigger>
           <TabsTrigger value="rag">RAG</TabsTrigger>
-          {agent.channel === "voice" && <TabsTrigger value="voz">{t("Voz")}</TabsTrigger>}
+          {agent.channel === "voice" && <TabsTrigger value="voz">{t("Voice")}</TabsTrigger>}
           <TabsTrigger value="guardrails">Guardrails</TabsTrigger>
         </TabsList>
 
         <TabsContent value="general">
           <Card className="space-y-4 p-4">
             <div className="space-y-1">
-              <Label htmlFor="name">{t("Nome")}</Label>
+              <Label htmlFor="name">{t("Name")}</Label>
               <Input
                 id="name"
                 value={formState.name}
@@ -215,7 +215,7 @@ export function AgentEditor({ agentId, initialData, readOnly = false }: Props) {
               />
             </div>
             <div className="space-y-1">
-              <Label htmlFor="description">{t("Descrição")}</Label>
+              <Label htmlFor="description">{t("Description")}</Label>
               <Textarea
                 id="description"
                 value={formState.description}
@@ -223,7 +223,7 @@ export function AgentEditor({ agentId, initialData, readOnly = false }: Props) {
                 disabled={disabled}
                 rows={3}
                 maxLength={500}
-                placeholder={t("Descrição interna do agent")}
+                placeholder={t("Internal description of the agent")}
               />
             </div>
             <div className="flex items-center gap-3">
@@ -233,10 +233,10 @@ export function AgentEditor({ agentId, initialData, readOnly = false }: Props) {
                 disabled={disabled}
                 id="is_active"
               />
-              <Label htmlFor="is_active">{t("Agent ativo")}</Label>
+              <Label htmlFor="is_active">{t("Active agent")}</Label>
             </div>
             <div className="rounded-md bg-muted/40 p-3 text-xs text-muted-foreground">
-              <strong>{t("Default:")}</strong> {agent.is_default ? t("Sim") : t("Não")} ({t("read-only — gerenciado pelo backend")}).
+              <strong>{t("Default:")}</strong> {agent.is_default ? t("Yes") : t("No")} ({t("read-only — managed by the backend")}).
             </div>
           </Card>
         </TabsContent>
@@ -246,12 +246,12 @@ export function AgentEditor({ agentId, initialData, readOnly = false }: Props) {
             {agent.channel === "voice" ? (
               <p className="rounded-md bg-muted/40 p-3 text-xs text-muted-foreground">
                 {t(
-                  "Este agente fala pela Realtime API da OpenAI -- o modelo de voz se escolhe na aba Voz, não aqui.",
+                  "This agent speaks through OpenAI's Realtime API -- the voice model is chosen in the Voice tab, not here.",
                 )}
               </p>
             ) : (
               <div className="space-y-1">
-                <Label>{t("Modelo")}</Label>
+                <Label>{t("Model")}</Label>
                 <Select
                   value={formState.model}
                   onValueChange={(v) => patchForm({ model: v as AgentModel })}
@@ -303,7 +303,7 @@ export function AgentEditor({ agentId, initialData, readOnly = false }: Props) {
                 />
               </div>
               <div className="space-y-1">
-                <Label>{t("Janela de contexto (msgs, 1–50)")}</Label>
+                <Label>{t("Context window (msgs, 1–50)")}</Label>
                 <Input
                   type="number"
                   step="1"
@@ -360,7 +360,7 @@ export function AgentEditor({ agentId, initialData, readOnly = false }: Props) {
             </div>
             <p className="text-xs text-muted-foreground">
               {t(
-                "Top K = quantos trechos buscar. Similarity threshold = mínimo de relevância (cosine).",
+                "Top K = how many excerpts to fetch. Similarity threshold = minimum relevance (cosine).",
               )}
             </p>
           </Card>
@@ -370,7 +370,7 @@ export function AgentEditor({ agentId, initialData, readOnly = false }: Props) {
           <TabsContent value="voz">
             <Card className="space-y-4 p-4">
               <div className="space-y-1">
-                <Label>{t("Modelo de voz")}</Label>
+                <Label>{t("Voice model")}</Label>
                 <Select
                   value={formState.config.voice_model}
                   onValueChange={(v) => patchConfig({ voice_model: v as AgentConfig["voice_model"] })}
@@ -390,7 +390,7 @@ export function AgentEditor({ agentId, initialData, readOnly = false }: Props) {
               </div>
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 <div className="space-y-1">
-                  <Label>{t("Voz do modelo")}</Label>
+                  <Label>{t("Model voice")}</Label>
                   <Select
                     value={formState.config.voice}
                     onValueChange={(v) => patchConfig({ voice: v as AgentConfig["voice"] })}
@@ -409,7 +409,7 @@ export function AgentEditor({ agentId, initialData, readOnly = false }: Props) {
                   </Select>
                 </div>
                 <div className="space-y-1">
-                  <Label>{t("Velocidade da fala (0,25–1,5)")}</Label>
+                  <Label>{t("Speech speed (0.25–1.5)")}</Label>
                   <Input
                     type="number"
                     step="0.05"
@@ -423,7 +423,7 @@ export function AgentEditor({ agentId, initialData, readOnly = false }: Props) {
               </div>
               <p className="text-xs text-muted-foreground">
                 {t(
-                  "1,0 é a velocidade padrão do modelo — abaixo disso fala mais devagar, acima fala mais rápido. Vale a partir da próxima ligação.",
+                  "1.0 is the model's default speed — below that it speaks slower, above it speaks faster. Takes effect starting with the next call.",
                 )}
               </p>
               <div className="space-y-1 border-t pt-4">
@@ -434,11 +434,11 @@ export function AgentEditor({ agentId, initialData, readOnly = false }: Props) {
                     onCheckedChange={(v) => patchConfig({ agenda_na_ligacao: v })}
                     disabled={disabled}
                   />
-                  <Label htmlFor="agenda_na_ligacao">{t("Marcar e remarcar horários na ligação")}</Label>
+                  <Label htmlFor="agenda_na_ligacao">{t("Book and reschedule appointments during the call")}</Label>
                 </div>
                 <p className="text-xs text-muted-foreground">
                   {t(
-                    "Ligado, o agente consulta a agenda e marca ou remarca horários enquanto fala com o cliente. Antes de gravar, ele lê o dia e a hora e só marca depois que a pessoa disser sim. Vale só quando o número de quem ligou está no cadastro. Desligado, o agente não mexe na agenda.",
+                    "When on, the agent checks the calendar and books or reschedules appointments while talking to the customer. Before saving, it reads out the day and time and only books after the person says yes. Only applies when the caller's number is on file. When off, the agent doesn't touch the calendar.",
                   )}
                 </p>
               </div>

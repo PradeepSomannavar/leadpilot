@@ -78,16 +78,16 @@ export async function subirImagemDoCabecalho(req: NextRequest): Promise<Response
   const form = await req.formData().catch(() => null);
   const file = form?.get("file");
   if (!(file instanceof File)) {
-    return fail("validation_failed", t("Campo 'file' (multipart) obrigatório."), 422, { requestId });
+    return fail("validation_failed", t("'file' field (multipart) is required."), 422, { requestId });
   }
 
   if (file.size > TAMANHO_MAX) {
-    return fail("payload_too_large", t("A imagem precisa ter até 5 MB."), 413, { requestId });
+    return fail("payload_too_large", t("The image must be under 5 MB."), 413, { requestId });
   }
 
   const mime = file.type || "application/octet-stream";
   if (!TIPOS.has(mime)) {
-    return fail("unsupported_media_type", t("O cabeçalho aceita imagem JPG ou PNG."), 415, { requestId });
+    return fail("unsupported_media_type", t("The header accepts a JPG or PNG image."), 415, { requestId });
   }
 
   const bytes = new Uint8Array(await file.arrayBuffer());
@@ -96,14 +96,14 @@ export async function subirImagemDoCabecalho(req: NextRequest): Promise<Response
     if (pareceSvg(bytes)) {
       return fail(
         "unsupported_media_type",
-        t("Arquivos SVG não são aceitos. O cabeçalho aceita imagem JPG ou PNG."),
+        t("SVG files aren't accepted. The header accepts a JPG or PNG image."),
         415,
         { requestId },
       );
     }
     return fail(
       "unsupported_media_type",
-      t("O cabeçalho aceita imagem JPG ou PNG válida."),
+      t("The header accepts a valid JPG or PNG image."),
       415,
       { requestId },
     );
@@ -118,7 +118,7 @@ export async function subirImagemDoCabecalho(req: NextRequest): Promise<Response
     .upload(caminho, Buffer.from(bytes), { contentType: tipoReal, upsert: false });
   if (erroUp) {
     logger.error("[templates/media] upload falhou", { detail: erroUp.message, requestId });
-    return fail("internal_error", "Erro ao subir a imagem.", 500, { requestId });
+    return fail("internal_error", "Error uploading the image.", 500, { requestId });
   }
 
   const { data: assinada, error: erroUrl } = await admin.storage
@@ -129,7 +129,7 @@ export async function subirImagemDoCabecalho(req: NextRequest): Promise<Response
       detail: erroUrl?.message ?? "sem url",
       requestId,
     });
-    return fail("internal_error", "Erro ao preparar o link da imagem.", 500, { requestId });
+    return fail("internal_error", "Error preparing the image link.", 500, { requestId });
   }
 
   return ok({ url: assinada.signedUrl, path: caminho }, { requestId });

@@ -86,7 +86,7 @@ export async function lerJanelaDaProspeccao(
 }
 
 /** Título da tarefa (traduzido pelo idioma da organização, como o aviso da carteira). */
-export const TITULO_DA_RETOMADA = "Retomar a prospecção: {{contact.name}} pediu para falar depois";
+export const TITULO_DA_RETOMADA = "Follow up on prospecting: {{contact.name}} asked to talk later";
 
 /** "semana que vem" pede retorno em dias; o resto ("mês que vem", "mais pra frente") em um mês. */
 export function prazoDaRetomadaEmDias(texto: string): number {

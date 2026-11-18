@@ -34,7 +34,7 @@ export async function PATCH(req: NextRequest, { params }: Context): Promise<Resp
 
   const parsed = nameSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success)
-    return fail("validation_failed", "Informe um nome interno com até 80 caracteres.", 422, {
+    return fail("validation_failed", "Enter an internal name of up to 80 characters.", 422, {
       requestId,
     });
 
@@ -48,7 +48,7 @@ export async function PATCH(req: NextRequest, { params }: Context): Promise<Resp
     .maybeSingle();
   if (readError)
     return fail("internal_error", "Não foi possível ler o nome da conexão.", 500, { requestId });
-  if (!before) return fail("not_found", "Canal não encontrado.", 404, { requestId });
+  if (!before) return fail("not_found", "Channel not found.", 404, { requestId });
 
   const displayName = parsed.data.display_name;
   if (before.display_name === displayName) return ok({ id, display_name: displayName }, { requestId });
@@ -65,7 +65,7 @@ export async function PATCH(req: NextRequest, { params }: Context): Promise<Resp
     return fail("internal_error", "Não foi possível salvar o nome da conexão.", 500, {
       requestId,
     });
-  if (!data) return fail("not_found", "Canal não encontrado.", 404, { requestId });
+  if (!data) return fail("not_found", "Channel not found.", 404, { requestId });
 
   void audit({
     action: "channel.renamed",

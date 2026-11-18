@@ -73,7 +73,7 @@ export function faltouNomeDeContato(body: string, contact: TemplateContact): boo
  * enquanto ele edita.
  */
 export const MOTIVO_CURINGA_LITERAL =
-  "Contato sem nome no CRM: {{nome}}/{{primeiro_nome}} ficaram literais no texto. Edite antes de enviar.";
+  "Contact without a name in the CRM: {{nome}}/{{primeiro_nome}} stayed literal in the text. Edit before sending.";
 
 /**
  * O motivo pelo qual a RESPOSTA ao cliente não pode sair — `null` quando pode.

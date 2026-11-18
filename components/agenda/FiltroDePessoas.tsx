@@ -54,8 +54,8 @@ export function FiltroDePessoas({
               aria-pressed={isolada === p.id}
               aria-label={
                 isolada === p.id
-                  ? `${t("Mostrar todos (agora só")} ${p.nome})`
-                  : `${t("Ver só a agenda de")} ${p.nome}`
+                  ? `${t("Show all (currently only")} ${p.nome})`
+                  : `${t("View only the calendar for")} ${p.nome}`
               }
               onClick={() => onIsolar(isolada === p.id ? null : p.id)}
               className={cn(
@@ -79,7 +79,7 @@ export function FiltroDePessoas({
           onClick={() => onIsolar(null)}
           className="rounded-sm px-2 py-1 text-xs text-text-muted transition-colors duration-fast hover:bg-surface-elevated hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-500"
         >
-          {t("Todos")}
+          {t("All")}
         </button>
       )}
     </div>

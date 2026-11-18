@@ -167,23 +167,23 @@ describe("razaoDoBloco — a frase sai da mesma entrada que apaga o bloco", () =
 
   it("passado vence tudo: não há o que marcar atrás", () => {
     expect(razaoDoBloco({ ...base, passado: true, ocupado: true, motivo: "sem-jornada" })).toBe(
-      "este horário já passou",
+      "this time has already passed",
     );
   });
 
   it("ocupado é mais informativo que 'sem vaga', e vence", () => {
-    expect(razaoDoBloco({ ...base, ocupado: true })).toBe("já há um compromisso neste horário");
+    expect(razaoDoBloco({ ...base, ocupado: true })).toBe("there's already an appointment at this time");
   });
 
   it("distingue jornada não publicada de consulta quebrada de sem vaga", () => {
     // Os três chegam à tela como a mesma lista vazia. Dizer "nenhum horário
     // disponível" para quem nunca configurou nada é verdadeiro e inútil.
     expect(razaoDoBloco({ ...base, motivo: "sem-jornada" })).toBe(
-      "você ainda não publicou seus horários",
+      "you haven't published your hours yet",
     );
-    expect(razaoDoBloco({ ...base, motivo: "erro" })).toBe("não consegui carregar os horários");
+    expect(razaoDoBloco({ ...base, motivo: "erro" })).toBe("I couldn't load the time slots");
     expect(razaoDoBloco({ ...base, motivo: "sem-vaga" })).toBe(
-      "fora dos horários que você publicou",
+      "outside the hours you published",
     );
   });
 

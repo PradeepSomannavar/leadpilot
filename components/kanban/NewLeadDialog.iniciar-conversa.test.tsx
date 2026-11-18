@@ -57,7 +57,7 @@ const STAGE: Stage = {
   id: ETAPA,
   organization_id: "org-1",
   pipeline_id: FUNIL,
-  name: "Novo",
+  name: "New",
   slug: "novo",
   position: 0,
   color: null,
@@ -188,17 +188,17 @@ describe("NewLeadDialog · salvar e iniciar conversa (#3483)", () => {
       const fetchMock = rotear({ canais });
       const user = userEvent.setup();
       montar();
-      await user.type(screen.getByLabelText("Título"), "Negócio ainda em edição");
-      await user.type(screen.getByLabelText("Descrição"), "Condição combinada com o cliente");
+      await user.type(screen.getByLabelText("Title"), "Negócio ainda em edição");
+      await user.type(screen.getByLabelText("Description"), "Condição combinada com o cliente");
       await user.type(screen.getByLabelText(/^Valor \(/), "123,45");
-      await user.click(screen.getByRole("button", { name: "Criar contato" }));
-      const cadastro = screen.getByRole("dialog", { name: "Novo contato" });
+      await user.click(screen.getByRole("button", { name: "Create contact" }));
+      const cadastro = screen.getByRole("dialog", { name: "New contact" });
       expect(
-        within(cadastro).queryByRole("button", { name: "Salvar e iniciar conversa" }),
+        within(cadastro).queryByRole("button", { name: "Save and start conversation" }),
       ).not.toBeInTheDocument();
       await user.type(within(cadastro).getByLabelText(/Telefone/i), "+5511987654321");
       await user.click(
-        within(cadastro).getByRole("button", { name: "Criar contato" }),
+        within(cadastro).getByRole("button", { name: "Create contact" }),
       );
       await waitFor(() =>
         expect(
@@ -213,26 +213,26 @@ describe("NewLeadDialog · salvar e iniciar conversa (#3483)", () => {
           .map(([url]) => String(url)),
       ).toEqual(["/api/v1/contacts"]);
       await screen.findByText("Joana Prado");
-      expect(screen.queryByRole("dialog", { name: "Novo contato" })).not.toBeInTheDocument();
-      expect(screen.getByLabelText("Título")).toHaveValue("Negócio ainda em edição");
-      expect(screen.getByLabelText("Descrição")).toHaveValue("Condição combinada com o cliente");
+      expect(screen.queryByRole("dialog", { name: "New contact" })).not.toBeInTheDocument();
+      expect(screen.getByLabelText("Title")).toHaveValue("Negócio ainda em edição");
+      expect(screen.getByLabelText("Description")).toHaveValue("Condição combinada com o cliente");
       expect(screen.getByLabelText(/^Valor \(/)).toHaveValue("123,45");
       expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/api/v1/leads"))).toBe(
         false,
       );
       expect(pushMock).not.toHaveBeenCalled();
       expect(caminhos(fetchMock)).toEqual([]);
-      await user.click(screen.getByRole("button", { name: "Salvar e iniciar conversa" }));
+      await user.click(screen.getByRole("button", { name: "Save and start conversation" }));
       if (canais === 2) {
         const seletor = await screen.findByRole("dialog", {
-          name: "Escolha o canal para iniciar a conversa",
+          name: "Choose the channel to start the conversation",
         });
         expect(
           fetchMock.mock.calls.some(([url]) => String(url).includes("/open-with-contact")),
         ).toBe(false);
         await user.click(within(seletor).getByRole("radio", { name: /Canal 2/ }));
         await user.click(
-          within(seletor).getByRole("button", { name: "Iniciar conversa" }),
+          within(seletor).getByRole("button", { name: "Start conversation" }),
         );
       }
       await waitFor(() => expect(pushMock).toHaveBeenCalledWith("/app/inbox?id=conv-7"));
@@ -263,18 +263,18 @@ describe("NewLeadDialog · salvar e iniciar conversa (#3483)", () => {
     const fetchMock = rotear({ erroContato: true });
     const user = userEvent.setup();
     montar();
-    await user.type(screen.getByLabelText("Título"), "Negócio ainda em edição");
-    await user.click(screen.getByRole("button", { name: "Criar contato" }));
-    const cadastro = screen.getByRole("dialog", { name: "Novo contato" });
+    await user.type(screen.getByLabelText("Title"), "Negócio ainda em edição");
+    await user.click(screen.getByRole("button", { name: "Create contact" }));
+    const cadastro = screen.getByRole("dialog", { name: "New contact" });
     await user.type(within(cadastro).getByLabelText(/Telefone/i), "+5511987654321");
-    await user.click(within(cadastro).getByRole("button", { name: "Criar contato" }));
+    await user.click(within(cadastro).getByRole("button", { name: "Create contact" }));
     await waitFor(() => expect(showApiErrorMock).toHaveBeenCalled());
     expect(
       fetchMock.mock.calls
         .filter(([, init]) => init?.method === "POST")
         .map(([url]) => String(url)),
     ).toEqual(["/api/v1/contacts"]);
-    expect(screen.getByRole("dialog", { name: "Novo contato" })).toBeVisible();
+    expect(screen.getByRole("dialog", { name: "New contact" })).toBeVisible();
     expect(within(cadastro).getByLabelText(/Telefone/i)).toHaveValue("+5511987654321");
     expect(caminhos(fetchMock)).toEqual([]);
     expect(pushMock).not.toHaveBeenCalled();
@@ -285,8 +285,8 @@ describe("NewLeadDialog · salvar e iniciar conversa (#3483)", () => {
     const user = userEvent.setup();
     montar({ contactId: CONTATO });
 
-    await user.type(screen.getByLabelText("Título"), "Joana Prado");
-    await user.click(screen.getByRole("button", { name: "Salvar e iniciar conversa" }));
+    await user.type(screen.getByLabelText("Title"), "Joana Prado");
+    await user.click(screen.getByRole("button", { name: "Save and start conversation" }));
 
     await waitFor(() => expect(pushMock).toHaveBeenCalledWith("/app/inbox?id=conv-7"));
 
@@ -306,10 +306,10 @@ describe("NewLeadDialog · salvar e iniciar conversa (#3483)", () => {
     const user = userEvent.setup();
     montar({ contactId: CONTATO });
 
-    await user.type(screen.getByLabelText("Título"), "Joana Prado");
-    await user.click(screen.getByRole("button", { name: "Criar negócio" }));
+    await user.type(screen.getByLabelText("Title"), "Joana Prado");
+    await user.click(screen.getByRole("button", { name: "Create deal" }));
 
-    await waitFor(() => expect(toastMock.success).toHaveBeenCalledWith("Negócio criado"));
+    await waitFor(() => expect(toastMock.success).toHaveBeenCalledWith("Deal created"));
     expect(caminhos(fetchMock)).toEqual(["/api/v1/leads"]);
     expect(pushMock).not.toHaveBeenCalled();
   });
@@ -318,9 +318,9 @@ describe("NewLeadDialog · salvar e iniciar conversa (#3483)", () => {
     rotear();
     montar();
 
-    const botao = screen.getByRole("button", { name: "Salvar e iniciar conversa" });
+    const botao = screen.getByRole("button", { name: "Save and start conversation" });
     expect(botao).toBeDisabled();
-    expect(botao).toHaveAttribute("title", "Escolha um contato para abrir a conversa.");
+    expect(botao).toHaveAttribute("title", "Choose a contact to open the conversation.");
   });
 
   it("recusa do servidor (sem papel) aparece e NÃO navega", async () => {
@@ -330,13 +330,13 @@ describe("NewLeadDialog · salvar e iniciar conversa (#3483)", () => {
     const user = userEvent.setup();
     montar({ contactId: CONTATO });
 
-    await user.type(screen.getByLabelText("Título"), "Joana Prado");
-    await user.click(screen.getByRole("button", { name: "Salvar e iniciar conversa" }));
+    await user.type(screen.getByLabelText("Title"), "Joana Prado");
+    await user.click(screen.getByRole("button", { name: "Save and start conversation" }));
 
     await waitFor(() => expect(toastMock.error).toHaveBeenCalledWith("Sem permissão."));
     // O negócio JÁ foi criado (a recusa é do passo seguinte) e nada é assumido:
     // o caminho novo herda a recusa do Inbox em vez de contorná-la.
-    expect(toastMock.success).toHaveBeenCalledWith("Negócio criado");
+    expect(toastMock.success).toHaveBeenCalledWith("Deal created");
     expect(pushMock).not.toHaveBeenCalled();
   });
 });

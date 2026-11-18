@@ -54,7 +54,7 @@ export async function PATCH(
   if (!isSelf && !isManager) {
     return fail(
       "forbidden_role",
-      t("Só o próprio atendente ou um manager pode alterar esta disponibilidade."),
+      t("Only the agent themselves or a manager can change this availability."),
       403,
       { requestId },
     );
@@ -86,7 +86,7 @@ export async function PATCH(
       .is("revoked_at", null)
       .maybeSingle();
     if (memberErr) return fail("internal_error", memberErr.message, 500, { requestId });
-    if (!member) return fail("not_found", t("Atendente não encontrado na organização."), 404, { requestId });
+    if (!member) return fail("not_found", t("Agent not found in the organization."), 404, { requestId });
   }
 
   const now = new Date().toISOString();

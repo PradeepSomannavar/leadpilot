@@ -103,7 +103,7 @@ describe("troca e remoção de áudio sem perder o arquivo anterior", () => {
     salvar();
     await waitFor(() => expect(h.upload).toHaveBeenCalledTimes(1));
     expect(h.ordem[0]).toBe("upload");
-    await waitFor(() => expect(h.sucesso).toHaveBeenCalledWith("Resposta rápida atualizada."));
+    await waitFor(() => expect(h.sucesso).toHaveBeenCalledWith("Quick reply updated."));
     expect(h.midias).toEqual([...imagens, novo]);
     expect(h.upload.mock.calls[0]![0]).toMatchObject({
       substituirAudio: antigo.storage_path, midiasEsperadas: [...imagens, antigo],
@@ -115,7 +115,7 @@ describe("troca e remoção de áudio sem perder o arquivo anterior", () => {
     fireEvent.click(screen.getAllByRole("button", { name: /remover imagem/i })[0]!);
     escolher();
     salvar();
-    await waitFor(() => expect(h.sucesso).toHaveBeenCalledWith("Resposta rápida atualizada."));
+    await waitFor(() => expect(h.sucesso).toHaveBeenCalledWith("Quick reply updated."));
     expect(h.midias).toEqual([...imagens.slice(1), novo]);
     expect(h.midias.filter((m) => m.storage_path.endsWith(".ogg"))).toHaveLength(1);
     expect(h.ordem).toEqual(["upload", "patch"]);
@@ -140,7 +140,7 @@ describe("troca e remoção de áudio sem perder o arquivo anterior", () => {
     expect(h.midias).toEqual([...imagens, novo]);
     expect(h.sucesso).not.toHaveBeenCalled();
     salvar();
-    await waitFor(() => expect(h.sucesso).toHaveBeenCalledWith("Resposta rápida atualizada."));
+    await waitFor(() => expect(h.sucesso).toHaveBeenCalledWith("Quick reply updated."));
     expect(h.upload).toHaveBeenCalledTimes(1);
     expect(h.patch.mock.calls[1]![1]).toMatchObject({ midias_esperadas: [...imagens, novo] });
     expect(h.midias).toEqual([...imagens, novo]);
@@ -148,14 +148,14 @@ describe("troca e remoção de áudio sem perder o arquivo anterior", () => {
 
   it("marcar a remoção, desfazer e cancelar não escreve; reabrir mantém o áudio", () => {
     abrir();
-    fireEvent.click(screen.getByRole("button", { name: "Remover áudio" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove audio" }));
     expect(h.patch).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Desfazer remoção do áudio" }));
-    expect(screen.getByLabelText("Áudio da resposta rápida")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Remover áudio" }));
-    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Undo audio removal" }));
+    expect(screen.getByLabelText("Quick reply audio")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Remove audio" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     fireEvent.click(screen.getByRole("button", { name: "Reabrir edição" }));
-    expect(screen.getByLabelText("Áudio da resposta rápida")).toBeInTheDocument();
+    expect(screen.getByLabelText("Quick reply audio")).toBeInTheDocument();
     expect(h.patch).not.toHaveBeenCalled();
     expect(h.upload).not.toHaveBeenCalled();
     expect(h.midias).toEqual([...imagens, antigo]);
@@ -163,16 +163,16 @@ describe("troca e remoção de áudio sem perder o arquivo anterior", () => {
 
   it("salvar a remoção mantém texto/imagens e manda o snapshot esperado", async () => {
     abrir();
-    fireEvent.click(screen.getByRole("button", { name: "Remover áudio" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove audio" }));
     salvar();
-    await waitFor(() => expect(h.sucesso).toHaveBeenCalledWith("Resposta rápida atualizada."));
+    await waitFor(() => expect(h.sucesso).toHaveBeenCalledWith("Quick reply updated."));
     expect(h.midias).toEqual(imagens);
     expect(h.patch.mock.calls[0]![1]).toMatchObject({ midias_esperadas: [...imagens, antigo] });
   });
 
   it("retirar o único conteúdo é recusado antes de escrever", async () => {
     abrir([antigo], "");
-    fireEvent.click(screen.getByRole("button", { name: "Remover áudio" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove audio" }));
     salvar();
     await waitFor(() => expect(h.erro).toHaveBeenCalledWith(MOTIVO_RESPOSTA_RAPIDA_SEM_CONTEUDO));
     expect(h.patch).not.toHaveBeenCalled();

@@ -79,7 +79,7 @@ function bancoFalso(
           data: {
             id: (chain as { id?: string }).id,
             pipeline_id: PIPELINE_ID,
-            name: "Etapa",
+            name: "Stage",
             is_won: false,
             is_lost: false,
             ...stageExtra,

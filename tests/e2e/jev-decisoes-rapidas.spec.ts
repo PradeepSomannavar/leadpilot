@@ -160,11 +160,11 @@ test.describe("Jev — decisões rápidas, pela tela", () => {
     await test.step("sem chave: cola a do Jev pelo próprio cartão, e o teste passa", async () => {
       const cartao = await abrirOCartao(page);
       await expect(cartao).toHaveAttribute("data-estado", "sem_chave");
-      await expect(cartao.getByRole("link", { name: "Pegar a chave na TypeSafe" })).toHaveAttribute(
+      await expect(cartao.getByRole("link", { name: "Get the key from TypeSafe" })).toHaveAttribute(
         "href",
         /console\.typesafe\.ai/,
       );
-      await cartao.getByRole("button", { name: "Colar a chave" }).click();
+      await cartao.getByRole("button", { name: "Paste the key" }).click();
       // O diálogo abre JÁ no Jev: o formato da chave é o dele.
       await expect(page.locator("#cred-key")).toHaveAttribute("placeholder", "apikey_…");
       // Só a chave, como o leigo faz: o nome é opcional e vira o do provedor.
@@ -262,14 +262,14 @@ test.describe("Jev — decisões rápidas, pela tela", () => {
 
     await test.step("desligar volta ao estado de antes, e o aceite fica registrado", async () => {
       const cartao = await abrirOCartao(page);
-      await clicarEEsperarAMudanca(page, cartao.getByRole("button", { name: "Desligar" }));
+      await clicarEEsperarAMudanca(page, cartao.getByRole("button", { name: "Turn off" }));
       await esperarNoCartao(page, ["pronto"]);
       // Relida do servidor: o aceite ficou gravado, não só na memória da tela.
       const pronto = await abrirOCartao(page);
       await expect(pronto).toHaveAttribute("data-estado", "pronto");
       // Religar não pergunta de novo: o aceite é da empresa (D6).
       await expect(pronto.locator("#jev-aceite")).toHaveCount(0);
-      await expect(pronto).toContainText("Envio aceito pela empresa em");
+      await expect(pronto).toContainText("Sending accepted by the company on");
     });
   });
 });

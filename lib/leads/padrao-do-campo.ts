@@ -63,10 +63,10 @@ export type MotivoDoPadrao = "fora_do_padrao" | "padrao_invalido";
 export type VereditoDoPadrao = { ok: true } | { ok: false; motivo: MotivoDoPadrao };
 
 /** Quando o campo não tem `mensagem_padrao` — a chave é o texto, nos 3 catálogos. */
-export const MENSAGEM_DE_FORA_DO_PADRAO = "Valor fora do formato esperado para este campo.";
+export const MENSAGEM_DE_FORA_DO_PADRAO = "Value does not match the expected format for this field.";
 /** Configuração quebrada: a frase fala do PADRÃO, não do valor digitado. */
 export const MENSAGEM_DE_PADRAO_INVALIDO =
-  "Padrão inválido configurado neste campo: a gravação está bloqueada até a correção.";
+  "Invalid pattern configured for this field: saving is blocked until it is fixed.";
 
 /** O texto com que a régua enxerga o valor. `null` = não é texto (fecha). */
 function textoParaValidar(valor: unknown): string | null {
@@ -317,7 +317,7 @@ export async function defsDoPadraoDaOrg(
 export function erroDePadrao(
   recusas: readonly RecusaDePadrao[],
   requestId: string,
-  idioma: Idioma = "pt-BR",
+  idioma: Idioma = "en",
 ): ApiError {
   const primeira = recusas[0];
   const codigo =

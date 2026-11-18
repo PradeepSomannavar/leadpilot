@@ -85,7 +85,7 @@ export function FormularioDeSmtp({
     iniciar(async () => {
       const r = await checkSmtp();
       if (r.ok) {
-        toast.success(t("Servidor de e-mail conectado e autenticado."));
+        toast.success(t("Email server connected and authenticated."));
         return;
       }
       if ("error" in r) {
@@ -96,11 +96,11 @@ export function FormularioDeSmtp({
       // quatro coisas de uma vez. É a mesma lição do `dominio_nao_verificado`
       // da Resend — erro que não nomeia a causa vira caça ao fantasma.
       if (r.reason === "not_configured") {
-        toast.error(t("Preencha e salve o servidor e o remetente antes de testar."));
+        toast.error(t("Fill in and save the server and the sender before testing."));
       } else if (r.reason === "authentication_failed") {
-        toast.error(t("O servidor respondeu, mas recusou o usuário e a senha."));
+        toast.error(t("The server responded, but rejected the username and password."));
       } else {
-        toast.error(t("Não foi possível falar com o servidor. Confira o endereço, a porta e a segurança."));
+        toast.error(t("We couldn't reach the server. Check the address, port, and security setting."));
       }
     });
 
@@ -111,7 +111,7 @@ export function FormularioDeSmtp({
         toast.error(t(ehRecusaDeEscrita(r.error) ? MENSAGEM_DA_RECUSA_DE_ESCRITA[r.error] : r.error));
         return;
       }
-      toast.success(t("Servidor de e-mail salvo."));
+      toast.success(t("Email server saved."));
       set("password", "");
       router.refresh();
     });
@@ -120,18 +120,18 @@ export function FormularioDeSmtp({
     <div className="mx-auto flex max-w-2xl flex-col gap-6 p-6">
       <header>
         <h1 className="text-2xl font-semibold tracking-tight">
-          {t("Servidor de e-mail desta instalação")}
+          {t("Email server for this installation")}
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
           {t(
-            "Convite de equipe, entrega de dados de LGPD e aviso de prazo saem por aqui. Preencher esta tela é a alternativa a contratar um serviço externo de envio: o e-mail passa a sair pelo seu próprio servidor.",
+            "Team invites, LGPD data delivery, and deadline notices go out from here. Filling in this screen is the alternative to hiring an external sending service: email starts going out through your own server.",
           )}
         </p>
       </header>
 
       <Card className="flex flex-col gap-4 p-4">
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="smtp-host">{t("Endereço do servidor")}</Label>
+          <Label htmlFor="smtp-host">{t("Server address")}</Label>
           <Input
             id="smtp-host"
             data-testid="smtp-host"
@@ -140,13 +140,13 @@ export function FormularioDeSmtp({
           />
           <p className="text-xs text-muted-foreground">
             {t(
-              "Normalmente é a palavra smtp seguida do seu domínio. Só o endereço: sem smtp:// na frente e sem a porta no fim.",
+              "It's usually the word smtp followed by your domain. Just the address: no smtp:// at the front and no port at the end.",
             )}
           </p>
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="smtp-port">{t("Porta")}</Label>
+          <Label htmlFor="smtp-port">{t("Port")}</Label>
           <Input
             id="smtp-port"
             data-testid="smtp-port"
@@ -158,7 +158,7 @@ export function FormularioDeSmtp({
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="smtp-security">{t("Segurança")}</Label>
+          <Label htmlFor="smtp-security">{t("Security")}</Label>
           <select
             id="smtp-security"
             data-testid="smtp-security"
@@ -166,14 +166,14 @@ export function FormularioDeSmtp({
             value={form.security}
             onChange={(e) => setSeguranca(e.target.value)}
           >
-            <option value="starttls">{t("STARTTLS (normalmente a porta 587)")}</option>
-            <option value="tls">{t("TLS/SSL (normalmente a porta 465)")}</option>
-            <option value="none">{t("Sem criptografia")}</option>
+            <option value="starttls">{t("STARTTLS (usually port 587)")}</option>
+            <option value="tls">{t("TLS/SSL (usually port 465)")}</option>
+            <option value="none">{t("No encryption")}</option>
           </select>
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="smtp-username">{t("Usuário")}</Label>
+          <Label htmlFor="smtp-username">{t("User")}</Label>
           <Input
             id="smtp-username"
             data-testid="smtp-username"
@@ -184,24 +184,24 @@ export function FormularioDeSmtp({
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="smtp-password">{t("Senha")}</Label>
+          <Label htmlFor="smtp-password">{t("Password")}</Label>
           <Input
             id="smtp-password"
             data-testid="smtp-password"
             type="password"
             value={form.password}
             onChange={(e) => set("password", e.target.value)}
-            placeholder={temSenhaSalva ? "••••••••" : t("Senha do e-mail")}
+            placeholder={temSenhaSalva ? "••••••••" : t("Email password")}
           />
           <p className="text-xs text-muted-foreground">
             {temSenhaSalva
-              ? t("Já existe uma senha gravada. Deixe em branco para mantê-la, ou digite uma nova para substituir.")
-              : t("Ela é guardada cifrada e nunca volta a aparecer nesta tela.")}
+              ? t("A password is already saved. Leave it blank to keep it, or type a new one to replace it.")
+              : t("It's stored encrypted and never appears on this screen again.")}
           </p>
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="smtp-from-email">{t("E-mail que aparece como remetente")}</Label>
+          <Label htmlFor="smtp-from-email">{t("Email that appears as the sender")}</Label>
           <Input
             id="smtp-from-email"
             data-testid="smtp-from-email"
@@ -213,13 +213,13 @@ export function FormularioDeSmtp({
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="smtp-from-name">{t("Nome que aparece como remetente")}</Label>
+          <Label htmlFor="smtp-from-name">{t("Name that appears as the sender")}</Label>
           <Input
             id="smtp-from-name"
             data-testid="smtp-from-name"
             value={form.from_name}
             onChange={(e) => set("from_name", e.target.value)}
-            placeholder={t("Nome da sua empresa")}
+            placeholder={t("Your company's name")}
           />
         </div>
 
@@ -234,7 +234,7 @@ export function FormularioDeSmtp({
             className="rounded-md border border-border bg-muted/30 p-3 text-xs text-muted-foreground"
           >
             {t(
-              "Estes valores vieram do arquivo de configuração do servidor. O que você salvar aqui passa a valer no lugar dele; apagar o que está aqui faz o sistema voltar a usar o arquivo.",
+              "These values came from the server's configuration file. What you save here takes effect in its place; deleting what's here makes the system go back to using the file.",
             )}
           </p>
         ) : null}
@@ -242,10 +242,10 @@ export function FormularioDeSmtp({
         <div className="flex items-center justify-between gap-3">
           <span data-testid="smtp-estado" className="text-xs text-muted-foreground">
             {transporte === "smtp"
-              ? t("Em uso: o e-mail está saindo por este servidor.")
+              ? t("In use: email is going out through this server.")
               : transporte === "resend"
-                ? t("O e-mail desta instalação já sai por um serviço externo. Preencher esta tela passa a entrega para o seu servidor.")
-                : t("Nenhum caminho de e-mail configurado: os convites aparecem como link para copiar, em vez de chegar na caixa de entrada.")}
+                ? t("Email for this installation already goes out through an external service. Filling in this screen switches delivery to your server.")
+                : t("No email path configured: invites appear as a link to copy, instead of arriving in the inbox.")}
           </span>
           <div className="flex gap-2">
             <Button
@@ -255,10 +255,10 @@ export function FormularioDeSmtp({
               disabled={ocupado}
               onClick={testar}
             >
-              {t("Testar conexão")}
+              {t("Test connection")}
             </Button>
             <Button type="button" data-testid="smtp-salvar" disabled={ocupado} onClick={salvar}>
-              {ocupado ? t("Salvando…") : t("Salvar")}
+              {ocupado ? t("Saving…") : t("Save")}
             </Button>
           </div>
         </div>
@@ -280,10 +280,10 @@ export function FormularioDeSmtp({
       {servicoExterno.length > 0 ? (
         <Card className="flex flex-col gap-2 p-4" data-testid="email-servico-externo">
           <div>
-            <h2 className="text-base font-semibold">{t("Serviço externo de envio")}</h2>
+            <h2 className="text-base font-semibold">{t("External sending service")}</h2>
             <p className="text-sm text-muted-foreground">
               {t(
-                "A alternativa ao servidor próprio: um serviço que entrega o e-mail por você. Se as duas coisas estiverem configuradas, o servidor próprio tem preferência.",
+                "The alternative to your own server: a service that delivers the email for you. If both are configured, your own server takes priority.",
               )}
             </p>
           </div>

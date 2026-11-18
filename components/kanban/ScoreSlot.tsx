@@ -55,7 +55,7 @@ export function ScoreSlot({ probability, band, reason, factors }: ScoreSlotProps
           onMouseLeave={() => setAberto(false)}
           // O rótulo acessível carrega o número E a faixa: "72%" lido sozinho
           // não diz se é bom ou ruim para quem não vê a barra.
-          aria-label={`${t("Probabilidade")} ${probability}%, ${bandLabel(band, t)}. ${t("Ver o porquê.")}`}
+          aria-label={`${t("Probability")} ${probability}%, ${bandLabel(band, t)}. ${t("See why.")}`}
           className="flex min-w-0 items-center gap-2 rounded-md text-left"
         >
           <span
@@ -106,7 +106,7 @@ export function ScoreSlot({ probability, band, reason, factors }: ScoreSlotProps
                       pior que âncora nenhuma. */}
                   {f.ancora && (
                     <span className="ml-1 text-text-muted">
-                      ({f.ancora.kind === "message" ? t("ver a mensagem") : t("registro que sustenta")})
+                      ({f.ancora.kind === "message" ? t("view the message") : t("supporting record")})
                     </span>
                   )}
                 </span>
@@ -116,7 +116,7 @@ export function ScoreSlot({ probability, band, reason, factors }: ScoreSlotProps
         ) : (
           // Vazio com DESENHO PRÓPRIO: não há evidência a mostrar, e dizer isso
           // é melhor que deixar um espaço que parece defeito de carregamento.
-          <p className="mt-2 text-text-muted">{t("Sem evidências registradas.")}</p>
+          <p className="mt-2 text-text-muted">{t("No evidence recorded.")}</p>
         )}
       </PopoverContent>
     </Popover>

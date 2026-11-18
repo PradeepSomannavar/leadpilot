@@ -119,7 +119,7 @@ export async function decidirConteudo(
     return {
       ok: false,
       codigo: "campanha_canal_indisponivel",
-      mensagem: "Este canal não envia campanhas.",
+      mensagem: "This channel doesn't send campaigns.",
       status: 409,
     };
   }
@@ -131,7 +131,7 @@ export async function decidirConteudo(
     return {
       ok: false,
       codigo: "campanha_email_desligada",
-      mensagem: "A campanha por e-mail está desligada nesta instalação.",
+      mensagem: "Email campaigns are turned off in this installation.",
       status: 404,
     };
   }
@@ -141,10 +141,10 @@ export async function decidirConteudo(
       codigo: "campanha_modo_do_canal",
       mensagem:
         modo === "email"
-          ? "Campanha de e-mail manda assunto e corpo; o modo do WhatsApp (texto ou modelo) é do número."
+          ? "An email campaign sends a subject and body; the WhatsApp mode (text or template) belongs to the number."
           : modo === "template"
-            ? "Número oficial só envia campanha com modelo aprovado: fora das 24 horas o texto livre é recusado."
-            : "Número por QR envia texto livre; modelo aprovado é do número oficial.",
+            ? "An official number only sends campaigns with an approved template: outside the 24 hours free text is rejected."
+            : "A QR number sends free text; approved templates are for the official number.",
       status: 422,
     };
   }
@@ -160,7 +160,7 @@ export async function decidirConteudo(
       return {
         ok: false,
         codigo: "campanha_modo_do_canal",
-        mensagem: "Campanha de e-mail não usa número: não há rodízio de conexões.",
+        mensagem: "An email campaign doesn't use a number: there's no connection rotation.",
         status: 422,
       };
     }
@@ -171,7 +171,7 @@ export async function decidirConteudo(
       return {
         ok: false,
         codigo: "campanha_modo_do_canal",
-        mensagem: "Campanha de e-mail não usa modelo aprovado: o assunto e o corpo são texto livre.",
+        mensagem: "An email campaign doesn't use an approved template: the subject and body are free text.",
         status: 422,
       };
     }
@@ -187,7 +187,7 @@ export async function decidirConteudo(
         ok: false,
         codigo: "campanha_email_conta_indisponivel",
         mensagem:
-          "A conta de envio de e-mail desta organização não pôde ser lida agora. Tente de novo em instantes.",
+          "This organization's email sending account couldn't be read right now. Try again in a moment.",
         status: 503,
       };
     }
@@ -196,7 +196,7 @@ export async function decidirConteudo(
         ok: false,
         codigo: "campanha_email_sem_conta",
         mensagem:
-          "Esta organização ainda não conectou a conta Resend: sem ela não há remetente, e a campanha de e-mail não pode ser salva.",
+          "This organization hasn't connected the Resend account yet: without it there's no sender, and the email campaign can't be saved.",
         status: 409,
       };
     }
@@ -229,7 +229,7 @@ export async function decidirConteudo(
       ok: false,
       codigo: "campanha_modo_do_canal",
       mensagem:
-        "Assunto é do e-mail: no WhatsApp a campanha manda texto livre (número por QR) ou modelo aprovado (número oficial).",
+        "The subject is for email: on WhatsApp the campaign sends free text (QR number) or an approved template (official number).",
       status: 422,
     };
   }
@@ -253,7 +253,7 @@ export async function decidirConteudo(
     return {
       ok: false,
       codigo: "campanha_canal_indisponivel",
-      mensagem: "Campanha com modelo aprovado exige o número oficial que tem o modelo.",
+      mensagem: "A campaign with an approved template requires the official number that has the template.",
       status: 409,
     };
   }
@@ -263,7 +263,7 @@ export async function decidirConteudo(
       ok: false,
       codigo: "campanha_modelo_um_numero",
       mensagem:
-        "Campanha com modelo aprovado sai por um número só: cada número tem os próprios modelos na plataforma.",
+        "A campaign with an approved template goes out from a single number: each number has its own templates on the platform.",
       status: 422,
     };
   }
@@ -276,7 +276,7 @@ export async function decidirConteudo(
       return {
         ok: false,
         codigo: "campanha_modelo_inexistente",
-        mensagem: "Escolha o modelo e o idioma dele.",
+        mensagem: "Choose the template and its language.",
         status: 422,
       };
     }
@@ -383,8 +383,8 @@ export function decidirVelocidade(entrada: {
       codigo: "campanha_velocidade_do_canal",
       mensagem:
         entrada.pedida === "rapida"
-          ? "Envio rápido é só do número oficial, com modelo aprovado: no número por QR a rajada leva ao banimento."
-          : "Broadcast é só do número oficial, com modelo aprovado.",
+          ? "Fast sending is only for the official number, with an approved template: on a QR number the burst leads to a ban."
+          : "Broadcast is only for the official number, with an approved template.",
       status: 422,
     };
   }
@@ -396,7 +396,7 @@ export function decidirVelocidade(entrada: {
       return {
         ok: false,
         codigo: "campanha_velocidade_do_canal",
-        mensagem: "Este número não faz broadcast: o provedor dele não recebe a lista inteira. Use o envio rápido.",
+        mensagem: "This number doesn't do broadcast: its provider doesn't receive the whole list. Use fast sending.",
         status: 422,
       };
     }
@@ -409,8 +409,7 @@ export function decidirVelocidade(entrada: {
       ok: false,
       codigo: "campanha_transmissao_variavel",
       mensagem:
-        "O broadcast manda o mesmo texto a todos, e este modelo usa dados de cada pessoa ({variaveis}). " +
-        "Escreva um texto fixo nessas variáveis ou use o envio rápido.",
+        "Broadcast sends the same text to everyone, and this template uses each person's data ({variaveis}). Write fixed text in those variables or use fast sending.",
       status: 422,
       valores: { variaveis: porPessoa.map((k) => `{{${k}}}`).join(", ") },
     };

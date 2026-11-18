@@ -102,7 +102,7 @@ vi.mock("@/components/inbox/JanelaFechadaAviso", () => ({ JanelaFechadaAviso: ()
 
 import { InboxLayout } from "@/components/inbox/InboxLayout";
 
-const CAMPO = "Buscar nas mensagens carregadas";
+const CAMPO = "Search loaded messages";
 
 function montar() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -118,7 +118,7 @@ function montar() {
 }
 
 async function abrirBusca() {
-  const botao = await screen.findByRole("button", { name: "Buscar nesta conversa" });
+  const botao = await screen.findByRole("button", { name: "Search this conversation" });
   fireEvent.click(botao);
   return { botao, campo: screen.getByRole("searchbox", { name: CAMPO }) };
 }
@@ -150,7 +150,7 @@ describe("busca dentro da conversa: o campo", () => {
     montar();
     const { campo } = await abrirBusca();
     fireEvent.change(campo, { target: { value: "pix" } });
-    fireEvent.click(screen.getByRole("button", { name: "Fechar busca" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close search" }));
     expect(screen.getByTestId("fio")).toHaveAttribute("data-termo", "");
 
     const { campo: denovo } = await abrirBusca();

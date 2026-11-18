@@ -138,7 +138,7 @@ export function CompanyDetailClient({ id }: Props) {
     setSaving(false);
     if (!res.ok) {
       const dica = json?.error?.details?.dica;
-      setEditError([json?.error?.message, dica].filter(Boolean).join(" ") || t("Não foi possível salvar."));
+      setEditError([json?.error?.message, dica].filter(Boolean).join(" ") || t("Couldn't save."));
       return;
     }
     setEditOpen(false);
@@ -154,7 +154,7 @@ export function CompanyDetailClient({ id }: Props) {
     if (!res.ok) {
       // O motivo vem do servidor: 409 é vínculo que impede a exclusão, 403 é
       // papel insuficiente. A tela não inventa frase para isso.
-      setDeleteError(json?.error?.message || t("Não foi possível excluir."));
+      setDeleteError(json?.error?.message || t("We couldn't delete."));
       return;
     }
     setDeleteOpen(false);
@@ -186,7 +186,7 @@ export function CompanyDetailClient({ id }: Props) {
         is_decision_maker: vinculo.is_decision_maker,
       }),
     });
-    const falha = await mensagemDeErro(res, t("Não foi possível salvar."));
+    const falha = await mensagemDeErro(res, t("Couldn't save."));
     if (!falha) {
       setVinculo(VINCULO_VAZIO);
       void load();
@@ -206,7 +206,7 @@ export function CompanyDetailClient({ id }: Props) {
         is_decision_maker: vinculo.is_decision_maker,
       }),
     });
-    const falha = await mensagemDeErro(res, t("Não foi possível salvar."));
+    const falha = await mensagemDeErro(res, t("Couldn't save."));
     if (!falha) {
       setVinculo(VINCULO_VAZIO);
       void load();
@@ -217,13 +217,13 @@ export function CompanyDetailClient({ id }: Props) {
   async function desligarPessoa(vinculoId: string) {
     setErroDasPessoas(null);
     const res = await fetch(`/api/v1/company-people/${vinculoId}`, { method: "DELETE" });
-    const falha = await mensagemDeErro(res, t("Não foi possível salvar."));
+    const falha = await mensagemDeErro(res, t("Couldn't save."));
     if (falha) setErroDasPessoas(falha);
     void load();
   }
 
   if (!data) {
-    return <div className="p-6 text-muted-foreground">{t("Carregando…")}</div>;
+    return <div className="p-6 text-muted-foreground">{t("Loading…")}</div>;
   }
 
   const c = data.company;
@@ -233,20 +233,20 @@ export function CompanyDetailClient({ id }: Props) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <Link href="/app/companies" className="text-sm text-muted-foreground hover:underline">
-            ← {t("Empresas")}
+            ← {t("Companies")}
           </Link>
           <h1 className="text-xl font-semibold">
-            {(c.trade_name as string) || (c.legal_name as string) || t("Empresa")}
+            {(c.trade_name as string) || (c.legal_name as string) || t("Business")}
           </h1>
           <p className="font-mono text-sm text-muted-foreground">{(c.cnpj as string) || "—"}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" onClick={() => void enrich()} disabled={enriching}>
-            {enriching ? t("Enriquecendo…") : t("Enriquecer CNPJ")}
+            {enriching ? t("Enriching…") : t("Enrich by CNPJ")}
           </Button>
           {podeEditar ? (
             <Button variant="outline" onClick={abrirEdicao}>
-              {t("Editar empresa")}
+              {t("Edit company")}
             </Button>
           ) : null}
           {podeExcluir ? (
@@ -257,7 +257,7 @@ export function CompanyDetailClient({ id }: Props) {
                 setDeleteOpen(true);
               }}
             >
-              {t("Excluir empresa")}
+              {t("Delete company")}
             </Button>
           ) : null}
         </div>
@@ -265,25 +265,25 @@ export function CompanyDetailClient({ id }: Props) {
 
       <div className="grid gap-4 md:grid-cols-2">
         <Card className="space-y-2 p-4">
-          <h2 className="font-medium">{t("Dados cadastrais")}</h2>
+          <h2 className="font-medium">{t("Registration details")}</h2>
           <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
-            <dt className="text-muted-foreground">{t("Razão social")}</dt>
+            <dt className="text-muted-foreground">{t("Legal name")}</dt>
             <dd>{(c.legal_name as string) || "—"}</dd>
-            <dt className="text-muted-foreground">{t("Situação")}</dt>
+            <dt className="text-muted-foreground">{t("Status")}</dt>
             <dd>{(c.registration_status as string) || "—"}</dd>
-            <dt className="text-muted-foreground">{t("Porte")}</dt>
+            <dt className="text-muted-foreground">{t("Size")}</dt>
             <dd>{(c.company_size as string) || "—"}</dd>
             <dt className="text-muted-foreground">CNAE</dt>
             <dd>
               {[c.main_cnae_code, c.main_cnae_description].filter(Boolean).join(" — ") || "—"}
             </dd>
-            <dt className="text-muted-foreground">{t("Endereço")}</dt>
+            <dt className="text-muted-foreground">{t("Address")}</dt>
             <dd>
               {[c.street, c.number, c.district, c.city, c.state, c.zip_code]
                 .filter(Boolean)
                 .join(", ") || "—"}
             </dd>
-            <dt className="text-muted-foreground">{t("Enriquecimento")}</dt>
+            <dt className="text-muted-foreground">{t("Enrichment")}</dt>
             <dd>
               {(c.enrichment_status as string) || "—"}
               {c.enrichment_error ? ` — ${c.enrichment_error}` : ""}
@@ -293,15 +293,15 @@ export function CompanyDetailClient({ id }: Props) {
 
         <Card className="space-y-2 p-4">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="font-medium">{t("Pessoas / decisores")}</h2>
+            <h2 className="font-medium">{t("People / decision-makers")}</h2>
             {/* Piso `agent` para ADICIONAR (migration 9370); remover o vínculo segue `manager`. */}
             {podeEditarVinculo ? (
               <div className="flex flex-wrap gap-2">
                 <Button size="sm" onClick={() => setContatoAberto(true)}>
-                  {t("Adicionar pessoa com contato")}
+                  {t("Add person with contact")}
                 </Button>
                 <Button size="sm" variant="outline" onClick={() => setPessoaAberto(true)}>
-                  {t("Adicionar pessoa")}
+                  {t("Add person")}
                 </Button>
               </div>
             ) : null}
@@ -312,7 +312,7 @@ export function CompanyDetailClient({ id }: Props) {
             </p>
           ) : null}
           {data.people.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{t("Nenhuma pessoa vinculada.")}</p>
+            <p className="text-sm text-muted-foreground">{t("No person linked.")}</p>
           ) : (
             <ul className="space-y-2 text-sm">
               {data.people.map((p) => {
@@ -334,13 +334,13 @@ export function CompanyDetailClient({ id }: Props) {
                     <div className="flex flex-wrap items-center justify-end gap-2 text-muted-foreground">
                       {(p.job_title as string) || ""}
                       {p.is_decision_maker ? (
-                        <Badge variant="secondary">{t("Decisor")}</Badge>
+                        <Badge variant="secondary">{t("Decision maker")}</Badge>
                       ) : null}
                       {podeEditarVinculo ? (
                         <Button
                           size="sm"
                           variant="ghost"
-                          aria-label={`${t("Editar vínculo")}: ${person?.full_name ?? ""}`}
+                          aria-label={`${t("Edit link")}: ${person?.full_name ?? ""}`}
                           onClick={() =>
                             setEmEdicao({
                               id: p.id as string,
@@ -350,7 +350,7 @@ export function CompanyDetailClient({ id }: Props) {
                             })
                           }
                         >
-                          {t("Editar")}
+                          {t("Edit")}
                         </Button>
                       ) : null}
                       {podeExcluir ? (
@@ -359,7 +359,7 @@ export function CompanyDetailClient({ id }: Props) {
                           variant="ghost"
                           onClick={() => void desligarPessoa(p.id as string)}
                         >
-                          {t("Remover")}
+                          {t("Remove")}
                         </Button>
                       ) : null}
                     </div>
@@ -373,10 +373,10 @@ export function CompanyDetailClient({ id }: Props) {
         {/* Telefones e e-mails AGRUPADOS por pessoa: antes era uma lista solta,
             e não dava para saber de quem era cada número (issue #3198). */}
         <Card className="space-y-2 p-4 md:col-span-2">
-          <h2 className="font-medium">{t("Telefones e e-mails")}</h2>
+          <h2 className="font-medium">{t("Phones and emails")}</h2>
           {data.people.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              {t("Nenhum telefone ligado às pessoas desta empresa.")}
+              {t("No phone number linked to this company's people.")}
             </p>
           ) : (
             <ul className="grid gap-3 text-sm sm:grid-cols-2">
@@ -395,7 +395,7 @@ export function CompanyDetailClient({ id }: Props) {
                   <li
                     key={p.id as string}
                     className="space-y-1 rounded-md border px-3 py-2"
-                    aria-label={`${t("Telefones e e-mails")}: ${person.full_name}`}
+                    aria-label={`${t("Phones and emails")}: ${person.full_name}`}
                   >
                     <div className="flex flex-wrap items-baseline gap-2">
                       <Link href={`/app/people/${person.id}`} className="font-medium hover:underline">
@@ -406,7 +406,7 @@ export function CompanyDetailClient({ id }: Props) {
                       ) : null}
                     </div>
                     {dela.length === 0 && !emailDaFicha ? (
-                      <p className="text-muted-foreground">{t("Sem telefone nem e-mail.")}</p>
+                      <p className="text-muted-foreground">{t("No phone or email.")}</p>
                     ) : (
                       <ul className="space-y-1">
                         {dela.map((ct) => (
@@ -435,7 +435,7 @@ export function CompanyDetailClient({ id }: Props) {
                               {emailDaFicha}
                             </Link>
                             <span className="ml-2 text-xs text-muted-foreground">
-                              {t("da ficha da pessoa")}
+                              {t("from the person's record")}
                             </span>
                           </li>
                         ) : null}
@@ -455,16 +455,16 @@ export function CompanyDetailClient({ id }: Props) {
           setPessoaAberto(a);
           if (!a) setVinculo(VINCULO_VAZIO);
         }}
-        titulo={t("Adicionar pessoa")}
+        titulo={t("Add person")}
         endpoint="/api/v1/people"
         mapear={opcaoDePessoa}
         ocultar={data.people
           .map((p) => (p.people as { id: string } | null)?.id)
           .filter((x): x is string => Boolean(x))}
-        placeholder={t("Buscar pessoa por nome ou e-mail")}
-        rotuloConfirmar={t("Adicionar")}
+        placeholder={t("Search person by name or email")}
+        rotuloConfirmar={t("Add")}
         onConfirmar={ligarPessoa}
-        criarNovo={{ rotulo: t("Criar nova pessoa"), acao: criarPessoa }}
+        criarNovo={{ rotulo: t("Create new person"), acao: criarPessoa }}
       >
         <CamposDoVinculo valor={vinculo} onChange={setVinculo} />
       </BuscarEEscolher>
@@ -492,11 +492,11 @@ export function CompanyDetailClient({ id }: Props) {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{t("Editar empresa")}</DialogTitle>
+            <DialogTitle>{t("Edit company")}</DialogTitle>
           </DialogHeader>
           <div className="grid max-h-[60vh] gap-3 overflow-y-auto py-2 pr-1">
             <div className="grid gap-1.5">
-              <Label>{t("Razão social")}</Label>
+              <Label>{t("Legal name")}</Label>
               <Input
                 value={form.legal_name}
                 maxLength={500}
@@ -504,7 +504,7 @@ export function CompanyDetailClient({ id }: Props) {
               />
             </div>
             <div className="grid gap-1.5">
-              <Label>{t("Nome fantasia")}</Label>
+              <Label>{t("Trade name")}</Label>
               <Input
                 value={form.trade_name}
                 maxLength={500}
@@ -522,7 +522,7 @@ export function CompanyDetailClient({ id }: Props) {
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="grid gap-1.5">
-                <Label>{t("E-mail")}</Label>
+                <Label>{t("Email")}</Label>
                 <Input
                   type="email"
                   value={form.email}
@@ -531,7 +531,7 @@ export function CompanyDetailClient({ id }: Props) {
                 />
               </div>
               <div className="grid gap-1.5">
-                <Label>{t("Telefone")}</Label>
+                <Label>{t("Phone")}</Label>
                 <Input
                   value={form.phone}
                   maxLength={40}
@@ -541,7 +541,7 @@ export function CompanyDetailClient({ id }: Props) {
             </div>
             <div className="grid gap-3 sm:grid-cols-[2fr_1fr]">
               <div className="grid gap-1.5">
-                <Label>{t("Rua")}</Label>
+                <Label>{t("Street")}</Label>
                 <Input
                   value={form.street}
                   maxLength={300}
@@ -549,7 +549,7 @@ export function CompanyDetailClient({ id }: Props) {
                 />
               </div>
               <div className="grid gap-1.5">
-                <Label>{t("Número")}</Label>
+                <Label>{t("Number")}</Label>
                 <Input
                   value={form.number}
                   maxLength={40}
@@ -559,7 +559,7 @@ export function CompanyDetailClient({ id }: Props) {
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="grid gap-1.5">
-                <Label>{t("Complemento")}</Label>
+                <Label>{t("Address line 2")}</Label>
                 <Input
                   value={form.complement}
                   maxLength={120}
@@ -567,7 +567,7 @@ export function CompanyDetailClient({ id }: Props) {
                 />
               </div>
               <div className="grid gap-1.5">
-                <Label>{t("Bairro")}</Label>
+                <Label>{t("Neighborhood")}</Label>
                 <Input
                   value={form.district}
                   maxLength={120}
@@ -577,7 +577,7 @@ export function CompanyDetailClient({ id }: Props) {
             </div>
             <div className="grid gap-3 sm:grid-cols-[1fr_5rem_9rem]">
               <div className="grid gap-1.5">
-                <Label>{t("Cidade")}</Label>
+                <Label>{t("City")}</Label>
                 <Input
                   value={form.city}
                   maxLength={120}
@@ -609,10 +609,10 @@ export function CompanyDetailClient({ id }: Props) {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setEditOpen(false)}>
-              {t("Cancelar")}
+              {t("Cancel")}
             </Button>
             <Button onClick={() => void salvar()} disabled={saving}>
-              {saving ? t("Salvando…") : t("Salvar")}
+              {saving ? t("Saving…") : t("Save")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -627,16 +627,16 @@ export function CompanyDetailClient({ id }: Props) {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{t("Excluir empresa")}</DialogTitle>
+            <DialogTitle>{t("Delete company")}</DialogTitle>
           </DialogHeader>
           <div className="space-y-3 py-2 text-sm">
             <p>
               {t(
-                "A exclusão apaga o cadastro da empresa. Se houver pessoas vinculadas, a exclusão é recusada e a tela mostra o motivo; nada é apagado.",
+                "Deleting erases the company's record. If there are linked people, the deletion is refused and the screen shows the reason; nothing is deleted.",
               )}
             </p>
             <p className="font-medium">
-              {(c.legal_name as string) || (c.trade_name as string) || t("Empresa")}
+              {(c.legal_name as string) || (c.trade_name as string) || t("Business")}
               {c.cnpj ? ` — ${c.cnpj as string}` : ""}
             </p>
             {deleteError ? (
@@ -647,10 +647,10 @@ export function CompanyDetailClient({ id }: Props) {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDeleteOpen(false)}>
-              {t("Cancelar")}
+              {t("Cancel")}
             </Button>
             <Button variant="destructive" onClick={() => void excluir()} disabled={deleting}>
-              {deleting ? t("Excluindo…") : t("Excluir")}
+              {deleting ? t("Deleting…") : t("Delete")}
             </Button>
           </DialogFooter>
         </DialogContent>

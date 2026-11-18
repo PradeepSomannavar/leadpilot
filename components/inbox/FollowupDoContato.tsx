@@ -181,7 +181,7 @@ export function FollowupDoContato({
         // cliente está com quem está inscrevendo.
         ...(conversationId ? { conversation_id: conversationId } : {}),
       });
-      toast.success(t("Follow-up iniciado."));
+      toast.success(t("Follow-up started."));
       setEscolhido("");
       recarregar();
     } catch (erro) {
@@ -191,8 +191,8 @@ export function FollowupDoContato({
       // assim ela também sai traduzida no idioma de quem está na tela.
       toast.error(
         erro instanceof ApiError && erro.code === "service_channel_not_found"
-          ? t("Conecte um número de WhatsApp antes de iniciar o follow-up.")
-          : t("Não foi possível iniciar o follow-up."),
+          ? t("Connect a WhatsApp number before starting the follow-up.")
+          : t("We couldn't start the follow-up."),
       );
     } finally {
       setSalvando(false);
@@ -204,10 +204,10 @@ export function FollowupDoContato({
     setSalvando(true);
     try {
       await apiClient.post(`/api/v1/ai/followups/enrollments/${exibido.id}/cancel`, {});
-      toast.success(t("Follow-up encerrado."));
+      toast.success(t("Follow-up ended."));
       recarregar();
     } catch {
-      toast.error(t("Não foi possível encerrar o follow-up."));
+      toast.error(t("We couldn't end the follow-up."));
     } finally {
       setSalvando(false);
     }
@@ -230,7 +230,7 @@ export function FollowupDoContato({
         <div className="mt-2 rounded-md border border-border p-2 text-xs">
           <div className="flex items-center justify-between gap-2">
             <span className="truncate font-medium">
-              {nomeDoFluxo(exibido.pointer_id) ?? t("Fluxo de follow-up")}
+              {nomeDoFluxo(exibido.pointer_id) ?? t("Follow-up flow")}
             </span>
             <Badge variant={tomDoStatus(exibido.status)}>{rotuloDoStatus(exibido.status, t)}</Badge>
           </div>
@@ -244,7 +244,7 @@ export function FollowupDoContato({
               disabled={salvando}
               onClick={parar}
             >
-              {t("Parar follow-up")}
+              {t("Stop follow-up")}
             </Button>
           )}
         </div>
@@ -254,13 +254,13 @@ export function FollowupDoContato({
           {/* Select nativo (o mesmo idioma do "Desfecho da demanda"): o teste o
               aciona por selectOptions, sem portal. */}
           <select
-            aria-label={t("Fluxo de follow-up")}
+            aria-label={t("Follow-up flow")}
             data-testid="escolher-fluxo-followup"
             className="h-11 w-full rounded-md border bg-background p-2 text-xs lg:h-auto"
             value={escolhido}
             onChange={(e) => setEscolhido(e.target.value)}
           >
-            <option value="">{t("Escolha o fluxo")}</option>
+            <option value="">{t("Choose the flow")}</option>
             {fluxosAtivos.map((f) => (
               <option key={f.id} value={f.id}>
                 {f.name}
@@ -273,7 +273,7 @@ export function FollowupDoContato({
             disabled={salvando || !escolhido}
             onClick={iniciar}
           >
-            {t("Iniciar follow-up")}
+            {t("Start follow-up")}
           </Button>
         </div>
       )}

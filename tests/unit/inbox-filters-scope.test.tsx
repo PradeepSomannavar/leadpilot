@@ -58,7 +58,7 @@ function canal(over: Partial<ChannelSession> = {}): ChannelSession {
   return {
     id: "canal-1",
     waha_session_name: "org_1111_aaa",
-    display_name: "Vendas",
+    display_name: "Sales",
     phone_number: "5511999999999",
     status: "WORKING",
     status_reason: null,
@@ -71,7 +71,7 @@ function canal(over: Partial<ChannelSession> = {}): ChannelSession {
   };
 }
 
-const SELETOR = "Filtrar por número de WhatsApp";
+const SELETOR = "Filter by WhatsApp number";
 
 beforeEach(() => {
   setOrg("agent", "own_and_unassigned");
@@ -135,9 +135,9 @@ describe("InboxFilters render — 3 visões + escopo", () => {
       );
       rerender(<InboxFilters value={{ ...VALUE, tab: "all" }} onChange={onChange} />);
       expect(list.scrollLeft).toBe(140);
-      expect(screen.getByRole("button", { name: "Aba anterior" })).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Próxima aba" })).toBeInTheDocument();
-      fireEvent.click(screen.getByRole("button", { name: "Próxima aba" }));
+      expect(screen.getByRole("button", { name: "Previous tab" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Next tab" })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Next tab" }));
       expect(onChange).toHaveBeenCalledWith({ ...VALUE, tab: "closed" });
 
       width = 260;
@@ -151,8 +151,8 @@ describe("InboxFilters render — 3 visões + escopo", () => {
       );
       rerender(<InboxFilters value={{ ...VALUE, tab: "archived" }} onChange={onChange} />);
       expect(list.scrollLeft).toBe(260);
-      expect(screen.getByRole("button", { name: "Aba anterior" })).toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: "Próxima aba" })).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Previous tab" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Next tab" })).not.toBeInTheDocument();
       expect(screen.getByRole("tab", { name: /Arquivadas/ })).toHaveAttribute("data-state", "active");
     } finally {
       vi.unstubAllGlobals();
@@ -212,7 +212,7 @@ describe("InboxFilters — seletor de número e o filtro órfão", () => {
     );
     const seletor = screen.getByLabelText(SELETOR);
     expect(seletor).toBeInTheDocument();
-    expect(seletor).toHaveTextContent("Número removido");
+    expect(seletor).toHaveTextContent("Number removed");
   });
 
   /**
@@ -233,7 +233,7 @@ describe("InboxFilters — seletor de número e o filtro órfão", () => {
     // `Select` (que era `role="combobox"`) e virou um botão de menu, mas o RÓTULO
     // ACESSÍVEL é o mesmo — e é por ele que se procura o controle, e por ele que
     // o dicionário de tradução o indexa.
-    const seletor = screen.getByLabelText("Filtrar por tag");
+    const seletor = screen.getByLabelText("Filter by tag");
     expect(seletor).toBeInTheDocument();
     expect(seletor).toHaveTextContent("etiqueta-orfa");
   });
@@ -248,14 +248,14 @@ describe("InboxFilters — seletor de número e o filtro órfão", () => {
     setOrg("manager", "all");
     tagsDoContatoRef.current = ["vip"];
     render(<InboxFilters value={VALUE} onChange={() => {}} />);
-    expect(screen.getByLabelText("Filtrar por tag")).toBeInTheDocument();
+    expect(screen.getByLabelText("Filter by tag")).toBeInTheDocument();
   });
 
   it("marcador que só existe na CONVERSA faz o seletor aparecer", () => {
     setOrg("manager", "all");
     tagsRef.current = ["reclamacao"];
     render(<InboxFilters value={VALUE} onChange={() => {}} />);
-    expect(screen.getByLabelText("Filtrar por tag")).toBeInTheDocument();
+    expect(screen.getByLabelText("Filter by tag")).toBeInTheDocument();
   });
 
   it("CONTROLE: sem vocabulário e SEM filtro, o seletor de tag não aparece", () => {
@@ -264,7 +264,7 @@ describe("InboxFilters — seletor de número e o filtro órfão", () => {
     setOrg("manager", "all");
     tagsRef.current = [];
     render(<InboxFilters value={VALUE} onChange={() => {}} />);
-    expect(screen.queryByLabelText("Filtrar por tag")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Filter by tag")).not.toBeInTheDocument();
   });
 
   it("filtro que casa com a lista: nada de 'Número removido'", () => {
@@ -273,7 +273,7 @@ describe("InboxFilters — seletor de número e o filtro órfão", () => {
     render(<InboxFilters value={{ ...VALUE, channel_session_id: "canal-2" }} onChange={() => {}} />);
     const seletor = screen.getByLabelText(SELETOR);
     expect(seletor).toHaveTextContent("Suporte");
-    expect(seletor).not.toHaveTextContent("Número removido");
+    expect(seletor).not.toHaveTextContent("Number removed");
   });
 
   /**
@@ -288,6 +288,6 @@ describe("InboxFilters — seletor de número e o filtro órfão", () => {
     render(
       <InboxFilters value={{ ...VALUE, channel_session_id: "canal-1" }} onChange={() => {}} />,
     );
-    expect(screen.queryByText("Número removido")).not.toBeInTheDocument();
+    expect(screen.queryByText("Number removed")).not.toBeInTheDocument();
   });
 });

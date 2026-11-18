@@ -65,12 +65,12 @@ export function GavetaDeNavegacao({ comoAba = false }: { comoAba?: boolean }) {
           // Como aba, o nome acessível é o rótulo visível "Mais". Herdar
           // "Abrir navegação" deixava DOIS controles com o mesmo nome na tela de
           // celular (este e o hambúrguer da barra de cima).
-          aria-label={comoAba ? undefined : t("Abrir navegação")}
+          aria-label={comoAba ? undefined : t("Open navigation")}
         >
           {comoAba ? <DotsThree size={22} aria-hidden /> : <List size={22} aria-hidden />}
           {comoAba ? (
             <span className="w-full truncate text-center text-[10px] leading-tight">
-              {t("Mais")}
+              {t("More")}
             </span>
           ) : null}
         </Button>
@@ -79,7 +79,7 @@ export function GavetaDeNavegacao({ comoAba = false }: { comoAba?: boolean }) {
         side="left"
         className="flex w-72 max-w-[calc(100vw-2rem)] flex-col gap-0 p-0 sm:max-w-xs [&_a]:min-h-11 [&_h2>button]:min-h-11"
       >
-        <SheetTitle className="sr-only">{t("Navegação principal")}</SheetTitle>
+        <SheetTitle className="sr-only">{t("Main navigation")}</SheetTitle>
         <SidebarContent
           collapsed={false}
           showCollapseControl={false}

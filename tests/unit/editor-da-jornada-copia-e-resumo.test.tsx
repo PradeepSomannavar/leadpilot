@@ -122,7 +122,7 @@ describe("resumo do que foi publicado", () => {
       />,
     );
 
-    await user.click(screen.getByRole("button", { name: "Salvar" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
 
     const resumo = await screen.findByTestId("resumo-publicado");
     expect(onSave).toHaveBeenCalledTimes(1);
@@ -146,7 +146,7 @@ describe("resumo do que foi publicado", () => {
 
     abrir([{ dow: 1, start: "08:00", end: "11:30" }], onSave);
     await user.click(screen.getByRole("button", { name: /copiar estes horários/i }));
-    await user.click(screen.getByRole("button", { name: "Salvar" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
 
     const resumo = await screen.findByTestId("resumo-publicado");
     expect(within(resumo).getByText("Seg–Sex 08:00–11:30")).toBeInTheDocument();
@@ -157,9 +157,9 @@ describe("resumo do que foi publicado", () => {
     const onSave = vi.fn(async (w: ScheduleWindow[]) => w);
     abrir([{ dow: 1, start: "08:00", end: "11:30" }], onSave);
 
-    await user.click(screen.getByRole("button", { name: "Salvar" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
     await screen.findByTestId("resumo-publicado");
-    expect(screen.queryByRole("button", { name: "Salvar" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
 
     // A pessoa confere, vê só a segunda e corrige com o botão de copiar.
     await user.click(screen.getByRole("button", { name: /copiar estes horários/i }));
@@ -167,7 +167,7 @@ describe("resumo do que foi publicado", () => {
 
     // O resumo falava do rascunho ANTERIOR: sai, e o Salvar volta.
     expect(screen.queryByTestId("resumo-publicado")).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Salvar" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
     expect(onSave).toHaveBeenCalledTimes(2);
     expect(onSave.mock.calls[1]?.[0]).toHaveLength(5);
   });
@@ -179,7 +179,7 @@ describe("resumo do que foi publicado", () => {
     const regiao = screen.getByRole("status");
     expect(regiao).toBeEmptyDOMElement();
 
-    await user.click(screen.getByRole("button", { name: "Salvar" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
 
     await screen.findByTestId("resumo-publicado");
     // A MESMA região de antes, agora com o conteúdo — não uma nova que nasceu cheia.
@@ -194,7 +194,7 @@ describe("resumo do que foi publicado", () => {
     });
     abrir([{ dow: 1, start: "08:00", end: "11:30" }], onSave);
 
-    await user.click(screen.getByRole("button", { name: "Salvar" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
     expect(screen.queryByTestId("resumo-publicado")).toBeNull();
@@ -208,7 +208,7 @@ describe("a linha da janela no celular (ADR-0006, F4)", () => {
     // sem `min-w-0` o campo não encolhe e estoura o diálogo; com o `px-4` do
     // `Input` sobram ~50px para «08:00» e o relógio do navegador.
     const linha = screen.getByTestId("janela");
-    for (const rotulo of ["Início", "Fim"]) {
+    for (const rotulo of ["Start", "End"]) {
       expect(within(linha).getByLabelText(rotulo)).toHaveClass("min-w-0", "max-md:px-2");
     }
   });

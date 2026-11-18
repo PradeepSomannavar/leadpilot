@@ -148,7 +148,7 @@ async function login(page: Page, quem: "manager"): Promise<void> {
   await page.goto(`${APP_URL}/login`);
   await page.getByLabel(/e-?mail/i).fill(creds.users[quem]!.email);
   await page.getByLabel(/senha/i).fill(creds.password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app(\/|$)/, { timeout: 20_000 });
 }
 
@@ -273,11 +273,11 @@ test.describe("o agente organiza a operação e a tela conta quem foi", () => {
 
       // ---- a tela mostra "Ativa" COM a autoria do assistente ----
       await page.goto(`${APP_URL}/app/webhooks`);
-      await page.getByRole("tab", { name: "Automações" }).click();
+      await page.getByRole("tab", { name: "Automations" }).click();
       const tituloDaRegra = page.getByText(REGRA, { exact: true }).first();
       await expect(tituloDaRegra).toBeVisible({ timeout: 15_000 });
       const cardDaRegra = cardDe(tituloDaRegra);
-      await expect(cardDaRegra).toContainText("Ativa", { timeout: 15_000 });
+      await expect(cardDaRegra).toContainText("Active", { timeout: 15_000 });
       const seloDaRegra = cardDaRegra.locator('[data-autoria="ai"]').first();
       await expect(seloDaRegra).toBeVisible();
       await expect(seloDaRegra).toContainText(/alterado pelo assistente/i);
@@ -313,7 +313,7 @@ test.describe("o agente organiza a operação e a tela conta quem foi", () => {
 
       // E a tentativa TEM que estar registrada: barrar em silêncio seria pior.
       await page.goto(`${APP_URL}/app/webhooks`);
-      await page.getByRole("tab", { name: "Atividade" }).click();
+      await page.getByRole("tab", { name: "Activity" }).click();
       const execucao = page.getByText(REGRA, { exact: true }).first();
       await expect(execucao).toBeVisible({ timeout: 20_000 });
       // A tentativa barrada TEM que aparecer como falha: barrar em silêncio

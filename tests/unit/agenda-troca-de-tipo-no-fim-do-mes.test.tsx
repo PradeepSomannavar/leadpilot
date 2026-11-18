@@ -114,7 +114,7 @@ function Troca({ hoje, temJornada, nomes }: { hoje: string; temJornada: [boolean
 describe("trocar de tipo no fim do mês (revisão do conserto de 30/10/2026)", () => {
   it("A1: dois tipos com o MESMO nome (sem jornada -> com jornada) acende novembro", () => {
     congelar("2026-10-30T19:45:00Z");
-    render(<Troca hoje="2026-10-30" temJornada={[false, true]} nomes={["Consulta", "Consulta"]} />);
+    render(<Troca hoje="2026-10-30" temJornada={[false, true]} nomes={["Consultation", "Consultation"]} />);
     act(() => { fireEvent.click(screen.getByTestId("trocar")); });
     expect(acesos()).toContain("2026-11-02");
   });

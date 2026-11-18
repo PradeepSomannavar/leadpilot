@@ -46,7 +46,7 @@ import { TETO_DA_FRASE_DO_AVISO } from "@/lib/escalacao/frase-do-aviso-configura
 const AGENTE = "agente-1";
 
 function campo(): HTMLElement {
-  return screen.getByLabelText("Frase do aviso de passagem");
+  return screen.getByLabelText("Handoff notice sentence");
 }
 
 beforeEach(() => {
@@ -65,7 +65,7 @@ describe("cartão da frase do aviso de passagem", () => {
   it("salvar grava `ai_agents.config.aviso_de_handoff", async () => {
     render(<FraseDoAviso agentId={AGENTE} />);
     fireEvent.change(campo(), { target: { value: "  Já chamei o time.  " } });
-    fireEvent.click(screen.getByRole("button", { name: "Salvar frase" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save sentence" }));
     await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
     expect(patch).toHaveBeenCalledWith(`/api/v1/ai/agents/${AGENTE}`, {
       config: { aviso_de_handoff: "Já chamei o time." },
@@ -76,7 +76,7 @@ describe("cartão da frase do aviso de passagem", () => {
   it("esvaziar grava `null` — é assim que se volta ao padrão", async () => {
     render(<FraseDoAviso agentId={AGENTE} inicial="Já chamei o time." />);
     fireEvent.change(campo(), { target: { value: "   " } });
-    fireEvent.click(screen.getByRole("button", { name: "Salvar frase" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save sentence" }));
     await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
     expect(patch).toHaveBeenCalledWith(`/api/v1/ai/agents/${AGENTE}`, {
       config: { aviso_de_handoff: null },
@@ -86,14 +86,14 @@ describe("cartão da frase do aviso de passagem", () => {
   it("frase acima do teto não é enviada", async () => {
     render(<FraseDoAviso agentId={AGENTE} />);
     fireEvent.change(campo(), { target: { value: "x".repeat(TETO_DA_FRASE_DO_AVISO + 1) } });
-    fireEvent.click(screen.getByRole("button", { name: "Salvar frase" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save sentence" }));
     expect(patch).not.toHaveBeenCalled();
     expect(erro).toHaveBeenCalled();
   });
 
   it("não salva quando nada mudou", () => {
     render(<FraseDoAviso agentId={AGENTE} inicial="Já chamei o time." disabled={false} />);
-    fireEvent.click(screen.getByRole("button", { name: "Salvar frase" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save sentence" }));
     expect(patch).not.toHaveBeenCalled();
   });
 

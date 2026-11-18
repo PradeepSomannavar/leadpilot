@@ -52,9 +52,9 @@ function Prazos({ config }: { config: Config | null }) {
   });
   const faltaPrazo = CAMPOS_DE_PRAZO.some((campo) => prazos[campo] === "");
   const rotulos = {
-    prazo_maximo_minutos: t("Prazo máximo da oferta (minutos)"),
-    margem_antes_minutos: t("Folga antes do horário (minutos)"),
-    prazo_minimo_minutos: t("Prazo mínimo para oferecer (minutos)"),
+    prazo_maximo_minutos: t("Maximum offer deadline (minutes)"),
+    margem_antes_minutos: t("Buffer before the time slot (minutes)"),
+    prazo_minimo_minutos: t("Minimum lead time to offer (minutes)"),
   };
 
   const salvar = useMutation({
@@ -71,9 +71,9 @@ function Prazos({ config }: { config: Config | null }) {
 
   return (
     <section className="max-w-xl space-y-3 rounded-lg border border-border p-4">
-      <h2 className="text-sm font-semibold">{t("Prazos desta organização")}</h2>
+      <h2 className="text-sm font-semibold">{t("This organization's deadlines")}</h2>
       <p className="text-sm text-text-muted">
-        {t("Não há valor padrão. A lista de espera só liga depois de você escolher os três.")}
+        {t("There's no default value. The waitlist only turns on after you choose all three.")}
       </p>
       {CAMPOS_DE_PRAZO.map((campo) => (
         <div key={campo} className="space-y-1">
@@ -90,10 +90,10 @@ function Prazos({ config }: { config: Config | null }) {
       ))}
       <div className="flex items-center gap-2">
         <Switch id="lista_de_espera_ativa" checked={ativa} onCheckedChange={setAtiva} disabled={faltaPrazo} />
-        <Label htmlFor="lista_de_espera_ativa">{t("Ligar a lista de espera nesta organização")}</Label>
+        <Label htmlFor="lista_de_espera_ativa">{t("Turn on the waitlist in this organization")}</Label>
       </div>
       <Button onClick={() => salvar.mutate()} disabled={faltaPrazo || salvar.isPending}>
-        {salvar.isPending ? t("Salvando…") : t("Salvar")}
+        {salvar.isPending ? t("Saving…") : t("Save")}
       </Button>
     </section>
   );
@@ -136,35 +136,35 @@ function NovaInscricao() {
 
   return (
     <section className="max-w-xl space-y-3 rounded-lg border border-border p-4">
-      <h2 className="text-sm font-semibold">{t("Inscrever na lista")}</h2>
+      <h2 className="text-sm font-semibold">{t("Add to the list")}</h2>
       <div className="space-y-1">
-        <Label htmlFor="espera_busca">{t("Contato")}</Label>
-        <Input id="espera_busca" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder={t("Nome ou telefone")} />
+        <Label htmlFor="espera_busca">{t("Contact")}</Label>
+        <Input id="espera_busca" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder={t("Name or phone")} />
         {(contatos ?? []).length > 0 ? (
           <select
-            aria-label={t("Contato")}
+            aria-label={t("Contact")}
             className="min-h-11 w-full rounded-md border border-border bg-background px-2 text-sm"
             value={contatoId}
             onChange={(e) => setContatoId(e.target.value)}
           >
-            <option value="">{t("Escolha o contato")}</option>
+            <option value="">{t("Choose the contact")}</option>
             {(contatos ?? []).map((c) => (
               <option key={c.id} value={c.id}>
-                {nomeDoContato(c) ?? c.phone_number ?? t("Contato")}
+                {nomeDoContato(c) ?? c.phone_number ?? t("Contact")}
               </option>
             ))}
           </select>
         ) : null}
       </div>
       <div className="space-y-1">
-        <Label htmlFor="espera_tipo">{t("Atendimento")}</Label>
+        <Label htmlFor="espera_tipo">{t("Support")}</Label>
         <select
           id="espera_tipo"
           className="min-h-11 w-full rounded-md border border-border bg-background px-2 text-sm"
           value={tipoId}
           onChange={(e) => setTipoId(e.target.value)}
         >
-          <option value="">{t("Escolha o atendimento")}</option>
+          <option value="">{t("Choose the service")}</option>
           {(tipos ?? []).map((tipo) => (
             <option key={tipo.id} value={tipo.id}>{tipo.name}</option>
           ))}
@@ -178,13 +178,13 @@ function NovaInscricao() {
           checked={consentimento}
           onChange={(e) => setConsentimento(e.target.checked)}
         />
-        <Label htmlFor="espera_consentimento">{t("A pessoa aceitou ser avisada quando abrir uma vaga")}</Label>
+        <Label htmlFor="espera_consentimento">{t("The person agreed to be notified when a spot opens")}</Label>
       </div>
       <Button
         onClick={() => inscrever.mutate()}
         disabled={!contatoId || !tipoId || !consentimento || inscrever.isPending}
       >
-        {t("Inscrever")}
+        {t("Enroll")}
       </Button>
     </section>
   );
@@ -207,7 +207,7 @@ export function ListaDeEspera({ podeConfigurar, podeOperar }: { podeConfigurar: 
     onError: (erro) => showApiError(erro),
   });
 
-  if (isLoading || !data) return <p className="text-sm text-text-muted">{t("Carregando…")}</p>;
+  if (isLoading || !data) return <p className="text-sm text-text-muted">{t("Loading…")}</p>;
 
   return (
     <div className="flex flex-col gap-4">
@@ -216,19 +216,19 @@ export function ListaDeEspera({ podeConfigurar, podeOperar }: { podeConfigurar: 
         <>
           {podeOperar ? <NovaInscricao /> : null}
           <section className="space-y-2">
-            <h2 className="text-sm font-semibold">{t("Fila")}</h2>
+            <h2 className="text-sm font-semibold">{t("Queue")}</h2>
             {data.fila.length === 0 ? (
-              <p className="text-sm text-text-muted">{t("Ninguém na fila.")}</p>
+              <p className="text-sm text-text-muted">{t("Nobody in the queue.")}</p>
             ) : (
               <ul className="divide-y divide-border rounded-lg border border-border">
                 {data.fila.map((inscricao) => (
                   <li key={inscricao.id} className="flex flex-wrap items-center justify-between gap-2 p-3">
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-medium">{inscricao.contato ?? t("Contato")}</p>
+                      <p className="truncate text-sm font-medium">{inscricao.contato ?? t("Contact")}</p>
                       <p className="text-sm text-text-muted">
-                        {inscricao.servico ?? t("Atendimento")}
+                        {inscricao.servico ?? t("Support")}
                         {inscricao.status === "offered" && inscricao.oferta_expira_em
-                          ? ` · ${t("Oferta até")} ${new Date(inscricao.oferta_expira_em).toLocaleTimeString(tagDoIdioma, { hour: "2-digit", minute: "2-digit" })}`
+                          ? ` · ${t("Offer until")} ${new Date(inscricao.oferta_expira_em).toLocaleTimeString(tagDoIdioma, { hour: "2-digit", minute: "2-digit" })}`
                           : ""}
                       </p>
                     </div>
@@ -237,15 +237,15 @@ export function ListaDeEspera({ podeConfigurar, podeOperar }: { podeConfigurar: 
                         {inscricao.status === "offered" ? (
                           <>
                             <Button size="sm" onClick={() => responder.mutate({ id: inscricao.id, acao: "aceitar" })}>
-                              {t("Aceitou")}
+                              {t("Accepted")}
                             </Button>
                             <Button size="sm" variant="outline" onClick={() => responder.mutate({ id: inscricao.id, acao: "recusar" })}>
-                              {t("Recusou")}
+                              {t("Declined")}
                             </Button>
                           </>
                         ) : null}
                         <Button size="sm" variant="ghost" onClick={() => responder.mutate({ id: inscricao.id, acao: "sair" })}>
-                          {t("Tirar da fila")}
+                          {t("Remove from the queue")}
                         </Button>
                       </div>
                     ) : null}

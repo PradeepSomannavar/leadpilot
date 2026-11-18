@@ -119,7 +119,7 @@ export function KanbanCard({
     card.recurringValueCents,
     card.recurringPeriod,
     card.currency ?? MOEDA_PADRAO,
-    { semCentavos: true, sufixo: t("/mês") },
+    { semCentavos: true, sufixo: t("/month") },
   );
   const state = resolveCardState(card, t);
   const age = stageAgeLabel(card.hoursInStage, t);
@@ -174,7 +174,7 @@ export function KanbanCard({
           // teclado do dnd (tabIndex e handlers continuam vindo do spread) sem
           // aninhar dois controles — nada de aria-hidden nem de suprimir regra.
           role="group"
-          aria-label={`${t("Negócio")}: ${card.title}`}
+          aria-label={`${t("Deal")}: ${card.title}`}
           onClick={handleClick}
           // Tags saem do card (Lei A): ficam a um hover, sem ocupar altura.
           title={card.tags.length > 0 ? `Tags: ${card.tags.join(", ")}` : undefined}
@@ -231,7 +231,7 @@ export function KanbanCard({
                 <input
                   type="checkbox"
                   checked={Boolean(isSelected)}
-                  aria-label={`${t("Selecionar")}: ${card.title}`}
+                  aria-label={`${t("Select")}: ${card.title}`}
                   onClick={(e) => {
                     // O card inteiro tem onClick (abre o dossiê): sem parar a
                     // propagação, marcar a caixa abriria o dossiê por cima.
@@ -316,7 +316,7 @@ export function KanbanCard({
             title={recorrente ? `${value ?? ""} + ${recorrente}`.trim() : undefined}
           >
             {(value || recorrente) && (
-              <span className="truncate">{value ?? t("Sem valor único")}</span>
+              <span className="truncate">{value ?? t("No one-time value")}</span>
             )}
             {recorrente && (
               <span className="shrink-0 text-text-muted">
@@ -422,8 +422,8 @@ export function KanbanCard({
             </div>
             <span className="shrink-0 whitespace-nowrap text-[11px] tabular-nums text-text-muted">
               {state.showStageAge && age
-                ? `${age} ${t("em")} ${card.stageName}`
-                : `${t("em")} ${card.stageName}`}
+                ? `${age} ${t("in")} ${card.stageName}`
+                : `${t("in")} ${card.stageName}`}
             </span>
           </div>
         </div>

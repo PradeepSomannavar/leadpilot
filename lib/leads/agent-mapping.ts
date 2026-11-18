@@ -47,13 +47,13 @@ export type ResultadoValidacao = { ok: true } | { ok: false; erros: string[] };
  * ajuste — a família de defeito que a própria 0084 nasceu para fechar.
  */
 export const ROTULO_DO_PASSO: Readonly<Record<LeadStage, string>> = {
-  new: "Novo lead",
-  contacted: "Primeiro contato",
-  qualifying: "Em qualificação",
-  qualified: "Qualificado",
-  negotiating: "Em negociação",
-  won: "Ganho",
-  lost: "Perdido",
+  new: "New lead",
+  contacted: "First contact",
+  qualifying: "Qualifying",
+  qualified: "Qualified",
+  negotiating: "In negotiation",
+  won: "Won",
+  lost: "Lost",
 };
 
 /**
@@ -67,13 +67,13 @@ export const ROTULO_DO_PASSO: Readonly<Record<LeadStage, string>> = {
  * Aqui, quem mudar o vocabulário do funil do agente vê as duas juntas.
  */
 export const EXPLICACAO_DO_PASSO: Readonly<Record<LeadStage, string>> = {
-  new: "acabou de chamar e ninguém respondeu ainda",
-  contacted: "já foi respondido",
-  qualifying: "ele está entendendo o que a pessoa precisa",
-  qualified: "já dá para saber o que oferecer",
-  negotiating: "está fechando preço, horário ou condições",
-  won: "fechou negócio",
-  lost: "não fechou",
+  new: "just reached out and no one has responded yet",
+  contacted: "already responded to",
+  qualifying: "it's figuring out what the person needs",
+  qualified: "it's already clear what to offer",
+  negotiating: "is settling on price, time, or terms",
+  won: "closed the deal",
+  lost: "didn't close",
 };
 
 function ehPasso(valor: string): valor is LeadStage {

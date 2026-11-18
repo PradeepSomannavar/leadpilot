@@ -94,14 +94,14 @@ function pedido(): NextRequest {
 }
 
 const PIPELINES = [
-  { id: "p1", name: "Clínica", description: "Entrada", position: 1000 },
-  { id: "p2", name: "Retorno", description: null, position: 2000 },
+  { id: "p1", name: "Clínica", description: "Income", position: 1000 },
+  { id: "p2", name: "Follow-up", description: null, position: 2000 },
 ];
 
 const STAGES = [
   {
     pipeline_id: "p1",
-    name: "Novo",
+    name: "New",
     color: "#22c55e",
     is_won: false,
     is_lost: false,
@@ -109,7 +109,7 @@ const STAGES = [
   },
   {
     pipeline_id: "p1",
-    name: "Ganho",
+    name: "Won",
     color: null,
     is_won: true,
     is_lost: false,
@@ -117,7 +117,7 @@ const STAGES = [
   },
   {
     pipeline_id: "p2",
-    name: "Aguardando",
+    name: "Waiting",
     color: "#64748b",
     is_won: false,
     is_lost: false,
@@ -179,10 +179,10 @@ describe("GET /pipelines/exportar", () => {
     expect(corpo.tipo).toBe("funis");
     expect(typeof corpo.gerado_em).toBe("string");
 
-    expect(corpo.itens.map((item: Linha) => item.nome)).toEqual(["Clínica", "Retorno"]);
+    expect(corpo.itens.map((item: Linha) => item.nome)).toEqual(["Clínica", "Follow-up"]);
     expect(Object.keys(corpo.itens[0]).sort()).toEqual(["descricao", "etapas", "nome"]);
-    expect(corpo.itens[0].etapas.map((etapa: Linha) => etapa.nome)).toEqual(["Novo", "Ganho"]);
-    expect(corpo.itens[1].etapas.map((etapa: Linha) => etapa.nome)).toEqual(["Aguardando"]);
+    expect(corpo.itens[0].etapas.map((etapa: Linha) => etapa.nome)).toEqual(["New", "Won"]);
+    expect(corpo.itens[1].etapas.map((etapa: Linha) => etapa.nome)).toEqual(["Waiting"]);
     // Nada de id, slug nem posição numérica da origem.
     const texto = JSON.stringify(corpo);
     expect(texto).not.toContain("pipeline_id");
@@ -198,7 +198,7 @@ describe("GET /pipelines/exportar", () => {
 
     expect(lido.ok).toBe(true);
     if (!lido.ok) return;
-    expect(lido.itens[0]!.etapas.map((etapa) => etapa.nome)).toEqual(["Novo", "Ganho"]);
+    expect(lido.itens[0]!.etapas.map((etapa) => etapa.nome)).toEqual(["New", "Won"]);
     expect(lido.itens[0]!.etapas[1]).toMatchObject({ is_won: true, is_lost: false });
   });
 
@@ -267,7 +267,7 @@ describe("GET /pipelines/exportar", () => {
     );
     const registrado = JSON.stringify(h.audit.mock.calls[0]?.[0]);
     expect(registrado).not.toContain("Clínica");
-    expect(registrado).not.toContain("Aguardando");
+    expect(registrado).not.toContain("Waiting");
   });
 
   it("propaga a recusa do requireRole sem tocar no banco", async () => {

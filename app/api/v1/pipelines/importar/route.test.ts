@@ -168,16 +168,16 @@ const EXPORTADO: FunilExportavel[] = [
   { id: "origem-1", name: "Clínica", description: "Fluxo da recepção" },
 ];
 const ETAPAS_EXPORTADAS: EtapaExportavel[] = [
-  { pipeline_id: "origem-1", name: "Novo", color: "#22c55e", is_won: false, is_lost: false },
+  { pipeline_id: "origem-1", name: "New", color: "#22c55e", is_won: false, is_lost: false },
   {
     pipeline_id: "origem-1",
-    name: "Em andamento",
+    name: "In progress",
     color: null,
     is_won: false,
     is_lost: false,
   },
-  { pipeline_id: "origem-1", name: "Ganho", color: "#16a34a", is_won: true, is_lost: false },
-  { pipeline_id: "origem-1", name: "Perdido", color: null, is_won: false, is_lost: true },
+  { pipeline_id: "origem-1", name: "Won", color: "#16a34a", is_won: true, is_lost: false },
+  { pipeline_id: "origem-1", name: "Lost", color: null, is_won: false, is_lost: true },
 ];
 
 /** O corpo vem do EXPORT: é o round-trip, não um objeto montado à mão. */
@@ -232,10 +232,10 @@ describe("POST /pipelines/importar", () => {
 
     const etapas = db.insertsDeEtapa[0]!;
     expect(etapas.map((etapa) => etapa.name)).toEqual([
-      "Novo",
-      "Em andamento",
-      "Ganho",
-      "Perdido",
+      "New",
+      "In progress",
+      "Won",
+      "Lost",
     ]);
     expect(etapas.map((etapa) => etapa.position)).toEqual([1000, 2000, 3000, 4000]);
     expect(etapas.map((etapa) => etapa.slug)).toEqual([
@@ -352,7 +352,7 @@ describe("POST /pipelines/importar", () => {
     const db = banco();
     const itens = Array.from({ length: TETO_DE_ITENS_DO_BLUEPRINT + 1 }, (_, i) => ({
       nome: `Funil ${i}`,
-      etapas: [{ nome: "Novo", cor: null, is_won: false, is_lost: false }],
+      etapas: [{ nome: "New", cor: null, is_won: false, is_lost: false }],
     }));
 
     const res = await POST(
@@ -380,7 +380,7 @@ describe("POST /pipelines/importar", () => {
     expect(res.status).toBe(500);
     // A frase é para quem usa; a mensagem do banco fica no log.
     const corpo = await res.json();
-    expect(corpo.error.message).toBe("Não consegui importar o blueprint de funis. Nada foi aplicado.");
+    expect(corpo.error.message).toBe("I couldn't import the pipelines blueprint. Nothing was applied.");
     expect(JSON.stringify(corpo)).not.toContain("falha forjada");
     expect(db.deletes).toEqual(["novo-1"]);
     expect(db.funis).toHaveLength(0);

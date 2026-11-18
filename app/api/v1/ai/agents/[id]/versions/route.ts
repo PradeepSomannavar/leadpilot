@@ -67,7 +67,7 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
     .eq("agent_id", id)
     .order("version_number", { ascending: false });
 
-  if (error) return fail("internal_error", "Erro ao listar versions.", 500, { requestId });
+  if (error) return fail("internal_error", "Error listing versions.", 500, { requestId });
   return ok(data ?? [], { requestId });
 }
 
@@ -86,7 +86,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     scope: "mcp:write",
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.idioma ?? "pt-BR");
+  const t = (texto: string) => traduzir(texto, authz.idioma ?? "en");
   const { organizationId, actor, apiTokenId } = authz;
 
   const teto = await tetoDeEscritaDoToken(authz, "ai_agents", requestId);
@@ -98,12 +98,12 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   try {
     raw = await req.json();
   } catch {
-    return fail("invalid_request", t("Body JSON inválido."), 400, { requestId });
+    return fail("invalid_request", t("Invalid JSON body."), 400, { requestId });
   }
 
   const parsed = versionCreateSchema.safeParse(raw);
   if (!parsed.success) {
-    return fail("validation_failed", t("Campos inválidos."), 422, {
+    return fail("validation_failed", t("Invalid fields."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });
@@ -112,7 +112,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const agentCheck = await assertAgentInOrg(id, organizationId);
   if (!agentCheck.ok) {
-    return fail("not_found", t("Agent não encontrado."), 404, { requestId });
+    return fail("not_found", t("Agent not found."), 404, { requestId });
   }
 
   const admin = createAdminClient();
@@ -220,9 +220,9 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
       return ok(data, { status: 201, requestId });
     }
     if (error?.code !== "23505") {
-      return fail("internal_error", "Erro ao criar version.", 500, { requestId });
+      return fail("internal_error", "Error creating version.", 500, { requestId });
     }
   }
 
-  return fail("internal_error", "Conflito de versionamento — tente novamente.", 500, { requestId });
+  return fail("internal_error", "Versioning conflict — try again.", 500, { requestId });
 }

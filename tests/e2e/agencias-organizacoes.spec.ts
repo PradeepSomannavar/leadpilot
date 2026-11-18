@@ -61,7 +61,7 @@ test("agência cria cliente, entra, volta e perde delegação quando desabilitad
     await page.goto(`/admin/tenants/${agency}`);
     // O card é renderizado no servidor: depois do `goto`, ausente é ausente.
     await expect(
-      page.getByRole("heading", { name: "Gestão de organizações clientes", exact: true }),
+      page.getByRole("heading", { name: "Client organization management", exact: true }),
     ).toHaveCount(0);
     expect((await page.request.get("/api/v1/agencia/clientes")).status()).toBe(404);
     const ligar = await db
@@ -72,30 +72,30 @@ test("agência cria cliente, entra, volta e perde delegação quando desabilitad
       );
     if (ligar.error) throw ligar.error;
     await page.goto(`/admin/tenants/${agency}`);
-    await page.getByLabel("Permitir que esta agência administre organizações clientes").check();
-    await page.getByLabel("Limite de organizações clientes").fill("1");
-    await page.getByLabel("Incluir clientes no acordo comercial da agência").check();
-    await page.getByRole("button", { name: "Salvar", exact: true }).click();
+    await page.getByLabel("Allow this agency to manage client organizations").check();
+    await page.getByLabel("Client organization limit").fill("1");
+    await page.getByLabel("Include clients in the agency's commercial agreement").check();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(
-      page.getByRole("status").filter({ hasText: "Configuração de agência salva." }),
+      page.getByRole("status").filter({ hasText: "Agency settings saved." }),
     ).toBeVisible();
 
     const app = await operator.newPage();
     await app.goto("/login");
     await app.locator("#email").fill(email);
     await app.locator("#password").fill(password);
-    await app.getByRole("button", { name: "Entrar", exact: true }).click();
+    await app.getByRole("button", { name: "Log in", exact: true }).click();
     await app.waitForURL(/\/app(\/|$)/);
     await app.getByTestId("tenant-switcher").click();
-    await app.getByRole("menuitem", { name: "Gerenciar organizações" }).click();
-    await app.getByLabel("Nome", { exact: true }).fill("Cliente da agência");
-    await app.getByLabel("Identificador", { exact: true }).fill(`cliente-${suffix}`);
-    await app.getByRole("button", { name: "Criar organização cliente", exact: true }).click();
+    await app.getByRole("menuitem", { name: "Manage organizations" }).click();
+    await app.getByLabel("Name", { exact: true }).fill("Cliente da agência");
+    await app.getByLabel("Identifier", { exact: true }).fill(`cliente-${suffix}`);
+    await app.getByRole("button", { name: "Create client organization", exact: true }).click();
     await expect(
       app.getByRole("heading", { name: "Cliente da agência", exact: true }),
     ).toBeVisible();
     await expect(
-      app.getByRole("button", { name: "Criar organização cliente", exact: true }),
+      app.getByRole("button", { name: "Create client organization", exact: true }),
     ).toBeDisabled();
     const links = await db
       .from("agencia_clientes")
@@ -106,25 +106,25 @@ test("agência cria cliente, entra, volta e perde delegação quando desabilitad
     expect(clientIds).toHaveLength(1);
     expect((await app.request.get("/api/v1/admin/tenants")).status()).toBe(403);
     await app.screenshot({ path: testInfo.outputPath("clientes.png"), fullPage: true });
-    await app.getByRole("button", { name: "Abrir organização", exact: true }).click();
-    await expect(app.getByRole("button", { name: "Voltar à agência", exact: true })).toBeEnabled();
+    await app.getByRole("button", { name: "Open organization", exact: true }).click();
+    await expect(app.getByRole("button", { name: "Back to the agency", exact: true })).toBeEnabled();
     await app.screenshot({ path: testInfo.outputPath("delegacao.png"), fullPage: true });
-    await app.getByRole("button", { name: "Voltar à agência", exact: true }).click();
+    await app.getByRole("button", { name: "Back to the agency", exact: true }).click();
     await expect(
-      app.getByRole("heading", { name: "Organizações clientes", exact: true }),
+      app.getByRole("heading", { name: "Client organizations", exact: true }),
     ).toBeVisible();
-    await app.getByRole("button", { name: "Abrir organização", exact: true }).click();
-    await expect(app.getByRole("button", { name: "Voltar à agência", exact: true })).toBeEnabled();
+    await app.getByRole("button", { name: "Open organization", exact: true }).click();
+    await expect(app.getByRole("button", { name: "Back to the agency", exact: true })).toBeEnabled();
 
-    await page.getByLabel("Permitir que esta agência administre organizações clientes").uncheck();
+    await page.getByLabel("Allow this agency to manage client organizations").uncheck();
     const save = page.waitForResponse(
       (r) => r.url().endsWith(`/tenants/${agency}/agencia`) && r.request().method() === "PATCH",
     );
-    await page.getByRole("button", { name: "Salvar", exact: true }).click();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
     expect((await save).status()).toBe(200);
     await app.reload();
     await app.waitForURL("**/support-ended");
-    await app.getByRole("button", { name: "Voltar à agência", exact: true }).click();
+    await app.getByRole("button", { name: "Back to the agency", exact: true }).click();
     await app.waitForURL("**/app/settings");
     expect((await app.request.get("/api/v1/agencia/clientes")).status()).toBe(403);
     const permanent = await db

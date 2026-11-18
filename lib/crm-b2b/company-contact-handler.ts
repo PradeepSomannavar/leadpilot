@@ -30,7 +30,7 @@ export function corpoDoContatoDaEmpresa(telefone: z.ZodTypeAny) {
     full_name: z.string().trim().min(1).max(200),
     job_title: z.string().trim().max(200).optional().nullable(),
     is_decision_maker: z.boolean().optional(),
-    email: z.string().trim().email("E-mail inválido.").optional().nullable().or(z.literal("")),
+    email: z.string().trim().email("Invalid email.").optional().nullable().or(z.literal("")),
     phone_number: telefone.optional(),
   });
 }
@@ -131,7 +131,7 @@ export async function createCompanyContactHandler(
     .eq("id", companyId)
     .maybeSingle();
   if (empresaErr) err(ctx, 500, "internal_error", empresaErr.message);
-  if (!empresa) err(ctx, 404, "not_found", "Empresa não encontrada.");
+  if (!empresa) err(ctx, 404, "not_found", "Company not found.");
 
   // 1. Pessoa já ligada à empresa (o handler desfaz a si mesmo se o vínculo falhar).
   const person = await createPersonHandler(supabase, ctx, actorUserId, {

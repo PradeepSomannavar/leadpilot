@@ -193,14 +193,14 @@ describe("emitLeadActivity", () => {
 
 describe("stageChangeReason", () => {
   it("com os dois nomes, diz de onde para onde", () => {
-    expect(stageChangeReason("Avaliação", "Proposta enviada")).toBe(
+    expect(stageChangeReason("Avaliação", "Sent proposal")).toBe(
       "Movido de Avaliação para Proposta enviada",
     );
   });
 
   it("sem o nome de origem, ainda diz para onde (nunca mostra UUID)", () => {
     expect(stageChangeReason(null, "Negociação")).toBe("Movido para Negociação");
-    expect(stageChangeReason(null, null)).toBe("Mudou de estágio");
+    expect(stageChangeReason(null, null)).toBe("Changed stage");
   });
 });
 

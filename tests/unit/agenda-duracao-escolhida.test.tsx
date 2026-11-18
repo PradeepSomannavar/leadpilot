@@ -72,7 +72,7 @@ describe("a duração do serviço é o PADRÃO da marcação, não a única opç
     montar({ duracaoMin: 30 });
     expect(campoDaDuracao().value).toBe("30");
     // O resumo em texto continua dizendo o que é: nada de número solto.
-    expect(screen.getByText("Duração (minutos)")).toBeInTheDocument();
+    expect(screen.getByText("Duration (minutes)")).toBeInTheDocument();
   });
 
   it("o padrão é o do SERVIÇO: um tipo de 45 minutos abre com 45", () => {
@@ -133,7 +133,7 @@ describe("valor fora de 5…1440 é barrado AQUI, não no banco", () => {
     fireEvent.change(campoDaDuracao(), { target: { value: "3" } });
 
     expect(screen.getByTestId("duracao-invalida")).toHaveTextContent(
-      "Escolha uma duração entre 5 e 1440 minutos.",
+      "Choose a duration between 5 and 1440 minutes.",
     );
     // Nada é anunciado: a lista em tela continua sendo a da última régua válida,
     // então o servidor não recebe uma consulta inútil.

@@ -179,13 +179,13 @@ beforeAll(async () => {
     [CONVERSA_GRUPO, ORG, GRUPO, SESSAO],
   );
   await mensagemDeGrupo(DO_TITULAR_POR_TELEFONE, "sou o Titular, cpf 52998224725", {
-    name: "Titular",
+    name: "Data subject",
     phone: "+551187654321",
     lid: null,
   }, MIDIA_FORA);
-  await mensagemDeGrupo(DO_TITULAR_POR_LID, "foto do meu documento", { name: "Titular", phone: null, lid: LID_DO_TITULAR }, MIDIA);
+  await mensagemDeGrupo(DO_TITULAR_POR_LID, "foto do meu documento", { name: "Data subject", phone: null, lid: LID_DO_TITULAR }, MIDIA);
   await mensagemDeGrupo(DE_OUTRO_PARTICIPANTE, "oi, sou a Outra", {
-    name: "Outra",
+    name: "Other",
     phone: "+5511911112222",
     lid: "999888777666",
   });

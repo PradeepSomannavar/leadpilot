@@ -59,7 +59,7 @@ async function login(page: Page, email: string): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(creds.password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app\//);
 }
 
@@ -67,7 +67,7 @@ async function loginWithTotp(page: Page, email: string, secret: string): Promise
   await page.goto("/login");
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(creds.password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/login\/mfa/);
 
   // Até 2 tentativas: um código pode expirar na borda da janela de 30s.
@@ -124,7 +124,7 @@ test.describe("rbac role matrix (spec 13 §4)", () => {
     await expectNoBlockingA11y(page);
 
     await page.goto("/app/settings/billing");
-    await expect(page.getByRole("heading", { name: "Plano e cobrança" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Plan and billing" })).toBeVisible();
     await expectNoBlockingA11y(page);
   });
 
@@ -132,7 +132,7 @@ test.describe("rbac role matrix (spec 13 §4)", () => {
     await login(page, creds.users.agent!.email);
 
     await page.goto("/app/inbox");
-    await expect(page.getByText("Selecione uma conversa", { exact: true })).toBeVisible();
+    await expect(page.getByText("Select a conversation", { exact: true })).toBeVisible();
     // Baseline pré-G2-04: as abas Radix de InboxFilters apontam aria-controls
     // para painel não renderizado (aria-valid-attr-value, defeito pré-existente
     // fora do escopo desta feature). Excluímos só o tablist; o resto da tela
@@ -140,7 +140,7 @@ test.describe("rbac role matrix (spec 13 §4)", () => {
     await expectNoBlockingA11y(page, '[role="tablist"]');
 
     await page.goto("/app/kanban");
-    await expect(page.getByRole("heading", { name: "Funis" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Pipelines" })).toBeVisible();
     await expectNoBlockingA11y(page);
   });
 

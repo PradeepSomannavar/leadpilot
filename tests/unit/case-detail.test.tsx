@@ -79,20 +79,20 @@ describe("CaseDetail", () => {
   it("estado vazio quando nenhum caso selecionado", () => {
     useCaseMock.mockReturnValue({ isLoading: false, data: undefined });
     render(wrap(<CaseDetail caseId={null} />));
-    expect(screen.getByText("Selecione um caso à esquerda")).toBeInTheDocument();
+    expect(screen.getByText("Select a case on the left")).toBeInTheDocument();
   });
 
   it("linka para a conversa completa no inbox", () => {
     useCaseMock.mockReturnValue({ isLoading: false, data: BASE_CASE });
     render(wrap(<CaseDetail caseId="case-1" />));
 
-    expect(screen.getByRole("link", { name: "Ver conversa" })).toHaveAttribute("href", "/app/inbox/conv-1");
+    expect(screen.getByRole("link", { name: "View conversation" })).toHaveAttribute("href", "/app/inbox/conv-1");
   });
 
   it("o link da conversa declara a área de toque de 44px (16px + 2×14px); a geometria é da spec", () => {
     useCaseMock.mockReturnValue({ isLoading: false, data: BASE_CASE });
     render(wrap(<CaseDetail caseId="case-1" />));
-    const classes = screen.getByRole("link", { name: "Ver conversa" }).className.split(/\s+/);
+    const classes = screen.getByRole("link", { name: "View conversation" }).className.split(/\s+/);
 
     // `inline-block` dá ao link a caixa da linha (16px do text-xs), que é de onde
     // o `::before` absoluto mede; num `inline` a caixa é a da fonte, menor.
@@ -112,15 +112,15 @@ describe("CaseDetail", () => {
     useCaseMock.mockReturnValue({ isLoading: false, data: BASE_CASE });
     render(wrap(<CaseDetail caseId="case-1" />));
 
-    expect(screen.getByText("O que o cliente precisa")).toBeInTheDocument();
+    expect(screen.getByText("What the customer needs")).toBeInTheDocument();
     expect(screen.getByText(BASE_CASE.summary)).toBeInTheDocument();
-    expect(screen.getByText("Por que a IA travou")).toBeInTheDocument();
+    expect(screen.getByText("Why the AI got stuck")).toBeInTheDocument();
     expect(screen.getByText(BASE_CASE.blocker)).toBeInTheDocument();
 
     // 'opened' traduzido — nunca o enum cru.
-    expect(screen.getByText("A IA abriu o caso")).toBeInTheDocument();
+    expect(screen.getByText("The AI opened the case")).toBeInTheDocument();
     // 'lead_asked' traduzido.
-    expect(screen.getByText("A IA perguntou ao cliente")).toBeInTheDocument();
+    expect(screen.getByText("The AI asked the customer")).toBeInTheDocument();
     expect(screen.queryByText("opened")).not.toBeInTheDocument();
     expect(screen.queryByText("lead_asked")).not.toBeInTheDocument();
   });
@@ -148,7 +148,7 @@ describe("CaseDetail", () => {
     render(wrap(<CaseDetail caseId="case-1" />));
 
     expect(
-      screen.getByText("O cliente respondeu fora do atendimento atual (sem aviso no WhatsApp)"),
+      screen.getByText("The customer replied outside the current service (no WhatsApp notice)"),
     ).toBeInTheDocument();
   });
 
@@ -158,7 +158,7 @@ describe("CaseDetail", () => {
       data: { ...BASE_CASE, source: "guardrail_autofallback" as const },
     });
     render(wrap(<CaseDetail caseId="case-1" />));
-    expect(screen.getByText("Aberto automaticamente")).toBeInTheDocument();
+    expect(screen.getByText("Opened automatically")).toBeInTheDocument();
   });
 
   it("monta o painel de conversar com a IA sobre o caso", () => {
@@ -168,7 +168,7 @@ describe("CaseDetail", () => {
     render(wrap(<CaseDetail caseId="case-1" />));
 
     expect(screen.getByTestId("case-chat")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Perguntar" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Ask" })).toBeInTheDocument();
   });
 
   it("a ORDEM no DOM é contrato: a decisão vem antes da conversa com a IA", () => {
@@ -189,9 +189,9 @@ describe("CaseDetail", () => {
 
     const campos = container.querySelectorAll("textarea");
     expect(campos.length).toBeGreaterThanOrEqual(2);
-    expect(campos[0]).toHaveAttribute("placeholder", "Escreva sua resposta para a IA...");
-    expect(campos[1]).toHaveAttribute("placeholder", "Pergunte à IA sobre este caso…");
+    expect(campos[0]).toHaveAttribute("placeholder", "Write your response for the AI...");
+    expect(campos[1]).toHaveAttribute("placeholder", "Ask the AI about this case…");
 
-    expect(screen.getAllByRole("button", { name: "Enviar" })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: "Send" })).toHaveLength(1);
   });
 });

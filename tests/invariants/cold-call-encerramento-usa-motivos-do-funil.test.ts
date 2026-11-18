@@ -305,7 +305,7 @@ describe("resultados do Cold Call que encerram o lead", () => {
       expect((await registrar(await leadNaFila(org, funil), resultado)).status).toBe(200);
     }
     expect(await motivosDoFunil(funil)).toEqual([
-      { label: "Sem orçamento", categoria: "Cliente" },
+      { label: "No budget", categoria: "Client" },
       ...MOTIVOS_DE_PERDA_DO_COLD_CALL,
     ]);
   });

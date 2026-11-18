@@ -33,7 +33,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe("primeiro pareamento da voz", () => {
   it("abre os eventos primeiro e só então pede o pareamento — um POST, sem 'preparar'", async () => {
     render(<CanalVozClient wacallsConfigured />);
-    fireEvent.click(await screen.findByRole("button", { name: "Parear chamada de voz" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Pair voice calling" }));
     // A stream nasce ANTES de qualquer POST: o QR sai no instante em que a
     // sessão é criada, e quem não está ouvindo o perde.
     await waitFor(() => expect(Eventos.abertos).toHaveLength(1));
@@ -45,7 +45,7 @@ describe("primeiro pareamento da voz", () => {
         data: JSON.stringify({ type: "qr", dataUrl: "data:image/png;base64,cXI=" }),
       }),
     );
-    expect(screen.getByAltText("QR Code para parear chamada de voz")).toBeVisible();
+    expect(screen.getByAltText("QR code to pair voice calling")).toBeVisible();
     // O `onopen` pode disparar de novo numa reconexão do EventSource; o
     // pareamento não pode ser pedido duas vezes por isso.
     await act(async () => Eventos.abertos[0]!.onopen?.());
@@ -54,7 +54,7 @@ describe("primeiro pareamento da voz", () => {
 
   it("QR vencido some da tela, avisa, e o botão volta — em vez de deixar um código morto", async () => {
     render(<CanalVozClient wacallsConfigured />);
-    fireEvent.click(await screen.findByRole("button", { name: "Parear chamada de voz" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Pair voice calling" }));
     await waitFor(() => expect(Eventos.abertos).toHaveLength(1));
     await act(async () => Eventos.abertos[0]!.onopen?.());
     await act(async () =>
@@ -62,18 +62,18 @@ describe("primeiro pareamento da voz", () => {
         data: JSON.stringify({ type: "qr", dataUrl: "data:image/png;base64,cXI=" }),
       }),
     );
-    expect(screen.getByAltText("QR Code para parear chamada de voz")).toBeVisible();
+    expect(screen.getByAltText("QR code to pair voice calling")).toBeVisible();
     await act(async () => Eventos.abertos[0]!.onmessage?.({ data: JSON.stringify({ type: "expired" }) }));
-    expect(screen.queryByAltText("QR Code para parear chamada de voz")).toBeNull();
-    expect(api.erro).toHaveBeenCalledWith("O código de pareamento venceu. Clique em parear para gerar outro.");
+    expect(screen.queryByAltText("QR code to pair voice calling")).toBeNull();
+    expect(api.erro).toHaveBeenCalledWith("The pairing code expired. Click Pair to generate another one.");
     expect(Eventos.abertos[0]!.close).toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: "Parear chamada de voz" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Pair voice calling" })).toBeEnabled();
   });
 
   it("409 'já pareada' relê o estado da tela — a rota acabou de corrigir o banco", async () => {
     api.post.mockRejectedValueOnce(new Error("voice_already_paired"));
     render(<CanalVozClient wacallsConfigured />);
-    fireEvent.click(await screen.findByRole("button", { name: "Parear chamada de voz" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Pair voice calling" }));
     await waitFor(() => expect(Eventos.abertos).toHaveLength(1));
     const leiturasAntes = api.get.mock.calls.filter((c) => String(c[0]).endsWith("/status")).length;
     await act(async () => Eventos.abertos[0]!.onopen?.());
@@ -84,7 +84,7 @@ describe("primeiro pareamento da voz", () => {
 
   it("queda da conexão com o QR na tela tira o código morto e devolve o botão", async () => {
     render(<CanalVozClient wacallsConfigured />);
-    fireEvent.click(await screen.findByRole("button", { name: "Parear chamada de voz" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Pair voice calling" }));
     await waitFor(() => expect(Eventos.abertos).toHaveLength(1));
     await act(async () => Eventos.abertos[0]!.onopen?.());
     await act(async () =>
@@ -93,16 +93,16 @@ describe("primeiro pareamento da voz", () => {
       }),
     );
     act(() => Eventos.abertos[0]!.onerror?.());
-    expect(screen.queryByAltText("QR Code para parear chamada de voz")).toBeNull();
-    expect(screen.getByRole("button", { name: "Parear chamada de voz" })).toBeEnabled();
+    expect(screen.queryByAltText("QR code to pair voice calling")).toBeNull();
+    expect(screen.getByRole("button", { name: "Pair voice calling" })).toBeEnabled();
   });
 
   it("falha da conexão avisa a pessoa e permite tentar de novo", async () => {
     render(<CanalVozClient wacallsConfigured />);
-    fireEvent.click(await screen.findByRole("button", { name: "Parear chamada de voz" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Pair voice calling" }));
     await waitFor(() => expect(Eventos.abertos).toHaveLength(1));
     act(() => Eventos.abertos[0]!.onerror?.());
     expect(api.erro).toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: "Parear chamada de voz" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Pair voice calling" })).toBeEnabled();
   });
 });

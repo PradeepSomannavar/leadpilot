@@ -16,11 +16,11 @@ const DOT_COLOR: Record<ConnectionHealth, string> = {
 };
 
 const DOT_LABEL: Record<ConnectionHealth, string> = {
-  connected: "Todas as conexões ativas",
-  connecting: "Conectando…",
-  down: "Uma conexão caiu",
-  none: "Nenhuma conexão",
-  unknown: "Não foi possível verificar as conexões",
+  connected: "All active connections",
+  connecting: "Connecting…",
+  down: "A connection dropped",
+  none: "No connections",
+  unknown: "Couldn't check the connections",
 };
 
 /**

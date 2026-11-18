@@ -59,7 +59,7 @@ function captura(fields: Record<string, unknown>): LeadCaptureRow {
   return {
     id: "c1",
     received_at: "2026-09-30T20:00:00Z",
-    source_name: "Site",
+    source_name: "Website",
     webhook_source_id: FONTE,
     lead_id: null,
     contact_id: null,
@@ -101,37 +101,37 @@ describe("campo já cadastrado", () => {
     abrir(captura({ servico: "projeto_customizado" }));
     expect(screen.getByText("Serviço que precisa")).toBeTruthy();
     expect(screen.queryByText("servico")).toBeNull();
-    expect(screen.queryByText("Cadastrar como campo do lead")).toBeNull();
+    expect(screen.queryByText("Add as a lead field")).toBeNull();
   });
 });
 
 describe("campo novo", () => {
   it("oferece cadastrar, com rótulo e tipo sugeridos pelo que chegou", () => {
     abrir(captura({ contato_email: "maria@example.com" }));
-    fireEvent.click(screen.getByText("Cadastrar como campo do lead"));
-    expect((screen.getByLabelText("Rótulo") as HTMLInputElement).value).toBe("Contato email");
+    fireEvent.click(screen.getByText("Add as a lead field"));
+    expect((screen.getByLabelText("Label") as HTMLInputElement).value).toBe("Contato email");
   });
 
   it("o tipo sugerido usa o MESMO rótulo dos Funis (#3095)", () => {
     abrir(captura({ cidade: "Goiânia" }));
-    fireEvent.click(screen.getByText("Cadastrar como campo do lead"));
+    fireEvent.click(screen.getByText("Add as a lead field"));
 
     // "cidade" sugere `text`: antes da #3095 a captação dizia "Texto" e os
     // Funis diziam "Texto curto" para o mesmo tipo. As duas telas leem o mapa
     // de `lib/schemas/rotulos-do-campo.ts`, e cada teste exige a mesma grafia.
-    expect(screen.getByRole("combobox").textContent?.trim()).toBe("Texto curto");
+    expect(screen.getByRole("combobox").textContent?.trim()).toBe("Short text");
   });
 
   it("grava o que já existia MAIS o campo novo", async () => {
     abrir(captura({ cidade: "Goiânia" }));
-    fireEvent.click(screen.getByText("Cadastrar como campo do lead"));
-    fireEvent.change(screen.getByLabelText("Rótulo"), { target: { value: "Cidade" } });
-    fireEvent.click(screen.getByText("Salvar"));
+    fireEvent.click(screen.getByText("Add as a lead field"));
+    fireEvent.change(screen.getByLabelText("Label"), { target: { value: "City" } });
+    fireEvent.click(screen.getByText("Save"));
     await waitFor(() => expect(updatePipelineConfig).toHaveBeenCalledTimes(1));
     expect(updatePipelineConfig).toHaveBeenCalledWith(FUNIL, {
       fields: [
         { key: "servico", label: "Serviço que precisa", type: "select" },
-        { key: "cidade", label: "Cidade", type: "text" },
+        { key: "cidade", label: "City", type: "text" },
       ],
     });
   });
@@ -143,14 +143,14 @@ describe("campo novo", () => {
         settings: {
           fields: [
             { key: "servico", label: "Serviço que precisa", type: "select" },
-            { key: "orcamento", label: "Orçamento", type: "number" },
+            { key: "orcamento", label: "Budget", type: "number" },
           ],
         },
       },
     ];
     abrir(captura({ cidade: "Goiânia" }));
-    fireEvent.click(screen.getByText("Cadastrar como campo do lead"));
-    fireEvent.click(screen.getByText("Salvar"));
+    fireEvent.click(screen.getByText("Add as a lead field"));
+    fireEvent.click(screen.getByText("Save"));
     await waitFor(() => expect(updatePipelineConfig).toHaveBeenCalledTimes(1));
     const fields = vi.mocked(updatePipelineConfig).mock.calls[0]?.[1].fields ?? [];
     expect(fields.map((f) => f.key)).toEqual(["servico", "orcamento", "cidade"]);
@@ -158,9 +158,9 @@ describe("campo novo", () => {
 
   it("rótulo vazio não grava nada", async () => {
     abrir(captura({ cidade: "Goiânia" }));
-    fireEvent.click(screen.getByText("Cadastrar como campo do lead"));
-    fireEvent.change(screen.getByLabelText("Rótulo"), { target: { value: "   " } });
-    fireEvent.click(screen.getByText("Salvar"));
+    fireEvent.click(screen.getByText("Add as a lead field"));
+    fireEvent.change(screen.getByLabelText("Label"), { target: { value: "   " } });
+    fireEvent.click(screen.getByText("Save"));
     await new Promise((r) => setTimeout(r, 20));
     expect(updatePipelineConfig).not.toHaveBeenCalled();
   });
@@ -169,18 +169,18 @@ describe("campo novo", () => {
 describe("quando NÃO se oferece o botão", () => {
   it("nome de campo que a API recusaria (hífen, colchete…)", () => {
     abrir(captura({ "e-mail-2": "x", "fields[x][value]": "y" }));
-    expect(screen.queryByText("Cadastrar como campo do lead")).toBeNull();
+    expect(screen.queryByText("Add as a lead field")).toBeNull();
   });
 
   it("funil ilegível para quem abre (sem papel de manager)", () => {
     estado.funis = [];
     abrir(captura({ cidade: "Goiânia" }));
-    expect(screen.queryByText("Cadastrar como campo do lead")).toBeNull();
+    expect(screen.queryByText("Add as a lead field")).toBeNull();
   });
 
   it("fonte que não existe mais", () => {
     estado.fontes = [];
     abrir(captura({ cidade: "Goiânia" }));
-    expect(screen.queryByText("Cadastrar como campo do lead")).toBeNull();
+    expect(screen.queryByText("Add as a lead field")).toBeNull();
   });
 });

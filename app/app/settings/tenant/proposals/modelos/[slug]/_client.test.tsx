@@ -19,7 +19,7 @@ const MODELO_EMPRESA = {
   nome: "E-commerce nosso",
   descricao: null,
   sections: [
-    { id: "summary", title: "Resumo", body: "Texto um.", required: true, conditional: false },
+    { id: "summary", title: "Summary", body: "Texto um.", required: true, conditional: false },
     { id: "terms", title: "Termos", body: "Texto dois.", required: true, conditional: false },
   ],
   sectionOrder: ["summary", "terms"],
@@ -45,14 +45,14 @@ describe("EditorDeModelo", () => {
     });
     render(<EditorDeModelo slug="ecommerce" />);
     await waitFor(() => expect(screen.getByDisplayValue("E-commerce")).toBeInTheDocument());
-    expect(screen.queryByRole("button", { name: "Salvar modelo" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save template" })).not.toBeInTheDocument();
   });
 
   it("editar título e salvar chama PATCH com section_order na ordem da tela", async () => {
     render(<EditorDeModelo slug="ecommerce" />);
-    const titulo = await screen.findByDisplayValue("Resumo");
+    const titulo = await screen.findByDisplayValue("Summary");
     fireEvent.change(titulo, { target: { value: "Resumo novo" } });
-    fireEvent.click(screen.getByRole("button", { name: "Salvar modelo" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save template" }));
     await waitFor(() =>
       expect(patch).toHaveBeenCalledWith(
         "/api/v1/settings/proposal-templates/ecommerce",
@@ -65,9 +65,9 @@ describe("EditorDeModelo", () => {
 
   it("↓ troca a ordem enviada", async () => {
     render(<EditorDeModelo slug="ecommerce" />);
-    await screen.findByDisplayValue("Resumo");
-    fireEvent.click(screen.getAllByRole("button", { name: "Descer seção" })[0]!);
-    fireEvent.click(screen.getByRole("button", { name: "Salvar modelo" }));
+    await screen.findByDisplayValue("Summary");
+    fireEvent.click(screen.getAllByRole("button", { name: "Move section down" })[0]!);
+    fireEvent.click(screen.getByRole("button", { name: "Save template" }));
     await waitFor(() =>
       expect(patch).toHaveBeenCalledWith(
         "/api/v1/settings/proposal-templates/ecommerce",
@@ -84,7 +84,7 @@ describe("EditorDeModelo", () => {
     render(<EditorDeModelo slug="novo" />);
     await screen.findByDisplayValue("Portal");
     expect(get).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Salvar modelo" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save template" }));
     await waitFor(() =>
       expect(post).toHaveBeenCalledWith(
         "/api/v1/settings/proposal-templates",
@@ -98,8 +98,8 @@ describe("EditorDeModelo", () => {
     // salvo." (ver `modelos/_client.test.tsx`). O nome é codificado — sem isso
     // um modelo chamado "Site & Landing" chega truncado no `&`.
     render(<EditorDeModelo slug="ecommerce" />);
-    await screen.findByDisplayValue("Resumo");
-    fireEvent.click(screen.getByRole("button", { name: "Salvar modelo" }));
+    await screen.findByDisplayValue("Summary");
+    fireEvent.click(screen.getByRole("button", { name: "Save template" }));
     await waitFor(() =>
       expect(push).toHaveBeenCalledWith(
         "/app/settings/tenant/proposals/modelos?salvo=E-commerce%20nosso",
@@ -126,7 +126,7 @@ describe("EditorDeModelo", () => {
     expect(aviso).toHaveTextContent(
       "Este modelo quase não pede nada ao cliente: a IA não saberá o que perguntar.",
     );
-    expect(screen.queryByText("Este modelo vai pedir ao cliente:")).toBeNull();
+    expect(screen.queryByText("This template will ask the client for:")).toBeNull();
   });
 
   it("{{scope.pages_list}} entra no quadro de perguntas com o rótulo legível", async () => {
@@ -138,15 +138,15 @@ describe("EditorDeModelo", () => {
       data: {
         ...MODELO_EMPRESA,
         sections: [
-          { id: "escopo", title: "Escopo", body: "Páginas: {{scope.pages_list}}.", required: true, conditional: false },
+          { id: "escopo", title: "Scope", body: "Páginas: {{scope.pages_list}}.", required: true, conditional: false },
           { id: "entrega", title: "Entrega", body: "Prazo de {{schedule.estimated_days}} dias úteis.", required: true, conditional: false },
         ],
         sectionOrder: ["escopo", "entrega"],
       },
     });
     render(<EditorDeModelo slug="ecommerce" />);
-    const quadro = (await screen.findByText("Este modelo vai pedir ao cliente:")).parentElement as HTMLElement;
+    const quadro = (await screen.findByText("This template will ask the client for:")).parentElement as HTMLElement;
     expect(quadro).toHaveTextContent("{{scope.pages_list}}");
-    expect(quadro).toHaveTextContent("Lista de páginas");
+    expect(quadro).toHaveTextContent("Page list");
   });
 });

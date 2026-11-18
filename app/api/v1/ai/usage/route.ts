@@ -69,7 +69,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     Object.fromEntries(req.nextUrl.searchParams.entries()),
   );
   if (!parsed.success) {
-    return fail("validation_failed", t("Filtros inválidos."), 422, {
+    return fail("validation_failed", t("Invalid filters."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });
@@ -101,12 +101,12 @@ export async function GET(req: NextRequest): Promise<Response> {
   });
   if (error) {
     logger.warn("ai_usage.rpc_falhou", { requestId, error: error.message });
-    return fail("internal_error", t("Erro ao agregar o uso de IA."), 500, { requestId });
+    return fail("internal_error", t("Error aggregating AI usage."), 500, { requestId });
   }
   const uso = usoDeIaSchema.safeParse(data);
   if (!uso.success) {
     logger.warn("ai_usage.formato_inesperado", { requestId, issues: uso.error.issues.length });
-    return fail("internal_error", t("Erro ao agregar o uso de IA."), 500, { requestId });
+    return fail("internal_error", t("Error aggregating AI usage."), 500, { requestId });
   }
 
   const payload = montarPayloadDeUso(uso.data, range);

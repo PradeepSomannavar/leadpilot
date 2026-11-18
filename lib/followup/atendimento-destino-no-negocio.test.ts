@@ -229,7 +229,7 @@ const carregar = (pool: pg.Pool) =>
 
 describe("destino no schema do nó collect (#3363)", () => {
   it("a AUSÊNCIA da chave é `contato` e não é injetada no grafo", () => {
-    const r = collectConfigSchema.safeParse({ key: "cidade", label: "Cidade" });
+    const r = collectConfigSchema.safeParse({ key: "cidade", label: "City" });
     expect(r.success).toBe(true);
     if (r.success) expect("destino" in r.data).toBe(false);
   });

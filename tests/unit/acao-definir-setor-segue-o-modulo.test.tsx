@@ -36,7 +36,7 @@ import { RuleEditor } from "@/app/app/webhooks/_components/RuleEditor";
 import { PaletaDaAutomacao } from "@/app/app/webhooks/automacoes/[id]/_components/PaletaDaAutomacao";
 import type { AutomationRuleRow } from "@/hooks/webhooks/useAutomationRules";
 
-const ROTULO = "Definir o setor da conversa";
+const ROTULO = "Set the conversation's department";
 
 afterEach(() => cleanup());
 
@@ -78,10 +78,10 @@ function montarEditor(modulos: string[], actions: AutomationRuleRow["actions"]) 
 }
 
 async function abrirAdicionarAcao() {
-  const gatilho = (await screen.findByText("Adicionar ação")).closest("button");
+  const gatilho = (await screen.findByText("Add action")).closest("button");
   fireEvent.click(gatilho!);
   // A lista abriu: uma ação de núcleo aparece sempre.
-  await screen.findByRole("option", { name: "Adicionar tag" });
+  await screen.findByRole("option", { name: "Add tag" });
 }
 
 describe("Definir o setor da conversa segue o módulo Setores", () => {

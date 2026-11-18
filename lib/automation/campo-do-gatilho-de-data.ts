@@ -17,7 +17,7 @@ import type { Idioma } from "@/lib/i18n/idiomas";
 import { campoEhDoContato, camposDoFunil, escopoDoCampo } from "@/lib/leads/campos-do-funil";
 
 export const MENSAGEM_CAMPO_DE_DATA_DO_CONTATO =
-  "Este campo de data é do contato, e o gatilho por data só lê campos do negócio. Escolha um campo de data do negócio.";
+  "This date field belongs to the contact, and the date trigger only reads deal fields. Choose a deal date field.";
 
 /**
  * `{ doContato: true }` quando a regra é do gatilho por data e a chave está
@@ -86,10 +86,10 @@ export function mensagemDasRegrasQuePerdemOCampo(nomes: string[], idioma: Idioma
   const t = (texto: string) => traduzir(texto, idioma);
   const citadas = nomes.slice(0, 3).map((nome) => `"${nome}"`).join(", ");
   const resto = nomes.length - 3;
-  const regras = resto > 0 ? `${citadas} ${t("e mais {n}").replace("{n}", String(resto))}` : citadas;
+  const regras = resto > 0 ? `${citadas} ${t("and {n} more").replace("{n}", String(resto))}` : citadas;
   return t(
     nomes.length === 1
-      ? "A regra {regras} usa no gatilho por data um campo que você marcou como Contato, e o gatilho só lê campos do negócio: ela deixaria de disparar. Troque o campo da regra ou desligue-a antes."
-      : "As regras {regras} usam no gatilho por data um campo que você marcou como Contato, e o gatilho só lê campos do negócio: elas deixariam de disparar. Troque o campo das regras ou desligue-as antes.",
+      ? "The rule {regras} uses, in the date trigger, a field you marked as Contact, and the trigger only reads deal fields: it would stop firing. Change the rule's field or turn it off first."
+      : "The rules {regras} use, in the date trigger, a field you marked as Contact, and the trigger only reads deal fields: they would stop firing. Change the rules' field or turn them off first.",
   ).replace("{regras}", () => regras);
 }

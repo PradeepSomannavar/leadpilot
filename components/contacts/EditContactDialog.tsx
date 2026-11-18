@@ -72,8 +72,8 @@ interface FormShape {
 
 /** O rótulo de cada tipo, na língua da tela — a chave é o valor da coluna. */
 const ROTULO_DO_TIPO: Record<ContactType, string> = {
-  cliente: "Cliente",
-  fornecedor: "Fornecedor",
+  cliente: "Client",
+  fornecedor: "Supplier",
 };
 
 interface Props {
@@ -275,12 +275,12 @@ export function EditContactDialog({
     // tela não pode recusar, com exemplo brasileiro, o que lá passaria.
     const parsed = contactPatchSchemaDoPais(perfil).safeParse(payload);
     if (!parsed.success) {
-      setServerError(parsed.error.issues[0]?.message ?? t("Dados inválidos"));
+      setServerError(parsed.error.issues[0]?.message ?? t("Invalid data"));
       return;
     }
     try {
       await update.mutateAsync(parsed.data as ContactPatch);
-      toast.success(t("Contato atualizado"));
+      toast.success(t("Contact updated"));
       mudarAbertura(false);
     } catch {
       // hook handles toast
@@ -291,12 +291,12 @@ export function EditContactDialog({
     <Dialog open={open} onOpenChange={mudarAbertura}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t("Editar contato")}</DialogTitle>
-          <DialogDescription>{t("Atualize os dados deste contato.")}</DialogDescription>
+          <DialogTitle>{t("Edit contact")}</DialogTitle>
+          <DialogDescription>{t("Update this contact's information.")}</DialogDescription>
         </DialogHeader>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="ec-name">{t("Nome")}</Label>
+            <Label htmlFor="ec-name">{t("Name")}</Label>
             <Input id="ec-name" {...form.register("name")} />
           </div>
           <div className="space-y-2">
@@ -306,13 +306,13 @@ export function EditContactDialog({
           <div className="space-y-2">
             <Label htmlFor="ec-phone">
               {perfil.codigo === PAIS_PADRAO
-                ? t("Telefone (DDD + número)")
-                : t("Telefone (E.164)")}
+                ? t("Phone (area code + number)")
+                : t("Phone (E.164)")}
             </Label>
             <Input id="ec-phone" {...form.register("phone_number")} />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="ec-birthdate">{t("Data de nascimento")}</Label>
+            <Label htmlFor="ec-birthdate">{t("Date of birth")}</Label>
             <Input id="ec-birthdate" type="date" {...form.register("birthdate")} />
           </div>
           {/* Endereço (issue 3494) — os MESMOS campos do cadastro, com o CEP
@@ -332,7 +332,7 @@ export function EditContactDialog({
             coluna diz, e a troca para Fornecedor sai no PATCH.
           */}
           <div className="space-y-2">
-            <Label htmlFor="ec-contact-type">{t("Tipo de contato")}</Label>
+            <Label htmlFor="ec-contact-type">{t("Contact type")}</Label>
             <Select
               value={tipoDeContato}
               onValueChange={(proximo) =>
@@ -340,7 +340,7 @@ export function EditContactDialog({
               }
               disabled={update.isPending}
             >
-              <SelectTrigger id="ec-contact-type" aria-label={t("Tipo de contato")}>
+              <SelectTrigger id="ec-contact-type" aria-label={t("Contact type")}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -352,7 +352,7 @@ export function EditContactDialog({
               </SelectContent>
             </Select>
             <p className="text-xs text-muted-foreground">
-              {t("Fornecedor conversa normalmente — o tipo muda o painel, não o envio.")}
+              {t("A supplier converses normally — the type changes the panel, not the sending.")}
             </p>
           </div>
           <div className="space-y-2">
@@ -376,9 +376,9 @@ export function EditContactDialog({
           {customFieldDefs.length > 0 && (
             <div className="space-y-3 rounded-md border border-border p-3">
               <div>
-                <h3 className="text-sm font-medium">{t("Campos personalizados")}</h3>
+                <h3 className="text-sm font-medium">{t("Custom fields")}</h3>
                 <p className="text-xs text-muted-foreground">
-                  {t("Campos definidos no funil padrão da organização.")}
+                  {t("Fields defined in the organization's default pipeline.")}
                 </p>
               </div>
               <CustomFieldsEditor
@@ -401,10 +401,10 @@ export function EditContactDialog({
               onClick={() => mudarAbertura(false)}
               disabled={update.isPending}
             >
-              {t("Cancelar")}
+              {t("Cancel")}
             </Button>
             <Button type="submit" disabled={update.isPending}>
-              {update.isPending ? t("Salvando…") : t("Salvar")}
+              {update.isPending ? t("Saving…") : t("Save")}
             </Button>
           </DialogFooter>
         </form>

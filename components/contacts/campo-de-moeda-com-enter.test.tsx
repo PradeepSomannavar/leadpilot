@@ -53,7 +53,7 @@ const etapa: Stage = {
   id: ETAPA,
   organization_id: "org-1",
   pipeline_id: FUNIL,
-  name: "Prospecção",
+  name: "Prospecting",
   slug: "prospeccao",
   position: 0,
   color: null,
@@ -121,11 +121,11 @@ const negocio: Lead = {
   created_by_user_id: null,
 };
 
-const telas = ["Novo negócio", "Ficha do negócio", "Editar contato"] as const;
+const telas = ["New deal", "Ficha do negócio", "Edit contact"] as const;
 type Tela = (typeof telas)[number];
 
 function abrir(tela: Tela, campos: Record<string, unknown> = negocio.custom_fields) {
-  if (tela === "Novo negócio") {
+  if (tela === "New deal") {
     render(
       <NewLeadDialog
         open
@@ -178,7 +178,7 @@ describe.each(telas)("%s: salvar o campo de moeda (#3428)", (tela) => {
       // entregar o mesmo payload sem depender de tirar o foco do input.
       const salvar = abrir(tela);
       const usuario = userEvent.setup();
-      if (tela === "Novo negócio") await usuario.type(screen.getByLabelText("Título"), "Consulta");
+      if (tela === "New deal") await usuario.type(screen.getByLabelText("Title"), "Consultation");
       const campo = screen.getByLabelText(CAMPO.label);
       await usuario.type(campo, texto);
 
@@ -186,14 +186,14 @@ describe.each(telas)("%s: salvar o campo de moeda (#3428)", (tela) => {
         expect(document.activeElement).toBe(campo);
         await usuario.keyboard("{Enter}");
       } else {
-        await usuario.click(screen.getByRole("button", { name: tela === "Novo negócio" ? "Criar negócio" : "Salvar" }));
+        await usuario.click(screen.getByRole("button", { name: tela === "New deal" ? "Create deal" : "Save" }));
       }
 
       await waitFor(() => expect(salvar).toHaveBeenCalledTimes(1));
       const chamada = salvar.mock.calls[0]![0];
       const payload = tela === "Ficha do negócio" ? chamada.patch : chamada;
       expect(payload.custom_fields).toEqual(
-        tela === "Editar contato"
+        tela === "Edit contact"
           ? { ...negocio.custom_fields, entrada: valor }
           : { entrada: valor },
       );
@@ -202,9 +202,9 @@ describe.each(telas)("%s: salvar o campo de moeda (#3428)", (tela) => {
 });
 
 it("Novo negócio: Enter com moeda vazia continua recusando o campo obrigatório", async () => {
-  abrir("Novo negócio");
+  abrir("New deal");
   const usuario = userEvent.setup();
-  await usuario.type(screen.getByLabelText("Título"), "Consulta");
+  await usuario.type(screen.getByLabelText("Title"), "Consultation");
   await usuario.click(screen.getByLabelText(CAMPO.label));
   await usuario.keyboard("{Enter}");
   expect(screen.getByRole("alert").textContent).toContain(CAMPO.label);

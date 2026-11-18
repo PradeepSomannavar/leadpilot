@@ -56,7 +56,7 @@ vi.mock("@/hooks/inbox/useConversationCounts", () => ({
   useConversationCounts: () => ({ data: { fila: 1 } }),
 }));
 
-const GATILHO = "Filtrar por tag";
+const GATILHO = "Filter by tag";
 const gatilho = () => screen.queryByLabelText(GATILHO);
 const base: InboxFiltersValue = { tab: "unassigned", search: "", onlyUnread: false };
 
@@ -90,7 +90,7 @@ describe("(a) ainda não sei — org nula / consultas em voo", () => {
 
     const user = await abreOMenu();
     // Enquanto não sei, o menu diz que está carregando em vez de fingir lista.
-    expect(screen.getByText("Carregando etiquetas…")).toBeInTheDocument();
+    expect(screen.getByText("Loading tags…")).toBeInTheDocument();
     // E a etiqueta aplicada continua desmarcável no próprio menu.
     const opcao = screen.getByRole("menuitemcheckbox", { name: /vip/ });
     expect(opcao).toHaveAttribute("aria-checked", "true");
@@ -104,7 +104,7 @@ describe("(a) ainda não sei — org nula / consultas em voo", () => {
     const onChange = vi.fn();
     render(<InboxFilters value={{ ...base, tag: "vip" }} onChange={onChange} />);
     const user = await abreOMenu();
-    await user.click(screen.getByRole("menuitem", { name: "Todas as tags" }));
+    await user.click(screen.getByRole("menuitem", { name: "All tags" }));
     expect(onChange).toHaveBeenCalledWith(
       expect.objectContaining({ tag: undefined, tagMode: undefined }),
     );
@@ -113,11 +113,11 @@ describe("(a) ainda não sei — org nula / consultas em voo", () => {
   it("sem filtro: a barra não quebra e o gatilho anuncia o carregamento", async () => {
     render(<InboxFilters value={base} onChange={() => {}} />);
     // A busca do topo continua na tela — a barra inteira não depende do vocabulário.
-    expect(screen.getByLabelText("Buscar conversas")).toBeInTheDocument();
+    expect(screen.getByLabelText("Search conversations")).toBeInTheDocument();
     expect(gatilho()).not.toBeNull();
 
     await abreOMenu();
-    expect(screen.getByText("Carregando etiquetas…")).toBeInTheDocument();
+    expect(screen.getByText("Loading tags…")).toBeInTheDocument();
     expect(screen.queryAllByRole("menuitemcheckbox")).toHaveLength(0);
   });
 
@@ -162,7 +162,7 @@ describe("(b) sei, e está vazio", () => {
     expect(gatilho()!.textContent).toContain("apagada");
     const user = await abreOMenu();
     // Sem "Carregando": o vocabulário é conhecido (e vazio) — a etiqueta é órfã.
-    expect(screen.queryByText("Carregando etiquetas…")).toBeNull();
+    expect(screen.queryByText("Loading tags…")).toBeNull();
     await user.click(screen.getByRole("menuitemcheckbox", { name: /apagada/ }));
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ tag: undefined }));
   });
@@ -182,7 +182,7 @@ describe("(c) sei, e tem itens", () => {
 
     expect(gatilho()).not.toBeNull();
     await abreOMenu();
-    expect(screen.queryByText("Carregando etiquetas…")).toBeNull();
+    expect(screen.queryByText("Loading tags…")).toBeNull();
     expect(screen.getByRole("menuitemcheckbox", { name: /retorno/ })).toBeInTheDocument();
     expect(screen.getByRole("menuitemcheckbox", { name: /vip/ })).toBeInTheDocument();
   });
@@ -228,6 +228,6 @@ describe("o menu aberto sobrevive a re-render do pai", () => {
     tagsDoContatoRef.current = [];
     rerender(<InboxFilters value={{ ...base }} onChange={() => {}} />);
 
-    expect(screen.getByRole("menuitem", { name: "Todas as tags" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "All tags" })).toBeInTheDocument();
   });
 });

@@ -84,7 +84,7 @@ async function login(page: Page, email: string, senha: string): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(senha);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app/, { timeout: 60_000 });
 }
 
@@ -124,7 +124,7 @@ async function serie(page: Page): Promise<{ barras: number; soma: number }> {
  * captura (`days=` pedidos) — cache não apaga o primeiro pedido de cada janela.
  */
 async function escolherPeriodo(page: Page, dias: number, barrasEsperadas: number): Promise<void> {
-  await page.getByRole("combobox", { name: "Período" }).click();
+  await page.getByRole("combobox", { name: "Period" }).click();
   await page.getByRole("option", { name: `Últimos ${dias} dias` }).click();
   await expect
     .poll(async () => (await serie(page)).barras, { timeout: 30_000 })
@@ -225,7 +225,7 @@ test.describe("Relatório de atividades — o período, pela tela", () => {
       .insert({
         organization_id: creds.org_id,
         pipeline_id: pipelineId,
-        name: "Etapa",
+        name: "Stage",
         slug: `etapa-${SUFIXO}`,
         position: 1000,
       })
@@ -282,8 +282,8 @@ test.describe("Relatório de atividades — o período, pela tela", () => {
 
     await login(page, creds.users.manager!.email, creds.password);
 
-    const sidebar = page.getByRole("navigation", { name: "Navegação principal" });
-    const item = sidebar.getByRole("link", { name: "Atividades", exact: true });
+    const sidebar = page.getByRole("navigation", { name: "Main navigation" });
+    const item = sidebar.getByRole("link", { name: "Activities", exact: true });
     await expect(item, "tela sem porta é tela que só existe para quem digita a URL").toBeVisible({
       timeout: 30_000,
     });
@@ -304,7 +304,7 @@ test.describe("Relatório de atividades — o período, pela tela", () => {
 
     await item.click();
     await page.waitForURL(/\/app\/activities/, { timeout: 30_000 });
-    await expect(page.getByRole("heading", { name: "Atividades", level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Activities", level: 1 })).toBeVisible();
     await captura(page, "01-tela-de-atividades");
 
     // Sem transbordo horizontal, sem erro de console novo.
@@ -378,7 +378,7 @@ test.describe("Relatório de atividades — o período, pela tela", () => {
     expect(serieEm7.barras).toBe(8);
 
     // As três janelas que o produto oferece — nem mais, nem menos.
-    await page.getByRole("combobox", { name: "Período" }).click();
+    await page.getByRole("combobox", { name: "Period" }).click();
     await expect(page.getByRole("option")).toHaveCount(3);
     await page.keyboard.press("Escape");
 
@@ -434,13 +434,13 @@ test.describe("Relatório de atividades — o período, pela tela", () => {
     // A porta aparece para viewer — o item não declara `minRole`, e o piso da
     // rota é `viewer` de propósito: um piso mais alto esconderia da pessoa as
     // atividades dela mesma.
-    const sidebar = page.getByRole("navigation", { name: "Navegação principal" });
-    await expect(sidebar.getByRole("link", { name: "Atividades", exact: true })).toBeVisible({
+    const sidebar = page.getByRole("navigation", { name: "Main navigation" });
+    await expect(sidebar.getByRole("link", { name: "Activities", exact: true })).toBeVisible({
       timeout: 30_000,
     });
 
     await page.goto("/app/activities");
-    await expect(page.getByRole("heading", { name: "Atividades", level: 1 })).toBeVisible({
+    await expect(page.getByRole("heading", { name: "Activities", level: 1 })).toBeVisible({
       timeout: 30_000,
     });
     // Não é uma casca: o relatório carregou de verdade para ele.

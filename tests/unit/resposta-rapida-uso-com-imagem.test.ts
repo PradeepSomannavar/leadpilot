@@ -44,7 +44,7 @@ describe("payload de uso da resposta rápida", () => {
 
   it("template SÓ de texto: continua devolvendo só texto (midias vazio)", () => {
     const payload = payloadDeUso(
-      { id: "tpl-2", body: "Oi {{nome}}, tudo bem?", midias: [] },
+      { id: "tpl-2", body: "Hi {{nome}}, how are you?", midias: [] },
       { name: "Ana Souza" },
     );
 

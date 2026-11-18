@@ -17,23 +17,23 @@ import { formatCents } from "@/lib/money";
  * o que separa "acrescentei um idioma" de "mudei a tela de quem já usava".
  */
 const MENSAGENS: Record<string, string> = {
-  validation_error: "Informe um nome de empresa com 2 a 120 caracteres.",
-  rate_limited: "Muitas tentativas. Aguarde alguns minutos antes de tentar novamente.",
+  validation_error: "Enter a company name with 2 to 120 characters.",
+  rate_limited: "Too many attempts. Wait a few minutes before trying again.",
   invite_pending:
-    "Esta conta tem um convite pendente ou inválido. Use o link do convite ou peça um novo ao administrador.",
+    "This account has a pending or invalid invite. Use the invite link or ask your admin for a new one.",
   somente_convite:
-    "Esta instalação aceita cadastro apenas por convite. Peça um convite a quem administra o sistema.",
+    "This installation only accepts sign-up by invite. Ask whoever administers the system for an invite.",
   provision_failed:
-    "Não foi possível concluir a organização agora. Tente novamente ou contate o administrador da instalação.",
+    "Couldn't finish setting up the organization right now. Try again or contact the installation's admin.",
   // Diz a verdade sobre o que aconteceu. Antes, quem tinha o acesso revogado
   // recebia a frase de `invite_pending` — por acaso, porque o convite ainda
   // estava no `user_metadata` — e ia procurar um link de convite que não
   // resolveria nada.
   access_revoked:
-    "Seu acesso a esta organização foi retirado. Fale com quem administra a empresa — criar uma organização nova não devolve o acesso.",
+    "Your access to this organization has been removed. Talk to whoever administers the company — creating a new organization won't restore access.",
   pedido_recusado:
-    "Quem administra esta instalação não aprovou o pedido. Se você recebeu um convite, use o link que chegou no seu e-mail.",
-  plano_obrigatorio: "Escolha um plano para criar a empresa.",
+    "Whoever administers this installation didn't approve the request. If you received an invite, use the link that arrived in your email.",
+  plano_obrigatorio: "Choose a plan to create the company.",
 };
 
 /**
@@ -79,7 +79,7 @@ export function RecoverOrganizationForm({
   return (
     <form method="post" className="space-y-4" onSubmit={submit} noValidate>
       <div className="space-y-1.5">
-        <Label htmlFor="recovery-org-name">{t("Nome da empresa")}</Label>
+        <Label htmlFor="recovery-org-name">{t("Company name")}</Label>
         <Input
           id="recovery-org-name"
           value={name}
@@ -92,7 +92,7 @@ export function RecoverOrganizationForm({
       </div>
       {planos.length > 0 && (
         <div className="space-y-1.5">
-          <Label htmlFor="recovery-plano">{t("Plano")}</Label>
+          <Label htmlFor="recovery-plano">{t("Plan")}</Label>
           <select
             id="recovery-plano"
             className="h-10 w-full rounded-md border bg-background px-3 text-sm"
@@ -102,8 +102,8 @@ export function RecoverOrganizationForm({
           >
             {planos.map((p) => (
               <option key={p.id} value={p.id}>
-                {p.nome} — {formatCents(p.preco_cents, p.moeda)} / {p.intervalo === "ano" ? t("ano") : t("mês")}
-                {p.trial_dias > 0 ? ` · ${p.trial_dias} ${t("dias de teste")}` : ` · ${t("sem período de teste")}`}
+                {p.nome} — {formatCents(p.preco_cents, p.moeda)} / {p.intervalo === "ano" ? t("year") : t("month")}
+                {p.trial_dias > 0 ? ` · ${p.trial_dias} ${t("trial days")}` : ` · ${t("no trial period")}`}
               </option>
             ))}
           </select>
@@ -117,10 +117,10 @@ export function RecoverOrganizationForm({
       {semResposta && <AvisoSemResposta />}
       <Button className="w-full" type="submit" disabled={isPending || name.trim().length < 2}>
         {isPending
-          ? t("Preparando seu ambiente…")
+          ? t("Setting up your environment…")
           : comAprovacao
-            ? t("Enviar pedido")
-            : t("Continuar para o onboarding")}
+            ? t("Send request")
+            : t("Continue to onboarding")}
       </Button>
     </form>
   );

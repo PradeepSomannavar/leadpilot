@@ -288,9 +288,9 @@ async function semear() {
     name: "Fluxo do celular",
     draft_graph: {
       nodes: [
-        { id: "t1", type: "trigger", label: "Início", position: pos(0), config: {} },
-        { id: "w1", type: "wait", label: "Espera", position: pos(120), config: { mode: "fixed", duration_ms: 300_000 } },
-        { id: "end1", type: "end", label: "Fim", position: pos(240), config: { outcome: "exhausted" } },
+        { id: "t1", type: "trigger", label: "Start", position: pos(0), config: {} },
+        { id: "w1", type: "wait", label: "Wait", position: pos(120), config: { mode: "fixed", duration_ms: 300_000 } },
+        { id: "end1", type: "end", label: "End", position: pos(240), config: { outcome: "exhausted" } },
       ],
       edges: [
         { id: "edge1", source: "t1", target: "w1", priority: 0, condition: { type: "always" } },
@@ -340,7 +340,7 @@ test("[P1] o gestor pausa o agente, abre o aviso e acompanha a IA pelo celular",
   await page.goto("/login");
   await page.getByLabel(/e-?mail/i).fill(semente.email);
   await page.getByLabel(/senha/i).fill(senha);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app(?:\/|$)/, { timeout: 60_000 });
   // Sem toque emulado o `pointer-coarse:` não vale, e o caso mediria o mouse.
   expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(true);
@@ -348,7 +348,7 @@ test("[P1] o gestor pausa o agente, abre o aviso e acompanha a IA pelo celular",
   await test.step("1. agentes: o ⋯ tem 44px", async () => {
     await page.goto("/app/ai/agents");
     const cartao = page.locator("li").filter({ hasText: NOME_DO_AGENTE });
-    const menu = cartao.getByRole("button", { name: "Menu de ações" });
+    const menu = cartao.getByRole("button", { name: "Actions menu" });
     await expect(menu).toBeVisible({ timeout: 30_000 });
     const r = await medir(menu);
     expect(r.height, "altura do ⋯").toBeGreaterThanOrEqual(PISO_DE_TOQUE);
@@ -359,34 +359,34 @@ test("[P1] o gestor pausa o agente, abre o aviso e acompanha a IA pelo celular",
 
   await test.step("2. tela do agente: o seletor cabe e «Pausar automático» pausa", async () => {
     await page.goto(`/app/ai/agents/${semente.agente}`);
-    const operacao = page.getByRole("region", { name: "Operação do agente" });
+    const operacao = page.getByRole("region", { name: "Agent operation" });
     await expect(operacao).toBeVisible({ timeout: 30_000 });
     expect(
       await operacao.evaluate((el) => el.scrollWidth - el.clientWidth),
       "o seletor de operação empurra a caixa para o lado",
     ).toBeLessThanOrEqual(1);
-    const seletor = operacao.getByRole("combobox", { name: "Modo de operação" });
+    const seletor = operacao.getByRole("combobox", { name: "Operation mode" });
     const s = await medir(seletor);
     expect(s.height, "altura do seletor").toBeGreaterThanOrEqual(PISO_DE_TOQUE);
     expect(s.right, "o seletor passa da borda").toBeLessThanOrEqual(BORDA_DIREITA);
 
-    const pausar = operacao.getByRole("button", { name: "Pausar automático" });
+    const pausar = operacao.getByRole("button", { name: "Pause automatic" });
     const p = await medir(pausar);
     // Sem asserção de altura aqui: o `size="sm"` já dá `h-11` abaixo de lg, com ou sem este PR.
     expect(p.right, "«Pausar automático» passa da borda").toBeLessThanOrEqual(BORDA_DIREITA);
     await page.screenshot({ path: path.join(EVIDENCIA, "01-operacao-do-agente.png") });
     await pausar.tap();
-    await expect(operacao.getByRole("button", { name: "Retomar automático" })).toBeVisible({ timeout: 30_000 });
+    await expect(operacao.getByRole("button", { name: "Resume automatic" })).toBeVisible({ timeout: 30_000 });
   });
 
   await test.step("3. execuções em cartão", async () => {
-    await page.getByRole("tab", { name: "Execuções" }).tap();
-    const painel = page.getByRole("tabpanel", { name: "Execuções" });
+    await page.getByRole("tab", { name: "Runs" }).tap();
+    const painel = page.getByRole("tabpanel", { name: "Runs" });
     const linhas = painel.locator("tbody tr");
     await expect(linhas).toHaveCount(2, { timeout: 30_000 });
     await provaOCartao(painel.locator("table"), "execuções");
     for (const linha of await linhas.all()) {
-      const detalhes = await medir(linha.getByRole("button", { name: "Detalhes" }));
+      const detalhes = await medir(linha.getByRole("button", { name: "Details" }));
       // Só a borda: a altura vem do `size="sm"` (h-11) com ou sem o cartão.
       expect(detalhes.right, "«Detalhes» passa da borda").toBeLessThanOrEqual(BORDA_DIREITA);
     }
@@ -397,7 +397,7 @@ test("[P1] o gestor pausa o agente, abre o aviso e acompanha a IA pelo celular",
       .evaluateAll((tds) =>
         tds.map((td) => ({ rotulo: td.getAttribute("data-rotulo"), content: getComputedStyle(td, "::before").content })),
       );
-    expect(rotulos.map((r) => r.rotulo)).toEqual(["Custo", "Latência"]);
+    expect(rotulos.map((r) => r.rotulo)).toEqual(["Cost", "Latency"]);
     for (const r of rotulos) expect(["none", "normal", ""], `${r.rotulo} sem rótulo desenhado`).not.toContain(r.content);
     expect(await rolagemDoMain(page), "a aba de execuções rola para o lado").toBeLessThanOrEqual(1);
     await page.screenshot({ path: path.join(EVIDENCIA, "02-execucoes-em-cartao.png") });
@@ -405,7 +405,7 @@ test("[P1] o gestor pausa o agente, abre o aviso e acompanha a IA pelo celular",
 
   await test.step("4. Central de avisos: o destino tem 44px", async () => {
     await page.goto("/app/ai/inbox");
-    const destino = page.getByRole("link", { name: "Abrir evolução do assistente" });
+    const destino = page.getByRole("link", { name: "Open assistant evolution" });
     await expect(destino).toBeVisible({ timeout: 30_000 });
     const r = await medir(destino);
     expect(r.height, "altura do link do destino").toBeGreaterThanOrEqual(PISO_DE_TOQUE);
@@ -427,10 +427,10 @@ test("[P1] o gestor pausa o agente, abre o aviso e acompanha a IA pelo celular",
 
   await test.step("6. fila de follow-up em cartão", async () => {
     await page.goto("/app/ai/followups");
-    await page.getByRole("tab", { name: "Fila" }).tap();
+    await page.getByRole("tab", { name: "Queue" }).tap();
     const linha = page.getByTestId("queue-row").filter({ hasText: NOME_DO_CONTATO });
     await expect(linha).toBeVisible({ timeout: 30_000 });
-    await provaOCartao(page.getByRole("tabpanel", { name: "Fila" }).locator("table"), "fila");
+    await provaOCartao(page.getByRole("tabpanel", { name: "Queue" }).locator("table"), "fila");
     const r = await medir(linha);
     expect(r.right, "o cartão da fila passa da borda").toBeLessThanOrEqual(BORDA_DIREITA);
     const cancelar = await medir(linha.getByTestId("cancelar-item-da-fila"));
@@ -474,7 +474,7 @@ test("[P1] o gestor pausa o agente, abre o aviso e acompanha a IA pelo celular",
 
   await test.step("8. caso: «Ver conversa» tem 44px de alvo, e o dedo cai nele", async () => {
     await page.goto(`/app/ai/cases?caso=${semente.caso}`);
-    const link = page.getByRole("link", { name: "Ver conversa" });
+    const link = page.getByRole("link", { name: "View conversation" });
     await expect(link).toBeVisible({ timeout: 30_000 });
     // RÉGUA: a GEOMETRIA do alvo, não um ponto a 1px da borda dele.
     //

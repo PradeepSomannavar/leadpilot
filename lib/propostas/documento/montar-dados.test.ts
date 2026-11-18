@@ -125,13 +125,13 @@ const FUNIL_DO_NEGOCIO = {
       { value: "piscina", label: "Piscina" },
       { value: "academia", label: "Academia" },
     ] },
-    { key: "bairro", label: "Bairro", type: "text" },
+    { key: "bairro", label: "Neighborhood", type: "text" },
   ],
 };
 
 const NEGOCIO_BASE = {
   titulo: "Aluguel — apartamento no Centro",
-  etapa: "Proposta enviada",
+  etapa: "Sent proposal",
   responsavel_nome: "Ana Souza",
   responsavel_telefone: "+5511999998888",
   moeda: "BRL",
@@ -158,11 +158,11 @@ describe("montarDadosDoDocumento — o negócio (#4533)", () => {
     // formatCents usa NBSP entre símbolo e número — normaliza antes de comparar.
     expect((lead.valor_do_aluguel as string).replace(/\u00a0/g, " ")).toBe("R$ 250.000,00");
     expect(lead.data_de_entrada).toBe("01/12/2026");
-    expect(lead.aceita_pet).toBe("Sim");
+    expect(lead.aceita_pet).toBe("Yes");
     expect(lead.tipo).toBe("Paris (França)");
     expect(lead.comodidades).toBe("Piscina, Academia");
     expect(lead.titulo).toBe("Aluguel — apartamento no Centro");
-    expect(lead.etapa).toBe("Proposta enviada");
+    expect(lead.etapa).toBe("Sent proposal");
     expect(lead.responsavel_nome).toBe("Ana Souza");
     expect(lead.responsavel_telefone).toBe("+5511999998888");
   });
@@ -218,7 +218,7 @@ describe("montarDadosDoDocumento — o negócio (#4533)", () => {
       "BRL",
     );
     expect(lead.titulo).toBe("Aluguel — apartamento no Centro");
-    expect(lead.etapa).toBe("Proposta enviada");
+    expect(lead.etapa).toBe("Sent proposal");
 
     // Sem o fixo, o campo homônimo também não toma o lugar dele: `{{lead.titulo}}`
     // significa o título do negócio, e o vazio é pendência, não outro dado.

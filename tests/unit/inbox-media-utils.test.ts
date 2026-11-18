@@ -34,7 +34,7 @@ describe("mediaFileLabel", () => {
     expect(mediaFileLabel("application/pdf", null)).toBe("PDF");
   });
   it("fallback genérico", () => {
-    expect(mediaFileLabel(null, null)).toBe("Arquivo");
-    expect(mediaFileLabel("application/octet-stream", "org/conv/msg.bin")).toBe("Arquivo");
+    expect(mediaFileLabel(null, null)).toBe("File");
+    expect(mediaFileLabel("application/octet-stream", "org/conv/msg.bin")).toBe("File");
   });
 });

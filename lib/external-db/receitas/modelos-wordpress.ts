@@ -76,26 +76,26 @@ export interface ModeloDeReceita {
  */
 export const MODELO_IMOVEIS: ModeloDeReceita = {
   id: "imoveis",
-  rotulo: "Imóveis",
+  rotulo: "Properties",
   descricao:
     "Código, preço, aluguel, condomínio, quartos, suítes, banheiros, vagas e área; bairro, cidade, tipo e finalidade.",
   post_type: "imovel",
   campos: [
-    { chave: "codigo", rotulo: "Código", meta_key: "codigo", tipo: "texto", filtro: "nenhum" },
-    { chave: "preco", rotulo: "Preço de venda", meta_key: "preco", tipo: "preco", filtro: "maximo" },
-    { chave: "aluguel", rotulo: "Aluguel", meta_key: "aluguel", tipo: "preco", filtro: "maximo" },
-    { chave: "condominio", rotulo: "Condomínio", meta_key: "condominio", tipo: "preco", filtro: "nenhum" },
-    { chave: "quartos", rotulo: "Quartos", meta_key: "quartos", tipo: "numero", filtro: "minimo" },
-    { chave: "suites", rotulo: "Suítes", meta_key: "suites", tipo: "numero", filtro: "minimo" },
-    { chave: "banheiros", rotulo: "Banheiros", meta_key: "banheiros", tipo: "numero", filtro: "nenhum" },
-    { chave: "vagas", rotulo: "Vagas", meta_key: "vagas", tipo: "numero", filtro: "minimo" },
-    { chave: "area", rotulo: "Área", meta_key: "area", tipo: "numero", filtro: "minimo" },
+    { chave: "codigo", rotulo: "Code", meta_key: "codigo", tipo: "texto", filtro: "nenhum" },
+    { chave: "preco", rotulo: "Selling price", meta_key: "preco", tipo: "preco", filtro: "maximo" },
+    { chave: "aluguel", rotulo: "Rent", meta_key: "aluguel", tipo: "preco", filtro: "maximo" },
+    { chave: "condominio", rotulo: "Condo fee", meta_key: "condominio", tipo: "preco", filtro: "nenhum" },
+    { chave: "quartos", rotulo: "Bedrooms", meta_key: "quartos", tipo: "numero", filtro: "minimo" },
+    { chave: "suites", rotulo: "Suites", meta_key: "suites", tipo: "numero", filtro: "minimo" },
+    { chave: "banheiros", rotulo: "Bathrooms", meta_key: "banheiros", tipo: "numero", filtro: "nenhum" },
+    { chave: "vagas", rotulo: "Parking spaces", meta_key: "vagas", tipo: "numero", filtro: "minimo" },
+    { chave: "area", rotulo: "Area", meta_key: "area", tipo: "numero", filtro: "minimo" },
   ],
   categorias: [
-    { chave: "bairro", rotulo: "Bairro", taxonomia: "localizacao", nivel: "filho", filtro: "contem" },
-    { chave: "cidade", rotulo: "Cidade", taxonomia: "localizacao", nivel: "raiz", filtro: "contem" },
-    { chave: "tipo", rotulo: "Tipo", taxonomia: "tipo_imovel", nivel: "qualquer", filtro: "contem" },
-    { chave: "finalidade", rotulo: "Finalidade", taxonomia: "finalidade", nivel: "qualquer", filtro: "igual" },
+    { chave: "bairro", rotulo: "Neighborhood", taxonomia: "localizacao", nivel: "filho", filtro: "contem" },
+    { chave: "cidade", rotulo: "City", taxonomia: "localizacao", nivel: "raiz", filtro: "contem" },
+    { chave: "tipo", rotulo: "Type", taxonomia: "tipo_imovel", nivel: "qualquer", filtro: "contem" },
+    { chave: "finalidade", rotulo: "Purpose", taxonomia: "finalidade", nivel: "qualquer", filtro: "igual" },
   ],
   esconder: { meta_key: "status_imovel", valores: ["vendido", "alugado"] },
 };
@@ -110,7 +110,7 @@ export const MODELO_IMOVEIS: ModeloDeReceita = {
  */
 export const MODELO_EM_BRANCO: ModeloDeReceita = {
   id: "em-branco",
-  rotulo: "Em branco",
+  rotulo: "Blank",
   descricao: "Comece do zero: escreva o tipo de post e mapeie os dados que o site guarda.",
   post_type: "",
   campos: [],

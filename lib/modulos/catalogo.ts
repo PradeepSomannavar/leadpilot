@@ -16,15 +16,14 @@ export interface ModuloCatalogo {
 export const CATALOGO_DE_MODULOS: readonly ModuloCatalogo[] = [
   {
     slug: "cadencias",
-    nome: "Cadências de e-mail",
-    descricao: "Sequências de e-mail por negócio, com envio pela instalação, descadastro e abertura somente com consentimento. Contribuição de Marcelo (@lmarceloc), PR #1738.",
+    nome: "Email sequences",
+    descricao: "Email sequences per deal, sent through the installation, with unsubscribe and open tracking only with consent. Contributed by Marcelo (@lmarceloc), PR #1738.",
   },
   {
     slug: "honorarios",
-    nome: "Honorários (advocacia)",
+    nome: "Fees (legal practice)",
     descricao:
-      "Contrato de honorários (fixo, êxito ou misto) e o calendário de parcelas, ligado ao caixa " +
-      "do núcleo. Para escritórios de advocacia que cobram por caso.",
+      "Fee contract (flat, contingency or mixed) and the installment schedule, linked to the core's cash flow. For law firms that bill by case.",
   },
   {
     // #1907 item 4 — sem esta linha `service.ts:84` recusava o slug fora do
@@ -34,28 +33,23 @@ export const CATALOGO_DE_MODULOS: readonly ModuloCatalogo[] = [
     slug: "financeiro",
     // As cinco tabelas da comanda nascem SÓ onde o módulo é instalado (ADR-0002
     // D2/D3). O texto abaixo é o que quem administra lê em `/admin/modulos`.
-    nome: "Comandas",
+    nome: "Service orders",
     descricao:
-      "A comanda do atendimento: itens, forma de pagamento, comissões e fidelidade. O caixa " +
-      "continua no sistema mesmo sem este módulo. Toda instalação anterior a esta versão " +
-      "continua com Comandas ligada.",
+      "The service tab: items, payment method, commissions and loyalty. The cash register stays in the system even without this module. Every installation older than this version keeps Tabs turned on.",
   },
   {
     slug: "lista_de_espera",
-    nome: "Lista de espera da agenda",
+    nome: "Calendar waitlist",
     descricao:
-      "Quando um horário abre, a vaga é oferecida a uma pessoa por vez, entre quem aceitou ser " +
-      "avisado. Cada empresa escolhe os prazos da oferta antes de ligar.",
+      "When a time slot opens, the spot is offered to one person at a time, among those who agreed to be notified. Each company chooses the offer deadlines before turning it on.",
   },
   {
     // #3611: volta ao catálogo junto com a tela de gestão (#3636) — antes dela,
     // instalar daria uma tabela que ninguém conseguia abrir.
     slug: "ouvidoria",
-    nome: "Ouvidoria",
+    nome: "Ombudsman",
     descricao:
-      "Registro de manifestações (reclamações, denúncias, elogios, sugestões) com protocolo " +
-      "próprio, leitura restrita a administradores e sem cartão no funil. Quem não instala " +
-      "o módulo não carrega a tabela.",
+      "Record of submissions (complaints, reports, compliments, suggestions) with their own protocol number, readable only by administrators and without a card in the pipeline. Anyone who doesn't install the module doesn't load the table.",
   },
 ];
 

@@ -46,9 +46,9 @@ describe("verificando", () => {
     const user = userEvent.setup();
     render(<TextoRetidoDaMensagem mensagemId="m1" />);
 
-    await user.click(screen.getByRole("button", { name: "Ver texto retido" }));
-    expect(screen.getByRole("status")).toHaveTextContent("Verificando permissão…");
-    expect(screen.queryByRole("button", { name: "Ver texto retido" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "View withheld text" }));
+    expect(screen.getByRole("status")).toHaveTextContent("Checking permission…");
+    expect(screen.queryByRole("button", { name: "View withheld text" })).not.toBeInTheDocument();
 
     liberar(resposta(200, { data: { texto: TEXTO_FICTICIO } }));
 
@@ -60,7 +60,7 @@ describe("verificando", () => {
     const user = userEvent.setup();
     render(<TextoRetidoDaMensagem mensagemId="m1" />);
 
-    await user.click(screen.getByRole("button", { name: "Ver texto retido" }));
+    await user.click(screen.getByRole("button", { name: "View withheld text" }));
 
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe("/api/v1/messages/m1/texto-retido");
@@ -72,15 +72,15 @@ describe("verificando", () => {
 describe("sem permissão", () => {
   it("403 vira a frase de recusa e NENHUM texto aparece", async () => {
     fetchMock.mockResolvedValue(
-      resposta(403, { error: { code: "forbidden_role", message: "Você não tem permissão para ver este texto." } }),
+      resposta(403, { error: { code: "forbidden_role", message: "You don't have permission to see this text." } }),
     );
 
     const user = userEvent.setup();
     render(<TextoRetidoDaMensagem mensagemId="m1" />);
-    await user.click(screen.getByRole("button", { name: "Ver texto retido" }));
+    await user.click(screen.getByRole("button", { name: "View withheld text" }));
 
     await waitFor(() =>
-      expect(screen.getByRole("status")).toHaveTextContent("Você não tem permissão para ver este texto"),
+      expect(screen.getByRole("status")).toHaveTextContent("You don't have permission to see this text"),
     );
     expect(screen.queryByTestId("texto-retido")).not.toBeInTheDocument();
     // Nada do que a resposta trouxe virou conteúdo na tela.
@@ -91,14 +91,14 @@ describe("sem permissão", () => {
 describe("texto indisponível", () => {
   it("409 vira 'Texto não disponível'", async () => {
     fetchMock.mockResolvedValue(
-      resposta(409, { error: { code: "texto_indisponivel", message: "Texto não disponível." } }),
+      resposta(409, { error: { code: "texto_indisponivel", message: "Text not available." } }),
     );
 
     const user = userEvent.setup();
     render(<TextoRetidoDaMensagem mensagemId="m1" />);
-    await user.click(screen.getByRole("button", { name: "Ver texto retido" }));
+    await user.click(screen.getByRole("button", { name: "View withheld text" }));
 
-    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Texto não disponível"));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Text not available"));
   });
 
   it("falha de rede não vira 'sem permissão'", async () => {
@@ -106,9 +106,9 @@ describe("texto indisponível", () => {
 
     const user = userEvent.setup();
     render(<TextoRetidoDaMensagem mensagemId="m1" />);
-    await user.click(screen.getByRole("button", { name: "Ver texto retido" }));
+    await user.click(screen.getByRole("button", { name: "View withheld text" }));
 
-    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Texto não disponível"));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Text not available"));
     expect(document.body.textContent).not.toContain("permissão para ver");
   });
 });
@@ -119,10 +119,10 @@ describe("revelado", () => {
 
     const user = userEvent.setup();
     render(<TextoRetidoDaMensagem mensagemId="m1" />);
-    await user.click(screen.getByRole("button", { name: "Ver texto retido" }));
+    await user.click(screen.getByRole("button", { name: "View withheld text" }));
 
     await waitFor(() => expect(screen.getByTestId("texto-retido")).toBeInTheDocument());
-    expect(screen.queryByRole("button", { name: "Ver texto retido" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "View withheld text" })).not.toBeInTheDocument();
   });
 
   it("200 sem texto é indisponível, não tela vazia", async () => {
@@ -130,8 +130,8 @@ describe("revelado", () => {
 
     const user = userEvent.setup();
     render(<TextoRetidoDaMensagem mensagemId="m1" />);
-    await user.click(screen.getByRole("button", { name: "Ver texto retido" }));
+    await user.click(screen.getByRole("button", { name: "View withheld text" }));
 
-    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Texto não disponível"));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Text not available"));
   });
 });

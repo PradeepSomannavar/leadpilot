@@ -239,7 +239,7 @@ const mensagem = (wamid = "wamid.SINTETICO", texto = "oi, vocês entregam?") => 
     direction: "incoming",
     text: texto,
     attachments: [],
-    sender: { phoneNumber: "+5511900000003", name: "Cliente" },
+    sender: { phoneNumber: "+5511900000003", name: "Client" },
     sentAt: "2026-10-27T12:00:00.000Z",
   },
 });

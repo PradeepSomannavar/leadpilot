@@ -176,7 +176,7 @@ describe("lerPreferenciaDeLembrete — o metadata é dado alheio", () => {
   });
 
   it("antecedência fora das que a tela oferece cai na de 1h", () => {
-    for (const torta of [0, -1, 17, 999999, "1 hora", null]) {
+    for (const torta of [0, -1, 17, 999999, "1 hour", null]) {
       const lida = lerPreferenciaDeLembrete({ lembretes_de_tarefa: { antecedencia_min: torta } });
       expect(lida.antecedencia_min).toBe(ANTCEDENCIA_PADRAO_MIN);
     }

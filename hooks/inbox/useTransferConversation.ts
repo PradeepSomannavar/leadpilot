@@ -31,7 +31,7 @@ export function useTransferConversation() {
     onSuccess: (_data, args) => {
       qc.invalidateQueries({ queryKey: ["conversations"] });
       qc.invalidateQueries({ queryKey: ["conversation", args.conversation_id] });
-      toast.success(t("Conversa transferida."));
+      toast.success(t("Conversation transferred."));
     },
   });
 }

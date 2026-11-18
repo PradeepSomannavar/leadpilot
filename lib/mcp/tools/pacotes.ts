@@ -42,44 +42,44 @@ export interface PacoteMeta {
 export const PACOTES: ReadonlyArray<PacoteMeta> = [
   {
     id: "atender",
-    rotulo: "Atender e responder",
+    rotulo: "Handle and reply",
     explicacao:
-      "O agente lê a conversa, entende o histórico e responde ao cliente sem pedir que ele repita o que já disse.",
+      "The agent reads the conversation, understands the history, and replies to the client without asking them to repeat what they already said.",
     ordem: 1,
   },
   {
     id: "vender",
-    rotulo: "Vender e mover o funil",
+    rotulo: "Sell and move the pipeline",
     explicacao:
-      "O agente registra a oportunidade, atualiza o negócio e move o cliente de etapa conforme a conversa avança.",
+      "The agent logs the opportunity, updates the deal, and moves the client through stages as the conversation progresses.",
     ordem: 2,
   },
   {
     id: "reter",
-    rotulo: "Não perder o cliente",
+    rotulo: "Never lose the client",
     explicacao:
-      "O agente agenda retornos e acompanha quem esfriou, para que nenhum interessado morra por falta de resposta.",
+      "The agent schedules follow-ups and tracks who's gone cold, so no prospect is lost for lack of a reply.",
     ordem: 3,
   },
   {
     id: "escalar",
-    rotulo: "Passar para um humano",
+    rotulo: "Hand off to a human",
     explicacao:
-      "O agente reconhece quando não é o caso dele resolver, chama uma pessoa e entrega o resumo do que já aconteceu.",
+      "The agent recognizes when it's not its job to resolve something, calls in a person, and hands over a summary of what already happened.",
     ordem: 4,
   },
   {
     id: "organizar",
-    rotulo: "Organizar a operação",
+    rotulo: "Organize the operation",
     explicacao:
-      "O agente mantém a casa em ordem: marcadores, etapas do funil, avisos automáticos e distribuição de trabalho.",
+      "The agent keeps things in order: tags, pipeline stages, automatic alerts, and work distribution.",
     ordem: 5,
   },
   {
     id: "evoluir",
-    rotulo: "Aprender e evoluir",
+    rotulo: "Learn and evolve",
     explicacao:
-      "O agente consulta o que a empresa já sabe, aprende com os atendimentos e sugere melhorias para você aprovar.",
+      "The agent checks what the company already knows, learns from conversations, and suggests improvements for you to approve.",
     ordem: 6,
   },
 ] as const;
@@ -93,20 +93,20 @@ export interface RiscoMeta {
 export const RISCOS: ReadonlyArray<RiscoMeta> = [
   {
     id: "seguro",
-    rotulo: "Só consulta",
-    explicacao: "O agente apenas lê a informação. Nada muda no sistema.",
+    rotulo: "View only",
+    explicacao: "The agent only reads information. Nothing changes in the system.",
   },
   {
     id: "atencao",
-    rotulo: "Altera dados",
+    rotulo: "Changes data",
     explicacao:
-      "O agente muda alguma coisa no sistema. Você consegue ver o que mudou e desfazer pela tela.",
+      "The agent changes something in the system. You can see what changed and undo it from the screen.",
   },
   {
     id: "critico",
-    rotulo: "Efeito que não dá para desfazer",
+    rotulo: "Effect that can't be undone",
     explicacao:
-      "O agente faz algo que sai do sistema ou não volta atrás — como falar com o cliente de verdade. Precisa ser ligado por você, uma a uma.",
+      "The agent does something that leaves the system or can't be undone — like actually talking to the client. It must be turned on by you, one at a time.",
   },
 ] as const;
 

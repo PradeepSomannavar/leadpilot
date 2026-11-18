@@ -106,7 +106,7 @@ test.describe("aviso à equipe pelo número oficial", () => {
     test.setTimeout(300_000);
     creds = { ...creds, ...(await loginComoAdmin(page, creds)) };
     await page.goto("/app/ai/cases/avisos");
-    await expect(page.getByRole("heading", { name: "Aviso no WhatsApp" })).toBeVisible({ timeout: ESPERA });
+    await expect(page.getByRole("heading", { name: "WhatsApp alert" })).toBeVisible({ timeout: ESPERA });
 
     // ─── 1. o número oficial aparece, marcado pelo que ele faz ──────────────
     await page.locator("#telefone").fill(NUMERO_DA_EQUIPE);
@@ -131,7 +131,7 @@ test.describe("aviso à equipe pelo número oficial", () => {
 
     // ─── 3. salva, e o banco guarda o modelo DESTA conexão ──────────────────
     await page.getByRole("button", { name: /^Salvar$/ }).click();
-    await expect(page.getByText("Aviso salvo.").first()).toBeVisible({ timeout: ESPERA });
+    await expect(page.getByText("Alert saved.").first()).toBeVisible({ timeout: ESPERA });
     const salvo = await admin
       .from("config_aviso_de_caso")
       .select("channel_session_id, modelo_id")
@@ -173,7 +173,7 @@ test.describe("aviso à equipe pelo número oficial", () => {
     await expect(page.locator("#conexao")).toContainText(NOME_DA_CONEXAO);
     await expect(page.getByTestId("conexao-sem-modelo")).toBeVisible();
     await expect(page.getByRole("button", { name: /^Salvar$/ })).toBeDisabled();
-    await expect(page.getByRole("switch", { name: "Receber avisos no WhatsApp" })).toBeDisabled();
+    await expect(page.getByRole("switch", { name: "Receive alerts on WhatsApp" })).toBeDisabled();
     await captura(page, "40-modelo-em-revisao-trava");
 
     // ─── 6. no telefone, sem rolagem para o lado ────────────────────────────

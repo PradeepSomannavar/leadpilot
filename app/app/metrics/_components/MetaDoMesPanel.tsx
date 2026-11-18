@@ -65,7 +65,7 @@ export function MetaDoMesPanel({ estado, periodo, metas, podeConfigurar, valores
     <Card>
       <CardHeader>
         <CardTitle className="text-base">
-          {t("Meta do mês")}
+          {t("Monthly goal")}
           {mes ? ` · ${mes}` : ""}
         </CardTitle>
       </CardHeader>
@@ -74,7 +74,7 @@ export function MetaDoMesPanel({ estado, periodo, metas, podeConfigurar, valores
           <div
             className="flex flex-col gap-2"
             aria-busy="true"
-            aria-label={t("Carregando a meta do mês")}
+            aria-label={t("Loading the monthly goal")}
           >
             <Skeleton className="h-4 w-48" />
             <Skeleton className="h-2 w-full" />
@@ -84,7 +84,7 @@ export function MetaDoMesPanel({ estado, periodo, metas, podeConfigurar, valores
         {estado === "erro" ? (
           <p className="text-sm text-muted-foreground">
             {t(
-              "Não consegui carregar a meta do mês — isto é uma falha de leitura, não a ausência de meta.",
+              "I couldn't load the monthly goal — this is a read failure, not the absence of a goal.",
             )}
           </p>
         ) : null}
@@ -92,11 +92,11 @@ export function MetaDoMesPanel({ estado, periodo, metas, podeConfigurar, valores
         {estado === "vazio" ? (
           <div className="flex flex-col gap-2">
             <p className="text-sm text-muted-foreground">
-              {t("Nenhuma meta cadastrada para este mês.")}
+              {t("No goal registered for this month.")}
             </p>
             <p className="text-sm text-muted-foreground">
               {t(
-                "Defina a meta em Configurações › Meta de vendas para ver aqui o quanto já foi feito e o quanto falta.",
+                "Set the goal in Settings › Sales goal to see here how much has been done and how much is left.",
               )}
             </p>
             {podeConfigurar ? (
@@ -104,11 +104,11 @@ export function MetaDoMesPanel({ estado, periodo, metas, podeConfigurar, valores
                 href="/app/settings/metas"
                 className="text-sm font-medium text-primary underline-offset-4 hover:underline"
               >
-                {t("Definir a meta")}
+                {t("Set the goal")}
               </Link>
             ) : (
               <p className="text-sm text-muted-foreground">
-                {t("Só quem administra a empresa define a meta.")}
+                {t("Only whoever manages the company sets the goal.")}
               </p>
             )}
           </div>
@@ -119,10 +119,10 @@ export function MetaDoMesPanel({ estado, periodo, metas, podeConfigurar, valores
               <div key={m.id} className="flex flex-col gap-2">
                 <div className="flex items-center justify-between gap-3">
                   <span className="truncate text-sm">
-                    {m.escopo === "funil" ? (m.pipeline_nome ?? t("Funil")) : t("Empresa")}
+                    {m.escopo === "funil" ? (m.pipeline_nome ?? t("Pipeline")) : t("Business")}
                   </span>
                   <span className="shrink-0 text-sm tabular-nums">
-                    <span data-meta="percentual">{m.percentual}%</span> {t("da meta")}
+                    <span data-meta="percentual">{m.percentual}%</span> {t("of the goal")}
                   </span>
                 </div>
 
@@ -141,22 +141,22 @@ export function MetaDoMesPanel({ estado, periodo, metas, podeConfigurar, valores
                     <span className="tabular-nums" data-meta="realizado">
                       {m.realizado}
                     </span>{" "}
-                    {t("de")}{" "}
+                    {t("of")}{" "}
                     <span className="tabular-nums" data-meta="alvo">
                       {m.alvo}
                     </span>{" "}
-                    {t("Vendas ganhas")}
+                    {t("Won sales")}
                   </span>
                   <span>
                     {m.atingida ? (
-                      t("Meta atingida.")
+                      t("Goal reached.")
                     ) : (
                       <>
-                        {t("Faltam")}{" "}
+                        {t("Remaining")}{" "}
                         <span className="tabular-nums" data-meta="falta">
                           {m.falta}
                         </span>{" "}
-                        {t("para a meta")}
+                        {t("to the goal")}
                       </>
                     )}
                   </span>
@@ -179,14 +179,14 @@ export function MetaDoMesPanel({ estado, periodo, metas, podeConfigurar, valores
               >
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                   <span>
-                    <span className="text-muted-foreground">{t("Vendido único")}: </span>
+                    <span className="text-muted-foreground">{t("One-time sold")}: </span>
                     <span className="tabular-nums" data-valores="unico">
                       {formatValorDoNegocio(balde.unico_centavos, balde.moeda ?? MOEDA_PADRAO)}
                     </span>
                   </span>
                   <span>
                     <span className="text-muted-foreground">
-                      {t("Recorrência nova (mensal)")}:{" "}
+                      {t("New recurring (monthly)")}:{" "}
                     </span>
                     <span className="tabular-nums" data-valores="recorrente-mensal">
                       {formatValorDoNegocio(
@@ -194,20 +194,20 @@ export function MetaDoMesPanel({ estado, periodo, metas, podeConfigurar, valores
                         balde.moeda ?? MOEDA_PADRAO,
                       )}
                     </span>
-                    <span className="text-muted-foreground">{t("/mês")}</span>
+                    <span className="text-muted-foreground">{t("/month")}</span>
                   </span>
                 </div>
                 <span className="text-xs text-muted-foreground" data-valores="com-recorrencia">
                   {balde.negocios_com_recorrencia}{" "}
                   {balde.negocios_com_recorrencia === 1
-                    ? t("negócio com recorrência")
-                    : t("negócios com recorrência")}
+                    ? t("deal with recurring revenue")
+                    : t("deals with recurring revenue")}
                 </span>
               </div>
             ))}
             {valores.truncado ? (
               <p className="text-xs text-muted-foreground" data-valores="piso">
-                {t("Leitura parcial: as parcelas somam o que foi lido no período.")}
+                {t("Partial read: the parts add up what was read in the period.")}
               </p>
             ) : null}
           </div>

@@ -104,11 +104,11 @@ interface Props {
 
 /** Mensagem por código de recusa da rota. */
 const ERRO_EM_PORTUGUES: Record<string, string> = {
-  unauthenticated: "Sua sessão expirou. Entre de novo para trocar o logo.",
-  forbidden_role: "Você não tem permissão para trocar este logo.",
-  forbidden_tenant: "Nenhuma empresa ativa nesta sessão.",
-  mfa_required: "Confirme o segundo fator nesta sessão e tente de novo.",
-  rate_limited: "Muitas trocas seguidas. Tente de novo em alguns minutos.",
+  unauthenticated: "Your session expired. Sign in again to change the logo.",
+  forbidden_role: "You don't have permission to change this logo.",
+  forbidden_tenant: "No active company in this session.",
+  mfa_required: "Confirm the second factor in this session and try again.",
+  rate_limited: "Too many changes in a row. Try again in a few minutes.",
 };
 
 /**
@@ -122,7 +122,7 @@ const ERRO_EM_PORTUGUES: Record<string, string> = {
  * aplica de verdade (`app/api/v1/marca/logo/route.ts`).
  */
 const RAZAO_DO_TETO =
-  "O logo precisa ter até 512 KB. Arquivo maior vai inteiro para o navegador em toda página.";
+  "The logo needs to be up to 512 KB. A larger file goes entirely to the browser on every page.";
 
 export function CampoDeLogo({
   escopo,
@@ -245,7 +245,7 @@ export function CampoDeLogo({
     } | null;
     const codigo = corpo?.error?.code ?? "";
     return t(
-      ERRO_EM_PORTUGUES[codigo] ?? corpo?.error?.message ?? "Não consegui trocar o logo agora.",
+      ERRO_EM_PORTUGUES[codigo] ?? corpo?.error?.message ?? "Couldn't change the logo right now.",
     );
   }
 
@@ -287,7 +287,7 @@ export function CampoDeLogo({
         toast.error(await razaoDaFalha(resposta));
         return;
       }
-      toast.success(t("Logo atualizado."));
+      toast.success(t("Logo updated."));
       const gravado = await logoDaResposta(resposta);
       if (gravado !== undefined) {
         if (tema === "escuro") setLogoEscuroGravado(gravado);
@@ -312,7 +312,7 @@ export function CampoDeLogo({
         toast.error(await razaoDaFalha(resposta));
         return;
       }
-      toast.success(t("Logo removido."));
+      toast.success(t("Logo removed."));
       // A rota devolve `logo_url: null` — "esta camada ficou sem logo próprio" —,
       // e é isso que faz a prévia cair no herdado sem esperar o refresh.
       const gravado = await logoDaResposta(resposta);
@@ -357,20 +357,20 @@ export function CampoDeLogo({
               onClick={() => void remover()}
               disabled={enviando}
             >
-              {t("Remover")}
+              {t("Remove")}
             </Button>
           ) : null}
         </div>
         <p className="text-xs text-text-muted">
-          {t("PNG ou JPG, até")} {Math.round(TAMANHO_MAXIMO_DO_LOGO / 1024)}{" "}
+          {t("PNG or JPG, up to")} {Math.round(TAMANHO_MAXIMO_DO_LOGO / 1024)}{" "}
           {t(
-            "KB. Prefira fundo transparente. SVG não é aceito: ele pode executar código quando aberto direto pelo endereço da imagem.",
+            "KB. Prefer a transparent background. SVG is not accepted: it can run code when opened directly from the image's address.",
           )}
         </p>
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor={`logo-escuro-${escopo}`}>{t("Logo para o tema escuro (opcional)")}</Label>
+        <Label htmlFor={`logo-escuro-${escopo}`}>{t("Logo for dark theme (optional)")}</Label>
         <div className="flex flex-wrap items-center gap-3">
           <input
             id={`logo-escuro-${escopo}`}
@@ -391,13 +391,13 @@ export function CampoDeLogo({
               onClick={() => void remover("escuro")}
               disabled={enviando}
             >
-              {t("Remover logo escuro")}
+              {t("Remove dark logo")}
             </Button>
           ) : null}
         </div>
         <p className="text-xs text-text-muted">
           {t(
-            "Use uma versão legível sobre fundo escuro. Ela aparece sem moldura branca. Sem ela, o logo padrão mantém a proteção de contraste. PNG ou JPG, até 512 KB.",
+            "Use a version that's readable on a dark background. It appears without a white frame. Without it, the default logo keeps the contrast protection. PNG or JPG, up to 512 KB.",
           )}
         </p>
       </div>
@@ -410,28 +410,28 @@ export function CampoDeLogo({
             subir, até o refresh chegar (ou para sempre, quando ele é abortado).
           */}
           {logoGravado
-            ? t("Como o logo aparece nas duas aparências do sistema:")
-            : `${t("Sem logo próprio, o sistema usa o logo")} ${t(origemDoHerdado)}. ${t("Assim ele aparece:")}`}
+            ? t("How the logo looks in the system's two appearances:")
+            : `${t("With no logo of its own, the system uses the logo")} ${t(origemDoHerdado)}. ${t("Here's how it looks:")}`}
         </p>
         <div className="grid gap-3 sm:grid-cols-2">
           {(
             [
-              { rotulo: t("Aparência clara"), fundo: SUPERFICIE_CLARA },
-              { rotulo: t("Aparência escura"), fundo: SUPERFICIE_ESCURA },
+              { rotulo: t("Light appearance"), fundo: SUPERFICIE_CLARA },
+              { rotulo: t("Dark appearance"), fundo: SUPERFICIE_ESCURA },
             ] as const
           ).map(({ rotulo, fundo }) => (
             <div key={rotulo} className="space-y-1">
               <div
-                data-previa-do-logo={rotulo === t("Aparência clara") ? "claro" : "escuro"}
+                data-previa-do-logo={rotulo === t("Light appearance") ? "claro" : "escuro"}
                 className="flex h-24 items-center justify-center rounded-sm border border-border px-4"
                 style={{ backgroundColor: fundo }}
               >
-                {(rotulo === t("Aparência escura") ? escuroEmVigor || emVigor : emVigor) ? (
+                {(rotulo === t("Dark appearance") ? escuroEmVigor || emVigor : emVigor) ? (
                   // A arte específica dispensa a moldura; o logo único conserva
                   // a proteção do #659. A prévia simula ambos os temas lado a lado.
                   <span
                     className={
-                      rotulo === t("Aparência escura") && !escuroEmVigor
+                      rotulo === t("Dark appearance") && !escuroEmVigor
                         ? "rounded-md bg-white px-2 py-1 shadow-sm"
                         : undefined
                     }
@@ -445,7 +445,7 @@ export function CampoDeLogo({
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={
-                        (rotulo === t("Aparência escura") ? escuroEmVigor || emVigor : emVigor) ??
+                        (rotulo === t("Dark appearance") ? escuroEmVigor || emVigor : emVigor) ??
                         undefined
                       }
                       alt={nomeEmVigor}

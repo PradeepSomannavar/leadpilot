@@ -61,15 +61,15 @@ function narra(
 ): { tipo: ActivityType; reason: string } | null {
   if (de === para) return null;
   if (para === "em_risco" && (de === "em_dia" || de === null)) {
-    return { tipo: "lead_cooled", reason: "Sem resposta além do prazo deste estágio" };
+    return { tipo: "lead_cooled", reason: "No response past this stage's deadline" };
   }
   if (para === "critico") {
     // Vale linha mesmo vindo de `em_risco`: passar de "esfriando" a "parado há
     // muito tempo" é a mudança que decide se alguém liga hoje ou semana que vem.
-    return { tipo: "lead_cooled", reason: "Parado há muito tempo — sem resposta" };
+    return { tipo: "lead_cooled", reason: "Stalled for a long time — no response" };
   }
   if (para === "em_dia" && de !== null && de !== "em_dia") {
-    return { tipo: "lead_reactivated", reason: "Voltou a ter movimento" };
+    return { tipo: "lead_reactivated", reason: "Started moving again" };
   }
   return null;
 }

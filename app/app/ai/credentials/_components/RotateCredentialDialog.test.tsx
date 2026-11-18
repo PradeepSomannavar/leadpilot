@@ -55,11 +55,11 @@ describe("RotateCredentialDialog — depois de trocar a chave", () => {
       </QueryClientProvider>,
     );
 
-    fireEvent.change(screen.getByLabelText("Nova chave (opcional)"), {
+    fireEvent.change(screen.getByLabelText("New key (optional)"), {
       target: { value: "apikey_0123456789abcdef" },
     });
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
     });
     expect(api.patch).toHaveBeenCalledTimes(1);
 

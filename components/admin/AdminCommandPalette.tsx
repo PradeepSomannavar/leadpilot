@@ -37,10 +37,10 @@ export function AdminCommandPalette({
       onOpenChange={onOpenChange}
       destinos={destinos}
       grupos={ADMIN_GROUPS}
-      titulo={t("Buscar telas da instalação")}
-      rotuloLista={t("Telas da instalação")}
+      titulo={t("Search installation screens")}
+      rotuloLista={t("Installation screens")}
       placeholder={t(
-        "Buscar telas da instalação (ex: credenciais, smtp, módulos, lgpd)...",
+        "Search installation screens (e.g. credentials, smtp, modules, lgpd)...",
       )}
     />
   );

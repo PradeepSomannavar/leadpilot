@@ -131,7 +131,7 @@ describe("NovoMaterialDialog — o tipo escolhido é o tipo enviado", () => {
     );
 
     fireEvent.click(screen.getByTestId("material-tipo-documento"));
-    fireEvent.change(screen.getByTestId("material-nome"), { target: { value: "Política" } });
+    fireEvent.change(screen.getByTestId("material-nome"), { target: { value: "Policy" } });
     fireEvent.change(screen.getByTestId("material-conteudo"), {
       target: { value: "# Política de troca\n\nAceitamos em 30 dias." },
     });
@@ -239,7 +239,7 @@ describe("KnowledgeSourceCard — só oferece controle onde existe ação", () =
     // não tem, e o pior desfecho de um botão chamado "editar".
     render(
       <KnowledgeSourceCard
-        source={material({ source_type: "documento", name: "Política de troca" })}
+        source={material({ source_type: "documento", name: "Exchange policy" })}
         usadoPor={[]}
         onReindex={() => {}}
         onArquivar={() => {}}
@@ -295,7 +295,7 @@ describe("KnowledgeSourceCard — só oferece controle onde existe ação", () =
         onMudou={() => {}}
       />,
     );
-    expect(screen.getByText("Esperando a chave")).toBeInTheDocument();
+    expect(screen.getByText("Waiting for the key")).toBeInTheDocument();
     expect(screen.getByText(/Por que não entrou/)).toBeInTheDocument();
   });
 });
@@ -341,7 +341,7 @@ describe("ChaveDeConhecimento — o beco vira saída", () => {
     await waitFor(() => expect(spy).toHaveBeenCalledTimes(1));
     expect(corpoEnviado(spy)).toMatchObject({
       provider: "openrouter",
-      label: "Chave da OpenRouter",
+      label: "OpenRouter key",
       api_key: "chave-ficticia-openrouter",
     });
   });
@@ -368,7 +368,7 @@ describe("ChaveDeConhecimento — quem prepara a base", () => {
     fireEvent.click(screen.getByTestId("conhecimento-chave-salvar"));
 
     await waitFor(() => expect(spy).toHaveBeenCalledTimes(1));
-    expect(corpoEnviado(spy)).toMatchObject({ provider: "google", label: "Chave do Google" });
+    expect(corpoEnviado(spy)).toMatchObject({ provider: "google", label: "Google key" });
   });
 
   it("o aviso de que a base é refeita vem ANTES: nada é enviado até confirmar", async () => {
@@ -423,10 +423,10 @@ describe("ChaveDeConhecimento — quem prepara a base", () => {
       />,
     );
     expect(screen.getByTestId("conhecimento-sem-chave")).toHaveTextContent(
-      "A base é preparada pelo Google, e a chave do Google não está mais utilizável",
+      "The knowledge base is prepared by Google, and the Google key is no longer usable",
     );
     expect(screen.getByTestId("conhecimento-trocar-provedor")).toHaveTextContent(
-      "Trocar para a OpenAI",
+      "Switch to OpenAI",
     );
     fireEvent.click(screen.getByTestId("conhecimento-cadastrar-chave"));
     expect(screen.getByTestId("conhecimento-provedor-google")).toBeChecked();
@@ -436,7 +436,7 @@ describe("ChaveDeConhecimento — quem prepara a base", () => {
     render(<ChaveDeConhecimento estado={CHAVE_OK} onChaveCadastrada={() => {}} />);
     expect(screen.queryByTestId("conhecimento-trocar-provedor")).toBeNull();
     expect(screen.getByTestId("conhecimento-provedor")).toHaveTextContent(
-      "Para usar o Google, cadastre a chave dele em",
+      "To use Google, register its key in",
     );
   });
 });

@@ -52,7 +52,7 @@ function montarMundoDeAssistente(opts: MundoOpts = {}) {
       full_name: "Test User",
       avatar_url: null,
       is_platform_admin: false,
-      idioma: "pt-BR",
+      idioma: "en",
       organizations: [],
     },
     org: { orgId: ORG_ID, name: "Test Org", role: "agent" },
@@ -61,7 +61,7 @@ function montarMundoDeAssistente(opts: MundoOpts = {}) {
   const proposta = {
     id: PROPOSAL_ID,
     titulo: "Proposta Teste",
-    condicoes: "30 dias",
+    condicoes: "30 days",
     valid_until: "2026-12-31",
     briefing_json: opts.briefingJson ?? null,
     status: opts.status ?? "rascunho",

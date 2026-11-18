@@ -705,7 +705,7 @@ export function scenarioContext(
     context: {
       lead_id: '',
       contact: {
-        name: contact?.name ?? 'Teste',
+        name: contact?.name ?? 'Test',
         phone: contact?.phone ?? null,
         email: null,
         tags: [],

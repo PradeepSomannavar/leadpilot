@@ -33,12 +33,12 @@ const base: EntradaDaEstrategia = {
 };
 
 describe("complementar: a oferta de automação ao lado do site", () => {
-  const FRASE_CRM = "Além do site, o atendimento automatizado responde quem chama fora de hora, sem trocar ninguém da equipe.";
-  const FRASE_N8N = "Além do site, as automações tiram o trabalho repetido, sem trocar ninguém da equipe.";
+  const FRASE_CRM = "Beyond the website, automated support answers people who reach out after hours, without replacing anyone on the team.";
+  const FRASE_N8N = "Beyond the website, automations remove repetitive work, without replacing anyone on the team.";
 
   it("agregador (só rede social) com automação de CRM traz a frase do atendimento fora de hora", () => {
     const e = montarEstrategia({ ...base, classe: "agregador", ofertas: ["site", "automacao_crm"], numAvaliacoes: 20 });
-    expect(e.cenario).toBe("Só rede social");
+    expect(e.cenario).toBe("Social media only");
     expect(e.complementar).toBe(FRASE_CRM);
   });
 
@@ -60,21 +60,21 @@ describe("complementar: a oferta de automação ao lado do site", () => {
 
   it("'Site ok, demanda alta' continua igual: automação já é o ângulo, complementar null", () => {
     const e = montarEstrategia({ ...base, classe: "site-ok", ofertas: ["site", "automacao_crm"], numAvaliacoes: 120 });
-    expect(e.cenario).toBe("Site ok, demanda alta");
+    expect(e.cenario).toBe("Site OK, high demand");
     expect(e.angulo).toContain("automação");
     expect(e.complementar).toBeNull();
   });
 
   it("verificação provisória não ganha complementar, mesmo com automação marcada", () => {
     const e = montarEstrategia({ ...base, classe: "fora-do-ar", provisorio: true, ofertas: ["automacao_crm"] });
-    expect(e.cenario).toBe("Verificação pendente");
+    expect(e.cenario).toBe("Verification pending");
     expect(e.complementar).toBeNull();
   });
 
   it("o campo existe em todo ramo, inclusive no 'Site ok' sem volume", () => {
     const e = montarEstrategia({ ...base, classe: "site-ok", ofertas: ["automacao_crm"], numAvaliacoes: 10 });
-    expect(e.cenario).toBe("Site ok");
-    expect(e.complementar).toBe("O atendimento automatizado responde quem chama fora de hora, sem trocar ninguém da equipe.");
+    expect(e.cenario).toBe("Site OK");
+    expect(e.complementar).toBe("Automated support answers people who reach out after hours, without replacing anyone on the team.");
     expect(montarEstrategia({ ...base, classe: "site-ok", ofertas: ["site"], numAvaliacoes: 10 })).toHaveProperty(
       "complementar",
       null,
@@ -95,7 +95,7 @@ describe("complementar: a oferta de automação ao lado do site", () => {
 describe("estrategia-site", () => {
   it("sem-site com Instagram vende complemento, não substituto", () => {
     const e = montarEstrategia(base);
-    expect(e.cenario).toBe("Sem site");
+    expect(e.cenario).toBe("No website");
     expect(e.angulo).toContain("complemento");
     // O checklist NÃO vira gancho (#3723): `falta-*` é melhoria, não defeito
     // medido — e o gancho antigo mandava citar uma delas na primeira mensagem.
@@ -119,25 +119,25 @@ describe("estrategia-site", () => {
 
   it("fora-do-ar abre como aviso de cortesia", () => {
     const e = montarEstrategia({ ...base, classe: "fora-do-ar" });
-    expect(e.cenario).toBe("Site fora do ar");
+    expect(e.cenario).toBe("Website down");
     expect(e.angulo).toContain("cortesia");
   });
 
   it("site-ok sem automação é prioridade baixa sem objeções", () => {
     const e = montarEstrategia({ ...base, classe: "site-ok" });
-    expect(e.cenario).toBe("Site ok");
+    expect(e.cenario).toBe("Site OK");
     expect(e.objecoes).toEqual([]);
   });
 
   it("site-ok com volume alto e automação vira dor de atendimento", () => {
     const e = montarEstrategia({ ...base, classe: "site-ok", ofertas: ["automacao_crm"] });
-    expect(e.cenario).toBe("Site ok, demanda alta");
+    expect(e.cenario).toBe("Site OK, high demand");
     expect(e.angulo).toContain("atendimento");
   });
 
   it("default sem ofertas comporta-se como site", () => {
     const e = montarEstrategia({ ...base, ofertas: [] });
-    expect(e.cenario).toBe("Sem site");
+    expect(e.cenario).toBe("No website");
   });
 
   it("follow-up conta elemento novo e não repete argumento", () => {
@@ -147,8 +147,8 @@ describe("estrategia-site", () => {
   });
 
   it("vocabulário por nicho com fallback", () => {
-    expect(vocabularioDoNicho("Clínica de Estética")).toBe("agenda de pacientes");
-    expect(vocabularioDoNicho("RESTAURANTE")).toBe("reservas e pedidos");
+    expect(vocabularioDoNicho("Clínica de Estética")).toBe("patient scheduling");
+    expect(vocabularioDoNicho("RESTAURANTE")).toBe("reservations and orders");
     expect(vocabularioDoNicho("nicho estranho")).toContain("nicho estranho");
     expect(normalizarNicho("Clínica")).toBe("clinica");
   });
@@ -162,26 +162,26 @@ describe("estrategia-site", () => {
     // automação pesa avaliações e alivia o site
     const auto = pontuarCandidato(4.2, 150, "site-ok", "automacao_crm");
     expect(auto.valor).toBe(8 + 60 + 14);
-    expect(pontuarCandidato(null, null, "agregador").motivo).toContain("sem site próprio");
+    expect(pontuarCandidato(null, null, "agregador").motivo).toContain("no website of their own");
   });
 
   it("provisório não gera ângulo, não é citado e pesa neutro", () => {
     const e = montarEstrategia({ ...base, classe: "fora-do-ar", provisorio: true });
-    expect(e.cenario).toBe("Verificação pendente");
+    expect(e.cenario).toBe("Verification pending");
     expect(e.ganchos).toEqual([]);
     const dados = montarDadosDeAbordagem(
       { name: "Vitta", category: "Estética", address: "Rua X", website: "https://x.com", rating: 5, socials: [] },
       { classe: "fora-do-ar", problemas: ["fora-do-ar"], conteudo_resumo: "x", provisorio: true, verificado_em: "2026-10-10T12:00:00.000Z" },
     );
-    expect(dados["Auditoria"]).toBeUndefined();
+    expect(dados["Audit"]).toBeUndefined();
     const score = pontuarCandidato(5.0, 120, "fora-do-ar", "site", true);
     expect(score.valor).toBe(40 + 30 + 18);
-    expect(score.motivo).toContain("verificação pendente");
+    expect(score.motivo).toContain("verification pending");
   });
 
   it("não medido não gera ângulo, não é citado e pesa neutro", () => {
     const e = montarEstrategia({ ...base, classe: "nao-medido", problemas: ["medicao-bloqueada"] });
-    expect(e.cenario).toBe("Site não medido");
+    expect(e.cenario).toBe("Website not measured");
     expect(e.ganchos).toEqual([]);
     expect(e.objecoes).toEqual([]);
     expect(e.angulo).toContain("NÃO há defeito medido");
@@ -196,12 +196,12 @@ describe("estrategia-site", () => {
       },
     );
     // Definitivo, mas NÃO medido: nem o campo Auditoria, nem o resumo raspado.
-    expect(dados["Auditoria"]).toBeUndefined();
+    expect(dados["Audit"]).toBeUndefined();
     expect(dados["Detalhe"]).toBeUndefined();
     const score = pontuarCandidato(5.0, 120, "nao-medido", "site");
     expect(score.valor).toBe(40 + 30 + 18);
-    expect(score.motivo).not.toContain("site com problemas");
-    expect(pontuarCandidato(null, null, "nao-medido").motivo).toBe("site não medido");
+    expect(score.motivo).not.toContain("website with problems");
+    expect(pontuarCandidato(null, null, "nao-medido").motivo).toBe("website not measured");
   });
 
   it("rótulos cobrem todas as classes e itens (Record fechado)", () => {
@@ -226,16 +226,16 @@ describe("estrategia-site", () => {
       { name: "Vitta", category: "Estética", address: "Rua X", website: "https://x.com", rating: 5, socials: ["https://instagram.com/x"] },
       { classe: "fora-do-ar", problemas: ["fora-do-ar"], conteudo_resumo: "Título: Vitta", provisorio: false, verificado_em: "2026-10-10T12:00:00.000Z" },
     );
-    expect(dados["Empresa"]).toBe("Vitta");
-    expect(dados["Site"]).toBe("https://x.com");
-    expect(dados["Auditoria"]).toContain("Site fora do ar");
-    expect(dados["Auditoria"]).toContain("verificado em 10/10/2026");
+    expect(dados["Business"]).toBe("Vitta");
+    expect(dados["Website"]).toBe("https://x.com");
+    expect(dados["Audit"]).toContain("Website down");
+    expect(dados["Audit"]).toContain("verificado em 10/10/2026");
     expect(dados["Detalhe"]).toBe("Título: Vitta");
     const semSite = montarDadosDeAbordagem(
       { name: "V", category: null, address: null, website: null, rating: null, socials: [] },
       null,
     );
-    expect(semSite["Auditoria"]).toBeUndefined();
+    expect(semSite["Audit"]).toBeUndefined();
     expect(instrucaoDeAbordagemFria("Oi", "Q").length).toBeGreaterThan("Oi".length);
   });
 

@@ -94,7 +94,7 @@ describe("caixas de seleção da lista de contatos", () => {
     renderLista();
     expect(screen.getByText("Joana Prado")).toBeInTheDocument();
     expect(caixas()).toHaveLength(0);
-    expect(screen.queryByRole("button", { name: "Selecionar todos os contatos visíveis" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Select all visible contacts" })).toBeNull();
   });
 
   // Abaixo de `md` o cabeçalho da tabela some (lista em cartão), e com ele a
@@ -102,7 +102,7 @@ describe("caixas de seleção da lista de contatos", () => {
   it("o botão 'Selecionar todos' do celular marca todas as linhas", async () => {
     const user = userEvent.setup();
     renderLista();
-    await user.click(screen.getByRole("button", { name: "Selecionar todos os contatos visíveis" }));
+    await user.click(screen.getByRole("button", { name: "Select all visible contacts" }));
     expect(caixas()).toHaveLength(3);
     for (const caixa of caixas()) expect(caixa).toHaveAttribute("aria-checked", "true");
   });

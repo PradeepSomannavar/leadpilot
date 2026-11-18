@@ -129,7 +129,7 @@ test.describe("Lote 12 — #915 compromisso que cruza a borda da janela", () => 
       organization_id: c.org_id,
       connection_id: conexaoId,
       external_calendar_id: `qa.l12.${S}@gmail.test`,
-      name: "Pessoal",
+      name: "Personal",
       is_primary: true,
       counts_for_conflicts: true,
       is_destination: false,
@@ -218,7 +218,7 @@ test.describe("Lote 12 — #915 compromisso que cruza a borda da janela", () => 
     }
 
     const texto = await page.locator("main").innerText();
-    registra(`#915 · a tela contém "Ocupado" = ${texto.includes("Ocupado")}`);
+    registra(`#915 · a tela contém "Ocupado" = ${texto.includes("Busy")}`);
     registra(`#915 · a tela contém o título sensível "SEGREDO ${S}" = ${texto.includes(`SEGREDO ${S}`)}`);
     expect(texto, "o título do evento do Google não pode chegar à tela").not.toContain(`SEGREDO ${S}`);
     expect(corpoRota, "nem à rota").not.toContain(`SEGREDO ${S}`);
@@ -285,13 +285,13 @@ test.describe("Lote 12 — #907 o nome editado vence o nome do perfil do WhatsAp
     await captura(page, "907-05-ficha-com-nome-do-whatsapp");
 
     // Editar PELA TELA — nada de PATCH direto.
-    await page.getByRole("button", { name: "Editar", exact: true }).first().click();
+    await page.getByRole("button", { name: "Edit", exact: true }).first().click();
     await expect(page.locator("#ec-name")).toBeVisible({ timeout: 30_000 });
     await page.locator("#ec-name").fill(`Maria Silva ${S}`);
     const resposta = page.waitForResponse(
       (r) => r.url().includes(`/contacts/${contatoId}`) && r.request().method() === "PATCH",
     );
-    await page.getByRole("button", { name: "Salvar", exact: true }).click();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
     const r = await resposta;
     registra(`#907 · PATCH do nome = ${r.status()}`);
     expect(r.status()).toBe(200);

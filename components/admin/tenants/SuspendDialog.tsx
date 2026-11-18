@@ -20,7 +20,7 @@ import { useT } from "@/hooks/i18n/useT";
 // Schema
 // ---------------------------------------------------------------------------
 
-const reasonSchema = z.string().min(10, "Mínimo 10 caracteres").max(500, "Máximo 500 caracteres");
+const reasonSchema = z.string().min(10, "Minimum 10 characters").max(500, "Maximum 500 characters");
 
 // ---------------------------------------------------------------------------
 // Props
@@ -59,7 +59,7 @@ export function SuspendDialog({
   function handleConfirm() {
     const parsed = reasonSchema.safeParse(reason);
     if (!parsed.success) {
-      setError(t(parsed.error.issues[0]?.message ?? "Razão inválida"));
+      setError(t(parsed.error.issues[0]?.message ?? "Invalid reason"));
       return;
     }
     suspend.mutate(
@@ -85,7 +85,7 @@ export function SuspendDialog({
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>
-            {t("Suspender tenant")}
+            {t("Suspend tenant")}
             {/* O ALVO da suspensão, na linha de cima: este diálogo abre a partir
                 da listagem (#2778) e quem opera 20 tenants precisa ver quem vai
                 ser suspenso antes de confirmar. */}
@@ -93,21 +93,21 @@ export function SuspendDialog({
           </AlertDialogTitle>
           <AlertDialogDescription>
             {t(
-              "A empresa perde o acesso, e a IA, os envios e as automações dela param. Mensagens na fila e tarefas agendadas são descartadas e não saem ao reativar; os follow-ups em andamento retomam de onde pararam. As mensagens que chegarem continuam gravadas.",
+              "The company loses access, and its AI, sends and automations stop. Queued messages and scheduled tasks are discarded and don't go out on reactivation; ongoing follow-ups resume where they stopped. Incoming messages keep being recorded.",
             )}
           </AlertDialogDescription>
         </AlertDialogHeader>
 
         <div className="space-y-2 py-2">
           <Label htmlFor="suspend-reason">
-            {t("Motivo da suspensão")}{" "}
+            {t("Reason for suspension")}{" "}
             <span className="text-muted-foreground text-xs font-normal">
               ({reason.length}/500)
             </span>
           </Label>
           <Textarea
             id="suspend-reason"
-            placeholder={t("Descreva o motivo da suspensão (mínimo 10 caracteres)...")}
+            placeholder={t("Describe the reason for the suspension (minimum 10 characters)...")}
             value={reason}
             onChange={(e) => {
               setReason(e.target.value);
@@ -125,13 +125,13 @@ export function SuspendDialog({
         </div>
 
         <AlertDialogFooter>
-          <AlertDialogCancel onClick={handleClose}>{t("Cancelar")}</AlertDialogCancel>
+          <AlertDialogCancel onClick={handleClose}>{t("Cancel")}</AlertDialogCancel>
           <Button
             variant="destructive"
             onClick={handleConfirm}
             disabled={!isValid || suspend.isPending}
           >
-            {suspend.isPending ? t("Suspendendo...") : t("Confirmar suspensão")}
+            {suspend.isPending ? t("Suspending...") : t("Confirm suspension")}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

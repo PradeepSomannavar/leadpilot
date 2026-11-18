@@ -57,13 +57,13 @@ const PROPOSTA: ProposalRow = {
 
 it("o PDF entregue lista a proposta que a pessoa recebeu, e diz que houve documento", async () => {
   const t = await texto(payload([PROPOSTA]));
-  for (const v of ["Propostas comerciais", "Nº 42/2030", "Reforma da cozinha", "documento em PDF enviado"]) {
+  for (const v of ["Commercial proposals", "Nº 42/2030", "Reforma da cozinha", "documento em PDF enviado"]) {
     expect(t).toContain(v);
   }
 });
 
 it("sem proposta (ou payload legado sem a chave), a seção não aparece e nada quebra", async () => {
   for (const p of [[], undefined]) {
-    expect(await texto(payload(p))).not.toContain("Propostas comerciais");
+    expect(await texto(payload(p))).not.toContain("Commercial proposals");
   }
 });

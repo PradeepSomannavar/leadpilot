@@ -34,7 +34,7 @@ function contato(id: string, bloqueado: boolean) {
     organization_id: ORG,
     kind: "person",
     name: null,
-    display_name: bloqueado ? "Pediu para sair" : "Cliente",
+    display_name: bloqueado ? "Pediu para sair" : "Client",
     email: null,
     email_normalized: null,
     phone_number: "+5511999999999",

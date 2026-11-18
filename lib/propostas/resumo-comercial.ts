@@ -23,7 +23,7 @@ function formatarData(iso: string): string {
  */
 export function gerarResumoComercial(entrada: ResumoComercialEntrada): string {
   const investimento =
-    entrada.pricingStatus === "missing" ? "A definir" : formatarMoeda(entrada.totalCents, entrada.moeda);
+    entrada.pricingStatus === "missing" ? "To be defined" : formatarMoeda(entrada.totalCents, entrada.moeda);
   const prazo =
     entrada.prazoDiasUteis !== null && entrada.prazoDiasUteis > 0
       ? `${entrada.prazoDiasUteis} dias úteis`

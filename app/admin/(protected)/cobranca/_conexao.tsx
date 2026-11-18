@@ -27,8 +27,8 @@ function CampoCopiavel({ rotulo, valor, botao }: { rotulo: string; valor: string
   const t = useT();
   async function copiar() {
     // O helper também funciona em http://IP (self-host sem HTTPS), onde a API de cópia do navegador não existe.
-    if (await copyToClipboard(valor)) toast.success(t("Copiado."));
-    else toast.error(t("Não consegui copiar. Selecione o texto e copie à mão."));
+    if (await copyToClipboard(valor)) toast.success(t("Copied."));
+    else toast.error(t("I couldn't copy it. Select the text and copy it by hand."));
   }
   return (
     <div className="space-y-1">
@@ -88,11 +88,11 @@ export function ConexaoDaCobranca({
       setManual(r.webhook === "automatico" ? null : r.webhook.manual);
       if (r.webhook === "automatico") {
         toast.success(
-          t(r.modo === "producao" ? "Conectado em produção: as próximas cobranças são reais." : "Conectado em modo de teste: nenhum pagamento é real."),
+          t(r.modo === "producao" ? "Connected in production: the next charges are real." : "Connected in test mode: no payment is real."),
         );
       } else {
         // "Conectado" sozinho faria o dono sair da tela com o aviso por cadastrar.
-        toast.warning(t("Conectado. Falta um passo: cadastre o aviso no Asaas (veja abaixo)."));
+        toast.warning(t("Connected. One step left: register the notification in Asaas (see below)."));
       }
       router.refresh();
     } catch (e) {
@@ -114,21 +114,21 @@ export function ConexaoDaCobranca({
         // Antes do clique, não depois de um 422: o endereço vem da instalação, fora desta tela.
         <p role="alert" className="rounded-md border p-3 text-sm">
           {asaas
-            ? t("O Asaas só avisa pagamentos num endereço https público (ex.: https://crm.example.com). Configure o domínio do sistema com HTTPS e volte aqui.")
-            : t("A Stripe só avisa pagamentos num endereço https público (ex.: https://crm.example.com). Configure o domínio do sistema com HTTPS e volte aqui.")}
+            ? t("Asaas only sends payment notifications to a public https address (e.g.: https://crm.example.com). Set up the system's domain with HTTPS and come back here.")
+            : t("Stripe only sends payment notifications to a public https address (e.g.: https://crm.example.com). Set up the system's domain with HTTPS and come back here.")}
         </p>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="text-base font-semibold">{t("Provedor de pagamento")}</h2>
-        {modo && <Badge variant={modo === "producao" ? "success" : "warning"}>{t(modo === "producao" ? "PRODUÇÃO" : "MODO DE TESTE")}</Badge>}
+        <h2 className="text-base font-semibold">{t("Payment provider")}</h2>
+        {modo && <Badge variant={modo === "producao" ? "success" : "warning"}>{t(modo === "producao" ? "PRODUCTION" : "TEST MODE")}</Badge>}
       </div>
       {last4 && (
         <p className="text-sm">
-          {t("Chave conectada:")} …{last4}
+          {t("Connected key:")} …{last4}
         </p>
       )}
       <div className="space-y-1">
-        <Label htmlFor="provedor">{t("Provedor")}</Label>
+        <Label htmlFor="provedor">{t("Provider")}</Label>
         <select
           id="provedor"
           className="h-9 rounded-md border bg-background px-2 text-sm"
@@ -142,17 +142,17 @@ export function ConexaoDaCobranca({
           <li>
             <span className="font-medium text-foreground">Asaas</span>
             {" — "}
-            {t("todo mês o cliente recebe a cobrança e paga por Pix, boleto ou cartão: o jeito que o brasileiro paga. Pede o CPF ou CNPJ. Recomendado se seus clientes estão no Brasil.")}
+            {t("every month the customer receives the charge and pays by Pix, bank slip or card: the way Brazilians pay. It asks for the tax ID (CPF or CNPJ). Recommended if your customers are in Brazil.")}
           </li>
           <li>
             <span className="font-medium text-foreground">Stripe</span>
             {" — "}
-            {t("cobra o cartão sozinho todo mês e aceita boleto, mas não tem Pix.")}
+            {t("charges the card automatically every month and accepts bank slips, but doesn't have Pix.")}
           </li>
         </ul>
       </div>
       <div className="space-y-1">
-        <Label htmlFor="chave-secreta">{asaas ? t("Chave de API do Asaas") : t("Chave secreta")}</Label>
+        <Label htmlFor="chave-secreta">{asaas ? t("Asaas API key") : t("Secret key")}</Label>
         <Input
           id="chave-secreta"
           type="password"
@@ -163,8 +163,8 @@ export function ConexaoDaCobranca({
         />
         <p className="text-xs text-muted-foreground">
           {asaas
-            ? t("No Asaas: menu Integrações › Chaves de API. Comece pela conta de sandbox do Asaas; troque pela chave de produção quando a compra de teste der certo.")
-            : t("Na Stripe: Desenvolvedores › Chaves de API. Comece pela chave de teste; troque pela de produção quando a compra de teste der certo.")}
+            ? t("In Asaas: menu Integrations › API keys. Start with the Asaas sandbox account; switch to the production key when the test purchase works.")
+            : t("In Stripe: Developers › API keys. Start with the test key; switch to the production one when the test purchase works.")}
         </p>
       </div>
       {erro && (
@@ -175,45 +175,45 @@ export function ConexaoDaCobranca({
       {aPublicar !== null && (
         <div role="alert" className="space-y-2 rounded-md border p-3 text-sm">
           <p>
-            {(aPublicar === 1 ? t("{n} empresa assinou em modo de teste. Ao publicar, ela volta para o teste grátis e precisa assinar de novo com um cartão de verdade.") : t("{n} empresas assinaram em modo de teste. Ao publicar, elas voltam para o teste grátis e precisam assinar de novo com um cartão de verdade.")).replace(
+            {(aPublicar === 1 ? t("{n} company subscribed in test mode. When you go live, it goes back to the free trial and needs to subscribe again with a real card.") : t("{n} companies subscribed in test mode. When you go live, they go back to the free trial and need to subscribe again with a real card.")).replace(
               "{n}",
               String(aPublicar),
             )}
           </p>
           <Button disabled={ocupado} onClick={() => void conectar(true)}>
-            {t("Publicar mesmo assim")}
+            {t("Go live anyway")}
           </Button>
         </div>
       )}
       <Button disabled={ocupado || chave.trim().length < 10 || urlDoEscolhido === null} onClick={() => void conectar(false)}>
-        {t("Testar e conectar")}
+        {t("Test and connect")}
       </Button>
       {urlDoEscolhido && (
         <p className="text-xs text-muted-foreground">
-          {t("Os avisos de pagamento chegam em")} <code>{urlDoEscolhido}</code>
+          {t("Payment notifications arrive at")} <code>{urlDoEscolhido}</code>
         </p>
       )}
       {manual && (
         <section
-          aria-label={t("Falta um passo: cadastre o aviso de pagamento no Asaas")}
+          aria-label={t("One step left: register the payment notification in Asaas")}
           className="space-y-3 rounded-md border bg-warning-bg p-4 text-sm text-warning-fg"
         >
-          <h3 className="font-semibold">{t("Falta um passo: cadastre o aviso de pagamento no Asaas")}</h3>
+          <h3 className="font-semibold">{t("One step left: register the payment notification in Asaas")}</h3>
           <p>
-            {t("O Asaas não deixou o sistema cadastrar o aviso sozinho. No Asaas, abra Integrações › Webhooks. Se já existir um aviso com o endereço abaixo, edite-o e troque só o token; se não, clique em Adicionar e preencha assim:")}
+            {t("Asaas didn't let the system register the notification on its own. In Asaas, open Integrations › Webhooks. If there's already a notification with the address below, edit it and change only the token; if not, click Add and fill it in like this:")}
           </p>
           <ul className="list-disc space-y-1 pl-5">
-            <li>{t("Nome: Cobrança do sistema")}</li>
-            <li>{t("E-mail: o seu (o Asaas avisa por ele se os avisos pararem)")}</li>
-            <li>{t("Versão da API: v3")}</li>
-            <li>{t("Webhook ativado: Sim")}</li>
-            <li>{t("Fila de sincronização ativada: Sim")}</li>
-            <li>{t("Tipo de envio: Sequencial")}</li>
+            <li>{t("Name: System billing")}</li>
+            <li>{t("Email: yours (Asaas tells you through it if notifications stop)")}</li>
+            <li>{t("API version: v3")}</li>
+            <li>{t("Webhook enabled: Yes")}</li>
+            <li>{t("Sync queue enabled: Yes")}</li>
+            <li>{t("Delivery type: Sequential")}</li>
           </ul>
-          <CampoCopiavel rotulo={t("URL do aviso")} valor={manual.url} botao={t("Copiar URL")} />
-          <CampoCopiavel rotulo={t("Token de autenticação")} valor={manual.segredo} botao={t("Copiar token")} />
+          <CampoCopiavel rotulo={t("Notification URL")} valor={manual.url} botao={t("Copy URL")} />
+          <CampoCopiavel rotulo={t("Authentication token")} valor={manual.segredo} botao={t("Copy token")} />
           <div className="space-y-1">
-            <p className="text-xs font-medium">{t("Eventos: marque estes, um por um")}</p>
+            <p className="text-xs font-medium">{t("Events: check these, one by one")}</p>
             <ul className="space-y-0.5 font-mono text-xs">
               {manual.eventos.map((evento) => (
                 <li key={evento} data-evento>
@@ -222,10 +222,10 @@ export function ConexaoDaCobranca({
               ))}
             </ul>
           </div>
-          <p>{t("O token aparece só agora: se sair desta tela sem copiá-lo, conecte de novo para gerar outro.")}</p>
-          <p>{t("Quando o primeiro aviso chegar, o passo fica marcado na Visão geral.")}</p>
+          <p>{t("The token appears only now: if you leave this screen without copying it, connect again to generate another one.")}</p>
+          <p>{t("When the first notification arrives, the step gets checked in the Overview.")}</p>
           <Button variant="outline" onClick={() => setManual(null)}>
-            {t("Pronto, já cadastrei")}
+            {t("Done, I've registered it")}
           </Button>
         </section>
       )}

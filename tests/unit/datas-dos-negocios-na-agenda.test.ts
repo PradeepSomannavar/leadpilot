@@ -110,8 +110,8 @@ describe("funisComCamposDeData — de onde saem os campos oferecidos", () => {
         settings: {
           fields: [
             { key: "data_inicio", label: "Embarque", type: "date" },
-            { key: "data_fim", label: "Retorno", type: "date" },
-            { key: "observacoes", label: "Observações", type: "textarea" },
+            { key: "data_fim", label: "Follow-up", type: "date" },
+            { key: "observacoes", label: "Notes", type: "textarea" },
             // Campo do CONTATO com o mesmo nome: o valor mora em
             // `contacts.custom_fields`, e a Agenda leria vazio para sempre.
             { key: "aniversario", label: "Aniversário", type: "date", escopo: "contato" },
@@ -123,7 +123,7 @@ describe("funisComCamposDeData — de onde saem os campos oferecidos", () => {
     expect(funis).toHaveLength(1);
     expect(funis[0]!.campos).toEqual([
       { key: "data_inicio", label: "Embarque" },
-      { key: "data_fim", label: "Retorno" },
+      { key: "data_fim", label: "Follow-up" },
     ]);
   });
 
@@ -174,7 +174,7 @@ describe("itensDaCamada — quem entra em que dia", () => {
   });
 
   it("com segundo campo, o dia da ida, os dias do meio e o dia do retorno aparecem, cada um com seu rótulo", () => {
-    const itens = itensDaCamada([negocio()], { ...ESCOLHA, campoFim: "data_fim", rotuloFim: "Retorno" }, JANELA);
+    const itens = itensDaCamada([negocio()], { ...ESCOLHA, campoFim: "data_fim", rotuloFim: "Follow-up" }, JANELA);
 
     expect(itens.map((i) => [i.dia, i.rotulos.join("+")])).toEqual([
       ["2026-03-10", "Embarque"],
@@ -183,7 +183,7 @@ describe("itensDaCamada — quem entra em que dia", () => {
       ["2026-03-12", ROTULO_DO_MEIO],
       ["2026-03-13", ROTULO_DO_MEIO],
       ["2026-03-14", ROTULO_DO_MEIO],
-      ["2026-03-15", "Retorno"],
+      ["2026-03-15", "Follow-up"],
     ]);
   });
 
@@ -200,7 +200,7 @@ describe("itensDaCamada — quem entra em que dia", () => {
 
     const itens = itensDaCamada(
       [viagem],
-      { ...ESCOLHA, campoFim: "data_fim", rotuloFim: "Retorno" },
+      { ...ESCOLHA, campoFim: "data_fim", rotuloFim: "Follow-up" },
       JANELA,
     );
 
@@ -216,7 +216,7 @@ describe("itensDaCamada — quem entra em que dia", () => {
       [ROTULO_DO_MEIO],
       [ROTULO_DO_MEIO],
       [ROTULO_DO_MEIO],
-      ["Retorno"],
+      ["Follow-up"],
     ]);
   });
 
@@ -228,7 +228,7 @@ describe("itensDaCamada — quem entra em que dia", () => {
 
     const itens = itensDaCamada(
       [viagem],
-      { ...ESCOLHA, campoFim: "data_fim", rotuloFim: "Retorno" },
+      { ...ESCOLHA, campoFim: "data_fim", rotuloFim: "Follow-up" },
       { de: "2026-03-11", ate: "2026-03-13" },
     );
 
@@ -247,7 +247,7 @@ describe("itensDaCamada — quem entra em que dia", () => {
 
     const itens = itensDaCamada(
       [viagem],
-      { ...ESCOLHA, campoFim: "data_fim", rotuloFim: "Retorno" },
+      { ...ESCOLHA, campoFim: "data_fim", rotuloFim: "Follow-up" },
       { de: "2026-04-01", ate: "2026-04-30" },
     );
 
@@ -262,12 +262,12 @@ describe("itensDaCamada — quem entra em que dia", () => {
 
     const itens = itensDaCamada(
       [idaEvolta],
-      { ...ESCOLHA, campoFim: "data_fim", rotuloFim: "Retorno" },
+      { ...ESCOLHA, campoFim: "data_fim", rotuloFim: "Follow-up" },
       JANELA,
     );
 
     expect(itens).toHaveLength(1);
-    expect(itens[0]!.rotulos).toEqual(["Embarque", "Retorno"]);
+    expect(itens[0]!.rotulos).toEqual(["Embarque", "Follow-up"]);
     expect(itens.some((i) => i.rotulos.includes(ROTULO_DO_MEIO))).toBe(false);
   });
 
@@ -279,7 +279,7 @@ describe("itensDaCamada — quem entra em que dia", () => {
 
     const itens = itensDaCamada(
       [invertido],
-      { ...ESCOLHA, campoFim: "data_fim", rotuloFim: "Retorno" },
+      { ...ESCOLHA, campoFim: "data_fim", rotuloFim: "Follow-up" },
       JANELA,
     );
 
@@ -297,7 +297,7 @@ describe("itensDaCamada — quem entra em que dia", () => {
     const inicio = performance.now();
     const itens = itensDaCamada(
       [absurdo],
-      { ...ESCOLHA, campoFim: "data_fim", rotuloFim: "Retorno" },
+      { ...ESCOLHA, campoFim: "data_fim", rotuloFim: "Follow-up" },
       { de: "1990-01-01", ate: "2030-12-31" },
     );
     const decorrido = performance.now() - inicio;
@@ -319,7 +319,7 @@ describe("itensDaCamada — quem entra em que dia", () => {
         negocio({ id: "invertido", campos: { data_inicio: "2026-03-20", data_fim: "2026-03-02" } }),
         negocio({ id: "bate-volta", campos: { data_inicio: "2026-03-10", data_fim: "2026-03-10" } }),
       ],
-      { ...ESCOLHA, campoFim: "data_fim", rotuloFim: "Retorno" },
+      { ...ESCOLHA, campoFim: "data_fim", rotuloFim: "Follow-up" },
       JANELA,
     );
 
@@ -346,7 +346,7 @@ describe("itensDaCamada — quem entra em que dia", () => {
     const semVolta = negocio({ id: "sem-volta", campos: { data_inicio: "2026-03-10" } });
     const itens = itensDaCamada(
       [semVolta],
-      { ...ESCOLHA, campoFim: "data_fim", rotuloFim: "Retorno" },
+      { ...ESCOLHA, campoFim: "data_fim", rotuloFim: "Follow-up" },
       JANELA,
     );
     expect(itens.map((i) => i.dia)).toEqual(["2026-03-10"]);

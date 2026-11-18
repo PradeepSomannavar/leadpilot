@@ -63,7 +63,7 @@ export async function PUT(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     tokenRole: "admin",
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.idioma ?? "pt-BR");
+  const t = (texto: string) => traduzir(texto, authz.idioma ?? "en");
   const { organizationId, actor } = authz;
 
   const teto = await tetoDeEscritaDoToken(authz, "ai_routers", requestId);
@@ -74,12 +74,12 @@ export async function PUT(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   try {
     rawBody = await req.json();
   } catch {
-    return fail("invalid_request", t("Body JSON inválido."), 400, { requestId });
+    return fail("invalid_request", t("Invalid JSON body."), 400, { requestId });
   }
 
   const parsed = membersPutSchema.safeParse(rawBody);
   if (!parsed.success) {
-    return fail("validation_failed", t("Campos inválidos."), 422, {
+    return fail("validation_failed", t("Invalid fields."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });
@@ -109,7 +109,7 @@ export async function PUT(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     const message = error instanceof Error ? error.message : "";
     const code = (error as { code?: string }).code;
     if (message === "router_not_found")
-      return fail("not_found", t("Router não encontrado."), 404, { requestId });
+      return fail("not_found", t("Router not found."), 404, { requestId });
     if (message === "member_agent_not_found")
       return fail("validation_failed", t("Um dos agentes não existe nesta organização."), 422, {
         requestId,
@@ -117,7 +117,7 @@ export async function PUT(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     if (message === "member_flow_not_found")
       return fail(
         "validation_failed",
-        t("O fluxo de atendimento escolhido não existe nesta organização."),
+        t("The chosen support flow doesn't exist in this organization."),
         422,
         { requestId },
       );
@@ -127,18 +127,18 @@ export async function PUT(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     if (code === "23503")
       return fail(
         "validation_failed",
-        t("O funil ou a etapa de destino não existe nesta organização."),
+        t("The destination pipeline or stage doesn't exist in this organization."),
         422,
         { requestId },
       );
     if (message === "duplicate_intent_name" || code === "23505")
       return fail(
         "duplicate_intent_name",
-        t("Duas intenções não podem ter o mesmo nome no router."),
+        t("Two intents can't have the same name in the router."),
         409,
         { requestId },
       );
-    return fail("internal_error", "Erro ao gravar membros do router.", 500, { requestId });
+    return fail("internal_error", "Error saving router members.", 500, { requestId });
   } finally {
     db?.release(erroNaTransacao);
   }

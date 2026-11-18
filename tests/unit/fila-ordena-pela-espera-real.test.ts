@@ -206,6 +206,6 @@ describe("as três pontas da espera concordam (issue #990)", () => {
     const semMensagem = r.conversations[1];
     if (semMensagem === undefined) throw new Error("a conversa sem mensagem sumiu");
     expect(esperaDaConversa({ awaiting_since: null, last_inbound_at: null, created_at: null })).toBeNull();
-    expect(rotuloDaEspera(null, AGORA, (texto) => texto, ptBR)).toBe("Aguardando");
+    expect(rotuloDaEspera(null, AGORA, (texto) => texto, ptBR)).toBe("Waiting");
   });
 });

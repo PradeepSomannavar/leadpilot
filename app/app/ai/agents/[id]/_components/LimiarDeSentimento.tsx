@@ -45,7 +45,7 @@ export function LimiarDeSentimento({ agentId, inicial, disabled }: Props) {
     const nota = Number(bruto);
     if (bruto === "" || !Number.isFinite(nota) || nota < 0 || nota > 1) {
       setTexto(String(ultimoSalvo));
-      toast.error(t("Digite um valor entre 0 e 1."));
+      toast.error(t("Enter a value between 0 and 1."));
       return;
     }
     if (nota === ultimoSalvo) {
@@ -59,7 +59,7 @@ export function LimiarDeSentimento({ agentId, inicial, disabled }: Props) {
       });
       setUltimoSalvo(nota);
       setTexto(String(nota));
-      toast.success(t("Limiar de sentimento salvo — vale a partir do próximo clima classificado."));
+      toast.success(t("Sentiment threshold saved — it applies from the next classified sentiment."));
     } catch (err) {
       setTexto(String(ultimoSalvo));
       showApiError(err);
@@ -71,16 +71,16 @@ export function LimiarDeSentimento({ agentId, inicial, disabled }: Props) {
   return (
     <Card className="space-y-3 p-4">
       <div>
-        <h3 className="text-sm font-medium">{t("Limiar de sentimento")}</h3>
+        <h3 className="text-sm font-medium">{t("Sentiment threshold")}</h3>
         <p className="text-xs text-muted-foreground">
           {t(
-            "Abaixo desta nota o clima é considerado fechado e a conversa passa para uma pessoa. Quem só descreve o problema que o trouxe até aqui não irritou ninguém, então esse relato não deve custar a passagem para o humano.",
+            "Below this score the mood is considered closed and the conversation is handed to a person. Someone who only describes the problem that brought them here hasn't annoyed anyone, so that account shouldn't cost a handoff to a human.",
           )}
         </p>
       </div>
       <div className="flex flex-wrap items-end gap-3">
         <div className="space-y-1">
-          <Label htmlFor="sentiment_threshold">{t("Nota mínima do clima, de 0 a 1")}</Label>
+          <Label htmlFor="sentiment_threshold">{t("Minimum sentiment score, from 0 to 1")}</Label>
           <Input
             id="sentiment_threshold"
             type="number"
@@ -99,17 +99,17 @@ export function LimiarDeSentimento({ agentId, inicial, disabled }: Props) {
           />
         </div>
         <p className="text-xs text-muted-foreground">
-          {`${t("Padrão")}: ${DEFAULT_SENTIMENT_THRESHOLD}`}
+          {`${t("Default")}: ${DEFAULT_SENTIMENT_THRESHOLD}`}
         </p>
       </div>
       <p className="text-xs text-muted-foreground">
         {t(
-          "Nota mais alta manda mais conversas para uma pessoa; mais baixa deixa só a hostilidade forte acionar a passagem.",
+          "A higher score sends more conversations to a person; a lower one lets only strong hostility trigger the handoff.",
         )}
       </p>
       <p className="text-xs text-muted-foreground">
         {t(
-          "Em nichos onde todo contato chega como queixa — advocacia, saúde, assistência técnica —, relatar o problema não é irritação. O que aciona a passagem é hostilidade com o atendimento, ameaça ou pedido agressivo de falar com uma pessoa.",
+          "In niches where every contact arrives as a complaint — law, healthcare, technical support — describing the problem isn't irritation. What triggers the handoff is hostility toward the support, threats or an aggressive demand to talk to a person.",
         )}
       </p>
     </Card>

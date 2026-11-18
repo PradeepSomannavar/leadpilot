@@ -12,7 +12,7 @@ const toastSuccess = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/api/client", () => ({ apiClient: { get, post: vi.fn(), patch: vi.fn() } }));
 // O idioma da tela é trocável por caso: o nome do card vem do BANCO, e o padrão
 // neutro ("Negócio") é palavra portuguesa — numa tela em espanhol ele tem de sair traduzido.
-const idioma = vi.hoisted(() => ({ atual: "pt-BR" as "pt-BR" | "es" }));
+const idioma = vi.hoisted(() => ({ atual: "en" as const }));
 vi.mock("@/hooks/i18n/useT", async () => {
   const { traduzir } = await import("@/lib/i18n/dicionario");
   return { useT: () => (chave: string) => traduzir(chave, idioma.atual) };
@@ -37,11 +37,11 @@ vi.mock("@/hooks/kanban/useUpdateLead", () => ({
 }));
 
 // Funil SEM etapa de perda: a barra não tem onde marcar perdido.
-const STAGES = [{ id: "s1", name: "Novo" }] as never;
+const STAGES = [{ id: "s1", name: "New" }] as never;
 // Funil COM etapa de perda: é sobre ela que o lote fecha os selecionados.
 const STAGES_COM_PERDA = [
-  { id: "s1", name: "Novo", is_lost: false },
-  { id: "s-perdido", name: "Perdido", is_lost: true },
+  { id: "s1", name: "New", is_lost: false },
+  { id: "s-perdido", name: "Lost", is_lost: true },
 ] as never;
 
 describe("BulkActionBar — D10, aviso agregado ao excluir em lote", () => {
@@ -66,7 +66,7 @@ describe("BulkActionBar — D10, aviso agregado ao excluir em lote", () => {
       />,
     );
 
-    await user.click(screen.getByRole("button", { name: "Excluir" }));
+    await user.click(screen.getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(screen.getByText(/continuam disponíveis em Propostas/i)).toBeInTheDocument());
   });
 
@@ -83,8 +83,8 @@ describe("BulkActionBar — D10, aviso agregado ao excluir em lote", () => {
       />,
     );
 
-    await user.click(screen.getByRole("button", { name: "Excluir" }));
-    await screen.findByText("Esta ação remove o que está selecionado. Não pode ser desfeita.");
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+    await screen.findByText("This action removes what's selected. It can't be undone.");
     expect(screen.queryByText(/continuam disponíveis em Propostas/i)).not.toBeInTheDocument();
   });
 });
@@ -116,7 +116,7 @@ describe("BulkActionBar — F2 (#2484): perdido em lote", () => {
     const onClear = montar();
     const user = userEvent.setup();
 
-    await user.click(screen.getByRole("button", { name: "Marcar como perdido…" }));
+    await user.click(screen.getByRole("button", { name: "Mark as lost…" }));
 
     // O MESMO diálogo do card: acha-se pela acessibilidade, não por testid.
     const caixa = await screen.findByRole("dialog");
@@ -125,7 +125,7 @@ describe("BulkActionBar — F2 (#2484): perdido em lote", () => {
     expect(within(caixa).getByRole("radio", { name: "prazo curto" })).toBeInTheDocument();
 
     await user.click(within(caixa).getByRole("radio", { name: "preço alto" }));
-    await user.click(within(caixa).getByRole("button", { name: "Confirmar" }));
+    await user.click(within(caixa).getByRole("button", { name: "Confirm" }));
 
     await waitFor(() =>
       expect(bulkMutateAsync).toHaveBeenCalledWith({
@@ -146,47 +146,27 @@ describe("BulkActionBar — F2 (#2484): perdido em lote", () => {
     montar();
     const user = userEvent.setup();
 
-    await user.click(screen.getByRole("button", { name: "Marcar como perdido…" }));
+    await user.click(screen.getByRole("button", { name: "Mark as lost…" }));
     const caixa = await screen.findByRole("dialog");
 
     // Sem escolher motivo, o "Confirmar" está barrado — e nada foi escrito.
-    expect(within(caixa).getByRole("button", { name: "Confirmar" })).toBeDisabled();
+    expect(within(caixa).getByRole("button", { name: "Confirm" })).toBeDisabled();
     expect(bulkMutateAsync).not.toHaveBeenCalled();
     expect(bulkMutate).not.toHaveBeenCalled();
   });
 
   it("funil sem etapa de perda: a ação não é oferecida", () => {
     montar(STAGES);
-    expect(screen.queryByRole("button", { name: "Marcar como perdido…" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Mark as lost…" })).not.toBeInTheDocument();
   });
 });
 
 describe("BulkActionBar — o card é o NEGÓCIO do funil (#3811)", () => {
   beforeEach(() => {
-    idioma.atual = "pt-BR";
     get.mockReset();
     get.mockResolvedValue({ data: [] });
   });
 
-  it("tela em espanhol, funil com o padrão neutro: '1 Negocio', nunca o português cru", async () => {
-    idioma.atual = "es";
-    const user = userEvent.setup();
-    render(
-      <BulkActionBar
-        selectedIds={["lead-1"]}
-        stages={STAGES}
-        pipelineId="p-1"
-        tagsExistentes={[]}
-        onClear={vi.fn()}
-        vocabulary={null}
-      />,
-    );
-    expect(screen.getByText(/^1 Negocio /)).toBeInTheDocument();
-    expect(screen.queryByText(/Negócio/)).not.toBeInTheDocument();
-
-    await user.click(screen.getByRole("button", { name: "Eliminar" }));
-    expect(await screen.findByText(/ 1 Negocio\?$/)).toBeInTheDocument();
-  });
 
   it("sem vocabulário: '1 Negócio selecionado', nunca o nome da pessoa", () => {
     render(
@@ -204,13 +184,13 @@ describe("BulkActionBar — o card é o NEGÓCIO do funil (#3811)", () => {
         pipelineId="p-1"
         tagsExistentes={[]}
         onClear={vi.fn()}
-        vocabulary={{ lead: "Cliente", deal: "Pedido" }}
+        vocabulary={{ lead: "Client", deal: "Pedido" }}
       />,
     );
     expect(screen.getByText(/^1 Pedido selecionado$/)).toBeInTheDocument();
     expect(screen.queryByText(/Cliente/)).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Excluir" }));
+    await user.click(screen.getByRole("button", { name: "Delete" }));
     expect(await screen.findByText("Excluir 1 Pedido?")).toBeInTheDocument();
   });
 });
@@ -233,7 +213,7 @@ describe('Funil: "promocao" sugere a etiqueta "Promoção"', () => {
     );
 
     await user.click(screen.getByRole("button", { name: "Tag…" }));
-    const campo = await screen.findByPlaceholderText("nova tag");
+    const campo = await screen.findByPlaceholderText("new tag");
     await user.type(campo, "promocao");
 
     expect(await screen.findByRole("menuitem", { name: "Promoção" })).toBeInTheDocument();
@@ -254,7 +234,7 @@ describe('Funil: "promocao" sugere a etiqueta "Promoção"', () => {
     );
 
     await user.click(screen.getByRole("button", { name: "Tag…" }));
-    const campo = await screen.findByPlaceholderText("nova tag");
+    const campo = await screen.findByPlaceholderText("new tag");
     await user.type(campo, "inverno");
 
     expect(screen.queryByRole("menuitem", { name: "Promoção" })).not.toBeInTheDocument();

@@ -47,10 +47,10 @@ const CATEGORY_VALUES = ["all", "productivity", "sales", "service"] as const;
 export type CategoryFilter = (typeof CATEGORY_VALUES)[number];
 
 const CATEGORY_LABELS: Record<CategoryFilter, string> = {
-  all: "Todas as categorias",
-  productivity: "Produtividade",
-  sales: "Vendas",
-  service: "Atendimento",
+  all: "All categories",
+  productivity: "Productivity",
+  sales: "Sales",
+  service: "Support",
 };
 
 const ICONS: Record<ExtensionManifest["display"]["icon"], typeof ListChecks> = {
@@ -107,13 +107,13 @@ export function ExtensionFilterBar({
         <Input
           value={query}
           onChange={(event) => onQueryChange(event.target.value)}
-          placeholder={t("Buscar por nome ou descrição")}
-          aria-label={t("Buscar extensões")}
+          placeholder={t("Search by name or description")}
+          aria-label={t("Search extensions")}
           className="pl-9"
         />
       </div>
       <Select value={category} onValueChange={(value) => onCategoryChange(value as CategoryFilter)}>
-        <SelectTrigger aria-label={t("Filtrar por categoria")}>
+        <SelectTrigger aria-label={t("Filter by category")}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -151,15 +151,15 @@ export function CatalogAdmission({
     <Card className="overflow-hidden border-accent-200" data-testid="extension-catalog-admission">
       <div className="grid md:grid-cols-[1.15fr_0.85fr]">
         <div className="p-5 sm:p-6">
-          <Badge variant="info">{t("Responsável pela instalação")}</Badge>
-          <h2 className="mt-3 text-lg font-semibold">{t("Oriente o trabalho com novos guias")}</h2>
+          <Badge variant="info">{t("Responsible for the installation")}</Badge>
+          <h2 className="mt-3 text-lg font-semibold">{t("Steer the work with new guides")}</h2>
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
             {t(
-              "Adicione guias que orientam o trabalho e só podem abrir Tarefas, sem receber dados do CRM. Escolha um catálogo revisado de uma fonte em que você confia.",
+              "Add guides that steer the work and can only open Tasks, without receiving CRM data. Choose a reviewed catalog from a source you trust.",
             )}
           </p>
           <p className="mt-2 text-xs text-muted-foreground">
-            {t("O arquivo JSON pode ter até 512 KiB.")}
+            {t("The JSON file can be up to 512 KiB.")}
           </p>
           <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
             <Button
@@ -169,7 +169,7 @@ export function CatalogAdmission({
               onClick={() => fileInput.current?.click()}
             >
               <UploadSimple aria-hidden />
-              {t("Escolher arquivo JSON")}
+              {t("Choose JSON file")}
             </Button>
             <input
               ref={fileInput}
@@ -178,7 +178,7 @@ export function CatalogAdmission({
               className="sr-only"
               type="file"
               accept="application/json,.json"
-              aria-label={t("Escolher arquivo JSON")}
+              aria-label={t("Choose JSON file")}
               onChange={(event) => {
                 onFile(event.target.files?.[0] ?? null);
                 event.currentTarget.value = "";
@@ -205,7 +205,7 @@ export function CatalogAdmission({
             ) : (
               <CheckCircle aria-hidden />
             )}
-            {busy ? t("Admitindo…") : t("Admitir catálogo")}
+            {busy ? t("Admitting…") : t("Admit catalog")}
           </Button>
           {error ? (
             <p className="mt-2 text-sm text-error-fg" role="alert">
@@ -216,19 +216,19 @@ export function CatalogAdmission({
           ) : null}
         </div>
         <div className="border-t border-accent-200 bg-accent-soft/45 p-5 sm:p-6 md:border-t-0 md:border-l">
-          <h3 className="text-sm font-semibold">{t("Antes de admitir")}</h3>
+          <h3 className="text-sm font-semibold">{t("Before admitting")}</h3>
           <ul className="mt-3 space-y-3 text-sm text-muted-foreground">
             <li className="flex gap-2">
               <CheckCircle className="mt-0.5 shrink-0 text-accent" aria-hidden />
-              {t("Registra quem admitiu, quando, a origem e a revisão do arquivo.")}
+              {t("Records who admitted it, when, the source, and the file's revision.")}
             </li>
             <li className="flex gap-2">
               <CheckCircle className="mt-0.5 shrink-0 text-accent" aria-hidden />
-              {t("Confere que o arquivo não mudou antes de qualquer instalação.")}
+              {t("Verifies that the file hasn't changed before any installation.")}
             </li>
             <li className="flex gap-2">
               <X className="mt-0.5 shrink-0 text-error" aria-hidden />
-              {t("O arquivo não comprova quem o publicou. Confirme a fonte antes de escolher.")}
+              {t("The file doesn't prove who published it. Confirm the source before choosing.")}
             </li>
           </ul>
         </div>
@@ -288,11 +288,11 @@ export function CatalogExtensionCard({
   const confirmable = (installed && !sameVersion) || identity.kind === "removed";
   const actionLabel = installed
     ? upgrade
-      ? t("Atualizar para {versao}").replace("{versao}", entry.version)
-      : t("Trocar para {versao}").replace("{versao}", entry.version)
+      ? t("Update to {versao}").replace("{versao}", entry.version)
+      : t("Switch to {versao}").replace("{versao}", entry.version)
     : identity.kind === "removed"
-      ? t("Reinstalar versão {versao}").replace("{versao}", entry.version)
-      : t("Instalar versão revisada");
+      ? t("Reinstall version {versao}").replace("{versao}", entry.version)
+      : t("Install reviewed version");
   const expectedRevision =
     identity.kind === "installed"
       ? identity.installationRevision
@@ -316,24 +316,24 @@ export function CatalogExtensionCard({
           </p>
           {localize(entry.display.title, locale).fallback ||
           localize(entry.display.summary, locale).fallback ? (
-            <p className="mt-1 text-xs text-warning-fg">{t("Texto disponível em português.")}</p>
+            <p className="mt-1 text-xs text-warning-fg">{t("Text available in Portuguese.")}</p>
           ) : null}
         </div>
       </div>
       <dl className="mt-4 space-y-2 rounded-md bg-surface-elevated/55 p-3 text-xs">
         <div className="flex justify-between gap-3">
-          <dt className="text-muted-foreground">{t("Identidade")}</dt>
+          <dt className="text-muted-foreground">{t("Identity")}</dt>
           <dd className="text-right font-mono break-all">
             {entry.publisher}/{entry.name}@{entry.version}
           </dd>
         </div>
         <div className="flex justify-between gap-3">
-          <dt className="text-muted-foreground">{t("Origem revisada")}</dt>
+          <dt className="text-muted-foreground">{t("Reviewed source")}</dt>
           <dd className="text-right break-all">{origin}</dd>
         </div>
         {entry.publisher_label ? (
           <div className="flex justify-between gap-3">
-            <dt className="text-muted-foreground">{t("Publicado por")}</dt>
+            <dt className="text-muted-foreground">{t("Published by")}</dt>
             <dd className="text-right break-words">{entry.publisher_label}</dd>
           </div>
         ) : null}
@@ -341,12 +341,12 @@ export function CatalogExtensionCard({
           {/* A lista de portas é o que a pessoa tem para decidir ANTES de instalar. Era uma
               string fixa — "Abre Tarefas" aparecia para qualquer extensão, inclusive as que
               não abrem Tarefas. Agora sai das permissões do próprio pacote. */}
-          <dt className="text-muted-foreground">{t("O que ela abre")}</dt>
+          <dt className="text-muted-foreground">{t("What it opens")}</dt>
           <dd className="text-right">{portasLegiveis(entry.permissions, t)}</dd>
         </div>
       </dl>
       {entry.tags && entry.tags.length > 0 ? (
-        <ul className="mt-3 flex flex-wrap gap-1.5" aria-label={t("Etiquetas")}>
+        <ul className="mt-3 flex flex-wrap gap-1.5" aria-label={t("Tags")}>
           {entry.tags.map((etiqueta) => (
             <li key={etiqueta}>
               <Badge variant="neutral">{etiqueta}</Badge>
@@ -357,12 +357,12 @@ export function CatalogExtensionCard({
       <div className="mt-auto pt-4">
         {sameVersion ? (
           <div className="rounded-md border border-border p-3 text-sm">
-            <p className="font-medium">{t("Esta versão já está instalada.")}</p>
+            <p className="font-medium">{t("This version is already installed.")}</p>
           </div>
         ) : identity.kind === "other_origin" ? (
           <div className="rounded-md border border-border p-3 text-sm">
             <p className="font-medium">
-              {t("Já instalada a partir de outra origem ({origem}, versão {versao}).")
+              {t("Already installed from another source ({origem}, version {versao}).")
                 .replace("{origem}", identity.origin)
                 .replace("{versao}", identity.version)}
             </p>
@@ -371,11 +371,11 @@ export function CatalogExtensionCard({
           <div>
             {installed ? (
               <p className="mb-2 text-xs text-muted-foreground">
-                {t("Instalada hoje: versão {versao}.").replace("{versao}", installed.version)}
+                {t("Installed today: version {versao}.").replace("{versao}", installed.version)}
               </p>
             ) : identity.kind === "removed" ? (
               <p className="mb-2 text-xs text-muted-foreground">
-                {t("Removida da instalação em {data}.").replace(
+                {t("Removed from the installation on {data}.").replace(
                   "{data}",
                   new Date(identity.removedAt).toLocaleDateString(locale),
                 )}
@@ -392,7 +392,7 @@ export function CatalogExtensionCard({
               ) : (
                 <UploadSimple aria-hidden />
               )}
-              {busy ? t("Preparando…") : actionLabel}
+              {busy ? t("Preparing…") : actionLabel}
             </Button>
             {preparationInProgress ? (
               <p
@@ -400,7 +400,7 @@ export function CatalogExtensionCard({
                 data-testid={`extension-catalog-preparing-${identidade}`}
               >
                 {t(
-                  "Há uma preparação desta extensão em andamento. Acompanhe ou cancele o pedido em Atividade recente.",
+                  "There's a preparation for this extension in progress. Track or cancel the request in Recent activity.",
                 )}
               </p>
             ) : null}
@@ -410,11 +410,11 @@ export function CatalogExtensionCard({
           </div>
         ) : installed ? (
           <p className="text-sm text-muted-foreground">
-            {t("Instalada hoje: versão {versao}.").replace("{versao}", installed.version)}
+            {t("Installed today: version {versao}.").replace("{versao}", installed.version)}
           </p>
         ) : (
           <p className="text-sm text-muted-foreground">
-            {blockedReason ?? t("Somente o responsável pela instalação pode instalar este pacote.")}
+            {blockedReason ?? t("Only the installation owner can install this package.")}
           </p>
         )}
       </div>
@@ -425,19 +425,19 @@ export function CatalogExtensionCard({
             <AlertDialogTitle>
               {installed
                 ? (upgrade
-                    ? t("Atualizar {titulo} para a versão {versao}?")
-                    : t("Trocar {titulo} para a versão {versao}?")
+                    ? t("Update {titulo} to version {versao}?")
+                    : t("Switch {titulo} to version {versao}?")
                   )
                     .replace("{titulo}", title)
                     .replace("{versao}", entry.version)
-                : t("Reinstalar {titulo}?").replace("{titulo}", title)}
+                : t("Reinstall {titulo}?").replace("{titulo}", title)}
             </AlertDialogTitle>
             <AlertDialogDescription asChild>
               <div className="space-y-2">
                 {installed ? (
                   <>
                     <p>
-                      {t("A versão {versao} é substituída em todas as organizações.").replace(
+                      {t("Version {versao} is replaced in all organizations.").replace(
                         "{versao}",
                         installed.version,
                       )}
@@ -447,20 +447,20 @@ export function CatalogExtensionCard({
                     ) : null}
                     <p>
                       {t(
-                        "Depois você pode desfazer esta troca, mesmo com o catálogo fora do ar.",
+                        "Afterward, you can undo this switch, even with the catalog offline.",
                       )}
                     </p>
                   </>
                 ) : identity.kind === "removed" ? (
                   <>
                     <p>
-                      {t("Ela foi removida em {data}.").replace(
+                      {t("It was removed on {data}.").replace(
                         "{data}",
                         new Date(identity.removedAt).toLocaleDateString(locale),
                       )}
                     </p>
                     <p>{usavamAntesDaRemocao(t, identity.awaitingReactivation)}</p>
-                    <p>{t("A versão é baixada de novo do catálogo.")}</p>
+                    <p>{t("The version is downloaded again from the catalog.")}</p>
                   </>
                 ) : null}
               </div>
@@ -474,14 +474,14 @@ export function CatalogExtensionCard({
             >
               {preparationInProgress
                 ? t(
-                    "Há uma preparação desta extensão em andamento. Acompanhe ou cancele o pedido em Atividade recente.",
+                    "There's a preparation for this extension in progress. Track or cancel the request in Recent activity.",
                   )
                 : (blockedReason ??
-                  t("Atualize o estado das extensões antes de enviar um novo pedido."))}
+                  t("Refresh the extension state before sending a new request."))}
             </p>
           ) : null}
           <AlertDialogFooter>
-            <AlertDialogCancel>{t("Cancelar")}</AlertDialogCancel>
+            <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
             <AlertDialogAction
               data-testid={`extension-install-confirm-${identidade}`}
               // Um diálogo aberto antes de a preparação aparecer não pode confirmar o que o banco
@@ -489,7 +489,7 @@ export function CatalogExtensionCard({
               disabled={busy || actionsDisabled || preparationInProgress}
               onClick={() => onInstall(expectedRevision)}
             >
-              {installed ? (upgrade ? t("Atualizar") : t("Trocar")) : t("Reinstalar")}
+              {installed ? (upgrade ? t("Refresh") : t("Switch")) : t("Reinstall")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -506,7 +506,7 @@ export function ExtensionLoadingState() {
       data-testid="extensions-loading"
     >
       <CircleNotch className="animate-spin" aria-hidden />
-      {t("Carregando extensões…")}
+      {t("Loading extensions…")}
     </Card>
   );
 }

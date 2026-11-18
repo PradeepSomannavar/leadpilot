@@ -62,7 +62,7 @@ test.beforeAll(async () => {
   pipelineId = pipeline!.id as string;
   const { data: stage, error: stageError } = await admin.from("crm_stages").insert({
     organization_id: creds.org_id, pipeline_id: pipelineId,
-    name: "Entrada", slug: "entrada", position: 1000,
+    name: "Income", slug: "entrada", position: 1000,
   }).select("id").single();
   if (stageError) throw new Error(`Etapa da prova: ${stageError.message}`);
   stageId = stage!.id as string;
@@ -81,7 +81,7 @@ async function login(page: Page, role: "manager" | "viewer"): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(creds.users[role]!.email);
   await page.locator("#password").fill(creds.password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app(\/|$)/);
 }
 
@@ -156,12 +156,12 @@ test("manager confere origem, salva o número mostrado e descarta o outro campo"
   await expect(numero).toContainText("Medida no documento sintético: 1,234");
   await expect(numero.getByRole("textbox", { name: "Corrigir Medida do documento" })).toHaveValue("1.234");
   await page.screenshot({ path: "evidence/propostas-3476/01-revisao-sintetica.png", fullPage: true });
-  await numero.getByRole("button", { name: "Está certo, salvar", exact: true }).click();
+  await numero.getByRole("button", { name: "That's correct, save", exact: true }).click();
   await expect(numero).toHaveCount(0);
   await expect.poll(() => gravado(c.leadId)).toEqual({ medida: 1.234, localizador: "ANTES" });
   // Não basta o banco mudar: o campo que o atendente vê precisa acompanhar.
   await expect(campoDoCard).toHaveValue("1.234");
-  await dialog.locator('[data-proposta="localizador"]').getByRole("button", { name: "Descartar", exact: true }).click();
+  await dialog.locator('[data-proposta="localizador"]').getByRole("button", { name: "Discard", exact: true }).click();
   await expect(dialog.locator('[data-peca="revisao-do-documento"]')).toHaveCount(0);
   await expect.poll(() => gravado(c.leadId)).toEqual({ medida: 1.234, localizador: "ANTES" });
   await campoDoCard.scrollIntoViewIfNeeded();
@@ -174,7 +174,7 @@ test("correção digitada é confirmada pelo formulário real", async ({ page })
   const dialog = await abrir(page, c.titulo);
   const numero = dialog.locator('[data-proposta="medida"]');
   await numero.getByRole("textbox", { name: "Corrigir Medida do documento" }).fill("9,876");
-  await numero.getByRole("button", { name: "Está certo, salvar", exact: true }).click();
+  await numero.getByRole("button", { name: "That's correct, save", exact: true }).click();
   await expect.poll(() => gravado(c.leadId)).toEqual({ medida: 9.876, localizador: "ANTES" });
 });
 
@@ -184,7 +184,7 @@ test("viewer lê a proposta, sem ação na tela nem autorização para decidir",
   const dialog = await abrir(page, c.titulo);
   const revisao = dialog.locator('[data-peca="revisao-do-documento"]');
   await expect(revisao).toContainText("NOVO123");
-  await expect(revisao.getByRole("button", { name: "Está certo, salvar", exact: true })).toHaveCount(0);
+  await expect(revisao.getByRole("button", { name: "That's correct, save", exact: true })).toHaveCount(0);
   const r = await page.request.post(`/api/v1/leads/${c.leadId}/field-proposals/${c.medidaId}`, {
     data: { decision: "accept" },
   });
@@ -203,8 +203,8 @@ test("revisão antiga recebe 409 após outra pessoa decidir e preserva o card", 
     data: { decision: "dismiss" },
   });
   expect(r.status()).toBe(200);
-  await dialog.locator('[data-proposta="medida"]').getByRole("button", { name: "Está certo, salvar", exact: true }).click();
-  await expect(dialog).toContainText("Esta sugestão já foi decidida.");
+  await dialog.locator('[data-proposta="medida"]').getByRole("button", { name: "That's correct, save", exact: true }).click();
+  await expect(dialog).toContainText("This suggestion has already been decided.");
   await expect.poll(() => gravado(c.leadId)).toEqual({ medida: 0, localizador: "ANTES" });
 });
 

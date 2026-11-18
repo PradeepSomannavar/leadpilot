@@ -44,7 +44,7 @@ export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
   if (!proposta) return fail("not_found", t("Proposta não encontrada."), 404, { requestId });
   const p = proposta as PropostaParaDocumento & { status: string; conversation_id: string | null; contact_id: string | null };
   if (p.status !== "rascunho") {
-    return fail("proposal_context_stale", t("Só é possível preencher o documento de uma proposta em rascunho."), 409, { requestId });
+    return fail("proposal_context_stale", t("You can only fill in the document of a proposal that's in draft."), 409, { requestId });
   }
 
   const { data: contato } = p.contact_id

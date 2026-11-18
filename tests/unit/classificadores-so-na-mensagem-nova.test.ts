@@ -131,7 +131,7 @@ describe("buildClassifierMessage", () => {
   });
 
   it("resumo vazio não abre seção", () => {
-    expect(buildClassifierMessage(contexto(2), "new", "  ")).not.toContain("Resumo");
+    expect(buildClassifierMessage(contexto(2), "new", "  ")).not.toContain("Summary");
   });
 
   it("corta mensagem longa (um PDF não decide estágio pelo tamanho)", () => {

@@ -109,18 +109,18 @@ describe("CEP preenchendo a ficha", () => {
     const user = userEvent.setup();
     pintar(SEM_ENDERECO);
 
-    await user.type(screen.getByLabelText("CEP"), "80000-000");
+    await user.type(screen.getByLabelText("Postal code"), "80000-000");
     await user.tab();
 
     await waitFor(() =>
-      expect(screen.getByLabelText("Logradouro")).toHaveValue("Rua XV de Novembro"),
+      expect(screen.getByLabelText("Street")).toHaveValue("Rua XV de Novembro"),
     );
-    expect(screen.getByLabelText("Bairro")).toHaveValue("Centro");
-    expect(screen.getByLabelText("Cidade")).toHaveValue("Curitiba");
-    expect(screen.getByLabelText("UF")).toHaveValue("PR");
+    expect(screen.getByLabelText("Neighborhood")).toHaveValue("Centro");
+    expect(screen.getByLabelText("City")).toHaveValue("Curitiba");
+    expect(screen.getByLabelText("State")).toHaveValue("PR");
     // O que o CEP NÃO sabe continua como estava.
-    expect(screen.getByLabelText("Número")).toHaveValue("120");
-    expect(screen.getByLabelText("Complemento")).toHaveValue("apto 42");
+    expect(screen.getByLabelText("Number")).toHaveValue("120");
+    expect(screen.getByLabelText("Address line 2")).toHaveValue("apto 42");
   });
 
   it("o endereço preenchido é o que o PATCH leva", async () => {
@@ -128,10 +128,10 @@ describe("CEP preenchendo a ficha", () => {
     const user = userEvent.setup();
     pintar(SEM_ENDERECO);
 
-    await user.type(screen.getByLabelText("CEP"), "80000-000");
+    await user.type(screen.getByLabelText("Postal code"), "80000-000");
     await user.tab();
-    await waitFor(() => expect(screen.getByLabelText("Cidade")).toHaveValue("Curitiba"));
-    await user.click(screen.getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(screen.getByLabelText("City")).toHaveValue("Curitiba"));
+    await user.click(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1));
     expect(mutateAsync.mock.calls[0]?.[0]).toMatchObject({
@@ -157,29 +157,29 @@ describe("CEP preenchendo a ficha", () => {
     const user = userEvent.setup();
     pintar(SEM_ENDERECO);
 
-    await user.type(screen.getByLabelText("CEP"), "8000000");
+    await user.type(screen.getByLabelText("Postal code"), "8000000");
     await user.tab();
 
-    expect(await screen.findByText("CEP deve ter 8 dígitos.")).toBeInTheDocument();
+    expect(await screen.findByText("Postal code must have 8 digits.")).toBeInTheDocument();
     expect(fetchStub).not.toHaveBeenCalled();
     // O campo é do formulário, não da consulta: o que foi digitado permanece.
-    expect(screen.getByLabelText("CEP")).toHaveValue("8000000");
+    expect(screen.getByLabelText("Postal code")).toHaveValue("8000000");
 
-    await user.click(screen.getByRole("button", { name: "Salvar" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1));
     expect(mutateAsync.mock.calls[0]?.[0]).toMatchObject({ zip_code: "8000000" });
   });
 
   it("CEP inexistente avisa e NÃO impede salvar", async () => {
-    responderCep(404, { error: { code: "cep_nao_encontrado", message: "CEP não encontrado." } });
+    responderCep(404, { error: { code: "cep_nao_encontrado", message: "Postal code not found." } });
     const user = userEvent.setup();
     pintar(SEM_ENDERECO);
 
-    await user.type(screen.getByLabelText("CEP"), "99999-999");
+    await user.type(screen.getByLabelText("Postal code"), "99999-999");
     await user.tab();
 
-    expect(await screen.findByText("CEP não encontrado.")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Salvar" }));
+    expect(await screen.findByText("Postal code not found.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1));
   });
 
@@ -195,13 +195,13 @@ describe("CEP preenchendo a ficha", () => {
       state: "PR",
     });
 
-    await user.click(screen.getByLabelText("CEP"));
+    await user.click(screen.getByLabelText("Postal code"));
     await user.tab();
     await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
 
     expect(fetch).not.toHaveBeenCalled();
-    expect(screen.getByLabelText("Logradouro")).toHaveValue("Rua XV de Novembro, bloco B");
-    expect(screen.getByLabelText("Bairro")).toHaveValue("Centro Histórico");
+    expect(screen.getByLabelText("Street")).toHaveValue("Rua XV de Novembro, bloco B");
+    expect(screen.getByLabelText("Neighborhood")).toHaveValue("Centro Histórico");
   });
 
   it("organização fora do Brasil: o código postal não consulta nem ganha aviso de CEP", async () => {
@@ -210,11 +210,11 @@ describe("CEP preenchendo a ficha", () => {
     const user = userEvent.setup();
     pintar(SEM_ENDERECO);
 
-    await user.type(screen.getByLabelText("CEP"), "1000-001");
+    await user.type(screen.getByLabelText("Postal code"), "1000-001");
     await user.tab();
     await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
 
-    expect(screen.queryByText("CEP deve ter 8 dígitos.")).not.toBeInTheDocument();
+    expect(screen.queryByText("Postal code must have 8 digits.")).not.toBeInTheDocument();
     expect(fetch).not.toHaveBeenCalled();
   });
 });

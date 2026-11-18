@@ -173,7 +173,7 @@ function sessao(role: Role = "admin") {
     full_name: null,
     avatar_url: null,
     is_platform_admin: false,
-    idioma: "pt-BR" as const,
+    idioma: "en" as const,
     organizations: [{ organization_id: ORG, organization_name: "Org", role }],
   };
   vi.mocked(requireRole).mockImplementation(async (min: Role) => {

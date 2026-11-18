@@ -828,7 +828,7 @@ async function condena(
     await deps.db.avisaNaCentral({
       organizationId: orgId,
       caseId: caso.id,
-      titulo: "Um aviso de atendimento não chegou ao WhatsApp da equipe",
+      titulo: "A conversation alert didn't reach the team's WhatsApp",
       // A frase de gente, nunca o código cru. Quem lê a Central não sabe o que
       // é `canal_nao_aceita_aviso_livre`, e não precisa saber.
       corpo: `${fraseDoErro(codigo)} O atendimento continua esperando na fila.`,

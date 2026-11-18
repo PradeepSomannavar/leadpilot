@@ -46,7 +46,7 @@ const ctx = {
   organization_id: ORG,
   actor: { type: "user" as const, id: "user-1" },
   requestId: "req-1",
-  idioma: "pt-BR" as const,
+  idioma: "en" as const,
 };
 
 const payload = {
@@ -100,7 +100,7 @@ function supabaseQueRecusaNoInsert(recusa: RecusaDoBanco | null) {
 }
 
 /** O mesmo texto que a rota `/leads/{id}/lose` devolve para esta recusa. */
-const MENSAGEM_TRADUZIDA = recusaDeMotivoDaPerda("pt-BR").mensagem;
+const MENSAGEM_TRADUZIDA = recusaDeMotivoDaPerda("en").mensagem;
 
 beforeEach(() => {
   vi.clearAllMocks();

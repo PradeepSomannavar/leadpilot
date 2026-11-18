@@ -47,7 +47,7 @@ export function FaixaDaCarteira({ contactId, quemAtendeId }: Props) {
   if (!faixaDaCarteiraAparece(estado)) return null;
 
   const membro = (membros.data ?? []).find((m) => m.user_id === donoId) ?? null;
-  const nomeDoDono = membro?.full_name ?? t("outro vendedor");
+  const nomeDoDono = membro?.full_name ?? t("another salesperson");
 
   return (
     <div
@@ -57,7 +57,7 @@ export function FaixaDaCarteira({ contactId, quemAtendeId }: Props) {
     >
       <UsersThree size={16} weight="duotone" aria-hidden />
       <span className="min-w-0 break-words">
-        {t("Este cliente pertence à carteira de {nome}.").replace("{nome}", nomeDoDono)}
+        {t("This customer belongs to {nome}'s portfolio.").replace("{nome}", nomeDoDono)}
       </span>
     </div>
   );

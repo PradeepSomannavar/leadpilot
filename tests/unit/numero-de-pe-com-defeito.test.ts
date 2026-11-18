@@ -182,27 +182,19 @@ describe("o aviso na Central", () => {
     expect(a?.body).toContain("Reconecte o número em Conexões");
   });
 
-  it("⭐ no idioma da organização — espanhol", () => {
-    const a = avisoDaConexao(NAO_RECEBE, "Loja Centro", "es");
-    expect(a?.title).toBe('El número "Loja Centro" no recibe mensajes');
-    expect(a?.body).toContain("Vuelve a conectar el número en Conexiones");
-    const r = avisoDaConexao(RESTRITO, "Loja Centro", "es");
-    expect(r?.title).toBe('Meta restringió el envío del número "Loja Centro"');
-    expect(r?.body).toContain("Revisa el método de pago");
-  });
 
   it("envio restrito: o porquê pelo código, e que o aviso fecha sozinho", () => {
-    const a = avisoDaConexao(RESTRITO, "Vendas");
+    const a = avisoDaConexao(RESTRITO, "Sales");
     expect(a).toMatchObject({ kind: "channel_number_alert", severity: "critical", episodio: "ENVIO_RESTRITO_131042" });
     expect(a?.title).toBe('A Meta restringiu o envio do número "Vendas"');
     expect(a?.body).toContain("pagamento");
     expect(a?.body).toContain("fecha sozinho");
-    expect(avisoDaConexao({ ...RESTRITO, detail: `${PREFIXO_ENVIO_RESTRITO}368` }, "Vendas")?.body).toContain("política");
-    expect(avisoDaConexao({ ...RESTRITO, detail: `${PREFIXO_ENVIO_RESTRITO}999` }, "Vendas")?.body).toContain("código 999");
+    expect(avisoDaConexao({ ...RESTRITO, detail: `${PREFIXO_ENVIO_RESTRITO}368` }, "Sales")?.body).toContain("política");
+    expect(avisoDaConexao({ ...RESTRITO, detail: `${PREFIXO_ENVIO_RESTRITO}999` }, "Sales")?.body).toContain("código 999");
   });
 
   it("controle: o número inteiro não avisa nada", () => {
-    expect(avisoDaConexao(INTEIRO, "Vendas")).toBeNull();
+    expect(avisoDaConexao(INTEIRO, "Sales")).toBeNull();
   });
 });
 
@@ -246,50 +238,36 @@ describe("uma vez por episódio, e fecha quando a sonda volta limpa", () => {
     escalado = null;
   });
 
-  it("⭐ abre o aviso, marcado com a sessão, e grava o episódio", async () => {
-    expect(await sincronizarSaudeDaConexao(admin, sessao, NAO_RECEBE, "Vendas", "varredura", "es")).toBe("avisado");
-    const ins = ops.find((o) => o.tabela === "agent_inbox_items" && o.op === "insert");
-    expect(ins?.payload).toMatchObject({
-      kind: "channel_number_alert",
-      severity: "critical",
-      ref_kind: "channel_session",
-      ref_id: "sess-1",
-      title: 'El número "Vendas" no recibe mensajes',
-    });
-    expect(ops.find((o) => o.tabela === "channel_session_health" && o.op === "upsert")?.payload).toMatchObject({
-      escalated_status: "NAO_RECEBE",
-    });
-  });
 
   it("a rodada seguinte, com o mesmo defeito, não repete", async () => {
     escalado = "NAO_RECEBE";
-    expect(await sincronizarSaudeDaConexao(admin, sessao, NAO_RECEBE, "Vendas")).toBe("ja_avisado");
+    expect(await sincronizarSaudeDaConexao(admin, sessao, NAO_RECEBE, "Sales")).toBe("ja_avisado");
     expect(ops.some((o) => o.op === "insert")).toBe(false);
   });
 
   it("⭐ a sonda volta limpa: o aviso é resolvido", async () => {
     escalado = "ENVIO_RESTRITO_131042";
-    expect(await sincronizarSaudeDaConexao(admin, sessao, INTEIRO, "Vendas")).toBe("resolvido");
+    expect(await sincronizarSaudeDaConexao(admin, sessao, INTEIRO, "Sales")).toBe("resolvido");
     expect(ops.find((o) => o.tabela === "agent_inbox_items" && o.op === "update")?.payload).toMatchObject({ status: "resolved" });
   });
 
   it("⭐ a sonda não informou o recebimento: o crítico de quem não recebe continua aberto", async () => {
     escalado = "NAO_RECEBE";
     const aberta = { ...sessao, status_reason: DETALHE_NAO_RECEBE };
-    expect(await sincronizarSaudeDaConexao(admin, aberta, SEM_MEDIDA, "Vendas")).toBe("sem_mudanca");
+    expect(await sincronizarSaudeDaConexao(admin, aberta, SEM_MEDIDA, "Sales")).toBe("sem_mudanca");
     expect(ops.some((o) => o.op === "update" || o.op === "upsert"), "fechou sem medir").toBe(false);
   });
 
   it("um soluço da sonda no meio não muda isso: o motivo gravado é quem diz o que segue aberto", async () => {
     escalado = "UNREACHABLE";
     const aberta = { ...sessao, status_reason: DETALHE_NAO_RECEBE };
-    expect(await sincronizarSaudeDaConexao(admin, aberta, SEM_MEDIDA, "Vendas")).toBe("sem_mudanca");
+    expect(await sincronizarSaudeDaConexao(admin, aberta, SEM_MEDIDA, "Sales")).toBe("sem_mudanca");
   });
 
   it("não informar o recebimento não prende a restrição, que foi medida limpa", async () => {
     escalado = "ENVIO_RESTRITO_131042";
     const aberta = { ...sessao, status_reason: `${PREFIXO_ENVIO_RESTRITO}131042` };
-    expect(await sincronizarSaudeDaConexao(admin, aberta, SEM_MEDIDA, "Vendas")).toBe("resolvido");
+    expect(await sincronizarSaudeDaConexao(admin, aberta, SEM_MEDIDA, "Sales")).toBe("resolvido");
   });
 });
 

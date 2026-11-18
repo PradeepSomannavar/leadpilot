@@ -110,7 +110,7 @@ describe("montarLembrete", () => {
       timezone: "America/Sao_Paulo",
       local: null,
     });
-    expect(texto.startsWith("Oi!")).toBe(true);
+    expect(texto.startsWith("Hi!")).toBe(true);
     expect(texto).not.toContain("null");
     expect(texto).not.toContain("undefined");
   });
@@ -123,18 +123,18 @@ describe("montarLembrete", () => {
       timezone: "America/Sao_Paulo",
       local: null,
     });
-    expect(texto).not.toContain("Endereço");
+    expect(texto).not.toContain("Address");
   });
 
   it("molde próprio interpola nome, dia e hora, e deixa chave desconhecida no texto", () => {
     const texto = montarLembrete({
       nomeDoContato: "Ian Couto",
-      titulo: "Atendimento",
+      titulo: "Support",
       quando,
       timezone: "America/Sao_Paulo",
       local: "Sala 2",
       molde: "Oi {{primeiro_nome}}! {{titulo}} {{dia}} às {{hora}} em {{endereco}}. {{foo}}",
-      tipoNome: "Consulta",
+      tipoNome: "Consultation",
     });
     expect(texto).toBe("Oi Ian! Atendimento segunda-feira, 31/08 às 09:45 em Sala 2. {{foo}}");
   });

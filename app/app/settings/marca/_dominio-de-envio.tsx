@@ -22,7 +22,7 @@ import type { Idioma } from "@/lib/i18n/idiomas";
 
 /** As recusas usam códigos próprios; mensagem bruta do provedor não vira texto da tela. */
 /** O que o `t()` recebe quando o código não está no mapa — nunca uma chave vazia. */
-const ERRO_DESCONHECIDO = "Não foi possível conferir agora. Tente de novo em instantes.";
+const ERRO_DESCONHECIDO = "We couldn't check right now. Try again in a moment.";
 
 /**
  * O marcador do carimbo de hora. Fica em constante de MÓDULO porque a frase é um
@@ -32,38 +32,38 @@ const ERRO_DESCONHECIDO = "Não foi possível conferir agora. Tente de novo em i
 const MARCA_DE_QUANDO = "{quando}";
 
 const ERRO_EM_PORTUGUES: Record<string, string> = {
-  unauthenticated: "Sua sessão expirou. Entre de novo.",
-  forbidden_tenant: "Você não tem nenhuma organização ativa. Aceite um convite ou contate o admin.",
-  forbidden_role: "Só um administrador da organização pode conferir o domínio.",
-  mfa_required: "Confirme o segundo fator nesta sessão e tente de novo.",
-  dominio_invalido: "O domínio informado pela conta não pôde ser conferido.",
-  conta_nao_conectada: "Conecte a conta Resend da empresa para conferir o domínio de envio.",
+  unauthenticated: "Your session expired. Sign in again.",
+  forbidden_tenant: "You don't have any active organization. Accept an invite or contact the admin.",
+  forbidden_role: "Only an organization administrator can check the domain.",
+  mfa_required: "Confirm the second factor in this session and try again.",
+  dominio_invalido: "The domain reported by the account couldn't be checked.",
+  conta_nao_conectada: "Connect the company's Resend account to check the sending domain.",
   conta_indisponivel:
-    "Não foi possível ler a conta de e-mail da empresa. Confira a conexão em Configurações › Marca e tente de novo.",
-  chave_recusada: "A Resend não aceitou esta chave. Confira se você copiou a chave da API dela.",
+    "We couldn't read the company's email account. Check the connection in Settings › Brand and try again.",
+  chave_recusada: "Resend didn't accept this key. Check that you copied its API key.",
   permissao_insuficiente:
-    "Esta chave não permite consultar domínios. Crie uma chave Full Access na Resend e tente de novo.",
-  consulta_indisponivel: "Não consegui consultar a Resend agora. Tente de novo em instantes.",
+    "This key doesn't allow querying domains. Create a Full Access key in Resend and try again.",
+  consulta_indisponivel: "I couldn't query Resend right now. Try again in a moment.",
   dominio_nao_verificado:
-    "O domínio da conta não foi encontrado na Resend. Confira a conexão da empresa.",
-  sem_endereco: "Use um endereço de e-mail como contato@suaempresa.com",
+    "The account's domain wasn't found in Resend. Check the company's connection.",
+  sem_endereco: "Use an email address like contact@yourcompany.com",
   envio_desabilitado:
-    "O envio está desativado para este domínio na Resend. Ative-o no painel da Resend e tente de novo.",
+    "Sending is disabled for this domain in Resend. Enable it in the Resend dashboard and try again.",
 };
 
 const ROTULO_DO_TIPO: Record<TipoDeRegistro, string> = {
-  spf: "SPF: quem pode entregar",
-  dkim: "DKIM: assinatura da mensagem",
-  mx: "MX de retorno: as voltas",
-  dmarc: "DMARC: o que fazer quando falha",
+  spf: "SPF: who can deliver",
+  dkim: "DKIM: message signature",
+  mx: "Return MX: bounces",
+  dmarc: "DMARC: what to do on failure",
 };
 
 const ROTULO_DO_ESTADO: Record<EstadoDoRegistro, string> = {
-  ok: "Confere com a Resend",
-  atencao: "Atenção",
-  ausente: "Ausente",
-  conflitante: "Diferente do esperado",
-  indisponivel: "Consulta indisponível",
+  ok: "Matches Resend",
+  atencao: "Warning",
+  ausente: "Missing",
+  conflitante: "Different from expected",
+  indisponivel: "Lookup unavailable",
 };
 
 /** A cor do selo por estado — `ausente` e `conflitante` são a mesma parede. */
@@ -89,33 +89,33 @@ export function DominioDeEnvio({
   // Só as mensagens próprias conhecidas são traduzidas; DNS e dados livres ficam literais.
   const mensagensDoDiagnostico: Readonly<Record<string, string>> = {
     "Não foi possível consultar este registro. Tente de novo antes de alterar o DNS.": t(
-      "Não foi possível consultar este registro. Tente de novo antes de alterar o DNS.",
+      "We couldn't look up this record. Try again before changing DNS.",
     ),
-    "Nenhum registro encontrado neste nome.": t("Nenhum registro encontrado neste nome."),
+    "Nenhum registro encontrado neste nome.": t("No record found at this name."),
     "O valor publicado difere do informado pela Resend. Confira no painel antes de alterar.": t(
-      "O valor publicado difere do informado pela Resend. Confira no painel antes de alterar.",
+      "The published value differs from what Resend reports. Check the dashboard before changing it.",
     ),
     "Nenhum DMARC encontrado neste nome. Confira também a política do domínio principal.": t(
-      "Nenhum DMARC encontrado neste nome. Confira também a política do domínio principal.",
+      "No DMARC found at this name. Also check the main domain's policy.",
     ),
-    "Há mais de um registro DMARC neste nome.": t("Há mais de um registro DMARC neste nome."),
+    "Há mais de um registro DMARC neste nome.": t("There's more than one DMARC record at this name."),
     "O registro DMARC não tem p=none, p=quarantine ou p=reject válido.": t(
-      "O registro DMARC não tem p=none, p=quarantine ou p=reject válido.",
+      "The DMARC record doesn't have a valid p=none, p=quarantine or p=reject.",
     ),
     "O DMARC consultado declara pct abaixo de 100. Confira o valor publicado.": t(
-      "O DMARC consultado declara pct abaixo de 100. Confira o valor publicado.",
+      "The queried DMARC declares pct below 100. Check the published value.",
     ),
     "O DMARC publicado usa p=none: monitora, sem pedir rejeição das mensagens.": t(
-      "O DMARC publicado usa p=none: monitora, sem pedir rejeição das mensagens.",
+      "The published DMARC uses p=none: it monitors, without asking for messages to be rejected.",
     ),
     "O DMARC consultado não informa rua= para relatórios.": t(
-      "O DMARC consultado não informa rua= para relatórios.",
+      "The queried DMARC doesn't provide rua= for reports.",
     ),
     "O DMARC consultado declara alinhamento estrito (adkim=s ou aspf=s).": t(
-      "O DMARC consultado declara alinhamento estrito (adkim=s ou aspf=s).",
+      "The queried DMARC declares strict alignment (adkim=s or aspf=s).",
     ),
     "A Resend não informou registros de envio para este domínio. Confira o painel da conta.": t(
-      "A Resend não informou registros de envio para este domínio. Confira o painel da conta.",
+      "Resend didn't report sending records for this domain. Check the account dashboard.",
     ),
   };
   const [diagnostico, setDiagnostico] = useState<DiagnosticoDoDominioDeEnvio | null>(null);
@@ -140,10 +140,10 @@ export function DominioDeEnvio({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t("Domínio de envio")}</CardTitle>
+        <CardTitle>{t("Sending domain")}</CardTitle>
         <CardDescription>
           {t(
-            "Os registros esperados vêm da conta Resend conectada. A conferência compara o DNS e não garante a entrega na caixa de entrada.",
+            "The expected records come from the connected Resend account. The check compares DNS and doesn't guarantee inbox delivery.",
           )}
         </CardDescription>
       </CardHeader>
@@ -153,12 +153,12 @@ export function DominioDeEnvio({
             {dominioInicial ??
               (contaIndisponivel
                 ? t(
-                    "Não foi possível ler a conta de e-mail da empresa. Confira a conexão em Configurações › Marca e tente de novo.",
+                    "We couldn't read the company's email account. Check the connection in Settings › Brand and try again.",
                   )
-                : t("Conecte a conta Resend da empresa para conferir o domínio de envio."))}
+                : t("Connect the company's Resend account to check the sending domain."))}
           </p>
           <Button type="submit" disabled={pendente || (!dominioInicial && !contaIndisponivel)}>
-            {pendente ? t("Conferindo…") : t("Conferir")}
+            {pendente ? t("Checking…") : t("Check")}
           </Button>
         </form>
 
@@ -180,12 +180,12 @@ export function DominioDeEnvio({
                 }
               >
                 {diagnostico.estadoNaResend === "verified" && diagnostico.envioHabilitado
-                  ? t("Domínio verificado na Resend")
-                  : t("Verificação precisa de atenção na Resend")}
+                  ? t("Domain verified in Resend")
+                  : t("Verification needs attention in Resend")}
               </Badge>
               <span className="font-mono text-xs text-muted-foreground">{diagnostico.dominio}</span>
               <span className="text-xs text-muted-foreground">
-                {t("Conferido em {quando}").replace(
+                {t("Checked {quando}").replace(
                   MARCA_DE_QUANDO,
                   new Date(diagnostico.conferidoEm).toLocaleString(idioma),
                 )}
@@ -196,10 +196,10 @@ export function DominioDeEnvio({
               <table className="w-full text-left text-sm">
                 <thead className="text-xs text-muted-foreground">
                   <tr>
-                    <th className="py-1 pr-3 font-medium">{t("Registro")}</th>
-                    <th className="py-1 pr-3 font-medium">{t("Nome")}</th>
-                    <th className="py-1 pr-3 font-medium">{t("Situação")}</th>
-                    <th className="py-1 font-medium">{t("Encontrado")}</th>
+                    <th className="py-1 pr-3 font-medium">{t("Record")}</th>
+                    <th className="py-1 pr-3 font-medium">{t("Name")}</th>
+                    <th className="py-1 pr-3 font-medium">{t("Status")}</th>
+                    <th className="py-1 font-medium">{t("Found")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -220,11 +220,11 @@ export function DominioDeEnvio({
                         </Badge>
                       </td>
                       <td className="py-2 font-mono text-xs break-all">
-                        <p>{registro.encontrado ?? t("Ausente")}</p>
+                        <p>{registro.encontrado ?? t("Missing")}</p>
                         <p className="text-muted-foreground">
-                          {t("Esperado")}:{" "}
+                          {t("Expected")}:{" "}
                           {registro.tipo === "dmarc"
-                            ? t("Política DMARC definida por quem administra o domínio")
+                            ? t("DMARC policy set by whoever manages the domain")
                             : registro.esperado}
                         </p>
                       </td>
@@ -236,7 +236,7 @@ export function DominioDeEnvio({
 
             {diagnostico.bloqueios.length > 0 ? (
               <section className="flex flex-col gap-1">
-                <h3 className="text-sm font-medium">{t("Pendências do DNS")}</h3>
+                <h3 className="text-sm font-medium">{t("DNS issues")}</h3>
                 <ul className="list-disc pl-5 text-sm text-muted-foreground">
                   {diagnostico.bloqueios.map((pendencia, index) => (
                     <li key={`${pendencia.nome}:${index}`}>
@@ -250,7 +250,7 @@ export function DominioDeEnvio({
 
             {diagnostico.avisos.length > 0 ? (
               <section className="flex flex-col gap-1">
-                <h3 className="text-sm font-medium">{t("Avisos")}</h3>
+                <h3 className="text-sm font-medium">{t("Warnings")}</h3>
                 <ul className="list-disc pl-5 text-sm text-muted-foreground">
                   {diagnostico.avisos.map((frase) => (
                     <li key={frase}>{mensagensDoDiagnostico[frase] ?? frase}</li>

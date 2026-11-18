@@ -6,7 +6,7 @@ const AGENTES = [
   { name: "Atendimento Pós-venda" },
   { name: "Pós Venda" },
   { name: "Suporte técnico" },
-  { name: "Financeiro" },
+  { name: "Finance" },
 ];
 
 const nomes = (termo: string) => filtrarAgentes(AGENTES, termo).map((a) => a.name);
@@ -41,7 +41,7 @@ describe('Agentes: "pos-venda" acha "Pós-venda" (#4165)', () => {
 const COM_DESCRICAO = [
   { name: "Kelly", description: "Retomada de pré-vendas por WhatsApp" },
   { name: "Suporte técnico", description: null },
-  { name: "Financeiro", description: "Cobrança e segunda via de boleto" },
+  { name: "Finance", description: "Cobrança e segunda via de boleto" },
   { name: "Sem descrição" },
 ];
 
@@ -49,18 +49,18 @@ const achados = (termo: string) => filtrarAgentes(COM_DESCRICAO, termo).map((a) 
 
 describe("Agentes: o termo casa também com a descrição (#4593)", () => {
   it("termo que só existe na descrição encontra o agente", () => {
-    expect(achados("boleto")).toEqual(["Financeiro"]);
+    expect(achados("boleto")).toEqual(["Finance"]);
   });
 
   it("a descrição usa a mesma régua do nome: sem acento e sem caixa", () => {
     expect(achados("pre-vendas")).toEqual(["Kelly"]);
-    expect(achados("cobranca")).toEqual(["Financeiro"]);
-    expect(achados("SEGUNDA VIA")).toEqual(["Financeiro"]);
+    expect(achados("cobranca")).toEqual(["Finance"]);
+    expect(achados("SEGUNDA VIA")).toEqual(["Finance"]);
   });
 
   it("termo que existe no nome continua encontrando", () => {
     expect(achados("kelly")).toEqual(["Kelly"]);
-    expect(achados("financeiro")).toEqual(["Financeiro"]);
+    expect(achados("financeiro")).toEqual(["Finance"]);
   });
 
   it("termo inexistente devolve lista vazia", () => {

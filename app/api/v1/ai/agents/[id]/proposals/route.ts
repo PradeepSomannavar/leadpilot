@@ -37,7 +37,7 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
     Object.fromEntries(new URL(req.url).searchParams.entries()),
   );
   if (!parsed.success) {
-    return fail("validation_failed", t("Query inválida."), 422, {
+    return fail("validation_failed", t("Invalid query."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });
@@ -53,7 +53,7 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
     .eq("organization_id", org.orgId)
     .maybeSingle();
   if (!agent) {
-    return fail("not_found", t("Agente não encontrado nesta organização."), 404, { requestId });
+    return fail("not_found", t("Agent not found in this organization."), 404, { requestId });
   }
 
   let query = admin
@@ -69,7 +69,7 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const { data, error } = await query;
   if (error) {
-    return fail("internal_error", t("Falha ao carregar as propostas."), 500, { requestId });
+    return fail("internal_error", t("Failed to load the proposals."), 500, { requestId });
   }
   return ok({ items: data ?? [] }, { requestId });
 }

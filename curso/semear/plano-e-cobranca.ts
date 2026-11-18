@@ -18,7 +18,7 @@ const DIA = 24 * 60 * 60_000;
 const plano = (n: number) => `be7c0000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const PLANOS = [
   { id: plano(1), nome: "Essencial", preco_cents: 19_700, max_assentos: 3, max_canais: 1, teto_ia_usd_cents: 2_000 },
-  { id: plano(2), nome: "Profissional", preco_cents: 39_700, max_assentos: 5, max_canais: 2, teto_ia_usd_cents: 5_000 },
+  { id: plano(2), nome: "Professional", preco_cents: 39_700, max_assentos: 5, max_canais: 2, teto_ia_usd_cents: 5_000 },
   { id: plano(3), nome: "Clínica Completa", preco_cents: 69_700, max_assentos: 10, max_canais: 3, teto_ia_usd_cents: 15_000 },
 ];
 

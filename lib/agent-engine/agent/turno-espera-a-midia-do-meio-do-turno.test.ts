@@ -103,7 +103,7 @@ function audio(emMs: number, id: string): Linha & { id: string } {
 }
 
 const LINHA_DO_CONTATO = {
-  name: "Cliente",
+  name: "Client",
   display_name: null,
   email: null,
   phone_number: "5511999999999",

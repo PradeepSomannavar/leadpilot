@@ -254,7 +254,7 @@ function rightExitGap(node: FlowNode, edges: readonly FlowEdge[], nomes: NomesDe
         : branches.find((b) => b.id === bid);
     // Sem ramo resolvido, a aresta é a de escape de um nó de saída única, e é lá
     // que "Sempre" continua sendo o texto desenhado.
-    const text = branch ? rotuloDoRamo(branch, nomes) : "Sempre";
+    const text = branch ? rotuloDoRamo(branch, nomes) : "Always";
     widest = Math.max(widest, estimateEdgeLabelWidth(text));
   }
   if (widest === 0) return 0;

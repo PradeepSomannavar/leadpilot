@@ -241,9 +241,9 @@ describe("processNode — collect/skill (passagem no relógio)", () => {
     const node: FlowNode = {
       id: "c1",
       type: "collect",
-      label: "Cidade",
+      label: "City",
       position: { x: 0, y: 0 },
-      config: { key: "cidade", label: "Cidade", type: "text", required: true, permite_correcao: true },
+      config: { key: "cidade", label: "City", type: "text", required: true, permite_correcao: true },
     };
     const edges = [edge({ source: "c1", target: "n2", condition: { type: "always" } })];
     const r = processNode({ node, edges, enrollment: enrollment(), lead: lead(), clock });
@@ -254,7 +254,7 @@ describe("processNode — collect/skill (passagem no relógio)", () => {
     const node: FlowNode = {
       id: "s1",
       type: "skill",
-      label: "Catálogo",
+      label: "Catalog",
       position: { x: 0, y: 0 },
       config: { skill_name: "catalogo-apresentacao" },
     };
@@ -267,9 +267,9 @@ describe("processNode — collect/skill (passagem no relógio)", () => {
     const node: FlowNode = {
       id: "c1",
       type: "collect",
-      label: "Cidade",
+      label: "City",
       position: { x: 0, y: 0 },
-      config: { key: "cidade", label: "Cidade", type: "text", required: true, permite_correcao: true },
+      config: { key: "cidade", label: "City", type: "text", required: true, permite_correcao: true },
     };
     const r = processNode({ node, edges: [], enrollment: enrollment(), lead: lead(), clock });
     expect(r).toMatchObject({ kind: "fail" });
@@ -896,8 +896,8 @@ describe("processNode — ai_classify migrado para ramos nomeados", () => {
 
 describe("processNode — match_reply", () => {
   const RAMOS = [
-    { id: "br_sim", label: "Sim", op: "eq" as const, pattern: "sim" },
-    { id: "br_preco", label: "Preço", op: "contains" as const, pattern: "preco" },
+    { id: "br_sim", label: "Yes", op: "eq" as const, pattern: "sim" },
+    { id: "br_preco", label: "Price", op: "contains" as const, pattern: "preco" },
   ];
 
   function matchNode(extra?: Partial<Extract<FlowNode, { type: "match_reply" }>["config"]>): Extract<
@@ -1059,7 +1059,7 @@ describe("processNode — match_reply", () => {
     const ask: FlowNode = {
       id: "ask",
       type: "action",
-      label: "Perguntar",
+      label: "Ask",
       position: { x: 0, y: 0 },
       config: { mode: "text", body: "qual seu nome?" },
     };
@@ -1108,7 +1108,7 @@ describe("processNode — repeat", () => {
     return {
       id: "rp1",
       type: "repeat",
-      label: "Repetir",
+      label: "Repeat",
       position: { x: 0, y: 0 },
       config: { max_count: 12 },
     };

@@ -61,7 +61,7 @@ async function login(page: Page, email: string): Promise<void> {
   await page.goto(`${APP_URL}/login`);
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(creds.password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app\//);
 }
 
@@ -102,7 +102,7 @@ test.describe("fonte de captação — assinatura pela tela", () => {
         page.waitForResponse(
           (r) => r.url().includes("/api/v1/webhook-sources") && r.request().method() === "POST",
         ),
-        page.getByRole("button", { name: "Criar fonte" }).click(),
+        page.getByRole("button", { name: "Create source" }).click(),
       ]);
       const criada = (await createRes.json()) as { data: { id: string; path_token: string } };
       sourceId = criada.data.id;
@@ -122,15 +122,15 @@ test.describe("fonte de captação — assinatura pela tela", () => {
       ).toBe(200);
 
       // --- a seção nasce desligada, e o botão de teste está disponível ---
-      await expect(sheet.getByText("Assinatura (HMAC)")).toBeVisible();
-      await expect(sheet.getByText("Desligada", { exact: true })).toBeVisible();
-      await expect(sheet.getByRole("button", { name: "Enviar lead de teste" })).toBeEnabled();
+      await expect(sheet.getByText("Signature (HMAC)")).toBeVisible();
+      await expect(sheet.getByText("Off", { exact: true })).toBeVisible();
+      await expect(sheet.getByRole("button", { name: "Send test lead" })).toBeEnabled();
       await page.screenshot({ path: path.join(EVIDENCIA, "1-assinatura-desligada.png") });
 
       // --- gera: o valor aparece UMA vez ---
-      await sheet.getByRole("button", { name: "Gerar segredo" }).click();
-      await expect(sheet.getByText("Guarde agora. Ele não será mostrado de novo.")).toBeVisible();
-      await expect(sheet.getByText("Ligada", { exact: true })).toBeVisible();
+      await sheet.getByRole("button", { name: "Generate secret" }).click();
+      await expect(sheet.getByText("Save it now. It won't be shown again.")).toBeVisible();
+      await expect(sheet.getByText("On", { exact: true })).toBeVisible();
 
       // O segredo LIDO DA TELA — é isto que faz esta spec provar a tela, e não
       // um valor que o teste mesmo escolheu.
@@ -141,9 +141,9 @@ test.describe("fonte de captação — assinatura pela tela", () => {
       await page.screenshot({ path: path.join(EVIDENCIA, "2-segredo-uma-vez.png") });
 
       // --- com a assinatura ligada, o teste da tela sai de cena ---
-      await expect(sheet.getByRole("button", { name: "Enviar lead de teste" })).toBeDisabled();
+      await expect(sheet.getByRole("button", { name: "Send test lead" })).toBeDisabled();
       await expect(
-        sheet.getByText("Com assinatura ativa, teste a partir do sistema que envia os dados."),
+        sheet.getByText("With the signature on, test from the system that sends the data."),
       ).toBeVisible();
 
       // --- 401 sem assinar ---
@@ -182,17 +182,17 @@ test.describe("fonte de captação — assinatura pela tela", () => {
       await page.keyboard.press("Escape");
       await cardOf(page.getByText(SOURCE_NAME, { exact: true })).click();
       const reaberto = page.getByRole("dialog").filter({ hasText: SOURCE_NAME });
-      await expect(reaberto.getByText("Ligada", { exact: true })).toBeVisible();
+      await expect(reaberto.getByText("On", { exact: true })).toBeVisible();
       await expect(reaberto.getByText(segredo)).toHaveCount(0);
       await expect(
-        reaberto.getByText("Guarde agora. Ele não será mostrado de novo."),
+        reaberto.getByText("Save it now. It won't be shown again."),
       ).toHaveCount(0);
       await page.screenshot({ path: path.join(EVIDENCIA, "3-reaberto-sem-valor.png") });
 
       // --- remover devolve a fonte ao estado sem assinatura ---
-      await reaberto.getByRole("button", { name: "Remover segredo" }).click();
-      await page.getByRole("button", { name: "Remover", exact: true }).click();
-      await expect(reaberto.getByText("Desligada", { exact: true })).toBeVisible();
+      await reaberto.getByRole("button", { name: "Remove secret" }).click();
+      await page.getByRole("button", { name: "Remove", exact: true }).click();
+      await expect(reaberto.getByText("Off", { exact: true })).toBeVisible();
 
       const depoisDeRemover = await request.post(sourceUrl, {
         data: { nome: `Depois de remover ${ts}`, telefone: "11987650004" },
@@ -213,8 +213,8 @@ test.describe("fonte de captação — assinatura pela tela", () => {
             .catch(() => false);
           if (visivel) {
             await cardOf(titulo).click();
-            await page.getByRole("button", { name: "Excluir fonte" }).click();
-            await page.getByRole("button", { name: "Excluir", exact: true }).click();
+            await page.getByRole("button", { name: "Delete source" }).click();
+            await page.getByRole("button", { name: "Delete", exact: true }).click();
           }
         }
       } catch (erroDeLimpeza) {

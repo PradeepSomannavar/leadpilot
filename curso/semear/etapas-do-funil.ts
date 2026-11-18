@@ -31,8 +31,8 @@ const haHoras = (h: number) => new Date(Date.now() - h * HORA).toISOString();
 
 /** As colunas do funil, na ordem do quadro. `passo` é o vínculo com o agente de IA. */
 const ETAPAS = [
-  { n: 1, nome: "Novo", slug: "novo", passo: "new" },
-  { n: 2, nome: "Lista de espera", slug: "lista-de-espera" },
+  { n: 1, nome: "New", slug: "novo", passo: "new" },
+  { n: 2, nome: "Waitlist", slug: "lista-de-espera" },
   { n: 3, nome: "Aula experimental marcada", slug: "aula-experimental-marcada", passo: "negotiating" },
   {
     n: 4,
@@ -124,7 +124,7 @@ export async function semear(c: Contexto) {
       is_client_pipeline: false,
       // depois do "Pacientes" (1000) em todas as listas de funis
       position: 2000,
-      vocabulary: { lead: demo("Aluno"), deal: demo("Plano"), won: demo("Matriculado"), lost: demo("Desistiu") },
+      vocabulary: { lead: demo("Aluno"), deal: demo("Plan"), won: demo("Matriculado"), lost: demo("Desistiu") },
       settings: { fields: [], lost_reasons: [] },
     }),
     "funil Pilates",

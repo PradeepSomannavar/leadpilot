@@ -229,7 +229,7 @@ async function login(page: Page, email: string, senha: string): Promise<void> {
   await page.goto("/login");
   await page.getByLabel(/e-?mail/i).fill(email);
   await page.getByLabel(/senha/i).fill(senha);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app(?:\/|$)/, { timeout: 60_000 });
 }
 
@@ -264,13 +264,13 @@ test("uma extensão de duas portas: a tela diz quais são, e cada botão leva à
 
   // A confirmação da ADMISSÃO, antes de procurar qualquer cartão. Sem ela, uma recusa vira
   // "cartão ausente" vinte segundos depois, longe da causa.
-  await expect(page.getByText("Catálogo admitido e disponível para instalação.")).toBeVisible();
+  await expect(page.getByText("Catalog admitted and available for installation.")).toBeVisible();
 
   // A ABA. Esta linha é a quarta causa das quatro rodadas vermelhas: os cartões do catálogo
   // vivem numa aba que não é a inicial, e eu procurava o cartão com ela fechada. O elemento
   // existia; a tela é que não o estava mostrando. A irmã já clicava aqui — mais um detalhe
   // que teria vindo de graça se eu tivesse partido dela em vez de escrever do zero.
-  await page.getByRole("tab", { name: "Catálogo" }).click();
+  await page.getByRole("tab", { name: "Catalog" }).click();
 
   const cartao = page.getByTestId(`extension-catalog-${b.publisher}-${b.name}-${b.version}`);
 
@@ -297,8 +297,8 @@ test("uma extensão de duas portas: a tela diz quais são, e cada botão leva à
 
   // ── 2. A pergunta que importa: a tela diz o que a extensão abre? ──────────
   // Antes desta entrega, este texto era fixo: "Abre Tarefas" aparecia para TODO pacote.
-  await expect(cartao).toContainText("Conversas");
-  await expect(cartao).toContainText("Funil");
+  await expect(cartao).toContainText("Conversations");
+  await expect(cartao).toContainText("Pipeline");
   await expect(cartao).not.toContainText("Abre Tarefas");
   await page.screenshot({ path: `${EVIDENCE}/1-vitrine-diz-as-portas.png`, fullPage: true });
 
@@ -317,7 +317,7 @@ test("uma extensão de duas portas: a tela diz quais são, e cada botão leva à
   // existia no banco — `esperarInstalacao` devolveu o id — e mesmo assim o cartão "não aparecia",
   // porque eu continuava olhando a aba errada. Mesmo modo de falha da quarta causa, um passo
   // adiante: elemento presente, aba fechada.
-  await page.getByRole("tab", { name: "Instaladas" }).click();
+  await page.getByRole("tab", { name: "Installed" }).click();
 
   const instalada = page.getByTestId(`extension-installed-${instalacaoId}`);
   await expect(instalada).toBeVisible({ timeout: 30_000 });
@@ -325,8 +325,8 @@ test("uma extensão de duas portas: a tela diz quais são, e cada botão leva à
   // extensões, e um clique em elemento fora da viewport falha por motivo que não é o do teste.
   await instalada.scrollIntoViewIfNeeded();
   // A lista de portas também aparece DEPOIS de instalada, no cartão de gestão.
-  await expect(instalada).toContainText("Conversas");
-  await expect(instalada).toContainText("Funil");
+  await expect(instalada).toContainText("Conversations");
+  await expect(instalada).toContainText("Pipeline");
 
   // ── 4. Ativar na organização ─────────────────────────────────────────────
   // LIGAR NÃO É SALVAR. Esta é a sexta causa: eu clicava no interruptor e seguia em frente,
@@ -339,7 +339,7 @@ test("uma extensão de duas portas: a tela diz quais são, e cada botão leva à
     "checked",
   );
   await page.getByTestId(`extension-save-${instalacaoId}`).click();
-  await expect(page.getByText("Configuração salva.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Configuration saved.", { exact: true })).toBeVisible();
   await page.screenshot({ path: `${EVIDENCE}/2-instalada-e-ativa.png`, fullPage: true });
 
   // ── 5. O guia, e a primeira porta ────────────────────────────────────────

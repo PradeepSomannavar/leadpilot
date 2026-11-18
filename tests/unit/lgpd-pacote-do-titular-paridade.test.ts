@@ -295,7 +295,7 @@ function payloadRico(): ExportPayload {
       cpf_present: false,
       cpf_informado_na_conversa: true,
       custom_fields: { cpf: "123.456.789-01" },
-      campos_legiveis: [{ rotulo: "Cidade", valor: "Campinas" }],
+      campos_legiveis: [{ rotulo: "City", valor: "Campinas" }],
       source: "whatsapp",
       created_at: "2029-12-01T10:00:00.000Z",
       is_anonymized: false,

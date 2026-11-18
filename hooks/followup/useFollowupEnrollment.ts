@@ -74,10 +74,10 @@ interface Variaveis {
 }
 
 const AVISO: Record<Intervencao, string> = {
-  pause: "Follow-up pausado.",
-  resume: "Follow-up retomado.",
-  snooze: "Follow-up adiado.",
-  skip: "Passo pulado.",
+  pause: "Follow-up paused.",
+  resume: "Follow-up resumed.",
+  snooze: "Follow-up postponed.",
+  skip: "Step skipped.",
 };
 
 /**

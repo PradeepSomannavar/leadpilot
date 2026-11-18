@@ -95,7 +95,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const corpo = await lerCorpoComTeto(req, CSV_MAX_BYTES + 64 * 1024, {
     requestId,
     idioma: authz.user.idioma,
-    acimaDoTeto: t("Arquivo maior que ") + `${Math.floor(CSV_MAX_BYTES / 1024 / 1024)}MB.`,
+    acimaDoTeto: t("File larger than ") + `${Math.floor(CSV_MAX_BYTES / 1024 / 1024)}MB.`,
   });
   if (!corpo.ok) return corpo.response;
 
@@ -106,7 +106,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     if (!(f instanceof File)) throw new Error("sem arquivo");
     arquivo = f;
   } catch {
-    return fail("validation_failed", t("Envie o arquivo no campo 'file'."), 422, { requestId });
+    return fail("validation_failed", t("Send the file in the 'file' field."), 422, { requestId });
   }
 
   const nome = arquivo.name ?? "";
@@ -117,7 +117,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (!tipoOk) {
     return fail(
       "validation_failed",
-      t("Formato não suportado — envie um arquivo .csv. No Excel use 'Salvar como' → 'CSV UTF-8'."),
+      t("Unsupported format — send a .csv file. In Excel, use 'Save As' → 'CSV UTF-8'."),
       422,
       { requestId },
     );
@@ -125,7 +125,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (arquivo.size > CSV_MAX_BYTES) {
     return fail(
       "validation_failed",
-      t("Arquivo maior que ") + `${Math.floor(CSV_MAX_BYTES / 1024 / 1024)}MB.`,
+      t("File larger than ") + `${Math.floor(CSV_MAX_BYTES / 1024 / 1024)}MB.`,
       413,
       { requestId },
     );
@@ -150,7 +150,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (totalLinhas > CSV_MAX_DATA_ROWS) {
     return fail(
       "validation_failed",
-      `${t("Máximo de")} ${CSV_MAX_DATA_ROWS} ${t("produtos por importação — divida a planilha.")}`,
+      `${t("Maximum of")} ${CSV_MAX_DATA_ROWS} ${t("products per import — split the spreadsheet.")}`,
       422,
       { requestId },
     );
@@ -203,7 +203,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     if (error) {
       return fail(
         "internal_error",
-        t("Não consegui conferir o que já está gravado, então nada foi alterado. Tente de novo em instantes."),
+        t("Couldn't check what's already saved, so nothing was changed. Try again in a moment."),
         500,
         { requestId },
       );
@@ -230,9 +230,9 @@ export async function POST(req: NextRequest): Promise<Response> {
       linha: p.linha,
       motivo:
         `"${p.codigo}"` +
-        t(": este código já está no catálogo escrito ") +
+        t(": this code is already in the catalog, written ") +
         outraCaixa.map((c) => `"${c}"`).join(", ") +
-        t(". Maiúsculas e minúsculas não mudam o código — escreva igual ao do catálogo para atualizar o produto."),
+        t(". Upper and lower case don't change the code — write it the same way as in the catalog to update the product."),
     });
     return false;
   });

@@ -158,7 +158,7 @@ describe("GET /contacts/compare: o escopo da leitura da prospecção", () => {
     const prospeccao = fakeSupabase({
       prospecting_candidates: [
         { contact_id: A, organization_id: ORG_ID, data: { category: "Odontologia", website: "https://a.example.com" } },
-        { contact_id: "ffffffff-ffff-4fff-8fff-ffffffffffff", organization_id: ORG_ID, data: { category: "Outra" } },
+        { contact_id: "ffffffff-ffff-4fff-8fff-ffffffffffff", organization_id: ORG_ID, data: { category: "Other" } },
       ],
     });
     vi.mocked(createAdminClient).mockReturnValue(prospeccao.client as never);

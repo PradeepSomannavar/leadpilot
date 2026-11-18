@@ -97,7 +97,7 @@ function conflitoDeEstado(ctx: HandlerCtx): ApiError {
     "state_conflict",
     undefined,
     ctx.requestId,
-    traduzir("O negócio mudou enquanto era encerrado.", ctx.idioma ?? "pt-BR"),
+    traduzir("The deal changed while it was being closed.", ctx.idioma ?? "en"),
   );
 }
 
@@ -126,7 +126,7 @@ export async function encerraDemanda(
       "validation_failed",
       undefined,
       ctx.requestId,
-      traduzir("Informe o motivo da perda.", ctx.idioma ?? "pt-BR"),
+      traduzir("Provide the reason for the loss.", ctx.idioma ?? "en"),
     );
   }
 
@@ -146,7 +146,7 @@ export async function encerraDemanda(
       "not_found",
       undefined,
       ctx.requestId,
-      traduzir("Lead não encontrado.", ctx.idioma ?? "pt-BR"),
+      traduzir("Lead not found.", ctx.idioma ?? "en"),
     );
   }
 
@@ -180,9 +180,9 @@ export async function encerraDemanda(
       ctx.requestId,
       traduzir(
         input.desfecho === "won"
-          ? "Pipeline não tem stage de fechamento como ganho."
-          : "Pipeline não tem stage de fechamento como perda.",
-        ctx.idioma ?? "pt-BR",
+          ? "Pipeline doesn't have a closing stage for won deals."
+          : "Pipeline doesn't have a closing stage for lost deals.",
+        ctx.idioma ?? "en",
       ),
     );
   }
@@ -338,7 +338,7 @@ export async function encerraDemanda(
     // bloco "vocabulario de dominio persistido" em `lib/i18n/dicionario.ts`.
     reason:
       input.razaoNaTimeline ??
-      (input.desfecho === "won" ? "Ganho" : razaoDaPerdaNaTimeline(input.motivo ?? "")),
+      (input.desfecho === "won" ? "Won" : razaoDaPerdaNaTimeline(input.motivo ?? "")),
     payload: {
       ...(input.payloadNaTimeline ?? {}),
       desfecho: input.desfecho,

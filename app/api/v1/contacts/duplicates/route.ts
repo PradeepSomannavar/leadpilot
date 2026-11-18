@@ -113,7 +113,7 @@ export async function GET(): Promise<Response> {
   const org = ativa.org;
   if (!org) {
     const t = (texto: string) => traduzir(texto, user.idioma);
-    return fail("forbidden_tenant", t("Organização ativa não resolvida."), 403, { requestId });
+    return fail("forbidden_tenant", t("Active organization not resolved."), 403, { requestId });
   }
 
   const supabase = await createClient();

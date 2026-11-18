@@ -191,7 +191,7 @@ describe("texto da contagem — o caminho que saiu do alcance do E2E", () => {
     // Deixou de ser alcançável pela tela quando o épico preencheu os seis
     // pacotes — e sem este teste sumiria da cobertura junto com a asserção que
     // foi removida de lá.
-    expect(textoDaContagem(0, 0)).toBe("Nenhuma capacidade disponível ainda para esta jornada.");
+    expect(textoDaContagem(0, 0)).toBe("No capability available yet for this journey.");
   });
 
   it("com capacidades, conta quantas estão ligadas", () => {

@@ -465,7 +465,7 @@ describe("ligada — a transição", () => {
   });
 
   it("I4 · agendamento sem contato não toca contato nenhum", async () => {
-    const contato = await criarContato(ORG_A, "Ninguém");
+    const contato = await criarContato(ORG_A, "No one");
     await marcar(ORG_A, null, "2026-05-01T12:00:00Z");
     expect((await lerContato(contato)).first_service_at).toBeNull();
   });
@@ -505,7 +505,7 @@ describe("cancelado e falta não contam", () => {
   });
 
   it("I8 · marcar FALTA no único horário (passado, por quem atende) tem o mesmo efeito", async () => {
-    const contato = await criarContato(ORG_A, "Faltou");
+    const contato = await criarContato(ORG_A, "No-show");
     const ag = await marcar(ORG_A, contato, "2025-01-10T10:00:00Z");
     expect((await lerContato(contato)).first_service_at).not.toBeNull();
 
@@ -1179,12 +1179,12 @@ describe("o funil de clientes", () => {
   });
 
   it("I25 · quem NÃO é cliente continua no funil de entrada, mesmo havendo funil de clientes", async () => {
-    const contato = await criarContato(ORG_A, "Nova");
+    const contato = await criarContato(ORG_A, "New");
     const r = await garantirLeadDaConversa(db, {
       organizationId: ORG_A,
       contactId: contato,
       conversationId: CONVERSA,
-      nomeDoContato: "Nova",
+      nomeDoContato: "New",
     });
 
     expect(r.criado).toBe(true);

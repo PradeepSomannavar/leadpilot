@@ -72,7 +72,7 @@ test("[P0] primeira cobrança: conectar, assinar, atrasar, suspender e voltar so
     // ── 1. O dono liga a cobrança e acha a porta ───────────────────────────
     await entrar(page, dono.email);
     await page.goto("/admin/sistema");
-    const interruptor = page.getByRole("switch", { name: "Cobrança dos seus clientes" });
+    const interruptor = page.getByRole("switch", { name: "Billing your customers" });
     await expect(interruptor).toHaveAttribute("aria-checked", "false");
     const salvamento = page.waitForResponse(r => new URL(r.url()).pathname === "/admin/sistema" && r.request().method() === "POST");
     await interruptor.click();
@@ -90,17 +90,17 @@ test("[P0] primeira cobrança: conectar, assinar, atrasar, suspender e voltar so
     await expect(page.getByText(/Empresas que já existem ficam isentas/)).toBeVisible();
     await page.screenshot({ path: `${EVIDENCIA}/sistema-cobranca-ligada.png`, fullPage: true });
     await page.goto("/admin/dashboard");
-    await page.getByRole("link", { name: "Cobrança" }).first().click();
+    await page.getByRole("link", { name: "Billing" }).first().click();
     await page.waitForURL("**/admin/cobranca");
     // Estado vazio que ensina: o primeiro passo do checklist é conectar.
     await expect(page.locator('[data-passo="chave"]')).toHaveAttribute("data-feito", "false");
 
     // ── 2. Conexão em teste, régua e planos ─────────────────────────────────
-    await page.getByRole("tab", { name: "Conexão" }).click();
-    await page.getByLabel("Provedor").selectOption("stripe");
-    await page.getByLabel("Chave secreta").fill(CHAVE);
-    await page.getByRole("button", { name: "Testar e conectar" }).click();
-    await expect(page.getByText("MODO DE TESTE").first()).toBeVisible();
+    await page.getByRole("tab", { name: "Connection" }).click();
+    await page.getByLabel("Provider").selectOption("stripe");
+    await page.getByLabel("Secret key").fill(CHAVE);
+    await page.getByRole("button", { name: "Test and connect" }).click();
+    await expect(page.getByText("TEST MODE").first()).toBeVisible();
     await expect(page.getByText(`…${CHAVE.slice(-4)}`).first()).toBeVisible();
     expect(await page.content()).not.toContain(CHAVE);
     expect(duble.urlDoWebhook()).toBe(`${process.env.NEXT_PUBLIC_APP_URL}/api/v1/webhooks/cobranca/stripe`);
@@ -112,20 +112,20 @@ test("[P0] primeira cobrança: conectar, assinar, atrasar, suspender e voltar so
     expect(JSON.stringify(auditConexao.data?.metadata ?? null)).not.toContain(CHAVE);
     await page.screenshot({ path: `${EVIDENCIA}/conexao-modo-de-teste.png`, fullPage: true });
 
-    await page.getByRole("tab", { name: "Régua" }).click();
-    await page.getByLabel("Dias de tolerância").fill("5");
-    await page.getByRole("button", { name: "Salvar régua" }).click();
+    await page.getByRole("tab", { name: "Dunning schedule" }).click();
+    await page.getByLabel("Grace days").fill("5");
+    await page.getByRole("button", { name: "Save dunning schedule" }).click();
     await expect.poll(async () => (await db.from("platform_config").select("valor").eq("chave", "COBRANCA_TOLERANCIA_DIAS").maybeSingle()).data?.valor).toBe("5");
 
-    await page.getByRole("tab", { name: "Planos" }).click();
+    await page.getByRole("tab", { name: "Plans" }).click();
     for (const [nome, preco] of [[ESSENCIAL, "49,90"], [PROFISSIONAL, "99,90"]] as const) {
-      await page.getByLabel("Nome do plano").fill(nome);
+      await page.getByLabel("Plan name").fill(nome);
       await page.getByLabel("Preço (BRL)").fill(preco);
-      await page.getByLabel("Dias de teste grátis").fill("7");
-      await page.getByRole("button", { name: "Salvar plano" }).click();
+      await page.getByLabel("Free trial days").fill("7");
+      await page.getByRole("button", { name: "Save plan" }).click();
       await expect(page.getByText(nome)).toBeVisible();
     }
-    await page.locator("li, tr").filter({ hasText: ESSENCIAL }).getByRole("button", { name: "Usar no cadastro" }).click();
+    await page.locator("li, tr").filter({ hasText: ESSENCIAL }).getByRole("button", { name: "Use at sign-up" }).click();
     await expect.poll(async () => (await db.from("cobranca_planos").select("padrao_no_cadastro").eq("nome", ESSENCIAL).single()).data?.padrao_no_cadastro).toBe(true);
     const planos = await db.from("cobranca_planos").select("id, nome").in("nome", [ESSENCIAL, PROFISSIONAL]);
     if (planos.error) throw planos.error;
@@ -140,14 +140,14 @@ test("[P0] primeira cobrança: conectar, assinar, atrasar, suspender e voltar so
     pB.setDefaultTimeout(20_000);
     const emailB = uniqueEmail("cobranca");
     await pB.goto("/login");
-    await pB.getByRole("link", { name: "Criar conta" }).click();
-    await pB.getByLabel("Nome da empresa").fill(EMPRESA);
+    await pB.getByRole("link", { name: "Create account" }).click();
+    await pB.getByLabel("Company name").fill(EMPRESA);
     await pB.getByLabel("Email").fill(emailB);
-    await pB.getByLabel("Senha", { exact: true }).fill(senha);
-    await pB.getByLabel("Confirmar senha").fill(senha);
-    await pB.getByRole("button", { name: "Criar conta" }).click();
-    await expect(pB.getByText("Confirme seu e-mail")).toBeVisible();
-    const confirmacao = extractAuthConfirmLink(await waitForEmail(emailB, "Confirme seu e-mail"), test.info().project.use.baseURL!);
+    await pB.getByLabel("Password", { exact: true }).fill(senha);
+    await pB.getByLabel("Confirm password").fill(senha);
+    await pB.getByRole("button", { name: "Create account" }).click();
+    await expect(pB.getByText("Confirm your email")).toBeVisible();
+    const confirmacao = extractAuthConfirmLink(await waitForEmail(emailB, "Confirm your email"), test.info().project.use.baseURL!);
     // Abrir o link não gasta o token (protege do verificador de links do e-mail): a pessoa aperta "Continuar".
     await seguirLinkDeAcesso(pB, confirmacao);
     await pB.waitForURL(/\/onboarding\//);
@@ -168,9 +168,9 @@ test("[P0] primeira cobrança: conectar, assinar, atrasar, suspender e voltar so
     await pB.goto("/app");
     const faixa = pB.getByRole("status").filter({ hasText: /Seu teste grátis termina em [67] dias\./ });
     await expect(faixa).toBeVisible();
-    await faixa.getByRole("link", { name: "Ver o plano" }).click();
+    await faixa.getByRole("link", { name: "View the plan" }).click();
     await pB.waitForURL("**/app/settings/billing");
-    await pB.getByRole("button", { name: "Assinar", exact: true }).click();
+    await pB.getByRole("button", { name: "Subscribe", exact: true }).click();
     await pB.waitForURL((url) => url.origin === duble!.base && url.pathname.startsWith("/checkout/"));
     await expect(pB.getByRole("heading", { name: "Checkout de teste" })).toBeVisible();
     await expect(pB.getByText(ESSENCIAL)).toBeVisible();
@@ -206,7 +206,7 @@ test("[P0] primeira cobrança: conectar, assinar, atrasar, suspender e voltar so
     await duble.cobrarAgora(cliente!);
     await drenarAte(request, "assinatura ativa", async () => (await assinaturaDe(orgB)).estado === "ativa");
     await pB.goto("/app/settings/billing");
-    await expect(pB.getByText("Em dia", { exact: true })).toBeVisible();
+    await expect(pB.getByText("Up to date", { exact: true })).toBeVisible();
     await pB.screenshot({ path: `${EVIDENCIA}/billing-em-dia.png`, fullPage: true });
     await page.goto("/admin/cobranca");
     for (const passo of ["chave", "plano", "aviso", "compra"]) {
@@ -223,9 +223,9 @@ test("[P0] primeira cobrança: conectar, assinar, atrasar, suspender e voltar so
     await page.screenshot({ path: `${EVIDENCIA}/visao-geral-checklist.png`, fullPage: true });
 
     // ── 6. Upgrade no período pago: só aplica depois de pagar o proporcional ─
-    await pB.getByRole("button", { name: "Trocar de plano" }).click();
-    await pB.getByLabel("Novo plano").selectOption(idProfissional);
-    await pB.getByRole("button", { name: "Confirmar troca" }).click();
+    await pB.getByRole("button", { name: "Change plan" }).click();
+    await pB.getByLabel("New plan").selectOption(idProfissional);
+    await pB.getByRole("button", { name: "Confirm change" }).click();
     await pB.waitForURL((url) => url.origin === duble!.base && url.pathname.startsWith("/checkout/"));
     await expect(pB.getByRole("heading", { name: "Checkout de teste" })).toBeVisible();
     await expect(pB.getByText("(pagamento único)")).toBeVisible();
@@ -233,15 +233,15 @@ test("[P0] primeira cobrança: conectar, assinar, atrasar, suspender e voltar so
     expect(duble.assinaturaPrincipal(cliente!)?.unit_amount).toBe(4990);
     await pB.getByRole("button", { name: "Pagar com cartão de teste" }).click();
     await pB.waitForURL(/\/app\/settings\/billing\?voltou=1/);
-    await expect(pB.getByText("Pagamento confirmado. Obrigado!")).toBeVisible({ timeout: 60_000 });
+    await expect(pB.getByText("Payment confirmed. Thank you!")).toBeVisible({ timeout: 60_000 });
     await expect.poll(async () => assinaturaDe(orgB)).toMatchObject({ plano_id: idProfissional, plano_agendado_id: null });
     await expect.poll(() => duble!.assinaturaPrincipal(cliente!)?.unit_amount).toBe(9990);
     await pB.screenshot({ path: `${EVIDENCIA}/billing-upgrade-proporcional-pago.png`, fullPage: true });
 
     // ── 7. Downgrade: só agenda a mudança para a próxima renovação ────────────
-    await pB.getByRole("button", { name: "Trocar de plano" }).click();
-    await pB.getByLabel("Novo plano").selectOption(idEssencial);
-    await pB.getByRole("button", { name: "Confirmar troca" }).click();
+    await pB.getByRole("button", { name: "Change plan" }).click();
+    await pB.getByLabel("New plan").selectOption(idEssencial);
+    await pB.getByRole("button", { name: "Confirm change" }).click();
     await expect(pB.getByText(/O novo plano vale a partir de \d{2}\/\d{2}/)).toBeVisible();
     expect(await assinaturaDe(orgB)).toMatchObject({ plano_id: idProfissional, plano_agendado_id: idEssencial });
     // A próxima fatura já sai com o preço novo, sem proração (spec §7e): o plano
@@ -258,10 +258,10 @@ test("[P0] primeira cobrança: conectar, assinar, atrasar, suspender e voltar so
     await pB.goto("/app/ai/inbox");
     const venceu = pB.getByTestId("inbox-item").filter({ hasText: "Não identificamos o pagamento" });
     await expect(venceu).toHaveCount(1);
-    await expect(venceu.getByRole("link", { name: "Pagar agora" })).toHaveAttribute("href", linkDaFatura);
+    await expect(venceu.getByRole("link", { name: "Pay now" })).toHaveAttribute("href", linkDaFatura);
     await pB.screenshot({ path: `${EVIDENCIA}/central-aviso-venceu.png`, fullPage: true });
     await pB.goto("/app");
-    await expect(pB.getByRole("link", { name: "Pagar agora" }).first()).toHaveAttribute("href", linkDaFatura);
+    await expect(pB.getByRole("link", { name: "Pay now" }).first()).toHaveAttribute("href", linkDaFatura);
     await pB.screenshot({ path: `${EVIDENCIA}/faixa-em-atraso.png`, fullPage: true });
 
     // Tolerância 5: vencida há 4 dias → a 2 dias do limite → aviso final.
@@ -285,10 +285,10 @@ test("[P0] primeira cobrança: conectar, assinar, atrasar, suspender e voltar so
     await pB.goto("/app");
     await pB.waitForURL("**/account-suspended");
     // Um link só no hub (o painel não repete o botão; a faixa não existe fora de /app): o locator é estrito.
-    const pagar = pB.getByRole("link", { name: "Pagar agora" });
+    const pagar = pB.getByRole("link", { name: "Pay now" });
     await expect(pagar).toHaveAttribute("href", linkDaFatura);
     await pB.screenshot({ path: `${EVIDENCIA}/hub-pagar-agora.png`, fullPage: true });
-    await pB.getByRole("button", { name: "Já paguei" }).click();
+    await pB.getByRole("button", { name: "I've paid" }).click();
     await expect(pB.getByText(/Ainda não identificamos o pagamento/)).toBeVisible({ timeout: 30_000 });
     expect((await estadoDaOrg(orgB)).status).toBe("suspended");
     const hrefDaFatura = (await pagar.getAttribute("href")) ?? "";

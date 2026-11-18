@@ -90,7 +90,7 @@ describe("reactivate-bot e o dono da conversa (#3436)", () => {
 
     expect(res.status).toBe(403);
     expect(corpo.error.code).toBe("forbidden");
-    expect(corpo.error.message).toContain("outro atendente");
+    expect(corpo.error.message).toContain("another agent");
     expect(devolverAtendimentoAoAgente).not.toHaveBeenCalled();
   });
 

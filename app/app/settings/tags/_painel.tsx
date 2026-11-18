@@ -100,15 +100,15 @@ export const CHAVES_COM_NOME_DE_ETIQUETA = [
 ] as const;
 
 const DESTINO_INEXISTENTE =
-  "Essa etiqueta não existe. Juntar só leva para uma etiqueta que já existe; para dar um nome novo, use Renomear.";
+  "That tag doesn't exist. Merge only moves into a tag that already exists; to give it a new name, use Rename.";
 
 /** Cada recusa do servidor vira uma frase que diz O QUE FAZER. */
 const ERRO_EM_PORTUGUES: Record<string, string> = {
-  validation_failed: "Confira a etiqueta, o novo nome e a cor.",
-  forbidden: "Só um gerente ou administrador da organização pode mudar as etiquetas.",
-  unauthenticated: "Sua sessão expirou. Entre de novo.",
-  mfa_required: "Confirme o segundo fator para mudar as etiquetas.",
-  forbidden_tenant: "Você não está em nenhuma organização ativa.",
+  validation_failed: "Check the tag, the new name, and the color.",
+  forbidden: "Only a manager or organization admin can change tags.",
+  unauthenticated: "Your session expired. Sign in again.",
+  mfa_required: "Confirm your second factor to change tags.",
+  forbidden_tenant: "You're not in any active organization.",
   destino_inexistente: DESTINO_INEXISTENTE,
 };
 
@@ -202,7 +202,7 @@ export function PainelDeTags({ tags, idioma, paginado = false }: { tags: LinhaDe
         | null;
       if (!resposta.ok) {
         const codigo = corpo?.error?.code ?? "internal_error";
-        toast.error(t(ERRO_EM_PORTUGUES[codigo] ?? "Não foi possível concluir agora. Tente de novo."));
+        toast.error(t(ERRO_EM_PORTUGUES[codigo] ?? "Couldn't complete this right now. Try again."));
         return;
       }
       const dados = corpo?.data ?? {};
@@ -217,7 +217,7 @@ export function PainelDeTags({ tags, idioma, paginado = false }: { tags: LinhaDe
       // tela.
       invalidarCoresDasEtiquetas(queryClient);
       if (acao === "definir_cor") {
-        toast.success(t("Cor da etiqueta atualizada."));
+        toast.success(t("Tag color updated."));
         setAlvo(null);
         router.refresh();
         return;
@@ -240,7 +240,7 @@ export function PainelDeTags({ tags, idioma, paginado = false }: { tags: LinhaDe
         // ela fez ALGO A MAIS do que o botão prometia, e isso não pode sair
         // com o mesmo tom de um renome normal.
         toast.warning(
-          `${t("Etiqueta juntada em")} ${destino} — ${t("as duas etiquetas viraram uma só.")}`,
+          `${t("Tag merged into")} ${destino} — ${t("the two tags became one.")}`,
         );
         setAlvo(null);
         router.refresh();
@@ -252,8 +252,8 @@ export function PainelDeTags({ tags, idioma, paginado = false }: { tags: LinhaDe
       // não acusa (ele só registra literal sem substituição).
       toast.success(
         acao === "excluir"
-          ? `${t("Etiqueta removida de")} ${alterados} ${t("registro(s).")}`
-          : `${t("Etiqueta atualizada em")} ${alterados} ${t("registro(s) e em")} ${Number(dados.regras ?? 0)} ${t("regra(s) de agente.")}`,
+          ? `${t("Tag removed from")} ${alterados} ${t("record(s).")}`
+          : `${t("Tag updated in")} ${alterados} ${t("record(s) and in")} ${Number(dados.regras ?? 0)} ${t("agent rule(s).")}`,
       );
       setAlvo(null);
       router.refresh();
@@ -263,7 +263,7 @@ export function PainelDeTags({ tags, idioma, paginado = false }: { tags: LinhaDe
       // como "nada aconteceu" — enquanto a operação pode ter sido aplicada no
       // servidor. O caminho de erro do SERVIDOR já era tratado acima.
       toast.error(
-        t("Não foi possível falar com o servidor. Recarregue a página e confira antes de tentar de novo."),
+        t("Couldn't reach the server. Reload the page and check before trying again."),
       );
     } finally {
       setOcupado(false);
@@ -274,7 +274,7 @@ export function PainelDeTags({ tags, idioma, paginado = false }: { tags: LinhaDe
     return (
       <Card className="p-6 text-sm text-muted-foreground">
         {t(
-          "Nenhuma etiqueta nesta organização ainda. Elas aparecem aqui conforme os agentes, o Inbox e o funil usarem.",
+          "No tags in this organization yet. They'll appear here as agents, the Inbox, and the pipeline use them.",
         )}
       </Card>
     );
@@ -289,15 +289,15 @@ export function PainelDeTags({ tags, idioma, paginado = false }: { tags: LinhaDe
             assim não couber, em vez de cortar. */}
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <caption className="sr-only">{t("Etiquetas da organização e onde são usadas")}</caption>
+            <caption className="sr-only">{t("Organization tags and where they're used")}</caption>
             <thead className="bg-muted/50 text-left">
               <tr>
-                <th className="p-3 font-medium">{t("Etiqueta")}</th>
-                <th className="p-3 font-medium">{t("Contatos")}</th>
+                <th className="p-3 font-medium">{t("Tag")}</th>
+                <th className="p-3 font-medium">{t("Contacts")}</th>
                 <th className="p-3 font-medium max-md:hidden">{t("Leads")}</th>
-                <th className="p-3 font-medium max-md:hidden">{t("Conversas")}</th>
-                <th className="p-3 font-medium max-md:hidden">{t("Regras de agente")}</th>
-                <th className="p-3 font-medium">{t("Ações")}</th>
+                <th className="p-3 font-medium max-md:hidden">{t("Conversations")}</th>
+                <th className="p-3 font-medium max-md:hidden">{t("Agent rules")}</th>
+                <th className="p-3 font-medium">{t("Actions")}</th>
               </tr>
             </thead>
             <tbody>
@@ -315,7 +315,7 @@ export function PainelDeTags({ tags, idioma, paginado = false }: { tags: LinhaDe
                       // (o botão ao lado) traz a etiqueta para o vocabulário —
                       // escolher como ela aparece É curá-la.
                       <span className="ml-2 rounded-md bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
-                        {t("em uso, fora do vocabulário")}
+                        {t("in use, outside the vocabulary")}
                       </span>
                     )}
                   </td>
@@ -331,16 +331,16 @@ export function PainelDeTags({ tags, idioma, paginado = false }: { tags: LinhaDe
                   </td>
                   <td className="flex flex-wrap gap-2 p-3">
                     <Button size="sm" variant="outline" onClick={() => abrir(linha, "definir_cor")}>
-                      {t("Cor")}
+                      {t("Color")}
                     </Button>
                     <Button size="sm" variant="outline" onClick={() => abrir(linha, "renomear")}>
-                      {t("Renomear")}
+                      {t("Rename")}
                     </Button>
                     <Button size="sm" variant="outline" onClick={() => abrir(linha, "juntar")}>
-                      {t("Juntar")}
+                      {t("Merge")}
                     </Button>
                     <Button size="sm" variant="outline" onClick={() => abrir(linha, "excluir")}>
-                      {t("Excluir")}
+                      {t("Delete")}
                     </Button>
                   </td>
                 </tr>
@@ -351,7 +351,7 @@ export function PainelDeTags({ tags, idioma, paginado = false }: { tags: LinhaDe
         {!paginado && tags.length >= TETO_DA_LISTA && (
           <p className="border-t border-border/60 p-3 text-sm text-muted-foreground">
             {t(
-              "Mostrando as 500 primeiras etiquetas em ordem alfabética. Se a que você procura não está aqui, arrume primeiro as que aparecem.",
+              "Showing the first 500 tags in alphabetical order. If the one you're looking for isn't here, clean up the ones shown first.",
             )}
           </p>
         )}
@@ -364,25 +364,25 @@ export function PainelDeTags({ tags, idioma, paginado = false }: { tags: LinhaDe
                 etiqueta entra fora dele. */}
             {acao === "renomear" && (
               <>
-                {t("Renomear")} <strong>{alvo.tag}</strong> {t("para:")}
+                {t("Rename")} <strong>{alvo.tag}</strong> {t("to:")}
               </>
             )}
             {acao === "juntar" && (
               <>
-                {t("Juntar")} <strong>{alvo.tag}</strong> {t("em outra etiqueta existente:")}
+                {t("Merge")} <strong>{alvo.tag}</strong> {t("into another existing tag:")}
               </>
             )}
             {acao === "excluir" && (
               <>
-                {t("Excluir")} <strong>{alvo.tag}</strong> {t("de")} {alvo.uso_em_contatos}{" "}
-                {t("contato(s),")} {alvo.uso_em_leads} {t("lead(s) e")} {alvo.uso_em_conversas}{" "}
-                {t("conversa(s).")}
+                {t("Delete")} <strong>{alvo.tag}</strong> {t("of")} {alvo.uso_em_contatos}{" "}
+                {t("contact(s),")} {alvo.uso_em_leads} {t("lead(s) and")} {alvo.uso_em_conversas}{" "}
+                {t("conversation(s).")}
               </>
             )}
             {acao === "definir_cor" && (
               <>
-                {t("Cor")} <strong>{alvo.tag}</strong>{" "}
-                {t("nas listas e nos filtros:")}
+                {t("Color")} <strong>{alvo.tag}</strong>{" "}
+                {t("in lists and filters:")}
               </>
             )}
           </p>
@@ -390,19 +390,19 @@ export function PainelDeTags({ tags, idioma, paginado = false }: { tags: LinhaDe
           {acao === "excluir" ? (
             alvo.em_regras > 0 && (
               <p className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
-                {t("Atenção:")} {alvo.em_regras}{" "}
+                {t("Attention:")} {alvo.em_regras}{" "}
                 {t(
-                  "regra(s) de agente continuam citando esta etiqueta. Excluir aqui não apaga a regra — a que põe a etiqueta vai recriá-la no próximo atendimento.",
+                  "agent rule(s) still mention this tag. Deleting it here doesn't remove the rule — the one that adds the tag will recreate it on the next conversation.",
                 )}
               </p>
             )
           ) : acao === "juntar" ? (
             <div className="flex flex-col gap-2">
-              <Label htmlFor="destino-da-juncao">{t("Etiqueta de destino")}</Label>
+              <Label htmlFor="destino-da-juncao">{t("Target tag")}</Label>
               {paginado ? <>
                 <Input id="destino-da-juncao" list="destinos-da-juncao" value={destino}
                   onChange={e=>setDestino(e.target.value)} maxLength={60}
-                  placeholder={t("Digite o nome exato da etiqueta de destino")}/>
+                  placeholder={t("Type the exact name of the destination tag")}/>
                 <datalist id="destinos-da-juncao">{destinos.map(linha=><option key={linha.tag} value={linha.tag}/>)}</datalist>
                 {destinoDaJuncaoInexistente && (
                   <p role="alert" className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
@@ -416,7 +416,7 @@ export function PainelDeTags({ tags, idioma, paginado = false }: { tags: LinhaDe
                 value={destino}
                 onChange={(evento) => setDestino(evento.target.value)}
               >
-                <option value="">{t("Escolha a etiqueta que fica")}</option>
+                <option value="">{t("Choose the tag that stays")}</option>
                 {destinos.map((linha) => (
                   <option key={linha.tag} value={linha.tag}>
                     {linha.tag}
@@ -426,7 +426,7 @@ export function PainelDeTags({ tags, idioma, paginado = false }: { tags: LinhaDe
             </div>
           ) : acao === "definir_cor" ? (
             <div className="flex flex-col gap-3">
-              <Label>{t("Cor da etiqueta")}</Label>
+              <Label>{t("Tag color")}</Label>
               <div className="flex flex-wrap items-center gap-2">
                 {PALETA_DE_ETIQUETAS.map((tom) => (
                   <button
@@ -455,11 +455,11 @@ export function PainelDeTags({ tags, idioma, paginado = false }: { tags: LinhaDe
                   aria-pressed={cor === null}
                   onClick={() => setCor(null)}
                 >
-                  {t("Sem cor")}
+                  {t("No color")}
                 </Button>
               </div>
               <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                <span>{t("Prévia:")}</span>
+                <span>{t("Preview:")}</span>
                 {/* A prévia usa o TOM SELECIONADO antes de salvar: escolher cor
                     por paleta sem ver o resultado no próprio chip é adivinhação. */}
                 <ChipDeEtiqueta tag={alvo.tag} cor={cor} />
@@ -467,7 +467,7 @@ export function PainelDeTags({ tags, idioma, paginado = false }: { tags: LinhaDe
             </div>
           ) : (
             <div className="flex flex-col gap-2">
-              <Label htmlFor="novo-nome-da-tag">{t("Novo nome")}</Label>
+              <Label htmlFor="novo-nome-da-tag">{t("New name")}</Label>
               <Input
                 id="novo-nome-da-tag"
                 value={destino}
@@ -485,7 +485,7 @@ export function PainelDeTags({ tags, idioma, paginado = false }: { tags: LinhaDe
                 // aviso de `excluir` abaixo: a frase diz o que vai acontecer.
                 <p className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
                   {t(
-                    "Este nome já existe no vocabulário — confirmar vai juntar as duas etiquetas numa só.",
+                    "This name already exists in the vocabulary — confirming will merge the two tags into one.",
                   )}
                 </p>
               )}
@@ -502,10 +502,10 @@ export function PainelDeTags({ tags, idioma, paginado = false }: { tags: LinhaDe
               }
               variant={acao === "excluir" ? "destructive" : "default"}
             >
-              {ocupado ? t("Aplicando...") : t("Confirmar")}
+              {ocupado ? t("Applying...") : t("Confirm")}
             </Button>
             <Button variant="ghost" onClick={() => setAlvo(null)} disabled={ocupado}>
-              {t("Cancelar")}
+              {t("Cancel")}
             </Button>
           </div>
         </Card>

@@ -47,8 +47,8 @@ import {
 export function valorDaCondicaoNaTela(valor: string, t: (chave: string) => string): string {
   const regra = lerValorDeHorario(valor);
   if (!regra) return valor;
-  const partes = [t(regra.resposta === "sim" ? "Sim" : "Não")];
-  if (regra.dias !== null) partes.push(`${regra.dias} ${t("dias")}`);
+  const partes = [t(regra.resposta === "sim" ? "Yes" : "No")];
+  if (regra.dias !== null) partes.push(`${regra.dias} ${t("days")}`);
   if (regra.tipo !== null) partes.push(regra.tipo);
   return partes.join(" · ");
 }
@@ -85,12 +85,12 @@ export function ValorDaCondicaoDoContato({
         value={regra.resposta}
         onValueChange={(v) => mudar({ resposta: v as RespostaDeSimNao })}
       >
-        <SelectTrigger className="w-28" aria-label={t("Resposta")}>
+        <SelectTrigger className="w-28" aria-label={t("Reply")}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value="sim">{t("Sim")}</SelectItem>
-          <SelectItem value="nao">{t("Não")}</SelectItem>
+          <SelectItem value="sim">{t("Yes")}</SelectItem>
+          <SelectItem value="nao">{t("No")}</SelectItem>
         </SelectContent>
       </Select>
       {daAgenda ? (
@@ -102,8 +102,8 @@ export function ValorDaCondicaoDoContato({
             max={DIAS_MAXIMOS_DA_AGENDA}
             className="w-32"
             value={diasDigitados}
-            placeholder={t("nos próximos (dias)")}
-            aria-label={t("nos próximos (dias)")}
+            placeholder={t("in the next (days)")}
+            aria-label={t("in the next (days)")}
             onChange={(e) => {
               const bruto = e.target.value;
               setDiasDigitados(bruto);
@@ -119,8 +119,8 @@ export function ValorDaCondicaoDoContato({
             className="flex-1 basis-40"
             maxLength={120}
             value={tipoDigitado}
-            placeholder={t("do tipo (opcional)")}
-            aria-label={t("do tipo (opcional)")}
+            placeholder={t("of type (optional)")}
+            aria-label={t("of type (optional)")}
             onChange={(e) => {
               const bruto = e.target.value;
               setTipoDigitado(bruto);

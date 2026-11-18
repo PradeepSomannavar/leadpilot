@@ -11,7 +11,7 @@ export const CAMPOS_DE_ETIQUETA_GOOGLE_ADS = [
 export type CampoDeEtiquetaGoogleAds = (typeof CAMPOS_DE_ETIQUETA_GOOGLE_ADS)[number];
 
 export const ROTULOS_DE_ETIQUETA_GOOGLE_ADS: Record<CampoDeEtiquetaGoogleAds, string> = {
-  campaign: "Campanha", adgroup: "Grupo de anúncios", ad: "Anúncio", keyword: "Palavra-chave", account: "Conta do Google Ads",
+  campaign: "Campaign", adgroup: "Ad group", ad: "Ad", keyword: "Keyword", account: "Google Ads account",
 };
 
 const DIMENSOES = {

@@ -73,8 +73,8 @@ describe("Lead Ads na tela da fonte", () => {
   it("quem não administra não vê o token nem liga a busca", () => {
     permissao.mockImplementation(() => false);
     renderPorta();
-    expect(screen.queryByLabelText("Token da página")).toBeNull();
-    expect(screen.getByText("Só quem administra a organização liga esta opção.")).toBeTruthy();
+    expect(screen.queryByLabelText("Page token")).toBeNull();
+    expect(screen.getByText("Only whoever manages the organization turns this option on.")).toBeTruthy();
     expect((screen.getByRole("switch") as HTMLButtonElement).disabled).toBe(true);
     expect(permissao).toHaveBeenCalledWith("settings.write");
   });
@@ -84,17 +84,17 @@ describe("Lead Ads na tela da fonte", () => {
     const user = userEvent.setup();
     renderPorta();
 
-    await user.type(screen.getByLabelText("Token da página"), "EAAB-token-da-pagina");
-    await user.click(screen.getByRole("button", { name: "Salvar página e token" }));
+    await user.type(screen.getByLabelText("Page token"), "EAAB-token-da-pagina");
+    await user.click(screen.getByRole("button", { name: "Save page and token" }));
 
     await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
     expect(patch.mock.calls[0]?.[0]).toBe("/api/v1/webhook-sources/src-1");
     expect(patch.mock.calls[0]?.[1]).toEqual({ meta_page_id: null, meta_page_token: "EAAB-token-da-pagina" });
     await waitFor(() =>
-      expect((screen.getByLabelText("Página do Facebook (id)") as HTMLInputElement).value).toBe("1029384756"),
+      expect((screen.getByLabelText("Facebook Page (id)") as HTMLInputElement).value).toBe("1029384756"),
     );
-    expect((screen.getByLabelText("Token da página") as HTMLInputElement).value).toBe("");
-    expect(screen.getByRole("button", { name: "Remover token" })).toBeTruthy();
+    expect((screen.getByLabelText("Page token") as HTMLInputElement).value).toBe("");
+    expect(screen.getByRole("button", { name: "Remove token" })).toBeTruthy();
   });
 
   it("a busca não liga sem token guardado", () => {

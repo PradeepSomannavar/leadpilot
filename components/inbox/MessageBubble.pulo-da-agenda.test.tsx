@@ -42,7 +42,7 @@ vi.mock("next/link", () => ({
 }));
 
 const FRASE_AGENDADO =
-  "O contato tem compromisso marcado na agenda — o fluxo está configurado para não enviar quando isso acontece.";
+  "The contact has an appointment on the calendar — the flow is set not to send when that happens.";
 
 function msg(over: Partial<Message> = {}): Message {
   return {
@@ -93,21 +93,21 @@ describe("MessageBubble — pulo da agenda", () => {
     render(<MessageBubble message={msg(PULADA)} />);
 
     const selo = screen.getByTestId("selo-pulada-pela-agenda");
-    expect(selo).toHaveTextContent("Pulada pela agenda");
+    expect(selo).toHaveTextContent("Skipped because of the calendar");
     // A moldura de erro diria "falhou" enquanto o selo diz "pulada" (#3850).
     expect(screen.getByTestId("message-bubble")).not.toHaveClass("border-destructive");
-    expect(screen.queryByText("Falhou")).toBeNull();
+    expect(screen.queryByText("Failed")).toBeNull();
     expect(screen.queryByTestId("motivo-da-falha")).toBeNull();
 
     const bloco = screen.getByTestId("pulo-da-agenda");
     expect(bloco).toHaveTextContent(FRASE_AGENDADO);
     expect(bloco).toHaveTextContent("Compromisso: Avaliação inicial");
     expect(bloco).toHaveTextContent(
-      "Para mandar mesmo assim, mude a escolha do fluxo ou escreva pelo campo de resposta.",
+      "To send anyway, change the flow's setting or write in the reply field.",
     );
     // A ação honesta no lugar do reenvio: abrir o compromisso que barrou, na
     // rota que o Histórico da agenda e o Radar já usam.
-    expect(screen.getByRole("link", { name: "Abrir compromisso" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Open appointment" })).toHaveAttribute(
       "href",
       "/app/agenda?compromisso=8f4b1c2d-0000-4000-8000-000000000001",
     );
@@ -124,10 +124,10 @@ describe("MessageBubble — pulo da agenda", () => {
       />,
     );
 
-    expect(screen.queryByRole("button", { name: "Tentar de novo" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
     expect(onReenviar).not.toHaveBeenCalled();
     // O selo continua lá: o que sumiu foi o reenvio, não o registro do pulo.
-    expect(screen.getByTestId("selo-pulada-pela-agenda")).toHaveTextContent("Pulada pela agenda");
+    expect(screen.getByTestId("selo-pulada-pela-agenda")).toHaveTextContent("Skipped because of the calendar");
   });
 
   it("falha de verdade continua com 'Falhou' e com o botão", async () => {
@@ -148,13 +148,13 @@ describe("MessageBubble — pulo da agenda", () => {
 
     expect(screen.queryByTestId("selo-pulada-pela-agenda")).toBeNull();
     expect(screen.queryByTestId("pulo-da-agenda")).toBeNull();
-    expect(screen.getByText("Falhou")).toBeInTheDocument();
+    expect(screen.getByText("Failed")).toBeInTheDocument();
     expect(screen.getByTestId("message-bubble")).toHaveClass("border-destructive");
     expect(screen.getByTestId("motivo-da-falha")).toHaveTextContent(
-      "Não conseguimos preparar o arquivo para envio.",
+      "We couldn't prepare the file for sending.",
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(onReenviar).toHaveBeenCalledWith(false));
   });
 
@@ -173,10 +173,10 @@ describe("MessageBubble — pulo da agenda", () => {
       />,
     );
 
-    expect(screen.getByTestId("selo-pulada-pela-agenda")).toHaveTextContent("Pulada pela agenda");
+    expect(screen.getByTestId("selo-pulada-pela-agenda")).toHaveTextContent("Skipped because of the calendar");
     expect(screen.getByTestId("pulo-da-agenda")).toHaveTextContent(FRASE_AGENDADO);
-    expect(screen.queryByRole("link", { name: "Abrir compromisso" })).toBeNull();
-    expect(screen.queryByText("Falhou")).toBeNull();
+    expect(screen.queryByRole("link", { name: "Open appointment" })).toBeNull();
+    expect(screen.queryByText("Failed")).toBeNull();
   });
 
   it("o motivo medido muda a frase: atendimento em curso não é 'horário marcado'", () => {
@@ -191,7 +191,7 @@ describe("MessageBubble — pulo da agenda", () => {
       />,
     );
     expect(screen.getByTestId("pulo-da-agenda")).toHaveTextContent(
-      "O contato está na agenda agora — o fluxo está configurado para não enviar quando isso acontece.",
+      "The contact is on the calendar right now — the flow is set not to send when that happens.",
     );
   });
 });

@@ -38,7 +38,7 @@ describe("AddCredentialDialog — ajuda ao escolher", () => {
 
   it("linka para onde pegar a chave do provedor selecionado", () => {
     montar();
-    expect(screen.getByRole("link", { name: "Onde pegar a chave" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Where to get the key" })).toHaveAttribute(
       "href",
       "https://console.anthropic.com/settings/keys",
     );
@@ -49,9 +49,9 @@ describe("AddCredentialDialog — ajuda ao escolher", () => {
     // obrigatório que não entendia.
     api.post.mockResolvedValue({ data: { id: "c1" } });
     montar("typesafe");
-    expect(screen.getByLabelText("Nome")).not.toBeRequired();
-    fireEvent.change(screen.getByLabelText("Chave"), { target: { value: "apikey_0123456789abcdef" } });
-    fireEvent.click(screen.getByRole("button", { name: "Salvar e validar" }));
+    expect(screen.getByLabelText("Name")).not.toBeRequired();
+    fireEvent.change(screen.getByLabelText("Key"), { target: { value: "apikey_0123456789abcdef" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save and validate" }));
     await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1));
     expect(api.post).toHaveBeenCalledWith("/api/v1/ai/credentials", {
       provider: "typesafe",
@@ -62,7 +62,7 @@ describe("AddCredentialDialog — ajuda ao escolher", () => {
 
   it("placeholder da chave é o prefixo do provedor, não 'sk-...' genérico", () => {
     montar();
-    expect(screen.getByLabelText("Chave")).toHaveAttribute("placeholder", "sk-ant-…");
+    expect(screen.getByLabelText("Key")).toHaveAttribute("placeholder", "sk-ant-…");
   });
 
   it("provedor personalizado: pede a base URL e SÓ grava depois do teste passar", async () => {
@@ -76,15 +76,15 @@ describe("AddCredentialDialog — ajuda ao escolher", () => {
     );
     montar("custom");
 
-    expect(screen.getByLabelText("Endereço (base URL)")).toBeInTheDocument();
+    expect(screen.getByLabelText("Address (base URL)")).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText("Chave"), {
+    fireEvent.change(screen.getByLabelText("Key"), {
       target: { value: "sk-gateway-0123456789" },
     });
-    fireEvent.change(screen.getByLabelText("Endereço (base URL)"), {
+    fireEvent.change(screen.getByLabelText("Address (base URL)"), {
       target: { value: "https://gw.exemplo/v1" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Salvar e validar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save and validate" }));
 
     await waitFor(() =>
       expect(api.post).toHaveBeenCalledWith("/api/v1/ai/credentials/test", {
@@ -109,13 +109,13 @@ describe("AddCredentialDialog — ajuda ao escolher", () => {
     );
     montar("custom");
 
-    fireEvent.change(screen.getByLabelText("Chave"), {
+    fireEvent.change(screen.getByLabelText("Key"), {
       target: { value: "sk-gateway-0123456789" },
     });
-    fireEvent.change(screen.getByLabelText("Endereço (base URL)"), {
+    fireEvent.change(screen.getByLabelText("Address (base URL)"), {
       target: { value: "https://gw.exemplo/v1" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Salvar e validar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save and validate" }));
 
     await waitFor(() =>
       expect(api.post).toHaveBeenCalledWith("/api/v1/ai/credentials", {
@@ -136,7 +136,7 @@ describe("AddCredentialDialog — ajuda ao escolher", () => {
  */
 describe("AddCredentialDialog — a chave no provedor da assinatura (#2952)", () => {
   const MENSAGEM_DA_ASSINATURA =
-    "A conta do ChatGPT não se cadastra colando uma chave: ela se conecta pelo botão de login em IA › Credenciais.";
+    "The ChatGPT account isn't registered by pasting a key: it connects through the login button in AI › Credentials.";
 
   it("aceita salvar sem chave e diz onde a conta se conecta", async () => {
     api.post.mockClear();
@@ -144,17 +144,17 @@ describe("AddCredentialDialog — a chave no provedor da assinatura (#2952)", ()
     montar("openai-assinatura");
 
     // Sem chave a colar: o campo deixa de ser obrigatório e a tela explica o caminho.
-    expect(screen.getByLabelText("Chave")).not.toBeRequired();
+    expect(screen.getByLabelText("Key")).not.toBeRequired();
     expect(screen.getByText(MENSAGEM_DA_ASSINATURA)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Salvar e validar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save and validate" }));
 
     // O vazio é aceito (nenhum erro de campo) — e nada é enviado: um POST com
     // chave vazia só gastaria a volta para a rota devolver esta mesma frase.
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith(MENSAGEM_DA_ASSINATURA),
     );
-    expect(screen.queryByText("Chave muito curta")).not.toBeInTheDocument();
+    expect(screen.queryByText("Key too short")).not.toBeInTheDocument();
     expect(api.post).not.toHaveBeenCalled();
   });
 
@@ -162,12 +162,12 @@ describe("AddCredentialDialog — a chave no provedor da assinatura (#2952)", ()
     api.post.mockClear();
     montar("anthropic");
 
-    expect(screen.getByLabelText("Chave")).toBeRequired();
+    expect(screen.getByLabelText("Key")).toBeRequired();
 
-    fireEvent.change(screen.getByLabelText("Chave"), { target: { value: "curta" } });
-    fireEvent.click(screen.getByRole("button", { name: "Salvar e validar" }));
+    fireEvent.change(screen.getByLabelText("Key"), { target: { value: "curta" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save and validate" }));
 
-    expect(await screen.findByText("Chave muito curta")).toBeInTheDocument();
+    expect(await screen.findByText("Key too short")).toBeInTheDocument();
     expect(api.post).not.toHaveBeenCalled();
   });
 });

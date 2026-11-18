@@ -28,10 +28,10 @@ import { dataDeParede } from "@/lib/agenda/fuso";
  * hoje; passados e cancelados são consulta.
  */
 const ABAS = [
-  { id: "proximos", rotulo: "Próximos" },
-  { id: "aguardando", rotulo: "Aguardando confirmação" },
-  { id: "passados", rotulo: "Passados" },
-  { id: "cancelados", rotulo: "Cancelados" },
+  { id: "proximos", rotulo: "Upcoming" },
+  { id: "aguardando", rotulo: "Awaiting confirmation" },
+  { id: "passados", rotulo: "Past" },
+  { id: "cancelados", rotulo: "Canceled" },
 ] as const;
 
 export type AbaDoHistorico = (typeof ABAS)[number]["id"];
@@ -152,7 +152,7 @@ export function HistoricoDaAgenda({
     >
       <div
         role="tablist"
-        aria-label={t("Filtrar o histórico")}
+        aria-label={t("Filter the history")}
         className="flex flex-wrap items-center gap-0.5 rounded-md border border-border bg-surface p-0.5"
       >
         {ABAS.map((a) => {
@@ -194,10 +194,10 @@ export function HistoricoDaAgenda({
       <div className="mt-3 min-h-0 flex-1 overflow-auto rounded-lg border border-border bg-surface">
         {daAba.length === 0 ? (
           <p data-testid="historico-vazio" className="p-8 text-center text-sm text-text-muted">
-            {aba === "proximos" && t("Nada marcado daqui para a frente.")}
-            {aba === "aguardando" && t("Ninguém esperando confirmação.")}
-            {aba === "passados" && t("Ainda não há atendimentos concluídos.")}
-            {aba === "cancelados" && t("Nenhum cancelamento.")}
+            {aba === "proximos" && t("Nothing booked from here on.")}
+            {aba === "aguardando" && t("No one waiting for confirmation.")}
+            {aba === "passados" && t("There are no completed appointments yet.")}
+            {aba === "cancelados" && t("No cancellations.")}
           </p>
         ) : (
           <ul>
@@ -218,7 +218,7 @@ export function HistoricoDaAgenda({
                   />
                   <div className="w-28 shrink-0">
                     <div className="text-sm font-medium tabular-nums first-letter:uppercase">
-                      {format(dataDeParede(comeca, fuso), t("d 'de' MMM"), { locale: localeDaData })}
+                      {format(dataDeParede(comeca, fuso), t("MMM d"), { locale: localeDaData })}
                     </div>
                     <div className="text-[11px] text-text-muted tabular-nums">
                       {format(dataDeParede(comeca, fuso), "HH:mm")}
@@ -238,8 +238,8 @@ export function HistoricoDaAgenda({
                       {a.quemSeraAtendido ?? a.titulo}
                     </Link>
                     <div className="truncate text-[11px] text-text-muted">
-                      {a.tipo || t("Agendamento")}
-                      {pessoa ? ` · ${t("com")} ${pessoa.nome}` : ""}
+                      {a.tipo || t("Appointment")}
+                      {pessoa ? ` · ${t("with")} ${pessoa.nome}` : ""}
                     </div>
                   </div>
                   {pessoa && <AvatarDaPessoa pessoa={pessoa} tamanho="sm" />}
@@ -266,7 +266,7 @@ export function HistoricoDaAgenda({
                         disabled={!onConfirmar}
                         onClick={() => onConfirmar?.(a.id)}
                       >
-                        {t("Confirmar")}
+                        {t("Confirm")}
                       </Button>
                     )}
                     {(aba === "proximos" || aba === "aguardando") && (
@@ -279,11 +279,11 @@ export function HistoricoDaAgenda({
                           title={
                             onRemarcar
                               ? undefined
-                              : t("Disponível quando a agenda estiver conectada")
+                              : t("Available once the calendar is connected")
                           }
                           onClick={() => onRemarcar?.(a.id)}
                         >
-                          {t("Remarcar")}
+                          {t("Reschedule")}
                         </Button>
                         <Button
                           variant="ghost"
@@ -293,11 +293,11 @@ export function HistoricoDaAgenda({
                           title={
                             onCancelar
                               ? undefined
-                              : t("Disponível quando a agenda estiver conectada")
+                              : t("Available once the calendar is connected")
                           }
                           onClick={() => onCancelar?.(a.id)}
                         >
-                          {t("Cancelar")}
+                          {t("Cancel")}
                         </Button>
                       </>
                     )}
@@ -327,7 +327,7 @@ export function HistoricoDaAgenda({
                             disabled={!onRealizado}
                             onClick={() => onRealizado?.(a.id)}
                           >
-                            {t("Realizado")}
+                            {t("Completed")}
                           </Button>
                           <Button
                             variant="ghost"
@@ -336,7 +336,7 @@ export function HistoricoDaAgenda({
                             disabled={!onFaltou}
                             onClick={() => onFaltou?.(a.id)}
                           >
-                            {t("Faltou")}
+                            {t("No-show")}
                           </Button>
                         </>
                       )}

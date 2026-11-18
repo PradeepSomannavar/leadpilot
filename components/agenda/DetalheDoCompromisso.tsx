@@ -46,12 +46,12 @@ type Detalhe = {
   evidence_messages: Array<{ id: string; body: string | null; sent_at: string }>;
 };
 const RESULTS: Record<string, string> = {
-  started: "Recuperação iniciada",
-  other_flow: "Não iniciada: outro acompanhamento já está ativo.",
-  ambiguous: "Não iniciada: mais de um fluxo foi configurado para esta falta.",
-  not_configured: "Não iniciada: configure um fluxo e habilite-o em um assistente publicado.",
-  stale: "Não iniciada: o atendimento ou a resposta do cliente mudou.",
-  no_contact: "Sem contato vinculado. Este compromisso não inicia uma recuperação.",
+  started: "Recovery started",
+  other_flow: "Not started: another follow-up is already active.",
+  ambiguous: "Not started: more than one flow was configured for this no-show.",
+  not_configured: "Not started: configure a flow and enable it on a published assistant.",
+  stale: "Not started: the support case or the client's reply changed.",
+  no_contact: "No linked contact. This appointment doesn't start a recovery.",
 };
 export function DetalheDoCompromisso({
   id,
@@ -135,7 +135,7 @@ export function DetalheDoCompromisso({
     >
       <SheetContent className="overflow-y-auto">
         <SheetHeader>
-          <SheetTitle>{a?.title ?? t("Compromisso")}</SheetTitle>
+          <SheetTitle>{a?.title ?? t("Appointment")}</SheetTitle>
         </SheetHeader>
         {a?.google_sync && (
           <SincronizacaoDoCompromisso
@@ -154,11 +154,11 @@ export function DetalheDoCompromisso({
           />
         )}
         {query.isPending ? (
-          <p>{t("Carregando…")}</p>
+          <p>{t("Loading…")}</p>
         ) : query.isError ? (
           <div role="alert">
-            <p>{t("Este compromisso está indisponível para você.")}</p>
-            <Button onClick={() => void query.refetch()}>{t("Tentar novamente")}</Button>
+            <p>{t("This appointment isn't available to you.")}</p>
+            <Button onClick={() => void query.refetch()}>{t("Try again")}</Button>
           </div>
         ) : a && formatoDeData ? (
           <div className="mt-5 space-y-5">
@@ -184,7 +184,7 @@ export function DetalheDoCompromisso({
             */}
             {a.notes?.trim() ? (
               <div data-testid="compromisso-anotacao">
-                <p className="text-sm text-text-muted">{t("Anotação")}</p>
+                <p className="text-sm text-text-muted">{t("Note")}</p>
                 <p className="whitespace-pre-wrap">{a.notes}</p>
               </div>
             ) : null}
@@ -192,31 +192,31 @@ export function DetalheDoCompromisso({
               {t(
                 (
                   {
-                    pending: "Aguardando confirmação",
+                    pending: "Awaiting confirmation",
                     confirmed: "Agendado",
-                    completed: "Compareceu",
-                    no_show: "Faltou",
-                    cancelled: "Cancelado",
+                    completed: "Attended",
+                    no_show: "No-show",
+                    cancelled: "Canceled",
                   } as Record<string, string>
                 )[a.status] ?? a.status,
               )}
             </p>
             {a.contact_id ? (
               <Link href={`/app/contacts/${a.contact_id}`} className="underline">
-                {t("Ver contato")}
+                {t("View contact")}
               </Link>
             ) : (
-              <p>{t("Compromisso pessoal, sem cliente vinculado.")}</p>
+              <p>{t("Personal appointment, no linked client.")}</p>
             )}
             {a.outcome_recorded_at ? (
               <p>
-                {t("Presença registrada pela equipe")}:{" "}
+                {t("Attendance recorded by the team")}:{" "}
                 {formatoDeData.format(new Date(a.outcome_recorded_at))}
               </p>
             ) : (
               <p>
                 {t(
-                  "O horário sozinho não confirma falta. A equipe precisa registrar o que aconteceu.",
+                  "The time alone doesn't confirm a no-show. The team needs to record what happened.",
                 )}
               </p>
             )}
@@ -225,11 +225,11 @@ export function DetalheDoCompromisso({
                 <p>
                   {t(
                     a.recovery.invalidated_at && a.recovery.result === "started"
-                      ? "Recuperação iniciada e interrompida porque o cliente respondeu."
+                      ? "Recovery started and interrupted because the client replied."
                       : a.recovery.enrollment_status &&
                           ["cancelled", "completed", "dead"].includes(a.recovery.enrollment_status)
-                        ? "Recuperação encerrada. Revise o próximo passo."
-                        : (RESULTS[a.recovery.result] ?? "Revise o próximo passo."),
+                        ? "Recovery ended. Review the next step."
+                        : (RESULTS[a.recovery.result] ?? "Review the next step."),
                   )}
                 </p>
                 {a.recovery.cancel_reason ? (
@@ -240,21 +240,21 @@ export function DetalheDoCompromisso({
                     className="underline"
                     href={`/app/ai/followups/enrollments/${a.recovery.enrollment_id}`}
                   >
-                    {t("Abrir acompanhamento")}
+                    {t("Open follow-up")}
                   </Link>
                 ) : (
                   <Link className="underline" href="/app/ai/followups">
-                    {t("Revisar acompanhamentos")}
+                    {t("Review follow-ups")}
                   </Link>
                 )}
               </div>
             ) : a.status === "no_show" && a.contact_id && a.outcome_recorded_at ? (
               <div role="status" className="rounded-lg border p-3">
                 <p>
-                  {t("Falta confirmada. O resultado da recuperação ainda não está disponível.")}
+                  {t("No-show confirmed. The recovery result isn't available yet.")}
                 </p>
                 <Link className="underline" href="/app/ai/followups">
-                  {t("Revisar acompanhamentos")}
+                  {t("Review follow-ups")}
                 </Link>
               </div>
             ) : null}
@@ -262,43 +262,43 @@ export function DetalheDoCompromisso({
               <div role="alert" className="space-y-2 rounded-lg border p-3">
                 <p>
                   {t(
-                    "O compromisso mudou ou a alteração não foi concluída. Revise os dados antes de decidir novamente.",
+                    "The appointment changed or the change wasn't completed. Review the details before deciding again.",
                   )}
                 </p>
                 <Button variant="outline" onClick={resetDraft}>
-                  {t("Descartar rascunho e revisar")}
+                  {t("Discard draft and review")}
                 </Button>
               </div>
             ) : null}
             {podeEditar && a.status !== "cancelled" ? (
               <div className="space-y-4">
                 <label className="block">
-                  {t("Mensagem do cliente usada como evidência (opcional)")}
+                  {t("Client message used as evidence (optional)")}
                   <select
                     className="mt-2 w-full rounded-md border bg-surface p-2"
-                    aria-label={t("Mensagem de evidência")}
+                    aria-label={t("Evidence message")}
                     value={evidence}
                     onChange={(e) => {
                       beginDraft();
                       setEvidence(e.target.value);
                     }}
                   >
-                    <option value="">{t("Confirmação da equipe, sem mensagem")}</option>
+                    <option value="">{t("Team confirmation, no message")}</option>
                     {a.evidence_messages.map((m) => (
                       <option key={m.id} value={m.id}>
-                        {m.body?.slice(0, 140) ?? t("Mensagem sem texto")}
+                        {m.body?.slice(0, 140) ?? t("Message with no text")}
                       </option>
                     ))}
                   </select>
                 </label>
                 <p className="text-sm text-text-muted">
-                  {t("Ao confirmar, você valida o significado da mensagem para este compromisso.")}
+                  {t("By confirming, you validate the meaning of the message for this appointment.")}
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {(
                     [
-                      ["completed", "Compareceu"],
-                      ["no_show", "Faltou"],
+                      ["completed", "Attended"],
+                      ["no_show", "No-show"],
                     ] as const
                   ).map(([status, label]) => (
                     <Button
@@ -334,7 +334,7 @@ export function DetalheDoCompromisso({
                     disabled={mutation.isPending || staleDraft}
                     onClick={() => decide({ status: "confirmed" })}
                   >
-                    {t("Confirmar horário")}
+                    {t("Confirm time")}
                   </Button>
                 ) : null}
                 {["pending", "confirmed"].includes(a.status) ? (
@@ -347,11 +347,11 @@ export function DetalheDoCompromisso({
                       })
                     }
                   >
-                    {t("Lembrar em uma hora")}
+                    {t("Remind in an hour")}
                   </Button>
                 ) : null}
                 <label className="block">
-                  {t("Motivo do cancelamento")}
+                  {t("Cancellation reason")}
                   <input
                     className="mt-2 w-full rounded-md border bg-surface p-2"
                     value={reason}
@@ -366,7 +366,7 @@ export function DetalheDoCompromisso({
                   disabled={!reason.trim() || cancel.isPending || staleDraft}
                   onClick={() => cancel.mutate({ revision: draftRevision ?? a.revision, reason })}
                 >
-                  {t("Cancelar agendamento")}
+                  {t("Cancel appointment")}
                 </Button>
               </div>
             ) : null}

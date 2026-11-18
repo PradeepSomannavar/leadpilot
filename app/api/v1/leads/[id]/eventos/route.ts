@@ -92,7 +92,7 @@ export async function GET(_req: NextRequest, { params }: RouteParams): Promise<R
   const { org } = authz;
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) {
-    return fail("not_found", t("Negócio não encontrado."), 404, { requestId });
+    return fail("not_found", t("Deal not found."), 404, { requestId });
   }
 
   const supabase = await createClient();
@@ -102,7 +102,7 @@ export async function GET(_req: NextRequest, { params }: RouteParams): Promise<R
     .eq("id", id)
     .eq("organization_id", org.orgId)
     .maybeSingle();
-  if (!lead) return fail("not_found", t("Negócio não encontrado."), 404, { requestId });
+  if (!lead) return fail("not_found", t("Deal not found."), 404, { requestId });
 
   try {
     const { data, error } = await supabase

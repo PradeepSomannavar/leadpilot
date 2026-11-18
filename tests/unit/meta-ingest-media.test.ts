@@ -65,7 +65,7 @@ const EVENTO_COM_MIDIA: InboundMessageEvent = {
   phoneNumberId: "phone-1",
   externalId: "wamid.MEDIA",
   from: "5519999999999",
-  profileName: "Cliente",
+  profileName: "Client",
   sentAt: new Date("2026-09-11T12:00:00.000Z"),
   type: "image",
   text: null,

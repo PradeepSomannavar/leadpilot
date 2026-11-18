@@ -204,7 +204,7 @@ function contexto(
     lgpd: { isAnonymized: false },
     context: {
       lead_id: ids.contact,
-      contact: { name: 'Cliente', phone: null, email: null, tags: [], is_blocked: isBlocked },
+      contact: { name: 'Client', phone: null, email: null, tags: [], is_blocked: isBlocked },
       conversation_id: ids.conversation,
       last_human_decision: null,
       messages: mensagens,

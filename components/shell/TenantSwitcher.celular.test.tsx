@@ -18,7 +18,7 @@ vi.mock("@/hooks/auth/AuthProvider", () => ({
   useUser: () => ({
     organizations: [
       { organization_id: "a", organization_name: "Studio Mariana Castro" },
-      { organization_id: "b", organization_name: "Outra" },
+      { organization_id: "b", organization_name: "Other" },
     ],
     is_platform_admin: false,
     support: null,

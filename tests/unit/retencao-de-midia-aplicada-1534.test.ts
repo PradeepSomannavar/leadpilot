@@ -307,7 +307,7 @@ describe("a rota messages/[id]/media não re-busca do provedor o que expirou", (
     expect(adapter.fetchInboundMedia).not.toHaveBeenCalled();
     // Mensagem que nunca teve mídia não fala em retenção.
     const corpo = (await resposta.json()) as { error?: { message?: string } };
-    expect(corpo.error?.message).toBe("Mensagem sem mídia.");
+    expect(corpo.error?.message).toBe("Message has no media.");
   });
 
   it("mídia ainda não persistida segue indo buscar no provedor (controle)", async () => {

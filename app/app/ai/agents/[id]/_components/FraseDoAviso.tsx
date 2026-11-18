@@ -65,7 +65,7 @@ export function FraseDoAviso({ agentId, inicial, disabled }: Props) {
     // na validação do runtime antes de virar PATCH.
     if (limpa !== "" && normalizarFraseDoAviso(limpa) === null) {
       toast.error(
-        t("A frase precisa ter entre 3 e 320 caracteres, com pelo menos uma letra ou número."),
+        t("The sentence must be between 3 and 320 characters, with at least one letter or number."),
       );
       return;
     }
@@ -78,8 +78,8 @@ export function FraseDoAviso({ agentId, inicial, disabled }: Props) {
       setUltimoSalvo(limpa);
       toast.success(
         limpa === ""
-          ? t("Frase própria removida — o cliente volta a ler o aviso padrão.")
-          : t("Frase do aviso salva — vale no próximo aviso de passagem."),
+          ? t("Custom sentence removed — the customer goes back to reading the default notice.")
+          : t("Notice sentence saved — it applies to the next handoff notice."),
       );
     } catch (err) {
       showApiError(err);
@@ -91,20 +91,20 @@ export function FraseDoAviso({ agentId, inicial, disabled }: Props) {
   return (
     <Card className="space-y-3 p-4">
       <div>
-        <h3 className="text-sm font-medium">{t("Frase do aviso de passagem")}</h3>
+        <h3 className="text-sm font-medium">{t("Handoff notice sentence")}</h3>
         <p className="text-xs text-muted-foreground">
           {t(
-            "É o que o cliente lê quando o agente passa a conversa para uma pessoa. Deixe vazio para usar a frase padrão.",
+            "It's what the customer reads when the agent hands the conversation to a person. Leave empty to use the default sentence.",
           )}
         </p>
       </div>
       <div className="space-y-1">
-        <Label htmlFor="aviso_de_handoff">{t("Frase do aviso de passagem")}</Label>
+        <Label htmlFor="aviso_de_handoff">{t("Handoff notice sentence")}</Label>
         <Input
           id="aviso_de_handoff"
           value={frase}
           onChange={(e) => setFrase(e.target.value)}
-          placeholder={t("Ex.: Já chamei alguém do time — já te respondemos.")}
+          placeholder={t("E.g.: I've already called someone from the team — we'll get back to you shortly.")}
           disabled={disabled || salvando}
         />
         {/* Sem `maxLength` de propósito: o teto é conferido no salvar, com a MESMA
@@ -113,7 +113,7 @@ export function FraseDoAviso({ agentId, inicial, disabled }: Props) {
             "mudou sozinha". */}
         <p className="text-xs text-muted-foreground">
           {frase.length > TETO_DA_FRASE_DO_AVISO
-            ? t("A frase passa do limite de 320 caracteres.")
+            ? t("The sentence exceeds the 320-character limit.")
             : `${frase.length}/${TETO_DA_FRASE_DO_AVISO}`}
         </p>
       </div>
@@ -124,9 +124,9 @@ export function FraseDoAviso({ agentId, inicial, disabled }: Props) {
           onClick={salvar}
           disabled={disabled || salvando || semAlteracao}
         >
-          {t("Salvar frase")}
+          {t("Save sentence")}
         </Button>
-        <p className="text-xs text-muted-foreground">{t("Vazio = frase padrão do produto.")}</p>
+        <p className="text-xs text-muted-foreground">{t("Empty = the product's default sentence.")}</p>
       </div>
     </Card>
   );

@@ -180,8 +180,8 @@ describe("#3876 F3 — cor da fila no card", () => {
     await user.click(within(suporte).getByLabelText("Editar setor Suporte"));
     // O seletor é a paleta curta: cada tom é um botão com o NOME do tom — cor
     // nunca é o único portador de significado (mesma regra do seletor de tag).
-    await user.click(await screen.findByLabelText("Roxo"));
-    await user.click(screen.getByRole("button", { name: "Salvar" }));
+    await user.click(await screen.findByLabelText("Purple"));
+    await user.click(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(() =>
       expect(apiClient.patch).toHaveBeenCalledWith(`/api/v1/attendants/sectors/${SETOR_SUPORTE}`, {
@@ -198,8 +198,8 @@ describe("#3876 F3 — cor da fila no card", () => {
 
     const comercial = await cardDoSetor("Comercial");
     await user.click(within(comercial).getByLabelText("Editar setor Comercial"));
-    await user.click(await screen.findByRole("button", { name: "Sem cor" }));
-    await user.click(screen.getByRole("button", { name: "Salvar" }));
+    await user.click(await screen.findByRole("button", { name: "No color" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(() =>
       expect(apiClient.patch).toHaveBeenCalledWith(`/api/v1/attendants/sectors/${SETOR_COMERCIAL}`, {
@@ -245,7 +245,7 @@ describe("#3876 F3 — membros dentro do card", () => {
     renderClient();
 
     const suporte = await cardDoSetor("Suporte");
-    await user.selectOptions(within(suporte).getByLabelText("Adicionar pessoa ao setor"), ANA);
+    await user.selectOptions(within(suporte).getByLabelText("Add person to department"), ANA);
 
     // Ana já é do Comercial: a lista tem de ser [Comercial, Suporte] — mandar só
     // o Suporte a tiraria do Comercial, porque a rota SUBSTITUI o conjunto.
@@ -295,7 +295,7 @@ describe("#3879 — duas ações seguidas sobre a mesma pessoa não se desfazem"
 
     const suporte = await cardDoSetor("Suporte");
     const comercial = await cardDoSetor("Comercial");
-    await user.selectOptions(within(suporte).getByLabelText("Adicionar pessoa ao setor"), ANA);
+    await user.selectOptions(within(suporte).getByLabelText("Add person to department"), ANA);
 
     // Janela 1: PUT pendente — remover a Ana do Comercial não está disponível.
     await waitFor(() => expect(putsEnviados).toHaveLength(1));

@@ -29,9 +29,9 @@ export default async function ProfilePage() {
   const idioma = user.idioma;
   return (
     <div className="flex h-full flex-col gap-6 p-6">
-      <CabecalhoDaSubTela titulo={traduzir("Perfil", idioma)} idioma={idioma}>
+      <CabecalhoDaSubTela titulo={traduzir("Profile", idioma)} idioma={idioma}>
         <p className="text-sm text-muted-foreground">
-          {traduzir("Informações pessoais. Email só pode ser trocado em breve.", idioma)}
+          {traduzir("Personal information. You'll be able to change your email soon.", idioma)}
         </p>
       </CabecalhoDaSubTela>
       <ProfileForm

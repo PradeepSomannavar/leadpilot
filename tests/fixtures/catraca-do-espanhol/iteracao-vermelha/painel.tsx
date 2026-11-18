@@ -11,7 +11,7 @@
 const t = (texto: string) => texto;
 
 const TIPO_DA_ETAPA: Record<string, string> = {
-  concluida: "Concluída",
+  concluida: "Completed",
   semTraducao: "Rótulo que a fixture vermelha deixou sem tradução",
 };
 

@@ -102,7 +102,7 @@ export function UsageDashboardClient({ agents, initial }: Props) {
         <>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <StatCard
-              label={t("Custo no período")}
+              label={t("Cost in the period")}
               // DÓLAR: esta tela mostrava o MESMO número em duas moedas — o card de
               // orçamento logo acima em US$ e este StatCard em R$, dois centímetros abaixo.
               value={formatCentsUSD(q.data.totals.cost_cents)}
@@ -114,9 +114,9 @@ export function UsageDashboardClient({ agents, initial }: Props) {
               atendimento. Os turnos têm o card ao lado.
             */}
             <StatCard
-              label={t("Chamadas de IA")}
+              label={t("AI calls")}
               value={q.data.totals.invocations.toLocaleString("pt-BR")}
-              hint={t("cada resposta do agente pode fazer várias")}
+              hint={t("each agent reply can make several")}
             />
             {/*
               Turno = um job distinto com chamada `agent_turn` ou `followup_turn`
@@ -126,16 +126,16 @@ export function UsageDashboardClient({ agents, initial }: Props) {
               deixa de contar — o hint diz isso em vez de esconder.
             */}
             <StatCard
-              label={t("Turnos do agente")}
+              label={t("Agent turns")}
               value={q.data.totals.agent_turns.toLocaleString("pt-BR")}
               hint={
                 q.data.totals.avg_cost_per_turn_cents === null
-                  ? t("sem turnos no período")
-                  : `${t("custo médio por turno:")} ${formatCentsUSDFino(q.data.totals.avg_cost_per_turn_cents)} · ${t("conta só os turnos que a fila ainda guarda (padrão: 90 dias)")}`
+                  ? t("no turns in the period")
+                  : `${t("average cost per turn:")} ${formatCentsUSDFino(q.data.totals.avg_cost_per_turn_cents)} · ${t("only counts the turns the queue still keeps (default: 90 days)")}`
               }
             />
             <StatCard
-              label={t("Taxa de cache")}
+              label={t("Cache rate")}
               // Sem chamada cacheável no recorte não há o que medir: "0%" leria
               // como cache quebrado, o falso alarme que o #4362 tira da tela.
               value={
@@ -147,16 +147,16 @@ export function UsageDashboardClient({ agents, initial }: Props) {
               }
               hint={
                 q.data.totals.cacheable_invocations === 0
-                  ? t("nenhuma chamada no período passa do tamanho que o provedor guarda em cache")
+                  ? t("no call in the period exceeds the size the provider keeps in cache")
                   : t(
-                      "do texto das chamadas que o provedor guarda em cache (entrada ≥ 1.024 tokens); as menores ficam fora da conta",
+                      "of the call text the provider keeps in cache (input ≥ 1,024 tokens); smaller ones are left out of the count",
                     )
               }
             />
             <StatCard
-              label={t("Passaram para uma pessoa")}
+              label={t("Passed to a person")}
               value={`${(q.data.totals.handoff_rate * 100).toFixed(2)}%`}
-              hint={t("quanto mais alto, mais a IA precisou de ajuda")}
+              hint={t("the higher, the more help the AI needed")}
             />
             {/*
               "p95" quer dizer: em 95 das 100 chamadas o tempo foi ATÉ isso. É a
@@ -167,13 +167,13 @@ export function UsageDashboardClient({ agents, initial }: Props) {
               prometia o segundo e media o primeiro.
             */}
             <StatCard
-              label={t("Tempo de uma chamada à IA")}
+              label={t("Time for one AI call")}
               value={`${(q.data.totals.p95_latency_ms / 1000).toLocaleString("pt-BR", {
                 maximumFractionDigits: 1,
               })} s`}
-              hint={`${t("a maioria responde em")} ${(
+              hint={`${t("most respond in")} ${(
                 q.data.totals.p50_latency_ms / 1000
-              ).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} s; ${t("este é o pior caso comum")}`}
+              ).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} s; ${t("this is the common worst case")}`}
             />
           </div>
 

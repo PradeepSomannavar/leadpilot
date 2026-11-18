@@ -341,7 +341,7 @@ export const INTERVALO_DA_VAGA_OCUPADA_MS = 60 * 60 * 1000;
 export const LIMITE_DA_VAGA_OCUPADA_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** O motivo gravado quando a espera pela vaga estoura o limite. */
-export const MOTIVO_DA_VAGA_OCUPADA_DEMAIS = "Outro acompanhamento ocupou o contato por 7 dias";
+export const MOTIVO_DA_VAGA_OCUPADA_DEMAIS = "Another follow-up held the contact for 7 days";
 
 function errorMessage(err: unknown): string {
   const raw = err instanceof Error ? err.message : String(err);
@@ -508,7 +508,7 @@ async function markDead(
   const flowName = (await db.loadFlowPointerName(enrollment.organization_id, enrollment.pointer_id)) ?? enrollment.pointer_id;
   await db.insertDeadInboxItem({
     organization_id: enrollment.organization_id,
-    title: "Um fluxo de follow-up parou de tentar",
+    title: "A follow-up flow stopped retrying",
     body: `O fluxo "${flowName}" (enrollment ${enrollment.id}) foi marcado como "dead": ${sanitized}`,
     ref_id: enrollment.id,
   });
@@ -1710,7 +1710,7 @@ export function createSupabaseAdminClient(admin: SupabaseClient): AdminClient {
           // Follow-up não é regra de automação: não inventamos `ruleId` de regra
           // (o anti-laço do motor descarta eventos com `caused_by_rule`).
           ruleId: "",
-          ruleName: "Fluxo de follow-up",
+          ruleName: "Follow-up flow",
           event: {} as EventRow,
           context,
           requestId: `followup:${item.enrollment_id}`,

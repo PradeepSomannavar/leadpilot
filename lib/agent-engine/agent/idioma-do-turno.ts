@@ -60,7 +60,7 @@ export type { Idioma };
  * usa como régua. Elas são o que o modelo lia TODO turno, em qualquer idioma.
  */
 export const FRASES_PT_DO_ITEM_1: readonly string[] = [
-  'Você é o assistente interno desta equipe de atendimento.',
+  'You are the internal assistant of this support team.',
   'Nunca invente: sem trecho que sustente, não declare.',
   'Nunca invente avanço sem evidência na conversa.',
   'Nunca invente um `slug`',
@@ -130,11 +130,7 @@ export function blocosNoIdioma(blocos: readonly string[], idioma: Idioma): strin
 
 /** O bloco do prompt que nomeia a língua do atendimento — em português, a chave. */
 export const DIRETIVA_DE_IDIOMA_PT =
-  '## Idioma da conversa\n' +
-  'Esta organização atende em português (Brasil). Responda ao lead nesse idioma e no idioma em que ele ' +
-  'escrever — siga a pessoa, não imponha o seu. O texto das suas instruções internas não é a língua do ' +
-  'atendimento: se o lead escreve em espanhol ou em inglês, a resposta sai em espanhol ou em inglês, ' +
-  'mesmo que as regras acima estejam em português.';
+  '## Conversation language\nThis organization serves customers in English. Reply to the lead in that language and in the language they write in — follow the person, don\'t impose yours. The text of your internal instructions isn\'t the language of the conversation: if the lead writes in Spanish or Portuguese, the reply goes out in Spanish or Portuguese, even if the rules above are in English.';
 
 /**
  * A diretiva de idioma do turno.

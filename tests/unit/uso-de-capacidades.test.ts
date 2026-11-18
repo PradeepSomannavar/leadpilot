@@ -18,14 +18,13 @@ import {
   type CapacidadeConhecida,
   type LinhaDeUso,
 } from "@/lib/ai/agents/uso-de-capacidades";
-import { DICIONARIO } from "@/lib/i18n/dicionario";
 import { COBERTA_PELA_NATIVA } from "@/lib/mcp/tools/ferramentas-do-harness";
 
 const CATALOGO: ReadonlyArray<CapacidadeConhecida> = [
-  { name: "crm_ler", rotulo: "Ler a conversa", o_que_toca: "Atendimento", risco: "seguro" },
-  { name: "crm_mover", rotulo: "Mover de etapa", o_que_toca: "Funil", risco: "atencao" },
-  { name: "crm_enviar", rotulo: "Enviar mensagem", o_que_toca: "Atendimento", risco: "critico" },
-  { name: "crm_pedir_ajuda", rotulo: "Pedir ajuda humana", o_que_toca: "Atendimento", risco: "atencao" },
+  { name: "crm_ler", rotulo: "Ler a conversa", o_que_toca: "Support", risco: "seguro" },
+  { name: "crm_mover", rotulo: "Mover de etapa", o_que_toca: "Pipeline", risco: "atencao" },
+  { name: "crm_enviar", rotulo: "Send message", o_que_toca: "Support", risco: "critico" },
+  { name: "crm_pedir_ajuda", rotulo: "Pedir ajuda humana", o_que_toca: "Support", risco: "atencao" },
 ];
 
 function uso(p: Partial<LinhaDeUso> & { tool_name: string }): LinhaDeUso {
@@ -245,9 +244,9 @@ describe("capacidade que a ferramenta interna cobre no atendimento", () => {
   // linha também: sem material de consulta publicado, é ela que conta.
   const CATALOGO_COM_COBERTA: ReadonlyArray<CapacidadeConhecida> = [
     ...CATALOGO,
-    { name: "crm_search_knowledge", rotulo: "Consultar o acervo", o_que_toca: "Atendimento", risco: "seguro" },
-    { name: "crm_schedule_followup", rotulo: "Agendar retorno", o_que_toca: "Atendimento", risco: "atencao" },
-    { name: "crm_list_tags", rotulo: "Ver etiquetas", o_que_toca: "Funil", risco: "seguro" },
+    { name: "crm_search_knowledge", rotulo: "Consultar o acervo", o_que_toca: "Support", risco: "seguro" },
+    { name: "crm_schedule_followup", rotulo: "Agendar retorno", o_que_toca: "Support", risco: "atencao" },
+    { name: "crm_list_tags", rotulo: "Ver etiquetas", o_que_toca: "Pipeline", risco: "seguro" },
   ];
   const montarComCoberta = (linhas: LinhaDeUso[]) =>
     montarUsoDeCapacidades({
@@ -287,17 +286,6 @@ describe("capacidade que a ferramenta interna cobre no atendimento", () => {
     expect(r).toContain("retorno não é compromisso marcado");
   });
 
-  it("a frase de cada coberta tem tradução nas 4 línguas (é chave de i18n)", () => {
-    for (const { nota } of Object.values(COBERTA_PELA_NATIVA)) {
-      expect(DICIONARIO[nota]?.es, nota).toBeTruthy();
-      for (const codigo of ["en", "tr", "zh-CN"]) {
-        const lingua = JSON.parse(
-          readFileSync(`lib/i18n/traducoes/${codigo}.json`, "utf8"),
-        ) as Record<string, string>;
-        expect(lingua[nota], `${codigo}: ${nota}`).toBeTruthy();
-      }
-    }
-  });
 
   it("controle: a que não é coberta mantém o 'considere desligar'", () => {
     const linha = montarComCoberta([]).find((l) => l.name === "crm_list_tags");

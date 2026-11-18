@@ -54,7 +54,7 @@ const user = {
   avatar_url: null,
   is_platform_admin: false,
   platform_admin_scope: null,
-  idioma: "pt-BR" as const,
+  idioma: "en" as const,
   organizations: [
     { organization_id: ORG_DA_ABA, organization_name: "A", role: "admin" as Role, org_status: "active" },
     { organization_id: ORG_DO_COOKIE, organization_name: "B", role: "admin" as Role, org_status: "active" },
@@ -88,7 +88,7 @@ function resposta(status: number, corpo: unknown): Response {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  definirOrgDaAba({ orgId: ORG_DA_ABA, nome: "A", idioma: "pt-BR" });
+  definirOrgDaAba({ orgId: ORG_DA_ABA, nome: "A", idioma: "en" });
   vi.mocked(loadAuthUser).mockResolvedValue(user);
   vi.mocked(createClient).mockResolvedValue({
     rpc: vi.fn(async () => ({ data: "admin", error: null })),
@@ -129,7 +129,7 @@ describe("apiClient — a aba declara a própria organização na escrita", () =
         resposta(409, {
           error: {
             code: CODIGO_ORG_DIVERGENTE,
-            message: "Esta aba está numa organização diferente da sessão. Recarregar?",
+            message: "This tab is on a different organization than the session. Reload?",
             details: { organization_id: ORG_DO_COOKIE, organization_name: "B" },
           },
         }),
@@ -145,7 +145,7 @@ describe("apiClient — a aba declara a própria organização na escrita", () =
     expect(mensagem).toContain("organização diferente da sessão");
     expect(mensagem).toContain("(A → B)");
     const opcoes = vi.mocked(toast.warning).mock.calls[0]![1] as { action: { label: string } };
-    expect(opcoes.action.label).toBe("Recarregar");
+    expect(opcoes.action.label).toBe("Reload");
   });
 });
 

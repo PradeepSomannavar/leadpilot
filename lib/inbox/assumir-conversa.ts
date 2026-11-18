@@ -83,7 +83,7 @@ export async function assumirConversaComEfeitos(
     actor: p.actor,
     // Canônico em português: quem traduz é a LEITURA (`t(item.reason)`). Ver o
     // bloco "vocabulario de dominio persistido" em `lib/i18n/dicionario.ts`.
-    motivo: "Assumiu o atendimento desta conversa",
+    motivo: "Took over support for this conversation",
   });
 
   return { conversation: conv, error: null };

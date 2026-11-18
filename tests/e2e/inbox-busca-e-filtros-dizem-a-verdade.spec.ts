@@ -32,7 +32,7 @@ import { expect, test } from "./helpers/test";
 import { esperarCacheCurtoVencer, esperarEscritaDeFora } from "./helpers/cache-curto";
 import { lerCreds, loginComoAdmin } from "./helpers/login-admin";
 
-const CAMPO_DE_BUSCA = "Buscar conversas";
+const CAMPO_DE_BUSCA = "Search conversations";
 
 /**
  * ⏱️ 60s, e o número saiu de MEDIÇÃO — não de chute.
@@ -202,8 +202,8 @@ test("número e Não lidos sobrevivem à recarga e permanecem na sua organizaç�
     await expect(seletor).toBeEnabled();
     await expect.poll(async () => (await page.context().cookies()).find((cookie) => cookie.name === "active_org")?.value).toBe(id);
   };
-  const numero = page.getByRole("combobox", { name: "Filtrar por número de WhatsApp" });
-  const naoLidos = page.getByRole("button", { name: "Não lidos", exact: true });
+  const numero = page.getByRole("combobox", { name: "Filter by WhatsApp number" });
+  const naoLidos = page.getByRole("button", { name: "Unread", exact: true });
   try {
     const canais: { org: string; id: string; nome: string }[] = [];
     for (const letra of ["A", "B"]) {
@@ -250,7 +250,7 @@ test("número e Não lidos sobrevivem à recarga e permanecem na sua organizaç�
     await expect(naoLidos).toHaveAttribute("aria-pressed", "true");
 
     await trocar(canais[1]!.org);
-    await expect(numero).toHaveText("Todos os números");
+    await expect(numero).toHaveText("All numbers");
     await expect(naoLidos).toHaveAttribute("aria-pressed", "false");
     await numero.click();
     await page.getByRole("option", { name: canais[1]!.nome, exact: true }).click();
@@ -264,12 +264,12 @@ test("número e Não lidos sobrevivem à recarga e permanecem na sua organizaç�
     const removido = await db.from("channel_sessions").delete().eq("organization_id", canais[1]!.org).eq("id", canais[1]!.id);
     expect(removido.error).toBeNull();
     await page.reload();
-    await expect(numero).toHaveText("Número removido");
+    await expect(numero).toHaveText("Number removed");
     mkdirSync("evidence/antigos-core-3402", { recursive: true });
     await page.screenshot({ path: "evidence/antigos-core-3402/numero-removido.png" });
-    await page.getByRole("button", { name: "Limpar filtros", exact: true }).click();
+    await page.getByRole("button", { name: "Clear filters", exact: true }).click();
     await page.reload();
-    await expect(numero).toHaveText("Todos os números");
+    await expect(numero).toHaveText("All numbers");
     await trocar(canais[0]!.org);
     await expect(numero).toHaveText(canais[0]!.nome);
     await expect(naoLidos).toHaveAttribute("aria-pressed", "true");
@@ -278,7 +278,7 @@ test("número e Não lidos sobrevivem à recarga e permanecem na sua organizaç�
     // Restrição do navegador declarada: bloqueia só o armazenamento, sem
     // substituir a rota, a UI ou os filtros que a pessoa escolhe nesta visita.
     await page.addInitScript(() => {
-      Object.defineProperty(window, "localStorage", { configurable: true, get() { throw new DOMException("Bloqueado", "SecurityError"); } });
+      Object.defineProperty(window, "localStorage", { configurable: true, get() { throw new DOMException("Blocked", "SecurityError"); } });
     });
     await page.reload();
     await expect(naoLidos).toHaveAttribute("aria-pressed", "false");

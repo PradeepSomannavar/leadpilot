@@ -78,7 +78,7 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
       { requestId },
     );
   }
-  return fail("not_found", t("Modelo não encontrado."), 404, { requestId });
+  return fail("not_found", t("Template not found."), 404, { requestId });
 }
 
 export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
@@ -93,19 +93,19 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   const { slug } = await ctx.params;
 
   const parsed = patchSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return fail("validation_failed", t("Campos inválidos."), 422, { requestId });
+  if (!parsed.success) return fail("validation_failed", t("Invalid fields."), 422, { requestId });
   const erros = validarModelo({
     nome: parsed.data.nome,
     descricao: parsed.data.descricao,
     sections: parsed.data.sections.map((s) => ({ ...s, titleEs: null, bodyEs: null })),
     sectionOrder: parsed.data.section_order,
   });
-  if (erros.length > 0) return fail("validation_failed", t("O modelo tem problemas."), 422, { requestId, details: { erros } });
+  if (erros.length > 0) return fail("validation_failed", t("The template has problems."), 422, { requestId, details: { erros } });
 
   const admin = createAdminClient();
   const copia = await copiaAtiva(admin, authz.org.orgId, slug);
   if (!copia) {
-    return fail("state_conflict", t("Personalize o modelo da plataforma antes de editá-lo."), 409, { requestId });
+    return fail("state_conflict", t("Customize the platform template before editing it."), 409, { requestId });
   }
   const version = await proximaVersao(admin, authz.org.orgId, slug);
   const { error } = await admin
@@ -120,7 +120,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
     })
     .eq("organization_id", authz.org.orgId)
     .eq("id", copia.id);
-  if (error) return fail("internal_error", t("Falha ao salvar o modelo."), 500, { requestId });
+  if (error) return fail("internal_error", t("Could not save the template."), 500, { requestId });
 
   void audit({
     action: "proposal_template.saved",
@@ -147,13 +147,13 @@ export async function DELETE(_req: NextRequest, ctx: Ctx): Promise<Response> {
   const admin = createAdminClient();
 
   const copia = await copiaAtiva(admin, authz.org.orgId, slug);
-  if (!copia) return fail("not_found", t("Não há cópia da empresa para este modelo."), 404, { requestId });
+  if (!copia) return fail("not_found", t("There's no company copy for this template."), 404, { requestId });
   const { error } = await admin
     .from("proposal_templates")
     .update({ is_active: false, updated_at: new Date().toISOString() })
     .eq("organization_id", authz.org.orgId)
     .eq("id", copia.id);
-  if (error) return fail("internal_error", t("Falha ao desativar o modelo."), 500, { requestId });
+  if (error) return fail("internal_error", t("Could not deactivate the template."), 500, { requestId });
 
   void audit({
     action: "proposal_template.deactivated",

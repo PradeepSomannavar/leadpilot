@@ -45,7 +45,7 @@ const funil = {
   settings: {
     fields: [
       { key: "servico", label: "Serviço que precisa", type: "select" },
-      { key: "message", label: "Mensagem", type: "textarea" },
+      { key: "message", label: "Message", type: "textarea" },
     ],
   },
 };
@@ -56,7 +56,7 @@ describe("dadosDoFormularioDoContexto — rótulo do funil no lugar da chave cru
       webhook_lead_captures: {
         fields: { servico: "projeto_customizado", message: "quero orçamento", qtd: "3" },
         utm: {},
-        source_name: "Site",
+        source_name: "Website",
       },
       crm_pipelines: funil,
     });
@@ -82,7 +82,7 @@ describe("dadosDoFormularioDoContexto — rótulo do funil no lugar da chave cru
 
   it("sem definição cadastrada, o modelo recebe a chave crua (o que recebia antes)", async () => {
     const admin = adminFalso({
-      webhook_lead_captures: { fields: { servico: "x" }, utm: {}, source_name: "Site" },
+      webhook_lead_captures: { fields: { servico: "x" }, utm: {}, source_name: "Website" },
       crm_pipelines: { settings: {} },
     });
     const r = await dadosDoFormularioDoContexto(ctx(admin, { id: "l1", pipeline_id: PIPELINE }));
@@ -91,7 +91,7 @@ describe("dadosDoFormularioDoContexto — rótulo do funil no lugar da chave cru
 
   it("lead sem funil no contexto não consulta o banco de funis nem quebra", async () => {
     const admin = adminFalso({
-      webhook_lead_captures: { fields: { servico: "x" }, utm: {}, source_name: "Site" },
+      webhook_lead_captures: { fields: { servico: "x" }, utm: {}, source_name: "Website" },
     });
     const r = await dadosDoFormularioDoContexto(ctx(admin, { id: "l1" }));
     expect(r.dados.servico).toBe("x");
@@ -107,9 +107,9 @@ describe("dadosDoFormularioDoContexto — rótulo do funil no lugar da chave cru
 
   it("rótulo que colide com dado do contato não o sobrescreve", async () => {
     const admin = adminFalso({
-      webhook_lead_captures: { fields: { nome_do_cliente: "Outro" }, utm: {}, source_name: "Site" },
+      webhook_lead_captures: { fields: { nome_do_cliente: "Other" }, utm: {}, source_name: "Website" },
       crm_pipelines: {
-        settings: { fields: [{ key: "nome_do_cliente", label: "Nome", type: "text" }] },
+        settings: { fields: [{ key: "nome_do_cliente", label: "Name", type: "text" }] },
       },
     });
     const r = await dadosDoFormularioDoContexto(ctx(admin, { id: "l1", pipeline_id: PIPELINE }));

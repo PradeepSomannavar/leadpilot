@@ -33,26 +33,26 @@ export function CardDeAgencia({
       limite_clientes: limite.trim() ? Number(limite) : NaN,
     });
     if (!parsed.success) {
-      setMensagem(t("Informe um limite inteiro entre 0 e 10000."));
+      setMensagem(t("Enter a whole number limit between 0 and 10000."));
       return;
     }
     setSalvando(true);
     setMensagem("");
     try {
       await apiClient.patch(`/api/v1/admin/tenants/${organizationId}/agencia`, parsed.data);
-      setMensagem(t("Configuração de agência salva."));
+      setMensagem(t("Agency settings saved."));
       router.refresh();
     } catch {
-      setMensagem(t("Não foi possível salvar a configuração de agência."));
+      setMensagem(t("We couldn't save the agency settings."));
     } finally {
       setSalvando(false);
     }
   }
   return (
     <form onSubmit={salvar} className="space-y-4 rounded-lg border p-6">
-      <h2 className="text-lg font-semibold">{t("Gestão de organizações clientes")}</h2>
+      <h2 className="text-lg font-semibold">{t("Client organization management")}</h2>
       <p className="text-sm text-muted-foreground">
-        {t("Organizações vinculadas")}: {utilizadas}
+        {t("Linked organizations")}: {utilizadas}
       </p>
       <label className="flex items-center gap-2">
         <input
@@ -61,10 +61,10 @@ export function CardDeAgencia({
           disabled={!podeEditar || salvando}
           onChange={(e) => setHabilitada(e.target.checked)}
         />
-        {t("Permitir que esta agência administre organizações clientes")}
+        {t("Allow this agency to manage client organizations")}
       </label>
       <label className="block space-y-2">
-        <span>{t("Limite de organizações clientes")}</span>
+        <span>{t("Client organization limit")}</span>
         <Input
           type="number"
           min={0}
@@ -77,7 +77,7 @@ export function CardDeAgencia({
       </label>
       <p className="text-sm text-muted-foreground">
         {t(
-          "Reduzir o limite preserva os clientes existentes. Organizações suspensas continuam contando.",
+          "Lowering the limit keeps existing clients. Suspended organizations still count.",
         )}
       </p>
       <label className="flex items-center gap-2">
@@ -87,15 +87,15 @@ export function CardDeAgencia({
           disabled={!podeEditar || salvando}
           onChange={(e) => setInclusos(e.target.checked)}
         />
-        {t("Incluir clientes no acordo comercial da agência")}
+        {t("Include clients in the agency's commercial agreement")}
       </label>
       <p className="text-sm text-muted-foreground">
         {t(
-          "Autoriza criar clientes sem assinatura individual, mesmo com cobrança ativa. Valores e porcentagens são negociados separadamente; não há cobrança automática por cliente.",
+          "Allows creating clients without an individual subscription, even with billing active. Amounts and percentages are negotiated separately; there's no automatic per-client charge.",
         )}
       </p>
       <Button type="submit" disabled={!podeEditar || salvando}>
-        {t("Salvar")}
+        {t("Save")}
       </Button>
       <p role="status" aria-live="polite">
         {mensagem}

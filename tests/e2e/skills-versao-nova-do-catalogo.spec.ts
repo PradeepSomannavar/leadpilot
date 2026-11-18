@@ -58,10 +58,10 @@ test.describe.configure({ timeout: 150_000 });
 
 /** Literal de `app/app/ai/skills/_client.tsx` — copiado do código, não de memória. */
 const AVISO_PT =
-  "Há uma versão nova desta skill no catálogo. Se você editou esta cópia, suas alterações ficam só no Histórico de versões: ao adotar, a versão nova do catálogo passa a ser a ativa. Confira antes de adotar.";
+  "There is a new version of this skill in the catalog. If you edited this copy, your changes stay only in the Version history: once you adopt it, the new catalog version becomes the active one. Review before adopting.";
 const AVISO_ES =
   "Hay una versión nueva de esta skill en el catálogo. Si editaste esta copia, tus cambios quedan solo en el Historial de versiones: al adoptarla, la versión nueva del catálogo pasa a ser la activa. Revisa antes de adoptar.";
-const TITULO_PT = "Se você adotar a versão do catálogo, muda:";
+const TITULO_PT = "If you adopt the catalog version, this changes:";
 const TITULO_ES = "Si adoptas la versión del catálogo, cambia:";
 
 /** O par de versões que o seed garante — o comparativo da tela é disto. */
@@ -116,7 +116,7 @@ async function entrar(page: import("@playwright/test").Page, creds: Creds) {
   await page.goto("/login");
   await page.getByLabel(/e-?mail/i).fill(usuario.email);
   await page.getByLabel(/senha/i).fill(creds.password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app(\/|$)/, { timeout: 20_000 });
 }
 
@@ -171,7 +171,7 @@ test("o painel de Skills avisa da versão nova do catálogo em pt-BR e em es, e 
   await expect(cartaoDaSkill.getByText(AVISO_PT, { exact: true })).toBeVisible();
   await expect(cartaoDaSkill.getByText(TITULO_PT, { exact: true })).toBeVisible();
   // Palavras-chave: o que ENTRA ao adotar (+) e o que SAEM (−).
-  await expect(cartaoDaSkill.getByText("Palavras-chave de ativação")).toBeVisible();
+  await expect(cartaoDaSkill.getByText("Activation keywords")).toBeVisible();
   await expect(cartaoDaSkill.getByText("+reatendimento, lista de espera")).toBeVisible();
   await expect(cartaoDaSkill.getByText("−legado")).toBeVisible();
   // Procedimento (corpo): o placar de linhas do diff — 4 linhas contra 5, LCS 3.

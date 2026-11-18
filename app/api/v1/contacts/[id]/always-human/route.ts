@@ -77,7 +77,7 @@ async function trocar(_req: NextRequest, ctx: Context, ligar: boolean): Promise<
   const t = (texto: string) => traduzir(texto, authz.user.idioma);
 
   if (!z.uuid().safeParse(id).success) {
-    return fail("validation_failed", t("Contato inválido."), 422, { requestId });
+    return fail("validation_failed", t("Invalid contact."), 422, { requestId });
   }
 
   const orgId = authz.org.orgId;
@@ -91,11 +91,11 @@ async function trocar(_req: NextRequest, ctx: Context, ligar: boolean): Promise<
     .eq("id", id)
     .maybeSingle();
   if (leituraErro) {
-    return fail("internal_error", t("Não foi possível alterar a marca de atendimento humano."), 500, {
+    return fail("internal_error", t("Could not change the human-support mark."), 500, {
       requestId,
     });
   }
-  if (!contato) return fail("not_found", t("Contato não encontrado."), 404, { requestId });
+  if (!contato) return fail("not_found", t("Contact not found."), 404, { requestId });
 
   const jaLigado = (contato as { ai_opt_out?: boolean }).ai_opt_out === true;
   // Idempotente na PROVA (mesma regra do contato pessoal): repetir o gesto não
@@ -111,7 +111,7 @@ async function trocar(_req: NextRequest, ctx: Context, ligar: boolean): Promise<
     .select("id, display_name, ai_opt_out")
     .maybeSingle();
   if (updateErro || !alterado) {
-    return fail("internal_error", t("Não foi possível alterar a marca de atendimento humano."), 500, {
+    return fail("internal_error", t("Could not change the human-support mark."), 500, {
       requestId,
     });
   }

@@ -43,7 +43,7 @@ describe("BarraDeProgressoNavegacao", () => {
       </div>,
     );
 
-    const link = screen.getByText("Contatos");
+    const link = screen.getByText("Contacts");
     fireEvent.click(link);
 
     const barra = container.querySelector("[aria-hidden='true']");
@@ -86,7 +86,7 @@ describe("BarraDeProgressoNavegacao", () => {
     mockPathname = "/app/contacts";
     rerender(arvore());
 
-    fireEvent.click(screen.getByText("Contatos"));
+    fireEvent.click(screen.getByText("Contacts"));
 
     expect(
       container.querySelector("[aria-hidden='true']"),

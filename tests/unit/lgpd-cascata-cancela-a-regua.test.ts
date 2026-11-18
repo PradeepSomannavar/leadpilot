@@ -53,7 +53,7 @@ const CONTATO = "contacts:a";
 const OUTRO_CONTATO = "contacts:b";
 
 /** O motivo é pinado por VALOR: vocabulário de auditoria não é detalhe interno. */
-const MOTIVO = "Contato anonimizado (LGPD)";
+const MOTIVO = "Anonymized contact (LGPD)";
 
 interface Linha {
   id: string;

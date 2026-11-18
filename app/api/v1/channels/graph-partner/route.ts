@@ -105,7 +105,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
   const parsed = conectarSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return fail("invalid_request", t("Informe o token do provedor parceiro."), 422, { requestId });
+    return fail("invalid_request", t("Enter the partner provider's token."), 422, { requestId });
   }
 
   // Valida ANTES de gravar: gravar primeiro e descobrir depois é o operador
@@ -122,7 +122,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     // Sem a cifra, gravar o token em claro seria pior que recusar.
     return fail(
       "invalid_request",
-      t("cifra indisponível nesta instalação — a chave não foi gravada"),
+      t("encryption unavailable on this installation — the key wasn't saved"),
       422,
       { requestId },
     );
@@ -190,7 +190,7 @@ export async function PATCH(req: NextRequest): Promise<NextResponse> {
   if (!parsed.success) {
     return fail(
       "invalid_request",
-      t("Cole o segredo de assinatura do painel do provedor (começa com whsec_)."),
+      t("Paste the signing secret from the provider's dashboard (starts with whsec_)."),
       422,
       { requestId },
     );
@@ -199,7 +199,7 @@ export async function PATCH(req: NextRequest): Promise<NextResponse> {
   const admin = createAdminClient();
   const sessao = await findGraphPartnerSession(admin, orgId);
   if (!sessao || sessao.archivedAt) {
-    return fail("state_conflict", t("Conecte o número com o token antes de gravar o segredo."), 409, {
+    return fail("state_conflict", t("Connect the number with the token before saving the secret."), 409, {
       requestId,
     });
   }
@@ -208,7 +208,7 @@ export async function PATCH(req: NextRequest): Promise<NextResponse> {
   if (!cifrado) {
     return fail(
       "invalid_request",
-      t("cifra indisponível nesta instalação — a chave não foi gravada"),
+      t("encryption unavailable on this installation — the key wasn't saved"),
       422,
       { requestId },
     );

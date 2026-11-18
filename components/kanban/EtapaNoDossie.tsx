@@ -50,7 +50,7 @@ export function EtapaNoDossie({
   return (
     <span data-testid="dossie-etapa">
       <Select value={etapaAtual} onValueChange={escolher}>
-        <SelectTrigger aria-label={t("Etapa do funil")} className="h-7 w-auto gap-1 px-2 text-xs" data-testid="dossie-etapa-select">
+        <SelectTrigger aria-label={t("Pipeline stage")} className="h-7 w-auto gap-1 px-2 text-xs" data-testid="dossie-etapa-select">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>

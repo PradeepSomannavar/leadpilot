@@ -71,24 +71,24 @@ function copiaDoModelo(modelo: ModeloDeAcesso, marca: MarcaDeSaida, idioma: Idio
 
   if (modelo === "confirmation") {
     return {
-      assunto: t("Confirme seu e-mail · {marca}"),
-      titulo: t("Confirme seu e-mail"),
+      assunto: t("Confirm your email · {marca}"),
+      titulo: t("Confirm your email"),
       corpo: t(
-        "Sua conta no {marca} está quase pronta. Clique no botão abaixo para confirmar seu e-mail e ativar sua conta.",
+        "Your {marca} account is almost ready. Click the button below to confirm your email and activate your account.",
       ),
-      botao: t("Confirmar e-mail"),
-      rodape: t("Se você não criou esta conta, ignore este e-mail."),
+      botao: t("Confirm email"),
+      rodape: t("If you didn't create this account, ignore this email."),
     };
   }
 
   return {
-    assunto: t("Redefinir sua senha · {marca}"),
-    titulo: t("Redefinir sua senha"),
+    assunto: t("Reset your password · {marca}"),
+    titulo: t("Reset your password"),
     corpo: t(
-      "Recebemos um pedido para redefinir a senha da sua conta no {marca}. Clique no botão abaixo para escolher uma nova.",
+      "We received a request to reset the password for your {marca} account. Click the button below to choose a new one.",
     ),
-    botao: t("Definir nova senha"),
-    rodape: t("Se não foi você quem pediu, ignore este e-mail — sua senha continua a mesma."),
+    botao: t("Set new password"),
+    rodape: t("If you didn't request this, ignore this email — your password stays the same."),
   };
 }
 
@@ -131,7 +131,7 @@ export function montarTemplateDeAcesso(
       </a>
     </p>
     <p style="margin:0 0 8px;font-size:13px;color:${NEUTROS_DE_SAIDA.suave}">
-      ${escapeHtml(traduzir("Ou copie e cole este link no navegador:", idioma))}<br>
+      ${escapeHtml(traduzir("Or copy and paste this link into your browser:", idioma))}<br>
       <span style="word-break:break-all;color:${marca.accent}">${destino}</span>
     </p>
     <p style="margin:24px 0 0;font-size:13px;color:${NEUTROS_DE_SAIDA.suave}">

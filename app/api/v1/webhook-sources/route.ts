@@ -70,7 +70,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
   const parsed = createWebhookSourceSchema.safeParse(raw);
   if (!parsed.success) {
-    return fail("invalid_request", t("Dados inválidos."), 400, {
+    return fail("invalid_request", t("Invalid data."), 400, {
       requestId,
       details: parsed.error.flatten(),
     });
@@ -85,7 +85,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     if (secretEncrypted === null) {
       return fail(
         "encryption_unavailable",
-        t("Não foi possível guardar o segredo com segurança: a chave de cifra desta instalação não está ativa. Quem administra o servidor resolve rodando o update.sh, que gera e ativa a chave. Enquanto isso, você pode criar a fonte sem segredo."),
+        t("Couldn't securely save the secret: this installation's encryption key isn't active. Whoever administers the server can fix it by running update.sh, which generates and activates the key. In the meantime, you can create the source without a secret."),
         422,
         { requestId },
       );

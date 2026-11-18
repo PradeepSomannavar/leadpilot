@@ -172,7 +172,7 @@ describe('sendMessageHandler — os 6 desfechos do envio', () => {
 
     expect(msg.status).toBe('failed');
     expect(msg.error_code).toBe('missing_phone_number');
-    expect(msg.error_message).toBe('Contato sem telefone para envio WhatsApp.');
+    expect(msg.error_message).toBe('Contact has no phone number for sending WhatsApp messages.');
     expect(fetchMock).not.toHaveBeenCalled();
   });
 

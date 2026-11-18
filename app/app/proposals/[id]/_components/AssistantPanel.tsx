@@ -85,7 +85,7 @@ export function AssistantPanel({
         nao_entendido: res.data.nao_entendido,
       });
     } catch (e) {
-      const errorMsg = t("Não consegui gerar as mudanças agora.");
+      const errorMsg = t("I couldn't generate the changes right now.");
       setErro(errorMsg);
       showApiError(e);
     } finally {
@@ -109,7 +109,7 @@ export function AssistantPanel({
       setPreview(null);
       setInstrucao("");
     } catch (e) {
-      const errorMsg = t("A proposta mudou desde que você gerou as sugestões — gere de novo.");
+      const errorMsg = t("The proposal changed since you generated the suggestions — generate them again.");
       setErro(errorMsg);
       showApiError(e);
     } finally {
@@ -119,17 +119,17 @@ export function AssistantPanel({
 
   return (
     <div className="rounded-md border p-4 space-y-3">
-      <h2 className="font-semibold">{t("Assistente")}</h2>
+      <h2 className="font-semibold">{t("Assistant")}</h2>
       <div className="flex gap-2">
         <Input
           className="flex-1"
-          placeholder={t('Ex.: "baixa 10% e tira a hospedagem"')}
+          placeholder={t('E.g.: "lower it 10% and remove hosting"')}
           value={instrucao}
           onChange={(e) => setInstrucao(e.target.value)}
           disabled={gerando || semOrcamento}
         />
         <Button onClick={gerar} disabled={gerando || !instrucao.trim() || semOrcamento}>
-          {t("Gerar")}
+          {t("Generate")}
         </Button>
       </div>
       {semOrcamento && <p className="text-sm text-gray-500">{t(orcamento?.motivo ?? "")}</p>}
@@ -137,7 +137,7 @@ export function AssistantPanel({
       {preview && !preview.disponivel && <p className="text-gray-500">{preview.motivo}</p>}
       {preview && preview.disponivel && preview.mudancas.length === 0 && (
         <p className="text-gray-500">
-          {preview.nao_entendido ?? t("Não entendi o que mudar nesta proposta.")}
+          {preview.nao_entendido ?? t("I didn't understand what to change in this proposal.")}
         </p>
       )}
       {preview && preview.mudancas.length > 0 && (
@@ -147,7 +147,7 @@ export function AssistantPanel({
               <li key={i}>
                 {m.tipo === "remover_item" && (
                   <span>
-                    {t("item")} "{m.descricao}" → {t("REMOVIDO")}
+                    {t("item")} "{m.descricao}" → {t("REMOVED")}
                   </span>
                 )}
                 {m.tipo === "editar_item" && (
@@ -157,12 +157,12 @@ export function AssistantPanel({
                 )}
                 {m.tipo === "editar_proposta" && (
                   <span>
-                    {m.campo}: {String(m.de ?? t("(sem valor)"))} → {String(m.para)}
+                    {m.campo}: {String(m.de ?? t("(no value)"))} → {String(m.para)}
                   </span>
                 )}
                 {m.tipo === "editar_briefing" && (
                   <span>
-                    {m.campo}: {String(m.de ?? t("(sem valor)"))} → {String(m.para)}
+                    {m.campo}: {String(m.de ?? t("(no value)"))} → {String(m.para)}
                   </span>
                 )}
               </li>
@@ -170,10 +170,10 @@ export function AssistantPanel({
           </ul>
           <div className="flex gap-2">
             <Button onClick={aplicar} disabled={aplicando}>
-              {aplicando ? t("Aplicando…") : t("Aplicar")}
+              {aplicando ? t("Applying…") : t("Apply")}
             </Button>
             <Button variant="outline" onClick={() => setPreview(null)} disabled={aplicando}>
-              {t("Descartar")}
+              {t("Discard")}
             </Button>
           </div>
         </div>

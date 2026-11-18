@@ -168,7 +168,7 @@ function authOk(): void {
     full_name: null,
     avatar_url: null,
     is_platform_admin: false,
-    idioma: "pt-BR" as const,
+    idioma: "en" as const,
     organizations: [{ organization_id: ORG, organization_name: "Org", role: "admin" }],
   };
   vi.mocked(requireRole).mockResolvedValue({
@@ -292,7 +292,7 @@ describe("PUT /api/v1/ai/pacing — erro do banco diz QUAL campo recusou", () =>
     expect(corpo.error.details).toBeDefined();
     expect(JSON.stringify(corpo.error.details)).toContain("number_activated_at");
     // E o operador continua lendo português, não uma frase do Postgres.
-    expect(corpo.error.message).toBe("Falha ao salvar os knobs.");
+    expect(corpo.error.message).toBe("Failed to save the knobs.");
   });
 });
 

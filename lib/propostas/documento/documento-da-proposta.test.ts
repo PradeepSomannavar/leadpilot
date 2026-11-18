@@ -65,7 +65,7 @@ const LEAD_BASE = {
 const FUNIL_BASE = {
   fields: [
     { key: "endereco_do_imovel", label: "Endereço do imóvel", type: "text" },
-    { key: "bairro", label: "Bairro", type: "text" },
+    { key: "bairro", label: "Neighborhood", type: "text" },
   ],
 };
 
@@ -77,7 +77,7 @@ const MODELO_COM_NEGOCIO = {
   sections: [
     {
       id: "resumo",
-      title: "Resumo",
+      title: "Summary",
       titleEs: null,
       body: "Imóvel: {{lead.endereco_do_imovel}} — bairro: {{lead.bairro}} — corretor: {{lead.responsavel_nome}}",
       bodyEs: null,
@@ -144,7 +144,7 @@ describe("montarDocumentoDaProposta", () => {
       display_name: null,
     });
     expect(doc?.camposFaltando).toEqual([
-      { caminho: "schedule.estimated_days", rotulo: "Prazo (dias úteis)", onde: "campo_prazo", secoes: ["schedule"] },
+      { caminho: "schedule.estimated_days", rotulo: "Deadline (business days)", onde: "campo_prazo", secoes: ["schedule"] },
     ]);
   });
 
@@ -180,7 +180,7 @@ describe("montarDocumentoDaProposta", () => {
       dbComNegocio({
         lead: LEAD_BASE,
         settings: FUNIL_BASE,
-        etapa: "Proposta enviada",
+        etapa: "Sent proposal",
         membro: { full_name: "Ana Souza", whatsapp_e164: "+5511999998888" },
       }),
       ORG,
@@ -194,7 +194,7 @@ describe("montarDocumentoDaProposta", () => {
     // Campo vazio NUNCA vira string vazia: a regra de sempre, agora no card.
     expect(corpo).toContain("bairro: [a definir]");
     expect(doc?.camposFaltando).toEqual([
-      { caminho: "lead.bairro", rotulo: "Bairro", onde: "negocio", secoes: ["resumo"] },
+      { caminho: "lead.bairro", rotulo: "Neighborhood", onde: "negocio", secoes: ["resumo"] },
     ]);
   });
 

@@ -59,7 +59,7 @@ describe("previewFromMessage — prévia de vCard na lista da Inbox (#2742)", ()
       id: "false_5511968914004_3EB0EEE",
       _data: { message: { contactMessage: { vcard: ilegivel } } },
     });
-    expect(previewFromMessage(p)).toBe("Contato");
+    expect(previewFromMessage(p)).toBe("Contact");
   });
 
   it("contact sem cartão usa o displayName com o mesmo rótulo", () => {
@@ -86,7 +86,7 @@ describe("previewFromMessage — prévia de vCard na lista da Inbox (#2742)", ()
 
   it("mídia sem corpo mostra o rótulo do tipo em português, não o literal em inglês (#2742)", () => {
     const p = payload({ id: "m3", _data: { message: { imageMessage: {} } } });
-    expect(previewFromMessage(p)).toBe("Imagem");
+    expect(previewFromMessage(p)).toBe("Image");
   });
 
   it("cada tipo sem corpo ganha o rótulo em português que o balão já usa (#2742)", () => {
@@ -94,13 +94,13 @@ describe("previewFromMessage — prévia de vCard na lista da Inbox (#2742)", ()
     // do NOWEB — os dois caminhos resolvem no mesmo tipo do CRM, e a prévia é a
     // MESMA palavra que o balão da conversa mostra para ele.
     const casos: [Partial<WahaPayload>, string][] = [
-      [{ type: "audio" }, "Áudio"],
-      [{ type: "ptt" }, "Áudio"],
-      [{ _data: { message: { videoMessage: {} } } }, "Vídeo"],
-      [{ type: "document" }, "Documento"],
-      [{ _data: { message: { stickerMessage: {} } } }, "Figurinha"],
-      [{ type: "location" }, "Localização compartilhada"],
-      [{ type: "reaction" }, "Reação"],
+      [{ type: "audio" }, "Audio"],
+      [{ type: "ptt" }, "Audio"],
+      [{ _data: { message: { videoMessage: {} } } }, "Video"],
+      [{ type: "document" }, "Document"],
+      [{ _data: { message: { stickerMessage: {} } } }, "Sticker"],
+      [{ type: "location" }, "Shared location"],
+      [{ type: "reaction" }, "Reaction"],
     ];
     for (const [parcial, esperado] of casos) {
       const p = payload({ id: `t-${esperado}`, ...parcial });

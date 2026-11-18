@@ -79,7 +79,7 @@ function Problemas({ lista }: { lista?: ProblemaDoDesenho[] }) {
   if (!lista || lista.length === 0) return null;
   return (
     <div role="alert" className="rounded-md border border-error/40 bg-error-bg p-3 text-sm text-error-fg">
-      <p className="font-medium">{t("Para salvar, corrija:")}</p>
+      <p className="font-medium">{t("To save, fix:")}</p>
       <ul className="mt-1 list-disc space-y-0.5 pl-5">
         {lista.map((p) => (
           <li key={p.mensagem}>{t(p.mensagem)}</li>
@@ -115,13 +115,13 @@ export function PainelDoGatilho({
 
   return (
     <div className="space-y-4">
-      <Cabecalho visual={VISUAL_DO_GATILHO} titulo={t("Gatilho")} etapa={etapa} />
+      <Cabecalho visual={VISUAL_DO_GATILHO} titulo={t("Trigger")} etapa={etapa} />
       <Problemas lista={dados.problemas} />
       <div className="space-y-1">
-        <Label>{t("O que dispara a automação")}</Label>
+        <Label>{t("What triggers the automation")}</Label>
         <Select value={evento} onValueChange={onEvento}>
-          <SelectTrigger aria-label={t("O que dispara a automação")}>
-            <SelectValue placeholder={t("Escolha o gatilho")} />
+          <SelectTrigger aria-label={t("What triggers the automation")}>
+            <SelectValue placeholder={t("Choose the trigger")} />
           </SelectTrigger>
           <SelectContent>
             {TRIGGER_EVENTS.filter((ev) => gatilhoOferecido(ev, capacidadesLigadas, evento)).map((ev) => (
@@ -132,24 +132,24 @@ export function PainelDoGatilho({
           </SelectContent>
         </Select>
         <p className="text-xs text-text-muted">
-          {t("Trocar o gatilho limpa as condições, como no editor em lista: cada gatilho tem os seus campos.")}
+          {t("Changing the trigger clears the conditions, as in the list editor: each trigger has its own fields.")}
         </p>
       </div>
 
       {evento === "lead.created" ? (
         <div className="space-y-1">
-          <Label>{t("Fonte do formulário")}</Label>
+          <Label>{t("Form source")}</Label>
           <Select
             value={valorDaFonte}
             onValueChange={(v) => onTela({ ...tela, fonte: v === QUALQUER_FONTE ? null : v })}
           >
-            <SelectTrigger aria-label={t("Fonte do formulário")}>
-              <SelectValue placeholder={t("Qualquer fonte")} />
+            <SelectTrigger aria-label={t("Form source")}>
+              <SelectValue placeholder={t("Any source")} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={QUALQUER_FONTE}>{t("Qualquer fonte")}</SelectItem>
+              <SelectItem value={QUALQUER_FONTE}>{t("Any source")}</SelectItem>
               {tela.fonte && !fontes.some((f) => f.id === tela.fonte) ? (
-                <SelectItem value={tela.fonte}>{t("Fonte removida")}</SelectItem>
+                <SelectItem value={tela.fonte}>{t("Source removed")}</SelectItem>
               ) : null}
               {fontes.map((f) => (
                 <SelectItem key={f.id} value={f.id}>
@@ -159,7 +159,7 @@ export function PainelDoGatilho({
             </SelectContent>
           </Select>
           <p className="text-xs text-text-muted">
-            {t("Escolha uma fonte para limitar esta automação a um formulário. Qualquer fonte mantém o comportamento geral.")}
+            {t("Choose a source to limit this automation to one form. Any source keeps the general behavior.")}
           </p>
         </div>
       ) : null}
@@ -168,17 +168,17 @@ export function PainelDoGatilho({
         <div className="space-y-3">
           <p className="text-sm text-text-muted">
             {t(
-              "O aviso sai no dia em que faltarem N dias para a data, uma vez por negócio. Para avisar DEPOIS da data, use N negativo — -60 confirma a entrega 60 dias após o casamento.",
+              "The alert goes out on the day N days remain until the date, once per deal. To alert AFTER the date, use a negative N — -60 confirms delivery 60 days after the wedding.",
             )}
           </p>
           <div className="space-y-1">
-            <Label>{t("Funil do campo")}</Label>
+            <Label>{t("Pipeline for the field")}</Label>
             <Select
               value={tela.data.pipeline_id}
               onValueChange={(v) => onTela({ ...tela, data: { ...tela.data, pipeline_id: v, campo: "" } })}
             >
-              <SelectTrigger aria-label={t("Funil do campo")}>
-                <SelectValue placeholder={t("Escolha o funil")} />
+              <SelectTrigger aria-label={t("Pipeline for the field")}>
+                <SelectValue placeholder={t("Choose the pipeline")} />
               </SelectTrigger>
               <SelectContent>
                 {funis.map((p) => (
@@ -190,14 +190,14 @@ export function PainelDoGatilho({
             </Select>
           </div>
           <div className="space-y-1">
-            <Label>{t("Campo de data")}</Label>
+            <Label>{t("Date field")}</Label>
             <Select
               value={tela.data.campo}
               onValueChange={(v) => onTela({ ...tela, data: { ...tela.data, campo: v } })}
               disabled={camposDeData.length === 0}
             >
-              <SelectTrigger aria-label={t("Campo de data")}>
-                <SelectValue placeholder={t("Escolha o campo")} />
+              <SelectTrigger aria-label={t("Date field")}>
+                <SelectValue placeholder={t("Choose the field")} />
               </SelectTrigger>
               <SelectContent>
                 {camposDeData.map((c) => (
@@ -210,13 +210,13 @@ export function PainelDoGatilho({
             {tela.data.pipeline_id && camposDeData.length === 0 ? (
               <p className="text-xs text-text-muted">
                 {t(
-                  "Este funil ainda não tem campo de data. Cadastre um em Funis → Campos personalizados para poder escolhê-lo aqui.",
+                  "This pipeline doesn't have a date field yet. Add one in Pipelines → Custom fields so you can choose it here.",
                 )}
               </p>
             ) : null}
           </div>
           <div className="w-40 space-y-1">
-            <Label htmlFor="designer-dias-da-data">{t("Faltam N dias")}</Label>
+            <Label htmlFor="designer-dias-da-data">{t("N days left")}</Label>
             <Input
               id="designer-dias-da-data"
               type="number"
@@ -235,14 +235,14 @@ export function PainelDoGatilho({
           <p className="text-sm text-text-muted">
             {evento === GATILHO_SILENCIO
               ? t(
-                  "O lembrete sai quando se passarem N dias sem mensagem na direção escolhida. Chegando mensagem nova, o relógio zera — e um novo silêncio de N dias gera outro lembrete. Nada é enviado ao cliente.",
+                  "The reminder goes out once N days pass with no message in the chosen direction. When a new message arrives, the clock resets — and another N-day silence generates another reminder. Nothing is sent to the client.",
                 )
               : t(
-                  "O lembrete sai quando se passarem N dias com o card na mesma etapa. Mudando a etapa, o relógio zera. Nada é enviado ao cliente.",
+                  "The reminder goes out once the card has spent N days in the same stage. Changing the stage resets the clock. Nothing is sent to the client.",
                 )}
           </p>
           <div className="w-40 space-y-1">
-            <Label htmlFor="designer-dias-do-tempo">{t("Depois de N dias")}</Label>
+            <Label htmlFor="designer-dias-do-tempo">{t("After N days")}</Label>
             <Input
               id="designer-dias-do-tempo"
               type="number"
@@ -255,23 +255,23 @@ export function PainelDoGatilho({
           </div>
           {evento === GATILHO_SILENCIO ? (
             <div className="space-y-1">
-              <Label>{t("Silêncio de")}</Label>
+              <Label>{t("Silence of")}</Label>
               <Select
                 value={tela.tempo.direcao}
                 onValueChange={(v) => onTela({ ...tela, tempo: { ...tela.tempo, direcao: v as DirecaoDoSilencio } })}
               >
-                <SelectTrigger aria-label={t("Silêncio de")}>
-                  <SelectValue placeholder={t("De quem é o silêncio")} />
+                <SelectTrigger aria-label={t("Silence of")}>
+                  <SelectValue placeholder={t("Whose silence it is")} />
                 </SelectTrigger>
                 <SelectContent>
                   {DIRECOES_DO_SILENCIO.map((d) => (
                     <SelectItem key={d} value={d}>
                       {t(
                         d === "da_equipe"
-                          ? "Da equipe (nós não falamos)"
+                          ? "From the team (we didn't reply)"
                           : d === "do_cliente"
-                            ? "Do cliente (ele não respondeu)"
-                            : "De qualquer um",
+                            ? "From the customer (they didn't reply)"
+                            : "From anyone",
                       )}
                     </SelectItem>
                   ))}
@@ -285,7 +285,7 @@ export function PainelDoGatilho({
               checked={tela.tempo.proteger_pela_agenda}
               onChange={(e) => onTela({ ...tela, tempo: { ...tela.tempo, proteger_pela_agenda: e.target.checked } })}
             />
-            {t("Não gerar lembrete quando o cliente tiver compromisso marcado")}
+            {t("Don't generate a reminder when the client has an appointment scheduled")}
           </label>
         </div>
       ) : null}
@@ -338,18 +338,18 @@ export function PainelDasCondicoes({
   if (grupoPreservado) {
     return (
       <div className="space-y-4" data-testid="condicoes-preservadas">
-        <Cabecalho visual={VISUAL_DAS_CONDICOES} titulo={t("Condições")} etapa={etapa} />
+        <Cabecalho visual={VISUAL_DAS_CONDICOES} titulo={t("Terms")} etapa={etapa} />
         <Problemas lista={dados.problemas} />
         <p role="note" className="rounded-md border border-border bg-muted p-3 text-sm text-text-muted">
           {t(
-            "Esta automação combina as condições por um grupo (qualquer uma, ou um grupo dentro de outro). Este desenho não edita esse grupo: ele é gravado como está.",
+            "This automation combines the conditions by a group (any of them, or a group inside another). This canvas does not edit that group: it is saved as it is.",
           )}
         </p>
         <ul className="space-y-1 text-sm">
           {linhas.map((linha, i) => {
             // O mesmo rótulo do formulário e do cartão — nunca a chave técnica do campo.
             const curado = campos.find((c) => c.value === linha.field);
-            const operador = t(curado?.lista && linha.op === "contains" ? "tem a tag" : OP_LABELS[linha.op]);
+            const operador = t(curado?.lista && linha.op === "contains" ? "has the tag" : OP_LABELS[linha.op]);
             // Condição do contato: o jsonb guarda `sim|7|Manutenção`, e o que a
             // pessoa lê é `Sim · 7 dias · Manutenção`.
             const valor =
@@ -369,10 +369,10 @@ export function PainelDasCondicoes({
           })}
         </ul>
         <p className="text-xs text-text-muted">
-          {`${contarCondicoes(grupoPreservado)} ${contarCondicoes(grupoPreservado) === 1 ? t("condição") : t("condições")}`}
+          {`${contarCondicoes(grupoPreservado)} ${contarCondicoes(grupoPreservado) === 1 ? t("condition") : t("conditions")}`}
         </p>
         <Button asChild type="button" variant="secondary" size="sm">
-          <Link href={VOLTAR}>{t("Editar pelo formulário")}</Link>
+          <Link href={VOLTAR}>{t("Edit in the form")}</Link>
         </Button>
       </div>
     );
@@ -380,13 +380,13 @@ export function PainelDasCondicoes({
 
   return (
     <div className="space-y-4">
-      <Cabecalho visual={VISUAL_DAS_CONDICOES} titulo={t("Condições")} etapa={etapa} />
+      <Cabecalho visual={VISUAL_DAS_CONDICOES} titulo={t("Terms")} etapa={etapa} />
       <Problemas lista={dados.problemas} />
       <p className="text-sm text-text-muted">
-        {t("Todas as condições precisam valer para as ações rodarem. Se alguma não valer, nada acontece.")}
+        {t("All conditions must match for the actions to run. If any doesn't match, nothing happens.")}
       </p>
       {!evento ? (
-        <p className="text-sm text-text-muted">{t("Escolha o gatilho primeiro: cada gatilho tem os seus campos.")}</p>
+        <p className="text-sm text-text-muted">{t("Choose the trigger first: each trigger has its own fields.")}</p>
       ) : null}
       {linhas.map((linha, i) => {
         // Linha nova começa na lista; só cai no modo avançado sozinha quando o
@@ -396,13 +396,13 @@ export function PainelDasCondicoes({
         return (
           <div key={i} className="space-y-2 rounded-md border border-border p-3" data-testid={`condicao-${i}`}>
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-text-muted">{`${t("Condição")} ${i + 1}`}</span>
+              <span className="text-xs font-medium text-text-muted">{`${t("Condition")} ${i + 1}`}</span>
               <Button
                 type="button"
                 variant="ghost"
                 size="icon"
                 onClick={() => onLinhas(linhas.filter((_, j) => j !== i))}
-                aria-label={t("Remover condição")}
+                aria-label={t("Remove condition")}
               >
                 <Trash size={14} aria-hidden />
               </Button>
@@ -411,8 +411,8 @@ export function PainelDasCondicoes({
               <Input
                 value={linha.field}
                 onChange={(e) => mudar(i, { field: e.target.value })}
-                placeholder={t("ex: lead.custom_fields.minha_chave")}
-                aria-label={t("Campo")}
+                placeholder={t("e.g.: lead.custom_fields.my_key")}
+                aria-label={t("Field")}
               />
             ) : (
               <Select
@@ -428,8 +428,8 @@ export function PainelDasCondicoes({
                   });
                 }}
               >
-                <SelectTrigger aria-label={t("Campo")}>
-                  <SelectValue placeholder={t("Campo")} />
+                <SelectTrigger aria-label={t("Field")}>
+                  <SelectValue placeholder={t("Field")} />
                 </SelectTrigger>
                 <SelectContent>
                   {campos.map((c) => (
@@ -442,7 +442,7 @@ export function PainelDasCondicoes({
             )}
             <div className="flex gap-2">
               <Select value={linha.op} onValueChange={(v) => mudar(i, { op: v as Op })}>
-                <SelectTrigger className="w-32" aria-label={t("Operador")}>
+                <SelectTrigger className="w-32" aria-label={t("Operator")}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -450,7 +450,7 @@ export function PainelDasCondicoes({
                     .filter((op) => operadorCabeNoCampo(op, linha.field))
                     .map((op) => (
                       <SelectItem key={op} value={op}>
-                        {t(curado?.lista && op === "contains" ? "tem a tag" : OP_LABELS[op])}
+                        {t(curado?.lista && op === "contains" ? "has the tag" : OP_LABELS[op])}
                       </SelectItem>
                     ))}
                 </SelectContent>
@@ -460,8 +460,8 @@ export function PainelDasCondicoes({
                   mesma decisão do formulário em `RuleEditor` (#2727). */}
               {OPERADORES_SEM_VALOR.has(linha.op) ? null : curado?.kind === "stage" && !avancado ? (
                 <Select value={linha.value} onValueChange={(v) => mudar(i, { value: v })}>
-                  <SelectTrigger className="flex-1" aria-label={t("Etapa")}>
-                    <SelectValue placeholder={t("Etapa")} />
+                  <SelectTrigger className="flex-1" aria-label={t("Stage")}>
+                    <SelectValue placeholder={t("Stage")} />
                   </SelectTrigger>
                   <SelectContent>
                     {etapas.map((s) => (
@@ -479,8 +479,8 @@ export function PainelDasCondicoes({
                 />
               ) : linha.op === "campo_alterado" ? (
                 <Select value={linha.value} onValueChange={(v) => mudar(i, { value: v })}>
-                  <SelectTrigger className="flex-1" aria-label={t("Campo do negócio")}>
-                    <SelectValue placeholder={t("Escolha o campo")} />
+                  <SelectTrigger className="flex-1" aria-label={t("Deal field")}>
+                    <SelectValue placeholder={t("Choose the field")} />
                   </SelectTrigger>
                   <SelectContent>
                     {Object.keys(CAMPOS_ALTERAVEIS_DO_NEGOCIO).map((nome) => (
@@ -495,8 +495,8 @@ export function PainelDasCondicoes({
                   className="flex-1"
                   value={linha.value}
                   onChange={(e) => mudar(i, { value: e.target.value })}
-                  placeholder={t("Valor")}
-                  aria-label={t("Valor")}
+                  placeholder={t("Value")}
+                  aria-label={t("Value")}
                 />
               )}
             </div>
@@ -505,7 +505,7 @@ export function PainelDasCondicoes({
               className="text-xs text-text-muted underline underline-offset-4"
               onClick={() => mudar(i, { avancado: !avancado, ...(avancado && !curado ? { field: "" } : {}) })}
             >
-              {avancado ? t("usar campo da lista") : t("usar campo avançado")}
+              {avancado ? t("use field from list") : t("use advanced field")}
             </button>
           </div>
         );
@@ -517,10 +517,10 @@ export function PainelDasCondicoes({
         onClick={() => onLinhas([...linhas, { field: "", op: "eq", value: "" }])}
         disabled={!evento || linhas.length >= MAXIMO_DE_CONDICOES}
       >
-        <Plus size={14} aria-hidden /> {t("Adicionar condição")}
+        <Plus size={14} aria-hidden /> {t("Add condition")}
       </Button>
       <p className="text-xs text-text-muted">
-        {t("Linhas sem campo, ou sem valor quando o operador pede um, são descartadas ao salvar. No máximo 10.")}
+        {t("Rows without a field, or without a value when the operator asks for one, are discarded on save. 10 at most.")}
       </p>
     </div>
   );
@@ -549,21 +549,21 @@ export function PainelDaAcao({
       : [];
     return (
       <div className="space-y-4">
-        <Cabecalho visual={visual} titulo={t("A IA decide")} etapa={etapa} />
+        <Cabecalho visual={visual} titulo={t("The AI decides")} etapa={etapa} />
         <Problemas lista={problemas} />
         <p className="rounded-md border border-border bg-muted p-3 text-sm text-text-muted">
           {t(
-            "Este passo foi criado pela API e hoje não tem tela de edição. O designer mostra, mantém a posição dele na fila e grava de volta sem mudar nada.",
+            "This step was created through the API and has no edit screen today. The designer shows it, keeps its position in the chain and saves it back without changing anything.",
           )}
         </p>
         {typeof acao.config.instrucao === "string" ? (
           <div className="space-y-1">
-            <Label>{t("Instrução para a IA")}</Label>
+            <Label>{t("Instruction for the AI")}</Label>
             <p className="whitespace-pre-wrap break-words text-sm text-text">{acao.config.instrucao}</p>
           </div>
         ) : null}
         <div className="space-y-1">
-          <Label>{t("Opções")}</Label>
+          <Label>{t("Options")}</Label>
           <ul className="space-y-1 text-sm">
             {opcoes.map((o, i) => (
               <li key={i} className="rounded-md border border-border px-3 py-2">
@@ -599,7 +599,7 @@ export function PainelDaAcao({
         />
       ) : (
         <p className="text-sm text-text-muted">
-          {t("Esta ação não existe nesta instalação. Exclua a caixa ou escolha outra ação.")}
+          {t("This action doesn't exist in this installation. Delete the box or choose another action.")}
         </p>
       )}
     </div>
@@ -612,16 +612,16 @@ export function PainelDaLigacao({ origem, destino, onExcluir }: { origem: string
   const t = useT();
   return (
     <div className="space-y-3">
-      <h2 className="text-base font-semibold text-text">{t("Ligação")}</h2>
+      <h2 className="text-base font-semibold text-text">{t("Connection")}</h2>
       <p className="text-sm text-text">
-        {`${t("De")} “${origem}” ${t("para")} “${destino}”.`}
+        {`${t("Of")} “${origem}” ${t("to")} “${destino}”.`}
       </p>
       <p className="text-xs text-text-muted">
-        {t("Para trocar o destino, arraste a bolinha de saída até outra caixa. Para tirar, exclua a ligação.")}
+        {t("To change the destination, drag the output dot to another box. To remove it, delete the connection.")}
       </p>
       <Button type="button" variant="outline" size="sm" className="text-destructive" onClick={onExcluir}>
         <Trash size={14} aria-hidden className="mr-1" />
-        {t("Excluir ligação")}
+        {t("Delete connection")}
       </Button>
     </div>
   );
@@ -654,28 +654,28 @@ export function ResumoDaAutomacao({
   const emGrupo = Boolean(caixaDeCondicoes?.grupoPreservado);
   return (
     <div className="space-y-4">
-      <h2 className="text-base font-semibold text-text">{t("Como esta automação roda")}</h2>
+      <h2 className="text-base font-semibold text-text">{t("How this automation runs")}</h2>
       <Problemas lista={problemasGerais} />
       <dl className="space-y-3 text-sm">
         <div>
-          <dt className="text-xs font-medium uppercase tracking-wide text-text-muted">{t("Quando")}</dt>
-          <dd className="text-text">{evento ? t(TRIGGER_LABELS[evento as TriggerEvent] ?? evento) : t("Escolha o gatilho")}</dd>
+          <dt className="text-xs font-medium uppercase tracking-wide text-text-muted">{t("When")}</dt>
+          <dd className="text-text">{evento ? t(TRIGGER_LABELS[evento as TriggerEvent] ?? evento) : t("Choose the trigger")}</dd>
         </div>
         <div>
-          <dt className="text-xs font-medium uppercase tracking-wide text-text-muted">{t("Se")}</dt>
+          <dt className="text-xs font-medium uppercase tracking-wide text-text-muted">{t("If")}</dt>
           <dd className="text-text">
             {condicoes === 0
-              ? t("Sem condições: roda em todo evento.")
+              ? t("No conditions: runs on every event.")
               : emGrupo
-                ? `${condicoes} ${condicoes === 1 ? t("condição") : t("condições")}, ${t("definidas por um grupo que este desenho não edita")}`
-                : `${condicoes} ${condicoes === 1 ? t("condição") : t("condições")}, ${t("todas precisam valer")}`}
+                ? `${condicoes} ${condicoes === 1 ? t("condition") : t("conditions")}, ${t("defined by a group that this canvas does not edit")}`
+                : `${condicoes} ${condicoes === 1 ? t("condition") : t("conditions")}, ${t("all must match")}`}
           </dd>
         </div>
         <div>
-          <dt className="text-xs font-medium uppercase tracking-wide text-text-muted">{t("Então")}</dt>
+          <dt className="text-xs font-medium uppercase tracking-wide text-text-muted">{t("Then")}</dt>
           <dd>
             {percurso.acoes.length === 0 ? (
-              <span className="text-text-muted">{t("Nenhuma ação ligada.")}</span>
+              <span className="text-text-muted">{t("No action connected.")}</span>
             ) : (
               <ol className="list-decimal space-y-0.5 pl-5 text-text">
                 {percurso.acoes.map((c) => (
@@ -688,12 +688,12 @@ export function ResumoDaAutomacao({
       </dl>
       <p className="rounded-md border border-border bg-muted p-3 text-xs text-text-muted">
         {t(
-          "O desenho vira a mesma regra que o editor em lista grava: o gatilho, as condições e as ações na ordem das ligações. A posição das caixas não é gravada; ao abrir, o designer organiza sozinho.",
+          "The diagram becomes the same rule the list editor saves: the trigger, the conditions and the actions in the order of the connections. Box positions aren't saved; when opened, the designer arranges them on its own.",
         )}
       </p>
-      {nova ? <p className="text-xs text-text-muted">{t("A automação nasce pausada. Revise e ligue quando estiver pronta.")}</p> : null}
+      {nova ? <p className="text-xs text-text-muted">{t("The automation starts paused. Review it and turn it on when you're ready.")}</p> : null}
       <p className="text-xs text-text-muted">
-        {t("Clique numa caixa para configurar. Na paleta, clicar põe a caixa logo depois da selecionada, já ligada.")}
+        {t("Click a box to configure it. In the palette, clicking places the box right after the selected one, already connected.")}
       </p>
     </div>
   );

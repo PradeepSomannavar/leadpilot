@@ -74,7 +74,7 @@ function sessaoAdmin(extra: Record<string, unknown> = {}) {
   h.role.mockResolvedValue({
     ok: true,
     user: { id: ADMIN_ID, email: "admin@empresa.test", idioma: "pt-BR", full_name: "Admin", ...extra },
-    org: { orgId: ORG, name: "Empresa", role: "admin", org_status: "active" },
+    org: { orgId: ORG, name: "Business", role: "admin", org_status: "active" },
   });
 }
 

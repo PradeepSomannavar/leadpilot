@@ -18,7 +18,7 @@ export function identidadeDoResponsavel(
   t: TraduzirIdentidade = (texto) => texto,
 ): IdentidadeDaAgenda {
   if (indisponivel || !usuario) {
-    return { full_name: null, display_label: `${t("Identidade indisponível")} · ${sufixoDoMembro(id)}` };
+    return { full_name: null, display_label: `${t("Identity unavailable")} · ${sufixoDoMembro(id)}` };
   }
   const metadata = usuario.user_metadata;
   const nome = textoDeIdentidade(
@@ -29,7 +29,7 @@ export function identidadeDoResponsavel(
   const email = textoDeIdentidade(usuario.email);
   return {
     full_name: nome,
-    display_label: nome ?? email ?? `${t("Sem nome ou e-mail")} · ${sufixoDoMembro(id)}`,
+    display_label: nome ?? email ?? `${t("No name or email")} · ${sufixoDoMembro(id)}`,
   };
 }
 
@@ -41,5 +41,5 @@ export function rotuloDoResponsavel(
   t: TraduzirIdentidade = (texto) => texto,
 ): string {
   return textoDeIdentidade(nome) ?? textoDeIdentidade(rotulo)
-    ?? `${t("Identidade indisponível")} · ${sufixoDoMembro(id)}`;
+    ?? `${t("Identity unavailable")} · ${sufixoDoMembro(id)}`;
 }

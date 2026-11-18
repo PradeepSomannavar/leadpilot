@@ -512,7 +512,7 @@ describe("#3917 — o contexto do CRM entra na pergunta feita ao Jev", () => {
     };
 
     const comDado = await instrucaoEnviada({
-      funis: [{ funil: "Vendas", etapas: ["Ligar 11 98765-4321"] }],
+      funis: [{ funil: "Sales", etapas: ["Ligar 11 98765-4321"] }],
       etiquetas: ["cpf 123.456.789-09", "ana@exemplo.com"],
       funisOmitidos: 0,
       etiquetasOmitidas: 0,

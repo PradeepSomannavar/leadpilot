@@ -123,7 +123,7 @@ function monta(existente: Record<string, unknown> | null) {
         return "Maria";
       },
       async marcaDaOrganizacao() {
-        return { nome: "Acme", idioma: "pt-BR" as const };
+        return { nome: "Acme", idioma: "en" as const };
       },
     },
     transporte: {
@@ -233,7 +233,7 @@ describe("retorno solicitado no mesmo Caso", () => {
     const { deps, enviados } = monta(null);
     const salvas = new Map<string, ReturnType<typeof entrega>>();
     salvas.set("abertura", entrega({ status: "enviado" }));
-    deps.db.carregaAtualizacao = async () => ({ info: "Resposta de teste", ask: "Pergunta de teste", contactId: "d", conversationId: "c" });
+    deps.db.carregaAtualizacao = async () => ({ info: "Test response", ask: "Pergunta de teste", contactId: "d", conversationId: "c" });
     deps.db.reivindicaEntrega = async e => {
       const key = e.caseEventId ?? "abertura";
       if (salvas.has(key)) return { criada: false, entrega: salvas.get(key)! };
@@ -257,7 +257,7 @@ describe("retorno solicitado no mesmo Caso", () => {
   it("mudança durante o preparo cancela a entrega antes do transporte", async () => {
     const { deps, enviados, patches } = monta(null);
     let leituras = 0;
-    deps.db.carregaAtualizacao = async () => ++leituras === 1 ? { info: "Resposta", ask: "Pergunta", contactId: "d", conversationId: "c" } : null;
+    deps.db.carregaAtualizacao = async () => ++leituras === 1 ? { info: "Reply", ask: "Question", contactId: "d", conversationId: "c" } : null;
     expect((await aplicaAvisoDeCaso(deps, atualizado())).detail).toBe("envio_superado");
     expect(enviados).toHaveLength(0);
     expect(patches.at(-1)).toMatchObject({status:"cancelado"});
@@ -288,7 +288,7 @@ it("a atualização vencida cancela sua própria entrega com motivo visível", a
 });
 it("a identidade factual não pode ser trocada pela carga do evento", async () => {
   const { deps, enviados } = monta(null);
-  deps.db.carregaAtualizacao = async () => ({info:"Resposta",ask:"Pergunta",contactId:"outro",conversationId:"c"});
+  deps.db.carregaAtualizacao = async () => ({info:"Reply",ask:"Question",contactId:"outro",conversationId:"c"});
   expect((await aplicaAvisoDeCaso(deps,{...ROW,event_type:"ai.case_updated",payload:{...ROW.payload,case_event_id:"88888888-8888-4888-8888-888888888888",config_revision:"r1"}})).detail).toBe("atualizacao_superada");
   expect(enviados).toHaveLength(0);
 });

@@ -119,7 +119,7 @@ async function contexto(
   if (!sessao || sessao.archivedAt) {
     return {
       ok: false,
-      res: fail("not_found", t("Nenhuma conexão de parceiro ativa."), 404, { requestId }),
+      res: fail("not_found", t("No active partner connection."), 404, { requestId }),
     };
   }
 
@@ -136,7 +136,7 @@ async function contexto(
   if (!sessionRef) {
     return {
       ok: false,
-      res: fail("failed_precondition", t("Conexão sem identificador utilizável."), 409, { requestId }),
+      res: fail("failed_precondition", t("Connection has no usable identifier."), 409, { requestId }),
     };
   }
 
@@ -212,13 +212,13 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const parsed = corpoSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return fail("invalid_request", t("Faltam nome, idioma ou conteúdo."), 422, { requestId });
+    return fail("invalid_request", t("Missing name, language, or content."), 422, { requestId });
   }
   const corpo = parsed.data;
 
   const adapter = getAdapter(r.ctx.provider);
   if (!adapter.templates) {
-    return fail("not_implemented", t("Este canal não gerencia definições."), 501, { requestId });
+    return fail("not_implemented", t("This channel doesn't manage definitions."), 501, { requestId });
   }
 
   try {
@@ -232,10 +232,10 @@ export async function POST(req: NextRequest): Promise<Response> {
       if (!gestao.ok) {
         // Apagar um modelo em uso faria o passo do follow-up pular e o agente
         // errar o envio, em silêncio. A tela mostra ONDE e pede a confirmação.
-        return fail("template_in_use", t("Este modelo está em uso. Confirme para apagar assim mesmo."), 409, {
+        return fail("template_in_use", t("This template is in use. Confirm to delete it anyway."), 409, {
           requestId,
           details: {
-            usos: gestao.usos.map((u) => `${u.tipo === "fluxo" ? t("Follow-up") : t("Agente")} «${u.nome}»`),
+            usos: gestao.usos.map((u) => `${u.tipo === "fluxo" ? t("Follow-up") : t("Agent")} «${u.nome}»`),
           },
         });
       }

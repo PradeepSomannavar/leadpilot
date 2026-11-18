@@ -22,5 +22,5 @@ export async function exigirControleDaConversa(
   });
   if (error) throw new ApiError(500, "internal_error", undefined, ctx.requestId, error.message);
   if (data !== true) throw new ApiError(403, "forbidden", undefined, ctx.requestId,
-    traduzir("O convite permite responder, sem mudar o responsável ou encerrar o atendimento.", ctx.idioma ?? "pt-BR"));
+    traduzir("The invitation allows replies without changing the owner or closing the conversation.", ctx.idioma ?? "en"));
 }

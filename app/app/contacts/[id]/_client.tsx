@@ -150,7 +150,7 @@ export function ContactDetailClient({
   if (q.isError || !q.data) {
     return (
       <div className="p-6">
-        <Card className="p-6 text-center text-sm text-error-fg">{t("Erro ao carregar contato.")}</Card>
+        <Card className="p-6 text-center text-sm text-error-fg">{t("Error loading contact.")}</Card>
       </div>
     );
   }
@@ -207,10 +207,10 @@ export function ContactDetailClient({
         >
           <ShieldCheck size={18} weight="duotone" aria-hidden />
           <span>
-            {t("Contato anonimizado (LGPD)")}
+            {t("Anonymized contact (LGPD)")}
             {contact.anonymized_at &&
               ` em ${format(new Date(contact.anonymized_at), "dd/MM/yyyy", { locale: localeDaData })}`}
-            {t(" — edição bloqueada.")}
+            {t(" — editing locked.")}
           </span>
         </div>
       )}
@@ -230,23 +230,23 @@ export function ContactDetailClient({
             {contact.tags.map((t) => (
               <ChipDeEtiqueta key={t} tag={t} />
             ))}
-            {contact.is_blocked && <Badge variant="warning">{t("Bloqueado")}</Badge>}
+            {contact.is_blocked && <Badge variant="warning">{t("Blocked")}</Badge>}
             {/* Selo lido da COLUNA, nunca da etiqueta (critério 5): editar
                 etiquetas não apaga o selo — mesma regra do "Bloqueado" acima. */}
-            {contact.is_personal && <Badge variant="secondary">{t("Pessoal")}</Badge>}
+            {contact.is_personal && <Badge variant="secondary">{t("Personal")}</Badge>}
             {/* O TIPO DO CONTATO (issue 3005, fatia 1): selo lido da COLUNA
                 (`contacts.contact_type`), mesma regra dos de cima — a etiqueta
                 `fornecedor` é de trabalho e removível; o selo não. Só o
                 fornecedor aparece: cliente é o padrão da coluna. */}
             {contact.contact_type === "fornecedor" && (
-              <Badge variant="secondary">{t("Fornecedor")}</Badge>
+              <Badge variant="secondary">{t("Supplier")}</Badge>
             )}
             {/* A marca PERMANENTE (issue 2379): lida da COLUNA, mesma régua do
                 "Bloqueado" e do "Pessoal" — a devolução não a apaga, então o selo
                 continua a verdade mesmo quando a conversa já voltou ao automático. */}
-            {contact.ai_opt_out && <Badge variant="secondary">{t("Sempre atendimento humano")}</Badge>}
-            {semInteresse && <Badge variant="secondary">{t("Sem interesse em ofertas")}</Badge>}
-            {contact.is_anonymized && <Badge variant="destructive">{t("Anonimizado")}</Badge>}
+            {contact.ai_opt_out && <Badge variant="secondary">{t("Always human support")}</Badge>}
+            {semInteresse && <Badge variant="secondary">{t("Not interested in offers")}</Badge>}
+            {contact.is_anonymized && <Badge variant="destructive">{t("Anonymized")}</Badge>}
           </div>
         </div>
         {!contact.is_anonymized && user.support?.access_mode !== "support_readonly" && (
@@ -271,20 +271,20 @@ export function ContactDetailClient({
                 <AlertDialogTrigger asChild>
                   <Button variant="outline" disabled={desbloquear.isPending} className="shrink-0">
                     <LockOpen size={16} weight="bold" aria-hidden />
-                    <span>{t("Desbloquear")}</span>
+                    <span>{t("Unblock")}</span>
                   </Button>
                 </AlertDialogTrigger>
                 <AlertDialogContent>
                   <AlertDialogHeader>
-                    <AlertDialogTitle>{t("Desbloquear este contato?")}</AlertDialogTitle>
+                    <AlertDialogTitle>{t("Unblock this contact?")}</AlertDialogTitle>
                     <AlertDialogDescription>
-                      {t("Este contato pediu para não receber mais mensagens. Desbloquear volta a permitir campanhas, follow-ups e respostas da IA para ele, e a ação fica registrada na auditoria em seu nome.")}
+                      {t("This contact asked to stop receiving messages. Unblocking allows campaigns, follow-ups, and AI replies to reach them again, and the action is logged in the audit trail under your name.")}
                     </AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>
-                    <AlertDialogCancel>{t("Cancelar")}</AlertDialogCancel>
+                    <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
                     <AlertDialogAction onClick={() => desbloquear.mutate()}>
-                      {t("Desbloquear")}
+                      {t("Unblock")}
                     </AlertDialogAction>
                   </AlertDialogFooter>
                 </AlertDialogContent>
@@ -302,20 +302,20 @@ export function ContactDetailClient({
                     className="shrink-0"
                     data-testid="marcar-pessoal"
                   >
-                    <span>{t("Marcar como pessoal")}</span>
+                    <span>{t("Mark as personal")}</span>
                   </Button>
                 </AlertDialogTrigger>
                 <AlertDialogContent>
                   <AlertDialogHeader>
-                    <AlertDialogTitle>{t("Marcar este contato como pessoal?")}</AlertDialogTitle>
+                    <AlertDialogTitle>{t("Mark this contact as personal?")}</AlertDialogTitle>
                     <AlertDialogDescription>
-                      {t("O contato sai da operação: conversas fecham, IA, follow-ups, campanha e envios param. O histórico continua no banco e volta à vista ao desmarcar; follow-ups e campanhas cancelados não voltam.")}
+                      {t("The contact is taken out of operations: conversations close, and AI, follow-ups, campaigns and sending stop. The history stays in the database and becomes visible again when unmarked; canceled follow-ups and campaigns don't come back.")}
                     </AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>
-                    <AlertDialogCancel>{t("Cancelar")}</AlertDialogCancel>
+                    <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
                     <AlertDialogAction onClick={() => marcarPessoal.mutate()}>
-                      {t("Marcar como pessoal")}
+                      {t("Mark as personal")}
                     </AlertDialogAction>
                   </AlertDialogFooter>
                 </AlertDialogContent>
@@ -330,7 +330,7 @@ export function ContactDetailClient({
                 onClick={() => desmarcarPessoal.mutate()}
               >
                 <span>
-                  {desmarcarPessoal.isPending ? t("Desmarcando...") : t("Desmarcar pessoal")}
+                  {desmarcarPessoal.isPending ? t("Unmarking...") : t("Unmark personal")}
                 </span>
               </Button>
             )}
@@ -348,22 +348,22 @@ export function ContactDetailClient({
                     className="shrink-0"
                     data-testid="marcar-sempre-humano"
                   >
-                    <span>{t("Marcar como sempre humano")}</span>
+                    <span>{t("Mark as always human")}</span>
                   </Button>
                 </AlertDialogTrigger>
                 <AlertDialogContent>
                   <AlertDialogHeader>
                     <AlertDialogTitle>
-                      {t("Marcar este contato como sempre humano?")}
+                      {t("Mark this contact as always human?")}
                     </AlertDialogTitle>
                     <AlertDialogDescription>
-                      {t("A IA deixa de responder este contato para sempre: a devolução automática e o botão de devolver ao automático passam a recusar, e a marca só sai por aqui. A conversa atual continua com a equipe.")}
+                      {t("The AI stops replying to this contact for good: the automatic return and the return-to-automation button now refuse, and the mark can only be removed here. The current conversation stays with the team.")}
                     </AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>
-                    <AlertDialogCancel>{t("Cancelar")}</AlertDialogCancel>
+                    <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
                     <AlertDialogAction onClick={() => marcarSempreHumano.mutate()}>
-                      {t("Marcar como sempre humano")}
+                      {t("Mark as always human")}
                     </AlertDialogAction>
                   </AlertDialogFooter>
                 </AlertDialogContent>
@@ -379,8 +379,8 @@ export function ContactDetailClient({
               >
                 <span>
                   {desmarcarSempreHumano.isPending
-                    ? t("Removendo...")
-                    : t("Remover marca de humano")}
+                    ? t("Removing...")
+                    : t("Remove human-only mark")}
                 </span>
               </Button>
             )}
@@ -395,12 +395,12 @@ export function ContactDetailClient({
                 className="shrink-0"
                 data-testid="juntar-com-outra-ficha"
               >
-                <span>{t("Juntar com outra ficha")}</span>
+                <span>{t("Merge with another record")}</span>
               </Button>
             )}
             <Button variant="outline" onClick={() => setEditOpen(true)} className="shrink-0">
               <PencilSimple size={16} weight="bold" aria-hidden />
-              <span>{t("Editar")}</span>
+              <span>{t("Edit")}</span>
             </Button>
           </div>
         )}
@@ -422,9 +422,9 @@ export function ContactDetailClient({
 
       <Tabs defaultValue="overview">
         <TabsList>
-          <TabsTrigger value="overview">{t("Visão geral")}</TabsTrigger>
+          <TabsTrigger value="overview">{t("Overview")}</TabsTrigger>
           <TabsTrigger value="timeline">Timeline</TabsTrigger>
-          <TabsTrigger value="diagnostico">{t("Diagnóstico")}</TabsTrigger>
+          <TabsTrigger value="diagnostico">{t("Diagnostics")}</TabsTrigger>
           {isAdmin && <TabsTrigger value="lgpd">LGPD</TabsTrigger>}
         </TabsList>
 
@@ -432,20 +432,20 @@ export function ContactDetailClient({
           <Card className="p-4">
             <dl className="grid grid-cols-1 gap-4 text-sm md:grid-cols-2">
               <div>
-                <dt className="text-xs uppercase text-muted-foreground">{t("Nome")}</dt>
+                <dt className="text-xs uppercase text-muted-foreground">{t("Name")}</dt>
                 <dd className="mt-1">{contact.name ?? "—"}</dd>
               </div>
               <div>
-                <dt className="text-xs uppercase text-muted-foreground">{t("Nome")} · WhatsApp</dt>
+                <dt className="text-xs uppercase text-muted-foreground">{t("Name")} · WhatsApp</dt>
                 <dd className="mt-1">{contact.display_name ?? "—"}</dd>
               </div>
               {contact.address_book_name && (
                 <div>
                   {/* Só a equipe vê: nenhuma mensagem usa este nome (PR #2439). */}
-                  <dt className="text-xs uppercase text-muted-foreground">{t("Nome na agenda do celular")}</dt>
+                  <dt className="text-xs uppercase text-muted-foreground">{t("Name in the phone's contacts")}</dt>
                   <dd className="mt-1">{contact.address_book_name}</dd>
                   <p className="mt-0.5 text-xs text-muted-foreground">
-                    {t("Só a equipe vê. Para usar em mensagens, copie para o nome.")}
+                    {t("Only the team sees it. To use it in messages, copy it to the name.")}
                   </p>
                 </div>
               )}
@@ -480,7 +480,7 @@ export function ContactDetailClient({
               */}
               <div>
                 <dt className="text-xs uppercase text-muted-foreground">
-                  {t("Data de nascimento")}
+                  {t("Date of birth")}
                 </dt>
                 <dd className="mt-1">
                   {contact.birthdate ? contact.birthdate.split("-").reverse().join("/") : "—"}
@@ -488,7 +488,7 @@ export function ContactDetailClient({
               </div>
               {(contact.zip_code || contact.street || contact.city || contact.state) && (
                 <div className="sm:col-span-2">
-                  <dt className="text-xs uppercase text-muted-foreground">{t("Endereço")}</dt>
+                  <dt className="text-xs uppercase text-muted-foreground">{t("Address")}</dt>
                   <dd className="mt-1">
                     {[contact.street, contact.number, contact.complement, contact.district, contact.city, contact.state, contact.zip_code]
                       .filter(Boolean)
@@ -504,21 +504,21 @@ export function ContactDetailClient({
                 anúncio — mesmo com o `utm_source` da campanha gravado ao lado.
               */}
               <div>
-                <dt className="text-xs uppercase text-muted-foreground">{t("Origem")}</dt>
+                <dt className="text-xs uppercase text-muted-foreground">{t("Source")}</dt>
                 <dd className="mt-1">
-                  {origem.origem === ORIGEM_AGENDA_DO_CELULAR ? t("Agenda do celular") : origem.origem}
+                  {origem.origem === ORIGEM_AGENDA_DO_CELULAR ? t("Phone contacts") : origem.origem}
                 </dd>
                 {origem.inferidaPorHorario && (
                   <dd className="mt-1 text-sm text-muted-foreground">
                     {t(
-                      "Provável: deduzida pelo horário do clique. A mensagem chegou sem o código do link.",
+                      "Likely: inferred from the click time. The message arrived without the link's code.",
                     )}
                   </dd>
                 )}
               </div>
               <NiveisDaOrigem origem={origem} />
               <div>
-                <dt className="text-xs uppercase text-muted-foreground">{t("Última atividade")}</dt>
+                <dt className="text-xs uppercase text-muted-foreground">{t("Last activity")}</dt>
                 <dd className="mt-1">
                   {contact.last_activity_at
                     ? format(new Date(contact.last_activity_at), "dd/MM/yyyy HH:mm", {
@@ -528,7 +528,7 @@ export function ContactDetailClient({
                 </dd>
               </div>
               <div>
-                <dt className="text-xs uppercase text-muted-foreground">{t("Criado em")}</dt>
+                <dt className="text-xs uppercase text-muted-foreground">{t("Created on")}</dt>
                 <dd className="mt-1">
                   {format(new Date(contact.created_at), "dd/MM/yyyy", { locale: localeDaData })}
                 </dd>
@@ -542,7 +542,7 @@ export function ContactDetailClient({
               {clientesLigado && contact.first_service_at && (
                 <div>
                   <dt className="text-xs uppercase text-muted-foreground">
-                    {t("Cliente desde")}
+                    {t("Client since")}
                   </dt>
                   <dd className="mt-1">
                     {format(new Date(contact.first_service_at), "dd/MM/yyyy", {
@@ -648,18 +648,18 @@ export function ContactDetailClient({
             {semInteresse && (
               <Card className="space-y-4 p-4" data-testid="recusa-de-ofertas">
                 <div>
-                  <h2 className="text-lg font-semibold">{t("Recusa de ofertas")}</h2>
+                  <h2 className="text-lg font-semibold">{t("Offers declined")}</h2>
                   <p className="mt-1 text-sm text-muted-foreground">
                     {/* Sem data legível (`declinedAt: null`), a frase perde o "em" e a vírgula:
                         "Recusa registrada pela equipe.", nunca "Recusa registrada em, pela equipe." */}
                     {recusaDeOfertas?.declinedAt
-                      ? `${t("Recusa registrada em")} ${format(new Date(recusaDeOfertas.declinedAt), "dd/MM/yyyy", { locale: localeDaData })}, `
-                      : `${t("Recusa registrada")} `}
+                      ? `${t("Refusal recorded on")} ${format(new Date(recusaDeOfertas.declinedAt), "dd/MM/yyyy", { locale: localeDaData })}, `
+                      : `${t("Refusal recorded")} `}
                     {recusaDeOfertas?.origem === "conversa_de_prospeccao"
-                      ? t("na conversa da prospecção")
-                      : t("pela equipe")}
+                      ? t("in the prospecting conversation")
+                      : t("by the team")}
                     {". "}
-                    {t("Este contato disse que não tem interesse e não entra em prospecção nem em campanhas.")}
+                    {t("This contact said they are not interested and is left out of prospecting and campaigns.")}
                   </p>
                 </div>
                 {/* Só administrador desfaz (a rota cobra `requireRole("admin")`): a aba
@@ -672,20 +672,20 @@ export function ContactDetailClient({
                         disabled={desfazerSemInteresse.isPending}
                         data-testid="desfazer-sem-interesse"
                       >
-                        {t("Desfazer recusa")}
+                        {t("Undo refusal")}
                       </Button>
                     </AlertDialogTrigger>
                     <AlertDialogContent>
                       <AlertDialogHeader>
-                        <AlertDialogTitle>{t("Desfazer a recusa de ofertas?")}</AlertDialogTitle>
+                        <AlertDialogTitle>{t("Undo the offers refusal?")}</AlertDialogTitle>
                         <AlertDialogDescription>
-                          {t("O contato volta a poder entrar em prospecção e campanhas. O que a recusa encerrou não volta: os negócios que ela levou para Perdido continuam lá e o follow-up não recomeça. A ação fica registrada na auditoria em seu nome.")}
+                          {t("The contact can be included in prospecting and campaigns again. What the refusal ended does not come back: deals it moved to Lost stay there and the follow-up does not restart. The action is recorded in the audit log under your name.")}
                         </AlertDialogDescription>
                       </AlertDialogHeader>
                       <AlertDialogFooter>
-                        <AlertDialogCancel>{t("Cancelar")}</AlertDialogCancel>
+                        <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
                         <AlertDialogAction onClick={() => desfazerSemInteresse.mutate()}>
-                          {t("Desfazer recusa")}
+                          {t("Undo refusal")}
                         </AlertDialogAction>
                       </AlertDialogFooter>
                     </AlertDialogContent>
@@ -695,23 +695,23 @@ export function ContactDetailClient({
             )}
             <Card className="space-y-4 p-4">
               <div>
-                <h2 className="text-lg font-semibold">{t("Direito ao esquecimento (LGPD)")}</h2>
+                <h2 className="text-lg font-semibold">{t("Right to be forgotten (LGPD)")}</h2>
                 <p className="mt-1 text-sm text-muted-foreground">
                   {t(
-                    "A anonimização é irreversível. Use somente após confirmação formal do titular ou ordem judicial.",
+                    "Anonymization is irreversible. Only use it after formal confirmation from the data subject or a court order.",
                   )}
                 </p>
               </div>
               {contact.is_anonymized ? (
                 <p className="text-sm text-muted-foreground">
-                  {t("Este contato já foi anonimizado")}
+                  {t("This contact has already been anonymized")}
                   {contact.anonymized_at &&
                     ` em ${format(new Date(contact.anonymized_at), "dd/MM/yyyy HH:mm", { locale: localeDaData })}`}
                   .
                 </p>
               ) : (
                 <Button variant="destructive" onClick={() => setAnonOpen(true)}>
-                  {t("Anonimizar contato")}
+                  {t("Anonymize contact")}
                 </Button>
               )}
             </Card>

@@ -24,7 +24,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "Conta suspensa",
+  title: "Account suspended",
 };
 
 const PEDIDO = z.uuid();
@@ -124,40 +124,40 @@ export default async function AccountSuspendedPage({
     <IdiomaProvider locale={idioma}>
       <main className="flex min-h-screen flex-col items-center gap-8 p-4 sm:p-8">
         <Card className="w-full max-w-md space-y-4 p-8 text-center">
-          <h1 className="text-2xl font-semibold">{t(primeiroPagamento ? "Aguardando primeiro pagamento" : "Conta suspensa")}</h1>
+          <h1 className="text-2xl font-semibold">{t(primeiroPagamento ? "Awaiting first payment" : "Account suspended")}</h1>
           {/* Quem participa de várias empresas precisa saber QUAL parou. Dado, não interface: sem t(). */}
           <p className="text-base font-medium">{ativa.name}</p>
           {primeiroPagamento ? (
-            <p className="text-sm text-muted-foreground">{t("A contratação ainda não foi concluída. Quem administra esta empresa pode continuar para o pagamento.")}</p>
+            <p className="text-sm text-muted-foreground">{t("The subscription has not been completed yet. Whoever manages this company can continue to payment.")}</p>
           ) : mostra === "pagamento" ? (
             <p className="text-sm text-muted-foreground">
-              {t("A conta foi suspensa por falta de pagamento. O acesso é reavaliado após a confirmação do pagamento.")}
+              {t("The account was suspended for non-payment. Access is reviewed once the payment is confirmed.")}
             </p>
           ) : !administra ? (
             <p className="text-sm text-muted-foreground">
-              {t("Sua conta está suspensa. Avise o administrador da sua empresa.")}
+              {t("Your account is suspended. Let your company's administrator know.")}
             </p>
           ) : suporte ? (
             <p className="text-sm text-muted-foreground">
-              {t("Sua conta está suspensa. Entre em contato com")}{" "}
+              {t("Your account is suspended. Contact")}{" "}
               <a
                 href={`mailto:${suporte}`}
                 className="underline underline-offset-4 hover:text-foreground transition-colors"
               >
                 {suporte}
               </a>{" "}
-              {t("para mais informações.")}
+              {t("for more information.")}
             </p>
           ) : (
             <p className="text-sm text-muted-foreground">
               {t(
-                "Sua conta está suspensa. Fale com quem administra este sistema para saber o motivo e como reativá-la.",
+                "Your account is suspended. Talk to whoever administers this system to find out why and how to reactivate it.",
               )}
             </p>
           )}
           {pedeAjuda && suporte && (primeiroPagamento || mostra === "pagamento") && (
             <p className="text-sm text-muted-foreground">
-              {t("Precisa de ajuda?")} {t("Fale com o suporte:")}{" "}
+              {t("Need help?")} {t("Contact support:")}{" "}
               <a href={`mailto:${suporte}`} className="underline underline-offset-4 hover:text-foreground transition-colors">
                 {suporte}
               </a>
@@ -169,16 +169,16 @@ export default async function AccountSuspendedPage({
                 deixava a pessoa logada, e o próximo /app a trazia de volta aqui. */}
             <form action={signOut}>
               <Button type="submit" variant="outline">
-                {t("Sair")}
+                {t("Log out")}
               </Button>
             </form>
           </div>
         </Card>
         {primeiroPagamento && podeContratar && (
-          <Button asChild><a href={CAMINHO_DA_CONTRATACAO}>{t("Continuar para pagamento")}</a></Button>
+          <Button asChild><a href={CAMINHO_DA_CONTRATACAO}>{t("Continue to payment")}</a></Button>
         )}
         {!primeiroPagamento && mostra === "pagamento" && painel?.assinatura && (
-          <section aria-label={t("Pagamento")} className="w-full max-w-xl space-y-4">
+          <section aria-label={t("Payment")} className="w-full max-w-xl space-y-4">
             <PainelDaAssinatura dados={painel} idioma={idioma} />
             <AcoesDaAssinatura
               estado={painel.assinatura.estado}
@@ -205,10 +205,10 @@ export default async function AccountSuspendedPage({
           <section aria-labelledby="lgpd-no-hub" className="w-full max-w-5xl space-y-4">
             <header className="space-y-1">
               <h2 id="lgpd-no-hub" className="text-lg font-semibold">
-                {t("Solicitações LGPD")}
+                {t("LGPD requests")}
               </h2>
               <p className="text-sm text-muted-foreground">
-                {t("Os pedidos de LGPD dos seus clientes continuam com prazo durante a suspensão.")}
+                {t("Your clients' LGPD requests keep their deadlines during the suspension.")}
               </p>
             </header>
             {pedidoAberto ? (

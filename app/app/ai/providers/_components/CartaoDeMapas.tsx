@@ -73,12 +73,12 @@ export function CartaoDeMapas() {
       });
       const corpo = await lerCorpo(res);
       if (!res.ok) {
-        toast.error(corpo.error?.message ?? t("Não consegui gravar a chave."));
+        toast.error(corpo.error?.message ?? t("I couldn't save the key."));
         return;
       }
       setEstado(corpo.data as Estado);
       setChave("");
-      toast.success(t("Chave de mapas gravada."));
+      toast.success(t("Maps key saved."));
     } finally {
       setOcupado(null);
     }
@@ -95,7 +95,7 @@ export function CartaoDeMapas() {
       });
       const corpo = await lerCorpo(res);
       if (!res.ok) {
-        toast.error(corpo.error?.message ?? t("Não consegui testar agora."));
+        toast.error(corpo.error?.message ?? t("I couldn't test right now."));
         return;
       }
       setTeste(corpo.data as Teste);
@@ -113,11 +113,11 @@ export function CartaoDeMapas() {
       const res = await fetch("/api/v1/ai/mapas", { method: "DELETE" });
       const corpo = await lerCorpo(res);
       if (!res.ok) {
-        toast.error(corpo.error?.message ?? t("Não consegui remover a chave."));
+        toast.error(corpo.error?.message ?? t("I couldn't remove the key."));
         return;
       }
       setEstado({ configurada: false, ultimos4: null });
-      toast.success(t("Chave de mapas removida."));
+      toast.success(t("Maps key removed."));
     } finally {
       setOcupado(null);
     }
@@ -128,46 +128,46 @@ export function CartaoDeMapas() {
   // O que cada falha pede de quem configura — em frase de gente, não o status do Google.
   const explicacao: Record<MotivoDaFalha | "erro", string> = {
     api_desativada: t(
-      "A Geocoding API não está habilitada no projeto desta chave. No Google Cloud: APIs e serviços › Biblioteca › Geocoding API › Ativar.",
+      "The Geocoding API is not enabled in this key's project. In Google Cloud: APIs & Services › Library › Geocoding API › Enable.",
     ),
     chave_recusada: t(
-      "O Google recusou a chave. Confira se ela está inteira e se as restrições permitem a Geocoding API e o endereço IP deste servidor.",
+      "Google rejected the key. Check that it is complete and that its restrictions allow the Geocoding API and this server's IP address.",
     ),
-    cota: t("O projeto do Google atingiu a cota ou está sem faturamento ativo."),
-    sem_resultado: t("O Google não encontrou endereço para o ponto de teste."),
-    rede: t("Não consegui falar com o Google agora. Tente de novo em instantes."),
-    desconhecido: t("O Google respondeu algo inesperado."),
-    erro: t("Não consegui testar agora."),
+    cota: t("The Google project has reached its quota or has no active billing."),
+    sem_resultado: t("Google found no address for the test point."),
+    rede: t("I couldn't reach Google right now. Try again in a moment."),
+    desconhecido: t("Google replied with something unexpected."),
+    erro: t("I couldn't test right now."),
   };
 
   return (
     <Card className="mt-8 p-4" data-testid="cartao-de-mapas">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-base font-semibold">{t("Mapas (Google)")}</h2>
+        <h2 className="text-base font-semibold">{t("Maps (Google)")}</h2>
         {estado &&
           (estado.configurada ? (
             <Badge variant="secondary" data-testid="mapas-estado">
-              {t("Chave gravada")} ···{estado.ultimos4}
+              {t("Key saved")} ···{estado.ultimos4}
             </Badge>
           ) : (
             <Badge variant="outline" data-testid="mapas-estado">
-              {t("Sem chave")}
+              {t("No key")}
             </Badge>
           ))}
       </div>
       <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
         {t(
-          "Quando o cliente manda a localização pelo WhatsApp, o sistema consulta o Google e o agente lê a rua e a cidade aproximadas — em vez de só as coordenadas. Sem chave, nada muda.",
+          "When the client sends their location on WhatsApp, the system queries Google and the agent reads the approximate street and city — instead of just the coordinates. Without a key, nothing changes.",
         )}
       </p>
 
       {erroDeCarga && (
-        <p className="mt-3 text-sm text-destructive">{t("Não consegui ler a configuração de mapas.")}</p>
+        <p className="mt-3 text-sm text-destructive">{t("I couldn't read the maps settings.")}</p>
       )}
 
       <div className="mt-4 space-y-2">
         <Label htmlFor="chave-de-mapas">
-          {estado?.configurada ? t("Trocar a chave da Geocoding API") : t("Chave da Geocoding API")}
+          {estado?.configurada ? t("Change the Geocoding API key") : t("Geocoding API key")}
         </Label>
         <Input
           id="chave-de-mapas"
@@ -180,21 +180,21 @@ export function CartaoDeMapas() {
         />
         <p className="text-xs text-muted-foreground">
           {t(
-            "Crie a chave no Google Cloud com a Geocoding API habilitada e restrinja-a a essa API e ao endereço IP deste servidor.",
+            "Create the key in Google Cloud with the Geocoding API enabled, and restrict it to that API and to this server's IP address.",
           )}
         </p>
       </div>
 
       <div className="mt-3 flex flex-wrap gap-2">
         <Button onClick={salvar} disabled={!chave.trim() || ocupado !== null} data-testid="mapas-salvar">
-          {t("Salvar chave")}
+          {t("Save key")}
         </Button>
         <Button variant="outline" onClick={testar} disabled={!podeTestar || ocupado !== null} data-testid="mapas-testar">
-          {ocupado === "testar" ? t("Testando…") : t("Testar")}
+          {ocupado === "testar" ? t("Testing…") : t("Test")}
         </Button>
         {estado?.configurada && (
           <Button variant="ghost" onClick={remover} disabled={ocupado !== null} data-testid="mapas-remover">
-            {t("Remover chave")}
+            {t("Remove key")}
           </Button>
         )}
       </div>
@@ -206,7 +206,7 @@ export function CartaoDeMapas() {
         >
           {teste.ok ? (
             <p>
-              {t("Funcionou. No ponto de teste, o Google respondeu:")} <strong>{teste.endereco}</strong>
+              {t("It worked. At the test point, Google replied:")} <strong>{teste.endereco}</strong>
             </p>
           ) : (
             <>

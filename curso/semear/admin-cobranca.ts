@@ -74,7 +74,7 @@ export async function semear(c: Contexto) {
     await db.from("cobranca_planos").upsert(
       [
         { id: plano(1), nome: "Essencial", preco_cents: 19_700, max_assentos: 3, max_canais: 1, teto_ia_usd_cents: 2_000, padrao_no_cadastro: true, oferecido_ao_cliente: true },
-        { id: plano(2), nome: "Profissional", preco_cents: 39_700, max_assentos: 5, max_canais: 2, teto_ia_usd_cents: 5_000, padrao_no_cadastro: false, oferecido_ao_cliente: true },
+        { id: plano(2), nome: "Professional", preco_cents: 39_700, max_assentos: 5, max_canais: 2, teto_ia_usd_cents: 5_000, padrao_no_cadastro: false, oferecido_ao_cliente: true },
         { id: plano(3), nome: "Clínica Completa", preco_cents: 69_700, max_assentos: 10, max_canais: 3, teto_ia_usd_cents: 15_000, padrao_no_cadastro: false, oferecido_ao_cliente: true },
         { id: NEGOCIADO, nome: "Rede Parceira (negociado)", preco_cents: 149_000, max_assentos: 30, max_canais: 6, teto_ia_usd_cents: 30_000, padrao_no_cadastro: false, oferecido_ao_cliente: false },
       ].map((p) => ({ ...p, moeda: "BRL", intervalo: "mes", trial_dias: 14, arquivado_em: null })),

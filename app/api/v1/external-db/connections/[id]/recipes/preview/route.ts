@@ -60,7 +60,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const rateLimit = await checkRateLimit(`external-db:write:${activeOrg.orgId}`, 30, 60);
   if (!rateLimit.allowed) {
-    return fail("rate_limited", t("Muitas alterações em pouco tempo. Tente de novo em instantes."), 429, {
+    return fail("rate_limited", t("Too many changes in a short time. Try again in a moment."), 429, {
       requestId,
     });
   }
@@ -69,12 +69,12 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   try {
     rawBody = await req.json();
   } catch {
-    return fail("invalid_request", t("Body JSON inválido."), 400, { requestId });
+    return fail("invalid_request", t("Invalid JSON body."), 400, { requestId });
   }
 
   const parsed = previewBodySchema.safeParse(rawBody);
   if (!parsed.success) {
-    return fail("validation_failed", t("Campos inválidos."), 422, {
+    return fail("validation_failed", t("Invalid fields."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });
@@ -91,20 +91,20 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     .maybeSingle();
 
   if (erroConexao) return fail("internal_error", "Erro ao ler a conexão.", 500, { requestId });
-  if (!conexao) return fail("not_found", t("Conexão não encontrada."), 404, { requestId });
+  if (!conexao) return fail("not_found", t("Connection not found."), 404, { requestId });
 
   // A instância está na coluna `receitas` da mesma linha — organização já filtrada.
   const lida = lerReceitasDoBanco(conexao.receitas);
   if (!lida.ok) return fail("internal_error", "As receitas da conexão estão corrompidas.", 500, { requestId });
   const instancia = lida.instancias.find((i) => i.id === instancia_id);
-  if (!instancia) return fail("not_found", t("Receita não encontrada nesta conexão."), 404, { requestId });
+  if (!instancia) return fail("not_found", t("Recipe not found in this connection."), 404, { requestId });
 
   const receita = receitaDe(instancia.receita);
-  if (!receita) return fail("not_found", t("Receita não encontrada."), 404, { requestId });
+  if (!receita) return fail("not_found", t("Recipe not found."), 404, { requestId });
   if (!receita.motores.includes(conexao.db_type as "mysql" | "postgres")) {
     return fail(
       "receita_incompativel_com_o_motor",
-      t("Esta receita não roda no motor desta conexão."),
+      t("This recipe doesn't run on this connection's engine."),
       422,
       { requestId },
     );
@@ -115,7 +115,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   try {
     buscaValidada = receita.parametrosDaBusca.parse(busca ?? {});
   } catch (err) {
-    return fail("validation_failed", t("Parâmetros de busca inválidos."), 422, {
+    return fail("validation_failed", t("Invalid search parameters."), 422, {
       requestId,
       details: err instanceof Error ? err.message : String(err),
     });
@@ -141,12 +141,12 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     valores = montada.valores;
   } catch (err) {
     if (err instanceof Error && err.name === "ErroDeFiltroDesconhecido") {
-      return fail("validation_failed", t("Parâmetros de busca inválidos."), 422, {
+      return fail("validation_failed", t("Invalid search parameters."), 422, {
         requestId,
         details: err.message,
       });
     }
-    return fail("falha_na_leitura", t("Não foi possível consultar o banco de origem agora."), 500, { requestId });
+    return fail("falha_na_leitura", t("We couldn't query the source database right now."), 500, { requestId });
   }
 
   // As tabelas e colunas da receita saem dos FIXOS: a receita do WordPress só
@@ -155,7 +155,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const acesso = await abrirAcesso(admin, activeOrg.orgId, id);
   if (!acesso.ok) {
-    return fail("acesso_negado", t("Não foi possível abrir a conexão."), 500, { requestId });
+    return fail("acesso_negado", t("We couldn't open the connection."), 500, { requestId });
   }
 
   let resultado;
@@ -166,9 +166,9 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     );
   } catch (err) {
     if (err instanceof Error && err.name === "FonteNaoLiberadaError") {
-      return fail("fonte_nao_liberada", t("Uma tabela da receita não foi liberada pelo administrador desta conexão."), 422, { requestId });
+      return fail("fonte_nao_liberada", t("A table in the recipe wasn't allowed by this connection's administrator."), 422, { requestId });
     }
-    return fail("falha_na_leitura", t("Não foi possível consultar o banco de origem agora."), 500, { requestId });
+    return fail("falha_na_leitura", t("We couldn't query the source database right now."), 500, { requestId });
   }
 
   await audit({

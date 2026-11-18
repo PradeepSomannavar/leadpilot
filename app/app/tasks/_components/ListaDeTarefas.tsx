@@ -74,10 +74,10 @@ function Linha({
   const estiloUrgencia = ESTILO_DA_URGENCIA[urgencia];
 
   const rotuloDaPrioridade: Record<PrioridadeDaTarefa, string> = {
-    low: t("Baixa"),
-    medium: t("Média"),
-    high: t("Alta"),
-    urgent: t("Urgente"),
+    low: t("Low"),
+    medium: t("Medium"),
+    high: t("High"),
+    urgent: t("Urgent"),
   };
 
   async function comBloqueio(acao: () => Promise<unknown>) {
@@ -100,7 +100,7 @@ function Linha({
         type="button"
         role="checkbox"
         aria-checked={encerrada}
-        aria-label={encerrada ? t("Reabrir a tarefa") : t("Marcar como concluída")}
+        aria-label={encerrada ? t("Reopen the task") : t("Mark as complete")}
         disabled={ocupada || !podeEditar}
         onClick={() => comBloqueio(() => aoAlternarConcluida(tarefa))}
         className={cn(
@@ -152,7 +152,7 @@ function Linha({
                   hour: "2-digit",
                   minute: "2-digit",
                 })
-              : t("Sem prazo")}
+              : t("No deadline")}
           </span>
           {nomeDoResponsavel ? (
             <span className="flex items-center gap-1 text-muted-foreground">
@@ -193,7 +193,7 @@ function Linha({
             variant="ghost"
             size="icon"
             className="md:h-7 md:w-7"
-            aria-label={t("Editar a tarefa")}
+            aria-label={t("Edit the task")}
             onClick={() => aoEditar(tarefa)}
           >
             <PencilSimple size={14} aria-hidden />
@@ -212,14 +212,14 @@ function Linha({
               disabled={ocupada}
               onClick={() => comBloqueio(() => aoApagar(tarefa))}
             >
-              {t("Confirmar")}
+              {t("Confirm")}
             </Button>
           ) : (
             <Button
               variant="ghost"
               size="icon"
               className="md:h-7 md:w-7"
-              aria-label={t("Apagar a tarefa")}
+              aria-label={t("Delete the task")}
               onClick={() => setConfirmando(true)}
               onBlur={() => setConfirmando(false)}
             >
@@ -252,25 +252,25 @@ export function ListaDeTarefas({
 
   function nomeDoResponsavel(tarefa: Tarefa): string | null {
     if (!tarefa.assigned_to) return null;
-    if (tarefa.assigned_to === usuario.id) return t("Eu");
+    if (tarefa.assigned_to === usuario.id) return t("Me");
     return nomes.get(tarefa.assigned_to) ?? null;
   }
 
   const rotuloDaFaixa: Record<FaixaDePrazo, string> = {
-    atrasada: t("Atrasadas"),
-    hoje: t("Hoje"),
-    esta_semana: t("Esta semana"),
-    mais_tarde: t("Mais tarde"),
-    sem_prazo: t("Sem prazo"),
-    encerrada: t("Encerradas"),
+    atrasada: t("Overdue"),
+    hoje: t("Today"),
+    esta_semana: t("This week"),
+    mais_tarde: t("Later"),
+    sem_prazo: t("No deadline"),
+    encerrada: t("Closed"),
   };
 
   if (grupos.length === 0) {
     return (
       <div className="rounded-xl border border-dashed p-10 text-center">
-        <p className="text-sm font-medium">{t("Nenhuma tarefa por aqui")}</p>
+        <p className="text-sm font-medium">{t("No tasks here")}</p>
         <p className="mt-1 text-xs text-muted-foreground">
-          {t("Enquanto isto estiver vazio, o que foi combinado vive só na memória de alguém.")}
+          {t("While this is empty, what was agreed on lives only in someone's memory.")}
         </p>
       </div>
     );

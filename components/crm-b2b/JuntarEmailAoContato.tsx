@@ -52,7 +52,7 @@ export function JuntarEmailAoContato({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email }),
     });
-    const falha = await mensagemDeErro(res, t("Não foi possível salvar."));
+    const falha = await mensagemDeErro(res, t("Couldn't save."));
     setSalvando(false);
     setEscolhendo(false);
     if (falha) {
@@ -65,7 +65,7 @@ export function JuntarEmailAoContato({
   if (candidatos.length === 0) {
     return (
       <Button size="sm" variant="ghost" onClick={onCriarContato}>
-        {t("Criar contato")}
+        {t("Create contact")}
       </Button>
     );
   }
@@ -80,12 +80,12 @@ export function JuntarEmailAoContato({
           candidatos.length === 1 ? void juntar(candidatos[0]!.id) : setEscolhendo(true)
         }
       >
-        {salvando ? t("Salvando…") : t("Juntar ao contato")}
+        {salvando ? t("Saving…") : t("Merge into contact")}
       </Button>
       <Dialog open={escolhendo} onOpenChange={setEscolhendo}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{t("Juntar o e-mail a qual contato?")}</DialogTitle>
+            <DialogTitle>{t("Merge the email into which contact?")}</DialogTitle>
           </DialogHeader>
           <p className="text-sm text-muted-foreground">{email}</p>
           <ul className="space-y-1">
@@ -104,7 +104,7 @@ export function JuntarEmailAoContato({
           </ul>
           <DialogFooter>
             <Button variant="outline" onClick={() => setEscolhendo(false)}>
-              {t("Cancelar")}
+              {t("Cancel")}
             </Button>
           </DialogFooter>
         </DialogContent>

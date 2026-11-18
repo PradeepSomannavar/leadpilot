@@ -63,7 +63,7 @@ export const JANELA_MAXIMA_HORAS = 168;
  * nota não reconhece.
  */
 export const TEXTO_DA_PERGUNTA_PADRAO =
-  "De 1 a 5, como você avalia este atendimento? Responda só com o número.";
+  "From 1 to 5, how would you rate this support? Reply with just the number.";
 
 export interface OpcaoDaSatisfacao {
   ligado: boolean;

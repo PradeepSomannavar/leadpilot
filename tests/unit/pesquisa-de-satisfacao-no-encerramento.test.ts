@@ -506,7 +506,7 @@ describe("#4023 — média e contagem, e a recusa para quem não gerencia", () =
     });
     vi.mocked(requireRole).mockResolvedValue({
       ok: true,
-      user: { id: "u-1", idioma: "pt-BR" },
+      user: { id: "u-1", idioma: "en" },
       org: { orgId: ORG, role: "manager" },
     } as Awaited<ReturnType<typeof requireRole>>);
     vi.mocked(createAdminClient).mockReturnValue(banco.client);

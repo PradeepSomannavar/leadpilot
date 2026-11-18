@@ -169,7 +169,7 @@ async function idiomaDaOrganizacao(
       .maybeSingle();
     return normalizarIdioma((data as { locale?: string | null } | null)?.locale ?? null);
   } catch {
-    return "pt-BR";
+    return "en";
   }
 }
 
@@ -544,7 +544,7 @@ export async function triggerHandoff(
               severity: "critical",
               // No idioma da ORGANIZAÇÃO, como o corpo: o título da Central sai
               // como foi gravado (nunca passa por t() na tela).
-              title: traduzir("Atendimento automático parou — assumir a conversa", idiomaDaOrg),
+              title: traduzir("Automatic support stopped — take over the conversation", idiomaDaOrg),
               body: corpo,
               ref_kind: "conversation",
               ref_id: input.conversationId,

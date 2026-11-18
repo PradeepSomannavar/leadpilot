@@ -64,7 +64,7 @@ function members(): TeamMember[] {
       revoked_at: null,
       created_at: "2026-01-02T00:00:00Z",
       email: "agente@example.com",
-      full_name: "Agente",
+      full_name: "Agent",
       last_sign_in_at: null,
     },
   ];
@@ -94,8 +94,8 @@ describe("TeamMembersClient — seletor de papel (G2-02)", () => {
     renderClient({ canManage: false });
     expect(await screen.findByText("agente@example.com")).toBeInTheDocument();
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
-    expect(screen.getByText("Atendente")).toBeInTheDocument();
-    expect(screen.getByText("Personalizada")).toBeInTheDocument();
+    expect(screen.getByText("Agent")).toBeInTheDocument();
+    expect(screen.getByText("Custom")).toBeInTheDocument();
   });
 
   it("admin seleciona novo papel → PATCH /api/v1/team/[user_id] com estado otimista", async () => {
@@ -108,18 +108,18 @@ describe("TeamMembersClient — seletor de papel (G2-02)", () => {
     renderClient();
 
     const trigger = await screen.findByRole("combobox", { name: /Papel de Agente/i });
-    expect(trigger).toHaveTextContent("Atendente");
+    expect(trigger).toHaveTextContent("Agent");
     await user.click(trigger);
-    await user.click(await screen.findByRole("option", { name: "Gerente" }));
+    await user.click(await screen.findByRole("option", { name: "Manager" }));
 
     // Otimista: UI já mostra o novo papel ANTES da resposta do PATCH.
-    await waitFor(() => expect(trigger).toHaveTextContent("Gerente"));
+    await waitFor(() => expect(trigger).toHaveTextContent("Manager"));
     expect(apiClient.patch).toHaveBeenCalledWith(`/api/v1/team/${AGENT_ID}`, {
       role: "manager",
     });
 
     resolvePatch({ data: { user_id: AGENT_ID, role: "manager" } });
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Papel atualizado."));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Role updated."));
   });
 
   it("erro no PATCH → rollback do papel e toast de erro", async () => {
@@ -129,7 +129,7 @@ describe("TeamMembersClient — seletor de papel (G2-02)", () => {
         "state_conflict",
         undefined,
         "req-1",
-        "Não é possível rebaixar o último admin do tenant.",
+        "Can't demote the tenant's last admin.",
       ),
     );
 
@@ -138,10 +138,10 @@ describe("TeamMembersClient — seletor de papel (G2-02)", () => {
 
     const trigger = await screen.findByRole("combobox", { name: /Papel de Agente/i });
     await user.click(trigger);
-    await user.click(await screen.findByRole("option", { name: "Somente leitura" }));
+    await user.click(await screen.findByRole("option", { name: "Read only" }));
 
     // Rollback: volta ao papel original após o erro.
-    await waitFor(() => expect(trigger).toHaveTextContent("Atendente"));
+    await waitFor(() => expect(trigger).toHaveTextContent("Agent"));
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
     expect(toast.success).not.toHaveBeenCalled();
   });

@@ -67,7 +67,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
     .limit(TETO_DE_ITENS_DO_BLUEPRINT + 1);
 
   if (error) {
-    return fail("internal_error", t("Erro ao exportar funis."), 500, { requestId });
+    return fail("internal_error", t("Error exporting pipelines."), 500, { requestId });
   }
 
   const linhas = (funis ?? []) as unknown as FunilExportavel[];
@@ -76,7 +76,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
   // tela mostraria "importei zero" como se tivesse dado certo. 409 porque o
   // pedido está certo e o ESTADO é que não tem o que exportar.
   if (linhas.length === 0) {
-    return fail("state_conflict", t("Não há funis para exportar."), 409, { requestId });
+    return fail("state_conflict", t("There are no pipelines to export."), 409, { requestId });
   }
 
   // Acima do teto o import recusaria o próprio arquivo — a recusa é aqui.
@@ -84,7 +84,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
     return fail(
       "state_conflict",
       t(
-        "O blueprint leva até 200 funis, e esta organização tem mais do que isso. Nada foi exportado.",
+        "The blueprint carries up to 200 pipelines, and this organization has more than that. Nothing was exported.",
       ),
       409,
       { requestId, details: { teto: TETO_DE_ITENS_DO_BLUEPRINT } },
@@ -105,7 +105,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
     .order("id", { ascending: true });
 
   if (erroDasEtapas) {
-    return fail("internal_error", t("Erro ao exportar funis."), 500, { requestId });
+    return fail("internal_error", t("Error exporting pipelines."), 500, { requestId });
   }
 
   const linhasDeEtapa = (etapas ?? []) as unknown as EtapaExportavel[];
@@ -121,7 +121,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
     return fail(
       "state_conflict",
       t(
-        "Há um funil sem etapas ativas nesta organização, e o blueprint de funis não cria quadro sem coluna. Nada foi exportado.",
+        "There's a pipeline without active stages in this organization, and the pipelines blueprint doesn't create a board without columns. Nothing was exported.",
       ),
       409,
       { requestId },
@@ -132,7 +132,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
     return fail(
       "state_conflict",
       t(
-        "O blueprint leva até 200 etapas por funil, e esta organização tem um funil com mais do que isso. Nada foi exportado.",
+        "The blueprint carries up to 200 stages per pipeline, and this organization has a pipeline with more than that. Nothing was exported.",
       ),
       409,
       { requestId, details: { teto: TETO_DE_ITENS_DO_BLUEPRINT } },

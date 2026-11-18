@@ -127,7 +127,7 @@ export function KanbanCardActions({ lead, pipelineId, etapas, onMoverPara }: Kan
             // direita) é maior que a expansão, então o `overflow-hidden` não a corta.
             className="relative h-7 w-7 shrink-0 max-lg:before:absolute max-lg:before:-inset-2 max-lg:before:content-[''] opacity-100 transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100"
             onClick={(e) => e.stopPropagation()}
-            aria-label={t("Ações do negócio")}
+            aria-label={t("Deal actions")}
           >
             <DotsThree size={16} weight="bold" />
           </Button>
@@ -141,12 +141,12 @@ export function KanbanCardActions({ lead, pipelineId, etapas, onMoverPara }: Kan
               setEditOpen(true);
             }}
           >
-            <PencilSimple size={14} className="mr-2" /> {t("Editar")}
+            <PencilSimple size={14} className="mr-2" /> {t("Edit")}
           </DropdownMenuItem>
           {canAssign && (
             <DropdownMenuSub>
               <DropdownMenuSubTrigger>
-                <Users size={14} className="mr-2" /> {t("Responsável")}
+                <Users size={14} className="mr-2" /> {t("Owner")}
               </DropdownMenuSubTrigger>
               <DropdownMenuSubContent>
                 <DropdownMenuItem
@@ -156,7 +156,7 @@ export function KanbanCardActions({ lead, pipelineId, etapas, onMoverPara }: Kan
                   }
                   onSelect={clearOwner}
                 >
-                  {t("Sem responsável")}
+                  {t("No owner")}
                 </DropdownMenuItem>
                 {(members ?? []).length > 0 && <DropdownMenuSeparator />}
                 {(members ?? []).map((m) => (
@@ -192,19 +192,19 @@ export function KanbanCardActions({ lead, pipelineId, etapas, onMoverPara }: Kan
               winMutation.mutate({ leadId: lead.id });
             }}
           >
-            {t("Marcar como ganho")}
+            {t("Mark as won")}
           </DropdownMenuItem>
           <DropdownMenuItem
             onSelect={() => {
               setLoseOpen(true);
             }}
           >
-            {t("Marcar como perdido")}
+            {t("Mark as lost")}
           </DropdownMenuItem>
           {canAssign && onMoverPara && destinos.length > 0 && (
             <>
               <DropdownMenuSeparator />
-              <DropdownMenuLabel>{t("Mover para…")}</DropdownMenuLabel>
+              <DropdownMenuLabel>{t("Move to…")}</DropdownMenuLabel>
               {destinos.map((e) => (
                 <DropdownMenuItem
                   key={e.id}
@@ -229,7 +229,7 @@ export function KanbanCardActions({ lead, pipelineId, etapas, onMoverPara }: Kan
                 setMoveOpen(true);
               }}
             >
-              {t("Levar para outro funil")}
+              {t("Move to another pipeline")}
             </DropdownMenuItem>
           )}
           {canAssign && (
@@ -242,7 +242,7 @@ export function KanbanCardActions({ lead, pipelineId, etapas, onMoverPara }: Kan
                   setDeleteOpen(true);
                 }}
               >
-                {t("Excluir")}
+                {t("Delete")}
               </DropdownMenuItem>
             </>
           )}
@@ -260,22 +260,22 @@ export function KanbanCardActions({ lead, pipelineId, etapas, onMoverPara }: Kan
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <AlertDialogContent onClick={(e) => e.stopPropagation()}>
           <AlertDialogHeader>
-            <AlertDialogTitle>{`${t("Excluir")} "${lead.title}"?`}</AlertDialogTitle>
+            <AlertDialogTitle>{`${t("Delete")} "${lead.title}"?`}</AlertDialogTitle>
             <AlertDialogDescription>
               {t(
-                "O card sai do funil com o histórico de atividades. O contato e as conversas continuam. Esta ação não pode ser desfeita.",
+                "The card leaves the pipeline along with its activity history. The contact and conversations remain. This action can't be undone.",
               )}
               {propostaEnviada && (
                 <>
                   {" "}
-                  {t("O negócio some; a proposta")} {String(propostaEnviada.numero).padStart(4, "0")}/
-                  {propostaEnviada.ano} {t("continua em Propostas")}.
+                  {t("The deal disappears; the proposal")} {String(propostaEnviada.numero).padStart(4, "0")}/
+                  {propostaEnviada.ano} {t("stays in Proposals")}.
                 </>
               )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{t("Cancelar")}</AlertDialogCancel>
+            <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
             {/*
               `preventDefault` porque o `AlertDialogAction` fecha o diálogo no
               próprio clique: sem ele a janela sumiria ANTES de o servidor
@@ -294,7 +294,7 @@ export function KanbanCardActions({ lead, pipelineId, etapas, onMoverPara }: Kan
                 );
               }}
             >
-              {t("Excluir")}
+              {t("Delete")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

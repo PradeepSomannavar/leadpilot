@@ -24,7 +24,7 @@ const ORG = "org-1";
 /** O canal do próprio atendente, e o do outro setor — os dois caídos. */
 const CANAL_DO_ATENDENTE = {
   id: "sess-vendas",
-  display_name: "Vendas",
+  display_name: "Sales",
   phone_number: "5511900000001",
   status: "FAILED",
   waha_session_name: "vendas-1",
@@ -193,7 +193,7 @@ describe("a faixa de conexão caída respeita os canais do atendente", () => {
     // anterior, e os dois ficariam vermelhos juntos — a sabotagem não
     // conseguiria mostrar que este é o que distingue "filtrou" de "escondeu".
     expect(caidas!.map((c) => c.id)).toContain("sess-vendas");
-    expect(caidas!.find((c) => c.id === "sess-vendas")?.apelido).toBe("Vendas");
+    expect(caidas!.find((c) => c.id === "sess-vendas")?.apelido).toBe("Sales");
     expect(caidas!.find((c) => c.id === "sess-vendas")?.status).toBe("FAILED");
   });
 
@@ -203,7 +203,7 @@ describe("a faixa de conexão caída respeita os canais do atendente", () => {
 
     const caidas = await payloadDaFaixa(ORG);
 
-    expect(caidas!.map((c) => c.apelido)).toEqual(["Vendas", "5511900000002"]);
+    expect(caidas!.map((c) => c.apelido)).toEqual(["Sales", "5511900000002"]);
   });
 
   it("quem pergunta pelos canais é o cliente da SESSÃO, nunca o de serviço", async () => {

@@ -20,7 +20,7 @@ const etapa = (name: string, hint: string | null, extra: Partial<{ is_won: boole
 
 describe("cobertura", () => {
   it("funil sem tradução nenhuma é MUDO", () => {
-    const c = coberturaDoFunil([etapa("Entrada", null), etapa("Fechado", null, { is_won: true })]);
+    const c = coberturaDoFunil([etapa("Income", null), etapa("Closed", null, { is_won: true })]);
     expect(c.mudo).toBe(true);
     expect(c.traduzidos).toBe(0);
     expect(c.faltando.length).toBe(c.total);
@@ -31,7 +31,7 @@ describe("cobertura", () => {
     // nunca. Só o segundo merece alarme, e distinguir os dois é o que evita o
     // alarme constante que se aprende a ignorar.
     const c = coberturaDoFunil([
-      etapa("Novo", "new"),
+      etapa("New", "new"),
       etapa("Contatado", "contacted"),
       etapa("Qualificando", "qualifying"),
     ]);
@@ -56,8 +56,8 @@ describe("cobertura", () => {
 
     const c = coberturaDoFunil([
       ...PASSOS_QUE_PRECISAM_DE_ETAPA.map((p) => etapa(p, p)),
-      etapa("Ganho", "won", { is_won: true }),
-      etapa("Perdido", "lost", { is_lost: true }),
+      etapa("Won", "won", { is_won: true }),
+      etapa("Lost", "lost", { is_lost: true }),
     ]);
     expect(c.traduzidos).toBe(c.total);
   });
@@ -65,7 +65,7 @@ describe("cobertura", () => {
   it("hint vazio conta como AUSENTE, não como traduzido", () => {
     // String vazia num campo de texto é o que sobra quando alguém apaga a
     // escolha na tela sem salvar `null`.
-    const c = coberturaDoFunil([etapa("Novo", ""), etapa("Contatado", "contacted")]);
+    const c = coberturaDoFunil([etapa("New", ""), etapa("Contatado", "contacted")]);
     expect(c.traduzidos).toBe(1);
   });
 

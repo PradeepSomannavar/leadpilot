@@ -35,21 +35,21 @@ export interface EscolhaDoModelo {
 }
 
 export const ROTULO_DA_ORIGEM: Record<FonteDaCampanha["kind"], string> = {
-  contact_first_name: "Primeiro nome do contato",
-  contact_name: "Nome completo do contato",
-  lead_custom: "Campo do negócio",
-  fixed: "Texto fixo",
+  contact_first_name: "Contact's first name",
+  contact_name: "Contact's full name",
+  lead_custom: "Deal field",
+  fixed: "Fixed text",
   // #3687 — a origem nova existe no schema do fluxo (e este tipo a herda), mas
   // NÃO é oferecida aqui: `origensPermitidas` não a lista. O rótulo existe para
   // o `Record` ser exaustivo; no modelo da Meta a variável é sempre uma das
   // quatro origens posicionais.
-  variavel: "Variável do sistema",
+  variavel: "System variable",
 };
 
 export const ROTULO_DA_CATEGORIA: Record<string, string> = {
   MARKETING: "Marketing",
-  UTILITY: "Utilidade",
-  AUTHENTICATION: "Autenticação",
+  UTILITY: "Utility",
+  AUTHENTICATION: "Authentication",
 };
 
 function chaveDoModelo(m: { name: string; language: string }): string {
@@ -182,12 +182,12 @@ export function ModeloDaCampanha({
     <div className="space-y-4" data-testid="modelo-da-campanha">
       <p className="text-sm text-muted-foreground">
         {t(
-          "Número oficial só aceita texto livre para quem escreveu nas últimas 24 horas. Para falar com quem não escreveu, a campanha manda um modelo aprovado.",
+          "An official number only accepts free text for people who wrote in the last 24 hours. To reach people who didn't write, the campaign sends an approved template.",
         )}
       </p>
 
       <div className="space-y-2">
-        <Label htmlFor="modelo">{t("Modelo aprovado")}</Label>
+        <Label htmlFor="modelo">{t("Approved template")}</Label>
         <div className="flex flex-wrap items-center gap-2">
           <select
             id="modelo"
@@ -197,7 +197,7 @@ export function ModeloDaCampanha({
             disabled={consulta.isLoading}
           >
             <option value="">
-              {consulta.isLoading ? t("Carregando modelos…") : t("Escolha um modelo")}
+              {consulta.isLoading ? t("Loading templates…") : t("Choose a template")}
             </option>
             {modelos.map((m) => (
               <option key={chaveDoModelo(m)} value={chaveDoModelo(m)} disabled={!m.aprovado}>
@@ -214,30 +214,30 @@ export function ModeloDaCampanha({
             onClick={() => void consulta.refetch()}
             disabled={consulta.isFetching}
           >
-            {consulta.isFetching ? t("Atualizando…") : t("Atualizar lista")}
+            {consulta.isFetching ? t("Refreshing…") : t("Refresh list")}
           </Button>
         </div>
         {fonte && (
           <p className="text-sm text-muted-foreground">
-            {t("Não achou o modelo?")}{" "}
+            {t("Didn't find the template?")}{" "}
             <a href={telaDeModelos(fonte)} target="_blank" rel="noreferrer" className="underline">
-              {t("Criar ou editar modelos")}
+              {t("Create or edit templates")}
             </a>
             {" — "}
-            {t("a plataforma precisa aprovar antes de ele aparecer aqui.")}
+            {t("the platform needs to approve it before it shows up here.")}
           </p>
         )}
         {!consulta.isLoading && modelos.length === 0 && (
           <p className="text-sm text-warning-fg">
             {t(
-              "Este número ainda não tem modelos. Crie um e sincronize a lista na tela de modelos.",
+              "This number has no templates yet. Create one and sync the list on the templates screen.",
             )}
           </p>
         )}
         {escolhido?.category === "MARKETING" && (
           <p className="text-sm text-muted-foreground">
             {t(
-              "Modelo de marketing: a plataforma cobra cada mensagem entregue e limita quantas promoções cada pessoa recebe — quem passar do limite aparece como falha com o motivo.",
+              "Marketing template: the platform charges for each delivered message and limits how many promotions each person receives — anyone over the limit shows up as a failure with the reason.",
             )}
           </p>
         )}
@@ -245,7 +245,7 @@ export function ModeloDaCampanha({
 
       {escolhido && valor && escolhido.variaveis.length > 0 && (
         <fieldset className="space-y-3" data-testid="variaveis-do-modelo">
-          <legend className="text-sm font-medium">{t("De onde sai cada variável")}</legend>
+          <legend className="text-sm font-medium">{t("Where each variable comes from")}</legend>
           {escolhido.variaveis.map((v) => {
             const f = valor.variables[v.chave];
             return (
@@ -263,19 +263,19 @@ export function ModeloDaCampanha({
                 <div className="flex min-w-0 flex-col gap-1">
                   {v.origens.length === 0 ? (
                     <p className="text-sm text-warning-fg">
-                      {t("Este tipo de variável ainda não pode ser preenchido por campanha.")}
+                      {t("This type of variable can't be filled in by a campaign yet.")}
                     </p>
                   ) : (
                     <>
                       <select
-                        aria-label={`${t("Origem")}: ${v.rotulo}`}
+                        aria-label={`${t("Source")}: ${v.rotulo}`}
                         className="h-9 w-full rounded-md border border-border bg-surface px-2 text-sm"
                         value={f?.kind ?? ""}
                         onChange={(e) =>
                           trocarOrigem(v, e.target.value as FonteDaCampanha["kind"] | "")
                         }
                       >
-                        <option value="">{t("Escolha a origem")}</option>
+                        <option value="">{t("Choose the source")}</option>
                         {v.origens.map((o) => (
                           <option key={o} value={o}>
                             {t(ROTULO_DA_ORIGEM[o])}
@@ -284,20 +284,20 @@ export function ModeloDaCampanha({
                       </select>
                       {f?.kind === "fixed" && (
                         <Input
-                          aria-label={`${t("Texto fixo")}: ${v.rotulo}`}
+                          aria-label={`${t("Fixed text")}: ${v.rotulo}`}
                           value={f.value}
                           onChange={(e) => trocarTexto(v, e.target.value)}
                           placeholder={
-                            v.tipo === "midia" ? "https://…" : t("O mesmo texto para todos")
+                            v.tipo === "midia" ? "https://…" : t("The same text for everyone")
                           }
                         />
                       )}
                       {f?.kind === "lead_custom" && (
                         <Input
-                          aria-label={`${t("Campo do negócio")}: ${v.rotulo}`}
+                          aria-label={`${t("Deal field")}: ${v.rotulo}`}
                           value={f.key}
                           onChange={(e) => trocarTexto(v, e.target.value)}
-                          placeholder={t("Chave do campo, ex.: produto")}
+                          placeholder={t("Field key, e.g.: produto")}
                         />
                       )}
                     </>
@@ -308,7 +308,7 @@ export function ModeloDaCampanha({
           })}
           <p className="text-sm text-muted-foreground">
             {t(
-              "Quem não tiver o dado que a mensagem usa fica de fora, com o motivo na lista — mensagem com buraco não sai.",
+              "Whoever is missing the data the message uses is left out, with the reason shown in the list — a message with a gap doesn't go out.",
             )}
           </p>
         </fieldset>
@@ -316,7 +316,7 @@ export function ModeloDaCampanha({
 
       {incompletas.length > 0 && (
         <p className="text-sm text-warning-fg" data-testid="variaveis-incompletas">
-          {t("Falta escolher a origem de:")} {incompletas.map((v) => v.rotulo).join(", ")}
+          {t("Source still to be chosen for:")} {incompletas.map((v) => v.rotulo).join(", ")}
         </p>
       )}
 

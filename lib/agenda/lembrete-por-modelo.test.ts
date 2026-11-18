@@ -90,7 +90,7 @@ describe("o modelo que o lembrete não tem como preencher", () => {
       modelo("Oi {{1}}", {
         components: [
           { type: "BODY", text: "Oi {{1}}" },
-          { type: "BUTTONS", buttons: [{ type: "URL", text: "Ver", url: "https://exemplo.test/{{1}}" }] },
+          { type: "BUTTONS", buttons: [{ type: "URL", text: "View", url: "https://exemplo.test/{{1}}" }] },
         ],
       }),
     ],

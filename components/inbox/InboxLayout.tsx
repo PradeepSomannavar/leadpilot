@@ -1044,7 +1044,7 @@ export function InboxLayout({
               onClick={() => handleSelect(null)}
             >
               <CaretLeft size={16} />
-              {t("Conversas")}
+              {t("Conversations")}
             </Button>
             <div className="flex-1" />
             {selectedConversation && (
@@ -1052,11 +1052,11 @@ export function InboxLayout({
                 <SheetTrigger asChild>
                   <Button variant="ghost" size="sm" className="gap-1 px-2 xl:hidden">
                     <IdentificationCard size={16} />
-                    {t("Ficha")}
+                    {t("Card")}
                   </Button>
                 </SheetTrigger>
                 <SheetContent side="right" className="w-[min(22rem,90vw)] overflow-y-auto p-0">
-                  <SheetTitle className="sr-only">{t("Ficha do contato")}</SheetTitle>
+                  <SheetTitle className="sr-only">{t("Contact card")}</SheetTitle>
                   <CRMSidePanel
                     conversation={selectedConversation}
                     modulosIniciais={modulosDaLateral}
@@ -1089,8 +1089,8 @@ export function InboxLayout({
                   type="search"
                   autoFocus
                   className="min-w-0 flex-1 bg-transparent py-1 text-base outline-hidden placeholder:text-muted-foreground md:text-sm"
-                  aria-label={t("Buscar nas mensagens carregadas")}
-                  placeholder={t("Buscar nas mensagens carregadas")}
+                  aria-label={t("Search loaded messages")}
+                  placeholder={t("Search loaded messages")}
                   value={busca.termo}
                   onChange={(e) => setBusca({ conversaId: busca.conversaId, termo: e.target.value })}
                   onKeyDown={(e) => {
@@ -1101,7 +1101,7 @@ export function InboxLayout({
                   variant="ghost"
                   size="sm"
                   className="w-11 shrink-0 px-0 lg:w-8"
-                  aria-label={t("Fechar busca")}
+                  aria-label={t("Close search")}
                   onClick={fecharBusca}
                 >
                   <X size={16} aria-hidden />
@@ -1155,7 +1155,7 @@ export function InboxLayout({
               agendamentoLigado={
                 Boolean(selectedConversation.contacts?.id && selectedConversation.channel_session_id) && !supportReadonly
               }
-              blockedReason={supportReadonly ? "Acompanhamento somente leitura" : blockedReason}
+              blockedReason={supportReadonly ? "Read-only follow-up" : blockedReason}
               janelaFechada={motivoDaJanela}
               disabled={selectedConversation.status === "closed"}
               // A CAIXA TRAVADA ATÉ ASSUMIR (#3012) — a opção é da ORGANIZAÇÃO e
@@ -1196,13 +1196,13 @@ export function InboxLayout({
           </>
         ) : selectionNotFound ? (
           <div className="flex h-full items-center justify-center px-6 text-center text-sm text-muted-foreground">
-            {t("Conversa não encontrada ou fora do seu acesso.")}
+            {t("Conversation not found or outside your access.")}
           </div>
         ) : (
           <div className="flex h-full flex-col items-center justify-center gap-2 px-6 text-center">
             <ChatCircle size={36} weight="thin" className="text-text-subtle" aria-hidden />
-            <p className="text-sm font-medium text-text-muted">{t("Selecione uma conversa")}</p>
-            <p className="text-xs text-text-muted">{t("Ou navegue com J e K")}</p>
+            <p className="text-sm font-medium text-text-muted">{t("Select a conversation")}</p>
+            <p className="text-xs text-text-muted">{t("Or navigate with J and K")}</p>
           </div>
         )}
       </div>
@@ -1232,8 +1232,8 @@ export function InboxLayout({
           <span
             role="separator"
             aria-orientation="vertical"
-            aria-label={t("Ajustar largura da lista de conversas")}
-            title={t("Arraste para ajustar a largura")}
+            aria-label={t("Adjust conversation list width")}
+            title={t("Drag to adjust the width")}
             aria-valuenow={efetivas.lista}
             aria-valuemin={LIMITES_LISTA.min}
             aria-valuemax={LIMITES_LISTA.max}
@@ -1254,8 +1254,8 @@ export function InboxLayout({
             <span
               role="separator"
               aria-orientation="vertical"
-              aria-label={t("Ajustar largura da ficha do contato")}
-              title={t("Arraste para ajustar a largura")}
+              aria-label={t("Adjust contact panel width")}
+              title={t("Drag to adjust the width")}
               aria-valuenow={efetivas.ficha}
               aria-valuemin={LIMITES_FICHA.min}
               aria-valuemax={LIMITES_FICHA.max}

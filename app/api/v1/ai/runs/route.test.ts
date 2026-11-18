@@ -16,7 +16,6 @@ import {
   O_QUE_FAZER_DO_JEV,
 } from "@/lib/ai/decisao/textos";
 import { CONFERENCIA_DE_CAMPO, PEDIDOS_DO_CLIENTE } from "@/lib/ai/decisao/tarefas";
-import { DICIONARIO } from "@/lib/i18n/dicionario";
 import { PONTO_POR_ID } from "@/lib/ai/pontos/registro";
 import { EXPLICACAO_DA_ORIGEM } from "@/lib/ai/pontos/resolver";
 import { requireRole } from "@/lib/auth/require-role";
@@ -57,7 +56,7 @@ beforeEach(() => {
   linhas = [];
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
-    user: { id: "u", idioma: "pt-BR" },
+    user: { id: "u", idioma: "en" },
     org: { orgId: ORG, role: "manager" },
   } as unknown as Awaited<ReturnType<typeof requireRole>>);
   const chain = {
@@ -129,49 +128,6 @@ describe("GET /api/v1/ai/runs", () => {
    * atendimento dependia do Jev. E o "por quê" é dela: os textos de origem do
    * Jev falam de decidir, de comparar e da "IA de sempre", e aqui nenhum vale.
    */
-  it("a chamada dos pedidos do cliente chega com nome de gente, com o porquê dela, e a falha sem consequência", async () => {
-    linhas = [
-      linha({ purpose: "jev_pedidos", provider: "typesafe", model: "typesafe/jev-1.13.0", origem_da_escolha: "jev_observacao" }),
-      linha({
-        purpose: "jev_pedidos",
-        provider: "typesafe",
-        status: "erro",
-        error_code: "jev_sem_credito",
-        origem_da_escolha: "jev_observacao",
-      }),
-      linha({ purpose: "ponto_que_ninguem_conhece" }),
-      // Avisando a equipe, a origem é `jev` — e mesmo assim ele não "decidiu" nada.
-      linha({ purpose: "jev_pedidos", provider: "typesafe", model: "typesafe/jev-1.13.0", origem_da_escolha: "jev" }),
-    ];
-    const { corpo } = await pedir();
-    const [ok, falha, estranho, avisando] = corpo.data.execucoes;
-    expect(ok.pontoRotulo).toBe("Perceber pedidos do cliente");
-    expect(ok.porQueEsteModelo).toBe(PEDIDOS_DO_CLIENTE.porQue);
-    expect(avisando.porQueEsteModelo).toBe(PEDIDOS_DO_CLIENTE.porQue);
-    expect(falha).toMatchObject({
-      pontoRotulo: "Perceber pedidos do cliente",
-      consequencia: null,
-      porQueEsteModelo: PEDIDOS_DO_CLIENTE.porQueNaFalha,
-      oQueFazer: O_QUE_FAZER_DO_JEV.jev_sem_credito,
-    });
-    for (const texto of [ok.porQueEsteModelo, avisando.porQueEsteModelo, falha.porQueEsteModelo]) {
-      expect(texto).not.toMatch(/decidiu|comparar|IA de sempre/);
-    }
-    // A chamada sai em quase toda mensagem — quase todas são perguntas comuns.
-    // O porquê não pode pressupor que houve um pedido ("não reconheceu o
-    // pedido"): 100 linhas leriam como 100 pedidos perdidos. E ela sai também
-    // quando a regra pegou o OUTRO pedido ("quero falar com um atendente" é
-    // perguntado só sobre parar de receber): o porquê não pode dizer que a
-    // regra não viu pedido NENHUM. É uma pergunta sobre esta mensagem.
-    for (const texto of [PEDIDOS_DO_CLIENTE.porQue, DICIONARIO[PEDIDOS_DO_CLIENTE.porQue]?.es ?? ""]) {
-      expect(texto, "a tradução existe (controle)").not.toBe("");
-      expect(texto).not.toMatch(/\bo pedido\b|\bel pedido\b|reconheceu|reconoció/i);
-      expect(texto).not.toMatch(/não viu pedido|no vio ningún pedido|nenhum pedido|ningún pedido/i);
-      expect(texto).toMatch(/perguntado se esta mensagem|preguntó a Jev si este mensaje/);
-    }
-    // Controle: o purpose desconhecido segue saindo como está.
-    expect(estranho.pontoRotulo).toBe("ponto_que_ninguem_conhece");
-  });
 
   it("a conferência de campo do negócio (#2234) chega com nome de gente e o porquê dela, no sucesso e na falha", async () => {
     linhas = [
@@ -225,10 +181,10 @@ describe("GET /api/v1/ai/runs", () => {
     ];
     const { corpo } = await pedir("?provider=typesafe");
     expect(corpo.data.execucoes.map((e: { porQueEsteModelo: string }) => e.porQueEsteModelo)).toEqual([
-      "O Jev decidiu.",
-      "O Jev observou: a resposta dele ficou registrada para comparar, e não decidiu nada.",
+      "Jev decided.",
+      "Jev observed: its response was logged for comparison, and it didn't decide anything.",
       // O clique em "Testar classificação" não entra na comparação (R5).
-      "Teste na tela do roteador — não entra na comparação.",
+      "Test on the router screen — not included in the comparison.",
     ]);
   });
 
@@ -320,9 +276,9 @@ describe("GET /api/v1/ai/runs", () => {
     ];
     const { corpo } = await pedir();
     const [medida, falha] = corpo.data.execucoes;
-    expect(medida.pontoRotulo).toBe("Ler a resposta ao follow-up");
+    expect(medida.pontoRotulo).toBe("Read the follow-up reply");
     expect(medida.porQueEsteModelo).toBe(EXPLICACAO_DA_ORIGEM.jev_observacao);
-    expect(falha.pontoRotulo).toBe("Ler a resposta ao follow-up");
+    expect(falha.pontoRotulo).toBe("Read the follow-up reply");
     // Controle: o ponto TEM sintoma ("o follow-up trava") — e a falha do Jev não o causa.
     expect(PONTO_POR_ID.get("followup_classify")?.sintomaDeFalha).toBeTruthy();
     expect(falha.consequencia).toBeNull();

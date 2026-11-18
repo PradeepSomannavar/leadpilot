@@ -53,14 +53,14 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   const status = req.nextUrl.searchParams.get("status");
   if (status !== null && !ENROLLMENT_STATUSES.includes(status)) {
-    return fail("invalid_request", t("status inválido."), 400, { requestId });
+    return fail("invalid_request", t("Invalid status."), 400, { requestId });
   }
   // O recorte por contato é do servidor: a porta de follow-up do painel da
   // conversa (#3178) lê só o contato aberto, em vez de baixar a org inteira e
   // esbarrar no `max_rows` do PostgREST.
   const contactId = req.nextUrl.searchParams.get("contact_id");
   if (contactId !== null && !z.string().uuid().safeParse(contactId).success) {
-    return fail("invalid_request", t("contact_id inválido."), 400, { requestId });
+    return fail("invalid_request", t("Invalid contact_id."), 400, { requestId });
   }
 
   const supabase = await createClient();
@@ -120,12 +120,12 @@ export async function POST(req: NextRequest): Promise<Response> {
   try {
     raw = await req.json();
   } catch {
-    return fail("invalid_request", t("Body JSON inválido."), 400, { requestId });
+    return fail("invalid_request", t("Invalid JSON body."), 400, { requestId });
   }
 
   const parsed = createFollowupEnrollmentSchema.safeParse(raw);
   if (!parsed.success) {
-    return fail("validation_failed", t("Campos inválidos."), 422, {
+    return fail("validation_failed", t("Invalid fields."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });

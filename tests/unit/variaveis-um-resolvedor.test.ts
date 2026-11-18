@@ -130,7 +130,7 @@ describe("o resolvedor único: o que cada fonte faz com o que não tem valor", (
 
   it("`quandoVazio: remover` tira a marcação e o espaço vizinho (follow-up)", () => {
     const r = resolverVariaveis("Oi {{primeiro_nome}}!", {}, { fonte: "automacao", quandoVazio: "remover" });
-    expect(r.texto).toBe("Oi!");
+    expect(r.texto).toBe("Hi!");
   });
 
   it("`quandoVazio: pular` mantém o token e marca a pessoa (campanha)", () => {

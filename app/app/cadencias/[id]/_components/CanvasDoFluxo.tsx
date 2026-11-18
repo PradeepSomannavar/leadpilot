@@ -61,7 +61,7 @@ export function CanvasDoFluxo({ passos, ...props }: Props & { passos: Passo[] })
         <Button
           size="icon"
           variant="secondary"
-          aria-label={t("Aproximar")}
+          aria-label={t("Zoom in")}
           onClick={() => setZoomIdx((i) => Math.min(i + 1, ZOOMS.length - 1))}
           disabled={zoomIdx === ZOOMS.length - 1}
         >
@@ -70,7 +70,7 @@ export function CanvasDoFluxo({ passos, ...props }: Props & { passos: Passo[] })
         <Button
           size="icon"
           variant="secondary"
-          aria-label={t("Afastar")}
+          aria-label={t("Zoom out")}
           onClick={() => setZoomIdx((i) => Math.max(i - 1, 0))}
           disabled={zoomIdx === 0}
         >
@@ -79,7 +79,7 @@ export function CanvasDoFluxo({ passos, ...props }: Props & { passos: Passo[] })
         <Button
           size="icon"
           variant="ghost"
-          aria-label={t("Tamanho original")}
+          aria-label={t("Original size")}
           onClick={() => setZoomIdx(3)}
         >
           <ArrowsOutSimple size={16} aria-hidden />
@@ -138,8 +138,8 @@ function ListaDePassos({
 function RamoAberto({ ramo, ...props }: Props & { ramo: Extract<Passo, { tipo: "ramo" }> }) {
   const t = useT();
   const lados = [
-    { lado: "sim" as const, rotulo: t("Sim"), passos: ramo.sim, cor: "bg-success text-white" },
-    { lado: "nao" as const, rotulo: t("Não"), passos: ramo.nao, cor: "bg-error text-white" },
+    { lado: "sim" as const, rotulo: t("Yes"), passos: ramo.sim, cor: "bg-success text-white" },
+    { lado: "nao" as const, rotulo: t("No"), passos: ramo.nao, cor: "bg-error text-white" },
   ];
   return (
     <div className="flex flex-col items-center">
@@ -166,7 +166,7 @@ function RamoAberto({ ramo, ...props }: Props & { ramo: Extract<Passo, { tipo: "
             </span>
             <ListaDePassos lista={`${ramo.id}:${lado}`} passos={passos} {...props} />
             <span className="flex items-center gap-1 rounded-full border border-border bg-surface px-2 py-0.5 text-xs text-text-muted">
-              <Flag size={12} aria-hidden /> {t("Fim deste caminho")}
+              <Flag size={12} aria-hidden /> {t("End of this path")}
             </span>
           </div>
         ))}
@@ -192,7 +192,7 @@ function Conector({
           <PopoverTrigger asChild>
             <button
               type="button"
-              aria-label={t("Adicionar passo aqui")}
+              aria-label={t("Add step here")}
               data-testid={`inserir-${ponto.lista}-${ponto.indice}`}
               className="group flex h-11 w-11 items-center justify-center rounded-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-accent-500 sm:h-6 sm:w-6"
             >
@@ -203,7 +203,7 @@ function Conector({
           </PopoverTrigger>
           <PopoverContent className="w-80 p-1" align="center">
             <p className="px-2 pb-1 pt-2 text-xs font-medium uppercase tracking-wide text-text-muted">
-              {t("Adicionar passo")}
+              {t("Add step")}
             </p>
             {ORDEM_DOS_TIPOS.map((tipo) => {
               const v = VISUAL_DO_PASSO[tipo];
@@ -275,22 +275,22 @@ function CartaoDoPasso({
                 className="flex items-center gap-0.5 rounded-sm px-1 underline-offset-2 hover:underline"
                 data-testid={`acoes-${passo.id}`}
               >
-                {t("Ações")} <CaretDown size={10} aria-hidden />
+                {t("Actions")} <CaretDown size={10} aria-hidden />
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem onSelect={() => onSelecionar(passo.id)}>
-                <PencilSimple size={14} aria-hidden className="mr-2" /> {t("Editar")}
+                <PencilSimple size={14} aria-hidden className="mr-2" /> {t("Edit")}
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => onDuplicar(passo.id)}>
-                <Copy size={14} aria-hidden className="mr-2" /> {t("Duplicar")}
+                <Copy size={14} aria-hidden className="mr-2" /> {t("Duplicate")}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 className="text-error-fg focus:text-error-fg"
                 onSelect={() => onExcluir(passo.id)}
               >
-                <Trash size={14} aria-hidden className="mr-2" /> {t("Excluir")}
+                <Trash size={14} aria-hidden className="mr-2" /> {t("Delete")}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -348,15 +348,15 @@ function CartaoDoGatilho({
     >
       <div className="flex items-center gap-2 border-b border-border bg-surface-elevated px-3 py-1.5 text-xs font-semibold text-text">
         <Lightning size={14} weight="fill" aria-hidden className="text-accent" />
-        {t("Gatilho de inscrição")}
+        {t("Enrollment trigger")}
       </div>
       <div className="p-3">
         <div className="rounded-sm border border-dashed border-border px-3 py-2 text-center text-sm">
-          {t("Inscrição manual na aba Inscrições e atividade")}
+          {t("Manual enrollment in the Enrollments and activity tab")}
           {tag && <span className="mt-1 block text-xs text-text-muted">{tag}</span>}
         </div>
         <p className="mt-2 text-center text-xs text-text-muted">
-          {t("Somente negócios desta empresa com e-mail disponível.")}
+          {t("Only deals from this company with an available email.")}
         </p>
       </div>
     </button>
@@ -373,10 +373,10 @@ function CartaoDoFim({
   const t = useT();
   const p = configuracao.paradas;
   const motivos = [
-    p.respondeu && t("responder"),
-    p.bounce && t("o e-mail voltar"),
-    p.descadastro && t("se descadastrar"),
-    p.ganhoOuPerdido && t("o card for para ganho ou perdido"),
+    p.respondeu && t("reply"),
+    p.bounce && t("the email bounces"),
+    p.descadastro && t("unsubscribes"),
+    p.ganhoOuPerdido && t("the card moves to won or lost"),
   ].filter(Boolean) as string[];
   return (
     <button
@@ -387,10 +387,10 @@ function CartaoDoFim({
     >
       <StopCircle size={16} aria-hidden className="mt-0.5 shrink-0 text-text-subtle" />
       <span>
-        <span className="block font-semibold text-text">{t("Fim da cadência")}</span>
+        <span className="block font-semibold text-text">{t("End of sequence")}</span>
         {motivos.length > 0 && (
           <>
-            {t("Para antes se o lead")} {motivos.join(", ")}.
+            {t("Stop early if the lead")} {motivos.join(", ")}.
           </>
         )}
       </span>

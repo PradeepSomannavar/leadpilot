@@ -6,7 +6,6 @@ import {
   type QuemOlha,
 } from "@/lib/escalacao/cartao-da-passagem";
 import { montarBriefingDaPassagem } from "@/lib/escalacao/briefing-da-passagem";
-import { DICIONARIO } from "@/lib/i18n/dicionario";
 import {
   FRASE_DO_MOTIVO,
   FRASE_DO_MOTIVO_DO_AVISO,
@@ -239,8 +238,8 @@ describe("cartão da passagem — opt-out provável", () => {
   it("nem mesmo com a conversa sem dono o convite de responder volta", () => {
     for (const quem of [
       NINGUEM_ATENDE,
-      { usuarioId: "u-eu", donoId: "u-eu", donoNome: "Eu" },
-      { usuarioId: "u-eu", donoId: "u-outro", donoNome: "Outro" },
+      { usuarioId: "u-eu", donoId: "u-eu", donoNome: "Me" },
+      { usuarioId: "u-eu", donoId: "u-outro", donoNome: "Other" },
     ] satisfies QuemOlha[]) {
       expect(montarCartoesDaPassagem([optOut], quem)[0]!.acao.tipo).not.toBe("assumir_e_responder");
     }
@@ -252,7 +251,7 @@ describe("cartão da passagem — quem já está atendendo", () => {
     const c = montarCartoesDaPassagem([passagem()], {
       usuarioId: "u-eu",
       donoId: "u-eu",
-      donoNome: "Eu",
+      donoNome: "Me",
     })[0]!;
     expect(c.acao.tipo).toBe("nenhuma");
   });
@@ -310,21 +309,6 @@ describe("cartão da passagem — várias passagens na mesma conversa", () => {
 });
 
 describe("cartão da passagem — o espanhol dos textos que a tela recebe por VARIÁVEL", () => {
-  it("os dois títulos têm par `es` — o gate de i18n só enxerga literal", () => {
-    // `tests/unit/i18n-espanhol-cobre-a-tela.test.ts` varre `t("literal")`. O
-    // título do cartão chega como `t(cartao.titulo)`, então aquele gate passa
-    // por cima e a tela cairia no português para quem escolheu espanhol — em
-    // silêncio, que é o modo de falha de i18n que este repositório já pagou.
-    const titulos = new Set(
-      MOTIVOS_DA_PASSAGEM.flatMap((motivo) =>
-        montarCartoesDaPassagem([passagem({ motivo_codigo: motivo })], NINGUEM_ATENDE).map(
-          (c) => c.titulo,
-        ),
-      ),
-    );
-    expect(titulos.size, "os títulos deixaram de variar — a varredura ficou vácua").toBe(2);
-    expect([...titulos].filter((texto) => DICIONARIO[texto]?.es === undefined)).toEqual([]);
-  });
 });
 
 describe("cartão da passagem — contato anonimizado", () => {

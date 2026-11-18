@@ -29,11 +29,11 @@ export function buildAvisoDeTrocaDeEmail(opts: AvisoDeTrocaDeEmailOpcoes): {
   text: string;
 } {
   const t = (texto: string) => traduzir(texto, opts.idioma);
-  const subject = t("O e-mail de login da sua conta foi trocado");
-  const quando = t("O e-mail de login da sua conta foi trocado pelo administrador da plataforma em {data}.")
+  const subject = t("Your account's login email was changed");
+  const quando = t("Your account's login email was changed by the platform administrator on {data}.")
     .replace("{data}", opts.data);
-  const oQueFazer = t("Se você não reconhece a mudança, fale com o administrador da sua empresa.");
-  const deAgoraEmDiante = t("Este endereço deixa de receber os e-mails de acesso desta conta.");
+  const oQueFazer = t("If you don't recognize the change, talk to your company's administrator.");
+  const deAgoraEmDiante = t("This address will no longer receive this account's access emails.");
 
   const logo = opts.marca.logoUrl
     ? `<p style="margin:0 0 24px"><img src="${escapeHtml(opts.marca.logoUrl)}" alt="${escapeHtml(opts.marca.nome)}" height="40" style="height:40px;width:auto;max-width:200px;border:0;display:block"></p>`

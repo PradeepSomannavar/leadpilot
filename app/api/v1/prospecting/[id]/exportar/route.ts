@@ -170,7 +170,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   // A situação sai no idioma da ORGANIZAÇÃO, a mesma régua do que a prospecção
   // manda para fora (`lib/prospecting/idioma.ts`); os nomes das colunas ficam
   // como o importador os reconhece.
-  const idioma: Idioma = quem === "todas" ? await idiomaDaOrganizacao(db, org) : "pt-BR";
+  const idioma: Idioma = quem === "todas" ? await idiomaDaOrganizacao(db, org) : "en";
   const csv = csvDaLista(saem, {
     comSituacao: quem === "todas",
     rotuloDaSituacao: (s) => traduzir(s, idioma),

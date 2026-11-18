@@ -54,13 +54,13 @@ export function TagReportClient() {
 
   const seletor = (
     <Select value={String(dias)} onValueChange={(v) => setDias(Number(v))}>
-      <SelectTrigger className="w-44" aria-label={t("Período")}>
+      <SelectTrigger className="w-44" aria-label={t("Period")}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
         {PERIODOS.map((p) => (
           <SelectItem key={p} value={String(p)}>
-            {t("Últimos")} {p} {t("dias")}
+            {t("Latest")} {p} {t("days")}
           </SelectItem>
         ))}
       </SelectContent>
@@ -71,7 +71,7 @@ export function TagReportClient() {
     return (
       <div className="flex flex-col gap-6">
         {seletor}
-        <p className="text-sm text-muted-foreground">{t("Carregando…")}</p>
+        <p className="text-sm text-muted-foreground">{t("Loading…")}</p>
       </div>
     );
   }
@@ -80,7 +80,7 @@ export function TagReportClient() {
     return (
       <div className="flex flex-col gap-6">
         {seletor}
-        <p className="text-sm text-destructive">{t("Erro ao carregar o relatório.")}</p>
+        <p className="text-sm text-destructive">{t("Error loading the report.")}</p>
       </div>
     );
   }
@@ -99,13 +99,13 @@ export function TagReportClient() {
           icon={Tag}
           headline={
             motivo === "nenhuma_etiqueta_em_uso"
-              ? t("Nenhuma etiqueta em uso")
-              : t("Nenhuma conversa com etiqueta neste período")
+              ? t("No tags in use")
+              : t("No tagged conversations in this period")
           }
           subcopy={t(
-            "Aplique etiquetas às conversas ou aumente o período — é por etiqueta que se vê qual assunto ocupa a operação.",
+            "Apply tags to conversations or widen the period — tags are how you see which topic takes up operations.",
           )}
-          primary={{ label: t("Ver conversas"), href: "/app/inbox" }}
+          primary={{ label: t("View conversations"), href: "/app/inbox" }}
         />
       </div>
     );
@@ -117,24 +117,24 @@ export function TagReportClient() {
         {seletor}
         <p className="text-sm text-muted-foreground" data-testid="total-de-etiquetagens">
           {total_etiquetagens}{" "}
-          {total_etiquetagens === 1 ? t("etiquetagem") : t("etiquetagens")}
+          {total_etiquetagens === 1 ? t("tagging") : t("taggings")}
         </p>
       </div>
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">{t("O que mais ocupou a operação")}</CardTitle>
+          <CardTitle className="text-base">{t("What took up operations the most")}</CardTitle>
         </CardHeader>
         <CardContent>
           <Table data-testid="tabela-por-etiqueta" className="max-md:block">
             <TableHeader className="max-md:hidden">
               <TableRow>
-                <TableHead>{t("Etiqueta")}</TableHead>
-                <TableHead className="text-right">{t("Conversas")}</TableHead>
-                <TableHead className="text-right">{t("Abertas")}</TableHead>
-                <TableHead className="text-right">{t("Resolvidas")}</TableHead>
-                <TableHead className="text-right">{t("Espera média")}</TableHead>
-                <TableHead className="w-44">{t("Fatia")}</TableHead>
+                <TableHead>{t("Tag")}</TableHead>
+                <TableHead className="text-right">{t("Conversations")}</TableHead>
+                <TableHead className="text-right">{t("Open")}</TableHead>
+                <TableHead className="text-right">{t("Resolved")}</TableHead>
+                <TableHead className="text-right">{t("Average wait")}</TableHead>
+                <TableHead className="w-44">{t("Share")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody className="max-md:block">
@@ -159,16 +159,16 @@ export function TagReportClient() {
                       {linha.etiqueta}
                     </Link>
                   </TableCell>
-                  <TableCell data-rotulo={t("Conversas")} className={CELULA_DE_NUMERO}>
+                  <TableCell data-rotulo={t("Conversations")} className={CELULA_DE_NUMERO}>
                     {linha.conversas}
                   </TableCell>
-                  <TableCell data-rotulo={t("Abertas")} className={CELULA_DE_NUMERO}>
+                  <TableCell data-rotulo={t("Open")} className={CELULA_DE_NUMERO}>
                     {linha.abertas}
                   </TableCell>
-                  <TableCell data-rotulo={t("Resolvidas")} className={CELULA_DE_NUMERO}>
+                  <TableCell data-rotulo={t("Resolved")} className={CELULA_DE_NUMERO}>
                     {linha.resolvidas}
                   </TableCell>
-                  <TableCell data-rotulo={t("Espera média")} className={CELULA_DE_NUMERO}>
+                  <TableCell data-rotulo={t("Average wait")} className={CELULA_DE_NUMERO}>
                     {esperaLegivel(linha.espera_media_segundos)}
                   </TableCell>
                   <TableCell className="max-md:col-span-2 max-md:px-0">
@@ -193,7 +193,7 @@ export function TagReportClient() {
               {/* A tabela é AGREGADA: o corte não encurta uma lista, ele
                   deixa de fora as conversas mais antigas da conta (a rota
                   lê por service_started_at desc até o teto de páginas). */}
-              {t("O período passou do limite de leitura: os números contam só as conversas mais recentes.")}
+              {t("The period exceeded the read limit: the numbers count only the most recent conversations.")}
             </p>
           )}
         </CardContent>

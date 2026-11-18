@@ -75,7 +75,7 @@ export function AbrirConversaDoLead({ contactId, phone, variante = "card" }: Pro
   // que o clique NÃO vá ao servidor nesse caso, e que o motivo apareça.
   const podeAbrir = telefone.length > 0;
   const semTelefone = t(
-    "Sem telefone no contato: cadastre um telefone para abrir a conversa.",
+    "No phone on the contact: add a phone to open the conversation.",
   );
 
   if (!temAlvo) return null;
@@ -97,14 +97,14 @@ export function AbrirConversaDoLead({ contactId, phone, variante = "card" }: Pro
         error?: { message?: string };
       };
       if (!res.ok || !json.data?.conversation_id) {
-        throw new Error(json.error?.message ?? t("Não foi possível abrir a conversa."));
+        throw new Error(json.error?.message ?? t("Couldn't open the conversation."));
       }
       // O quadro é a fonte do card E do dossiê: sem invalidar, a linha continuaria
       // oferecendo "Abrir conversa" sobre uma conversa que acabou de nascer.
       await qc.invalidateQueries({ queryKey: ["board"] });
       router.push(`/app/inbox?id=${json.data.conversation_id}`);
     } catch (err) {
-      toast.error(err instanceof Error ? t(err.message) : t("Não foi possível abrir a conversa."));
+      toast.error(err instanceof Error ? t(err.message) : t("Couldn't open the conversation."));
     } finally {
       setAbrindo(false);
     }
@@ -117,17 +117,17 @@ export function AbrirConversaDoLead({ contactId, phone, variante = "card" }: Pro
         onClick={() => void abrir()}
         disabled={!podeAbrir || abrindo}
         aria-busy={abrindo}
-        title={podeAbrir ? t("Abrir conversa no Inbox") : semTelefone}
+        title={podeAbrir ? t("Open conversation in Inbox") : semTelefone}
         className="group mt-3 flex w-full items-center gap-2.5 rounded-md border border-border bg-muted/40 px-3 py-2 text-left transition-colors hover:border-primary/40 hover:bg-muted disabled:cursor-not-allowed disabled:opacity-70"
       >
         <ChatCircle size={16} weight="regular" className="shrink-0 text-text-muted" aria-hidden />
         <span className="min-w-0 flex-1">
           <span className="block text-xs font-medium text-text">
             {abrindo
-              ? t("Abrindo…")
+              ? t("Opening…")
               : podeAbrir
-                ? t("Abrir conversa no Inbox")
-                : t("Abrir conversa")}
+                ? t("Open conversation in Inbox")
+                : t("Open conversation")}
           </span>
           {!podeAbrir && (
             <span className="block text-[11px] text-text-muted">{semTelefone}</span>
@@ -157,7 +157,7 @@ export function AbrirConversaDoLead({ contactId, phone, variante = "card" }: Pro
       onPointerDown={(e) => e.stopPropagation()}
       disabled={!podeAbrir || abrindo}
       aria-busy={abrindo}
-      title={podeAbrir ? t("Abrir conversa no Inbox") : semTelefone}
+      title={podeAbrir ? t("Open conversation in Inbox") : semTelefone}
       className={cn(
         "group/conversa mt-1 flex w-full items-center gap-1.5 rounded-md px-1 py-0.5 text-left text-[11px]",
         "transition-colors",
@@ -168,11 +168,11 @@ export function AbrirConversaDoLead({ contactId, phone, variante = "card" }: Pro
       )}
     >
       <ChatCircle size={12} weight="regular" className="shrink-0" aria-hidden />
-      <span>{abrindo ? t("Abrindo…") : t("Abrir conversa")}</span>
+      <span>{abrindo ? t("Opening…") : t("Open conversation")}</span>
       {!podeAbrir && (
         // O motivo visível: `title` some para quem não tem mouse, e o leitor de
         // tela não anuncia botão desabilitado.
-        <span className="ml-auto shrink-0 text-text-muted">{t("sem telefone")}</span>
+        <span className="ml-auto shrink-0 text-text-muted">{t("no phone")}</span>
       )}
     </button>
   );

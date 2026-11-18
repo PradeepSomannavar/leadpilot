@@ -17,7 +17,7 @@ import { describe, expect, it, vi } from "vitest";
 import { ContactDetailClient } from "@/app/app/contacts/[id]/_client";
 import type { Contact } from "@/lib/types/contacts";
 
-const ORG = { orgId: "org-1", name: "Loja", role: "admin", cliente_pela_agenda: false };
+const ORG = { orgId: "org-1", name: "Store", role: "admin", cliente_pela_agenda: false };
 const USER = { id: "u-1", is_platform_admin: false, support: null };
 
 vi.mock("@/hooks/auth/AuthProvider", () => ({
@@ -75,7 +75,7 @@ const BASE = {
 
 let contato: Contact = BASE;
 
-const FRASE = "A plataforma não informa o posicionamento de cada clique em anúncio.";
+const FRASE = "The platform doesn't report the placement of each ad click.";
 
 /**
  * `source` acompanha o caminho de entrada como a produção grava:
@@ -113,12 +113,12 @@ describe("a ficha do contato mostra a origem da campanha", () => {
       utm_term: "exemplo",
       google_customer_id: "1234567890",
     }, "google_ads");
-    expect(valorDe("Origem")).toBe("google_ads");
-    expect(valorDe("Campanha")).toBe("Campanha de pesquisa (301)");
-    expect(valorDe("Grupo de anúncios")).toBe("502");
-    expect(valorDe("Anúncio")).toBe("Anúncio A (704)");
-    expect(valorDe("Palavra-chave")).toBe("exemplo");
-    expect(valorDe("Conta do Google Ads")).toBe("1234567890");
+    expect(valorDe("Source")).toBe("google_ads");
+    expect(valorDe("Campaign")).toBe("Campanha de pesquisa (301)");
+    expect(valorDe("Ad group")).toBe("502");
+    expect(valorDe("Ad")).toBe("Anúncio A (704)");
+    expect(valorDe("Keyword")).toBe("exemplo");
+    expect(valorDe("Google Ads account")).toBe("1234567890");
   });
 
   it("link do site: a origem é a fonte da campanha, e os quatro níveis aparecem", () => {
@@ -135,32 +135,32 @@ describe("a ficha do contato mostra a origem da campanha", () => {
       "site",
     );
 
-    expect(valorDe("Origem")).toBe("instagram");
-    expect(valorDe("Campanha")).toBe("black-friday");
-    expect(valorDe("Conjunto")).toBe("publico-quente");
-    expect(valorDe("Anúncio")).toBe("video-01");
-    expect(valorDe("Posicionamento")).toBe("stories");
+    expect(valorDe("Source")).toBe("instagram");
+    expect(valorDe("Campaign")).toBe("black-friday");
+    expect(valorDe("Ad set")).toBe("publico-quente");
+    expect(valorDe("Ad")).toBe("video-01");
+    expect(valorDe("Placement")).toBe("stories");
     expect(screen.queryByText(FRASE)).toBeNull();
   });
 
   it("clique em anúncio sem posicionamento: a ficha diz que a plataforma não informa", () => {
     abrirFicha({ ad_platform: "meta_ads", ad_title: "Promoção de verão" }, "meta_ads");
 
-    expect(valorDe("Anúncio")).toBe("Promoção de verão");
+    expect(valorDe("Ad")).toBe("Promoção de verão");
     expect(screen.getByText(FRASE)).toBeInTheDocument();
   });
 
   it("contato que não veio de campanha: a coluna `source`, e nenhum nível vazio", () => {
     abrirFicha({});
 
-    expect(valorDe("Origem")).toBe("whatsapp");
-    for (const nivel of ["Campanha", "Conjunto", "Anúncio", "Posicionamento"]) {
+    expect(valorDe("Source")).toBe("whatsapp");
+    for (const nivel of ["Campaign", "Ad set", "Ad", "Placement"]) {
       expect(valorDe(nivel), nivel).toBeNull();
     }
     expect(screen.queryByText(FRASE)).toBeNull();
   });
 
-  const AVISO = "Provável: deduzida pelo horário do clique. A mensagem chegou sem o código do link.";
+  const AVISO = "Likely: inferred from the click time. The message arrived without the link's code.";
 
   it("origem deduzida pelo horário do clique: a ficha avisa que é dedução", () => {
     abrirFicha(
@@ -173,12 +173,12 @@ describe("a ficha do contato mostra a origem da campanha", () => {
       "site",
     );
     expect(screen.getByText(AVISO)).toBeInTheDocument();
-    expect(valorDe("Campanha")).toBe("Landing · Verão");
+    expect(valorDe("Campaign")).toBe("Landing · Verão");
   });
 
   it("a mesma origem vinda do código não ganha o aviso", () => {
     abrirFicha({ ad_platform: "site", utm_source: "site", utm_campaign: "Landing · Verão" }, "site");
-    expect(valorDe("Campanha")).toBe("Landing · Verão");
+    expect(valorDe("Campaign")).toBe("Landing · Verão");
     expect(screen.queryByText(AVISO)).toBeNull();
   });
 });

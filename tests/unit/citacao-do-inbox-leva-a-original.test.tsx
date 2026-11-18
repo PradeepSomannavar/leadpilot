@@ -126,7 +126,7 @@ const original = Element.prototype.scrollIntoView;
 
 /** O clique no trecho citado — o mesmo alvo em toda a tela (uma citação por teste). */
 function clicarNaCitacao() {
-  fireEvent.click(screen.getByRole("button", { name: "Ir para a mensagem citada" }));
+  fireEvent.click(screen.getByRole("button", { name: "Go to the quoted message" }));
 }
 
 /** Os elementos que receberam `scrollIntoView`, como atributo de identidade. */
@@ -202,8 +202,8 @@ describe("Inbox: clicar na mensagem citada leva até a original", () => {
 
     // O fio continua desenhado mesmo sem a original carregada: sem ele não
     // haveria o que clicar, e o item 2 do pedido não teria como existir.
-    expect(screen.getByRole("button", { name: "Ir para a mensagem citada" })).toBeInTheDocument();
-    expect(screen.getByText("Toque para carregar a original")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Go to the quoted message" })).toBeInTheDocument();
+    expect(screen.getByText("Tap to load the original")).toBeInTheDocument();
 
     clicarNaCitacao();
 
@@ -214,7 +214,7 @@ describe("Inbox: clicar na mensagem citada leva até a original", () => {
       container.querySelector('[data-message-id="m-velha"]')?.getAttribute("data-destacada"),
     ).toBe("true");
     // A original carregada toma o lugar do rótulo genérico.
-    expect(screen.queryByText("Toque para carregar a original")).toBeNull();
+    expect(screen.queryByText("Tap to load the original")).toBeNull();
   });
 
   it("com a original apagada (linha ainda existe), o clique alcança e não quebra", async () => {
@@ -236,7 +236,7 @@ describe("Inbox: clicar na mensagem citada leva até a original", () => {
     const { container } = render(<ChatThread conversationId="c-1" />, { wrapper });
 
     // O fio permanece (a citação some, a resposta não) e continua clicável.
-    expect(screen.getByText("Esta mensagem foi apagada")).toBeInTheDocument();
+    expect(screen.getByText("This message was deleted")).toBeInTheDocument();
 
     clicarNaCitacao();
 
@@ -260,7 +260,7 @@ describe("Inbox: clicar na mensagem citada leva até a original", () => {
     clicarNaCitacao();
 
     await waitFor(() =>
-      expect(aviso.info).toHaveBeenCalledWith("A mensagem original não está mais na conversa."),
+      expect(aviso.info).toHaveBeenCalledWith("The original message is no longer in the conversation."),
     );
     // Não inventa rolagem para um alvo que não existe.
     expect(alvosDaRolagem()).not.toContain("m-fantasma");

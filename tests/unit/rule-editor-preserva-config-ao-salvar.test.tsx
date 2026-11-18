@@ -47,7 +47,7 @@ vi.mock("@/hooks/webhooks/useWebhookSources", () => ({
   usePipelines: () => ({
     data: {
       data: [
-        { id: "funil-1", name: "Funil de vendas", is_default: true, settings: null },
+        { id: "funil-1", name: "Sales pipeline", is_default: true, settings: null },
         { id: "funil-2", name: "Pós-venda", is_default: false, settings: null },
       ],
     },
@@ -62,7 +62,7 @@ vi.mock("@/hooks/webhooks/useWebhookSources", () => ({
               pipelineId === "funil-2"
                 ? [{ id: "etapa-20", name: "Onboarding" }]
                 : [
-                    { id: "etapa-2", name: "Proposta" },
+                    { id: "etapa-2", name: "Proposal" },
                     { id: "etapa-9", name: "Fechamento" },
                   ],
           },
@@ -111,7 +111,7 @@ function montar(rule: AutomationRuleRow) {
 }
 
 async function salvar() {
-  fireEvent.click(await screen.findByRole("button", { name: "Salvar alterações" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Save changes" }));
   await waitFor(() => expect(h.atualizar).toHaveBeenCalledTimes(1));
   return h.atualizar.mock.calls[0]![0] as { id: string; trigger_config: Record<string, unknown> };
 }
@@ -149,7 +149,7 @@ describe("salvar a regra de etapa parada não perde o filtro", () => {
     // Sem este caso, um payload que ignorasse o formulário e devolvesse a
     // configuração guardada inteira passaria no caso acima.
     montar(REGRA_DA_ETAPA);
-    fireEvent.change(screen.getByLabelText("Depois de N dias"), { target: { value: "30" } });
+    fireEvent.change(screen.getByLabelText("After N days"), { target: { value: "30" } });
 
     const payload = await salvar();
 
@@ -175,8 +175,8 @@ describe("a tela desenha o funil e a etapa do gatilho de tempo", () => {
   it("⭐ escolher funil e etapa pela tela grava os dois no trigger_config", async () => {
     montar(SEM_FILTRO);
 
-    await escolherNoSelect("Funil", "Funil de vendas");
-    await escolherNoSelect("Etapa", "Proposta");
+    await escolherNoSelect("Pipeline", "Sales pipeline");
+    await escolherNoSelect("Stage", "Proposal");
 
     const payload = await salvar();
 
@@ -195,7 +195,7 @@ describe("a tela desenha o funil e a etapa do gatilho de tempo", () => {
     };
     montar(REGRA_SILENCIO);
 
-    await escolherNoSelect("Funil", "Funil de vendas");
+    await escolherNoSelect("Pipeline", "Sales pipeline");
 
     const payload = await salvar();
 
@@ -206,14 +206,14 @@ describe("a tela desenha o funil e a etapa do gatilho de tempo", () => {
   it("abrir uma regra com filtro MOSTRA o filtro gravado (não inventa nem esconde)", async () => {
     montar(REGRA_DA_ETAPA);
 
-    expect(screen.getByRole("combobox", { name: "Funil" })).toHaveTextContent("Funil de vendas");
-    expect(screen.getByRole("combobox", { name: "Etapa" })).toHaveTextContent("Proposta");
+    expect(screen.getByRole("combobox", { name: "Pipeline" })).toHaveTextContent("Sales pipeline");
+    expect(screen.getByRole("combobox", { name: "Stage" })).toHaveTextContent("Proposal");
   });
 
   it("⭐ 'Todos os funis' limpa o recorte: funil e etapa voltam a `null`", async () => {
     montar(REGRA_DA_ETAPA);
 
-    await escolherNoSelect("Funil", "Todos os funis");
+    await escolherNoSelect("Pipeline", "All pipelines");
 
     const payload = await salvar();
 
@@ -226,10 +226,10 @@ describe("a tela desenha o funil e a etapa do gatilho de tempo", () => {
     // casar com zero leads, em silêncio. A lista acompanha o funil escolhido.
     montar(REGRA_DA_ETAPA);
 
-    await escolherNoSelect("Funil", "Pós-venda");
-    fireEvent.click(screen.getByRole("combobox", { name: "Etapa" }));
+    await escolherNoSelect("Pipeline", "Pós-venda");
+    fireEvent.click(screen.getByRole("combobox", { name: "Stage" }));
     expect(await screen.findByRole("option", { name: "Onboarding" })).toBeInTheDocument();
-    expect(screen.queryByRole("option", { name: "Proposta" }), "listou etapa de outro funil").toBeNull();
+    expect(screen.queryByRole("option", { name: "Proposal" }), "listou etapa de outro funil").toBeNull();
     fireEvent.click(screen.getByRole("option", { name: "Onboarding" }));
 
     const payload = await salvar();
@@ -241,7 +241,7 @@ describe("a tela desenha o funil e a etapa do gatilho de tempo", () => {
   it("trocar de funil sem escolher etapa grava a etapa como `null`, nunca a do funil anterior", async () => {
     montar(REGRA_DA_ETAPA);
 
-    await escolherNoSelect("Funil", "Pós-venda");
+    await escolherNoSelect("Pipeline", "Pós-venda");
 
     const payload = await salvar();
 
@@ -253,7 +253,7 @@ describe("a tela desenha o funil e a etapa do gatilho de tempo", () => {
     // O par do caso acima: limpar só a etapa não pode levar o funil junto.
     montar(REGRA_DA_ETAPA);
 
-    await escolherNoSelect("Etapa", "Qualquer etapa");
+    await escolherNoSelect("Stage", "Any stage");
 
     const payload = await salvar();
 
@@ -271,7 +271,7 @@ describe("a tela desenha o funil e a etapa do gatilho de tempo", () => {
  * merge do `configAoSalvarDaTela` com o `true` que estava guardado.
  */
 describe("a gaveta do contato novo grava o limite de uma vez por contato", () => {
-  const CAIXA = "Rodar no máximo uma vez por contato";
+  const CAIXA = "Run at most once per contact";
   const REGRA_DO_CONTATO_NOVO: AutomationRuleRow = {
     ...REGRA_DA_ETAPA,
     name: "Boas-vindas ao contato novo",

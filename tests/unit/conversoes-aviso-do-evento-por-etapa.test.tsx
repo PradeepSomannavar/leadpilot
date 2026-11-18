@@ -86,7 +86,7 @@ function abrir(metaEvent: EventoDaMeta, conexaoDireta: boolean, enabled = true) 
     <RegrasDeConversaoMeta
       etapas={[ETAPA]}
       regras={[regra(metaEvent, enabled)]}
-      idioma="pt-BR"
+      idioma="en"
       conexaoDireta={conexaoDireta}
     />,
   );
@@ -100,7 +100,7 @@ describe("Lead qualificado e Viu o conteúdo saem pelo canal (27/10/2026)", () =
     (evento) => {
       abrir(evento, false);
       // Não vacuidade: a regra ligada está na tela com o evento escolhido.
-      expect(screen.getByLabelText("Evento enviado à Meta")).toHaveValue(evento);
+      expect(screen.getByLabelText("Event sent to Meta")).toHaveValue(evento);
       expect(aviso(), `avisou que ${evento} não sai pelo canal, e ele sai`).toBeNull();
     },
   );
@@ -114,7 +114,7 @@ describe("o aviso do evento que não sai pelo canal (#2457)", () => {
     // ligada — sem isto, o aviso poderia estar ausente por o componente não ter
     // renderizado nada.
     expect(screen.getByTestId("regras-meta-por-etapa")).toBeInTheDocument();
-    expect(screen.getByLabelText("Evento enviado à Meta")).toBeInTheDocument();
+    expect(screen.getByLabelText("Event sent to Meta")).toBeInTheDocument();
 
     const caixa = aviso();
     expect(caixa, "o aviso do evento fora do canal não foi desenhado").not.toBeNull();

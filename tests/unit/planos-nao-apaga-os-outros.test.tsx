@@ -32,7 +32,7 @@ function plano(id: string, nome: string) {
     passos: [
       {
         ordem: 1,
-        titulo: "Ligar",
+        titulo: "Turn on",
         descricao: null,
         vence_em_dias: 1,
         prioridade: "medium" as const,
@@ -64,14 +64,14 @@ describe("Tarefas › Planos não grava uma lista que a tela não leu", () => {
     montar();
 
     await screen.findByText(/Não foi possível carregar os planos/);
-    expect(screen.queryByText("Nenhum plano cadastrado ainda.")).toBeNull();
+    expect(screen.queryByText("No plans registered yet.")).toBeNull();
 
-    const novo = screen.getByRole("button", { name: "Novo plano" });
+    const novo = screen.getByRole("button", { name: "New plan" });
     expect(novo).toBeDisabled();
 
     // Mesmo se o clique chegar, nada é enviado.
     fireEvent.click(novo);
-    expect(screen.queryByLabelText("Nome do plano")).toBeNull();
+    expect(screen.queryByLabelText("Plan name")).toBeNull();
     expect(apiClient.patch).not.toHaveBeenCalled();
   });
 
@@ -79,7 +79,7 @@ describe("Tarefas › Planos não grava uma lista que a tela não leu", () => {
     vi.mocked(apiClient.get).mockReturnValue(new Promise(() => undefined) as never);
     montar();
 
-    expect(screen.getByRole("button", { name: "Novo plano" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "New plan" })).toBeDisabled();
   });
 
   it("controle: com a lista lida, excluir um plano preserva o outro", async () => {
@@ -89,9 +89,9 @@ describe("Tarefas › Planos não grava uma lista que a tela não leu", () => {
     montar();
 
     await screen.findByText("Plano A");
-    expect(screen.getByRole("button", { name: "Novo plano" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "New plan" })).toBeEnabled();
 
-    fireEvent.click(screen.getAllByRole("button", { name: "Excluir" })[0]!);
+    fireEvent.click(screen.getAllByRole("button", { name: "Delete" })[0]!);
     await waitFor(() => expect(apiClient.patch).toHaveBeenCalledTimes(1));
     const [, corpo] = vi.mocked(apiClient.patch).mock.calls[0]!;
     expect((corpo as { planos: Array<{ id: string }> }).planos.map((p) => p.id)).toEqual(["b"]);

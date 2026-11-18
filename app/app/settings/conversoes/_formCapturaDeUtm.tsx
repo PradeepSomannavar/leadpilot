@@ -29,12 +29,12 @@ import type { Idioma } from "@/lib/i18n/idiomas";
 import type { EstadoDaCaptura } from "@/lib/plataformas-de-anuncio/landing-config";
 
 const ERRO_EM_PORTUGUES: Record<string, string> = {
-  validation_failed: "Confira os campos: algum valor não está no formato esperado.",
-  unauthenticated: "Sua sessão expirou. Entre de novo.",
-  forbidden_tenant: "Você não está em nenhuma organização ativa.",
-  forbidden_role: "Só um administrador da organização pode mudar este endereço.",
-  mfa_required: "Confirme o segundo fator para salvar esta mudança.",
-  erro_ao_gravar: "Não consegui gravar agora. Tente de novo em instantes.",
+  validation_failed: "Check the fields: some value is not in the expected format.",
+  unauthenticated: "Your session expired. Sign in again.",
+  forbidden_tenant: "You're not in any active organization.",
+  forbidden_role: "Only an organization administrator can change this address.",
+  mfa_required: "Confirm your second factor to save this change.",
+  erro_ao_gravar: "Couldn't save right now. Try again in a moment.",
 };
 
 const TEXTO_PADRAO = "Olá! Vim pelo site. [ref:{token}]";
@@ -102,18 +102,18 @@ export function FormularioDeCapturaDeUtm({
       });
 
       if (resultado.ok) {
-        toast.success(t("Endereço de captura salvo."));
+        toast.success(t("Capture address saved."));
         router.refresh();
         return;
       }
-      toast.error(t(ERRO_EM_PORTUGUES[resultado.error] ?? "Não consegui salvar agora."));
+      toast.error(t(ERRO_EM_PORTUGUES[resultado.error] ?? "I couldn't save right now."));
     });
   }
 
   async function copiar() {
     const copiou = await copyToClipboard(urlParaColar);
-    if (copiou) toast.success(t("Endereço copiado."));
-    else toast.error(t("Não foi possível copiar — selecione e copie manualmente."));
+    if (copiou) toast.success(t("Address copied."));
+    else toast.error(t("Couldn't copy — select and copy manually."));
   }
 
   return (
@@ -123,19 +123,19 @@ export function FormularioDeCapturaDeUtm({
           <p className="font-medium">
             {t(
               plataforma === "google"
-                ? "Captura de origem do Google Ads"
-                : "Endereço de captura (sem script na página)",
+                ? "Google Ads source capture"
+                : "Capture address (no script on the page)",
             )}
           </p>
           <p className="text-sm text-muted-foreground">
             {t(
-              "Em vez do link do WhatsApp, o botão da sua página aponta para este endereço. Ele guarda a origem, cria um código curto e abre o WhatsApp com esse código no texto — o visitante não vê nada além do botão de sempre.",
+              "Instead of the WhatsApp link, your page's button points to this address. It stores the source, creates a short code, and opens WhatsApp with that code in the text — the visitor sees nothing beyond the usual button.",
             )}
           </p>
         </div>
 
         <div className="flex flex-col gap-2">
-          <Label htmlFor={`${plataforma}_captura_numero`}>{t("Para qual WhatsApp mandar")}</Label>
+          <Label htmlFor={`${plataforma}_captura_numero`}>{t("Which WhatsApp to send to")}</Label>
           <Input
             id={`${plataforma}_captura_numero`}
             list={`${plataforma}_captura_numeros_conectados`}
@@ -152,14 +152,14 @@ export function FormularioDeCapturaDeUtm({
           </datalist>
           <p className="text-xs text-muted-foreground">
             {t(
-              "Formato internacional, com o código do país. Os números já conectados aparecem como sugestão.",
+              "International format, with the country code. Numbers already connected appear as a suggestion.",
             )}
           </p>
         </div>
 
         <div className="flex flex-col gap-2">
           <Label htmlFor={`${plataforma}_captura_texto`}>
-            {t("Texto que a pessoa vai enviar")}
+            {t("Text the person will send")}
           </Label>
           <Input
             id={`${plataforma}_captura_texto`}
@@ -169,7 +169,7 @@ export function FormularioDeCapturaDeUtm({
           />
           <p className="text-xs text-muted-foreground">
             {t(
-              "Precisa conter o campo do código — é onde o código curto entra antes de abrir o WhatsApp.",
+              "Must contain the code field — that's where the short code goes before opening WhatsApp.",
             )}
           </p>
         </div>
@@ -177,11 +177,11 @@ export function FormularioDeCapturaDeUtm({
         <div className="flex items-center justify-between rounded-md border p-4">
           <div className="flex flex-col gap-1">
             <Label htmlFor={`${plataforma}_captura_habilitada`}>
-              {t("Endereço de captura ligado")}
+              {t("Capture address on")}
             </Label>
             <p className="text-xs text-muted-foreground">
               {t(
-                "Desligar faz o endereço parar de responder. Quem já usa o link do WhatsApp direto não é afetado.",
+                "Turning it off makes the address stop responding. Anyone already using the direct WhatsApp link isn't affected.",
               )}
             </p>
           </div>
@@ -193,11 +193,11 @@ export function FormularioDeCapturaDeUtm({
         </div>
 
         <div className="rounded-md border p-4">
-          <p className="text-sm font-medium">{t("Cole este endereço no botão da sua página")}</p>
+          <p className="text-sm font-medium">{t("Paste this address into your page's button")}</p>
           {plataforma === "google" && (
             <p className="mt-2 text-sm">
               {t(
-                "O botão do site precisa repassar gclid, gbraid ou wbraid recebidos na página. Um endereço fixo sem esses parâmetros não identifica o clique. Mantenha o código na mensagem enviada ao WhatsApp.",
+                "The site button needs to pass along gclid, gbraid, or wbraid received on the page. A fixed address without these parameters doesn't identify the click. Keep the code in the message sent to WhatsApp.",
               )}
             </p>
           )}
@@ -206,21 +206,21 @@ export function FormularioDeCapturaDeUtm({
           </code>
           <p className="mt-2 text-xs text-muted-foreground">
             {t(
-              "Os campos entre chaves são preenchidos pela própria plataforma de anúncio quando você os põe nos parâmetros de URL do anúncio. Se a sua página serve mais de uma campanha, o botão precisa repassar os parâmetros que a página recebeu — sem isso a conversa entra sem origem.",
+              "The fields in braces are filled in by the ad platform itself when you put them in the ad's URL parameters. If your page serves more than one campaign, the button needs to pass along the parameters the page received — without that, the conversation comes in with no source.",
             )}
           </p>
           <Button type="button" variant="outline" className="mt-3" onClick={copiar}>
-            {t("Copiar endereço")}
+            {t("Copy address")}
           </Button>
         </div>
 
         <div className="flex items-center gap-3">
           <Button type="submit" disabled={isPending || !podeSalvar}>
-            {isPending ? t("Salvando…") : t("Salvar endereço de captura")}
+            {isPending ? t("Saving…") : t("Save capture address")}
           </Button>
           {!podeSalvar && (
             <span className="text-xs text-muted-foreground">
-              {t("Informe o número e mantenha o campo do código no texto para poder salvar.")}
+              {t("Enter the number and keep the code field in the text so you can save.")}
             </span>
           )}
         </div>

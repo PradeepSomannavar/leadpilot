@@ -28,14 +28,14 @@ import {
 } from "@/lib/notifications/prefs";
 
 const LABELS: Record<NotifyCategory, string> = {
-  message: "Nova mensagem",
-  lead_assigned: "Lead atribuído a você",
-  lead_won: "Lead ganho",
-  lead_lost: "Lead perdido",
-  mention: "Você foi mencionado",
-  call_inbound: "Ligação recebida",
-  handoff: "A IA passou uma conversa para a equipe",
-  stage_alert: "Negócio entrou numa etapa que avisa",
+  message: "New message",
+  lead_assigned: "Lead assigned to you",
+  lead_won: "Lead won",
+  lead_lost: "Lead lost",
+  mention: "You were mentioned",
+  call_inbound: "Incoming call",
+  handoff: "The AI handed a conversation to the team",
+  stage_alert: "Deal entered a stage that alerts",
 };
 
 export function NotificationPrefsClient() {
@@ -66,27 +66,27 @@ export function NotificationPrefsClient() {
   function textoDaInscricao(r: ResultadoDaInscricao): string | null {
     if (r.situacao === "sem_rede")
       return t(
-        "Não consegui falar com o servidor, então este aparelho não foi inscrito: confira a internet e ligue o Push de novo.",
+        "I couldn't reach the server, so this device wasn't subscribed: check the internet and turn Push on again.",
       );
     if (r.situacao === "recusado")
       return t(
-        "O servidor recusou a inscrição deste aparelho, então os avisos não vão chegar: o interruptor de Push voltou a ficar desligado.",
+        "The server rejected this device's subscription, so alerts won't arrive: the Push switch went back to off.",
       );
     if (r.situacao !== "ignorado" || !ehMotivoDoAparelho(r.motivo)) return null;
     switch (r.motivo) {
       case "sem_service_worker":
         return t(
-          "Este navegador não registrou o service worker dos avisos: com o site fechado, este aparelho não recebe aviso.",
+          "This browser didn't register the alerts service worker: with the site closed, this device doesn't receive alerts.",
         );
       case "sem_vapid":
         return null;
       case "inscricao_incompleta":
         return t(
-          "O navegador não devolveu os dados completos da inscrição de Push deste aparelho, então os avisos não vão chegar: o interruptor voltou a ficar desligado.",
+          "The browser didn't return complete Push subscription data for this device, so alerts won't arrive: the switch went back to off.",
         );
       case "navegador_recusou":
         return t(
-          "O navegador recusou criar a inscrição de Push deste aparelho, então os avisos não vão chegar: o interruptor voltou a ficar desligado.",
+          "The browser refused to create this device's Push subscription, so alerts won't arrive: the switch went back to off.",
         );
     }
   }
@@ -125,7 +125,7 @@ export function NotificationPrefsClient() {
       <table className="w-full text-sm">
         <thead className="border-b">
           <tr>
-            <th className="px-4 py-3 text-left font-medium">{t("Categoria")}</th>
+            <th className="px-4 py-3 text-left font-medium">{t("Category")}</th>
             <th className="px-4 py-3 text-center font-medium">Email</th>
             <th className="px-4 py-3 text-center font-medium">In-app</th>
             <th className="px-4 py-3 text-center font-medium">Push</th>
@@ -139,13 +139,13 @@ export function NotificationPrefsClient() {
                 {cat === "message" && denied ? (
                   <p className="mt-1 text-xs text-muted-foreground">
                     {t(
-                      "O navegador bloqueou as notificações. Libere-as nas configurações do site e recarregue.",
+                      "The browser blocked notifications. Allow them in the site settings and reload.",
                     )}
                   </p>
                 ) : null}
                 {cat === "message" ? (
                   <p className="mt-1 text-xs text-muted-foreground">
-                    {t("Cada aviso liga e desliga sozinho no Push. Desligar todos encerra os avisos deste aparelho fora do app.")}
+                    {t("Each alert turns on and off on its own in Push. Turning them all off ends this device's alerts outside the app.")}
                   </p>
                 ) : null}
                 {cat === linhaDaRecusa && recusaDoPush !== null ? (
@@ -172,7 +172,7 @@ export function NotificationPrefsClient() {
               <td className="px-4 py-3 text-center">
                 {SO_NO_CELULAR.has(cat) ? (
                   // Dentro do app este aviso é o da Central, com som próprio.
-                  <span className="text-muted-foreground" title={t("Dentro do app, este aviso aparece na Central de avisos.")}>
+                  <span className="text-muted-foreground" title={t("Inside the app, this alert shows up in the Alerts center.")}>
                     —
                   </span>
                 ) : (

@@ -37,7 +37,7 @@ export function EditLeadTagForm({
       .filter((s) => s.length > 0);
     const parsed = editLeadTagConfigSchema.safeParse({ tags });
     if (!parsed.success) {
-      setErro(parsed.error.issues[0]?.message ?? t("Configuração inválida."));
+      setErro(parsed.error.issues[0]?.message ?? t("Invalid configuration."));
       return;
     }
     setErro(null);
@@ -46,17 +46,17 @@ export function EditLeadTagForm({
 
   return (
     <div className="space-y-2">
-      <Label htmlFor="edit-lead-tag">{t("Tags para gravar no lead")}</Label>
+      <Label htmlFor="edit-lead-tag">{t("Tags to save on the lead")}</Label>
       <Input
         id="edit-lead-tag"
         value={texto}
-        placeholder={t("ex.: vip, orcamento-aberto")}
+        placeholder={t("e.g.: vip, open-quote")}
         onChange={(e) => gravar(e.target.value)}
         aria-invalid={erro !== null}
       />
       {erro && <p className="text-xs text-error-fg">{erro}</p>}
       <p className="text-xs text-text-muted">
-        {t("Separe por vírgula. Tags que o lead já tem são mantidas e nada é apagado.")}
+        {t("Separate with commas. Tags the lead already has are kept and nothing is deleted.")}
       </p>
     </div>
   );

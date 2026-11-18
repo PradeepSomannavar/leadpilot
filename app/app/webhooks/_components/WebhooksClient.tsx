@@ -47,10 +47,10 @@ export function WebhooksClient({ abaInicial }: { abaInicial?: AbaDosWebhooks }) 
   return (
     <Tabs defaultValue={abaInicial ? ABAS[abaInicial] : "sources"} className="flex-1">
       <TabsList className="h-auto flex-wrap justify-start">
-        <TabsTrigger value="sources">{t("Receber dados")}</TabsTrigger>
-        <TabsTrigger value="capturas">{t("Leads recebidos")}</TabsTrigger>
-        <TabsTrigger value="rules">{t("Automações")}</TabsTrigger>
-        <TabsTrigger value="activity">{t("Atividade")}</TabsTrigger>
+        <TabsTrigger value="sources">{t("Receive data")}</TabsTrigger>
+        <TabsTrigger value="capturas">{t("Leads received")}</TabsTrigger>
+        <TabsTrigger value="rules">{t("Automations")}</TabsTrigger>
+        <TabsTrigger value="activity">{t("Activity")}</TabsTrigger>
       </TabsList>
       <TabsContent value="sources"><SourcesTab /></TabsContent>
       <TabsContent value="capturas"><CapturasTab /></TabsContent>

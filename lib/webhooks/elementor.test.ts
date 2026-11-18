@@ -19,17 +19,17 @@ function envio(over: Record<string, string> = {}): Record<string, string> {
     "form[name]": "form conversao",
     "fields[name][id]": "name",
     "fields[name][type]": "text",
-    "fields[name][title]": "Nome",
+    "fields[name][title]": "Name",
     "fields[name][value]": "Maria Teste",
     "fields[name][required]": "1",
     "fields[email][id]": "email",
     "fields[email][type]": "email",
-    "fields[email][title]": "E-mail",
+    "fields[email][title]": "Email",
     "fields[email][value]": "maria.teste@example.com",
     "fields[email][required]": "1",
-    "fields[Telefone][id]": "Telefone",
+    "fields[Telefone][id]": "Phone",
     "fields[Telefone][type]": "tel",
-    "fields[Telefone][title]": "Telefone",
+    "fields[Telefone][title]": "Phone",
     "fields[Telefone][value]": "11988887777",
     "fields[servico][id]": "servico",
     "fields[servico][type]": "select",
@@ -43,7 +43,7 @@ function envio(over: Record<string, string> = {}): Record<string, string> {
     "fields[idv][required]": "1",
     "fields[message][id]": "message",
     "fields[message][type]": "textarea",
-    "fields[message][title]": "Mensagem",
+    "fields[message][title]": "Message",
     "fields[message][value]": "Quero um orçamento",
     ...over,
   };
@@ -56,7 +56,7 @@ describe("isElementorPayload", () => {
     expect(
       isElementorPayload({
         form: { id: "57e8a20", name: "form conversao" },
-        fields: { name: { id: "name", type: "text", title: "Nome", value: "Maria Teste" } },
+        fields: { name: { id: "name", type: "text", title: "Name", value: "Maria Teste" } },
       }),
     ).toBe(true);
   });
@@ -164,7 +164,7 @@ describe("mapElementorPayload", () => {
   it("lista (checkbox) na forma aninhada é juntada", () => {
     const m = mapElementorPayload({
       fields: {
-        name: { id: "name", type: "text", title: "Nome", value: "Ana" },
+        name: { id: "name", type: "text", title: "Name", value: "Ana" },
         interesses: { id: "interesses", type: "checkbox", title: "Interesses", value: ["a", "b"] },
       },
     });

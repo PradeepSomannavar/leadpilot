@@ -251,7 +251,7 @@ export function wacallsSemConexao(err: unknown): boolean {
 export function wacallsFriendlyError(err: unknown): string {
   const msg = err instanceof Error ? err.message : String(err);
   if (wacallsSemConexao(err)) {
-    return "O número de voz está sem conexão com o WhatsApp neste momento. Aguarde alguns segundos e tente de novo; se continuar, desconecte o número e pareie de novo em Configurações › Canais.";
+    return "The voice number is disconnected from WhatsApp right now. Wait a few seconds and try again; if it continues, disconnect the number and pair it again in Settings › Channels.";
   }
   if (msg.includes("wacalls_401") || msg.includes("wacalls_403")) {
     return "O serviço de chamada de voz recusou a credencial deste servidor. Confira WACALLS_API_TOKEN.";

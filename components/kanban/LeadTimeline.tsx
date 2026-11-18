@@ -72,7 +72,7 @@ function Linha({ item, aoVivo }: { item: TimelineItemView; aoVivo?: boolean }) {
             // O que chegou AGORA fica marcado: sem isto ele entraria na lista
             // idêntico ao resto e a chegada seria indistinguível do histórico.
             <span className="ml-1.5 text-[10px] uppercase tracking-wide text-accent">
-              {t("agora")}
+              {t("now")}
             </span>
           )}
         </p>
@@ -99,7 +99,7 @@ export function LeadTimeline({ itens, chegouAoVivo, isLoading, isError }: Props)
   const blocos = agrupaTimeline(itens, chegouAoVivo);
 
   if (isLoading) {
-    return <p className="py-4 text-xs text-text-muted">{t("Carregando a linha do tempo…")}</p>;
+    return <p className="py-4 text-xs text-text-muted">{t("Loading the timeline…")}</p>;
   }
   // TRÊS estados, não dois: "não consegui ler" é diferente de "não há nada".
   // Transformar erro em lista vazia diria ao usuário que o lead não tem
@@ -107,14 +107,14 @@ export function LeadTimeline({ itens, chegouAoVivo, isLoading, isError }: Props)
   if (isError) {
     return (
       <p className="py-4 text-xs text-warning-fg">
-        {t("Não consegui carregar a linha do tempo. Tente de novo em instantes.")}
+        {t("I couldn't load the timeline. Try again in a moment.")}
       </p>
     );
   }
   if (itens.length === 0) {
     return (
       <p className="py-4 text-xs text-text-muted">
-        {t("Nada aconteceu com este negócio ainda.")}
+        {t("Nothing has happened with this deal yet.")}
       </p>
     );
   }
@@ -150,7 +150,7 @@ export function LeadTimeline({ itens, chegouAoVivo, isLoading, isError }: Props)
                     alguém fez aquilo. */}
                 <span aria-hidden className="mt-1 h-2 w-0.5 shrink-0 bg-border" />
                 <span className="first-letter:uppercase">{b.rotulo}</span>
-                <span className="text-text-muted">· {b.itens.length} {t("ações")}</span>
+                <span className="text-text-muted">· {b.itens.length} {t("actions")}</span>
                 <span aria-hidden className="ml-auto text-[10px]">
                   {aberto ? "−" : "+"}
                 </span>
@@ -195,7 +195,7 @@ export function LeadTimeline({ itens, chegouAoVivo, isLoading, isError }: Props)
             >
               <Marcador item={primeiro} />
               <span>
-                {nome} · {b.itens.length} {t("ações")}
+                {nome} · {b.itens.length} {t("actions")}
               </span>
               <span aria-hidden className="ml-auto text-[10px]">
                 {aberto ? "−" : "+"}

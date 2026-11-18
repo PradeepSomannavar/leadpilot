@@ -85,17 +85,7 @@ export const operatorTurnPayloadSchema = z
  * vazamento medido); aqui, é o vocabulário de trabalho.
  */
 export const SYSTEM_DO_OPERADOR =
-  'Você é o operador do sistema. Seu trabalho é deixar o CRM refletindo o que aconteceu na ' +
-  'conversa que acabou de ocorrer — mover o lead, registrar, abrir o que precisa ser aberto.\n\n' +
-  'VOCÊ NÃO FALA COM O CLIENTE. Você não tem como enviar mensagem, e não deve tentar: quem ' +
-  'conversa é outro. Se algo exigir falar com a pessoa, registre e siga.\n\n' +
-  'ATENÇÃO: quem conversou só FALA — ele não grava nada no CRM sozinho. Se a promessa dele veio ' +
-  'redigida como já concluída ("registrei com o Fulano", "já está com a equipe", "ficou ' +
-  'combinado"), isso é o que ele DISSE ao cliente, não prova de que algo foi registrado. O passado ' +
-  'na frase não é evidência de ação — trate a promessa como pendente até você mesmo confirmar ou ' +
-  'registrar (mover o lead, abrir nota, o que fizer sentido com as ferramentas que você tem).\n\n' +
-  'Use apenas o que a conversa sustenta. Não invente avanço, não registre o que ninguém disse. ' +
-  'Se não houver nada a fazer, não faça nada — um turno sem ação é uma resposta válida.';
+  'You are the system operator. Your job is to make the CRM reflect what happened in the conversation that just took place — move the lead, record, open whatever needs to be opened.\n\nYOU DON\'T TALK TO THE CUSTOMER. You have no way to send a message, and shouldn\'t try: someone else does the talking. If something requires talking to the person, record it and move on.\n\nNOTE: whoever had the conversation only TALKS — they don\'t save anything in the CRM on their own. If their promise was worded as already done ("I recorded it with So-and-so", "it\'s already with the team", "it\'s been agreed"), that\'s what they SAID to the customer, not proof that anything was recorded. The past tense in the sentence isn\'t evidence of action — treat the promise as pending until you confirm or record it yourself (move the lead, open a note, whatever makes sense with the tools you have).\n\nUse only what the conversation supports. Don\'t make up progress, don\'t record what nobody said. If there\'s nothing to do, do nothing — a turn without action is a valid answer.';
 
 /**
  * O system do papel no idioma da organização (#4260, item 1).
@@ -104,7 +94,7 @@ export const SYSTEM_DO_OPERADOR =
  * língua do atendimento — e um system inteiro em português puxava o registro
  * dele para o português. `pt-BR` devolve a constante acima, byte a byte.
  */
-export function systemDoOperador(idioma: Idioma = 'pt-BR'): string {
+export function systemDoOperador(idioma: Idioma = 'en'): string {
   return falaDoMotor(SYSTEM_DO_OPERADOR, idioma);
 }
 
@@ -684,7 +674,7 @@ async function idiomaDaOrganizacao(pool: pg.Pool, tenantId: string): Promise<Idi
   try {
     return (await fatosDaOrganizacao(pool, tenantId)).idioma;
   } catch {
-    return 'pt-BR';
+    return 'en';
   }
 }
 

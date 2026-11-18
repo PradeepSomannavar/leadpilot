@@ -11,18 +11,18 @@ const SP = "America/Sao_Paulo";
 
 describe("diaEMes", () => {
   it("⭐ a data sai no fuso da empresa: 02:30 UTC de 06/10 é 05/10 em São Paulo", () => {
-    expect(diaEMes(MEIA_NOITE_E_MEIA_UTC, "pt-BR", SP)).toBe("05/10");
-    expect(diaEMes(MEIA_NOITE_E_MEIA_UTC, "pt-BR", "UTC")).toBe("06/10");
+    expect(diaEMes(MEIA_NOITE_E_MEIA_UTC, "en", SP)).toBe("05/10");
+    expect(diaEMes(MEIA_NOITE_E_MEIA_UTC, "en", "UTC")).toBe("06/10");
   });
 
   it("fuso inválido gravado na empresa (ou nenhum) cai no de São Paulo", () => {
-    expect(diaEMes(MEIA_NOITE_E_MEIA_UTC, "pt-BR", "Marte/Olimpo")).toBe("05/10");
-    expect(diaEMes(MEIA_NOITE_E_MEIA_UTC, "pt-BR", null)).toBe("05/10");
+    expect(diaEMes(MEIA_NOITE_E_MEIA_UTC, "en", "Marte/Olimpo")).toBe("05/10");
+    expect(diaEMes(MEIA_NOITE_E_MEIA_UTC, "en", null)).toBe("05/10");
   });
 });
 
 describe("textoDoAviso", () => {
-  const base = { data: MEIA_NOITE_E_MEIA_UTC, idioma: "pt-BR" as const, fuso: SP };
+  const base = { data: MEIA_NOITE_E_MEIA_UTC, idioma: "en" as const, fuso: SP };
 
   it.each([
     ["trial_acabando", "teste", "info", "Seu teste grátis termina em 05/10"],
@@ -30,9 +30,9 @@ describe("textoDoAviso", () => {
     ["venceu", "teste", "warn", "Seu teste grátis acabou em 05/10"],
     ["suspende_em_breve", "atraso", "critical", "Sua conta será suspensa em 05/10"],
     ["suspende_em_breve", "teste", "critical", "Sua conta será suspensa em 05/10"],
-    ["suspensa", "atraso", "critical", "Conta suspensa por falta de pagamento"],
-    ["suspensa", "teste", "critical", "Conta suspensa: o teste grátis terminou"],
-    ["liberada", "atraso", "info", "Sua conta foi liberada"],
+    ["suspensa", "atraso", "critical", "Account suspended for non-payment"],
+    ["suspensa", "teste", "critical", "Account suspended: the free trial ended"],
+    ["liberada", "atraso", "info", "Your account has been released"],
   ] as const)("%s (%s) → %s: %s", (assunto, origem, severidade, titulo) => {
     const texto = textoDoAviso(assunto, { ...base, origem });
     expect(texto.titulo).toBe(titulo);
@@ -42,7 +42,7 @@ describe("textoDoAviso", () => {
 
   it("quem cancelou lê que precisa assinar de novo, e não que o pagamento falhou", () => {
     expect(textoDoAviso("suspende_em_breve", { ...base, origem: "cancelamento" }).corpo).toBe(
-      "Você cancelou a assinatura. Assine de novo em Plano e cobrança para continuar usando.",
+      "You canceled the subscription. Subscribe again in Plan and billing to keep using it.",
     );
   });
 
@@ -61,7 +61,4 @@ describe("textoDoAviso", () => {
     expect(textoDoAviso("suspensa", { ...base, origem: "atraso" }).corpo).toContain("assim que o pagamento for confirmado");
   });
 
-  it("fala espanhol", () => {
-    expect(textoDoAviso("venceu", { ...base, origem: "atraso", idioma: "es" }).titulo).toBe("No identificamos el pago del 05/10");
-  });
 });

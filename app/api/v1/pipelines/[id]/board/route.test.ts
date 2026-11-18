@@ -81,7 +81,7 @@ const SEM_RECORTE = QUADRO.map((l) => l.id).sort();
 
 function dbDoFunil(settings: Record<string, unknown>, leads = QUADRO) {
   return makeDb({
-    pipelines: [funilRow({ id: PIPE, name: "Pedidos", settings })],
+    pipelines: [funilRow({ id: PIPE, name: "Orders", settings })],
     leads,
   });
 }

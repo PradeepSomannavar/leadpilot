@@ -35,7 +35,7 @@ export async function POST(req: NextRequest) {
 
   const orgId = authz.org.orgId;
   if (!(await limiteDoProvedorPorOrg(orgId))) {
-    return fail("rate_limited", "Muitas tentativas seguidas. Aguarde um minuto e tente de novo.", 429, { requestId, headers: { "Retry-After": "60" } });
+    return fail("rate_limited", "Too many attempts in a row. Wait a minute and try again.", 429, { requestId, headers: { "Retry-After": "60" } });
   }
   const r = await trocarPlanoDaOrg(admin, orgId, corpo.data.plano_id);
   if (!r.ok) return fail(r.code, r.message, r.status, { requestId, ...(r.details === undefined ? {} : { details: r.details }) });

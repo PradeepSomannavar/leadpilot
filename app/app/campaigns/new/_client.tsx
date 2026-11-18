@@ -191,21 +191,21 @@ export function NovaCampanha({ emailLigado = false }: { emailLigado?: boolean })
   return (
     <div className="mx-auto max-w-3xl space-y-4 p-6">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">{t("Nova campanha")}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("New campaign")}</h1>
         <p className="text-sm text-muted-foreground">
-          {t("Isto cria um rascunho. Nada é enviado antes de você preparar a lista e iniciar.")}
+          {t("This creates a draft. Nothing is sent before you prepare the list and start.")}
         </p>
       </header>
 
       <Card className="space-y-4 p-4">
-        <h2 className="font-medium">{t("Informações")}</h2>
+        <h2 className="font-medium">{t("Information")}</h2>
         <div className="space-y-2">
-          <Label htmlFor="nome">{t("Nome da campanha")}</Label>
+          <Label htmlFor="nome">{t("Campaign name")}</Label>
           <Input
             id="nome"
             value={nome}
             onChange={(e) => setNome(e.target.value)}
-            placeholder={t("Ex.: Reativação de clientes parados")}
+            placeholder={t("E.g.: Reactivation of inactive clients")}
           />
         </div>
         {/* Doc 305 (A): a escolha do canal só existe com o módulo
@@ -213,7 +213,7 @@ export function NovaCampanha({ emailLigado = false }: { emailLigado?: boolean })
             servidor recusa a de e-mail (`campanha_email_desligada`). */}
         {emailLigado && (
         <fieldset className="space-y-2">
-          <legend className="text-sm font-medium">{t("Por onde a campanha fala")}</legend>
+          <legend className="text-sm font-medium">{t("How the campaign reaches people")}</legend>
           <label className="flex items-center gap-2 text-sm">
             <input
               type="radio"
@@ -221,7 +221,7 @@ export function NovaCampanha({ emailLigado = false }: { emailLigado?: boolean })
               checked={!canalDeEmail}
               onChange={() => setCanalDeEmail(false)}
             />
-            {t("WhatsApp (número conectado)")}
+            {t("WhatsApp (connected number)")}
           </label>
           <label className="flex items-center gap-2 text-sm">
             <input
@@ -230,12 +230,12 @@ export function NovaCampanha({ emailLigado = false }: { emailLigado?: boolean })
               checked={canalDeEmail}
               onChange={() => setCanalDeEmail(true)}
             />
-            {t("E-mail")}
+            {t("Email")}
           </label>
           {canalDeEmail && (
             <p className="text-sm text-muted-foreground">
               {t(
-                "O e-mail sai pela conta Resend da organização: sem ela conectada, a campanha é recusada com o motivo.",
+                "The email goes out through the organization's Resend account: without it connected, the campaign is rejected with the reason.",
               )}
             </p>
           )}
@@ -244,7 +244,7 @@ export function NovaCampanha({ emailLigado = false }: { emailLigado?: boolean })
 
         {!canalDeEmail && (
         <div className="space-y-2">
-          <Label htmlFor="canal">{t("Enviar pelo número")}</Label>
+          <Label htmlFor="canal">{t("Send via the number")}</Label>
           <select
             id="canal"
             className="h-9 w-full rounded-md border border-border bg-surface px-2 text-sm"
@@ -255,7 +255,7 @@ export function NovaCampanha({ emailLigado = false }: { emailLigado?: boolean })
               setModelo(null);
             }}
           >
-            <option value="">{t("Escolha um número")}</option>
+            <option value="">{t("Choose a number")}</option>
             {(canais.data ?? []).map((c) => (
               <option key={c.id} value={c.id}>
                 {channelLabel(c, t)}
@@ -264,7 +264,7 @@ export function NovaCampanha({ emailLigado = false }: { emailLigado?: boolean })
           </select>
           {canais.data?.length === 0 && (
             <p className="text-sm text-warning-fg">
-              {t("Nenhum número conectado. Conecte um em Conexões antes de criar a campanha.")}
+              {t("No number connected. Connect one in Connections before creating the campaign.")}
             </p>
           )}
         </div>
@@ -273,16 +273,16 @@ export function NovaCampanha({ emailLigado = false }: { emailLigado?: boolean })
         {ehOficial && (canais.data ?? []).length > 1 && (
           <p className="text-sm text-muted-foreground">
             {t(
-              "Campanha com modelo aprovado sai por um número só: cada número tem os próprios modelos na plataforma.",
+              "A campaign with an approved template goes out from a single number: each number has its own templates on the platform.",
             )}
           </p>
         )}
         {!canalDeEmail && !ehOficial && (canais.data ?? []).length > 1 && (
           <fieldset className="space-y-2">
-            <legend className="text-sm font-medium">{t("Falar também por estes números")}</legend>
+            <legend className="text-sm font-medium">{t("Also speak through these numbers")}</legend>
             <p className="text-sm text-muted-foreground">
               {t(
-                "A campanha reveza entre os números marcados, escolhendo a cada envio o que tem mais folga no teto do dia. Quem já conversa com você por um deles recebe por esse mesmo, para não chegar de um número desconhecido.",
+                "The campaign rotates between the marked numbers, choosing for each send the one with the most room left in the daily cap. Whoever already talks to you through one of them receives it from that same one, so it doesn't arrive from an unknown number.",
               )}
             </p>
             {(canais.data ?? [])
@@ -304,17 +304,17 @@ export function NovaCampanha({ emailLigado = false }: { emailLigado?: boolean })
             {extras.length > 0 && (
               <p className="text-sm text-muted-foreground">
                 {t(
-                  "Atenção: o intervalo e os tetos da CAMPANHA somam todos os números. Para o rodízio aumentar o volume, deixe o ritmo da campanha em branco e cada número usa o dele.",
+                  "Note: the CAMPAIGN's interval and caps add up across all numbers. For the rotation to increase volume, leave the campaign's pace blank and each number uses its own.",
                 )}
               </p>
             )}
           </fieldset>
         )}
         <fieldset className="space-y-2">
-          <legend className="text-sm font-medium">{t("Base legal do envio")}</legend>
+          <legend className="text-sm font-medium">{t("Legal basis for the send")}</legend>
           <p className="text-sm text-muted-foreground">
             {t(
-              "Quem recebe pode perguntar por que recebeu, e a resposta precisa existir antes do envio.",
+              "Whoever receives it can ask why, and the answer needs to exist before it's sent.",
             )}
           </p>
           <label className="flex items-center gap-2 text-sm">
@@ -325,7 +325,7 @@ export function NovaCampanha({ emailLigado = false }: { emailLigado?: boolean })
               checked={baseLegal === "consent"}
               onChange={() => setBaseLegal("consent")}
             />
-            {t("Consentimento — estas pessoas pediram para receber")}
+            {t("Consent — these people asked to receive")}
           </label>
           <label className="flex items-center gap-2 text-sm">
             <input
@@ -335,16 +335,16 @@ export function NovaCampanha({ emailLigado = false }: { emailLigado?: boolean })
               checked={baseLegal === "legitimate_interest"}
               onChange={() => setBaseLegal("legitimate_interest")}
             />
-            {t("Interesse legítimo — com avaliação (LIA) registrada")}
+            {t("Legitimate interest — with assessment (LIA) on record")}
           </label>
           {baseLegal === "legitimate_interest" && (
             <div className="space-y-2">
-              <Label htmlFor="lia">{t("Referência da avaliação (LIA)")}</Label>
+              <Label htmlFor="lia">{t("Assessment reference (LIA)")}</Label>
               <Input
                 id="lia"
                 value={liaRef}
                 onChange={(e) => setLiaRef(e.target.value)}
-                placeholder={t("Ex.: LIA-2026-01")}
+                placeholder={t("E.g.: LIA-2026-01")}
               />
             </div>
           )}
@@ -352,40 +352,40 @@ export function NovaCampanha({ emailLigado = false }: { emailLigado?: boolean })
       </Card>
 
       <Card className="space-y-4 p-4">
-        <h2 className="font-medium">{t("Público")}</h2>
+        <h2 className="font-medium">{t("Audience")}</h2>
         <p className="text-sm text-muted-foreground">
           {t(
-            "Escolha pelo menos um critério — uma lista sem recorte ninguém confere antes de apertar.",
+            "Choose at least one criterion — no one reviews an unfiltered list before hitting send.",
           )}
         </p>
         {canalDeEmail && (
           <p className="text-sm text-muted-foreground">
             {t(
-              "Só contatos com e-mail recebem esta campanha; quem não tem fica de fora e aparece na contagem.",
+              "Only contacts with an email receive this campaign; those without one are left out and appear in the count.",
             )}
           </p>
         )}
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-2">
-            <Label htmlFor="com-tags">{t("Com alguma destas etiquetas")}</Label>
+            <Label htmlFor="com-tags">{t("With any of these tags")}</Label>
             <Input
               id="com-tags"
               value={comAlgumaTag}
               onChange={(e) => setComAlgumaTag(e.target.value)}
-              placeholder={t("separe por vírgula")}
+              placeholder={t("separate with a comma")}
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="sem-tags">{t("Sem nenhuma destas etiquetas")}</Label>
+            <Label htmlFor="sem-tags">{t("Without any of these tags")}</Label>
             <Input
               id="sem-tags"
               value={semTags}
               onChange={(e) => setSemTags(e.target.value)}
-              placeholder={t("separe por vírgula")}
+              placeholder={t("separate with a comma")}
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="silencio">{t("Sem falar com a gente há (dias)")}</Label>
+            <Label htmlFor="silencio">{t("Hasn't talked to us in (days)")}</Label>
             <Input
               id="silencio"
               type="number"
@@ -395,7 +395,7 @@ export function NovaCampanha({ emailLigado = false }: { emailLigado?: boolean })
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="pub-funil">{t("Com negócio no funil")}</Label>
+            <Label htmlFor="pub-funil">{t("With a deal in the pipeline")}</Label>
             <select
               id="pub-funil"
               className="h-9 w-full rounded-md border border-border bg-surface px-2 text-sm"
@@ -405,7 +405,7 @@ export function NovaCampanha({ emailLigado = false }: { emailLigado?: boolean })
                 setEtapaDoPublico("");
               }}
             >
-              <option value="">{t("Qualquer um")}</option>
+              <option value="">{t("Any")}</option>
               {(funis.data ?? []).map((f) => (
                 <option key={f.id} value={f.id}>
                   {f.name}
@@ -414,7 +414,7 @@ export function NovaCampanha({ emailLigado = false }: { emailLigado?: boolean })
             </select>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="pub-etapa">{t("Na etapa")}</Label>
+            <Label htmlFor="pub-etapa">{t("In the stage")}</Label>
             <select
               id="pub-etapa"
               className="h-9 w-full rounded-md border border-border bg-surface px-2 text-sm"
@@ -422,7 +422,7 @@ export function NovaCampanha({ emailLigado = false }: { emailLigado?: boolean })
               onChange={(e) => setEtapaDoPublico(e.target.value)}
               disabled={!funilDoPublico}
             >
-              <option value="">{t("Qualquer etapa")}</option>
+              <option value="">{t("Any stage")}</option>
               {(etapasDoPublico.data ?? []).map((e) => (
                 <option key={e.id} value={e.id}>
                   {e.name}
@@ -431,7 +431,7 @@ export function NovaCampanha({ emailLigado = false }: { emailLigado?: boolean })
             </select>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="limite">{t("Máximo de contatos nesta campanha")}</Label>
+            <Label htmlFor="limite">{t("Maximum contacts in this campaign")}</Label>
             <Input
               id="limite"
               type="number"
@@ -465,12 +465,12 @@ export function NovaCampanha({ emailLigado = false }: { emailLigado?: boolean })
               })
             }
           >
-            {previa.isPending ? t("Contando…") : t("Ver quantas pessoas")}
+            {previa.isPending ? t("Counting…") : t("See how many people")}
           </Button>
           {previa.data && (
             <p className="text-sm">
-              <strong>{previa.data.elegiveis}</strong> {t("podem receber")}
-              {previa.data.excluidos > 0 ? ` · ${previa.data.excluidos} ${t("ficam de fora")}` : ""}
+              <strong>{previa.data.elegiveis}</strong> {t("can receive")}
+              {previa.data.excluidos > 0 ? ` · ${previa.data.excluidos} ${t("are left out")}` : ""}
             </p>
           )}
         </div>
@@ -486,26 +486,26 @@ export function NovaCampanha({ emailLigado = false }: { emailLigado?: boolean })
         {previa.data?.truncado && (
           <p className="text-sm text-amber-600">
             {t(
-              "O recorte bateu o teto de 20.000 negócios desta prévia — a lista pode estar incompleta. Refine o filtro para ver o todo.",
+              "The selection hit this preview's 20,000-deal cap — the list may be incomplete. Narrow the filter to see the whole set.",
             )}
           </p>
         )}
       </Card>
 
       <Card className="space-y-4 p-4">
-        <h2 className="font-medium">{t("Mensagem")}</h2>
+        <h2 className="font-medium">{t("Message")}</h2>
         {canalDeEmail && (
           <div className="space-y-2">
-            <Label htmlFor="assunto">{t("Assunto do e-mail")}</Label>
+            <Label htmlFor="assunto">{t("Email subject")}</Label>
             <Input
               id="assunto"
               value={assunto}
               onChange={(e) => setAssunto(e.target.value)}
               maxLength={150}
-              placeholder={t("Escreva o assunto do e-mail: é ele que o cliente vê antes de abrir.")}
+              placeholder={t("Write the email subject: it's what the customer sees before opening.")}
             />
             <p className="text-sm text-muted-foreground">
-              {t("Até 150 caracteres: o cliente de e-mail corta o resto.")}
+              {t("Up to 150 characters: the email client cuts off the rest.")}
             </p>
           </div>
         )}
@@ -524,24 +524,24 @@ export function NovaCampanha({ emailLigado = false }: { emailLigado?: boolean })
               onChange={(e) => setTexto(e.target.value)}
               placeholder={
                 canalDeEmail
-                  ? t("Escreva o corpo do e-mail.")
-                  : t("Escreva como você falaria com uma pessoa só.")
+                  ? t("Write the email body.")
+                  : t("Write the way you'd talk to a single person.")
               }
-              aria-label={canalDeEmail ? t("Corpo do e-mail (texto puro)") : t("Texto da mensagem")}
+              aria-label={canalDeEmail ? t("Email body (plain text)") : t("Message text")}
             />
             <PreviaComValores texto={texto} fonte="campanha" />
             <div className="space-y-1 text-sm text-muted-foreground">
               <div className="flex items-center gap-2">
-                <p>{t("Você pode usar:")}</p>
+                <p>{t("You can use:")}</p>
                 <SeletorDeVariavel
                   fonte="campanha"
                   onInserir={(token) => setTexto((atual) => `${atual}${token}`)}
                 />
               </div>
-              <p>{t('Para não depender do dado, ponha um texto de reserva: {{primeiro_nome|"aluno"}}.')}</p>
+              <p>{t('To avoid depending on the data, add fallback text: {{primeiro_nome|"student"}}.')}</p>
               <p>
                 {t(
-                  "Quem não tiver o dado que a mensagem usa fica de fora, com o motivo na lista — mensagem com buraco não sai.",
+                  "Whoever is missing the data the message uses is left out, with the reason shown in the list — a message with a gap doesn't go out.",
                 )}
               </p>
             </div>
@@ -552,15 +552,15 @@ export function NovaCampanha({ emailLigado = false }: { emailLigado?: boolean })
       {/* E-mail não abre conversa: nada nasce no funil por causa dela. */}
       {!canalDeEmail && (
       <Card className="space-y-4 p-4">
-        <h2 className="font-medium">{t("Quem responder")}</h2>
+        <h2 className="font-medium">{t("Whoever replies")}</h2>
         <p className="text-sm text-muted-foreground">
           {t(
-            "Em branco, tudo segue como hoje: o card nasce no funil do número e quem atende é o agente publicado nele.",
+            "Blank keeps everything as it is today: the card is created in the number's pipeline, and whoever handles it is the agent published on it.",
           )}
         </p>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-2">
-            <Label htmlFor="funil">{t("Vira card no funil")}</Label>
+            <Label htmlFor="funil">{t("Becomes a card in the pipeline")}</Label>
             <select
               id="funil"
               className="h-9 w-full rounded-md border border-border bg-surface px-2 text-sm"
@@ -570,7 +570,7 @@ export function NovaCampanha({ emailLigado = false }: { emailLigado?: boolean })
                 setEtapa("");
               }}
             >
-              <option value="">{t("Funil do número (padrão)")}</option>
+              <option value="">{t("Number's pipeline (default)")}</option>
               {(funis.data ?? []).map((f) => (
                 <option key={f.id} value={f.id}>
                   {f.name}
@@ -579,7 +579,7 @@ export function NovaCampanha({ emailLigado = false }: { emailLigado?: boolean })
             </select>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="etapa">{t("Na etapa")}</Label>
+            <Label htmlFor="etapa">{t("In the stage")}</Label>
             <select
               id="etapa"
               className="h-9 w-full rounded-md border border-border bg-surface px-2 text-sm"
@@ -587,7 +587,7 @@ export function NovaCampanha({ emailLigado = false }: { emailLigado?: boolean })
               onChange={(e) => setEtapa(e.target.value)}
               disabled={!funil}
             >
-              <option value="">{t("Primeira etapa do funil")}</option>
+              <option value="">{t("Pipeline's first stage")}</option>
               {(etapas.data ?? [])
                 .filter((e) => !e.is_won && !e.is_lost)
                 .map((e) => (
@@ -599,14 +599,14 @@ export function NovaCampanha({ emailLigado = false }: { emailLigado?: boolean })
           </div>
         </div>
         <div className="space-y-2">
-          <Label htmlFor="agente">{t("Quem atende a resposta")}</Label>
+          <Label htmlFor="agente">{t("Who handles the reply")}</Label>
           <select
             id="agente"
             className="h-9 w-full rounded-md border border-border bg-surface px-2 text-sm"
             value={agente}
             onChange={(e) => setAgente(e.target.value)}
           >
-            <option value="">{t("Agente publicado no número (padrão)")}</option>
+            <option value="">{t("Agent published on the number (default)")}</option>
             {(agentes.data ?? []).map((a) => (
               <option key={a.id} value={a.id}>
                 {a.name}
@@ -615,7 +615,7 @@ export function NovaCampanha({ emailLigado = false }: { emailLigado?: boolean })
           </select>
           <p className="text-sm text-muted-foreground">
             {t(
-              "Vale só para conversas que nascem desta campanha: quem já falava com você continua com quem o atendia. Quem aborda precisa saber dizer de onde veio o contato — essa resposta tem de estar no material do agente escolhido.",
+              "This only applies to conversations that start from this campaign: whoever was already talking to you stays with whoever was handling them. Whoever reaches out needs to be able to say where the contact came from — that answer has to be in the chosen agent's material.",
             )}
           </p>
         </div>
@@ -627,7 +627,7 @@ export function NovaCampanha({ emailLigado = false }: { emailLigado?: boolean })
           que o despacho do e-mail ainda não obedece. */}
       {!canalDeEmail && (
       <Card className="space-y-4 p-4">
-        <h2 className="font-medium">{t("Ritmo desta campanha")}</h2>
+        <h2 className="font-medium">{t("This campaign's pace")}</h2>
         {canal && (
           <VelocidadeDaCampanha
             valor={velocidadeEfetiva}
@@ -638,13 +638,13 @@ export function NovaCampanha({ emailLigado = false }: { emailLigado?: boolean })
         )}
         <p className="text-sm text-muted-foreground">
           {t(
-            "Em branco, vale o ritmo do número (Conexões › Proteção de envio). O que você puser aqui só pode deixar mais devagar.",
+            "Blank uses the number's pace (Connections › Send protection). Whatever you set here can only make it slower.",
           )}
         </p>
         <div className="grid gap-4 sm:grid-cols-2">
           {velocidadeEfetiva === "gradual" && (
             <div className="space-y-2">
-              <Label htmlFor="intervalo">{t("Intervalo mínimo entre mensagens (segundos)")}</Label>
+              <Label htmlFor="intervalo">{t("Minimum interval between messages (seconds)")}</Label>
               <Input
                 id="intervalo"
                 type="number"
@@ -656,7 +656,7 @@ export function NovaCampanha({ emailLigado = false }: { emailLigado?: boolean })
           )}
           {!emBroadcast && (
             <div className="space-y-2">
-              <Label htmlFor="teto">{t("Máximo por dia")}</Label>
+              <Label htmlFor="teto">{t("Maximum per day")}</Label>
               <Input
                 id="teto"
                 type="number"
@@ -668,7 +668,7 @@ export function NovaCampanha({ emailLigado = false }: { emailLigado?: boolean })
           )}
           {!emBroadcast && (
             <div className="space-y-2">
-              <Label htmlFor="teto-hora">{t("Máximo por hora")}</Label>
+              <Label htmlFor="teto-hora">{t("Maximum per hour")}</Label>
               <Input
                 id="teto-hora"
                 type="number"
@@ -679,7 +679,7 @@ export function NovaCampanha({ emailLigado = false }: { emailLigado?: boolean })
             </div>
           )}
           <div className="space-y-2">
-            <Label htmlFor="janela-inicio">{t("Enviar só a partir das (hora)")}</Label>
+            <Label htmlFor="janela-inicio">{t("Send only starting at (time)")}</Label>
             <Input
               id="janela-inicio"
               type="number"
@@ -690,7 +690,7 @@ export function NovaCampanha({ emailLigado = false }: { emailLigado?: boolean })
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="janela-fim">{t("Parar de enviar às (hora)")}</Label>
+            <Label htmlFor="janela-fim">{t("Stop sending at (time)")}</Label>
             <Input
               id="janela-fim"
               type="number"
@@ -706,10 +706,10 @@ export function NovaCampanha({ emailLigado = false }: { emailLigado?: boolean })
 
       <div className="flex items-center justify-end gap-2">
         <Button variant="outline" onClick={() => router.push("/app/campaigns")}>
-          {t("Cancelar")}
+          {t("Cancel")}
         </Button>
         <Button disabled={!podeSalvar || criar.isPending} onClick={() => void salvar()}>
-          {criar.isPending ? t("Salvando…") : t("Salvar rascunho")}
+          {criar.isPending ? t("Saving…") : t("Save draft")}
         </Button>
       </div>
     </div>

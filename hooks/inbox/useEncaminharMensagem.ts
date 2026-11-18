@@ -117,14 +117,14 @@ export function useEncaminharMensagem() {
       const linha = resposta?.data;
       if (linha?.status === "failed") {
         toast.error(
-          t("Não foi possível encaminhar: {motivo}").replace(
+          t("Couldn't forward: {motivo}").replace(
             "{motivo}",
             motivoDaFalhaDaMensagem(linha, t),
           ),
         );
         return;
       }
-      toast.success(t("Mensagem encaminhada."));
+      toast.success(t("Message forwarded."));
     },
     onError: showApiError,
     onSettled: () => {

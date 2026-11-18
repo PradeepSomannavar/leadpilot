@@ -75,7 +75,7 @@ async function loginComTotp(page: Page, email: string, secret: string): Promise<
   await page.goto("/login");
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(creds.password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click({ timeout: 15_000 });
+  await page.getByRole("button", { name: "Log in", exact: true }).click({ timeout: 15_000 });
   await page.waitForURL(/\/login\/mfa/);
 
   const digito1 = page.locator('input[aria-label="Dígito 1"]');
@@ -137,7 +137,7 @@ test.describe("o servidor de e-mail da instalação, pela tela", () => {
     // Pela porta, e não pela URL: é a diferença entre uma tela que existe e uma
     // tela alcançável por quem não sabe que ela existe.
     await page.goto("/admin/dashboard");
-    const porta = page.getByRole("link", { name: "E-mail", exact: true });
+    const porta = page.getByRole("link", { name: "Email", exact: true });
     await expect(porta, "não há porta para a tela de e-mail no menu do admin").toBeVisible({
       timeout: 15_000,
     });

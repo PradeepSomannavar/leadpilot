@@ -21,9 +21,9 @@ import { cn } from "@/lib/utils";
 import { useTheme } from "@/lib/theme";
 
 const VISOES: Array<{ id: VisaoDaAgenda; rotulo: string }> = [
-  { id: "dia", rotulo: "Dia" },
-  { id: "semana", rotulo: "Semana" },
-  { id: "mes", rotulo: "Mês" },
+  { id: "dia", rotulo: "Day" },
+  { id: "semana", rotulo: "Week" },
+  { id: "mes", rotulo: "Month" },
 ];
 
 function Secao({
@@ -118,15 +118,15 @@ export function VitrineDaAgenda() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <div className="flex items-center gap-1">
-              <Button variant="ghost" size="icon" aria-label="Período anterior">
+              <Button variant="ghost" size="icon" aria-label="Previous period">
                 <CaretLeft size={16} weight="bold" aria-hidden />
               </Button>
-              <Button variant="ghost" size="icon" aria-label="Próximo período">
+              <Button variant="ghost" size="icon" aria-label="Next period">
                 <CaretRight size={16} weight="bold" aria-hidden />
               </Button>
             </div>
             <span data-testid="periodo" className="text-sm font-semibold first-letter:uppercase">
-              {format(ANCORA, "MMMM 'de' yyyy", { locale: localeDaData })}
+              {format(ANCORA, "MMMM yyyy", { locale: localeDaData })}
             </span>
           </div>
 

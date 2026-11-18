@@ -19,7 +19,7 @@ function reqPost(body: unknown) {
   });
 }
 
-const umFunil = () => [funilRow({ id: PIPE, name: "Pedidos", slug: "pedidos", is_default: true })];
+const umFunil = () => [funilRow({ id: PIPE, name: "Orders", slug: "pedidos", is_default: true })];
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -79,7 +79,7 @@ describe("POST /api/v1/pipelines", () => {
     const stagesInsert = db.escritas.find((e) => e.table === "crm_stages");
     const etapas = stagesInsert?.patch as Record<string, unknown>[];
     expect(etapas).toHaveLength(4);
-    expect(etapas.map((e) => e.name)).toEqual(["Novo", "Em andamento", "Ganho", "Perdido"]);
+    expect(etapas.map((e) => e.name)).toEqual(["New", "In progress", "Won", "Lost"]);
     expect(etapas.filter((e) => e.is_won)).toHaveLength(1);
     expect(etapas.every((e) => e.organization_id === ORG_ID)).toBe(true);
   });
@@ -196,7 +196,7 @@ describe("GET /api/v1/pipelines — org ativa", () => {
     authOk();
     const db = makeDb({
       pipelines: [
-        funilRow({ id: "p-minha", name: "Pedidos" }),
+        funilRow({ id: "p-minha", name: "Orders" }),
         funilRow({ id: "p-alheia", name: "Funil da outra empresa", organization_id: OUTRA_ORG }),
       ],
     });

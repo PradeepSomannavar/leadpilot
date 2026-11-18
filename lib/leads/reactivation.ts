@@ -163,7 +163,7 @@ export async function venceReativacoes(
       actor: { type: "webhook_source", id: "reactivation-watcher" },
       // Nomeia o que aconteceu, não o conteúdo da proposta: o reason vai para a
       // tela, e a regra do §9 vale igual aqui.
-      reason: "A sugestão de retomar contato venceu sem decisão",
+      reason: "The suggestion to resume contact expired without a decision",
       payload: { proposta_id: p.id, expires_at: p.expires_at },
     });
     if (!atividade.ok) {

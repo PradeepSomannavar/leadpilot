@@ -75,14 +75,14 @@ describe("condição 'foi alterado' no editor (#1749)", () => {
       </QueryClientProvider>,
     );
 
-    const seletor = screen.getByRole("combobox", { name: "Campo do negócio" });
-    expect(seletor.textContent, "a linha abriu sem o seletor de campo").toContain("Data prevista de fechamento");
-    expect(screen.queryByPlaceholderText("Valor"), "voltou a caixa de texto livre").toBeNull();
+    const seletor = screen.getByRole("combobox", { name: "Deal field" });
+    expect(seletor.textContent, "a linha abriu sem o seletor de campo").toContain("Expected close date");
+    expect(screen.queryByPlaceholderText("Value"), "voltou a caixa de texto livre").toBeNull();
 
     fireEvent.click(seletor);
-    fireEvent.click(await screen.findByRole("option", { name: "Valor" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Value" }));
 
-    fireEvent.click(screen.getByRole("button", { name: "Salvar alterações" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(h.atualizar).toHaveBeenCalledTimes(1));
     const payload = h.atualizar.mock.calls[0]![0] as { conditions: unknown };
     expect(payload.conditions).toEqual([{ field: "event.fields", op: "campo_alterado", value: "value_cents" }]);
@@ -104,7 +104,7 @@ describe("condição 'foi alterado' no editor (#1749)", () => {
     expect(operadores, "não achei o seletor de operador").toBeTruthy();
     fireEvent.click(operadores!);
     const lista = await screen.findByRole("listbox");
-    expect(within(lista).queryByRole("option", { name: "foi alterado" })).toBeNull();
+    expect(within(lista).queryByRole("option", { name: "was changed" })).toBeNull();
     expect(within(lista).getByRole("option", { name: "contém" })).toBeTruthy();
   });
 });

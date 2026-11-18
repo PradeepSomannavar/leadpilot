@@ -69,7 +69,7 @@ export function SeriePanel() {
 
   if (isLoading) {
     return (
-      <div className="flex flex-col gap-2" aria-busy="true" aria-label={t("Ganhos por período")}>
+      <div className="flex flex-col gap-2" aria-busy="true" aria-label={t("Wins by period")}>
         <Skeleton className="h-5 w-40" />
         <Skeleton className="h-64 w-full" />
       </div>
@@ -80,11 +80,11 @@ export function SeriePanel() {
     return (
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">{t("Ganhos por período")}</CardTitle>
+          <CardTitle className="text-base">{t("Wins by period")}</CardTitle>
         </CardHeader>
         <CardContent>
           <p className="text-sm text-destructive">
-            {t("Erro ao carregar a evolução dos ganhos.")}
+            {t("Error loading the wins trend.")}
           </p>
         </CardContent>
       </Card>
@@ -99,7 +99,7 @@ export function SeriePanel() {
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0">
         <CardTitle className="text-base">
-          {t("Ganhos por período")} · {serie.total}
+          {t("Wins by period")} · {serie.total}
         </CardTitle>
         <Select
           value={granularidade}
@@ -107,19 +107,19 @@ export function SeriePanel() {
             if (granularidadeValida(v)) setGranularidade(v);
           }}
         >
-          <SelectTrigger className="w-32 md:w-40" aria-label={t("Granularidade")}>
+          <SelectTrigger className="w-32 md:w-40" aria-label={t("Granularity")}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="dia">{t("Dia")}</SelectItem>
-            <SelectItem value="semana">{t("Semana")}</SelectItem>
-            <SelectItem value="mes">{t("Mês")}</SelectItem>
+            <SelectItem value="dia">{t("Day")}</SelectItem>
+            <SelectItem value="semana">{t("Week")}</SelectItem>
+            <SelectItem value="mes">{t("Month")}</SelectItem>
           </SelectContent>
         </Select>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         {baldes.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t("Sem ganhos no período.")}</p>
+          <p className="text-sm text-muted-foreground">{t("No wins in the period.")}</p>
         ) : (
           <>
             <div data-testid="ganhos-no-tempo" className="h-64 w-full">
@@ -146,7 +146,7 @@ export function SeriePanel() {
                     width={45}
                   />
                   <Tooltip
-                    formatter={(value) => [formatar(Number(value)), t("Ganhos")]}
+                    formatter={(value) => [formatar(Number(value)), t("Won")]}
                     labelFormatter={(label) => rotuloDoBalde(String(label), tagDoIdioma)}
                     contentStyle={{
                       borderRadius: "8px",
@@ -174,8 +174,8 @@ export function SeriePanel() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>{t("Período")}</TableHead>
-                  <TableHead className="text-right">{t("Ganhos")}</TableHead>
+                  <TableHead>{t("Period")}</TableHead>
+                  <TableHead className="text-right">{t("Won")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -191,7 +191,7 @@ export function SeriePanel() {
             </Table>
             {serie.truncado && (
               <p className="text-xs text-muted-foreground">
-                {t("Série cortada no teto de leitura.")}
+                {t("Series cut off at the read cap.")}
               </p>
             )}
           </>

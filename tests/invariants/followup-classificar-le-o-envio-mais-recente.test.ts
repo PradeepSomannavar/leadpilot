@@ -73,14 +73,14 @@ const classificar = (id: string, label: string) => ({
 /** Oferta → classifica; "não quer" → 2ª oferta → classifica de novo. */
 const GRAFO: FlowGraph = {
   nodes: [
-    { id: "t1", type: "trigger", label: "Início", position: P, config: {} },
+    { id: "t1", type: "trigger", label: "Start", position: P, config: {} },
     { id: "a1", type: "action", label: "Oferta", position: P, config: { mode: "text", body: ENVIO } },
-    classificar("c1", "Classificar resposta"),
+    classificar("c1", "Classify reply"),
     { id: "a2", type: "action", label: "Segunda oferta", position: P, config: { mode: "text", body: SEGUNDO_ENVIO } },
     classificar("c2", "Classificar de novo"),
     { id: "e_quer", type: "end", label: "Quer", position: P, config: { outcome: "converted" } },
     { id: "e_nao", type: "end", label: "Desiste", position: P, config: { outcome: "exhausted" } },
-    { id: "e_sem", type: "end", label: "Sem resposta", position: P, config: { outcome: "exhausted" } },
+    { id: "e_sem", type: "end", label: "No response", position: P, config: { outcome: "exhausted" } },
     { id: "e_outros", type: "end", label: "Outros", position: P, config: { outcome: "exhausted" } },
   ],
   edges: [

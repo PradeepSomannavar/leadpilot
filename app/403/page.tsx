@@ -22,16 +22,16 @@ export default async function ForbiddenPage() {
     <IdiomaProvider locale={idioma}>
       <main className="flex min-h-screen items-center justify-center p-8">
         <Card className="w-full max-w-md p-8 text-center">
-          <h1 className="text-2xl font-semibold">{traduzir("403 — Sem permissão", idioma)}</h1>
+          <h1 className="text-2xl font-semibold">{traduzir("403 — No permission", idioma)}</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            {traduzir("Você não tem acesso a essa área.", idioma)}
+            {traduzir("You don't have access to this area.", idioma)}
           </p>
           <div className="mt-6 flex justify-center gap-2">
             <Button asChild variant="outline">
-              <Link href="/">{traduzir("Voltar", idioma)}</Link>
+              <Link href="/">{traduzir("Back", idioma)}</Link>
             </Button>
             <Button asChild>
-              <Link href="/app/inbox">{traduzir("Voltar pra Inbox", idioma)}</Link>
+              <Link href="/app/inbox">{traduzir("Back to Inbox", idioma)}</Link>
             </Button>
           </div>
         </Card>

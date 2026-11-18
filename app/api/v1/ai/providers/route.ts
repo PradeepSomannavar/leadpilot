@@ -298,7 +298,7 @@ export async function GET(): Promise<Response> {
         // catálogo; o resolvedor puro não consulta banco.
         ...(capacidade && ponto.exige.tools === true && !capacidade.supports_tools
           ? [
-              t(`O modelo em uso não sabe usar as ferramentas do CRM — o agente conversa, mas não registra nada no funil.`),
+              t(`The model in use doesn't know how to use the CRM's tools — the agent can chat, but it won't record anything in the pipeline.`),
             ]
           : []),
       ],
@@ -369,7 +369,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
 
   const parsed = corpoDoPut.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return fail("invalid_body", t("corpo inválido"), 422, { details: parsed.error.issues });
+    return fail("invalid_body", t("invalid body"), 422, { details: parsed.error.issues });
   }
   const corpo = parsed.data;
   const desligado = await provedorDesligado(corpo.provider);
@@ -439,7 +439,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
       .eq("id", corpo.credential_id)
       .eq("organization_id", org.orgId)
       .maybeSingle();
-    if (!cred) return fail("credencial_invalida", t("chave não encontrada nesta organização"), 422);
+    if (!cred) return fail("credencial_invalida", t("key not found in this organization"), 422);
     if (cred.provider !== corpo.provider) {
       return fail(
         "credencial_de_outro_provedor",
@@ -471,7 +471,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
   if (!gravado) {
     // Upsert que casa zero linhas devolve sucesso no PostgREST — a tela diria
     // "salvo" sem nada ter sido gravado.
-    return fail("save_failed", t("nada foi gravado — verifique as permissões da organização"), 500);
+    return fail("save_failed", t("nothing was saved — check the organization's permissions"), 500);
   }
 
   void audit({
@@ -532,7 +532,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
 
   const parsed = corpoDoPatch.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return fail("invalid_body", t("corpo inválido"), 422, { details: parsed.error.issues });
+    return fail("invalid_body", t("invalid body"), 422, { details: parsed.error.issues });
   }
   const corpo = parsed.data;
   const desligado = await provedorDesligado(corpo.provider);
@@ -642,7 +642,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   if (!gravado) {
     // Mesma armadilha do PUT: no PostgREST, update que casa zero linhas volta
     // como sucesso, e a tela diria "salvo" sem nada ter sido gravado.
-    return fail("save_failed", t("nada foi gravado — verifique as permissões da organização"), 500);
+    return fail("save_failed", t("nothing was saved — check the organization's permissions"), 500);
   }
 
   void audit({

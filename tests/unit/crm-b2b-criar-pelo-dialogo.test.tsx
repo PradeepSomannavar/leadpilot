@@ -43,13 +43,13 @@ function montar(extra: Partial<Parameters<typeof BuscarEEscolher>[0]> = {}) {
     <BuscarEEscolher
       aberto
       onAbertoChange={onAbertoChange}
-      titulo="Adicionar pessoa"
+      titulo="Add person"
       endpoint="/api/v1/people"
       mapear={mapear}
       placeholder="Buscar pessoa"
-      rotuloConfirmar="Adicionar"
+      rotuloConfirmar="Add"
       onConfirmar={onConfirmar}
-      criarNovo={{ rotulo: "Criar nova pessoa", acao }}
+      criarNovo={{ rotulo: "Create new person", acao }}
       {...extra}
     />,
   );
@@ -82,7 +82,7 @@ describe("BuscarEEscolher — o botão principal cria quem não existe", () => {
     });
     fireEvent.click(await screen.findByRole("button", { name: "William Souza" }));
 
-    const adicionar = screen.getByRole("button", { name: "Adicionar" });
+    const adicionar = screen.getByRole("button", { name: "Add" });
     expect(adicionar).toBeEnabled();
     fireEvent.click(adicionar);
     await waitFor(() =>
@@ -93,24 +93,24 @@ describe("BuscarEEscolher — o botão principal cria quem não existe", () => {
 
   it("busca vazia: nada a criar, 'Adicionar' desligado", async () => {
     montar();
-    await waitFor(() => expect(screen.getByRole("button", { name: "Adicionar" })).toBeDisabled());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Add" })).toBeDisabled());
   });
 
   it("sem `criarNovo` (só ligar), digitar não liga o botão", async () => {
     montar({ criarNovo: undefined });
     fireEvent.change(screen.getByPlaceholderText("Buscar pessoa"), {
-      target: { value: "Ninguém" },
+      target: { value: "No one" },
     });
-    await screen.findByText("Nada encontrado.");
-    expect(screen.getByRole("button", { name: "Adicionar" })).toBeDisabled();
+    await screen.findByText("Nothing found.");
+    expect(screen.getByRole("button", { name: "Add" })).toBeDisabled();
   });
 
   it("`aceita` recusa o texto: não oferece criar (nome solto não vira contato)", async () => {
     const acao = vi.fn(async () => null);
     montar({
-      rotuloConfirmar: "Vincular",
+      rotuloConfirmar: "Link",
       criarNovo: {
-        rotulo: "Criar contato",
+        rotulo: "Create contact",
         acao,
         aceita: (texto) => telefoneOuEmail(texto) !== null,
       },
@@ -118,8 +118,8 @@ describe("BuscarEEscolher — o botão principal cria quem não existe", () => {
     const campo = screen.getByPlaceholderText("Buscar pessoa");
 
     fireEvent.change(campo, { target: { value: "William" } });
-    await screen.findByText("Nada encontrado.");
-    expect(screen.getByRole("button", { name: "Vincular" })).toBeDisabled();
+    await screen.findByText("Nothing found.");
+    expect(screen.getByRole("button", { name: "Link" })).toBeDisabled();
 
     fireEvent.change(campo, { target: { value: "(16) 99999-0001" } });
     const criar = await screen.findByRole("button", { name: "Criar contato: (16) 99999-0001" });
@@ -172,9 +172,9 @@ describe("NovoContato — telefone e e-mail no MESMO contato", () => {
         onCriado={vi.fn()}
       />,
     );
-    expect(screen.getByLabelText("Telefone")).toHaveValue("(16) 99999-0001");
-    fireEvent.change(screen.getByLabelText("E-mail"), { target: { value: "William@Empresa.com" } });
-    fireEvent.click(screen.getByRole("button", { name: "Criar contato" }));
+    expect(screen.getByLabelText("Phone")).toHaveValue("(16) 99999-0001");
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "William@Empresa.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create contact" }));
 
     await waitFor(() => expect(onFechar).toHaveBeenCalled());
     expect(chamadas).toEqual([
@@ -204,7 +204,7 @@ describe("NovoContato — telefone e e-mail no MESMO contato", () => {
         onCriado={vi.fn()}
       />,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Criar contato" }));
+    fireEvent.click(screen.getByRole("button", { name: "Create contact" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Telefone inválido");
     expect(f).not.toHaveBeenCalled();
   });
@@ -231,7 +231,7 @@ describe("JuntarEmailAoContato — o e-mail da ficha vai para o contato do telef
 
   it("⭐ um telefone sem e-mail: junta direto nele (PATCH com o e-mail)", async () => {
     const { f, onFeito } = await montarJuntar([{ id: "c-1", rotulo: "(11) 99877-6543" }]);
-    fireEvent.click(screen.getByRole("button", { name: "Juntar ao contato" }));
+    fireEvent.click(screen.getByRole("button", { name: "Merge into contact" }));
     await waitFor(() => expect(onFeito).toHaveBeenCalled());
     expect(f).toHaveBeenCalledWith(
       "/api/v1/contacts/c-1",
@@ -244,7 +244,7 @@ describe("JuntarEmailAoContato — o e-mail da ficha vai para o contato do telef
       { id: "c-1", rotulo: "(11) 1111-1111" },
       { id: "c-2", rotulo: "(11) 2222-2222" },
     ]);
-    fireEvent.click(screen.getByRole("button", { name: "Juntar ao contato" }));
+    fireEvent.click(screen.getByRole("button", { name: "Merge into contact" }));
     expect(f).not.toHaveBeenCalled();
     fireEvent.click(await screen.findByRole("button", { name: "(11) 2222-2222" }));
     await waitFor(() => expect(f).toHaveBeenCalledTimes(1));
@@ -253,7 +253,7 @@ describe("JuntarEmailAoContato — o e-mail da ficha vai para o contato do telef
 
   it("nenhum telefone sem e-mail: oferece criar o contato, sem gravar nada", async () => {
     const { f, onCriarContato } = await montarJuntar([]);
-    fireEvent.click(screen.getByRole("button", { name: "Criar contato" }));
+    fireEvent.click(screen.getByRole("button", { name: "Create contact" }));
     expect(onCriarContato).toHaveBeenCalled();
     expect(f).not.toHaveBeenCalled();
   });

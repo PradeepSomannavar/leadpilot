@@ -156,18 +156,18 @@ export function QueueTab({ canWrite }: Props) {
           <Input
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
-            placeholder={t("Buscar contato…")}
+            placeholder={t("Search contact…")}
             className="h-9 w-full pl-8 text-sm"
-            aria-label={t("Buscar contato")}
+            aria-label={t("Search contact")}
           />
         </div>
 
         <Select value={status} onValueChange={(v) => setStatus(v as FollowupEnrollmentStatus | "all")}>
-          <SelectTrigger className="h-9 w-48 text-sm" aria-label={t("Filtrar por status")}>
-            <SelectValue placeholder={t("Todos os status")} />
+          <SelectTrigger className="h-9 w-48 text-sm" aria-label={t("Filter by status")}>
+            <SelectValue placeholder={t("All statuses")} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">{t("Todos os status")}</SelectItem>
+            <SelectItem value="all">{t("All statuses")}</SelectItem>
             {STATUS_OPTIONS.filter((s) => s !== "coletando" || roteirosLigados).map((s) => (
               <SelectItem key={s} value={s}>
                 {rotuloDoStatus(s, t)}
@@ -177,11 +177,11 @@ export function QueueTab({ canWrite }: Props) {
         </Select>
 
         <Select value={pointerId} onValueChange={setPointerId}>
-          <SelectTrigger className="h-9 w-48 text-sm" aria-label={t("Filtrar por fluxo")}>
-            <SelectValue placeholder={t("Todos os fluxos")} />
+          <SelectTrigger className="h-9 w-48 text-sm" aria-label={t("Filter by flow")}>
+            <SelectValue placeholder={t("All flows")} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">{t("Todos os fluxos")}</SelectItem>
+            <SelectItem value="all">{t("All flows")}</SelectItem>
             {(flows ?? []).map((f) => (
               <SelectItem key={f.id} value={f.id}>
                 {f.name}
@@ -194,9 +194,9 @@ export function QueueTab({ canWrite }: Props) {
       {!isLoading && rows.length === 0 ? (
         <div className="flex flex-col items-center gap-3 rounded-md border border-border py-16 text-center">
           <Clock size={36} className="text-text-muted" aria-hidden />
-          <h2 className="font-medium">{t("Nenhum item na fila")}</h2>
+          <h2 className="font-medium">{t("No items in the queue")}</h2>
           <p className="max-w-sm text-sm text-text-muted">
-            {t("Enrollments ativos e promessas de retorno agendadas pela IA aparecem aqui.")}
+            {t("Active enrollments and follow-up promises scheduled by the AI appear here.")}
           </p>
         </div>
       ) : (
@@ -204,10 +204,10 @@ export function QueueTab({ canWrite }: Props) {
           <Table className="max-md:block">
             <TableHeader className="max-md:hidden">
               <TableRow>
-                <TableHead>{t("Contato")}</TableHead>
-                <TableHead>{t("Fluxo / Promessa")}</TableHead>
-                <TableHead>{t("Nó atual / Motivo")}</TableHead>
-                <TableHead>{t("Próximo disparo")}</TableHead>
+                <TableHead>{t("Contact")}</TableHead>
+                <TableHead>{t("Flow / Promise")}</TableHead>
+                <TableHead>{t("Current node / Reason")}</TableHead>
+                <TableHead>{t("Next send")}</TableHead>
                 <TableHead>{t("Status")}</TableHead>
                 {canWrite && <TableHead className="w-[100px]" />}
               </TableRow>
@@ -242,9 +242,9 @@ export function QueueTab({ canWrite }: Props) {
                     </TableCell>
                     <TableCell className="max-md:basis-full max-md:p-0 max-md:text-xs">
                       <div className="flex flex-col">
-                        <span>{row.flow_name ?? <span className="text-text-muted">{t("Promessa")}</span>}</span>
+                        <span>{row.flow_name ?? <span className="text-text-muted">{t("Promise")}</span>}</span>
                         {row.agent_name && (
-                          <span className="text-xs text-text-muted">{t("agente")} {row.agent_name}</span>
+                          <span className="text-xs text-text-muted">{t("agent")} {row.agent_name}</span>
                         )}
                       </div>
                     </TableCell>
@@ -268,11 +268,11 @@ export function QueueTab({ canWrite }: Props) {
                             size="sm"
                             data-testid="cancelar-item-da-fila"
                             aria-label={
-                              row.source === "promise" ? t("Cancelar retorno") : t("Cancelar follow-up")
+                              row.source === "promise" ? t("Cancel follow-up") : t("Cancel follow-up")
                             }
                             onClick={() => setPendingCancel(row)}
                           >
-                            <Trash size={14} aria-hidden className="mr-1 text-error" /> {t("Cancelar")}
+                            <Trash size={14} aria-hidden className="mr-1 text-error" /> {t("Cancel")}
                           </Button>
                         )}
                       </TableCell>
@@ -288,7 +288,7 @@ export function QueueTab({ canWrite }: Props) {
       {hasNextPage && (
         <div className="flex justify-center">
           <Button variant="outline" size="sm" onClick={() => fetchNextPage()} disabled={isFetchingNextPage}>
-            {isFetchingNextPage ? t("Carregando...") : t("Carregar mais")}
+            {isFetchingNextPage ? t("Loading...") : t("Load more")}
           </Button>
         </div>
       )}
@@ -298,17 +298,17 @@ export function QueueTab({ canWrite }: Props) {
           <AlertDialogHeader>
             <AlertDialogTitle>
               {pendingCancel?.source === "promise"
-                ? t("Cancelar este retorno?")
-                : t("Cancelar este follow-up?")}
+                ? t("Cancel this follow-up?")
+                : t("Cancel this follow-up?")}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {pendingCancel?.source === "promise"
-                ? t("O agente não voltará a falar com esta pessoa no horário combinado, e vai saber que você desmarcou.")
-                : t("O lead não receberá mais mensagens deste fluxo. Essa ação não pode ser desfeita.")}
+                ? t("The agent won't talk to this person again at the scheduled time, and will know you canceled it.")
+                : t("The lead won't receive any more messages from this flow. This action can't be undone.")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{t("Voltar")}</AlertDialogCancel>
+            <AlertDialogCancel>{t("Back")}</AlertDialogCancel>
             <AlertDialogAction
               className={buttonVariants({ variant: "destructive" })}
               onClick={() => {
@@ -317,7 +317,7 @@ export function QueueTab({ canWrite }: Props) {
                 setPendingCancel(null);
               }}
             >
-              {pendingCancel?.source === "promise" ? t("Cancelar retorno") : t("Cancelar follow-up")}
+              {pendingCancel?.source === "promise" ? t("Cancel follow-up") : t("Cancel follow-up")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

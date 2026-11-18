@@ -121,19 +121,19 @@ export interface AnuncioDaTranscricao {
  */
 export const MOTIVOS_DA_TRANSCRICAO = {
   elevenlabsEscolhido:
-    "a organização escolheu o ElevenLabs (Scribe) para ouvir os áudios, com a chave do ElevenLabs dela",
+    "the organization chose ElevenLabs (Scribe) to listen to audio, with its own ElevenLabs key",
   servicoDaInstalacao:
-    "o serviço de transcrição configurado nesta instalação (TRANSCRIPTION_API_KEY) é o que ouve os áudios",
-  chaveOpenai: "a chave OpenAI desta organização ou instalação usa o padrão de transcrição de sempre",
+    "the transcription service configured on this installation (TRANSCRIPTION_API_KEY) is what listens to the audio",
+  chaveOpenai: "the OpenAI key of this organization or installation uses the usual transcription standard",
   modeloDaOrganizacao:
-    "o modelo de conversa da organização declara a capacidade audio e transcreve com a própria chave",
+    "the organization's conversation model declares the audio capability and transcribes with its own key",
   openrouterDaConversa:
-    "o provedor de conversa desta organização é a OpenRouter, que transcreve na própria API com a mesma chave",
+    "this organization's conversation provider is OpenRouter, which transcribes in its own API with the same key",
   semModeloDeConversa:
-    "não consegui resolver o modelo de conversa desta organização e não há chave OpenAI para transcrever",
+    "I could not resolve this organization's conversation model, and there is no OpenAI key to transcribe",
   modeloSemAudio:
-    "o modelo de conversa da organização não declara a capacidade audio, e não há chave OpenAI para o serviço de transcrição",
-  ninguem: "não há chave OpenAI nem modelo de conversa com capacidade audio nesta organização",
+    "the organization's conversation model does not declare the audio capability, and there is no OpenAI key for the transcription service",
+  ninguem: "there is no OpenAI key nor a conversation model with the audio capability in this organization",
 } as const;
 
 /**

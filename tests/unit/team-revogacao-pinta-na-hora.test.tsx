@@ -182,7 +182,7 @@ describe("useReactivateMember", () => {
     });
 
     await waitFor(() => expect(toastSuccess).toHaveBeenCalledTimes(1));
-    expect(toastSuccess).toHaveBeenCalledWith("Acesso devolvido.");
+    expect(toastSuccess).toHaveBeenCalledWith("Access restored.");
   });
 
   it("recusa do servidor desfaz E não comemora", async () => {

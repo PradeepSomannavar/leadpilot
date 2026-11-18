@@ -331,25 +331,25 @@ export function remetenteDaSaida(
   const emNomeDe = m.sent_on_behalf_of_user_id ? m.metadata?.sent_on_behalf : undefined;
   if (emNomeDe !== null && typeof emNomeDe === 'object') {
     const nome = primeiroNomeDeQuemEnviou((emNomeDe as Record<string, unknown>).user_name);
-    return { name: nome !== null ? `Atendente · ${nome}` : 'Atendente', phone: null };
+    return { name: nome !== null ? `Atendente · ${nome}` : 'Agent', phone: null };
   }
 
   if (sentVia === 'ai') {
     const nome = textoUtil(m.metadata?.ai_actor_name);
-    return { name: nome !== null ? `IA · ${nome}` : 'IA', phone: null };
+    return { name: nome !== null ? `IA · ${nome}` : 'AI', phone: null };
   }
 
   if (SENT_VIA_DE_PESSOA.has(sentVia)) {
     const nome = m.sent_by_user_id
       ? primeiroNomeDeQuemEnviou(nomesDaEquipe.get(m.sent_by_user_id) ?? null)
       : null;
-    return { name: nome !== null ? `Atendente · ${nome}` : 'Atendente', phone: null };
+    return { name: nome !== null ? `Atendente · ${nome}` : 'Agent', phone: null };
   }
 
   // O que não é gente nem agente: o rótulo é o da tela, e a coluna o garante.
-  if (sentVia === 'automation') return { name: 'Automação', phone: null };
-  if (sentVia === 'system') return { name: 'Sistema', phone: null };
-  if (sentVia === 'external_device') return { name: 'Celular', phone: null };
+  if (sentVia === 'automation') return { name: 'Automation', phone: null };
+  if (sentVia === 'system') return { name: 'System', phone: null };
+  if (sentVia === 'external_device') return { name: 'Mobile', phone: null };
   return null;
 }
 

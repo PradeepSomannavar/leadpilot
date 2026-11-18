@@ -53,7 +53,7 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
     .maybeSingle();
 
   if (error) return fail("internal_error", "Erro ao ler as receitas.", 500, { requestId });
-  if (!data) return fail("not_found", t("Conexão não encontrada."), 404, { requestId });
+  if (!data) return fail("not_found", t("Connection not found."), 404, { requestId });
 
   // Bruto inválido → lista vazia: o que o assistente enxerga é nada, falha fechada.
   const lida = lerReceitasDoBanco(data.receitas);
@@ -79,7 +79,7 @@ export async function PUT(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const limite = await checkRateLimit(`external-db:write:${activeOrg.orgId}`, 30, 60);
   if (!limite.allowed) {
-    return fail("rate_limited", t("Muitas alterações em pouco tempo. Tente de novo em instantes."), 429, {
+    return fail("rate_limited", t("Too many changes in a short time. Try again in a moment."), 429, {
       requestId,
     });
   }
@@ -88,7 +88,7 @@ export async function PUT(req: NextRequest, ctx: Ctx): Promise<Response> {
   try {
     rawBody = await req.json();
   } catch {
-    return fail("invalid_request", t("Body JSON inválido."), 400, { requestId });
+    return fail("invalid_request", t("Invalid JSON body."), 400, { requestId });
   }
 
   const parsed = atualizarReceitasSchema.safeParse(rawBody);
@@ -99,7 +99,7 @@ export async function PUT(req: NextRequest, ctx: Ctx): Promise<Response> {
       const chave = strings.length > 0 ? strings[strings.length - 1]! : "receitas";
       (fieldErrors[chave] ??= []).push(issue.message);
     }
-    return fail("validation_failed", t("Campos inválidos."), 422, {
+    return fail("validation_failed", t("Invalid fields."), 422, {
       requestId,
       details: { fieldErrors },
     });
@@ -118,7 +118,7 @@ export async function PUT(req: NextRequest, ctx: Ctx): Promise<Response> {
         err instanceof ErroDeFixosInvalidos ? err.fieldErrors : undefined;
       return fail(
         "validation_failed",
-        t("Os parâmetros fixos da receita são inválidos."),
+        t("The recipe's fixed parameters are invalid."),
         422,
         {
           requestId,
@@ -142,7 +142,7 @@ export async function PUT(req: NextRequest, ctx: Ctx): Promise<Response> {
     .maybeSingle();
 
   if (erroConexao) return fail("internal_error", "Erro ao ler a conexão.", 500, { requestId });
-  if (!conexao) return fail("not_found", t("Conexão não encontrada."), 404, { requestId });
+  if (!conexao) return fail("not_found", t("Connection not found."), 404, { requestId });
 
   // Se alguma receita só aceita mysql, a conexão deve ser mysql.
   let receitasIncompativeis = false;
@@ -155,7 +155,7 @@ export async function PUT(req: NextRequest, ctx: Ctx): Promise<Response> {
   if (receitasIncompativeis) {
     return fail(
       "receita_incompativel_com_o_motor",
-      t("Esta conexão não aceita alguma das receitas escolhidas (o banco é do motor errado)."),
+      t("This connection doesn't accept one of the chosen recipes (the database is the wrong engine)."),
       422,
       { requestId },
     );
@@ -170,7 +170,7 @@ export async function PUT(req: NextRequest, ctx: Ctx): Promise<Response> {
     .maybeSingle();
 
   if (error) return fail("internal_error", "Erro ao salvar as receitas.", 500, { requestId });
-  if (!atualizado) return fail("not_found", t("Conexão não encontrada."), 404, { requestId });
+  if (!atualizado) return fail("not_found", t("Connection not found."), 404, { requestId });
 
   const lida = lerReceitasDoBanco(atualizado.receitas);
   const ativas = lida.ok ? lida.instancias.filter((i) => i.ativa).length : 0;

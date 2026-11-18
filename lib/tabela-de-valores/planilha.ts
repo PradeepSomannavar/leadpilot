@@ -186,7 +186,7 @@ export function lerPlanilhaDaTabelaDeValores(sheet: SheetMatrix): LeituraOk | Le
     return {
       erro:
         "A planilha precisa de uma coluna com o CÓDIGO do procedimento e outra com a DESCRIÇÃO. " +
-        `Encontrei: ${encontradas.join(", ") || "nenhuma coluna"}. ` +
+        `Encontrei: ${encontradas.join(", ") || "no column"}. ` +
         "Cabeçalhos aceitos: codigo/código/code e descricao/descripción/description/procedimento.",
     };
   }
@@ -196,9 +196,7 @@ export function lerPlanilhaDaTabelaDeValores(sheet: SheetMatrix): LeituraOk | Le
   if (!temValor) {
     return {
       erro:
-        "A planilha não tem nenhuma coluna de valor. " +
-        "Use 'valor de partida' e 'valor limite', em reais ou em US " +
-        "(por exemplo: 'valor de partida (R$)' e 'valor limite (R$)').",
+        "The spreadsheet has no value column. Use 'starting value' and 'limit value', in reais or in US (for example: 'starting value (R$)' and 'limit value (R$)').",
     };
   }
 

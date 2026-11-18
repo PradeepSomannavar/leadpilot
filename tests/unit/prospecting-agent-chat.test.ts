@@ -32,8 +32,8 @@ const context: AgentChatContext = {
   campaign: { id: campaign, name: "Clínicas", search: { niche: "Clínicas" } },
   channels: [{ id: channel, name: "Canal comercial", needs_continuity: true }],
   stages: [
-    { id: initial, name: "Entrada", pipeline_id: pipeline, pipeline_name: "Comercial" },
-    { id: qualified, name: "Qualificados", pipeline_id: pipeline, pipeline_name: "Comercial" },
+    { id: initial, name: "Income", pipeline_id: pipeline, pipeline_name: "Comercial" },
+    { id: qualified, name: "Qualified", pipeline_id: pipeline, pipeline_name: "Comercial" },
   ],
 };
 const proposal = {
@@ -102,7 +102,7 @@ describe("criação conversacional apenas propõe", () => {
     const reply = parseAgentChatReply(
       JSON.stringify({ message: "Está pronto para revisar.", draft: proposal }),
       context,
-      "Modelo",
+      "Model",
     );
     expect(reply.ready).toBe(true);
     expect(reply.needs_continuity).toBe(true);
@@ -115,7 +115,7 @@ describe("criação conversacional apenas propõe", () => {
         draft: { instruction: proposal.instruction, qualification: proposal.qualification },
       }),
       context,
-      "Modelo",
+      "Model",
     );
     expect(reply.ready).toBe(false);
     expect(reply.choices).toEqual([
@@ -129,11 +129,11 @@ describe("criação conversacional apenas propõe", () => {
     { ...proposal, enable_router_continuity: true },
   ])("recusa IDs inventados, etapas repetidas e autorização gerada pelo modelo", (draft) => {
     expect(() =>
-      parseAgentChatReply(JSON.stringify({ message: "Pronto", draft }), context, "Modelo"),
+      parseAgentChatReply(JSON.stringify({ message: "Ready", draft }), context, "Model"),
     ).toThrow();
   });
   it("não inventa uma proposta de sucesso quando a IA responde fora do contrato", () => {
-    expect(() => parseAgentChatReply("Criei o agente!", context, "Modelo")).toThrow(
+    expect(() => parseAgentChatReply("Criei o agente!", context, "Model")).toThrow(
       /n[aã]o consegui/i,
     );
   });

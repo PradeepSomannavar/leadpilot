@@ -32,7 +32,7 @@ describe("lerPlanilhaDeProspeccao", () => {
 
   it("lê cabeçalho em português e normaliza o telefone para E.164", () => {
     const r = ok({
-      headers: ["Empresa", "Telefone", "Site", "Segmento", "Cidade"],
+      headers: ["Business", "Phone", "Website", "Segment", "City"],
       rows: [["Padaria Exemplo", "(11) 99999-0000", "https://exemplo.com.br", "padaria", "São Paulo"]],
     });
     expect(r.erros).toEqual([]);
@@ -53,13 +53,13 @@ describe("lerPlanilhaDeProspeccao", () => {
   it("lê cabeçalho em espanhol, sem acento e sem caixa", () => {
     const r = ok({
       headers: ["NOMBRE", "Teléfono", "Sitio Web", "Dirección"],
-      rows: [["Panadería Sol", "+351 912 345 678", "https://sol.pt", "Lisboa"]],
+      rows: [["Panadería Sol", "+351 912 345 678", "https://sol.pt", "Lisbon"]],
     });
     expect(p(r, 0)).toMatchObject({
       name: "Panadería Sol",
       phone: "+351912345678",
       website: "https://sol.pt/",
-      address: "Lisboa",
+      address: "Lisbon",
     });
   });
 
@@ -74,15 +74,15 @@ describe("lerPlanilhaDeProspeccao", () => {
     const r = ok({
       headers: ["empresa", "telefone"],
       rows: [
-        ["Boa", "(11) 99999-0000"],
+        ["Good", "(11) 99999-0000"],
         ["Sem fone", ""],
         ["Fone curto", "1234"],
       ],
     });
     expect(r.candidatos).toHaveLength(1);
     expect(r.erros).toEqual([
-      { linha: 3, telefone: null, codigo: "sem_telefone", motivo: "Sem telefone." },
-      { linha: 4, telefone: null, codigo: "telefone_invalido", motivo: "Telefone inválido." },
+      { linha: 3, telefone: null, codigo: "sem_telefone", motivo: "No phone." },
+      { linha: 4, telefone: null, codigo: "telefone_invalido", motivo: "Invalid phone number." },
     ]);
   });
 
@@ -100,7 +100,7 @@ describe("lerPlanilhaDeProspeccao", () => {
         linha: 3,
         telefone: "+5511999990000",
         codigo: "repetido_na_planilha",
-        motivo: "Telefone repetido na planilha.",
+        motivo: "Phone repeated in the spreadsheet.",
         detalhe: "linha 2",
       },
     ]);
@@ -110,7 +110,7 @@ describe("lerPlanilhaDeProspeccao", () => {
     const r = ok({ headers: ["empresa", "telefone"], rows: [["A", "(11) 99999-0000"]] });
     expect(r.candidatos).toEqual([]);
     expect(r.erros).toEqual([
-      { linha: 2, telefone: null, codigo: "sem_nome", motivo: "Sem nome da empresa." },
+      { linha: 2, telefone: null, codigo: "sem_nome", motivo: "No company name." },
     ]);
   });
 
@@ -149,7 +149,7 @@ describe("lerPlanilhaDeProspeccao", () => {
       headers: ["empresa", "telefone", "instagram", "facebook"],
       rows: [
         [
-          "Loja",
+          "Store",
           "(11) 99999-0000",
           "javascript:alert(1)",
           "https://facebook.com/loja https://instagram.com/loja",
@@ -181,7 +181,7 @@ describe("lerPlanilhaDeProspeccao", () => {
   it("emails: até 5, separados por vírgula, ponto e vírgula ou espaço", () => {
     const r = ok({
       headers: ["empresa", "telefone", "email"],
-      rows: [["Loja", "(11) 99999-0000", "a@x.com; b@x.com, c@x.com d@x.com e@x.com f@x.com sem-arroba"]],
+      rows: [["Store", "(11) 99999-0000", "a@x.com; b@x.com, c@x.com d@x.com e@x.com f@x.com sem-arroba"]],
     });
     expect(p(r, 0)?.emails).toEqual(["a@x.com", "b@x.com", "c@x.com", "d@x.com", "e@x.com"]);
   });
@@ -189,7 +189,7 @@ describe("lerPlanilhaDeProspeccao", () => {
   it("lista as colunas que não reconhece", () => {
     const r = ok({
       headers: ["empresa", "telefone", "observação interna"],
-      rows: [["Loja", "(11) 99999-0000", "x"]],
+      rows: [["Store", "(11) 99999-0000", "x"]],
     });
     expect(r.colunasIgnoradas).toEqual(["observação interna"]);
   });
@@ -205,7 +205,7 @@ describe("lerPlanilhaDeProspeccao", () => {
     });
     expect(r.candidatos).toHaveLength(1);
     expect(r.erros).toEqual([
-      { linha: 4, telefone: null, codigo: "sem_nome", motivo: "Sem nome da empresa." },
+      { linha: 4, telefone: null, codigo: "sem_nome", motivo: "No company name." },
     ]);
   });
 });

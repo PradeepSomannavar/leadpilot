@@ -61,7 +61,7 @@ function raizFalsa(citadas: string[], nomes: Record<string, string> = {}): strin
   const telas = [
     { href: "/app/inbox", label: "Inbox" },
     { href: "/app/radar", label: "Radar" },
-    { href: "/app/agenda", label: "Agenda" },
+    { href: "/app/agenda", label: "Calendar" },
   ];
   const catalogo =
     "export const NAV_CATALOG = [\n" +

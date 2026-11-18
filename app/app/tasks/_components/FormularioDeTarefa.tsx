@@ -159,7 +159,7 @@ export function FormularioDeTarefa({
   async function enviar(e: React.FormEvent) {
     e.preventDefault();
     if (!titulo.trim()) {
-      setErro(t("Escreva um título para a tarefa."));
+      setErro(t("Write a title for the task."));
       return;
     }
     // Prazo é OPCIONAL — a coluna é nullable de propósito (migration 0210).
@@ -170,7 +170,7 @@ export function FormularioDeTarefa({
     // Série sem dia escolhido não gera nada — recusar aqui é melhor que gravar
     // uma tarefa que a pessoa acredita que vai voltar na semana que vem.
     if (repetir && diasDaSerie.length === 0) {
-      setErro(t("Escolha ao menos um dia da semana para a tarefa se repetir."));
+      setErro(t("Choose at least one day of the week for the task to repeat."));
       return;
     }
 
@@ -208,7 +208,7 @@ export function FormularioDeTarefa({
       aoMudarAbertura(false);
     } catch (falha) {
       // A mensagem do servidor quando ela existe: ela nomeia o campo recusado.
-      setErro(falha instanceof Error ? falha.message : t("Não foi possível salvar a tarefa."));
+      setErro(falha instanceof Error ? falha.message : t("Couldn't save the task."));
     } finally {
       setSalvando(false);
     }
@@ -218,36 +218,36 @@ export function FormularioDeTarefa({
     <Dialog open={aberto} onOpenChange={aoMudarAbertura}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{editando ? t("Editar tarefa") : t("Nova tarefa")}</DialogTitle>
+          <DialogTitle>{editando ? t("Edit task") : t("New task")}</DialogTitle>
         </DialogHeader>
 
         <form onSubmit={enviar} className="space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="tarefa-titulo">{t("O que precisa ser feito")}</Label>
+            <Label htmlFor="tarefa-titulo">{t("What needs to be done")}</Label>
             <Input
               id="tarefa-titulo"
               value={titulo}
               onChange={(e) => setTitulo(e.target.value)}
-              placeholder={t("Ex.: ligar de volta para fechar a proposta")}
+              placeholder={t("E.g.: call back to close the proposal")}
               autoFocus
             />
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="tarefa-descricao">{t("Detalhes")}</Label>
+            <Label htmlFor="tarefa-descricao">{t("Details")}</Label>
             <Textarea
               id="tarefa-descricao"
               rows={2}
               className="resize-none"
               value={descricao}
               onChange={(e) => setDescricao(e.target.value)}
-              placeholder={t("O que você vai querer lembrar quando chegar a hora")}
+              placeholder={t("What you'll want to remember when the time comes")}
             />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="tarefa-dia">{t("Prazo")}</Label>
+              <Label htmlFor="tarefa-dia">{t("Deadline")}</Label>
               <Input
                 id="tarefa-dia"
                 type="date"
@@ -256,7 +256,7 @@ export function FormularioDeTarefa({
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="tarefa-hora">{t("Horário")}</Label>
+              <Label htmlFor="tarefa-hora">{t("Hours")}</Label>
               <Input
                 id="tarefa-hora"
                 type="time"
@@ -276,21 +276,21 @@ export function FormularioDeTarefa({
           <div className="space-y-2 rounded-md border border-border p-3">
             <div className="flex items-center gap-2">
               <Switch id="tarefa-repetir" checked={repetir} onCheckedChange={setRepetir} />
-              <Label htmlFor="tarefa-repetir">{t("Repetir toda semana")}</Label>
+              <Label htmlFor="tarefa-repetir">{t("Repeat every week")}</Label>
             </div>
             {repetir ? (
               <>
                 <p className="text-xs text-muted-foreground">
-                  {t("A tarefa volta nos dias escolhidos, no horário acima, no fuso da empresa.")}
+                  {t("The task comes back on the chosen days, at the time above, in the company's time zone.")}
                 </p>
                 <div className="flex flex-wrap gap-1.5">
-                  <BotaoDeDia rotulo={t("Dom")} marcado={diasDaSerie.includes(0)} aoClicar={() => alternarDia(0)} />
-                  <BotaoDeDia rotulo={t("Seg")} marcado={diasDaSerie.includes(1)} aoClicar={() => alternarDia(1)} />
-                  <BotaoDeDia rotulo={t("Ter")} marcado={diasDaSerie.includes(2)} aoClicar={() => alternarDia(2)} />
-                  <BotaoDeDia rotulo={t("Qua")} marcado={diasDaSerie.includes(3)} aoClicar={() => alternarDia(3)} />
-                  <BotaoDeDia rotulo={t("Qui")} marcado={diasDaSerie.includes(4)} aoClicar={() => alternarDia(4)} />
-                  <BotaoDeDia rotulo={t("Sex")} marcado={diasDaSerie.includes(5)} aoClicar={() => alternarDia(5)} />
-                  <BotaoDeDia rotulo={t("Sáb")} marcado={diasDaSerie.includes(6)} aoClicar={() => alternarDia(6)} />
+                  <BotaoDeDia rotulo={t("Sun")} marcado={diasDaSerie.includes(0)} aoClicar={() => alternarDia(0)} />
+                  <BotaoDeDia rotulo={t("Mon")} marcado={diasDaSerie.includes(1)} aoClicar={() => alternarDia(1)} />
+                  <BotaoDeDia rotulo={t("Tue")} marcado={diasDaSerie.includes(2)} aoClicar={() => alternarDia(2)} />
+                  <BotaoDeDia rotulo={t("Wed")} marcado={diasDaSerie.includes(3)} aoClicar={() => alternarDia(3)} />
+                  <BotaoDeDia rotulo={t("Thu")} marcado={diasDaSerie.includes(4)} aoClicar={() => alternarDia(4)} />
+                  <BotaoDeDia rotulo={t("Fri")} marcado={diasDaSerie.includes(5)} aoClicar={() => alternarDia(5)} />
+                  <BotaoDeDia rotulo={t("Sat")} marcado={diasDaSerie.includes(6)} aoClicar={() => alternarDia(6)} />
                 </div>
               </>
             ) : null}
@@ -298,7 +298,7 @@ export function FormularioDeTarefa({
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="tarefa-prioridade">{t("Prioridade")}</Label>
+              <Label htmlFor="tarefa-prioridade">{t("Priority")}</Label>
               <Select
                 value={prioridade}
                 onValueChange={(v) => setPrioridade(v as PrioridadeDaTarefa)}
@@ -307,42 +307,42 @@ export function FormularioDeTarefa({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="low">{t("Baixa")}</SelectItem>
-                  <SelectItem value="medium">{t("Média")}</SelectItem>
-                  <SelectItem value="high">{t("Alta")}</SelectItem>
-                  <SelectItem value="urgent">{t("Urgente")}</SelectItem>
+                  <SelectItem value="low">{t("Low")}</SelectItem>
+                  <SelectItem value="medium">{t("Medium")}</SelectItem>
+                  <SelectItem value="high">{t("High")}</SelectItem>
+                  <SelectItem value="urgent">{t("Urgent")}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="tarefa-situacao">{t("Situação")}</Label>
+              <Label htmlFor="tarefa-situacao">{t("Status")}</Label>
               <Select value={situacao} onValueChange={(v) => setSituacao(v as SituacaoDaTarefa)}>
                 <SelectTrigger id="tarefa-situacao">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="pending">{t("Pendente")}</SelectItem>
-                  <SelectItem value="in_progress">{t("Em andamento")}</SelectItem>
-                  <SelectItem value="done">{t("Concluída")}</SelectItem>
-                  <SelectItem value="cancelled">{t("Cancelada")}</SelectItem>
+                  <SelectItem value="pending">{t("Pending")}</SelectItem>
+                  <SelectItem value="in_progress">{t("In progress")}</SelectItem>
+                  <SelectItem value="done">{t("Completed")}</SelectItem>
+                  <SelectItem value="cancelled">{t("Canceled")}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="tarefa-responsavel">{t("Responsável")}</Label>
+            <Label htmlFor="tarefa-responsavel">{t("Owner")}</Label>
             <Select value={responsavel} onValueChange={setResponsavel}>
               <SelectTrigger id="tarefa-responsavel">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={NINGUEM}>{t("Ninguém")}</SelectItem>
+                <SelectItem value={NINGUEM}>{t("No one")}</SelectItem>
                 {(membros.data ?? []).map((membro) => (
                   <SelectItem key={membro.user_id} value={membro.user_id}>
                     {membro.user_id === usuario.id
-                      ? t("Eu")
+                      ? t("Me")
                       : rotuloDoMembro(membro, t)}
                   </SelectItem>
                 ))}
@@ -353,10 +353,10 @@ export function FormularioDeTarefa({
                 !(membros.data ?? []).some((m) => m.user_id === responsavelInicial) ? (
                   <SelectItem value={responsavelInicial}>
                     {responsavelInicial === usuario.id
-                      ? t("Eu")
+                      ? t("Me")
                       : membros.isSuccess
-                        ? t("Fora da equipe")
-                        : t("Carregando…")}
+                        ? t("No longer on the team")
+                        : t("Loading…")}
                   </SelectItem>
                 ) : null}
               </SelectContent>
@@ -376,10 +376,10 @@ export function FormularioDeTarefa({
               disabled={salvando}
               onClick={() => aoMudarAbertura(false)}
             >
-              {t("Cancelar")}
+              {t("Cancel")}
             </Button>
             <Button type="submit" disabled={salvando}>
-              {salvando ? t("Salvando…") : t("Salvar")}
+              {salvando ? t("Saving…") : t("Save")}
             </Button>
           </DialogFooter>
         </form>

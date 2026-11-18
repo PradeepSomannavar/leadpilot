@@ -14,7 +14,7 @@ import { corpo } from '@/lib/leads/stage-operations';
 import { crmListStages } from '@/lib/mcp/tools/operacao';
 
 const etapa = (extra: Record<string, unknown>) => ({
-  id: 'e', name: 'Etapa', slug: 'etapa', description: null, position: 1, is_won: false, is_lost: false, is_archived: false,
+  id: 'e', name: 'Stage', slug: 'etapa', description: null, position: 1, is_won: false, is_lost: false, is_archived: false,
   win_probability: null, avisar_na_central: false, expected_duration_hours: null,
   last_change_actor_kind: null, last_change_at: null, ...extra,
 });

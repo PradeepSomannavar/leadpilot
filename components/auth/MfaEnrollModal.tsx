@@ -45,7 +45,7 @@ export function MfaEnrollModal({ motivo = "obrigatorio" }: { motivo?: "obrigator
         if (!res.ok) {
           // O `message` é o texto cru do GoTrue, em inglês (« A factor with the friendly name … already
           // exists ») — a tela o mostrava em todo idioma. Fica a frase do produto; o motivo segue no retorno da action.
-          setError(t("Não foi possível iniciar a configuração."));
+          setError(t("Couldn't start the setup."));
           setStep("intro");
           return;
         }
@@ -72,9 +72,9 @@ export function MfaEnrollModal({ motivo = "obrigatorio" }: { motivo?: "obrigator
       (res) => {
         if (!res.ok) {
           if (res.error === "verify_failed" || res.error === "invalid_code") {
-            setError(t("Código inválido. Tente novamente."));
+            setError(t("Invalid code. Try again."));
           } else {
-            setError(t("Falha ao confirmar. Tente novamente."));
+            setError(t("Couldn't confirm. Please try again."));
           }
           setCode("");
           return;
@@ -97,7 +97,7 @@ export function MfaEnrollModal({ motivo = "obrigatorio" }: { motivo?: "obrigator
           <div className="space-y-4">
             <div>
               <h2 id="mfa-title" className="text-xl font-semibold">
-                {t("Configure a verificação em duas etapas")}
+                {t("Set up two-factor verification")}
               </h2>
               {/*
                 ⚠️ O MESMO MODAL ATENDE DOIS MOMENTOS OPOSTOS. Ele nasceu dentro
@@ -109,10 +109,10 @@ export function MfaEnrollModal({ motivo = "obrigatorio" }: { motivo?: "obrigator
               */}
               <p className="mt-1 text-sm text-muted-foreground">
                 {motivo === "obrigatorio"
-                  ? t("Esta empresa exige a verificação em duas etapas de quem administra. ")
-                  : t("A cada login, além da senha, o sistema vai pedir um código de 6 dígitos. ")}
+                  ? t("This company requires two-factor verification for administrators. ")
+                  : t("At every login, in addition to the password, the system will ask for a 6-digit code. ")}
                 {t(
-                  "Use um aplicativo autenticador (Google Authenticator, 1Password, Authy, Bitwarden) para gerar os códigos.",
+                  "Use an authenticator app (Google Authenticator, 1Password, Authy, Bitwarden) to generate the codes.",
                 )}
               </p>
             </div>
@@ -131,7 +131,7 @@ export function MfaEnrollModal({ motivo = "obrigatorio" }: { motivo?: "obrigator
               }}
               disabled={isPending}
             >
-              {t("Iniciar configuração")}
+              {t("Start setup")}
             </Button>
           </div>
         )}
@@ -140,16 +140,16 @@ export function MfaEnrollModal({ motivo = "obrigatorio" }: { motivo?: "obrigator
           <div className="space-y-5">
             <div>
               <h2 id="mfa-title" className="text-xl font-semibold">
-                {t("Escaneie o QR code")}
+                {t("Scan the QR code")}
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                {t("Abra seu app autenticador, adicione uma nova conta e digite o código de 6 dígitos abaixo.")}
+                {t("Open your authenticator app, add a new account, and enter the 6-digit code below.")}
               </p>
             </div>
 
             {!enrollState ? (
               <div className="flex h-60 items-center justify-center text-sm text-muted-foreground">
-                {t("Gerando QR code...")}
+                {t("Generating QR code...")}
               </div>
             ) : (
               <>
@@ -157,7 +157,7 @@ export function MfaEnrollModal({ motivo = "obrigatorio" }: { motivo?: "obrigator
                   {/* eslint-disable-next-line @next/next/no-img-element -- inline data URL, no benefit from next/image optimization */}
                   <img
                     src={enrollState.qr_data_url}
-                    alt={t("QR code para configurar autenticador")}
+                    alt={t("QR code to set up authenticator")}
                     width={240}
                     height={240}
                     className="rounded-md border border-border bg-white p-2"
@@ -165,7 +165,7 @@ export function MfaEnrollModal({ motivo = "obrigatorio" }: { motivo?: "obrigator
                 </div>
                 <details className="text-xs text-muted-foreground">
                   <summary className="cursor-pointer">
-                    {t("Não consegue escanear? Digite o código manual")}
+                    {t("Can't scan? Enter the code manually")}
                   </summary>
                   <code className="mt-2 block break-all rounded-md bg-muted p-2 font-mono">
                     {enrollState.secret}
@@ -174,7 +174,7 @@ export function MfaEnrollModal({ motivo = "obrigatorio" }: { motivo?: "obrigator
 
                 <div className="space-y-3">
                   <p className="text-center text-sm font-medium">
-                    {t("Digite o código de 6 dígitos")}
+                    {t("Enter the 6-digit code")}
                   </p>
                   <TOTPInput
                     value={code}
@@ -196,7 +196,7 @@ export function MfaEnrollModal({ motivo = "obrigatorio" }: { motivo?: "obrigator
                     disabled={isPending || code.length !== 6}
                     onClick={() => submitCode()}
                   >
-                    {isPending ? t("Verificando...") : t("Confirmar")}
+                    {isPending ? t("Verifying...") : t("Confirm")}
                   </Button>
                 </div>
               </>
@@ -208,7 +208,7 @@ export function MfaEnrollModal({ motivo = "obrigatorio" }: { motivo?: "obrigator
           <div className="space-y-4">
             <div>
               <h2 id="mfa-title" className="text-xl font-semibold">
-                {t("Códigos de recuperação")}
+                {t("Recovery codes")}
               </h2>
             </div>
             <RecoveryCodesPanel

@@ -35,7 +35,7 @@ import { useT } from "@/hooks/i18n/useT";
  * vazia no banco; quem trata isso é o corpo enviado, montado campo a campo.
  */
 const formSchema = z.object({
-  label: z.string().trim().min(1, "Obrigatório").max(80),
+  label: z.string().trim().min(1, "Required").max(80),
   api_key: z.string().trim().max(2048).optional(),
 });
 
@@ -76,7 +76,7 @@ export function RotateCredentialDialog({ open, onOpenChange, credential }: Props
     // A chave só é obrigatória a partir de 8 caracteres QUANDO existe uma nova;
     // em branco é "manter a atual", e é isso que impede renomear de girar a chave.
     if (chave !== "" && chave.length < 8) {
-      setErrors({ api_key: t("Chave muito curta") });
+      setErrors({ api_key: t("Key too short") });
       return;
     }
 
@@ -93,7 +93,7 @@ export function RotateCredentialDialog({ open, onOpenChange, credential }: Props
     if (!mudou) return;
 
     setSubmitting(true);
-    const validandoToast = chaveMudou ? toast.loading(t("Chave salva. Validando…")) : null;
+    const validandoToast = chaveMudou ? toast.loading(t("Key saved. Validating…")) : null;
     try {
       const body: { label?: string; api_key?: string } = {};
       if (rotuloMudou) body.label = label.trim();
@@ -103,8 +103,8 @@ export function RotateCredentialDialog({ open, onOpenChange, credential }: Props
       if (validandoToast) toast.dismiss(validandoToast);
       toast.success(
         chaveMudou
-          ? t("Chave trocada. A validação segue em segundo plano.")
-          : t("Credencial atualizada."),
+          ? t("Key changed. Validation continues in the background.")
+          : t("Credential updated."),
       );
       reset();
       onOpenChange(false);
@@ -129,7 +129,7 @@ export function RotateCredentialDialog({ open, onOpenChange, credential }: Props
               const erro = descreverErroDeValidacao(atual.validation_error, credential.provider);
               toast.error(
                 erro.generico
-                  ? `${t("Falha na validação")} (${atual.validation_error}).`
+                  ? `${t("Validation failed")} (${atual.validation_error}).`
                   : t(erro.frase),
               );
               return;
@@ -137,7 +137,7 @@ export function RotateCredentialDialog({ open, onOpenChange, credential }: Props
             if (atual?.validated_at) {
               if (atual.models_available != null) {
                 toast.success(
-                  `${t("Validada")} — ${atual.models_available.length} ${t("modelos disponíveis.")}`,
+                  `${t("Validated")} — ${atual.models_available.length} ${t("models available.")}`,
                 );
               }
               return;
@@ -165,26 +165,26 @@ export function RotateCredentialDialog({ open, onOpenChange, credential }: Props
     <Dialog open={open} onOpenChange={onOpenChangeWrapped}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t("Editar credencial")}</DialogTitle>
+          <DialogTitle>{t("Edit credential")}</DialogTitle>
           <DialogDescription>
             {/* A chave do Jev não tem agente ligado nela: quem a usa é ele. */}
             {ehProvedorDeDecisao(credential.provider)
               ? t(
-                  "Trocar a chave aqui mantém o Jev ligado: na próxima mensagem ele já usa a chave nova. Deixe a chave em branco para mudar só o nome.",
+                  "Changing the key here keeps Jev active: its next message will already use the new key. Leave the key blank to change only the name.",
                 )
               : t(
-                  "Trocar a chave aqui mantém os agentes ligados nela: no próximo atendimento eles já usam a chave nova. Deixe a chave em branco para mudar só o nome.",
+                  "Changing the key here keeps the agents linked to it: their next conversation will already use the new key. Leave the key blank to change only the name.",
                 )}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={onSubmit} className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="cred-edit-label">{t("Nome")}</Label>
+            <Label htmlFor="cred-edit-label">{t("Name")}</Label>
             <Input
               id="cred-edit-label"
               value={label}
               onChange={(e) => setLabel(e.target.value)}
-              placeholder={t("Ex: Produção")}
+              placeholder={t("E.g.: Production")}
               maxLength={80}
               required
             />
@@ -193,14 +193,14 @@ export function RotateCredentialDialog({ open, onOpenChange, credential }: Props
 
           <div className="space-y-2">
             <div className="flex items-baseline justify-between">
-              <Label htmlFor="cred-edit-key">{t("Nova chave (opcional)")}</Label>
+              <Label htmlFor="cred-edit-key">{t("New key (optional)")}</Label>
               <a
                 className="text-xs underline underline-offset-4"
                 href={provedor.ondePegarAChave}
                 target="_blank"
                 rel="noreferrer"
               >
-                {t("Onde pegar a chave")}
+                {t("Where to get the key")}
               </a>
             </div>
             <Input
@@ -212,7 +212,7 @@ export function RotateCredentialDialog({ open, onOpenChange, credential }: Props
               autoComplete="off"
             />
             <p className="text-xs text-muted-foreground">
-              {t("Em branco mantém a chave atual")} (…{credential.api_key_last4 ?? "????"}).
+              {t("Leave it blank to keep the current key")} (…{credential.api_key_last4 ?? "????"}).
             </p>
             {errors.api_key && <p className="text-xs text-destructive">{errors.api_key}</p>}
           </div>
@@ -224,10 +224,10 @@ export function RotateCredentialDialog({ open, onOpenChange, credential }: Props
               onClick={() => onOpenChangeWrapped(false)}
               disabled={submitting}
             >
-              {t("Cancelar")}
+              {t("Cancel")}
             </Button>
             <Button type="submit" disabled={submitting || !mudou}>
-              {submitting ? t("Salvando…") : t("Salvar")}
+              {submitting ? t("Saving…") : t("Save")}
             </Button>
           </DialogFooter>
         </form>

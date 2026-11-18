@@ -231,7 +231,7 @@ describe("áudio que o aparelho não toca", () => {
     render(<AudioPlayer messageId="m3" isOutbound={false} mime="audio/ogg" />);
 
     fireEvent.click(screen.getByRole("button", { name: /reproduzir/i }));
-    await waitFor(() => expect(aviso).toHaveBeenCalledWith("Muitas conversões de áudio seguidas. Tente em um minuto."));
+    await waitFor(() => expect(aviso).toHaveBeenCalledWith("Too many audio conversions in a row. Try again in a minute."));
     expect(screen.queryByText(/mídia indisponível/i)).not.toBeInTheDocument();
 
     const botao = await screen.findByRole("button", { name: /reproduzir/i });

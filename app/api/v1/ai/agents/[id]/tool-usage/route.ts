@@ -61,7 +61,7 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
     days: req.nextUrl.searchParams.get("days") ?? undefined,
   });
   if (!parsed.success) {
-    return fail("validation_failed", t("Janela inválida."), 422, {
+    return fail("validation_failed", t("Invalid window."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });
@@ -79,8 +79,8 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
     .eq("organization_id", activeOrg.orgId)
     .eq("id", id)
     .maybeSingle();
-  if (erroAgente) return fail("internal_error", "Erro ao carregar o agente.", 500, { requestId });
-  if (!agente) return fail("not_found", t("Agente não encontrado."), 404, { requestId });
+  if (erroAgente) return fail("internal_error", "Error loading the agent.", 500, { requestId });
+  if (!agente) return fail("not_found", t("Agent not found."), 404, { requestId });
 
   // O que está VALENDO: a versão publicada. Sem publicada, o rascunho mais
   // recente — é o que o humano tem na frente na aba de configuração.
@@ -110,7 +110,7 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
     p_since: desde,
   });
   if (erroUso) {
-    return fail("internal_error", "Erro ao ler o uso das capacidades.", 500, { requestId });
+    return fail("internal_error", "Error reading capability usage.", 500, { requestId });
   }
 
   // A leitura POR TERMO (#484, caminho 2): "crm_search_products falhou 12×" não

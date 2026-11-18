@@ -77,7 +77,7 @@ export function CalendarioDeTarefas({ tarefas, podeEditar, aoAbrirTarefa, aoClic
           variant="ghost"
           size="icon"
           className="h-8 w-8"
-          aria-label={t("Mês anterior")}
+          aria-label={t("Previous month")}
           onClick={() => mover(-1)}
         >
           <CaretLeft size={16} aria-hidden />
@@ -87,7 +87,7 @@ export function CalendarioDeTarefas({ tarefas, podeEditar, aoAbrirTarefa, aoClic
           variant="ghost"
           size="icon"
           className="h-8 w-8"
-          aria-label={t("Próximo mês")}
+          aria-label={t("Next month")}
           onClick={() => mover(1)}
         >
           <CaretRight size={16} aria-hidden />
@@ -158,7 +158,7 @@ export function CalendarioDeTarefas({ tarefas, podeEditar, aoAbrirTarefa, aoClic
 
               {excedente > 0 ? (
                 <span className="pl-1 text-[10px] font-semibold text-muted-foreground">
-                  +{excedente} {t("mais")}
+                  +{excedente} {t("more")}
                 </span>
               ) : null}
             </div>

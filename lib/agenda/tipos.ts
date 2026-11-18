@@ -38,16 +38,16 @@ export const CATEGORIAS_DE_AGENDAMENTO = [
 export type CategoriaDeAgendamento = (typeof CATEGORIAS_DE_AGENDAMENTO)[number];
 
 export const ROTULO_DA_CATEGORIA: Record<CategoriaDeAgendamento, string> = {
-  consulta: "Consulta",
-  procedimento: "Procedimento",
-  retorno: "Retorno",
-  visita: "Visita",
-  vistoria: "Vistoria",
-  reuniao: "Reunião",
+  consulta: "Consultation",
+  procedimento: "Procedure",
+  retorno: "Follow-up",
+  visita: "Visit",
+  vistoria: "Inspection",
+  reuniao: "Meeting",
   call: "Call",
-  orcamento: "Orçamento",
-  demonstracao: "Demonstração",
-  outro: "Outro",
+  orcamento: "Budget",
+  demonstracao: "Demo",
+  outro: "Other",
 };
 
 /** Onde o compromisso acontece — e é isto que decide o que a tela pergunta. */
@@ -61,10 +61,10 @@ export const LOCAIS_DE_AGENDAMENTO = [
 export type LocalDeAgendamento = (typeof LOCAIS_DE_AGENDAMENTO)[number];
 
 export const ROTULO_DO_LOCAL: Record<LocalDeAgendamento, string> = {
-  in_person: "Presencial",
-  phone: "Telefone",
+  in_person: "In person",
+  phone: "Phone",
   whatsapp: "WhatsApp",
-  video_link: "Link de vídeo",
+  video_link: "Video link",
   google_meet: "Google Meet",
 };
 
@@ -93,11 +93,11 @@ export const SITUACOES_DO_AGENDAMENTO = [
 export type SituacaoDoAgendamento = (typeof SITUACOES_DO_AGENDAMENTO)[number];
 
 export const ROTULO_DA_SITUACAO: Record<SituacaoDoAgendamento, string> = {
-  pending: "Aguardando confirmação",
-  confirmed: "Confirmado",
-  cancelled: "Cancelado",
-  completed: "Realizado",
-  no_show: "Não compareceu",
+  pending: "Awaiting confirmation",
+  confirmed: "Confirmed",
+  cancelled: "Canceled",
+  completed: "Completed",
+  no_show: "Didn't show up",
 };
 
 /**
@@ -182,13 +182,13 @@ export const SITUACOES_DA_CONEXAO = [
 export type SituacaoDaConexao = (typeof SITUACOES_DA_CONEXAO)[number];
 
 export const ROTULO_DA_SITUACAO_DA_CONEXAO: Record<SituacaoDaConexao, string> = {
-  connecting: "Conectando",
-  healthy: "Conectada",
+  connecting: "Connecting",
+  healthy: "Connected",
   token_expired: "Reconecte sua agenda",
   scope_missing: "Falta permissão de calendário",
   disconnected: "Desconectada",
   rate_limited: "O Google pediu para esperar",
-  error: "Com erro",
+  error: "With error",
 };
 
 /**
@@ -303,7 +303,7 @@ export const ENTIDADE_DO_AGENDAMENTO = "calendar_appointment" as const;
  * decorativa: a tela oferece "Tipo de atendimento contém …", a pessoa configura,
  * salva, e a regra nunca dispara porque o payload sempre dizia "Agendamento".
  */
-export const NOME_GENERICO_DO_TIPO = "Agendamento" as const;
+export const NOME_GENERICO_DO_TIPO = "Appointment" as const;
 
 /**
  * O tipo de atividade que o agendamento emite na timeline do lead.

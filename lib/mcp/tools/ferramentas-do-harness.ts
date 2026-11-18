@@ -91,17 +91,11 @@ export const COBERTA_PELA_NATIVA: Readonly<Record<string, { nativa: string; nota
   crm_search_knowledge: {
     nativa: 'search_knowledge',
     nota:
-      'No atendimento, quando o agente tem material de consulta publicado, a busca é feita pela ' +
-      'ferramenta interna do agente, e esse uso não entra nesta contagem: aqui, "nunca usada" não ' +
-      'quer dizer que o agente nunca consultou o acervo. Sem material publicado, é esta que faz a busca.',
+      'In support conversations, when the agent has published reference material, the search is done by the agent\'s built-in tool, and that usage isn\'t included in this count: here, "never used" doesn\'t mean the agent never searched the knowledge base. Without published material, this is the one that does the search.',
   },
   crm_schedule_followup: {
     nativa: 'schedule_followup',
     nota:
-      'No atendimento, quando o retorno automático está ligado, o retorno é agendado pela ' +
-      'ferramenta interna do agente, e esse uso não entra nesta contagem: aqui, "nunca usada" não ' +
-      'quer dizer que o agente nunca agendou um retorno. Manter esta ligada é o que deixa a ' +
-      'ferramenta interna escolher em qual negócio do cliente o retorno é anotado e lembrar o ' +
-      'agente de que retorno não é compromisso marcado.',
+      'In support conversations, when automatic follow-up is on, the follow-up is scheduled by the agent\'s built-in tool, and that usage isn\'t included in this count: here, "never used" doesn\'t mean the agent never scheduled a follow-up. Keeping this one on is what lets the built-in tool choose which of the customer\'s deals the follow-up is recorded on, and remind the agent that a follow-up is not a booked appointment.',
   },
 };

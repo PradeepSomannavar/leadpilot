@@ -116,7 +116,7 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
     return fail("unauthenticated", "Auth required.", 401, { requestId });
   }
   const authUser = await loadAuthUser();
-  const t = (texto: string) => traduzir(texto, authUser?.idioma ?? "pt-BR");
+  const t = (texto: string) => traduzir(texto, authUser?.idioma ?? "en");
 
   // O lead vem pela RLS do caller — é ele que prova a org, nunca o body.
   const { data: lead, error: leadErr } = await supabase
@@ -125,7 +125,7 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .eq("id", leadId)
     .maybeSingle();
   if (leadErr) return fail("internal_error", leadErr.message, 500, { requestId });
-  if (!lead) return fail("not_found", t("Negócio não encontrado."), 404, { requestId });
+  if (!lead) return fail("not_found", t("Deal not found."), 404, { requestId });
   const orgId = (lead as { organization_id: string }).organization_id;
 
   // Filtro de tenant EXPLÍCITO na tabela (doutrina multi-tenancy da CLAUDE.md),
@@ -303,7 +303,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   const parsed = CorpoDoParticipante.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return fail("validation_failed", t("Corpo inválido."), 422, {
+    return fail("validation_failed", t("Invalid body."), 422, {
       requestId,
       details: { issues: parsed.error.issues },
     });
@@ -315,7 +315,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const busca = await negocioDoCaller(supabase, leadId);
   if (!busca.ok) return fail("internal_error", busca.message, 500, { requestId });
   const lead = busca.lead;
-  if (!lead) return fail("not_found", t("Negócio não encontrado."), 404, { requestId });
+  if (!lead) return fail("not_found", t("Deal not found."), 404, { requestId });
 
   // O PRINCIPAL NÃO É PARTICIPANTE. Ele já é a pessoa do card e do cabeçalho do
   // dossiê; deixá-lo entrar aqui o exibiria duas vezes na mesma tela, e a
@@ -323,7 +323,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   if (lead.contact_id === contactId) {
     return fail(
       "contact_is_principal",
-      t("Este contato já é o contato principal do negócio."),
+      t("This contact is already the deal's main contact."),
       409,
       { requestId },
     );
@@ -346,7 +346,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     !contato ||
     (contato as { organization_id: string }).organization_id !== lead.organization_id
   ) {
-    return fail("not_found", t("Contato não encontrado."), 404, { requestId });
+    return fail("not_found", t("Contact not found."), 404, { requestId });
   }
 
   // UPSERT no índice único `uniq_crm_lead_links_lead_target_link`
@@ -399,7 +399,7 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
     contact_id: req.nextUrl.searchParams.get("contact_id"),
   });
   if (!parsed.success) {
-    return fail("validation_failed", t("Corpo inválido."), 422, {
+    return fail("validation_failed", t("Invalid body."), 422, {
       requestId,
       details: { issues: parsed.error.issues },
     });
@@ -411,7 +411,7 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
   const busca = await negocioDoCaller(supabase, leadId);
   if (!busca.ok) return fail("internal_error", busca.message, 500, { requestId });
   const lead = busca.lead;
-  if (!lead) return fail("not_found", t("Negócio não encontrado."), 404, { requestId });
+  if (!lead) return fail("not_found", t("Deal not found."), 404, { requestId });
 
   // O filtro de organização EXPLÍCITO, como no leitor: o DELETE apaga o vínculo
   // do negócio que o caller provou — nunca "todo vínculo com este contato".

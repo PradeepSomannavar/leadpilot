@@ -48,7 +48,7 @@ async function loginComoAgent(page: Page, creds: CredsE2E): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(usuario!.email);
   await page.locator("#password").fill(creds.password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app\//, { timeout: 30_000 });
 }
 
@@ -117,7 +117,7 @@ test("admin adiciona a receita woocommerce, salva e persiste após recarregar", 
   await page.goto(`/app/integracao-dados/${conexaoId}`);
 
   // Seção "Receitas prontas" só aparece em conexão mysql.
-  await expect(page.getByText("Receitas prontas")).toBeVisible({ timeout: ESPERA });
+  await expect(page.getByText("Ready-made recipes")).toBeVisible({ timeout: ESPERA });
 
   // Adiciona a receita woocommerce.
   await page.getByRole("button", { name: /adicionar receita/i }).click();
@@ -129,7 +129,7 @@ test("admin adiciona a receita woocommerce, salva e persiste após recarregar", 
   await page.getByLabel(/prefixo das tabelas/i).fill("wp_");
 
   await page.getByRole("button", { name: /salvar/i }).click();
-  await expect(page.getByText("Salvo.")).toBeVisible({ timeout: ESPERA });
+  await expect(page.getByText("Saved.")).toBeVisible({ timeout: ESPERA });
 
   // Recarrega e a receita continua lá.
   await page.reload();
@@ -148,7 +148,7 @@ test("usuário agent não vê o botão de salvar", async ({ page }) => {
   // Primeiro o admin grava a receita (setup).
   await loginComoAdmin(page, creds);
   await page.goto(`/app/integracao-dados/${conexaoId}`);
-  await expect(page.getByText("Receitas prontas")).toBeVisible({ timeout: ESPERA });
+  await expect(page.getByText("Ready-made recipes")).toBeVisible({ timeout: ESPERA });
   await page.getByRole("button", { name: /adicionar receita/i }).click();
   // Desde a R2 o botão pergunta qual receita antes de abrir o formulário.
   await page.getByRole("button", { name: /produtos da loja woocommerce/i }).click();
@@ -156,14 +156,14 @@ test("usuário agent não vê o botão de salvar", async ({ page }) => {
   await page.getByLabel(/descrição/i).fill("Produtos publicados do WooCommerce");
   await page.getByLabel(/prefixo das tabelas/i).fill("wp_");
   await page.getByRole("button", { name: /salvar/i }).click();
-  await expect(page.getByText("Salvo.")).toBeVisible({ timeout: ESPERA });
+  await expect(page.getByText("Saved.")).toBeVisible({ timeout: ESPERA });
 
   // Agora entra como agent da MESMA organização: não deve ver salvar nem adicionar.
   await page.context().clearCookies();
   await loginComoAgent(page, creds);
   await page.goto(`/app/integracao-dados/${conexaoId}`);
 
-  await expect(page.getByText("Receitas prontas")).toBeVisible({ timeout: ESPERA });
+  await expect(page.getByText("Ready-made recipes")).toBeVisible({ timeout: ESPERA });
   // O agent vê a seção (somente leitura) mas não o botão de salvar nem de adicionar.
   await expect(page.getByRole("button", { name: /salvar/i, exact: false })).not.toBeVisible();
   await expect(page.getByRole("button", { name: /adicionar receita/i })).not.toBeVisible();
@@ -173,7 +173,7 @@ test("pré-visualização com banco inalcançável mostra mensagem legível", as
   await loginComoAdmin(page, creds);
   await page.goto(`/app/integracao-dados/${conexaoId}`);
 
-  await expect(page.getByText("Receitas prontas")).toBeVisible({ timeout: ESPERA });
+  await expect(page.getByText("Ready-made recipes")).toBeVisible({ timeout: ESPERA });
 
   // Pré-visualiza (o banco é inalcançável; deve mostrar mensagem, não quebrar a tela).
   // O caso anterior grava uma SEGUNDA instância WooCommerce (desde a R2 a mesma receita pode ter

@@ -156,7 +156,7 @@ test.describe("o ícone da aba subido em /admin/marca chega à aba", () => {
         urlGravada,
         "a rota respondeu 200 sem devolver a URL do arquivo que diz ter gravado",
       ).toMatch(URL_DO_ARQUIVO);
-      await expect(page.getByText("Ícone da aba atualizado.")).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByText("Tab icon updated.")).toBeVisible({ timeout: 15_000 });
       const previa = page.locator('[data-previa-do-icone="arquivo"] img');
       await expect(previa, "o toast disse atualizado, mas a prévia não trocou").toHaveAttribute(
         "src",
@@ -185,10 +185,10 @@ test.describe("o ícone da aba subido em /admin/marca chega à aba", () => {
           new URL(r.url()).pathname === "/api/v1/marca/logo" &&
           r.request().method() === "DELETE",
       );
-      await page.getByRole("button", { name: "Remover ícone", exact: true }).click();
+      await page.getByRole("button", { name: "Remove icon", exact: true }).click();
       const respostaDaRemocao = await remocao;
       expect(respostaDaRemocao.status(), "a rota do ícone recusou a remoção").toBe(200);
-      await expect(page.getByText("Ícone da aba removido.")).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByText("Tab icon removed.")).toBeVisible({ timeout: 15_000 });
       gravado = false;
       await expect(page.locator("[data-previa-do-icone]")).toHaveAttribute(
         "data-previa-do-icone",

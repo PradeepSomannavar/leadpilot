@@ -103,7 +103,7 @@ function bancoFalso(ponta: PontaDaColuna = { primeiro: PRIMEIRO_DA_COLUNA, ultim
           id: chain.id,
           organization_id: ORG,
           pipeline_id: FUNIL,
-          name: "Etapa",
+          name: "Stage",
           is_won: false,
           is_lost: false,
         },
@@ -181,7 +181,7 @@ const ctx: HandlerCtx = {
   organization_id: ORG,
   actor: { type: "user", id: "11111111-1111-4111-8111-111111111111" },
   requestId: "req-1",
-  idioma: "pt-BR",
+  idioma: "en",
 };
 
 beforeEach(() => {

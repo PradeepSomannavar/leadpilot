@@ -21,16 +21,16 @@ async function alterar(req: NextRequest, ctx: Ctx, ocultar: boolean): Promise<Re
   const t = (texto: string) => traduzir(texto, authz.user.idioma);
   const { id } = await ctx.params;
   if (!z.string().uuid().safeParse(id).success) {
-    return fail("validation_failed", t("Dados inválidos."), 422, { requestId });
+    return fail("validation_failed", t("Invalid data."), 422, { requestId });
   }
   const supabase = await createClient();
   const { data: message, error } = await supabase.from("messages")
     .select("id, organization_id, conversation_id, direction, body, type, metadata, revoked_at")
     .eq("id", id).eq("organization_id", authz.org.orgId).maybeSingle();
-  if (error) return fail("internal_error", t("Erro ao buscar mensagem."), 500, { requestId });
-  if (!message) return fail("not_found", t("Mensagem não encontrada."), 404, { requestId });
+  if (error) return fail("internal_error", t("Error fetching message."), 500, { requestId });
+  if (!message) return fail("not_found", t("Message not found."), 404, { requestId });
   if (message.direction !== "inbound" || message.revoked_at) {
-    return fail("forbidden", t("Esta mensagem não pode ser ocultada."), 403, { requestId });
+    return fail("forbidden", t("This message can't be hidden."), 403, { requestId });
   }
   const anterior = (message.metadata ?? {}) as Record<string, unknown>;
   const metadata = { ...anterior };
@@ -45,7 +45,7 @@ async function alterar(req: NextRequest, ctx: Ctx, ocultar: boolean): Promise<Re
     .update({ metadata }).eq("id", id).eq("organization_id", authz.org.orgId)
     .select("id, metadata").maybeSingle();
   if (updateError || !updated) {
-    return fail("internal_error", t("Não foi possível atualizar a mensagem."), 500, { requestId });
+    return fail("internal_error", t("Couldn't update the message."), 500, { requestId });
   }
 
   // O preview desnormalizado no painel lateral não pode continuar expondo o
@@ -63,9 +63,9 @@ async function alterar(req: NextRequest, ctx: Ctx, ocultar: boolean): Promise<Re
       message.type,
     );
     await supabase.from("conversations").update({
-      last_message_preview: ocultar ? "Mensagem ocultada no CRM" : antigoPreview,
+      last_message_preview: ocultar ? "Message hidden in the CRM" : antigoPreview,
     }).eq("id", message.conversation_id).eq("organization_id", authz.org.orgId)
-      .eq("last_message_preview", ocultar ? antigoPreview : "Mensagem ocultada no CRM");
+      .eq("last_message_preview", ocultar ? antigoPreview : "Message hidden in the CRM");
   }
   await audit({
     action: ocultar ? "message.hidden_in_crm" : "message.restored_in_crm",

@@ -74,8 +74,8 @@ const FORNECEDORES: CustomFieldDef = {
 const CAMPOS: CustomFieldDef[] = [
   DESTINO,
   FORNECEDORES,
-  { key: "roteiro", label: "Roteiro", type: "textarea" },
-  { key: "pessoas", label: "Pessoas", type: "number" },
+  { key: "roteiro", label: "Script", type: "textarea" },
+  { key: "pessoas", label: "People", type: "number" },
   { key: "guia", label: "Guia", type: "boolean" },
 ];
 

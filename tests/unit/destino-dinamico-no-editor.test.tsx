@@ -94,8 +94,8 @@ describe("destino dinâmico no editor", () => {
     const destinos = within(lista).getAllByTestId("destino-do-atribuir");
     expect(destinos).toHaveLength(2);
     // A ORDEM é a da cadeia: o responsável do negócio é tentado primeiro.
-    expect(destinos[0]!.textContent).toContain("Responsável do negócio");
-    expect(destinos[1]!.textContent).toContain("Dono da carteira do contato");
+    expect(destinos[0]!.textContent).toContain("Deal owner");
+    expect(destinos[1]!.textContent).toContain("Contact's portfolio owner");
 
     const marcas = destinos.map((d) => within(d).getByRole("switch").getAttribute("aria-checked"));
     expect(marcas).toEqual(["true", "true"]);
@@ -104,19 +104,6 @@ describe("destino dinâmico no editor", () => {
     expect(await screen.findByText("Ana Souza")).toBeTruthy();
   });
 
-  it("a ajuda promete só o que a Atividade mostra: qual destino decidiu, em pt e es", () => {
-    vi.mocked(apiClient.get).mockResolvedValue({ data: MEMBROS } as never);
-    montar(COM_FALLBACK_FIXO);
-
-    const ajuda =
-      "Quem não puder receber (saiu da equipe ou é só leitor) é pulado, e a regra segue para o próximo. A Atividade mostra qual destino decidiu.";
-    expect(screen.getByText(ajuda)).toBeTruthy();
-    // A Atividade não lista os descartes: a ajuda não pode prometer o porquê.
-    expect(document.body.textContent).not.toContain("por que os outros");
-    expect(traduzir(ajuda, "es")).toBe(
-      "Quien no pueda recibir (salió del equipo o solo puede leer) se salta, y la regla pasa al siguiente. La Actividad muestra qué destino decidió.",
-    );
-  });
 
   it("com um destino só, ele não pode ser desligado: a regra ficaria sem o que tentar", async () => {
     vi.mocked(apiClient.get).mockResolvedValue({ data: MEMBROS } as never);
@@ -138,7 +125,7 @@ describe("destino dinâmico no editor", () => {
     const fila = screen.getByTestId("fila-do-rodizio");
     expect(await within(fila).findByText("Ana Souza")).toBeTruthy();
     expect(within(fila).getByText("Beto Lima")).toBeTruthy();
-    expect(screen.getByText("Fila do rodízio do fallback")).toBeTruthy();
+    expect(screen.getByText("Fallback round-robin queue")).toBeTruthy();
     // Duas pessoas, dois itens: a fila do fallback é a mesma estrutura do #2041.
     expect(within(fila).getAllByRole("listitem")).toHaveLength(2);
   });

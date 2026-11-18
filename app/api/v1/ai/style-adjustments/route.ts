@@ -65,7 +65,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
 
   const parsed = corpoDoPut.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return fail("invalid_body", t("corpo inválido"), 422, { details: parsed.error.issues });
+    return fail("invalid_body", t("invalid body"), 422, { details: parsed.error.issues });
   }
 
   const db = await createClient();
@@ -86,7 +86,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
 
   if (error) return fail("save_failed", error.message, 500);
   if (!gravado) {
-    return fail("save_failed", t("nada foi gravado — verifique as permissões da organização"), 500);
+    return fail("save_failed", t("nothing was saved — check the organization's permissions"), 500);
   }
 
   void audit({

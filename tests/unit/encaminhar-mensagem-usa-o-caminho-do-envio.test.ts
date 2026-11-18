@@ -58,7 +58,7 @@ const ctx: HandlerCtx = {
   organization_id: ORG,
   actor: { type: "user", id: "usuario-1" },
   requestId: "req-1",
-  idioma: "pt-BR",
+  idioma: "en",
 };
 
 /** A linha devolvida pelo envio dublado: carrega a conversa que recebeu. */

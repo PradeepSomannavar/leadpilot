@@ -37,7 +37,7 @@ const dados = vi.hoisted(() => {
     max_attempts: 5,
     steps_taken: 2,
     contact: { id: "c1", name: "Maria" },
-    flow: { pointer_id: "p1", name: "Vendas", version_id: "v1" },
+    flow: { pointer_id: "p1", name: "Sales", version_id: "v1" },
     agent_name: null,
     no_atual: null,
     nos: [],

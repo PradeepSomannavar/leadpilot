@@ -30,11 +30,11 @@ import { traduzir } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
 /** O nome do campo na config — é ele que a recusa cita. */
-export const CAMPO_DO_MOTIVO_DA_PERDA = "Motivo da perda";
+export const CAMPO_DO_MOTIVO_DA_PERDA = "Loss reason";
 
 /** O texto base da recusa (o `traduzir` a leva para o espanhol). */
 export const MENSAGEM_ETAPA_DE_PERDA_SEM_MOTIVO =
-  "Escolha o “Motivo da perda” nesta ação: a etapa de destino fecha o negócio como perdido, e um negócio não pode ser perdido sem motivo.";
+  "Choose the “Loss reason” in this action: the destination stage closes the deal as lost, and a deal can't be lost without a reason.";
 
 /** A ação como o jsonb a guarda — só o que esta régua lê. */
 interface AcaoDaRegra {
@@ -129,7 +129,7 @@ export function mensagemDaEtapaDePerdaSemMotivo(
     .map((nome) => `“${nome}”`);
   if (nomes.length === 0) return traduzir(MENSAGEM_ETAPA_DE_PERDA_SEM_MOTIVO, idioma);
   return `${traduzir(MENSAGEM_ETAPA_DE_PERDA_SEM_MOTIVO, idioma)} ${traduzir(
-    "Etapa de perda: {etapas}.",
+    "Loss stage: {etapas}.",
     idioma,
   ).replace("{etapas}", nomes.join(", "))}`;
 }

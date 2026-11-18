@@ -78,7 +78,7 @@ function montarMundoDeRevisao(opts: MundoOpts = {}) {
     contact_id: CONTACT_ID,
     conversation_id: CONVERSA_ID,
     titulo: "Proposta de Teste",
-    condicoes: "Condições",
+    condicoes: "Terms",
     valid_until: "2026-12-31",
     total_cents: 500000,
     moeda: opts.moedaDaV1 ?? "BRL",
@@ -99,7 +99,7 @@ function montarMundoDeRevisao(opts: MundoOpts = {}) {
     organization_id: ORG_ID,
     proposal_id: PROPOSTA_ID,
     product_id: opts.itemDeCatalogo ? "prod-1" : null,
-    descricao: "Serviço",
+    descricao: "Service",
     quantidade: 1,
     preco_unitario_cents: 500000,
     desconto_cents: 0,
@@ -240,7 +240,7 @@ describe("POST /api/v1/proposals/[id]/revise", () => {
       status: "rascunho", numero: 42, ano: 2026, versao: 2, substitui_id: PROPOSTA_ID,
     });
     expect(mundo.itensCopiados).toHaveLength(1);
-    expect(mundo.itensCopiados?.[0]).toMatchObject({ proposal_id: "v2-id-nova", descricao: "Serviço" });
+    expect(mundo.itensCopiados?.[0]).toMatchObject({ proposal_id: "v2-id-nova", descricao: "Service" });
   });
 
   it("a v2 herda template_slug/template_version/template_snapshot/briefing_json da v1 (M5 — achado da revisão do M0)", async () => {

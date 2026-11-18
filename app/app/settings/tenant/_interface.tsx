@@ -53,20 +53,20 @@ export function InterfaceDaEmpresaForm({ initial, role, camposDeCompra = [] }: P
     startTransition(async () => {
       const resultado = await atualizarInterfaceDaEmpresa(value);
       if (resultado.ok) {
-        toast.success(t("Menu lateral da empresa salvo."));
+        toast.success(t("Company sidebar menu saved."));
         return;
       }
       if (resultado.error === "mfa_required") return irAoDesafioDeMfa();
-      toast.error(t("Não foi possível salvar o menu da empresa."));
+      toast.error(t("Couldn't save the company menu."));
     });
   }
 
   return (
     <Card className="space-y-3 p-4">
-      <h2 className="text-sm font-medium">{t("Menu lateral")}</h2>
+      <h2 className="text-sm font-medium">{t("Sidebar menu")}</h2>
       <p className="text-xs text-muted-foreground">
         {t(
-          "Escolha as áreas que esta empresa mostra. Cada pessoa escolhe menos do que isto em Equipe — nunca mais — e as áreas essenciais continuam sempre visíveis. As permissões não mudam: o que o papel autoriza segue acessível por link, aviso e busca.",
+          "Choose the areas this company shows. Each person can choose fewer than this in Team — never more — and the essential areas always stay visible. Permissions don't change: whatever the role authorizes remains reachable by link, notification, and search.",
         )}
       </p>
       <InterfaceEditor
@@ -91,10 +91,10 @@ export function InterfaceDaEmpresaForm({ initial, role, camposDeCompra = [] }: P
       */}
       {camposDeCompra.length > 0 && (
         <fieldset disabled={isPending} className="space-y-2 rounded-md border p-4">
-          <legend className="px-1 text-sm font-medium">{t("Últimas compras")}</legend>
+          <legend className="px-1 text-sm font-medium">{t("Latest purchases")}</legend>
           <p className="text-xs text-muted-foreground">
             {t(
-              "Escolha até {max} campos do negócio para aparecerem em cada compra do contato. Sem escolha, a seção mostra a data do ganho, o título e o valor.",
+              "Choose up to {max} deal fields to appear on each of the contact's purchases. With no choice, the section shows the win date, the title and the value.",
             ).replace("{max}", String(MAX_CAMPOS_DE_COMPRA))}
           </p>
           {camposDeCompra.map((campo) => (
@@ -113,7 +113,7 @@ export function InterfaceDaEmpresaForm({ initial, role, camposDeCompra = [] }: P
         </fieldset>
       )}
       <Button type="button" size="sm" disabled={isPending} onClick={salvar}>
-        {t("Aplicar interface")}
+        {t("Apply interface")}
       </Button>
     </Card>
   );

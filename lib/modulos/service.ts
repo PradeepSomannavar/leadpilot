@@ -53,7 +53,7 @@ function dbFailure(error: { code?: string; message?: string } | null): void {
   });
   throw new ExtensionServiceError(
     "upstream_unavailable",
-    "Não foi possível confirmar o resultado. Consulte o histórico antes de repetir o pedido.",
+    "We couldn't confirm the result. Check the history before repeating the request.",
     503,
   );
 }

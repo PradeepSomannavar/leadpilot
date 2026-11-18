@@ -47,17 +47,17 @@ export { AVISO_MEET_ABERTO };
  * é o aviso disso, e a mesma explicação está na doc de setup.
  */
 export const AVISO_SELF_HOST =
-  "No self-host, quem conecta o Google usa o próprio app OAuth: ligue a Meet API do Google Cloud e adicione o escopo meetings.space.created na tela de consentimento do seu projeto — sem isso, o Google recusa a criação do espaço aberto e o link sai comum.";
+  "On self-host, whoever connects Google uses their own OAuth app: turn on the Meet API in Google Cloud and add the meetings.space.created scope to the consent screen of your project — without it, Google rejects the open space and the link comes out plain.";
 
 /** A frase de cada recusa. As gerais são as que as irmãs já usam. */
 const TEXTO_DO_ERRO: Record<ErroMeetAberto, string> = {
-  sessao: "Sua sessão expirou. Entre de novo.",
-  somente_leitura: "Acompanhamento somente leitura ou encerrado.",
-  sem_empresa: "Nenhuma empresa ativa.",
-  sem_permissao: "Só um gerente ou administrador pode mudar essa regra.",
-  mfa: "Confirme a verificação em duas etapas.",
-  tente_de_novo: "Outra mudança estava em andamento. Tente de novo.",
-  falha: "Não consegui salvar essa mudança agora.",
+  sessao: "Your session expired. Sign in again.",
+  somente_leitura: "Read-only or closed follow-up.",
+  sem_empresa: "No active company.",
+  sem_permissao: "Only a manager or administrator can change this rule.",
+  mfa: "Confirm two-step verification.",
+  tente_de_novo: "Another change was in progress. Try again.",
+  falha: "I couldn't save that change right now.",
 };
 
 export function MeetComAcessoAberto({
@@ -91,7 +91,7 @@ export function MeetComAcessoAberto({
 
   return (
     <section className="space-y-3 rounded-xl border p-4" data-testid="meet-acesso-aberto">
-      <h2 className="font-semibold">{t("Google Meet com acesso aberto")}</h2>
+      <h2 className="font-semibold">{t("Open-access Google Meet")}</h2>
 
       <div className="flex items-center gap-3">
         <Switch
@@ -102,13 +102,13 @@ export function MeetComAcessoAberto({
           data-testid="meet-acesso-aberto-interruptor"
         />
         <span id={idDoRotulo} className="text-sm font-medium">
-          {t("O Meet da reunião nasce com o acesso aberto")}
+          {t("The meeting's Meet is created with open access")}
         </span>
       </div>
 
       <p className="text-sm text-text-muted">
         {t(
-          "Com isto ligado, quando um compromisso ganha Meet o espaço já nasce aberto — qualquer pessoa com o link entra sem pedir para participar. Desligado, o Meet continua pedindo: é o comportamento de sempre.",
+          "With this on, when a booking gets a Meet the space is born open: anyone with the link gets in without asking to join. Off, Meet keeps asking for permission — the usual behavior.",
         )}
       </p>
 
@@ -131,13 +131,13 @@ export function MeetComAcessoAberto({
           até a reconexão. */}
       <p className="text-sm text-text-muted" data-testid="meet-acesso-aberto-reconectar">
         {t(
-          "Se a agenda do Google já estava conectada, a opção só passa a valer depois de reconectá-la: é na reconexão que o Google concede a permissão de criar o Meet aberto.",
+          "If Google Calendar was already connected, the option only takes effect after you reconnect it: reconnecting is when Google grants permission to create the open Meet.",
         )}
       </p>
 
       {!podeMudar && (
         <p className="text-sm text-text-muted">
-          {t("Só um gerente ou administrador pode mudar essa regra.")}
+          {t("Only a manager or administrator can change this rule.")}
         </p>
       )}
 

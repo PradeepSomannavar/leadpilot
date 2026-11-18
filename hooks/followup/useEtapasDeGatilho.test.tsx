@@ -84,7 +84,7 @@ describe("useEtapasDeGatilho", () => {
     // Pré-popula o cache exatamente como `useAgentMapping` deixaria após uma
     // visita à tela de Etapas (formato já desembrulhado, SEM o envelope `data`).
     qc.setQueryData(chaveDoFunil(pipelineId), {
-      etapas: [{ id: "e1", name: "Novo contato", is_won: false, is_lost: false }],
+      etapas: [{ id: "e1", name: "New contact", is_won: false, is_lost: false }],
       mapeamento: { new: "e1", contacted: null, qualifying: null, qualified: null, negotiating: null, won: null, lost: null },
     });
 
@@ -92,7 +92,7 @@ describe("useEtapasDeGatilho", () => {
 
     await waitFor(() => expect(result.current.carregando).toBe(false));
     expect(result.current.etapas).toEqual([
-      { stageId: "e1", stageName: "Novo contato", pipelineId, pipelineName: "Funil 1", isPerda: false, settingsDoFunil: null },
+      { stageId: "e1", stageName: "New contact", pipelineId, pipelineName: "Funil 1", isPerda: false, settingsDoFunil: null },
     ]);
   });
 });

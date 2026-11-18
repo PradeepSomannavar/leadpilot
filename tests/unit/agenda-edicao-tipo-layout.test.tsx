@@ -27,7 +27,7 @@ const ID = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
 
 const TIPO: TipoRow = {
   id: ID,
-  name: "Atendimento",
+  name: "Support",
   slug: "atendimento",
   description: null,
   category: "consulta",

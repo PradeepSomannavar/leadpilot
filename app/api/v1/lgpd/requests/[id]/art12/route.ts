@@ -119,7 +119,7 @@ export async function POST(
   if (perfil.codigo === PAIS_PADRAO) {
     return fail(
       ApiErrorCodes.lgpd_art12_so_fora_do_brasil,
-      t("O aviso do art. 12.º vale só para organizações fora do Brasil."),
+      t("The Art. 12 notice is only for organizations outside Brazil."),
       422,
       { requestId },
     );
@@ -129,12 +129,12 @@ export async function POST(
   try {
     rawBody = await req.json();
   } catch {
-    return fail("invalid_request", "Body JSON inválido.", 400, { requestId });
+    return fail("invalid_request", "Invalid JSON body.", 400, { requestId });
   }
 
   const parsed = bodySchema.safeParse(rawBody);
   if (!parsed.success) {
-    return fail("validation_failed", t("Parâmetros inválidos."), 422, {
+    return fail("validation_failed", t("Invalid parameters."), 422, {
       details: parsed.error.flatten(),
       requestId,
     });
@@ -156,13 +156,13 @@ export async function POST(
   }
   const pedido = data as PedidoLinha | null;
   if (!pedido) {
-    return fail("not_found", t("Solicitação não encontrada."), 404, { requestId });
+    return fail("not_found", t("Request not found."), 404, { requestId });
   }
 
   if (!STATUS_ABERTO.has(pedido.status)) {
     return fail(
       "conflict",
-      t("O pedido já foi encerrado — o aviso do art. 12.º só sai de pedido aberto."),
+      t("The request is already closed — the Art. 12 notice is only sent for an open request."),
       409,
       { details: { status: pedido.status }, requestId },
     );
@@ -205,7 +205,7 @@ export async function POST(
     emailTitular = emailNoPayload.trim() || null;
   }
   if (!emailTitular) {
-    return fail("titular_sem_email", t("O titular não tem e-mail para receber o aviso."), 422, {
+    return fail("titular_sem_email", t("The data subject has no email to receive the notice."), 422, {
       requestId,
     });
   }
@@ -233,14 +233,14 @@ export async function POST(
     );
   } catch (err) {
     if (err instanceof MotivoObrigatorio) {
-      return fail("motivo_obrigatorio", t("Parâmetros inválidos."), 422, { requestId });
+      return fail("motivo_obrigatorio", t("Invalid parameters."), 422, { requestId });
     }
     if (err instanceof EmailNotConfigured) {
-      return fail("email_not_configured", t("E-mail não configurado na instalação."), 503, {
+      return fail("email_not_configured", t("Email is not configured in this installation."), 503, {
         requestId,
       });
     }
-    return fail("email_send_failed", t("Não foi possível enviar o aviso ao titular."), 502, {
+    return fail("email_send_failed", t("The notice could not be sent to the data subject."), 502, {
       requestId,
     });
   }

@@ -129,10 +129,10 @@ export default async function AiUsagePage({ searchParams }: PageProps) {
   return (
     <div className="flex h-full flex-col gap-6 p-6">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">{traduzir("Uso de IA", idioma)}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{traduzir("AI usage", idioma)}</h1>
         <p className="text-sm text-muted-foreground">
           {traduzir(
-            "Quanto a inteligência artificial custou, quantas vezes foi chamada, quantos turnos o agente fez, quanto demora uma chamada e quantas vezes precisou chamar uma pessoa — nos últimos 30 dias.",
+            "How much artificial intelligence cost, how many times it was called, how many turns the agent made, how long a call takes and how many times it needed to call a person — over the last 30 days.",
             idioma,
           )}
         </p>
@@ -142,14 +142,14 @@ export default async function AiUsagePage({ searchParams }: PageProps) {
           className="border-amber-500/40 bg-amber-500/5 p-4"
           data-testid="aviso-contexto-caro"
         >
-          <p className="text-sm font-medium">{traduzir("Agente com contexto caro", idioma)}</p>
+          <p className="text-sm font-medium">{traduzir("Agent with expensive context", idioma)}</p>
           <ul className="mt-2 flex flex-col gap-1 text-sm text-muted-foreground">
             {avisos.map(({ agente, aviso }) => (
               <li key={agente.id}>
                 <span className="font-medium text-foreground">{agente.name}</span>
                 {` — ${aviso.percentual}% `}
                 {traduzir(
-                  "das chamadas de turno passaram de 100 mil tokens de entrada nos últimos 30 dias",
+                  "of the turn calls went over 100 thousand input tokens in the last 30 days",
                   idioma,
                 )}
                 {` (${aviso.acima_do_limite.toLocaleString("pt-BR")} de ${aviso.chamadas.toLocaleString("pt-BR")}).`}
@@ -158,7 +158,7 @@ export default async function AiUsagePage({ searchParams }: PageProps) {
           </ul>
           <p className="mt-2 text-xs text-muted-foreground">
             {traduzir(
-              "Acima de 100 mil tokens de entrada o Claude Haiku 5.5 cobra 5× pela chamada inteira (entrada, saída e cache). Base de conhecimento, ferramentas ou histórico grandes demais costumam ser a causa — reduza o que entra no prompt deste agente.",
+              "Above 100 thousand input tokens, Claude Haiku 5.5 charges 5× for the whole call (input, output and cache). An oversized knowledge base, tools or history is usually the cause — reduce what goes into this agent's prompt.",
               idioma,
             )}
           </p>

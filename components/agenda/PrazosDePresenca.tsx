@@ -30,22 +30,22 @@ export function PrazosDePresenca({ podeEditar }: { podeEditar: boolean }) {
   const value = draft ?? query.data;
   return (
     <section className="space-y-3 rounded-xl border p-4">
-      <h2 className="font-semibold">{t("Confirmação de presença")}</h2>
+      <h2 className="font-semibold">{t("Attendance confirmation")}</h2>
       <p className="text-sm text-text-muted">
         {t(
-          "Depois do compromisso, peça confirmação à equipe. Sem confirmação, o sistema mantém a presença desconhecida e nunca presume falta.",
+          "After the appointment, ask the team to confirm. Without confirmation, the system keeps attendance as unknown and never assumes a no-show.",
         )}
       </p>
       {query.isError ? (
         <Button variant="outline" onClick={() => void query.refetch()}>
-          {t("Tentar novamente")}
+          {t("Try again")}
         </Button>
       ) : value ? (
         <>
           <label className="block">
-            {t("Pedir confirmação após o fim (minutos)")}
+            {t("Ask for confirmation after the end (minutes)")}
             <input
-              aria-label={t("Pedir confirmação após o fim (minutos)")}
+              aria-label={t("Ask for confirmation after the end (minutes)")}
               className="ml-2 w-24 rounded-md border p-2"
               type="number"
               min={1}
@@ -58,9 +58,9 @@ export function PrazosDePresenca({ podeEditar }: { podeEditar: boolean }) {
             />
           </label>
           <label className="block">
-            {t("Proteger de cobranças por silêncio após o fim (minutos)")}
+            {t("Protect from follow-up messages for silence after the end (minutes)")}
             <input
-              aria-label={t("Proteger de cobranças por silêncio após o fim (minutos)")}
+              aria-label={t("Protect from follow-up messages for silence after the end (minutes)")}
               className="ml-2 w-24 rounded-md border p-2"
               type="number"
               min={1}
@@ -74,7 +74,7 @@ export function PrazosDePresenca({ podeEditar }: { podeEditar: boolean }) {
           </label>
           <p className="text-sm">
             {t(
-              "Quando esse prazo acabar, a pendência continua visível. Outro compromisso vivo ainda protege o contato.",
+              "When this deadline ends, the pending item stays visible. Another active appointment still protects the contact.",
             )}
           </p>
           {/*
@@ -83,9 +83,9 @@ export function PrazosDePresenca({ podeEditar }: { podeEditar: boolean }) {
             ainda não foi confirmado e está segurando o horário.
           */}
           <label className="block">
-            {t("Soltar o horário de um pedido não confirmado após (minutos)")}
+            {t("Release the time slot for an unconfirmed request after (minutes)")}
             <input
-              aria-label={t("Soltar o horário de um pedido não confirmado após (minutos)")}
+              aria-label={t("Release the time slot for an unconfirmed request after (minutes)")}
               className="ml-2 w-24 rounded-md border p-2"
               type="number"
               min={15}
@@ -99,18 +99,18 @@ export function PrazosDePresenca({ podeEditar }: { podeEditar: boolean }) {
           </label>
           <p className="text-sm text-text-muted">
             {t(
-              "Vale só para tipos de atendimento que pedem confirmação. Enquanto o pedido espera, o horário fica reservado e ninguém mais o pega; passado o prazo sem decisão, ele volta a ser oferecido. O cliente não é avisado, e o pedido continua na fila.",
+              "Only applies to appointment types that require confirmation. While the request is pending, the time slot stays reserved and no one else can take it; once the deadline passes without a decision, it's offered again. The client isn't notified, and the request stays in the queue.",
             )}
           </p>
           {podeEditar ? (
             <Button disabled={!draft || mutation.isPending} onClick={() => mutation.mutate(value)}>
-              {t("Salvar prazos")}
+              {t("Save deadlines")}
             </Button>
           ) : null}
-          {mutation.isSuccess && !draft ? <p role="status">{t("Prazos salvos.")}</p> : null}
+          {mutation.isSuccess && !draft ? <p role="status">{t("Deadlines saved.")}</p> : null}
         </>
       ) : (
-        <p>{t("Carregando…")}</p>
+        <p>{t("Loading…")}</p>
       )}
     </section>
   );

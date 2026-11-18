@@ -109,17 +109,13 @@ export function desfechoSemCandidato(s: SinaisDaPrevia): ImpedimentoDaPrevia | n
     return {
       code: 'output_truncated',
       message:
-        'A geração da sugestão foi cortada no limite de tamanho da resposta e parou antes de propor ' +
-        'algo. Nada foi enviado ao cliente. Gere de novo; se repetir, reduza o que o agente precisa ' +
-        'escrever de uma vez ou aumente o teto de tokens de saída do provedor.',
+        'Generating the suggestion was cut off at the reply length limit and stopped before proposing anything. Nothing was sent to the customer. Generate it again; if it repeats, reduce what the agent needs to write at once or raise the provider\'s output token cap.',
     };
   if (s.tetoDePassosAtingido)
     return {
       code: 'max_steps_exhausted',
       message:
-        'O agente gastou o teto de passos da configuração em consultas e terminou sem propor uma ' +
-        'resposta. Nada foi enviado. Gere de novo; se repetir, aumente "Ações por atendimento" no ' +
-        'agente ou reduza o que ele precisa consultar antes de responder.',
+        'The agent used up the configured step cap on lookups and finished without proposing a reply. Nothing was sent. Generate it again; if it repeats, raise "Actions per conversation" on the agent or reduce what it needs to look up before replying.',
     };
   return {
     code: 'no_candidate',

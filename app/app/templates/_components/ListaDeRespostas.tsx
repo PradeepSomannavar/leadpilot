@@ -83,12 +83,12 @@ function ItemDeResposta({
    */
   const leitura = lerRespostaRapidaGravada(template);
   const descricao = !leitura.ok
-    ? t("Resposta rápida sem conteúdo")
+    ? t("Quick reply without content")
     : leitura.texto.trim() !== ""
       ? leitura.texto
       : leitura.audios > 0
-        ? t("Resposta rápida de áudio")
-        : t("Resposta rápida de imagem");
+        ? t("Audio quick reply")
+        : t("Image quick reply");
   return (
     <li
       ref={innerRef}
@@ -101,7 +101,7 @@ function ItemDeResposta({
         {podeMover && (
           <span
             {...dragHandleProps}
-            aria-label={t("Arrastar para reordenar")}
+            aria-label={t("Drag to reorder")}
             className="mt-0.5 shrink-0 cursor-grab text-muted-foreground"
           >
             <DragHandle />
@@ -111,16 +111,16 @@ function ItemDeResposta({
           <div className="flex items-center gap-2">
             <span className="font-medium">{template.title}</span>
             <Badge variant={template.owner_user_id ? "neutral" : "default"}>
-              {t(template.owner_user_id ? "Pessoal" : "Compartilhado")}
+              {t(template.owner_user_id ? "Personal" : "Shared")}
             </Badge>
-            {leitura.ok && leitura.audios > 0 && <Badge variant="neutral">🎧 {t("Áudio")}</Badge>}
+            {leitura.ok && leitura.audios > 0 && <Badge variant="neutral">🎧 {t("Audio")}</Badge>}
             {/* A resposta rápida que leva imagem do próprio operador (#2526) se
                 anuncia na lista: sem isto, quem usa o menu "/" do composer não
                 tem como saber qual script não é só texto até escolher. Com a
                 régua da #3009, a resposta que leva os DOIS anuncia os dois. */}
             {leitura.ok && leitura.imagens > 0 && (
               <Badge variant="neutral">
-                {t("Imagens")} {leitura.imagens}
+                {t("Images")} {leitura.imagens}
               </Badge>
             )}
           </div>
@@ -133,7 +133,7 @@ function ItemDeResposta({
             type="button"
             variant="ghost"
             size="icon"
-            aria-label={t("Editar resposta rápida")}
+            aria-label={t("Edit quick reply")}
             onClick={() => onEditar(template)}
           >
             <PencilSimple />
@@ -144,22 +144,22 @@ function ItemDeResposta({
                 type="button"
                 variant="ghost"
                 size="icon"
-                aria-label={t("Excluir resposta rápida")}
+                aria-label={t("Delete quick reply")}
               >
                 <Trash />
               </Button>
             </AlertDialogTrigger>
             <AlertDialogContent>
               <AlertDialogHeader>
-                <AlertDialogTitle>{t("Excluir esta resposta rápida?")}</AlertDialogTitle>
+                <AlertDialogTitle>{t("Delete this quick reply?")}</AlertDialogTitle>
                 <AlertDialogDescription>
-                  {t("Essa ação não pode ser desfeita.")}
+                  {t("This action can't be undone.")}
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
-                <AlertDialogCancel>{t("Cancelar")}</AlertDialogCancel>
+                <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
                 <AlertDialogAction onClick={() => onExcluir(template)}>
-                  {t("Excluir")}
+                  {t("Delete")}
                 </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>
@@ -267,13 +267,13 @@ export function ListaAgrupada({
             <section key={chave} data-testid="secao-de-respostas" data-secao={chave}>
               <div className="mb-2 flex items-center justify-between gap-2 border-b border-border pb-1">
                 <h2 className="text-sm font-semibold tracking-tight">
-                  {secao.grupo ? secao.grupo.name : t("Sem grupo")}
+                  {secao.grupo ? secao.grupo.name : t("No group")}
                 </h2>
                 {secao.grupo && podeGerirGrupos && (
                   <div className="flex shrink-0 gap-1">
                     <button
                       type="button"
-                      aria-label={t("Mover grupo para cima")}
+                      aria-label={t("Move group up")}
                       disabled={primeiro}
                       onClick={() => onMoverGrupo(secao.grupo!, -1)}
                       className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-40"
@@ -282,7 +282,7 @@ export function ListaAgrupada({
                     </button>
                     <button
                       type="button"
-                      aria-label={t("Mover grupo para baixo")}
+                      aria-label={t("Move group down")}
                       disabled={ultimo}
                       onClick={() => onMoverGrupo(secao.grupo!, 1)}
                       className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-40"
@@ -291,7 +291,7 @@ export function ListaAgrupada({
                     </button>
                     <button
                       type="button"
-                      aria-label={t("Renomear grupo")}
+                      aria-label={t("Rename group")}
                       onClick={() => onRenomearGrupo(secao.grupo!)}
                       className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                     >
@@ -299,7 +299,7 @@ export function ListaAgrupada({
                     </button>
                     <button
                       type="button"
-                      aria-label={t("Excluir grupo")}
+                      aria-label={t("Delete group")}
                       onClick={() => onExcluirGrupo(secao.grupo!)}
                       className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-destructive"
                     >
@@ -342,7 +342,7 @@ export function ListaAgrupada({
                 )}
               </Droppable>
               {secao.respostas.length === 0 && (
-                <p className="text-xs text-muted-foreground">{t("Nenhuma resposta neste grupo.")}</p>
+                <p className="text-xs text-muted-foreground">{t("No replies in this group.")}</p>
               )}
             </section>
           );

@@ -76,15 +76,15 @@ export function EditorDeSkill({ nome, aberto, aoMudarAberto }: Props) {
     const anyKeywords = parseKeywords(keywords);
     const anyTags = parseKeywords(etiquetas);
     if (descricao.trim() === "") {
-      toast.error(t("A descrição é obrigatória."));
+      toast.error(t("The description is required."));
       return;
     }
     if (corpo.trim() === "") {
-      toast.error(t("O corpo da skill não pode ficar vazio."));
+      toast.error(t("The skill's body can't be empty."));
       return;
     }
     if (excedeTeto) {
-      toast.error(`${t("Linhas no corpo")}: ${linhas}/${MAX_LINHAS}.`);
+      toast.error(`${t("Lines in the body")}: ${linhas}/${MAX_LINHAS}.`);
       return;
     }
     salvar.mutate(
@@ -105,7 +105,7 @@ export function EditorDeSkill({ nome, aberto, aoMudarAberto }: Props) {
       },
       {
         onSuccess: () => {
-          toast.success(`Skill "${nome}" ${t("atualizada — já vale para os agentes que usam esta skill.")}`);
+          toast.success(`Skill "${nome}" ${t("updated — it already applies to the agents that use this skill.")}`);
           aoMudarAberto(false);
         },
         onError: (err) => showApiError(err),
@@ -117,17 +117,17 @@ export function EditorDeSkill({ nome, aberto, aoMudarAberto }: Props) {
     <Dialog open={aberto} onOpenChange={aoMudarAberto}>
       <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{t("Editar skill")} “{nome}”</DialogTitle>
+          <DialogTitle>{t("Edit skill")} “{nome}”</DialogTitle>
           <DialogDescription>
             {t(
-              "Salvar cria uma versão nova (a antiga fica no histórico). O corpo só entra na conversa quando uma das palavras-chave aparece na mensagem do cliente, ou quando a conversa ou o contato tem uma das etiquetas de ativação.",
+              "Saving creates a new version (the old one stays in the history). The body only enters the conversation when one of the keywords appears in the client's message, or when the conversation or the contact has one of the activation tags.",
             )}
           </DialogDescription>
         </DialogHeader>
 
-        {skill.isLoading && <p className="text-sm text-muted-foreground">{t("Carregando…")}</p>}
+        {skill.isLoading && <p className="text-sm text-muted-foreground">{t("Loading…")}</p>}
         {skill.isError && (
-          <p className="text-sm text-destructive">{t("Não foi possível carregar a skill.")}</p>
+          <p className="text-sm text-destructive">{t("Could not load the skill.")}</p>
         )}
 
         {skill.isSuccess && (
@@ -136,12 +136,12 @@ export function EditorDeSkill({ nome, aberto, aoMudarAberto }: Props) {
               <div className="flex flex-col gap-2 rounded-md border border-border/60 p-3 text-sm">
                 <p className="text-muted-foreground">
                   {t(
-                    "Skill de pacote: descrição, palavras-chave e corpo são editáveis. Ao salvar, a versão nova herda os arquivos do pacote — nada se perde.",
+                    "Package skill: description, keywords and body are editable. When saving, the new version inherits the package files — nothing is lost.",
                   )}
                 </p>
                 <div className="flex flex-col gap-1">
                   <span className="text-xs font-medium">
-                    {t("Arquivos do pacote (somente leitura)")}
+                    {t("Package files (read-only)")}
                   </span>
                   <ul className="flex flex-col gap-0.5">
                     {arquivosDoPacote.map((caminho) => (
@@ -152,14 +152,14 @@ export function EditorDeSkill({ nome, aberto, aoMudarAberto }: Props) {
                   </ul>
                   <span className="text-xs text-muted-foreground">
                     {t(
-                      "Para adicionar, trocar ou remover um arquivo, monte o pacote de novo e envie o .zip — esta tela só grava texto.",
+                      "To add, replace or remove a file, build the package again and upload the .zip — this screen only saves text.",
                     )}
                   </span>
                 </div>
               </div>
             )}
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="skill-desc">{t("Descrição (aparece no índice do agente)")}</Label>
+              <Label htmlFor="skill-desc">{t("Description (appears in the agent's index)")}</Label>
               <Input
                 id="skill-desc"
                 value={descricao}
@@ -169,42 +169,42 @@ export function EditorDeSkill({ nome, aberto, aoMudarAberto }: Props) {
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="skill-kw">{t("Palavras-chave de ativação (separe por vírgula)")}</Label>
+              <Label htmlFor="skill-kw">{t("Activation keywords (separate with a comma)")}</Label>
               <Input
                 id="skill-kw"
                 value={keywords}
                 onChange={(e) => setKeywords(e.target.value)}
-                placeholder={t("consulta, horário, preço")}
+                placeholder={t("consultation, hours, price")}
               />
               <p className="text-xs text-muted-foreground">
                 {parseKeywords(keywords).length === 0
                   ? t(
-                      "Sem palavras-chave, a skill não entra sozinha na conversa — ela só roda quando o roteiro de atendimento a puxa pelo nome.",
+                      "Without keywords, the skill never joins the conversation on its own — it only runs when the service script pulls it by name.",
                     )
-                  : t("A skill é carregada quando o cliente escreve uma destas palavras.")}
+                  : t("The skill loads when the client writes one of these words.")}
               </p>
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="skill-tags">{t("Etiquetas que ativam (opcional)")}</Label>
+              <Label htmlFor="skill-tags">{t("Tags that activate it (optional)")}</Label>
               <Input
                 id="skill-tags"
                 value={etiquetas}
                 onChange={(e) => setEtiquetas(e.target.value)}
-                placeholder={t("odonto, clínica")}
+                placeholder={t("dental, clinic")}
               />
               <p className="text-xs text-muted-foreground">
                 {t(
-                  "Se a conversa ou o contato tiver uma destas etiquetas, a skill entra mesmo sem a palavra-chave.",
+                  "If the conversation or the contact has one of these tags, the skill is used even without the keyword.",
                 )}
               </p>
             </div>
 
             <div className="flex flex-col gap-1.5">
               <div className="flex items-center justify-between">
-                <Label htmlFor="skill-body">{t("Corpo (o procedimento que o agente segue)")}</Label>
+                <Label htmlFor="skill-body">{t("Body (the procedure the agent follows)")}</Label>
                 <span className={excedeTeto ? "text-xs text-destructive" : "text-xs text-muted-foreground"}>
-                  {linhas}/{MAX_LINHAS} {t("linhas")}
+                  {linhas}/{MAX_LINHAS} {t("lines")}
                 </span>
               </div>
               <Textarea
@@ -217,9 +217,9 @@ export function EditorDeSkill({ nome, aberto, aoMudarAberto }: Props) {
             </div>
 
             <div className="flex flex-col gap-2 rounded-md border border-border/60 p-3">
-              <Label>{t("Histórico de versões")}</Label>
+              <Label>{t("Version history")}</Label>
               {versoes.isLoading && (
-                <p className="text-xs text-muted-foreground">{t("Carregando…")}</p>
+                <p className="text-xs text-muted-foreground">{t("Loading…")}</p>
               )}
               {versoes.data && versoes.data.length > 0 && (
                 <ul className="flex flex-col gap-1">
@@ -233,7 +233,7 @@ export function EditorDeSkill({ nome, aberto, aoMudarAberto }: Props) {
                           hour: "2-digit",
                           minute: "2-digit",
                         })}
-                        {v.atual ? ` — ${t("em uso")}` : ""}
+                        {v.atual ? ` — ${t("in use")}` : ""}
                       </span>
                       {!v.atual && (
                         <Button
@@ -244,13 +244,13 @@ export function EditorDeSkill({ nome, aberto, aoMudarAberto }: Props) {
                             restaurar.mutate(
                               { name: nome, versionId: v.id },
                               {
-                                onSuccess: () => toast.success(t("Versão restaurada.")),
+                                onSuccess: () => toast.success(t("Version restored.")),
                                 onError: (err) => showApiError(err),
                               },
                             )
                           }
                         >
-                          {t("Restaurar")}
+                          {t("Restore")}
                         </Button>
                       )}
                     </li>
@@ -263,7 +263,7 @@ export function EditorDeSkill({ nome, aberto, aoMudarAberto }: Props) {
 
         <DialogFooter>
           <Button variant="outline" onClick={() => aoMudarAberto(false)}>
-            {t("Cancelar")}
+            {t("Cancel")}
           </Button>
           <Button
             onClick={salvarSkill}
@@ -273,7 +273,7 @@ export function EditorDeSkill({ nome, aberto, aoMudarAberto }: Props) {
             // no aviso acima — o único veto do botão é o teto de linhas.
             disabled={salvar.isPending || skill.isLoading || excedeTeto}
           >
-            {salvar.isPending ? t("Salvando…") : t("Salvar")}
+            {salvar.isPending ? t("Saving…") : t("Save")}
           </Button>
         </DialogFooter>
       </DialogContent>

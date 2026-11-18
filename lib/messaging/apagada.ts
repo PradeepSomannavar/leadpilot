@@ -36,6 +36,6 @@ export function textoDaApagadaApareceNaInbox(direction: DirecaoDaMensagem): bool
 /** O marcador da bolha, pela mesma direção — a frase diz QUEM apagou. */
 export function marcadorDaApagada(direction: DirecaoDaMensagem): string {
   return direction === "inbound"
-    ? "Esta mensagem foi apagada pelo contato"
-    : "Esta mensagem foi apagada pelo atendente";
+    ? "This message was deleted by the contact"
+    : "This message was deleted by the agent";
 }

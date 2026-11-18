@@ -41,7 +41,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
     .eq("organization_id", activeOrg.orgId)
     .maybeSingle();
   if (fetchErr) return fail("internal_error", fetchErr.message, 500, { requestId });
-  if (!existing) return fail("not_found", t("Fluxo não encontrado."), 404, { requestId });
+  if (!existing) return fail("not_found", t("Flow not found."), 404, { requestId });
 
   if (existing.status === "disabled") {
     return ok({ id, status: "disabled" }, { requestId });

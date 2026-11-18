@@ -77,7 +77,7 @@ async function login(page: Page, email: string, senha: string): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(senha);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app/, { timeout: 60_000 });
 }
 
@@ -255,10 +255,10 @@ test.describe("Inbox — o balão diz de onde saiu a mensagem", () => {
       page.getByText(corpo, { exact: true }).locator("xpath=..");
 
     const esperado: Array<[string, string]> = [
-      ["RESPOSTA PELO CELULAR", "Celular"],
-      ["RESPOSTA DO AGENTE", "IA"],
-      ["RESPOSTA DIGITADA POR MIM", "Você"],
-      ["RESPOSTA DIGITADA PELO COLEGA", "Atendente"],
+      ["RESPOSTA PELO CELULAR", "Mobile"],
+      ["RESPOSTA DO AGENTE", "AI"],
+      ["RESPOSTA DIGITADA POR MIM", "You"],
+      ["RESPOSTA DIGITADA PELO COLEGA", "Agent"],
     ];
 
     for (const [corpo, rotulo] of esperado) {
@@ -282,14 +282,14 @@ test.describe("Inbox — o balão diz de onde saiu a mensagem", () => {
     await expect(
       balaoCom("RESPOSTA DIGITADA PELO COLEGA"),
       "o balão do colega não pode dizer 'Você' — sent_via='user' não diz QUAL humano digitou",
-    ).not.toContainText("Você");
+    ).not.toContainText("You");
 
     // O CONTROLE NEGATIVO, e ele é o que separa "rotula certo" de "rotula
     // tudo": a mensagem RECEBIDA não leva rótulo de origem nenhum. Sem ele,
     // um componente que carimbasse "Celular" em toda bolha passaria nos
     // casos acima.
     const bolhaDoCliente = balaoCom("PERGUNTA DO CLIENTE");
-    for (const rotulo of ["Celular", "IA", "Você", "Atendente"]) {
+    for (const rotulo of ["Mobile", "AI", "You", "Agent"]) {
       await expect(
         bolhaDoCliente,
         `a mensagem do cliente não pode levar o rótulo "${rotulo}"`,

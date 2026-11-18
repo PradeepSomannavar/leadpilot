@@ -246,7 +246,7 @@ describe("o estado de salvamento do editor de agente (#3951)", () => {
 
     expect(c.publicar()).toBeDisabled();
     expect(c.salvar()).toBeEnabled();
-    expect(c.motivo()).toBe("Salve o rascunho antes de publicar.");
+    expect(c.motivo()).toBe("Save the draft before publishing.");
   });
 
   it("falha no salvamento não acende Publicar nem limpa a marca de alteração", async () => {
@@ -322,7 +322,7 @@ describe("o estado de salvamento do editor de agente (#3951)", () => {
     // o refresh depois do publish: v2 vira a publicada e não há mais rascunho
     const publicada = { ...gravada, status: "published", published_at: "2026-01-02T00:00:00Z" };
     c.rerender({ draft: null, base: publicada, published: publicada, agent: { ...AGENTE_ROW, published_version_id: "v2" } });
-    expect(c.publicar().textContent).toBe("Publicar");
+    expect(c.publicar().textContent).toBe("Publish");
     expect(c.publicar()).toBeDisabled();
   });
 });

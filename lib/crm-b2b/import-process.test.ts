@@ -69,8 +69,8 @@ async function importar(rows: string[][], falhasDeVinculo = 0) {
     organizationId: "11111111-1111-4111-8111-111111111111",
     userId: "22222222-2222-4222-8222-222222222222",
     batchId: "33333333-3333-4333-8333-333333333333",
-    sheet: { headers: ["Empresa", "CNPJ", "Pessoa", "Telefone"], rows },
-    mapping: { company_name: "Empresa", cnpj: "CNPJ", person_name: "Pessoa", phone: "Telefone" },
+    sheet: { headers: ["Business", "CNPJ", "Person", "Phone"], rows },
+    mapping: { company_name: "Business", cnpj: "CNPJ", person_name: "Person", phone: "Phone" },
     enrichCompanies: false,
   });
   return { ...db, resultado };
@@ -126,7 +126,7 @@ describe("importação distingue CNPJ inválido de ausente (#3497)", () => {
       userId: "22222222-2222-4222-8222-222222222222",
       batchId: "33333333-3333-4333-8333-333333333333",
       sheet: arquivo.sheet,
-      mapping: { company_name: "Empresa", cnpj: "CNPJ" },
+      mapping: { company_name: "Business", cnpj: "CNPJ" },
       enrichCompanies: false,
     });
 
@@ -137,8 +137,8 @@ describe("importação distingue CNPJ inválido de ausente (#3497)", () => {
 
   it("CNPJ válido com e sem máscara conserva dedupe e documento da empresa", async () => {
     const { resultado, escritas } = await importar([
-      ["Empresa", "11.222.333/0001-81", "", ""],
-      ["Empresa", "11222333000181", "", ""],
+      ["Business", "11.222.333/0001-81", "", ""],
+      ["Business", "11222333000181", "", ""],
     ]);
     expect(resultado.successful_rows).toBe(2);
     const empresas = escritas.filter((e) => e.tabela === "companies");
@@ -184,7 +184,7 @@ describe("importação distingue CNPJ inválido de ausente (#3497)", () => {
 });
 
 describe("vínculo entre empresa e pessoa na importação", () => {
-  const linha = ["Empresa", "11222333000181", "Pessoa A", ""];
+  const linha = ["Business", "11222333000181", "Pessoa A", ""];
 
   it("registra a falha de vínculo no histórico da linha e no total do lote", async () => {
     const { resultado, escritas } = await importar([linha], 1);

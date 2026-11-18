@@ -134,9 +134,9 @@ describe("#3310 · 1+2 — o gate separa a passagem para a equipe do opt-out rea
     const copy = retentionCopy("atendimento_com_humano", CTX_DA_COPY);
 
     expect(copy.kind).toBe("handoff");
-    expect(copy.title).toBe("Resposta pausada: a conversa está com a equipe");
+    expect(copy.title).toBe("Reply paused: the conversation is with the team");
     expect(copy.description).toContain("O atendimento automático está pausado");
-    expect(copy.description).toContain("Devolver ao automático");
+    expect(copy.description).toContain("Return to automatic");
     // O que NÃO pode estar lá: a acusação de opt-out que a issue mediu.
     expect(copy.description).not.toMatch(/pediu para não receber/i);
     expect(copy.description).not.toMatch(/opt-out/i);
@@ -153,8 +153,8 @@ describe("#3310 · 1+2 — o gate separa a passagem para a equipe do opt-out rea
     // Bit a bit: nenhuma vírgula mudou para quem pediu para sair.
     expect(retentionCopy("contato_bloqueado", CTX_DA_COPY)).toEqual({
       kind: "compliance",
-      title: "Resposta bloqueada por conformidade",
-      description: "O contato pediu para não receber mensagens (opt-out). Nada será enviado a ele.",
+      title: "Reply blocked for compliance",
+      description: "The contact asked not to receive messages (opt-out). Nothing will be sent to them.",
     });
   });
 

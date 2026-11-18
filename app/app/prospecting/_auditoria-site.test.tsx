@@ -62,9 +62,9 @@ beforeAll(() => {
 describe("AuditoriaDoCandidato: resumo na linha, total no modal", () => {
   it("sem site mostra só o pendente com esqueleto, sem botões", () => {
     render(<AuditoriaDoCandidato {...props(candidato(null))} />);
-    expect(screen.getByText("A verificar")).toBeVisible();
+    expect(screen.getByText("To check")).toBeVisible();
     expect(document.querySelector("[data-esqueleto]")).not.toBeNull();
-    expect(screen.queryByRole("button", { name: "Ver detalhes" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "View details" })).toBeNull();
     expect(screen.queryByText(/Score/)).toBeNull();
   });
 
@@ -74,9 +74,9 @@ describe("AuditoriaDoCandidato: resumo na linha, total no modal", () => {
     // site-ok + nota 5.0 + 120 avaliações = 40 + 30 + 10 = 80.
     expect(screen.getByText((_, el) => el?.textContent === "Score 80")).toBeVisible();
     // Estratégia e objeções moram no modal, não na linha.
-    expect(screen.queryByText("Estratégia de abordagem")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Reanalisar site" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Ver detalhes" })).toBeVisible();
+    expect(screen.queryByText("Outreach strategy")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Reanalyze website" })).toBeNull();
+    expect(screen.getByRole("button", { name: "View details" })).toBeVisible();
   });
 
   it("abrir o modal mostra o total + ações, e a prévia renderiza a mensagem", async () => {
@@ -86,10 +86,10 @@ describe("AuditoriaDoCandidato: resumo na linha, total no modal", () => {
       score: { valor: 0, motivo: "" },
     }));
     render(<AuditoriaDoCandidato {...props(candidato({ ...SITE_OK }))} onPrevia={onPrevia} />);
-    fireEvent.click(screen.getByRole("button", { name: "Ver detalhes" }));
+    fireEvent.click(screen.getByRole("button", { name: "View details" }));
     expect(await screen.findByRole("dialog")).toBeVisible();
-    expect(screen.getByRole("button", { name: "Reanalisar site" })).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "Prévia da abordagem" }));
+    expect(screen.getByRole("button", { name: "Reanalyze website" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Outreach preview" }));
     await waitFor(() => expect(screen.getByText("Olá!")).toBeVisible());
     expect(onPrevia).toHaveBeenCalledWith("cand-1");
   });
@@ -125,9 +125,9 @@ describe("AuditoriaDoCandidato: resumo na linha, total no modal", () => {
     rolagem.mockClear();
     const onPrevia = vi.fn(async () => PREVIA);
     render(<AuditoriaDoCandidato {...props(candidato({ ...SITE_OK }))} onPrevia={onPrevia} />);
-    fireEvent.click(screen.getByRole("button", { name: "Ver detalhes" }));
+    fireEvent.click(screen.getByRole("button", { name: "View details" }));
     await screen.findByRole("dialog");
-    fireEvent.click(screen.getByRole("button", { name: "Prévia da abordagem" }));
+    fireEvent.click(screen.getByRole("button", { name: "Outreach preview" }));
     await screen.findByText(PREVIA.mensagem);
     // A rolagem mora num `useEffect`, que roda DEPOIS do commit que pôs o texto
     // na tela: o `findByText` pode resolver antes dele, e sob CPU disputada
@@ -151,9 +151,9 @@ describe("AuditoriaDoCandidato: resumo na linha, total no modal", () => {
       throw new Error("A IA não respondeu a tempo.");
     });
     render(<AuditoriaDoCandidato {...props(candidato({ ...SITE_OK }))} onPrevia={onPrevia} />);
-    fireEvent.click(screen.getByRole("button", { name: "Ver detalhes" }));
+    fireEvent.click(screen.getByRole("button", { name: "View details" }));
     const modal = await screen.findByRole("dialog");
-    fireEvent.click(screen.getByRole("button", { name: "Prévia da abordagem" }));
+    fireEvent.click(screen.getByRole("button", { name: "Outreach preview" }));
     const alerta = await within(modal).findByRole("alert");
     expect(alerta).toHaveTextContent("A IA não respondeu a tempo.");
     // Um único alerta: o da janela. Nada vaza para o aviso geral da página.
@@ -167,17 +167,17 @@ describe("AuditoriaDoCandidato: resumo na linha, total no modal", () => {
         temAgente={false}
       />,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Ver detalhes" }));
+    fireEvent.click(screen.getByRole("button", { name: "View details" }));
     await screen.findByRole("dialog");
-    expect(screen.getByRole("button", { name: "Prévia da abordagem" })).toBeDisabled();
-    expect(screen.getByText("Escolha o agente na etapa 2 para ver a prévia.")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Outreach preview" })).toBeDisabled();
+    expect(screen.getByText("Choose the agent in step 2 to see the preview.")).toBeVisible();
   });
 
   it("A3: com agente, a prévia fica habilitada e a frase não aparece", async () => {
     render(<AuditoriaDoCandidato {...props(candidato({ ...SITE_OK }))} temAgente />);
-    fireEvent.click(screen.getByRole("button", { name: "Ver detalhes" }));
+    fireEvent.click(screen.getByRole("button", { name: "View details" }));
     await screen.findByRole("dialog");
-    expect(screen.getByRole("button", { name: "Prévia da abordagem" })).toBeEnabled();
-    expect(screen.queryByText("Escolha o agente na etapa 2 para ver a prévia.")).toBeNull();
+    expect(screen.getByRole("button", { name: "Outreach preview" })).toBeEnabled();
+    expect(screen.queryByText("Choose the agent in step 2 to see the preview.")).toBeNull();
   });
 });

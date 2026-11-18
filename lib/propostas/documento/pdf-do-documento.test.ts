@@ -21,7 +21,7 @@ const BASE: DocumentoPdfInput = {
   versao: 1,
   destinatario: { nome: "Maria" },
   secoes: [secao("summary"), secao("investment"), secao("terms")],
-  itens: [{ descricao: "Site", quantidade: 1, precoUnitarioCents: 350000, descontoCents: 0, imagemUrl: null }],
+  itens: [{ descricao: "Website", quantidade: 1, precoUnitarioCents: 350000, descontoCents: 0, imagemUrl: null }],
   totalCents: 350000,
   moeda: "BRL",
   validUntil: "2026-10-16",

@@ -69,13 +69,13 @@ describe("cartão de contraste da marca com a cor do tema escuro", () => {
 
   it("⭐ com a segunda cor, 'No modo escuro' mostra o contraste da segunda", () => {
     renderizar(SEGUNDA);
-    expect(linha("No modo escuro")).toContain(razaoExibida(SEGUNDA.escuro));
-    expect(linha("No modo claro")).toContain(razaoExibida(PRINCIPAL.claro));
+    expect(linha("In dark mode")).toContain(razaoExibida(SEGUNDA.escuro));
+    expect(linha("In light mode")).toContain(razaoExibida(PRINCIPAL.claro));
   });
 
   it("sem a segunda cor, o escuro segue a principal, como antes", () => {
     renderizar(null);
-    expect(linha("No modo escuro")).toContain(razaoExibida(PRINCIPAL.escuro));
+    expect(linha("In dark mode")).toContain(razaoExibida(PRINCIPAL.escuro));
   });
 });
 
@@ -161,7 +161,7 @@ describe("tira de tons da marca: a escala desenhada é a da cor que ela marca", 
   it("a legenda e os hex não mudam: cada papel continua com o seu tom", () => {
     renderizarFormulario("#1c261d", "#d9ac62");
 
-    const doEscuro = screen.getByText("Botões no modo escuro").closest("li");
+    const doEscuro = screen.getByText("Buttons in dark mode").closest("li");
     if (!doEscuro) throw new Error("sem a linha do escuro");
     expect(doEscuro.textContent).toContain(SEGUNDA.escuro.accent);
   });

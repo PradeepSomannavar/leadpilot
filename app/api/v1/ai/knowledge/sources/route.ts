@@ -83,7 +83,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
   if (!ativa.ok) return ativa.response;
   const activeOrg = ativa.org;
   if (!activeOrg) {
-    return fail("forbidden", "Nenhuma organização ativa.", 403, { requestId });
+    return fail("forbidden", "No active organization.", 403, { requestId });
   }
 
   const supabase = await createClient();
@@ -122,12 +122,12 @@ export async function POST(req: NextRequest): Promise<Response> {
   try {
     rawBody = await req.json();
   } catch {
-    return fail("invalid_request", t("Body JSON inválido."), 400, { requestId });
+    return fail("invalid_request", t("Invalid JSON body."), 400, { requestId });
   }
 
   const parsed = createSourceSchema.safeParse(rawBody);
   if (!parsed.success) {
-    return fail("validation_failed", t("Campos inválidos."), 422, {
+    return fail("validation_failed", t("Invalid fields."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });
@@ -173,10 +173,10 @@ export async function POST(req: NextRequest): Promise<Response> {
 
     if (agentErr) {
       console.error("[ai-knowledge-sources] validação do agente falhou:", agentErr.message);
-      return fail("internal_error", "Erro ao validar agent_id.", 500, { requestId });
+      return fail("internal_error", "Error validating agent_id.", 500, { requestId });
     }
     if (!agent) {
-      return fail("not_found", t("Assistente não encontrado nesta organização."), 404, { requestId });
+      return fail("not_found", t("Assistant not found in this organization."), 404, { requestId });
     }
   }
 
@@ -195,13 +195,13 @@ export async function POST(req: NextRequest): Promise<Response> {
       if (faqItems.length === 0) {
         return fail(
           "invalid_request",
-          t("Não achei nenhum par pergunta/resposta no texto. Use uma linha ## Pergunta: e uma ## Resposta: por item."),
+          t("I didn't find any question/answer pair in the text. Use a ## Question: line and a ## Answer: line per item."),
           400,
           { requestId },
         );
       }
     } else {
-      return fail("invalid_request", t("Cole o conteúdo do material antes de criar."), 400, {
+      return fail("invalid_request", t("Paste the material's content before creating it."), 400, {
         requestId,
       });
     }
@@ -236,7 +236,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       });
     if (upErr) {
       console.error("[ai-knowledge-sources] guardar o texto falhou:", upErr.message);
-      return fail("internal_error", t("Erro ao guardar o conteúdo do material."), 500, { requestId });
+      return fail("internal_error", t("Error saving the material's content."), 500, { requestId });
     }
     metadata = { ...metadata, blob_path: blobPath, ext: "md", origem: "texto_colado" };
   }
@@ -293,7 +293,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       // linha que promete conteúdo e nunca vai indexar nada.
       await admin.from("ai_knowledge_sources").delete().eq("organization_id", activeOrg.orgId).eq("id", ksId);
       console.error("[ai-knowledge-sources] insert dos itens falhou:", itemsErr.message);
-      return fail("internal_error", t("Erro ao gravar o conteúdo do material."), 500, { requestId });
+      return fail("internal_error", t("Error recording the material's content."), 500, { requestId });
     }
     itemsCount = rows.length;
   }

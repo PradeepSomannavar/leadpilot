@@ -63,31 +63,31 @@ export async function definirExigenciaDeMfa(
   alvo: AlvoDaPoliticaDeMfa | boolean,
 ): Promise<ResultadoDaPolitica> {
   const user = await loadAuthUser();
-  if (!user) return { ok: false, erro: "Sua sessão expirou. Entre de novo." };
-  if (supportWriteError(user.support)) return { ok: false, erro: "Acompanhamento somente leitura ou encerrado." };
+  if (!user) return { ok: false, erro: "Your session expired. Sign in again." };
+  if (supportWriteError(user.support)) return { ok: false, erro: "Read-only or closed follow-up." };
   const org = await resolveActiveOrg(user);
-  if (!org) return { ok: false, erro: "Nenhuma empresa ativa." };
+  if (!org) return { ok: false, erro: "No active company." };
 
   if (org.role !== "admin") {
-    return { ok: false, erro: "Só um administrador pode mudar essa regra." };
+    return { ok: false, erro: "Only an administrator can change this rule." };
   }
   // Depois do papel: só quem passaria por ele é cobrado pelo segundo fator. A
   // regra da empresa inteira é escrita tão sensível quanto desligar o próprio
   // fator — quem TEM fator prova nesta sessão, como nas rotas (`requireRole`).
   if (await mfaEmDivida()) {
-    return { ok: false, erro: "Confirme a verificação em duas etapas nesta sessão." };
+    return { ok: false, erro: "Confirm two-step verification in this session." };
   }
 
   // `boolean` ainda é aceito: é a assinatura antiga desta mesma ação, e a
   // leitura legada (`mfa_required` sem `min_role`) significa exatamente ele —
   // `true` vira "só dos administradores".
   const corpo = typeof alvo === "object" && alvo !== null ? alvo : null;
-  if (corpo === null && typeof alvo !== "boolean") return { ok: false, erro: "Papel mínimo inválido." };
+  if (corpo === null && typeof alvo !== "boolean") return { ok: false, erro: "Invalid minimum role." };
   const minRole = corpo ? papelMinimoValido(corpo.minRole) : alvo === true ? "admin" : "none";
-  if (minRole === null) return { ok: false, erro: "Papel mínimo inválido." };
+  if (minRole === null) return { ok: false, erro: "Invalid minimum role." };
   const graceDays = corpo ? corpo.graceDays : 0;
   if (!Number.isInteger(graceDays) || graceDays < 0 || graceDays > 30) {
-    return { ok: false, erro: "Período de carência inválido: use de 0 a 30 dias." };
+    return { ok: false, erro: "Invalid grace period: use 0 to 30 days." };
   }
 
   const admin = createAdminClient();
@@ -96,7 +96,7 @@ export async function definirExigenciaDeMfa(
     .select("settings")
     .eq("id", org.orgId)
     .maybeSingle();
-  if (erroLeitura) return { ok: false, erro: "Não consegui ler a configuração agora." };
+  if (erroLeitura) return { ok: false, erro: "I couldn't read the setting right now." };
 
   // `settings` é jsonb livre e compartilhado (o provedor de IA mora nele): ler,
   // mesclar e gravar preserva o que não é nosso. Um UPDATE com o objeto montado
@@ -128,7 +128,7 @@ export async function definirExigenciaDeMfa(
   };
 
   const { error } = await admin.from("organizations").update({ settings: novo }).eq("id", org.orgId);
-  if (error) return { ok: false, erro: "Não consegui salvar essa mudança agora." };
+  if (error) return { ok: false, erro: "I couldn't save that change right now." };
 
   // A troca fica auditada com o valor ANTERIOR e o NOVO — o critério de aceite
   // da issue. O código de ação continua sendo o de sempre (exigida/dispensada),
@@ -167,8 +167,8 @@ export async function definirExigenciaDeMfa(
  */
 export async function desativarMfaDaConta(): Promise<ResultadoDaPolitica> {
   const user = await loadAuthUser();
-  if (!user) return { ok: false, erro: "Sua sessão expirou. Entre de novo." };
-  if (supportWriteError(user.support)) return { ok: false, erro: "Acompanhamento somente leitura ou encerrado." };
+  if (!user) return { ok: false, erro: "Your session expired. Sign in again." };
+  if (supportWriteError(user.support)) return { ok: false, erro: "Read-only or closed follow-up." };
   const org = await resolveActiveOrg(user);
 
   if (!(await isMfaEnrolled())) return { ok: true };
@@ -212,14 +212,14 @@ export async function desativarMfaDaConta(): Promise<ResultadoDaPolitica> {
   ) {
     return {
       ok: false,
-      erro: "A verificação em duas etapas é obrigatória para você nesta empresa. Desligue a regra antes.",
+      erro: "Two-step verification is required for you in this company. Turn off the rule first.",
     };
   }
 
   if ((await sessionAal()) !== "aal2") {
     return {
       ok: false,
-      erro: "Informe o código de 6 dígitos antes de desligar a verificação.",
+      erro: "Enter the 6-digit code before turning off verification.",
       provarCodigo: true,
     };
   }
@@ -229,7 +229,7 @@ export async function desativarMfaDaConta(): Promise<ResultadoDaPolitica> {
   for (const f of fatores?.all ?? []) {
     if (f.factor_type !== "totp") continue;
     const { error } = await supabase.auth.mfa.unenroll({ factorId: f.id });
-    if (error) return { ok: false, erro: "Não consegui remover a verificação agora." };
+    if (error) return { ok: false, erro: "I couldn't remove verification right now." };
   }
   invalidarUsuario(user.id);
   // Sem fator, a confiança não serve para nada — e, se a pessoa religar a

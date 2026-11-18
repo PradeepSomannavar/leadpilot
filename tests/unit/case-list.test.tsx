@@ -56,8 +56,8 @@ describe("CaseList", () => {
     render(wrap(<CaseList />));
 
     expect(screen.getByText("Cliente pede desconto acima do permitido")).toBeInTheDocument();
-    expect(screen.getByText("Aguardando você")).toBeInTheDocument();
-    expect(screen.getByText("Aguardando o cliente")).toBeInTheDocument();
+    expect(screen.getByText("Waiting for you")).toBeInTheDocument();
+    expect(screen.getByText("Waiting for the client")).toBeInTheDocument();
     expect(screen.queryByText("awaiting_human")).not.toBeInTheDocument();
     expect(screen.queryByText("awaiting_lead")).not.toBeInTheDocument();
   });
@@ -70,7 +70,7 @@ describe("CaseList", () => {
 
     render(wrap(<CaseList />));
 
-    expect(screen.getByText("Nenhum caso aberto")).toBeInTheDocument();
+    expect(screen.getByText("No open cases")).toBeInTheDocument();
     // O membro achou que o repasse para humano cairia aqui (DES-49): o texto diz
     // quem abre caso (o interruptor exato) e para onde vai a conversa passada a uma pessoa.
     const explicacao = screen.getByText(/os casos aparecem aqui/i);

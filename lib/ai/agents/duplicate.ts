@@ -167,7 +167,7 @@ const TETO_NOME_DO_AGENTE = 120;
  * `ocupados` chega com o original e com todas as cópias anteriores.
  */
 export function nomeLivreDoAgente(original: string, ocupados: Iterable<string>): string {
-  return nomeDaCopia(original, ocupados, { teto: TETO_NOME_DO_AGENTE, raizVazia: "Agente" });
+  return nomeDaCopia(original, ocupados, { teto: TETO_NOME_DO_AGENTE, raizVazia: "Agent" });
 }
 
 /**

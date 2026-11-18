@@ -16,7 +16,7 @@ import type { DisponibilidadeDoServico } from "@/lib/agenda/servicos/consulta";
 
 type Service = { id: string; name: string; service_enabled?: boolean; requires_confirmation: boolean; booking_mode?: string };
 type Receipt = { id: string; status: string; starts_at: string; ends_at: string; time_zone: string; participant_name: string | null; google_publication: string; human_confirmation: string; deduplicated?: boolean };
-const PUBLICATION: Record<string, string> = { not_configured: "Somente no CRM", pending: "Publicação pendente", synced: "Publicado no Google", failed: "Falha de publicação", conflict: "Conflito com o Google", removed: "Remoção confirmada no Google" };
+const PUBLICATION: Record<string, string> = { not_configured: "CRM only", pending: "Publishing pending", synced: "Published to Google", failed: "Publishing failed", conflict: "Conflict with Google", removed: "Removal confirmed in Google" };
 // 16px abaixo do md: o Safari do iPhone amplia a página ao focar campo menor.
 const field = "rounded-md border border-border bg-surface-elevated p-2 text-base md:text-sm w-full";
 
@@ -31,8 +31,8 @@ export function ItemReservarServico({ onSelect }: { onSelect: () => void }) {
   // GUIA CURTA (#3003): o rótulo nomeia o gesto, não a consequência. Reservar
   // NÃO manda mensagem ao contato nem comprova publicação no Google — é o que
   // a própria folha avisa depois do clique, e agora antes dele.
-  return <DropdownMenuItem data-testid="acao-reservar-servico" title={t("Marca um horário na agenda para este contato, sem enviar mensagem a ele.")} onSelect={onSelect}>
-    <CalendarBlank size={16} aria-hidden className="mr-2" />{t("Reservar serviço")}
+  return <DropdownMenuItem data-testid="acao-reservar-servico" title={t("Books a time on the calendar for this contact, without sending them a message.")} onSelect={onSelect}>
+    <CalendarBlank size={16} aria-hidden className="mr-2" />{t("Book service")}
   </DropdownMenuItem>;
 }
 
@@ -71,16 +71,16 @@ export function ReservarServicoNaConversa({ contactId, conversationId, contactNa
       .then(({ data: rows }) => { const valid = rows.filter((r) => r.service_enabled); setServices(valid); setTypeId((atual) => atual || valid[0]?.id || ""); })
       .catch(showApiError);
   }, [aberto]);
-  return <Sheet open={aberto} onOpenChange={onAbertoChange}><SheetContent className="overflow-y-auto sm:max-w-lg"><SheetHeader><SheetTitle className="break-words">{services.find((s) => s.id === typeId)?.name ? <>{t("Agendar")} {services.find((s) => s.id === typeId)?.name}</> : t("Reservar serviço")}</SheetTitle></SheetHeader>
-      <div className="space-y-4 py-4"><p>{t("Contato responsável:")} {contactName}</p><p className="text-sm text-text-muted">{t("Consultar não reserva. Reservar não envia mensagem nem comprova publicação Google.")}</p>
-        {services.length === 0 ? <p>{t("Nenhum serviço com programação ativa. Configure em Configurações da Agenda.")}</p> : <>
-          <label className="block space-y-1">{t("Serviço")}<select aria-label={t("Serviço")} className={field} value={typeId} onChange={(e) => { setTypeId(e.target.value); setAvailability(null); setSelected(null); setReceipts(null); }}>{services.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
-          <label className="block space-y-1">{t("Data")}<input className={field} type="date" value={day} onChange={(e) => { setDay(e.target.value); setAvailability(null); setSelected(null); setReceipts(null); }}/></label>
-          <Button variant="outline" disabled={busy} onClick={() => void execute(consult)}>{t("Consultar horários")}</Button>
-          {availability && <div role="group" aria-label={t("Horários do serviço")} className="space-y-2">{availability.map((s) => <Button key={s.starts_at} className="h-auto w-full justify-start whitespace-normal py-3" variant={selected?.starts_at === s.starts_at ? "default" : "outline"} disabled={!s.available || busy} onClick={() => setSelected(s)}>
-            {new Date(s.starts_at).toLocaleTimeString(locale, { timeZone: zone, hour: "2-digit", minute: "2-digit" })} · {s.available ? s.booking_mode === "individual" ? t("Individual por profissional") : s.capacity_limit == null ? t("Sem limite automático") : `${s.remaining_capacity} ${t("vagas restantes")}` : t(MOTIVOS_DO_SERVICO[s.reason ?? ""] ?? "Não disponível")}
-          </Button>)}{availability.length === 0 && <p>{t("Nenhum horário programado neste período.")}</p>}</div>}
-          <label className="block space-y-1">{t("Pessoas atendidas (uma por linha)")}<textarea aria-label={t("Pessoas atendidas (uma por linha)")} aria-describedby={peopleHint} className={field} value={people} onChange={(e) => setPeople(e.target.value)} placeholder={contactName}/><span id={peopleHint} className="block text-xs text-text-muted">{t("Deixe vazio para reservar para o próprio contato. Informe somente pessoas pedidas por ele.")}</span></label>
+  return <Sheet open={aberto} onOpenChange={onAbertoChange}><SheetContent className="overflow-y-auto sm:max-w-lg"><SheetHeader><SheetTitle className="break-words">{services.find((s) => s.id === typeId)?.name ? <>{t("Schedule")} {services.find((s) => s.id === typeId)?.name}</> : t("Book service")}</SheetTitle></SheetHeader>
+      <div className="space-y-4 py-4"><p>{t("Responsible contact:")} {contactName}</p><p className="text-sm text-text-muted">{t("Checking doesn't book. Booking doesn't send a message or prove Google publishing.")}</p>
+        {services.length === 0 ? <p>{t("No service with an active schedule. Set it up in Calendar Settings.")}</p> : <>
+          <label className="block space-y-1">{t("Service")}<select aria-label={t("Service")} className={field} value={typeId} onChange={(e) => { setTypeId(e.target.value); setAvailability(null); setSelected(null); setReceipts(null); }}>{services.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+          <label className="block space-y-1">{t("Date")}<input className={field} type="date" value={day} onChange={(e) => { setDay(e.target.value); setAvailability(null); setSelected(null); setReceipts(null); }}/></label>
+          <Button variant="outline" disabled={busy} onClick={() => void execute(consult)}>{t("Check times")}</Button>
+          {availability && <div role="group" aria-label={t("Service times")} className="space-y-2">{availability.map((s) => <Button key={s.starts_at} className="h-auto w-full justify-start whitespace-normal py-3" variant={selected?.starts_at === s.starts_at ? "default" : "outline"} disabled={!s.available || busy} onClick={() => setSelected(s)}>
+            {new Date(s.starts_at).toLocaleTimeString(locale, { timeZone: zone, hour: "2-digit", minute: "2-digit" })} · {s.available ? s.booking_mode === "individual" ? t("Individual per professional") : s.capacity_limit == null ? t("No automatic limit") : `${s.remaining_capacity} ${t("spots left")}` : t(MOTIVOS_DO_SERVICO[s.reason ?? ""] ?? "Not available")}
+          </Button>)}{availability.length === 0 && <p>{t("No time slots scheduled in this period.")}</p>}</div>}
+          <label className="block space-y-1">{t("People served (one per line)")}<textarea aria-label={t("People served (one per line)")} aria-describedby={peopleHint} className={field} value={people} onChange={(e) => setPeople(e.target.value)} placeholder={contactName}/><span id={peopleHint} className="block text-xs text-text-muted">{t("Leave empty to book for the contact themselves. Enter only people they asked for.")}</span></label>
           <Button disabled={busy || !selected} onClick={() => void execute(async () => {
             const names = people.split("\n").map((p) => p.trim()).filter(Boolean);
             const input = { event_type_id: typeId, starts_at: selected!.starts_at, contact_id: contactId, conversation_id: conversationId,
@@ -89,14 +89,14 @@ export function ReservarServicoNaConversa({ contactId, conversationId, contactNa
             if (command.current?.body !== signature) command.current = { body: signature, key: randomId() };
             const result = (await apiClient.post<{ data: Receipt & { appointments?: Receipt[] } }>("/api/v1/agenda/agendamentos", input, { idempotencyKey: command.current.key })).data;
             setReceipts(result.appointments ?? [result]); setSelected(null); void qc.invalidateQueries({ queryKey: ["agenda"] });
-          })}>{busy ? t("Reservando…") : t("Reservar o horário escolhido")}</Button>
+          })}>{busy ? t("Booking…") : t("Book the chosen time")}</Button>
         </>}
-        {receipts?.map((r) => <section key={r.id} className="space-y-2 rounded-md border p-3" aria-label={t("Recibo da reserva")}>
+        {receipts?.map((r) => <section key={r.id} className="space-y-2 rounded-md border p-3" aria-label={t("Booking receipt")}>
           <p className="font-semibold">{r.participant_name ?? contactName} · {new Date(r.starts_at).toLocaleString(locale, { timeZone: r.time_zone })}</p>
-          <dl className="grid grid-cols-2 gap-2 text-sm"><dt>{t("Reserva CRM")}</dt><dd>{t(r.status === "pending" ? "Reservado, aguardando confirmação" : r.status === "confirmed" ? "Confirmada" : r.status === "cancelled" ? "Cancelada" : "Encerrada")}</dd>
-            <dt>{t("Confirmação humana")}</dt><dd>{t(r.human_confirmation === "pending" ? "Pendente" : r.human_confirmation === "not_required" ? "Não exigida para este serviço" : r.human_confirmation === "confirmed" ? "Confirmada pela equipe" : r.human_confirmation === "not_applicable" ? "Não se aplica à reserva encerrada" : "Confira o registro da equipe")}</dd>
-            <dt>{t("Comunicação")}</dt><dd>{t("Não comprovada pela reserva")}</dd><dt>{t("Publicação Google")}</dt><dd>{t(PUBLICATION[r.google_publication] ?? "Publicação pendente")}</dd></dl>
-          {r.deduplicated && <p className="text-xs">{t("Reserva existente recuperada, sem criar outra.")}</p>}
+          <dl className="grid grid-cols-2 gap-2 text-sm"><dt>{t("CRM booking")}</dt><dd>{t(r.status === "pending" ? "Booked, awaiting confirmation" : r.status === "confirmed" ? "Confirmed" : r.status === "cancelled" ? "Canceled" : "Closed")}</dd>
+            <dt>{t("Human confirmation")}</dt><dd>{t(r.human_confirmation === "pending" ? "Pending" : r.human_confirmation === "not_required" ? "Not required for this service" : r.human_confirmation === "confirmed" ? "Confirmed by the team" : r.human_confirmation === "not_applicable" ? "Doesn't apply to a closed booking" : "Check the team's record")}</dd>
+            <dt>{t("Communication")}</dt><dd>{t("Not proven by the booking")}</dd><dt>{t("Google publishing")}</dt><dd>{t(PUBLICATION[r.google_publication] ?? "Publishing pending")}</dd></dl>
+          {r.deduplicated && <p className="text-xs">{t("Existing booking recovered, without creating another one.")}</p>}
         </section>)}
       </div>
     </SheetContent></Sheet>;

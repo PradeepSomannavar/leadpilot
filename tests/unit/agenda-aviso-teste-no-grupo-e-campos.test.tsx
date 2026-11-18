@@ -59,7 +59,7 @@ function estado(config: Partial<NonNullable<EstadoDaTelaDoAvisoDeAgendamento["co
             ...config,
           },
     aviso_de_caso: null,
-    conexoes: [{ id: CONEXAO, nome: "Agenda", status: "WORKING", aceitaMensagemLivre: true }],
+    conexoes: [{ id: CONEXAO, nome: "Calendar", status: "WORKING", aceitaMensagemLivre: true }],
     entregas: [],
     fuso: "America/Sao_Paulo",
   } as EstadoDaTelaDoAvisoDeAgendamento;
@@ -89,7 +89,7 @@ describe("'Enviar teste' diz para onde foi", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /Enviar teste/ }));
     await waitFor(() =>
-      expect(toast.success).toHaveBeenCalledWith("Aviso de teste enviado ao número e ao grupo. Confira o WhatsApp."),
+      expect(toast.success).toHaveBeenCalledWith("Test alert sent to the number and the group. Check WhatsApp."),
     );
     expect(screen.getByTestId("teste-enviado-para").textContent).toBe(
       "Enviado para ••••6398 e para o grupo Equipe da agenda",
@@ -106,7 +106,7 @@ describe("'Enviar teste' diz para onde foi", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /Enviar teste/ }));
     await waitFor(() =>
-      expect(toast.success).toHaveBeenCalledWith("Aviso de teste enviado. Confira o WhatsApp desse número."),
+      expect(toast.success).toHaveBeenCalledWith("Test alert sent. Check the WhatsApp for that number."),
     );
     expect(toast.error).toHaveBeenCalledTimes(1);
     expect(String(toast.error.mock.calls[0]?.[0])).toMatch(/^O teste não chegou ao grupo\. /);
@@ -126,7 +126,7 @@ describe("'Enviar teste' diz para onde foi", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /Enviar teste/ }));
     await waitFor(() =>
-      expect(toast.success).toHaveBeenCalledWith("Aviso de teste enviado ao grupo. Confira o WhatsApp."),
+      expect(toast.success).toHaveBeenCalledWith("Test alert sent to the group. Check WhatsApp."),
     );
     expect(toast.error).toHaveBeenCalledTimes(1);
     expect(String(toast.error.mock.calls[0]?.[0])).not.toMatch(/grupo/);
@@ -144,7 +144,7 @@ describe("o número sem +55 ganha um aviso que não bloqueia", () => {
   it("número de outro país mostra a pergunta e o Salvar continua livre", () => {
     montar(estado({ telefone: "+15551234567" }));
     expect(screen.getByTestId("telefone-fora-do-brasil").textContent).toContain("Ele é de fora do Brasil?");
-    expect(screen.getByRole("button", { name: "Salvar" })).not.toHaveProperty("disabled", true);
+    expect(screen.getByRole("button", { name: "Save" })).not.toHaveProperty("disabled", true);
   });
 
   it("controle: número com +55 não mostra a pergunta", () => {
@@ -156,30 +156,30 @@ describe("o número sem +55 ganha um aviso que não bloqueia", () => {
 describe("o botão 'Receber avisos' travado diz o que falta", () => {
   it("sem configuração: faltam a conexão e o número", () => {
     montar(estado(null));
-    expect(screen.getByRole("switch", { name: "Receber avisos de agendamento no WhatsApp" })).toHaveProperty(
+    expect(screen.getByRole("switch", { name: "Receive appointment alerts on WhatsApp" })).toHaveProperty(
       "disabled",
       true,
     );
     expect(screen.getByTestId("o-que-falta-para-ligar").textContent).toBe(
-      "Para ligar, escolha a conexão que envia e preencha o número que recebe os avisos.",
+      "To turn it on, choose the connection that sends and fill in the number that receives the alerts.",
     );
   });
 
   it("número incompleto: falta o número", () => {
     montar(estado({ telefone: "+55319" }));
     expect(screen.getByTestId("o-que-falta-para-ligar").textContent).toBe(
-      "Para ligar, preencha o número completo que recebe os avisos.",
+      "To turn it on, fill in the full number that receives the alerts.",
     );
   });
 
   it("número completo e nenhuma conexão escolhida: falta só a conexão", () => {
     montar(estado({ channel_session_id: null, grupo: null }));
-    expect(screen.getByRole("switch", { name: "Receber avisos de agendamento no WhatsApp" })).toHaveProperty(
+    expect(screen.getByRole("switch", { name: "Receive appointment alerts on WhatsApp" })).toHaveProperty(
       "disabled",
       true,
     );
     expect(screen.getByTestId("o-que-falta-para-ligar").textContent).toBe(
-      "Para ligar, escolha a conexão que envia os avisos.",
+      "To turn it on, choose the connection that sends the alerts.",
     );
   });
 

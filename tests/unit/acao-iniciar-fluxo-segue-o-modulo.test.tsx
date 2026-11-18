@@ -44,17 +44,17 @@ function abrirTipoDeFluxo(modulos: string[], surface: "followup" | "atendimento"
 describe("Iniciar fluxo de mensagem: a opção Atendimento segue o módulo", () => {
   it("módulo ligado: Atendimento aparece", async () => {
     abrirTipoDeFluxo(["fluxos_atendimento"], "followup");
-    expect(await screen.findByRole("option", { name: "Atendimento" })).toBeInTheDocument();
+    expect(await screen.findByRole("option", { name: "Support" })).toBeInTheDocument();
   });
 
   it("módulo desligado: só Follow-up", async () => {
     abrirTipoDeFluxo([], "followup");
     expect(await screen.findByRole("option", { name: "Follow-up" })).toBeInTheDocument();
-    expect(screen.queryByRole("option", { name: "Atendimento" })).toBeNull();
+    expect(screen.queryByRole("option", { name: "Support" })).toBeNull();
   });
 
   it("módulo desligado numa regra que já grava Atendimento: a tela não esconde o salvo", async () => {
     abrirTipoDeFluxo([], "atendimento");
-    expect(await screen.findByRole("option", { name: "Atendimento" })).toBeInTheDocument();
+    expect(await screen.findByRole("option", { name: "Support" })).toBeInTheDocument();
   });
 });

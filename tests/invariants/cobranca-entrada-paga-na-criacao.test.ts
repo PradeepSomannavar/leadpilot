@@ -64,7 +64,7 @@ beforeAll(() => {
     [DONO, "dono-entrada-0660@invariant.test"],
   ]);
   tornarPlatformAdmin(DONO, "full", DONO);
-  criarPlano({ id: PADRAO, nome: "Cadastro", trialDias: 7, padrao: true });
+  criarPlano({ id: PADRAO, nome: "Sign-up", trialDias: 7, padrao: true });
   criarPlano({ id: OFERECIDO, nome: "Oferecido", trialDias: 30 });
   criarPlano({ id: SEM_TESTE, nome: "Sem teste grátis", trialDias: 0 });
   chaveDeCobranca("ligado");

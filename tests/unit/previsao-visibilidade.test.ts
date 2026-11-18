@@ -121,7 +121,7 @@ const PIPELINE_ROW = {
 };
 const ETAPA_ROW = {
   id: "etapa-1",
-  name: "Proposta",
+  name: "Proposal",
   organization_id: ORG,
   pipeline_id: PIPE,
   is_won: false,

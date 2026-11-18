@@ -33,7 +33,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   const { id } = await ctx.params;
 
   const parsed = bodySchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return fail("validation_failed", t("Campos inválidos."), 422, { requestId });
+  if (!parsed.success) return fail("validation_failed", t("Invalid fields."), 422, { requestId });
   if (parsed.data.mudancas.length === 0) {
     return fail("validation_failed", t("Nenhuma mudança para aplicar."), 422, { requestId });
   }

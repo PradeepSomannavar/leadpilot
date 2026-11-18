@@ -32,7 +32,7 @@ import { fontesDaEmpresa } from "@/lib/recursos-opcionais/estado";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Recursos opcionais" };
+export const metadata = { title: "Optional features" };
 
 const PAPEL_QUE_DECIDE: Record<Exclude<RecursoOpcional["quemDecide"], "dono_do_servidor">, Role> = {
   admin: "admin",
@@ -64,7 +64,7 @@ export default async function RecursosOpcionaisPage() {
   const linha = (r: RecursoOpcional) => {
     const estado = estadoDoRecurso(r, fontes);
     const rotulo = semModulo(r)
-      ? traduzir("Desligado por quem administra o servidor", idioma)
+      ? traduzir("Turned off by whoever administers the server", idioma)
       : traduzir(ROTULO_DO_ESTADO[estado], idioma);
     return (
       <LinhaDoRecurso
@@ -80,10 +80,10 @@ export default async function RecursosOpcionaisPage() {
 
   return (
     <div className="flex h-full flex-col gap-8 overflow-y-auto p-6">
-      <CabecalhoDaSubTela className="space-y-1" titulo={traduzir("Recursos opcionais", idioma)} idioma={idioma}>
+      <CabecalhoDaSubTela className="space-y-1" titulo={traduzir("Optional features", idioma)} idioma={idioma}>
         <p className="max-w-2xl text-sm text-muted-foreground">
           {traduzir(
-            "Tudo o que se liga e desliga, num lugar só. Cada recurso continua sendo ligado na tela dele: o botão Ajustar leva até lá.",
+            "Everything that turns on and off, in one place. Each feature is still turned on from its own screen: the Adjust button takes you there.",
             idioma,
           )}
         </p>
@@ -92,11 +92,11 @@ export default async function RecursosOpcionaisPage() {
       <section className="space-y-3" aria-labelledby="recursos-modulos">
         <div className="space-y-1">
           <h2 id="recursos-modulos" className="text-lg font-semibold">
-            {traduzir("Módulos desta instalação", idioma)}
+            {traduzir("This installation's modules", idioma)}
           </h2>
           <p className="max-w-2xl text-sm text-muted-foreground">
             {traduzir(
-              "Quem administra o servidor decide se eles existem aqui. Desligado, peça a essa pessoa.",
+              "Whoever administers the server decides whether they exist here. If it's off, ask that person.",
               idioma,
             )}
           </p>
@@ -112,9 +112,9 @@ export default async function RecursosOpcionaisPage() {
                 estado={estado}
                 rotuloDoEstado={
                   estado === "ligado"
-                    ? traduzir("Disponível nesta instalação", idioma)
+                    ? traduzir("Available in this installation", idioma)
                     : estado === "desligado"
-                      ? traduzir("Desligado por quem administra o servidor", idioma)
+                      ? traduzir("Turned off by whoever administers the server", idioma)
                       : traduzir(ROTULO_DO_ESTADO[estado], idioma)
                 }
                 ajustar={
@@ -131,7 +131,7 @@ export default async function RecursosOpcionaisPage() {
 
       <section className="space-y-3" aria-labelledby="recursos-empresa">
         <h2 id="recursos-empresa" className="text-lg font-semibold">
-          {traduzir("Da sua empresa", idioma)}
+          {traduzir("Your company's", idioma)}
         </h2>
         <ul className="space-y-3">{daEmpresa.map(linha)}</ul>
       </section>
@@ -139,10 +139,10 @@ export default async function RecursosOpcionaisPage() {
       <section className="space-y-3" aria-labelledby="recursos-agente">
         <div className="space-y-1">
           <h2 id="recursos-agente" className="text-lg font-semibold">
-            {traduzir("Em cada agente", idioma)}
+            {traduzir("In each agent", idioma)}
           </h2>
           <p className="max-w-2xl text-sm text-muted-foreground">
-            {traduzir("Estes se ligam em cada agente, em Agente de IA › Agentes.", idioma)}
+            {traduzir("These are turned on in each agent, under AI Agent › Agents.", idioma)}
           </p>
         </div>
         <ul className="space-y-3">{deCadaAgente.map(linha)}</ul>

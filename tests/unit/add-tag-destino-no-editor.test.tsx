@@ -68,8 +68,8 @@ function montar(inicial: ActionItem) {
 async function abrirDestino(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole("combobox"));
   return {
-    card: screen.getByRole("option", { name: "Card (comportamento atual)" }),
-    contato: screen.getByRole("option", { name: "Contato do lead" }),
+    card: screen.getByRole("option", { name: "Card (current behavior)" }),
+    contato: screen.getByRole("option", { name: "Lead contact" }),
   };
 }
 
@@ -77,7 +77,7 @@ describe("o editor de automações expõe o destino da etiqueta", () => {
   it("o rótulo e as DUAS opções estão na tela", async () => {
     const { user } = montar(defaultActionConfig("add_tag"));
 
-    expect(screen.getByText("Destino da etiqueta")).toBeInTheDocument();
+    expect(screen.getByText("Tag destination")).toBeInTheDocument();
     const opcoes = await abrirDestino(user);
     expect(opcoes.card).toBeInTheDocument();
     expect(opcoes.contato).toBeInTheDocument();
@@ -128,7 +128,7 @@ describe("o editor de automações expõe o destino da etiqueta", () => {
   });
 
   it("o aviso de 'sem contato' só aparece com o destino contato", async () => {
-    const aviso = "Sem contato vinculado, a etiqueta não é aplicada.";
+    const aviso = "With no linked contact, the tag is not applied.";
     const { user } = montar(defaultActionConfig("add_tag"));
 
     // Padrão (sem a chave) e card: o card recebe a etiqueta mesmo sem
@@ -149,17 +149,17 @@ describe("o editor oferece etiquetas Google Ads por escolha explícita", () => {
   it("a caixa da ação salva mostra os campos em vez de pedir uma etiqueta literal", () => {
     render(<DescricaoDasEtiquetas tipo="add_tag" config={{ tags: [], google_ads_fields: ["campaign", "adgroup"] }} />);
     expect(screen.getByText("Google Ads: Campanha, Grupo de anúncios")).toBeInTheDocument();
-    expect(screen.queryByText("Escreva pelo menos uma tag")).toBeNull();
+    expect(screen.queryByText("Write at least one tag")).toBeNull();
   });
 
   it("começa desmarcado e guarda campos, literais e destino ao editar", async () => {
     const { user, onChange } = montar({ type: "add_tag", config: { tags: [] } });
-    expect(screen.getByText("Etiquetas automáticas do Google Ads (opcional)")).toBeInTheDocument();
+    expect(screen.getByText("Automatic Google Ads tags (optional)")).toBeInTheDocument();
     expect(screen.getAllByRole("checkbox")).toHaveLength(5);
     for (const checkbox of screen.getAllByRole("checkbox")) expect(checkbox).not.toBeChecked();
 
-    await user.click(screen.getByRole("checkbox", { name: "Campanha" }));
-    await user.click(screen.getByRole("checkbox", { name: "Conta do Google Ads" }));
+    await user.click(screen.getByRole("checkbox", { name: "Campaign" }));
+    await user.click(screen.getByRole("checkbox", { name: "Google Ads account" }));
     const opcoes = await abrirDestino(user);
     await user.click(opcoes.contato);
     await user.type(screen.getByRole("textbox"), "origem");
@@ -167,20 +167,20 @@ describe("o editor oferece etiquetas Google Ads por escolha explícita", () => {
     expect(onChange.mock.calls.at(-1)?.[0]).toEqual({ type: "add_tag", config: {
       tags: ["origem"], destino: "contato", google_ads_fields: ["campaign", "account"],
     } });
-    await user.click(screen.getByRole("checkbox", { name: "Campanha" }));
+    await user.click(screen.getByRole("checkbox", { name: "Campaign" }));
     expect(onChange.mock.calls.at(-1)?.[0].config.google_ads_fields).toEqual(["account"]);
   });
 
   it("reabre a seleção gravada e respeita o teto conjunto de dez", () => {
     montar({ type: "add_tag", config: { tags: Array(9).fill("literal"), google_ads_fields: ["adgroup"] } });
-    expect(screen.getByRole("checkbox", { name: "Grupo de anúncios" })).toBeChecked();
-    expect(screen.getByRole("checkbox", { name: "Grupo de anúncios" })).toBeEnabled();
-    expect(screen.getByRole("checkbox", { name: "Campanha" })).toBeDisabled();
+    expect(screen.getByRole("checkbox", { name: "Ad group" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Ad group" })).toBeEnabled();
+    expect(screen.getByRole("checkbox", { name: "Campaign" })).toBeDisabled();
   });
 
   it("a ação de tirar etiquetas conserva apenas a seleção literal", () => {
     montar({ type: "remove_tag", config: { tags: ["literal"] } });
-    expect(screen.queryByText("Etiquetas automáticas do Google Ads (opcional)")).toBeNull();
+    expect(screen.queryByText("Automatic Google Ads tags (optional)")).toBeNull();
     expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
   });
 });

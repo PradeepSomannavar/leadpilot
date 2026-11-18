@@ -62,13 +62,13 @@ describe("ofertas reais da campanha no contexto e na tool, com organizações A/
     const diretoB = await crmGetProspectingSiteAudit.handler({}, contexto(b.org, b.contact, b.agent));
     expect(diretoA).toMatchObject({
       disponivel: true,
-      ofertas_da_campanha: ["Site profissional", "Automação do atendimento (CRM)", "Automações e integrações (N8N)"],
+      ofertas_da_campanha: ["Professional website", "Support automation (CRM)", "Automations and integrations (N8N)"],
       estrategia_de_abordagem: { complementar: COMPLEMENTO_TRES },
     });
     expect(diretoB).toMatchObject({
       disponivel: true,
-      ofertas_da_campanha: ["Automações e integrações (N8N)"],
-      estrategia_de_abordagem: { complementar: "As automações tiram o trabalho repetido, sem trocar ninguém da equipe." },
+      ofertas_da_campanha: ["Automations and integrations (N8N)"],
+      estrategia_de_abordagem: { complementar: "Automations remove repetitive work, without replacing anyone on the team." },
     });
     const textoA = await prospectingConversationContext(pool, a.org, a.conversation);
     const textoB = await prospectingConversationContext(pool, b.org, b.conversation);
@@ -76,7 +76,7 @@ describe("ofertas reais da campanha no contexto e na tool, com organizações A/
     expect(textoA).not.toContain("MARCADOR EXCLUSIVO B");
     expect(textoB).toContain("MARCADOR EXCLUSIVO B");
     expect(textoB).toContain("em ordem: Automações e integrações (N8N).");
-    expect(textoB).not.toContain("Site profissional");
+    expect(textoB).not.toContain("Professional website");
   });
 
   it("A com contato ou conversa de B não lê a campanha vizinha", async () => {
@@ -94,19 +94,19 @@ describe("ofertas reais da campanha no contexto e na tool, com organizações A/
     try {
       await mudarOfertas(pool, a, ["site"]);
       expect(await crmGetProspectingSiteAudit.handler({}, contexto(a.org, a.contact, a.agent)))
-        .toMatchObject({ ofertas_da_campanha: ["Site profissional"], estrategia_de_abordagem: { complementar: null } });
+        .toMatchObject({ ofertas_da_campanha: ["Professional website"], estrategia_de_abordagem: { complementar: null } });
       await pool.query(
         "update prospecting_campaigns set config=config-'ofertas' where organization_id=$1 and id=$2",
         [a.org, a.campaign],
       );
       expect(await crmGetProspectingSiteAudit.handler({}, contexto(a.org, a.contact, a.agent)))
-        .toMatchObject({ ofertas_da_campanha: ["Site profissional"], estrategia_de_abordagem: { complementar: null } });
+        .toMatchObject({ ofertas_da_campanha: ["Professional website"], estrategia_de_abordagem: { complementar: null } });
       expect(await prospectingConversationContext(pool, a.org, a.conversation))
-        .not.toContain("O que esta campanha vende");
+        .not.toContain("What this campaign sells");
       await mudarOfertas(pool, a, ["automacao_crm", "automacao_n8n"]);
       expect(await crmGetProspectingSiteAudit.handler({}, contexto(a.org, a.contact, a.agent)))
         .toMatchObject({
-          ofertas_da_campanha: ["Automação do atendimento (CRM)", "Automações e integrações (N8N)"],
+          ofertas_da_campanha: ["Support automation (CRM)", "Automations and integrations (N8N)"],
           estrategia_de_abordagem: { complementar: COMPLEMENTO_SEM_SITE },
         });
     } finally {

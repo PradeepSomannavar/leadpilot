@@ -56,7 +56,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
   }
   const row = data?.[0];
   if (!row) {
-    return fail("state_conflict", t("Você não está atribuído a essa conversa."), 409, { requestId });
+    return fail("state_conflict", t("You're not assigned to this conversation."), 409, { requestId });
   }
 
   const conv = row as unknown as Conversation;
@@ -82,7 +82,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
     actor: { type: "user", id: user.id, role: authz.org.role },
     // Canônico em português: quem traduz é a LEITURA (`t(item.reason)`). Ver o
     // bloco "vocabulario de dominio persistido" em `lib/i18n/dicionario.ts`.
-    motivo: "Liberou a conversa de volta para a fila",
+    motivo: "Released the conversation back to the queue",
   });
 
   return ok(conv, { requestId });

@@ -71,7 +71,7 @@ describe("vizinhoAoMover", () => {
 describe("gaveta do arquivo (#979)", () => {
   const vivo: FunilDaLista = {
     id: "f-vivo",
-    name: "Pedidos",
+    name: "Orders",
     slug: "pedidos",
     description: null,
     position: 1000,
@@ -80,7 +80,7 @@ describe("gaveta do arquivo (#979)", () => {
   };
   const arquivado: FunilDaLista = {
     id: "f-arq",
-    name: "Vendas",
+    name: "Sales",
     slug: "vendas",
     description: null,
     position: 2000,

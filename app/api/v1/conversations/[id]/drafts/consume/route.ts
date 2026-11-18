@@ -49,7 +49,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const { id } = await ctx.params;
   if (!z.string().uuid().safeParse(id).success) {
-    return fail("validation_error", t("Conversa inválida."), 422, { requestId });
+    return fail("validation_error", t("Invalid conversation."), 422, { requestId });
   }
 
   let input;

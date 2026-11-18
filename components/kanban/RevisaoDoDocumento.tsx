@@ -77,7 +77,7 @@ export interface CampoConfirmadoDoDocumento {
 function valorParaExibir(valor: unknown): string {
   if (valor === null || valor === undefined) return "—";
   if (Array.isArray(valor)) return valor.map((v) => String(v)).join(", ");
-  if (typeof valor === "boolean") return valor ? "Sim" : "Não";
+  if (typeof valor === "boolean") return valor ? "Yes" : "No";
   if (typeof valor === "number") return valor.toLocaleString();
   return String(valor);
 }
@@ -114,7 +114,7 @@ export function RevisaoDoDocumento({ leadId, podeDecidir, aoDecidir }: Props) {
     } catch {
       // Não esvazia a lista: uma fila que some por falha de rede diz "não há
       // nada pendente", que é mentira.
-      setErro(t("Não foi possível carregar os dados do documento agora."));
+      setErro(t("We couldn't load the document data right now."));
     }
   }, [leadId, t]);
 
@@ -148,7 +148,7 @@ export function RevisaoDoDocumento({ leadId, podeDecidir, aoDecidir }: Props) {
         setErro(
           body?.error?.message
             ? t(body.error.message)
-            : t("Não foi possível registrar a decisão."),
+            : t("Couldn't record the decision."),
         );
         // A lista recarrega (a proposta vencida já não deve aparecer), mas a
         // frase do servidor fica: é ela que explica o que aconteceu.
@@ -166,7 +166,7 @@ export function RevisaoDoDocumento({ leadId, podeDecidir, aoDecidir }: Props) {
       await carregar();
       if (confirmacao) aoDecidir?.({ leadId, ...confirmacao.data });
     } catch {
-      setErro(t("Não foi possível registrar a decisão."));
+      setErro(t("Couldn't record the decision."));
     } finally {
       setOcupado(null);
     }
@@ -181,13 +181,13 @@ export function RevisaoDoDocumento({ leadId, podeDecidir, aoDecidir }: Props) {
       className="mb-4 rounded-md border border-warning-fg/30 bg-warning-bg/40 p-3"
     >
       <div className="mb-2 flex flex-wrap items-center gap-2">
-        <p className="text-sm font-medium">{t("Dados lidos no documento")}</p>
+        <p className="text-sm font-medium">{t("Data read from the document")}</p>
         <Badge variant="warning">
-          {itens?.length ?? 0} {t("aguardando você")}
+          {itens?.length ?? 0} {t("awaiting you")}
         </Badge>
       </div>
       <p className="mb-3 text-xs text-text-muted">
-        {t("Nada foi gravado no card ainda. Confira o trecho do documento e decida campo a campo.")}
+        {t("Nothing has been saved to the card yet. Check the document excerpt and decide field by field.")}
       </p>
 
       {erro && <p className="mb-3 text-sm text-error-fg">{erro}</p>}
@@ -201,7 +201,7 @@ export function RevisaoDoDocumento({ leadId, podeDecidir, aoDecidir }: Props) {
               {/* O valor atual fica à vista: sem ele, "confirmar" não diz o que
                   vai ser substituído. */}
               <span className="text-xs text-text-muted">
-                ({t("hoje:")} {valorParaExibir(p.valor_atual)})
+                ({t("today:")} {valorParaExibir(p.valor_atual)})
               </span>
             </div>
 
@@ -218,7 +218,7 @@ export function RevisaoDoDocumento({ leadId, podeDecidir, aoDecidir }: Props) {
                 rel="noreferrer"
                 className="mt-1 inline-block text-xs text-text-muted underline-offset-2 hover:text-text hover:underline"
               >
-                {t("Abrir o documento")}: {p.documento.nome}
+                {t("Open the document")}: {p.documento.nome}
               </a>
             )}
 
@@ -228,7 +228,7 @@ export function RevisaoDoDocumento({ leadId, podeDecidir, aoDecidir }: Props) {
                     consertar tinha de estar na MESMA linha do valor — mandar a
                     pessoa para o formulário abaixo faria ela perder o trecho. */}
                 <Input
-                  aria-label={`${t("Corrigir")} ${p.rotulo}`}
+                  aria-label={`${t("Correct")} ${p.rotulo}`}
                   value={correcao[p.id] ?? valorEditavel(p.valor_proposto)}
                   onChange={(e) =>
                     setCorrecao((atual) => ({ ...atual, [p.id]: e.target.value }))
@@ -242,7 +242,7 @@ export function RevisaoDoDocumento({ leadId, podeDecidir, aoDecidir }: Props) {
                     disabled={ocupado === p.id}
                     onClick={() => void decidir(p.id, "accept")}
                   >
-                    {ocupado === p.id ? t("Salvando…") : t("Está certo, salvar")}
+                    {ocupado === p.id ? t("Saving…") : t("That's correct, save")}
                   </Button>
                   <Button
                     size="sm"
@@ -250,7 +250,7 @@ export function RevisaoDoDocumento({ leadId, podeDecidir, aoDecidir }: Props) {
                     disabled={ocupado === p.id}
                     onClick={() => void decidir(p.id, "dismiss")}
                   >
-                    {t("Descartar")}
+                    {t("Discard")}
                   </Button>
                 </div>
               </div>

@@ -82,7 +82,7 @@ function bancoDeMentira(origem: { agente: Record<string, unknown>; versao: Recor
 describe("duplicar agente — a GRAVAÇÃO usa o modelo da versão", () => {
   it("a linha inserida em ai_agents leva provedor/modelo da versão copiada", async () => {
     const { admin, inseridos } = bancoDeMentira({
-      agente: { id: "a1", name: "Vendas", kind: "mcp_agent", model: "anthropic/claude-sonnet-4-6" },
+      agente: { id: "a1", name: "Sales", kind: "mcp_agent", model: "anthropic/claude-sonnet-4-6" },
       versao: { id: "v1", provider: "openai", model: "gpt-5.1", status: "draft" },
     });
 

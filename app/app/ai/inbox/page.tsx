@@ -40,10 +40,10 @@ export default async function AgentInboxPage() {
   return (
     <div className="flex h-full flex-col gap-6 md:p-6">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">{traduzir("Central de avisos", idioma)}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{traduzir("Notification center", idioma)}</h1>
         <p className="text-sm text-muted-foreground">
           {traduzir(
-            "O que o assistente precisou escalar para o time: conexões caídas, tarefas que falharam, atendimentos passados a humanos.",
+            "What the assistant had to escalate to the team: dropped connections, failed tasks, conversations passed to humans.",
             idioma,
           )}
         </p>

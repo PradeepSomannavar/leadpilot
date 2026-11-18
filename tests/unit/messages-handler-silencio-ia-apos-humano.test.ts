@@ -211,7 +211,7 @@ it("ação de automação conserva origem durante pacing e dois envios vigentes 
     const boundary = { organization_id: ORG, contact_id: CONTACT, conversation_id: CONV, service_revision: 1, demanda_id: null, demanda_revision: null };
     let revision = 1;
     const { supabase } = dubleDo(null, () => ({ ...boundary, service_revision: revision, status: "open", demanda_fechada_em: null }));
-    const ctx = { admin: supabase, organizationId: ORG, ruleId: USER, ruleName: "Teste", requestId: "rule-test",
+    const ctx = { admin: supabase, organizationId: ORG, ruleId: USER, ruleName: "Test", requestId: "rule-test",
       serviceBoundaries: new Map(), event: { event_type: "lead.created", payload: { service_origin: { kind: "continuation", boundary } } },
       context: { contact: { id: CONTACT, phone_number: "+5531999998888" } } } as unknown as ActionCtx;
     const action = getAction("send_whatsapp_message")!;

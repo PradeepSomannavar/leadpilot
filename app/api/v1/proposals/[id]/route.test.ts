@@ -28,7 +28,7 @@ const PRODUCT_ID = "77777777-7777-4777-8777-777777777777";
 const PRODUCT_INEXISTENTE = "88888888-8888-4888-8888-888888888888";
 const item = {
   product_id: null,
-  descricao: "Site",
+  descricao: "Website",
   quantidade: 1,
   preco_unitario_cents: 700000,
   desconto_cents: 0,
@@ -320,7 +320,7 @@ describe("PATCH /api/v1/proposals/[id]", () => {
 
   it("respeita recusa de suporte antes de autorizar ou consultar", async () => {
     const mundo = montarMundoDeEdicao();
-    mocks.requireSupportWrite.mockResolvedValue(fail("forbidden", "Somente leitura", 403));
+    mocks.requireSupportWrite.mockResolvedValue(fail("forbidden", "Read only", 403));
     expect((await mundo.PATCH({ revision: 1, itens: [] })).status).toBe(403);
     expect(mocks.requireRole).not.toHaveBeenCalled();
     expect(mundo.consultas).toHaveLength(0);
@@ -444,7 +444,7 @@ describe("GET /api/v1/proposals/[id]", () => {
   it("item de catálogo cujo preço MUDOU desde que foi adicionado: devolve preco_catalogo_atual_cents diferente do gravado (N4)", async () => {
     const mundo = montarMundoDeEdicao({
       itensFixos: [
-        { ...item, id: "i1", organization_id: ORG_ID, proposal_id: PROPOSAL_ID, product_id: PRODUCT_ID, descricao: "Catálogo", position: 1000, preco_unitario_cents: 5000 },
+        { ...item, id: "i1", organization_id: ORG_ID, proposal_id: PROPOSAL_ID, product_id: PRODUCT_ID, descricao: "Catalog", position: 1000, preco_unitario_cents: 5000 },
         { ...item, id: "i2", organization_id: ORG_ID, proposal_id: PROPOSAL_ID, product_id: null, descricao: "Manual", position: 2000, preco_unitario_cents: 700 },
       ],
       precosAtuaisDoCatalogo: { [PRODUCT_ID]: 6000 },
@@ -460,7 +460,7 @@ describe("GET /api/v1/proposals/[id]", () => {
   it("item de catálogo cujo preço NÃO mudou: preco_catalogo_atual_cents igual ao gravado", async () => {
     const mundo = montarMundoDeEdicao({
       itensFixos: [
-        { ...item, id: "i1", organization_id: ORG_ID, proposal_id: PROPOSAL_ID, product_id: PRODUCT_ID, descricao: "Catálogo", position: 1000, preco_unitario_cents: 5000 },
+        { ...item, id: "i1", organization_id: ORG_ID, proposal_id: PROPOSAL_ID, product_id: PRODUCT_ID, descricao: "Catalog", position: 1000, preco_unitario_cents: 5000 },
       ],
       precosAtuaisDoCatalogo: { [PRODUCT_ID]: 5000 },
     });
@@ -488,7 +488,7 @@ describe("GET /api/v1/proposals/[id]", () => {
   it("produto do catálogo foi APAGADO desde então: preco_catalogo_atual_cents é null, não quebra", async () => {
     const mundo = montarMundoDeEdicao({
       itensFixos: [
-        { ...item, id: "i1", organization_id: ORG_ID, proposal_id: PROPOSAL_ID, product_id: PRODUCT_ID, descricao: "Catálogo", position: 1000, preco_unitario_cents: 5000 },
+        { ...item, id: "i1", organization_id: ORG_ID, proposal_id: PROPOSAL_ID, product_id: PRODUCT_ID, descricao: "Catalog", position: 1000, preco_unitario_cents: 5000 },
       ],
       precosAtuaisDoCatalogo: {},
     });

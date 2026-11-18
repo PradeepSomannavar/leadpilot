@@ -80,7 +80,7 @@ async function loginGerente(page: Page, creds: CredsDoNascimento): Promise<void>
   await page.goto("/login");
   await page.locator("#email").fill(creds.users.manager!.email);
   await page.locator("#password").fill(creds.password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app/, { timeout: 30_000 });
 }
 
@@ -192,7 +192,7 @@ test("liga o módulo, cria um roteiro pela tela, o cliente responde pelo WhatsAp
     await test.step("o dono do servidor liga o módulo em /admin/sistema", async () => {
       await loginComoDono(page, lerCreds());
       await page.goto("/admin/sistema");
-      const chave = page.getByRole("switch", { name: "Fluxos de atendimento" });
+      const chave = page.getByRole("switch", { name: "Support flows" });
       await expect(chave).toBeVisible();
       if ((await chave.getAttribute("aria-checked")) !== "true") await chave.click();
       await expect(chave).toHaveAttribute("aria-checked", "true");
@@ -205,12 +205,12 @@ test("liga o módulo, cria um roteiro pela tela, o cliente responde pelo WhatsAp
     await test.step("o gerente cria e publica o roteiro pela tela", async () => {
       await loginGerente(page, creds);
       await page.goto("/app/ai/atendimento");
-      await expect(page.getByRole("heading", { name: "Fluxos de atendimento", exact: true })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Support flows", exact: true })).toBeVisible();
 
-      await page.getByRole("button", { name: "Novo fluxo de atendimento" }).first().click();
+      await page.getByRole("button", { name: "New support flow" }).first().click();
       const dialogo = page.getByRole("dialog");
-      await dialogo.getByLabel("Nome").fill(NOME_DO_ROTEIRO);
-      await dialogo.getByRole("button", { name: "Criar fluxo" }).click();
+      await dialogo.getByLabel("Name").fill(NOME_DO_ROTEIRO);
+      await dialogo.getByRole("button", { name: "Create flow" }).click();
       await expect(dialogo).not.toBeVisible();
       await page.locator("li", { hasText: NOME_DO_ROTEIRO }).getByRole("link").click();
       await page.waitForURL(/\/app\/ai\/atendimento\/[0-9a-f-]+$/);
@@ -237,11 +237,11 @@ test("liga o módulo, cria um roteiro pela tela, o cliente responde pelo WhatsAp
       await page.locator(`.react-flow__node[data-id="${inicio}"]`).click();
       await page.getByTestId("configuracoes-do-roteiro").locator("#roteiro-gatilhos").fill(GATILHO);
 
-      await configurarPergunta(page, cpf, { pergunta: "Qual é o seu CPF?", chave: "cpf", tipo: "CPF (confere o dígito)" });
+      await configurarPergunta(page, cpf, { pergunta: "Qual é o seu CPF?", chave: "cpf", tipo: "Tax ID (CPF, checks the digit)" });
       await configurarPergunta(page, modelo, {
         pergunta: "Qual modelo te interessa?",
         chave: "modelo_interesse",
-        tipo: "Escolha numa lista",
+        tipo: "Choose from a list",
         opcoes: "CG 160, XRE 300",
       });
 
@@ -267,7 +267,7 @@ test("liga o módulo, cria um roteiro pela tela, o cliente responde pelo WhatsAp
 
       // Publicar salva o rascunho antes (PublishBar.onPublish).
       await page.getByTestId("publish-button").click();
-      await expect(page.getByText("Fluxo publicado.")).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByText("Flow published.")).toBeVisible({ timeout: 15_000 });
       await expect(page.locator('[aria-label="status: Ativo"]')).toBeVisible();
       await page.screenshot({ path: evidencia("02-roteiro-publicado.png"), fullPage: true });
 
@@ -302,7 +302,7 @@ test("liga o módulo, cria um roteiro pela tela, o cliente responde pelo WhatsAp
       const cartao = page.getByTestId("roteiros-do-contato");
       await expect(cartao).toBeVisible({ timeout: 20_000 });
       await expect(cartao.getByText(NOME_DO_ROTEIRO)).toBeVisible();
-      await expect(cartao.getByText("Concluído")).toBeVisible();
+      await expect(cartao.getByText("Completed")).toBeVisible();
       await expect(page.getByTestId("roteiro-campo-cpf")).toContainText("52998224725");
       await expect(page.getByTestId("roteiro-campo-modelo_interesse")).toContainText("XRE 300");
 

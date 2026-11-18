@@ -18,6 +18,6 @@ export async function limiteDoProvedorPorOrg(orgId: string): Promise<boolean> {
 export function recusaDoProvedor(e: unknown): { status: 503 | 502; code: "provedor_indisponivel" | "provedor_recusou"; message: string } {
   if (!(e instanceof ErroDoProvedor)) throw e;
   return e.transitorio
-    ? { status: 503, code: "provedor_indisponivel", message: "O provedor de pagamento não respondeu. Nada mudou; tente de novo em alguns minutos." }
+    ? { status: 503, code: "provedor_indisponivel", message: "The payment provider didn't respond. Nothing changed; try again in a few minutes." }
     : { status: 502, code: "provedor_recusou", message: "O provedor de pagamento recusou o pedido. Tente de novo ou fale com quem administra o sistema." };
 }

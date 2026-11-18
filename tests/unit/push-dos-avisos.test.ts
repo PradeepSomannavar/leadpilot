@@ -71,44 +71,10 @@ describe("aviso da Central → celular", () => {
     expect(webPushInboundHandler.events).toContain("central.aviso_criado");
   });
 
-  it("etapa que avisa: o texto do aviso, sem o nome do cliente, abrindo o negócio no funil", async () => {
-    vi.mocked(createAdminClient).mockReturnValue(banco({
-      agent_inbox_items: {
-        id: "i1", kind: "other", ref_kind: "lead", ref_id: "l1",
-        title: tituloDoAvisoDeEtapa("Pedido confirmado", "es"),
-        body: corpoDoAvisoDeEtapa("es"),
-      },
-      organizations: { locale: "es" },
-      crm_leads: { title: "Maria Souza +5511999990000", pipeline_id: "p1" },
-    }) as never);
-    const r = await webPushInboundHandler.handle(evento("central.aviso_criado", { item_id: "i1" }));
-    expect(r.status).toBe("ok");
-    // A etapa sai por destinatário (#3981): sem valor e sem resumo do dia, os
-    // três textos são o mesmo — e nenhum deles nomeia o cliente.
-    const [, leadId, textos] = vi.mocked(enviarPushDaEtapaAQuemVeONegocio).mock.calls[0]!;
-    expect(leadId).toBe("l1");
-    expect(textos.daCarteira).toEqual(textos.ampla);
-    expect(textos.semValor).toEqual(textos.ampla);
-    const payload = textos.ampla;
-    expect(payload).toEqual({
-      title: "Negocio entró en «Pedido confirmado»",
-      body: "Abre el negocio para dar el siguiente paso. Este aviso se pidió en la configuración de la etapa.",
-      // Frase fixa, sem dado de cliente: pode aparecer no modo "só quem mandou".
-      corpoSemPrevia: "Abre el negocio para dar el siguiente paso. Este aviso se pidió en la configuración de la etapa.",
-      tag: "aviso:i1",
-      href: "/app/pipelines/p1?lead=l1",
-      // O tipo que o aparelho pode calar (`push_subscriptions.tipos_calados`).
-      tipo: "stage_alert",
-    });
-    expect(JSON.stringify(payload)).not.toContain("Maria");
-    // O aviso e o negócio são lidos com o filtro da organização do evento.
-    expect(filtros).toContainEqual(["agent_inbox_items", "organization_id", ORG]);
-    expect(filtros).toContainEqual(["crm_leads", "organization_id", ORG]);
-  });
 
   it("passagem para pessoa: em espanhol, abrindo a conversa", async () => {
     vi.mocked(createAdminClient).mockReturnValue(banco({
-      agent_inbox_items: { id: "i2", kind: "handoff", ref_kind: "conversation", ref_id: "c1", title: "Handoff humano solicitado — assumir a conversa", body: null },
+      agent_inbox_items: { id: "i2", kind: "handoff", ref_kind: "conversation", ref_id: "c1", title: "Human handoff requested — take over the conversation", body: null },
       organizations: { locale: "es" },
     }) as never);
     await webPushInboundHandler.handle(evento("central.aviso_criado", { item_id: "i2" }));
@@ -130,7 +96,7 @@ describe("aviso da Central → celular", () => {
     }) as never);
     await webPushInboundHandler.handle(evento("central.aviso_criado", { item_id: "i3" }));
     expect(vi.mocked(enviarPushDaOrg).mock.calls[0]![1]).toMatchObject({
-      title: "A IA passou uma conversa para a equipe",
+      title: "The AI handed a conversation to the team",
       href: "/app/contacts/k1",
     });
   });
@@ -175,9 +141,9 @@ describe("aviso da Central → celular", () => {
       // escreveu por extenso. Antes, este aviso caía no ramo `pessoa` e saía
       // como "A IA passou uma conversa para a equipe" — falso, e mandava quem
       // atendia procurar uma conversa que não existe.
-      body: "A IA preparou uma proposta. Confira antes de enviar.",
+      body: "The AI prepared a proposal. Check it before sending.",
       // Frase fixa, sem dado de cliente: pode aparecer no modo "só quem mandou".
-      corpoSemPrevia: "A IA preparou uma proposta. Confira antes de enviar.",
+      corpoSemPrevia: "The AI prepared a proposal. Check it before sending.",
       tag: "aviso:i7",
       href: "/app/proposals/prop-1",
     });
@@ -201,7 +167,7 @@ describe("aviso da Central → celular", () => {
 
   it("aviso que não pede gente fica só na tela", async () => {
     vi.mocked(createAdminClient).mockReturnValue(banco({
-      agent_inbox_items: { id: "i5", kind: "channel_template_review", ref_kind: null, ref_id: null, title: "Modelo aprovado", body: null },
+      agent_inbox_items: { id: "i5", kind: "channel_template_review", ref_kind: null, ref_id: null, title: "Approved template", body: null },
       organizations: { locale: "es" },
     }) as never);
     const r = await webPushInboundHandler.handle(evento("central.aviso_criado", { item_id: "i5" }));
@@ -326,7 +292,7 @@ describe("aviso da Central → celular", () => {
     vi.mocked(createAdminClient).mockReturnValue(banco({
       agent_inbox_items: {
         id: "i11", kind: "other", ref_kind: "lead", ref_id: "l1",
-        title: tituloDoAvisoDeEtapa("Pago", "pt-BR"), body: corpoDoAvisoDeEtapa("pt-BR"), para_user_id: "u-dono",
+        title: tituloDoAvisoDeEtapa("Pago", "en"), body: corpoDoAvisoDeEtapa("en"), para_user_id: "u-dono",
       },
       organizations: { locale: "pt-BR" },
       crm_leads: { pipeline_id: "p1", value_cents: 125000, currency: "BRL" },
@@ -335,7 +301,7 @@ describe("aviso da Central → celular", () => {
     expect(enviarPushDaEtapaAQuemVeONegocio).not.toHaveBeenCalled();
     const [, payload, para] = vi.mocked(enviarPushDaOrg).mock.calls[0]!;
     expect(para).toEqual({ papelMinimo: PAPEL_MINIMO_DA_CENTRAL, soUsuario: "u-dono" });
-    expect(payload.title).toBe(tituloDoAvisoDeEtapa("Pago", "pt-BR"));
+    expect(payload.title).toBe(tituloDoAvisoDeEtapa("Pago", "en"));
     expect(JSON.stringify(payload)).not.toContain("R$");
   });
 

@@ -67,7 +67,7 @@ interface LinhaDeTelefone {
 const COLUNAS_DO_EXTRA = "id, phone_number, tipo, whatsapp, rotulo, origem, created_at";
 
 function idioma(ctx: TelefoneCtx): Idioma {
-  return ctx.idioma ?? "pt-BR";
+  return ctx.idioma ?? "en";
 }
 
 function mapaDoExtra(linha: LinhaDeTelefone): TelefoneExtraApi {
@@ -93,7 +93,7 @@ function erroDeNumeroEmUso(ctx: TelefoneCtx, mensagem?: string): ApiError {
     "phone_in_use",
     undefined,
     ctx.requestId,
-    mensagem ?? traduzir("Este número já está em outra ficha.", idioma(ctx)),
+    mensagem ?? traduzir("This number is already on another record.", idioma(ctx)),
   );
 }
 
@@ -117,7 +117,7 @@ async function fichaViva(ctx: TelefoneCtx): Promise<{ id: string; phone_number: 
       "not_found",
       undefined,
       ctx.requestId,
-      traduzir("Contato não encontrado.", idioma(ctx)),
+      traduzir("Contact not found.", idioma(ctx)),
     );
   }
   return data as { id: string; phone_number: string | null };
@@ -144,7 +144,7 @@ async function numeroCanonico(ctx: TelefoneCtx, bruto: string): Promise<string> 
       undefined,
       ctx.requestId,
       brasileiro
-        ? traduzir("Telefone inválido. Informe DDD e número.", idioma(ctx))
+        ? traduzir("Invalid phone. Enter area code and number.", idioma(ctx))
         : mensagemDoTelefone(perfil, idioma(ctx)),
     );
   }

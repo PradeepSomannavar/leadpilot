@@ -50,7 +50,7 @@ export function CabecalhoDaSubTela({
         className="mb-2 flex w-fit items-center gap-1 text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
       >
         <span aria-hidden="true">←</span>
-        {traduzir("Voltar para Configurações", idioma)}
+        {traduzir("Back to Settings", idioma)}
       </Link>
       {titulo != null ? <h1 className={tituloClassName}>{titulo}</h1> : null}
       {children}

@@ -54,8 +54,8 @@ export function diffCheckpoint(
     reason: emit
       ? motivo(addedObjections, addedCommitments, nextActionChanged, atual.next_action)
       : anterior === null
-        ? "primeiro checkpoint sem compromisso, objeção ou próxima ação"
-        : "só reescreveu o resumo — não muda o que fazer a seguir",
+        ? "first checkpoint without a commitment, objection, or next action"
+        : "only rewrote the summary — doesn't change what to do next",
   };
 }
 

@@ -53,7 +53,7 @@ function ExportarFunisButton() {
         const corpo = (await res.json().catch(() => null)) as {
           error?: { message?: string };
         } | null;
-        throw new Error(corpo?.error?.message || t("Erro ao exportar funis."));
+        throw new Error(corpo?.error?.message || t("Error exporting pipelines."));
       }
       return { blob: await res.blob(), nome: nomeDoAnexo(res.headers.get("Content-Disposition")) };
     },
@@ -66,7 +66,7 @@ function ExportarFunisButton() {
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
-      toast.success(t("Funis exportados."));
+      toast.success(t("Pipelines exported."));
     },
     // A frase já vem traduzida do servidor.
     onError: (erro: Error) => toast.error(erro.message),
@@ -83,7 +83,7 @@ function ExportarFunisButton() {
       data-testid="exportar-funis"
     >
       <DownloadSimple aria-hidden />
-      {exportar.isPending ? t("Exportando…") : t("Exportar funis")}
+      {exportar.isPending ? t("Exporting…") : t("Export pipelines")}
     </Button>
   );
 }
@@ -119,7 +119,7 @@ function ImportarFunisDialog() {
     },
     onError: (err: unknown) =>
       setErro(
-        err instanceof Error && err.message ? err.message : t("Erro ao aplicar o blueprint."),
+        err instanceof Error && err.message ? err.message : t("Error applying the blueprint."),
       ),
   });
 
@@ -142,7 +142,7 @@ function ImportarFunisDialog() {
     setTexto(null);
     if (!arquivo) return;
     if (arquivo.size > TAMANHO_MAXIMO) {
-      setErro(t("O arquivo passa de 2 MB."));
+      setErro(t("The file is over 2 MB."));
       return;
     }
     setTexto(await arquivo.text());
@@ -155,7 +155,7 @@ function ImportarFunisDialog() {
     try {
       arquivo = JSON.parse(texto ?? "");
     } catch {
-      setErro(t("O arquivo não é um JSON válido."));
+      setErro(t("The file isn't valid JSON."));
       return;
     }
     importar.mutate(arquivo);
@@ -171,7 +171,7 @@ function ImportarFunisDialog() {
         className="w-full sm:w-auto"
         data-testid="importar-funis"
       >
-        <UploadSimple aria-hidden /> {t("Importar funis")}
+        <UploadSimple aria-hidden /> {t("Import pipelines")}
       </Button>
       <Dialog
         open={aberto}
@@ -182,37 +182,37 @@ function ImportarFunisDialog() {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{t("Importar funis")}</DialogTitle>
+            <DialogTitle>{t("Import pipelines")}</DialogTitle>
             <DialogDescription>
               {t(
-                "Use o arquivo baixado em «Exportar funis», desta ou de outra organização. Cada funil chega como um funil novo, com as etapas na ordem do arquivo, e nada do que já existe é alterado. Aplicar o mesmo arquivo de novo não duplica.",
+                "Use the file downloaded in «Export pipelines», from this or another organization. Each pipeline arrives as a new pipeline, with the stages in the file's order, and nothing that already exists is changed. Applying the same file again doesn't duplicate.",
               )}
             </DialogDescription>
           </DialogHeader>
 
           {resultado ? (
             <div className="space-y-3" data-testid="importar-funis-resultado">
-              <p className="text-sm">{t("Funis criados: {n}.").replace("{n}", String(resultado.importados))}</p>
+              <p className="text-sm">{t("Pipelines created: {n}.").replace("{n}", String(resultado.importados))}</p>
               {resultado.renomeados > 0 && (
                 <p className="text-sm text-text-muted">
-                  {t("Criados como cópia, porque já havia um funil com o mesmo nome: {n}.").replace("{n}", String(resultado.renomeados))}
+                  {t("Created as a copy, because there was already a pipeline with the same name: {n}.").replace("{n}", String(resultado.renomeados))}
                 </p>
               )}
               {resultado.ja_existiam > 0 && (
                 <p className="text-sm text-text-muted">
-                  {t("Já estavam aqui, com as mesmas etapas, e ficaram como estavam: {n}.").replace("{n}", String(resultado.ja_existiam))}
+                  {t("Were already here, with the same stages, and stayed as they were: {n}.").replace("{n}", String(resultado.ja_existiam))}
                 </p>
               )}
               <DialogFooter>
                 <Button type="button" onClick={fechar}>
-                  {t("Fechar")}
+                  {t("Close")}
                 </Button>
               </DialogFooter>
             </div>
           ) : (
             <form onSubmit={aoImportar} className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="importar-funis-arquivo">{t("Arquivo de funis (.json)")}</Label>
+                <Label htmlFor="importar-funis-arquivo">{t("Pipelines file (.json)")}</Label>
                 <Input
                   id="importar-funis-arquivo"
                   ref={arquivoRef}
@@ -224,7 +224,7 @@ function ImportarFunisDialog() {
               {/* O que o arquivo NÃO traz, dito antes de aplicar. */}
               <p className="text-xs text-text-muted">
                 {t(
-                  "O arquivo leva o nome, a descrição e as etapas de cada funil (nome, cor, ganho e perda). Vocabulário, campos personalizados e os ajustes finos de cada etapa ficam na origem.",
+                  "The file carries the name, description and stages of each pipeline (name, color, won and lost). Vocabulary, custom fields and each stage's fine-tuning stay at the source.",
                 )}
               </p>
               {erro && (
@@ -239,10 +239,10 @@ function ImportarFunisDialog() {
                   onClick={fechar}
                   disabled={importar.isPending}
                 >
-                  {t("Cancelar")}
+                  {t("Cancel")}
                 </Button>
                 <Button type="submit" disabled={importar.isPending || !texto}>
-                  {importar.isPending ? t("Importando…") : t("Importar")}
+                  {importar.isPending ? t("Importing…") : t("Import")}
                 </Button>
               </DialogFooter>
             </form>

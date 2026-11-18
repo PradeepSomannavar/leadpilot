@@ -108,7 +108,7 @@ function montarMundoDeDecisao(opts: MundoOpts = {}) {
     },
     async POST(corpo: unknown) {
       if (opts.suporteReadOnly) {
-        mocks.requireSupportWrite.mockResolvedValueOnce(fail("forbidden", "Somente leitura", 403));
+        mocks.requireSupportWrite.mockResolvedValueOnce(fail("forbidden", "Read only", 403));
       }
       const { POST } = await import("./route");
       return POST(

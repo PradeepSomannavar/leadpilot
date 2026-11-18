@@ -55,7 +55,7 @@ describe("categoriasFaltando", () => {
 
 describe("fraseConfere", () => {
   it('mensagem inteira "sim" casa', () => {
-    expect(fraseConfere("sim", ["Sim"])).toBe(true);
+    expect(fraseConfere("sim", ["Yes"])).toBe(true);
   });
 
   it('"sim" NÃO casa dentro de "assim que puder"', () => {

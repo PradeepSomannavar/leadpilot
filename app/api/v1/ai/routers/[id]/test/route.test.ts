@@ -51,7 +51,7 @@ function mockAuthzOk() {
     full_name: null,
     avatar_url: null,
     is_platform_admin: false,
-    idioma: "pt-BR" as const,
+    idioma: "en" as const,
     organizations: [{ organization_id: ORG_ID, organization_name: "Org", role: "manager" }],
   };
   vi.mocked(requireRole).mockResolvedValue({
@@ -162,7 +162,7 @@ describe("POST /api/v1/ai/routers/:id/test", () => {
     vi.mocked(createAdminClient).mockReturnValue(makeAdminStub({ routerFound: true, agentName: "Agente Vendas" }) as never);
     vi.mocked(loadActiveRouter).mockResolvedValue({
       id: ROUTER_ID,
-      name: "Roteador",
+      name: "Router",
       classifierModel: "claude-haiku-4-5",
       classifierProvider: null,
       sticky: true,
@@ -214,7 +214,7 @@ describe("POST /api/v1/ai/routers/:id/test", () => {
     vi.mocked(createAdminClient).mockReturnValue(makeAdminStub({ routerFound: true }) as never);
     vi.mocked(loadActiveRouter).mockResolvedValue({
       id: ROUTER_ID,
-      name: "Roteador",
+      name: "Router",
       classifierModel: "claude-haiku-4-5",
       classifierProvider: null,
       sticky: true,
@@ -240,7 +240,7 @@ describe("POST /api/v1/ai/routers/:id/test", () => {
     vi.mocked(createAdminClient).mockReturnValue(makeAdminStub({ routerFound: true, agentName: "Agente Fallback" }) as never);
     vi.mocked(loadActiveRouter).mockResolvedValue({
       id: ROUTER_ID,
-      name: "Roteador",
+      name: "Router",
       classifierModel: "claude-haiku-4-5",
       classifierProvider: null,
       sticky: true,
@@ -309,7 +309,7 @@ describe("POST /api/v1/ai/routers/:id/test", () => {
       );
       vi.mocked(loadActiveRouter).mockResolvedValue({
         id: ROUTER_ID,
-        name: "Roteador",
+        name: "Router",
         classifierModel: null,
         classifierProvider: null,
         sticky: true,

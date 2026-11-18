@@ -93,7 +93,7 @@ async function loginComTotp(page: Page, email: string, secret: string): Promise<
   await expect(page.locator("#email")).toBeVisible({ timeout: ESPERA });
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(creds.password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/login\/mfa/, { timeout: ESPERA });
 
   for (let tentativa = 0; tentativa < 3; tentativa++) {
@@ -112,8 +112,8 @@ async function loginComTotp(page: Page, email: string, secret: string): Promise<
 
 const GRAFO_MINIMO = {
   nodes: [
-    { id: "trigger-1", type: "trigger", label: "Início", position: { x: 0, y: 0 }, config: {} },
-    { id: "end-1", type: "end", label: "Fim", position: { x: 0, y: 200 }, config: { outcome: "exhausted" } },
+    { id: "trigger-1", type: "trigger", label: "Start", position: { x: 0, y: 0 }, config: {} },
+    { id: "end-1", type: "end", label: "End", position: { x: 0, y: 200 }, config: { outcome: "exhausted" } },
   ],
   edges: [{ id: "edge-1", source: "trigger-1", target: "end-1", priority: 0, condition: { type: "always" } }],
 };
@@ -216,7 +216,7 @@ test.describe("gatilho de etapa do funil", () => {
       const painel = page.getByTestId("trigger-config-panel");
       await expect(painel).toBeVisible({ timeout: ESPERA });
       await painel.getByRole("combobox").first().click();
-      await page.getByRole("option", { name: "Etapa do funil", exact: true }).click();
+      await page.getByRole("option", { name: "Pipeline stage", exact: true }).click();
 
       // A ETAPA É ESCOLHIDA PELO NOME. Se algum dia isto voltar a ser um campo
       // de uuid, esta linha é a que reprova.
@@ -271,7 +271,7 @@ test.describe("gatilho de etapa do funil", () => {
       // O rótulo é "Fluxo publicado." e o selo vira "Ativo" — não existe selo
       // "Publicado" nesta tela, e procurá-lo é vermelho garantido.
       await page.getByRole("button", { name: /^Publicar$/ }).click();
-      await expect(page.getByText("Fluxo publicado.").first()).toBeVisible({ timeout: ESPERA });
+      await expect(page.getByText("Flow published.").first()).toBeVisible({ timeout: ESPERA });
       const depoisDoPublish = await page.request.get(`/api/v1/ai/followup-flows/${flowId}`);
       expect(((await depoisDoPublish.json()) as { data: { status: string } }).data.status).toBe("active");
       await page.screenshot({
@@ -369,7 +369,7 @@ test.describe("gatilho de etapa do funil", () => {
 
       // ---- 6. e o dono vê o follow-up na fila, sem ter apertado nada ----
       await page.goto("/app/ai/followups");
-      await page.getByRole("tab", { name: "Fila" }).click();
+      await page.getByRole("tab", { name: "Queue" }).click();
       const linha = page.getByTestId("queue-row").filter({ hasText: contato.display_name });
       await expect(linha).toHaveCount(1, { timeout: ESPERA });
       await page.screenshot({

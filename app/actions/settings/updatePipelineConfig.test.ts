@@ -130,7 +130,7 @@ describe("updatePipelineConfig — campo que vira Contato e o gatilho por data",
 
   it("cita até três regras e conta o resto, no idioma de quem salva", async () => {
     h.idioma = "es";
-    h.regras = ["A", "B", "C", "D", "E"].map((n) => regra(n, "nascimento"));
+    h.regras = ["A", "B", "C", "D", "AND"].map((n) => regra(n, "nascimento"));
 
     const r = await updatePipelineConfig(FUNIL, { fields: [NASCIMENTO_CONTATO] });
 
@@ -144,7 +144,7 @@ describe("updatePipelineConfig — campo que vira Contato e o gatilho por data",
 
   it("aceita quando a regra está desligada, é de outra org ou de outro funil", async () => {
     h.regras = [
-      regra("Desligada", "nascimento", { is_active: false }),
+      regra("Off", "nascimento", { is_active: false }),
       regra("Outra org", "nascimento", { organization_id: "99999999-9999-4999-8999-999999999999" }),
       regra("Outro funil", "nascimento", {
         trigger_config: { pipeline_id: OUTRO_FUNIL, campo: "nascimento", dias: 3 },
@@ -211,7 +211,7 @@ describe("updatePipelineConfig — entrada do Inbox por funil (#3011)", () => {
   const STAGE = "aaaaaaaa-1111-4111-8111-111111111111";
 
   it("grava a etapa declarada no settings do funil, preservando as outras chaves", async () => {
-    h.settings = { lost_reasons: ["Preço"], entrada_do_inbox: { ativa: false } };
+    h.settings = { lost_reasons: ["Price"], entrada_do_inbox: { ativa: false } };
 
     const r = await updatePipelineConfig(FUNIL, {
       entrada_do_inbox: { ativa: true, stage_id: STAGE },
@@ -221,7 +221,7 @@ describe("updatePipelineConfig — entrada do Inbox por funil (#3011)", () => {
     const gravado = h.gravou as { settings: Record<string, unknown> };
     expect(gravado.settings.entrada_do_inbox).toEqual({ ativa: true, stage_id: STAGE });
     // O que já estava lá continua lá: o gravador mescla, não substitui o jsonb.
-    expect(gravado.settings.lost_reasons).toEqual(["Preço"]);
+    expect(gravado.settings.lost_reasons).toEqual(["Price"]);
   });
 
   it("desligar a chave mantém a etapa escolhida — religar não obriga a escolher de novo", async () => {
@@ -324,7 +324,7 @@ describe("updatePipelineConfig — atalhos do card (#3487)", () => {
    * `validation_failed` (o veredito da server action; a tradução para HTTP é
    * 422 na rota PATCH do funil, coberta em `app/api/v1/pipelines/[id]/route.test.ts`).
    */
-  const LIGAR = { rotulo: "Ligar", icone: "telefone" as const, url: "tel:{{telefone}}" };
+  const LIGAR = { rotulo: "Turn on", icone: "telefone" as const, url: "tel:{{telefone}}" };
 
   it.each([
     "javascript:alert(document.cookie)",
@@ -390,7 +390,7 @@ describe("updatePipelineConfig — atalhos do card (#3487)", () => {
     expect(
       await updatePipelineConfig(FUNIL, {
         // `foguete` não está em ICONES_DE_ATALHO: a lista é fixa, do design system.
-        atalhos: [{ rotulo: "Abrir", icone: "foguete" as never, url: "https://x.exemplo.com/" }],
+        atalhos: [{ rotulo: "Open", icone: "foguete" as never, url: "https://x.exemplo.com/" }],
       }),
     ).toMatchObject({ ok: false, error: "validation_failed" });
     expect(h.gravou).toBeNull();
@@ -465,13 +465,13 @@ describe("updatePipelineConfig — a ordem dos campos do funil (#4043)", () => {
   const SEGURO = { key: "seguro", label: "Seguro", type: "text" as const };
 
   it("grava a lista na ordem recebida, sem normalizar nem truncar", async () => {
-    h.settings = { fields: [NASCIMENTO_NEGOCIO], lost_reasons: ["Preço"] };
+    h.settings = { fields: [NASCIMENTO_NEGOCIO], lost_reasons: ["Price"] };
 
     expect(await updatePipelineConfig(FUNIL, { fields: [SEGURO, AEREO] })).toEqual({ ok: true });
 
     // As outras chaves do settings seguem intactas: reordenar manda só `fields`.
     expect(h.gravou).toMatchObject({
-      settings: { fields: [SEGURO, AEREO], lost_reasons: ["Preço"] },
+      settings: { fields: [SEGURO, AEREO], lost_reasons: ["Price"] },
     });
     const gravado = (h.gravou as { settings: { fields: Array<{ key: string }> } }).settings.fields;
     expect(gravado.map((c) => c.key)).toEqual(["seguro", "aereo"]);

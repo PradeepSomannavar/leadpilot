@@ -112,18 +112,18 @@ export function HorarioDoSetorDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
-            {t("Horário do setor")} {setor.name}
+            {t("Department hours")} {setor.name}
           </DialogTitle>
           <DialogDescription>
             {t(
-              "Sem janelas, este setor aceita conversa a qualquer hora. Com janelas, quem chega fora do horário espera a abertura — a conversa não é descartada.",
+              "Without windows, this department accepts conversations at any time. With windows, anyone arriving outside hours waits for opening — the conversation isn't discarded.",
             )}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="fila-tz">{t("Fuso horário")}</Label>
+            <Label htmlFor="fila-tz">{t("Time zone")}</Label>
             <select
               id="fila-tz"
               value={timezone}
@@ -141,7 +141,7 @@ export function HorarioDoSetorDialog({
           <div className="space-y-2">
             {windows.length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                {t("Nenhuma janela: este setor atende 24 horas, todos os dias.")}
+                {t("No windows: this department serves 24 hours, every day.")}
               </p>
             ) : null}
             {windows.map((w, i) => (
@@ -152,7 +152,7 @@ export function HorarioDoSetorDialog({
                     setWindows((ws) => ws.map((x, j) => (j === i ? { ...x, dow: Number(v) } : x)))
                   }
                 >
-                  <SelectTrigger className="w-[90px]" aria-label={t("Dia da semana")}>
+                  <SelectTrigger className="w-[90px]" aria-label={t("Day of the week")}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -167,7 +167,7 @@ export function HorarioDoSetorDialog({
                   type="time"
                   className="min-w-0 max-md:px-2"
                   value={w.start}
-                  aria-label={t("Início")}
+                  aria-label={t("Start")}
                   onChange={(e) =>
                     setWindows((ws) =>
                       ws.map((x, j) => (j === i ? { ...x, start: e.target.value } : x)),
@@ -178,7 +178,7 @@ export function HorarioDoSetorDialog({
                   type="time"
                   className="min-w-0 max-md:px-2"
                   value={w.end}
-                  aria-label={t("Fim")}
+                  aria-label={t("End")}
                   onChange={(e) =>
                     setWindows((ws) =>
                       ws.map((x, j) => (j === i ? { ...x, end: e.target.value } : x)),
@@ -189,7 +189,7 @@ export function HorarioDoSetorDialog({
                   type="button"
                   variant="ghost"
                   size="icon"
-                  aria-label={t("Remover janela")}
+                  aria-label={t("Remove window")}
                   onClick={() => setWindows((ws) => ws.filter((_, j) => j !== i))}
                 >
                   <Trash size={16} />
@@ -214,7 +214,7 @@ export function HorarioDoSetorDialog({
                 }
               >
                 <Plus size={16} className="mr-1" />
-                {t("Adicionar janela")}
+                {t("Add window")}
               </Button>
               <Button
                 type="button"
@@ -223,7 +223,7 @@ export function HorarioDoSetorDialog({
                 disabled={!podeCopiar}
                 onClick={() => setWindows((ws) => copiarParaDiasUteis(ws))}
               >
-                {t("Copiar estes horários para os outros dias úteis")}
+                {t("Copy these hours to the other weekdays")}
               </Button>
             </div>
           </div>
@@ -231,7 +231,7 @@ export function HorarioDoSetorDialog({
           {publicado ? (
             <div className="rounded-md border bg-muted/40 p-3">
               <p className="text-xs font-semibold">
-                {t("É isto que ficou gravado — confira os dias e os horários antes de sair.")}
+                {t("This is what was saved — check the days and times before leaving.")}
               </p>
               <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">
                 {resumoDaJornada(publicado, t).map((linha) => (
@@ -244,10 +244,10 @@ export function HorarioDoSetorDialog({
 
         <DialogFooter>
           <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
-            {t("Fechar")}
+            {t("Close")}
           </Button>
           <Button type="button" disabled={isPending} onClick={salvar}>
-            {t("Salvar horário")}
+            {t("Save hours")}
           </Button>
         </DialogFooter>
       </DialogContent>

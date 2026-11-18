@@ -16,7 +16,7 @@ async function login(page: Page, email: string) {
   await page.goto("/login");
   await page.getByLabel(/e-?mail/i).fill(email);
   await page.getByLabel(/senha/i).fill(password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app(\/|$)/, { timeout: 60_000 });
 }
 async function conversation(org: string, name: string) {
@@ -53,10 +53,10 @@ test("org única oferece criação, responsável aceita e A→B→A não mistura
     await conversation(orgA, `Cliente A ${suffix}`);
     await login(page, ownerEmail);
     await page.getByTestId("tenant-switcher").click();
-    await page.getByRole("menuitem", { name: "Gerenciar organizações" }).click();
+    await page.getByRole("menuitem", { name: "Manage organizations" }).click();
     await page.getByRole("link", { name: /Novo tenant/i }).click();
-    await page.getByLabel("Nome de exibição").fill(`Empresa B ${suffix}`);
-    await page.getByLabel("E-mail do responsável").fill(guestEmail);
+    await page.getByLabel("Display name").fill(`Empresa B ${suffix}`);
+    await page.getByLabel("Responsible party’s email").fill(guestEmail);
     // O servidor confirma, mas todas as respostas da primeira tentativa se perdem.
     let loseResponse = true;
     const lost: Array<{ id: string; owner_invitation: { accept_url: string } }> = [];
@@ -97,12 +97,12 @@ test("org única oferece criação, responsável aceita e A→B→A não mistura
       }
       await route.abort("failed");
     });
-    await page.getByRole("button", { name: "Criar organização", exact: true }).click();
+    await page.getByRole("button", { name: "Create organization", exact: true }).click();
     await expect.poll(() => lost.length).toBe(3);
-    await expect(page.getByRole("button", { name: "Criar organização", exact: true })).toBeEnabled();
+    await expect(page.getByRole("button", { name: "Create organization", exact: true })).toBeEnabled();
     loseResponse = false;
     const response = page.waitForResponse(r => r.url().endsWith("/api/v1/admin/tenants") && r.request().method() === "POST");
-    await page.getByRole("button", { name: "Criar organização", exact: true }).click();
+    await page.getByRole("button", { name: "Create organization", exact: true }).click();
     const created = (await (await response).json()).data;
     expect(created.id).toBeTruthy();
     const orgB = created.id as string;
@@ -114,8 +114,8 @@ test("org única oferece criação, responsável aceita e A→B→A não mistura
     const duplicateCheck = await db.from("organizations").select("id").eq("slug", created.slug);
     expect(duplicateCheck.error).toBeNull();
     expect(duplicateCheck.data).toEqual([{ id: orgB }]);
-    await expect(page.getByText("Organização criada", { exact: true })).toBeVisible();
-    const link = await page.getByLabel("Link do convite").inputValue();
+    await expect(page.getByText("Organization created", { exact: true })).toBeVisible();
+    const link = await page.getByLabel("Invitation link").inputValue();
     const tokenBody = new URL(link).pathname.split("/").at(-1)!.split(".")[0]!;
     expect(JSON.parse(Buffer.from(tokenBody, "base64url").toString()).organization_id).toBe(orgB);
     expect(orgB).not.toBe(forgedTarget);
@@ -123,8 +123,8 @@ test("org única oferece criação, responsável aceita e A→B→A não mistura
     await expect(page.getByText(/Copie o link e compartilhe/)).toBeVisible();
     await expect(page.getByText(/Válido até/)).toBeVisible();
     await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
-    await page.getByRole("button", { name: "Copiar convite", exact: true }).click();
-    await expect(page.getByText("Link copiado", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Copy invitation", exact: true }).click();
+    await expect(page.getByText("Link copied", { exact: true })).toBeVisible();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
     mkdirSync("evidence/comunidade-360", { recursive: true });
     await page.screenshot({ path: "evidence/comunidade-360/criacao-convite.png" });
@@ -132,7 +132,7 @@ test("org única oferece criação, responsável aceita e A→B→A não mistura
     const update = await db.from("organizations").update({ onboarded_at: new Date().toISOString() }).eq("id", orgB);
     if (update.error) throw update.error;
     await conversation(orgB, `Cliente B ${suffix}`);
-    await page.getByRole("link", { name: "Voltar ao aplicativo" }).click();
+    await page.getByRole("link", { name: "Back to the app" }).click();
     await page.waitForURL("**/app/inbox", { waitUntil: "load" });
     await expect(page.locator("[data-conversation-id]").getByText(`Cliente A ${suffix}`, { exact: true })).toBeVisible();
     const cookieBeforeFailure = (await page.context().cookies()).find(cookie => cookie.name === "active_org")?.value;
@@ -142,7 +142,7 @@ test("org única oferece criação, responsável aceita e A→B→A não mistura
     });
     await page.getByTestId("tenant-switcher").click();
     await page.getByTestId(`tenant-switcher-item-${orgB}`).click({ noWaitAfter: true });
-    await expect(page.getByText("Não foi possível trocar de organização. Seu acesso pode ter mudado. Tente novamente.")).toBeVisible();
+    await expect(page.getByText("Couldn't switch organizations. Your access may have changed. Try again.")).toBeVisible();
     await expect(page.getByTestId("organization-transition")).toHaveCount(0);
     await expect(page.getByTestId("tenant-switcher")).toContainText(`Empresa A ${suffix}`);
     await expect(page.locator("[data-conversation-id]").getByText(`Cliente A ${suffix}`, { exact: true })).toBeVisible();
@@ -186,7 +186,7 @@ test("org única oferece criação, responsável aceita e A→B→A não mistura
     // Usuário comum não ganha porta de administração de plataforma.
     await expect(guest.getByTestId("tenant-switcher")).toHaveCount(0);
     await guest.goto(new URL(link).pathname);
-    await guest.getByRole("button", { name: "Aceitar convite", exact: true }).click();
+    await guest.getByRole("button", { name: "Accept invitation", exact: true }).click();
     await expect(guest.getByTestId("tenant-switcher")).toContainText(`Empresa B ${suffix}`);
     await expect(guest.locator("[data-conversation-id]").getByText(`Cliente B ${suffix}`, { exact: true })).toBeVisible();
     const membership = await db.from("user_organizations").select("invited_by,role").eq("organization_id", orgB).eq("user_id", users[1]).single();

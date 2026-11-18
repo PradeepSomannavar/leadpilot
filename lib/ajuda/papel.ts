@@ -64,39 +64,39 @@ export interface AjudaDoPapel {
  */
 const DESTINO = {
   inbox: {
-    texto: "Ver as conversas e quem está esperando",
+    texto: "See conversations and who's waiting",
     href: "/app/inbox",
   },
   kanban: {
-    texto: "Acompanhar os negócios no quadro",
+    texto: "Follow deals on the board",
     href: "/app/kanban",
   },
   contatos: {
-    texto: "Consultar contatos e o histórico deles",
+    texto: "Look up contacts and their history",
     href: "/app/contacts",
   },
   equipe: {
-    texto: "Ver a equipe e a disponibilidade",
+    texto: "See the team and availability",
     href: "/app/team",
   },
   casos: {
-    texto: "Ver onde a IA pediu ajuda",
+    texto: "See where the AI asked for help",
     href: "/app/ai/cases",
   },
   agentes: {
-    texto: "Criar ou ajustar o agente de IA",
+    texto: "Create or adjust the AI agent",
     href: "/app/ai/agents",
   },
   conhecimento: {
-    texto: "Ensinar o que o agente deve saber",
+    texto: "Teach what the agent should know",
     href: "/app/ai/knowledge/sources",
   },
   etapas: {
-    texto: "Renomear etapas e criar campos",
+    texto: "Rename stages and create fields",
     href: "/app/settings/tenant/pipelines",
   },
   conexoes: {
-    texto: "Conectar um canal",
+    texto: "Connect a channel",
     href: "/app/connections",
   },
 } as const satisfies Record<string, PoderDoPapel>;
@@ -111,21 +111,21 @@ export const AJUDA_POR_PAPEL: Record<
   // `minRole` do catálogo ausente = `viewer`: a tela abre para qualquer membro.
   viewer: {
     papel: "viewer",
-    resumo: "Acompanha o que a equipe já fez. Não configura a operação.",
+    resumo: "Follows what the team has already done. Doesn't configure operations.",
     poderes: ACOMPANHA,
     limites: [DESTINO.agentes, DESTINO.etapas, DESTINO.conexoes],
   },
   // O Atendente ganha os casos em que a IA passou para uma pessoa.
   agent: {
     papel: "agent",
-    resumo: "Atende no Inbox e responde o que está na fila.",
+    resumo: "Serves in the Inbox and answers what's in the queue.",
     poderes: [...ACOMPANHA, DESTINO.casos],
     limites: [DESTINO.agentes, DESTINO.etapas, DESTINO.conexoes],
   },
   // O Gerente monta o agente e ajusta o vocabulário da operação.
   manager: {
     papel: "manager",
-    resumo: "Além de atender, monta o agente e ajusta o vocabulário da operação.",
+    resumo: "Besides serving, builds the agent and adjusts the operation's vocabulary.",
     poderes: [
       ...ACOMPANHA,
       DESTINO.casos,
@@ -139,7 +139,7 @@ export const AJUDA_POR_PAPEL: Record<
   // PLATAFORMA (atualizar a instalação), que não é papel de tenant.
   admin: {
     papel: "admin",
-    resumo: "Responde pela empresa inteira, inclusive pelos canais de entrada.",
+    resumo: "Is responsible for the whole company, including the inbound channels.",
     poderes: [
       ...ACOMPANHA,
       DESTINO.casos,

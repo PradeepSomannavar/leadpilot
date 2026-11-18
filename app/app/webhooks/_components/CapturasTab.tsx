@@ -37,12 +37,12 @@ import { useT } from "@/hooks/i18n/useT";
 const TODAS = "__todas__";
 
 export const DESFECHO_LABEL: Record<DesfechoDaCaptacao, string> = {
-  criado: "Virou lead",
-  duplicado: "Reenvio",
+  criado: "Became a lead",
+  duplicado: "Resend",
   // `atualizado` (#2316) só aparece em fonte com a opção ligada, e é o único
   // desfecho em que o envio MUDOU o card que já existia — "Reenvio" mentiria.
-  atualizado: "Card atualizado",
-  recusado: "Não entrou",
+  atualizado: "Card updated",
+  recusado: "Didn't enter",
 };
 
 const DESFECHO_VARIANTE: Record<DesfechoDaCaptacao, "success" | "neutral" | "error"> = {
@@ -70,7 +70,7 @@ function quando(iso: string, idioma: string): { data: string; hora: string } {
 }
 
 function identidade(row: LeadCaptureRow, t: (texto: string) => string): string {
-  return row.captured_name ?? row.captured_phone ?? row.captured_email ?? t("(sem identificação)");
+  return row.captured_name ?? row.captured_phone ?? row.captured_email ?? t("(no identification)");
 }
 
 /** `datetime-local` devolve hora local sem fuso; o filtro é ISO. */
@@ -116,7 +116,7 @@ export function CapturasTab() {
         <div className="grid grid-cols-1 gap-3 md:grid-cols-5">
           <div className="space-y-1">
             <label className="block text-xs text-muted-foreground" htmlFor="captura-busca">
-              {t("Nome, telefone ou e-mail")}
+              {t("Name, phone, or email")}
             </label>
             <div className="flex gap-2">
               <Input
@@ -126,13 +126,13 @@ export function CapturasTab() {
                 onKeyDown={(e) => {
                   if (e.key === "Enter") setBuscaAplicada(busca.trim());
                 }}
-                placeholder={t("quem você procura")}
+                placeholder={t("who you're looking for")}
               />
               <Button
                 type="button"
                 variant="secondary"
                 size="icon"
-                aria-label={t("Buscar")}
+                aria-label={t("Search")}
                 onClick={() => setBuscaAplicada(busca.trim())}
               >
                 <MagnifyingGlass />
@@ -140,13 +140,13 @@ export function CapturasTab() {
             </div>
           </div>
           <div className="space-y-1">
-            <label className="block text-xs text-muted-foreground">{t("Fonte")}</label>
+            <label className="block text-xs text-muted-foreground">{t("Source")}</label>
             <Select value={fonte} onValueChange={setFonte}>
-              <SelectTrigger aria-label={t("Filtrar por fonte")}>
+              <SelectTrigger aria-label={t("Filter by source")}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={TODAS}>{t("Todas as fontes")}</SelectItem>
+                <SelectItem value={TODAS}>{t("All sources")}</SelectItem>
                 {fontes.map((f) => (
                   <SelectItem key={f.id} value={f.id}>
                     {f.name}
@@ -156,13 +156,13 @@ export function CapturasTab() {
             </Select>
           </div>
           <div className="space-y-1">
-            <label className="block text-xs text-muted-foreground">{t("Resultado")}</label>
+            <label className="block text-xs text-muted-foreground">{t("Result")}</label>
             <Select value={desfecho} onValueChange={setDesfecho}>
-              <SelectTrigger aria-label={t("Filtrar por resultado")}>
+              <SelectTrigger aria-label={t("Filter by result")}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={TODAS}>{t("Todos")}</SelectItem>
+                <SelectItem value={TODAS}>{t("All")}</SelectItem>
                 <SelectItem value="criado">{t(DESFECHO_LABEL.criado)}</SelectItem>
                 <SelectItem value="duplicado">{t(DESFECHO_LABEL.duplicado)}</SelectItem>
                 <SelectItem value="atualizado">{t(DESFECHO_LABEL.atualizado)}</SelectItem>
@@ -172,7 +172,7 @@ export function CapturasTab() {
           </div>
           <div className="space-y-1">
             <label className="block text-xs text-muted-foreground" htmlFor="captura-de">
-              {t("De")}
+              {t("Of")}
             </label>
             <Input
               id="captura-de"
@@ -183,7 +183,7 @@ export function CapturasTab() {
           </div>
           <div className="space-y-1">
             <label className="block text-xs text-muted-foreground" htmlFor="captura-ate">
-              {t("Até")}
+              {t("Until")}
             </label>
             <Input
               id="captura-ate"
@@ -210,12 +210,12 @@ export function CapturasTab() {
         <div className="flex justify-center pt-10">
           <Card className="max-w-md">
             <CardContent className="space-y-3 pt-6 text-center">
-              <p className="text-sm text-text">{t("Não foi possível carregar o histórico.")}</p>
+              <p className="text-sm text-text">{t("Couldn't load the history.")}</p>
               <p className="text-xs text-muted-foreground">
-                {t("Isto é uma falha ao consultar — não quer dizer que ninguém preencheu.")}
+                {t("This is a query failure — it doesn't mean no one filled it out.")}
               </p>
               <Button type="button" variant="secondary" onClick={() => refetch()}>
-                {t("Tentar de novo")}
+                {t("Try again")}
               </Button>
             </CardContent>
           </Card>
@@ -227,9 +227,9 @@ export function CapturasTab() {
               <Tray className="mx-auto h-10 w-10 text-accent" />
               <p className="text-sm text-muted-foreground">
                 {temFiltro
-                  ? t("Nenhuma captação com esses filtros. Tente ampliar o período.")
+                  ? t("No captures with these filters. Try widening the period.")
                   : t(
-                      "Ninguém preencheu seus formulários ainda. Assim que o primeiro envio chegar, ele aparece aqui — com os dados, o horário e a origem.",
+                      "No one has filled out your forms yet. As soon as the first submission arrives, it will appear here — with the data, the time, and the origin.",
                     )}
               </p>
             </CardContent>
@@ -243,12 +243,12 @@ export function CapturasTab() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>{t("Quem")}</TableHead>
-                  <TableHead>{t("Contato")}</TableHead>
-                  <TableHead>{t("Fonte")}</TableHead>
-                  <TableHead>{t("Quando")}</TableHead>
-                  <TableHead>{t("Origem")}</TableHead>
-                  <TableHead>{t("Resultado")}</TableHead>
+                  <TableHead>{t("Who")}</TableHead>
+                  <TableHead>{t("Contact")}</TableHead>
+                  <TableHead>{t("Source")}</TableHead>
+                  <TableHead>{t("When")}</TableHead>
+                  <TableHead>{t("Source")}</TableHead>
+                  <TableHead>{t("Result")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -306,7 +306,7 @@ export function CapturasTab() {
                 onClick={() => fetchNextPage()}
                 disabled={isFetchingNextPage}
               >
-                {isFetchingNextPage ? t("Carregando…") : t("Carregar mais")}
+                {isFetchingNextPage ? t("Loading…") : t("Load more")}
               </Button>
             </div>
           ) : null}

@@ -204,14 +204,14 @@ export function ConversationList({
         <p className="text-foreground">{textoDaFalhaDaLista(q.error, t)}</p>
         {/* A frase que impede a leitura de "perdi os dados" — o banco continua
             com tudo, é a LEITURA que não voltou. */}
-        <p>{t("As conversas continuam salvas. Nada foi perdido.")}</p>
+        <p>{t("The conversations are still saved. Nothing was lost.")}</p>
         <Button
           size="sm"
           variant="outline"
           className="mt-2"
           onClick={() => q.refetch()}
         >
-          {t("Tentar novamente")}
+          {t("Try again")}
         </Button>
       </div>
     );
@@ -246,7 +246,7 @@ export function ConversationList({
             filtros" e acha o botão quebrado (issue #2103). */}
         {items.length === 0 && filters.is_group && (
           <p className="px-6 pb-6 text-center text-xs text-text-subtle">
-            {t("Só entram na inbox os grupos ligados em Conexões › Grupos, e cada um aparece aqui a partir da primeira mensagem recebida depois de ligar (o histórico anterior não entra).")}
+            {t("Only groups turned on in Connections › Groups enter the inbox, and each one appears here from the first message received after turning it on (earlier history doesn't come in).")}
           </p>
         )}
         {/* Cabeça da seleção em lote (#2484, F1): marca de uma vez tudo o que
@@ -262,8 +262,8 @@ export function ConversationList({
                   ? items.every((c) => selecionados.has(c.id))
                   : false
               }
-              aria-label={t("Selecionar todas as conversas visíveis")}
-              title={t("Selecionar todas")}
+              aria-label={t("Select all visible conversations")}
+              title={t("Select all")}
               data-testid="selecionar-todas-visiveis"
               onClick={onSelecionarTodosVisiveis}
               className="flex h-4 w-4 shrink-0 items-center justify-center rounded-sm border border-muted-foreground bg-background transition-colors hover:bg-surface-elevated focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-accent"
@@ -272,7 +272,7 @@ export function ConversationList({
                 <Check size={12} weight="bold" aria-hidden />
               )}
             </button>
-            <span className="text-xs text-text-muted">{t("Selecionar todas")}</span>
+            <span className="text-xs text-text-muted">{t("Select all")}</span>
           </div>
         )}
         {items.map((c, i) => (
@@ -300,7 +300,7 @@ export function ConversationList({
               onClick={() => q.fetchNextPage()}
               disabled={q.isFetchingNextPage}
             >
-              {q.isFetchingNextPage ? t("Carregando…") : t("Carregar mais")}
+              {q.isFetchingNextPage ? t("Loading…") : t("Load more")}
             </Button>
           </div>
         )}

@@ -49,7 +49,7 @@ function funil(opcoes: {
       },
       {
         key: "observacao",
-        label: "Observação",
+        label: "Note",
         type: "text",
         ...(opcoes.observacao === true ? { mostrar_no_resumo_da_passagem: true } : {}),
       },
@@ -154,7 +154,7 @@ describe("(b) ligado: aparece com o RÓTULO e o valor do card", () => {
     const settings = {
       fields: [{ key: "titular", label: "É o titular?", type: "boolean", mostrar_no_resumo_da_passagem: true }],
     };
-    expect(camposDoCardParaResumo(settings, { titular: true })).toEqual({ "É o titular?": "Sim" });
+    expect(camposDoCardParaResumo(settings, { titular: true })).toEqual({ "É o titular?": "Yes" });
   });
 
   it("só o campo MARCADO entra: o desligado não vira linha", () => {

@@ -126,7 +126,7 @@ function banco({ segurarEdicao = false } = {}) {
             return {
               data: {
                 id: filtros.id,
-                name: "Etapa",
+                name: "Stage",
                 pipeline_id: FUNIL,
                 organization_id: ORG,
                 is_lost: false,
@@ -288,7 +288,7 @@ describe("reprodução com os handlers nativos", () => {
     await sb.leuEtapa.espera;
     sb.humano();
     sb.liberaEtapa.liberar();
-    expect(await movimento).toEqual({ error: "Lead foi modificado concorrentemente." });
+    expect(await movimento).toEqual({ error: "Lead was modified concurrently." });
     expect(sb.lead.stage_id).toBe("origem");
     expect(sb.lead.description).toBe("Edição humana");
     expect(await tools.crm_update_lead!.execute!(editar, options)).toHaveProperty("lead");

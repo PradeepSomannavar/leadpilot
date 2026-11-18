@@ -346,7 +346,7 @@ const PERFIL_BR: PerfilDoPais = {
   documento: DOCUMENTO_BR,
   // O par que a tela da organização mostra no Brasil (issue #1946, item 4).
   empresa: {
-    rotuloNomeLegal: "Razão social",
+    rotuloNomeLegal: "Legal name",
     rotuloNumero: "CNPJ",
   },
   telefoneExemplo: "+5511999998888",
@@ -410,7 +410,7 @@ const PERFIL_PT: PerfilDoPais = {
   // é a designação legal da firma, e `NIPC` o Número de Identificação de
   // Pessoas Coletivas — o análogo do CNPJ, e não um NIF de titular.
   empresa: {
-    rotuloNomeLegal: "Denominação social",
+    rotuloNomeLegal: "Corporate name",
     rotuloNumero: "NIPC",
   },
   telefoneExemplo: "+351912345678",

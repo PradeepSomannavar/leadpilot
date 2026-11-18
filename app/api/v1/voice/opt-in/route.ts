@@ -104,7 +104,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
 
   const parsed = corpoDoPut.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return fail("invalid_body", t("corpo inválido"), 422, {
+    return fail("invalid_body", t("invalid body"), 422, {
       requestId,
       details: parsed.error.issues,
     });
@@ -115,7 +115,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
     return fail(
       "voice_risco_nao_aceito",
       t(
-        "Para ligar a chamada de voz é preciso aceitar o risco de vincular um segundo aparelho ao seu número.",
+        "To turn on voice calling, you need to accept the risk of linking a second device to your number.",
       ),
       422,
       { requestId },
@@ -129,7 +129,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
     return fail(
       "voice_indisponivel_na_instalacao",
       t(
-        "A chamada de voz não está disponível neste servidor. Quem administra a instalação precisa ligá-la antes.",
+        "Voice calling isn't available on this server. Whoever administers the installation needs to enable it first.",
       ),
       503,
       { requestId },
@@ -205,7 +205,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
     // "salvo" sem nada ter sido gravado. Mesmo cuidado da rota de guardrails.
     return fail(
       "save_failed",
-      t("nada foi gravado — verifique as permissões da organização"),
+      t("nothing was saved — check the organization's permissions"),
       500,
       { requestId },
     );

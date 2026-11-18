@@ -56,7 +56,7 @@ function sessao(papel: Role) {
     full_name: "Ana",
     avatar_url: null,
     is_platform_admin: false,
-    idioma: "pt-BR" as const,
+    idioma: "en" as const,
     organizations: [{ organization_id: ORG, organization_name: "Org", role: papel }],
   };
   vi.mocked(requireRole).mockImplementation(async (min: Role) =>
@@ -130,7 +130,7 @@ function fazerSupabase(respostas: Resposta[]) {
 const LINHA = {
   id: TAREFA,
   organization_id: ORG,
-  title: "Ligar de volta",
+  title: "Call back",
   description: null,
   due_date: null,
   priority: "medium",
@@ -205,7 +205,7 @@ describe("POST /api/v1/tasks — criar a partir da conversa (#2818)", () => {
     const espiao = fazerSupabase([{ data: null }, { data: LINHA }]);
     const { POST } = await import("@/app/api/v1/tasks/route");
 
-    const res = await POST(pedido({ title: "Ligar", demanda_id: DEMANDA }));
+    const res = await POST(pedido({ title: "Turn on", demanda_id: DEMANDA }));
 
     expect(res.status).toBe(422);
     expect(espiao.inseridas).toHaveLength(0);
@@ -226,7 +226,7 @@ describe("POST /api/v1/tasks — criar a partir da conversa (#2818)", () => {
     ]);
     const { POST } = await import("@/app/api/v1/tasks/route");
 
-    const res = await POST(pedido({ title: "Ligar", demanda_id: DEMANDA }));
+    const res = await POST(pedido({ title: "Turn on", demanda_id: DEMANDA }));
 
     expect(res.status).toBe(409);
     expect(((await res.json()) as { error: { code: string } }).error.code).toBe("state_conflict");
@@ -237,7 +237,7 @@ describe("POST /api/v1/tasks — criar a partir da conversa (#2818)", () => {
     const espiao = fazerSupabase([{ error: { message: "boom" } }, { data: LINHA }]);
     const { POST } = await import("@/app/api/v1/tasks/route");
 
-    const res = await POST(pedido({ title: "Ligar", demanda_id: DEMANDA }));
+    const res = await POST(pedido({ title: "Turn on", demanda_id: DEMANDA }));
 
     expect(res.status).toBe(500);
     expect(espiao.inseridas).toHaveLength(0);
@@ -247,7 +247,7 @@ describe("POST /api/v1/tasks — criar a partir da conversa (#2818)", () => {
     const espiao = fazerSupabase([{ data: LINHA }]);
     const { POST } = await import("@/app/api/v1/tasks/route");
 
-    const res = await POST(pedido({ title: "Ligar", demanda_id: "nao-e-uuid" }));
+    const res = await POST(pedido({ title: "Turn on", demanda_id: "nao-e-uuid" }));
 
     expect(res.status).toBe(422);
     expect(espiao.inseridas).toHaveLength(0);

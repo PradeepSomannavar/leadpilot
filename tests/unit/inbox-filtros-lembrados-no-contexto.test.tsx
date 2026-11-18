@@ -125,7 +125,7 @@ describe("os efeitos do Inbox preservam a memória do contexto", () => {
   it("desligar persiste sem apagar a preferência da outra organização", async () => {
     montar();
     await waitFor(() => expect(screen.getByTestId("filtros")).toHaveTextContent("numero-org-a"));
-    fireEvent.click(screen.getByRole("button", { name: "Desligar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Turn off" }));
     await waitFor(() => expect(lerFiltrosLembrados(localStorage, "org-a")).toEqual({}));
     expect(lerFiltrosLembrados(localStorage, "org-b")).toEqual(B);
   });

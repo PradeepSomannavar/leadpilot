@@ -145,7 +145,7 @@ beforeEach(() => {
       id: "99999999-9999-4999-8999-999999999999",
       full_name: "Ana Silva",
       email: "ana@exemplo.com",
-      idioma: "pt-BR",
+      idioma: "en",
     },
     org: { orgId: ORG, role: "admin" },
   } as Awaited<ReturnType<typeof requireRole>>);

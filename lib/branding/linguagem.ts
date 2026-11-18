@@ -56,8 +56,7 @@ export type Traducao =
 
 /** A mesma frase serve aos três códigos da serialização: para quem lê, o fato é um só. */
 const BARRADO_NA_SEGURANCA =
-  "A verificação de segurança barrou o resultado antes de ele chegar à tela, " +
-  "e a marca não foi aplicada.";
+  "The security check blocked the result before it reached the screen, and the brand wasn't applied.";
 
 export const TRADUCOES: Record<CodigoDaMarca, Traducao> = {
   // ── resolução: o que a camada de configuração achou do que estava gravado ──
@@ -69,47 +68,45 @@ export const TRADUCOES: Record<CodigoDaMarca, Traducao> = {
   envelope_malformado: {
     modo: "frase",
     tom: "problema",
-    texto: "O valor gravado para a cor não está na forma que o sistema entende.",
+    texto: "The saved value for the color is not in a format the system understands.",
   },
   semente_invalida: {
     modo: "frase",
     tom: "problema",
-    texto: "A cor gravada não é um código de cor válido.",
+    texto: "The saved color is not a valid color code.",
   },
   formato_desconhecido: {
     modo: "frase",
     tom: "problema",
-    texto: "A cor foi gravada por uma versão mais nova do sistema, e esta não sabe lê-la.",
+    texto: "The color was saved by a newer version of the system, and this version doesn't know how to read it.",
   },
   algoritmo_desconhecido: {
     modo: "frase",
     tom: "informativo",
     texto:
-      "A cor foi salva por outra versão do sistema. Ela continua valendo — esta versão " +
-      "recalcula os tons a partir dela.",
+      "The color was saved by another version of the system. It's still valid — this version recalculates the shades from it.",
   },
   papel_desconhecido: {
     modo: "frase",
     tom: "problema",
     texto:
-      "Esta versão do sistema não sabe onde aplicar a cor gravada, então ela não pinta a interface.",
+      "This version of the system doesn't know where to apply the saved color, so it doesn't color the interface.",
   },
   papel_nao_pinta: {
     modo: "frase",
     tom: "informativo",
-    texto: "A cor está guardada só como identidade: ela aparece no logo, mas não pinta os botões.",
+    texto: "The color is stored only as identity: it appears in the logo, but doesn't color the buttons.",
   },
   derivacao_falhou: {
     modo: "frase",
     tom: "problema",
-    texto: "O cálculo dos tons a partir dessa cor não terminou.",
+    texto: "The calculation of shades from that color didn't finish.",
   },
   cor_escura_acromatica: {
     modo: "frase",
     tom: "atencao",
     texto:
-      "A cor do modo escuro é um tom neutro (cinza, preto ou branco), e uma cor assim não " +
-      "destaca nada na tela. No modo escuro, os botões seguem com a cor padrão do sistema.",
+      "The dark mode color is a neutral tone (gray, black or white), and a color like that doesn't highlight anything on screen. In dark mode, buttons keep the system's default color.",
   },
 
   // ── derivação: o que o sistema fez com a cor para ela caber na interface ──
@@ -117,8 +114,7 @@ export const TRADUCOES: Record<CodigoDaMarca, Traducao> = {
     modo: "frase",
     tom: "atencao",
     texto:
-      "Sua cor é um tom neutro (cinza, preto ou branco), e uma cor assim não destaca nada " +
-      "na tela. Os botões seguem com a cor padrão do sistema, e a sua fica reservada ao logo.",
+      "Your color is a neutral shade (gray, black, or white), and a color like that doesn't highlight anything on the screen. The buttons keep the system's default color, and yours stays reserved for the logo.",
   },
   accent_deslocado: {
     modo: "com_contexto",
@@ -129,8 +125,7 @@ export const TRADUCOES: Record<CodigoDaMarca, Traducao> = {
     modo: "frase",
     tom: "problema",
     texto:
-      "Não existe tom desta cor que deixe todos os elementos legíveis. Alguns detalhes — " +
-      "como o contorno que marca o campo em foco — ficam difíceis de enxergar.",
+      "There's no shade of this color that keeps all elements readable. Some details — like the outline that marks the focused field — become hard to see.",
   },
   semantica_deslocada: {
     modo: "com_contexto",
@@ -290,7 +285,7 @@ export function avisosDaMarca(
   if (saiuDaSuaCor) {
     avisos.push({
       tom: "informativo",
-      texto: "A sua cor original continua no logo e nos destaques.",
+      texto: "Your original color is still in the logo and the highlights.",
     });
   }
   if (coresDeAlerta.size > 0) {
@@ -331,7 +326,7 @@ export function motivosDoFallback(motivo: string | null): Aviso[] {
         : {
             tom: "problema",
             texto:
-              "O sistema recusou a cor gravada por um motivo que esta versão não sabe explicar.",
+              "The system rejected the saved color for a reason this version can't explain.",
           },
     );
   }

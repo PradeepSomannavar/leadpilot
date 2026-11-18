@@ -65,7 +65,7 @@ describe("ClientePelaAgenda", () => {
   it("quem não é admin vê o interruptor desabilitado e a razão", () => {
     render(<ClientePelaAgenda ligadoInicial={false} podeLigar={false} />);
     expect(screen.getByTestId("cliente-pela-agenda-interruptor")).toBeDisabled();
-    expect(screen.getByText("Só um administrador pode mudar essa regra.")).toBeInTheDocument();
+    expect(screen.getByText("Only an administrator can change this rule.")).toBeInTheDocument();
   });
 
   it("desligada diz o que acontece desligada", () => {
@@ -78,7 +78,7 @@ describe("ClientePelaAgenda", () => {
     render(<ClientePelaAgenda ligadoInicial={false} podeLigar />);
 
     await user.click(screen.getByTestId("cliente-pela-agenda-interruptor"));
-    expect(screen.getByText("Ligar clientes pela agenda?")).toBeInTheDocument();
+    expect(screen.getByText("Turn on clients by calendar?")).toBeInTheDocument();
     expect(
       screen.getByText(/Desligar depois não tira a etiqueta de ninguém\./),
     ).toBeInTheDocument();
@@ -87,7 +87,7 @@ describe("ClientePelaAgenda", () => {
       screen.getByText(/quem ficou sem horário que conte perde a etiqueta que o sistema tinha posto/),
     ).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Cancelar" }));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(definir).not.toHaveBeenCalled();
     expect(screen.getByTestId("cliente-pela-agenda-interruptor")).toHaveAttribute("aria-checked", "false");
   });
@@ -114,7 +114,7 @@ describe("ClientePelaAgenda", () => {
     const resultado = await ligarCom(corpo({ ganharam: 0, clientes: 0 }));
     await waitFor(() =>
       expect(resultado).toHaveTextContent(
-        "Nenhum contato tinha horário marcado ainda. Quem marcar daqui em diante ganha a etiqueta.",
+        "No contact had an appointment yet. Anyone who books one from now on gets the tag.",
       ),
     );
   });
@@ -127,7 +127,7 @@ describe("ClientePelaAgenda", () => {
     // "a agenda está vazia" de "a agenda só tem cancelamento".
     const resultado = await ligarCom(corpo({ ganharam: 0, clientes: 0, soCancelados: 1 }));
     expect(resultado).toHaveTextContent(
-      "Nenhum contato virou cliente: os horários que existem estão cancelados ou marcados como falta.",
+      "No contact became a client: the existing appointments are canceled or marked as no-show.",
     );
     expect(resultado).not.toHaveTextContent(/Nenhum contato tinha horário/);
   });
@@ -141,14 +141,14 @@ describe("ClientePelaAgenda", () => {
 
   it("ligar com um cliente que já tinha a etiqueta à mão: o singular", async () => {
     const resultado = await ligarCom(corpo({ ganharam: 0, clientes: 1 }));
-    expect(resultado).toHaveTextContent("Nenhum contato novo ganhou a etiqueta: 1 contato já era cliente.");
+    expect(resultado).toHaveTextContent("No new contact got the tag: 1 contact was already a client.");
     expect(resultado).not.toHaveTextContent(/Nenhum contato tinha horário/);
   });
 
   it("religar quando o único cliente perdeu os horários: diz a perda, no singular, e não que ninguém tinha horário", async () => {
     // O corpo da sonda P6: o único horário cancelado com a regra desligada.
     const resultado = await ligarCom(corpo({ ganharam: 0, clientes: 0, perderam: 1 }));
-    expect(resultado).toHaveTextContent("Nenhum contato ganhou a etiqueta.");
+    expect(resultado).toHaveTextContent("No contact got the tag.");
     expect(resultado).toHaveTextContent(/1 contato perdeu a etiqueta “cliente”:/);
     expect(resultado).not.toHaveTextContent(/Nenhum contato tinha horário/);
     expect(resultado).not.toHaveTextContent(/1 contatos/);
@@ -156,7 +156,7 @@ describe("ClientePelaAgenda", () => {
 
   it("religar diz também quem perdeu a etiqueta, no plural", async () => {
     const resultado = await ligarCom(corpo({ ganharam: 1, clientes: 4, perderam: 2 }));
-    expect(resultado).toHaveTextContent("1 contato ganhou a etiqueta “cliente”.");
+    expect(resultado).toHaveTextContent("1 contact got the “client” tag.");
     expect(resultado).toHaveTextContent(/2 contatos perderam a etiqueta “cliente”:/);
   });
 
@@ -168,7 +168,7 @@ describe("ClientePelaAgenda", () => {
     await user.click(screen.getByTestId("cliente-pela-agenda-interruptor"));
 
     expect(definir).toHaveBeenCalledWith(false);
-    expect(await screen.findByRole("alert")).toHaveTextContent("Confirme a verificação em duas etapas.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Confirm two-step verification.");
     expect(screen.getByTestId("cliente-pela-agenda-interruptor")).toHaveAttribute("aria-checked", "true");
   });
 });

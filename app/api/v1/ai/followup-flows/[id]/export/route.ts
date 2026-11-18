@@ -56,7 +56,7 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .eq("organization_id", activeOrg.orgId)
     .maybeSingle();
   if (fetchErr) return fail("internal_error", fetchErr.message, 500, { requestId });
-  if (!origem) return fail("not_found", t("Fluxo não encontrado."), 404, { requestId });
+  if (!origem) return fail("not_found", t("Flow not found."), 404, { requestId });
 
   const bruto = await rascunhoDoFluxo(
     supabase,
@@ -71,7 +71,7 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
     return fail(
       "flow_empty",
       t(
-        "Este fluxo ainda não tem caixas suficientes para exportar. Monte o fluxo no editor e salve antes.",
+        "This flow doesn't have enough boxes to export yet. Build the flow in the editor and save it first.",
       ),
       422,
       { requestId },

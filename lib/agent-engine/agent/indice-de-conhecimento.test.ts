@@ -112,8 +112,8 @@ function estadoInicial(): EstadoFalso {
   return {
     fontes: [
       fonte({ id: "a1", name: "Horários de atendimento", source_type: "faq" }),
-      fonte({ id: "b2", name: "Política de troca", source_type: "documento" }),
-      fonte({ id: "c3", name: "Catálogo de produtos", source_type: "catalogo" }),
+      fonte({ id: "b2", name: "Exchange policy", source_type: "documento" }),
+      fonte({ id: "c3", name: "Product catalog", source_type: "catalogo" }),
     ],
     faq: new Map([["a1", "que horas vocês abrem?"]]),
     trechos: new Map([["b2", "# Política de troca\nTrocas em até 30 dias com a etiqueta."]]),
@@ -128,9 +128,9 @@ beforeEach(() => {
 describe("índice da base — uma linha por material", () => {
   it("renderiza id, nome e resumo na ordem estável de nome", () => {
     const materiais: MaterialDoIndice[] = [
-      { id: "c3", nome: "Catálogo de produtos", resumo: "Catálogo de produtos" },
+      { id: "c3", nome: "Product catalog", resumo: "Product catalog" },
       { id: "a1", nome: "Horários de atendimento", resumo: "que horas vocês abrem?" },
-      { id: "b2", nome: "Política de troca", resumo: "Trocas em até 30 dias" },
+      { id: "b2", nome: "Exchange policy", resumo: "Trocas em até 30 dias" },
     ];
     const bloco = renderizarIndiceComOrcamento(
       [...materiais].sort((a, b) => (a.nome < b.nome ? -1 : 1)),
@@ -155,10 +155,10 @@ describe("índice da base — uma linha por material", () => {
         perguntaDoFaq: null,
         primeiroTrecho: "## Política de troca\nTrocas em até 30 dias.",
       }),
-    ).toBe("Política de troca");
+    ).toBe("Exchange policy");
     expect(
       resumoDoMaterial({ tipo: "conversations", perguntaDoFaq: null, primeiroTrecho: null }),
-    ).toBe("Conversas anteriores");
+    ).toBe("Previous conversations");
   });
 
   it("deriva os resumos das três fontes e ignora material inativo", async () => {

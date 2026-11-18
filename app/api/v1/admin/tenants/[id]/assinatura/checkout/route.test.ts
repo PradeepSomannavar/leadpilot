@@ -43,11 +43,11 @@ const EM_TESTE = {
   plano_id: "plano-a", estado: "trial", trial_ate: "2026-10-20T00:00:00.000Z", provedor: null, provedor_cliente_id: null,
   checkout_url: null, checkout_expira_em: null,
 };
-const FRASE_ISENTA = "Esta empresa é isenta: atribua um plano antes de gerar o link.";
+const FRASE_ISENTA = "This company is exempt: assign a plan before generating the link.";
 
 let m: { linha: Record<string, unknown> | null; reservaOk: boolean };
 function responder(c: Cadeia): Resposta {
-  if (c.tabela === "organizations") return { data: { legal_name: "Loja Legal Ltda", display_name: "Loja" } };
+  if (c.tabela === "organizations") return { data: { legal_name: "Loja Legal Ltda", display_name: "Store" } };
   if (c.tabela === "cobranca_planos") return { data: { id: "plano-a", nome: "Essencial", preco_cents: 4990, intervalo: "mes" } };
   if (operacao(c) === "select") return { data: m.linha };
   if (filtros(c).some((f) => f[0] === "or")) return m.reservaOk ? { data: { organization_id: TENANT } } : { data: null };
@@ -161,7 +161,7 @@ describe("POST /admin/tenants/[id]/assinatura/checkout — Gerar link de pagamen
     expect(res.status).toBe(409);
     expect(await erro(res)).toEqual({
       code: "sem_link_de_pagamento",
-      message: "A empresa já tem assinatura, mas não há cobrança aberta agora. Ela precisa atualizar o cartão em Plano e cobrança.",
+      message: "The company already has a subscription, but there's no open charge right now. It needs to update the card in Plan and billing.",
     });
     expect(updates().at(-1)).toEqual({ checkout_expira_em: null });
   });
@@ -230,7 +230,7 @@ describe("POST /admin/tenants/[id]/assinatura/checkout — Gerar link de pagamen
     expect(res.status).toBe(502);
     expect(await erro(res)).toEqual({
       code: "provedor_recusou",
-      message: "O provedor de pagamento recusou o pedido. Confira a chave em Cobrança › Conexão e tente de novo; o motivo aparece no painel do provedor.",
+      message: "The payment provider rejected the request. Check the key in Billing › Connection and try again; the reason appears in the provider's dashboard.",
     });
   });
 
@@ -248,7 +248,7 @@ describe("POST /admin/tenants/[id]/assinatura/checkout — Gerar link de pagamen
     const res = await gerar();
     expect(await erro(res)).toEqual({
       code: "provedor_nao_conectado",
-      message: "Conecte o provedor de pagamento em Cobrança › Conexão antes de gerar o link.",
+      message: "Connect the payment provider in Billing › Connection before generating the link.",
     });
   });
 });
@@ -256,7 +256,7 @@ describe("POST /admin/tenants/[id]/assinatura/checkout — Gerar link de pagamen
 describe.each([
   ["módulo desligado", () => { h.ligada = false; }, TENANT, 404, "not_found"],
   ["id que não é UUID", () => {}, "x", 404, "not_found"],
-  ["support_readonly", () => { h.escrita.mockRejectedValueOnce(new EscritaDePlatformAdminNegada("forbidden_scope", "somente leitura")); }, TENANT, 403, "forbidden_scope"],
+  ["support_readonly", () => { h.escrita.mockRejectedValueOnce(new EscritaDePlatformAdminNegada("forbidden_scope", "read-only")); }, TENANT, 403, "forbidden_scope"],
   ["dívida de MFA", () => { h.escrita.mockRejectedValueOnce(new EscritaDePlatformAdminNegada("mfa_required", "prove o fator")); }, TENANT, 403, "mfa_required"],
 ] as const)("portão: %s", (_caso, preparar, id, status, codigo) => {
   it(`${status} ${codigo}, sem nenhuma cadeia no banco e sem provedor`, async () => {

@@ -20,10 +20,10 @@ import type { ConfigOf } from "./shared";
 import { rotuloDoMembro } from "@/lib/users/rotulo-do-atendente";
 
 const ROTULO_DA_PRIORIDADE: Record<(typeof PRIORIDADES_DA_TAREFA)[number], string> = {
-  low: "Baixa",
-  medium: "Média",
-  high: "Alta",
-  urgent: "Urgente",
+  low: "Low",
+  medium: "Medium",
+  high: "High",
+  urgent: "Urgent",
 };
 
 /**
@@ -55,7 +55,7 @@ export function InternalTaskForm({
   const gravar = (candidato: ConfigOf<"internal_task">) => {
     const parsed = internalTaskConfigSchema.safeParse(candidato);
     if (!parsed.success) {
-      setErro(parsed.error.issues[0]?.message ?? t("Configuração inválida."));
+      setErro(parsed.error.issues[0]?.message ?? t("Invalid configuration."));
       return;
     }
     setErro(null);
@@ -69,20 +69,20 @@ export function InternalTaskForm({
     <div className="grid gap-2 sm:grid-cols-2" data-testid="internal-task-form">
       <div className="space-y-1 sm:col-span-2">
         <p className="text-xs text-text-muted">
-          {t("Este nó cria uma tarefa para a equipe — nenhuma mensagem sai para o cliente.")}
+          {t("This node creates a task for the team — no message goes out to the client.")}
         </p>
       </div>
       <div className="space-y-1 sm:col-span-2">
-        <Label htmlFor="internal-task-titulo">{t("Título da tarefa")}</Label>
+        <Label htmlFor="internal-task-titulo">{t("Task title")}</Label>
         <Input
           id="internal-task-titulo"
           value={config.titulo}
           onChange={(e) => gravar({ ...config, titulo: e.target.value })}
-          placeholder={t("Ligar para {{contact.name}} sobre {{lead.title}}")}
+          placeholder={t("Call {{contact.name}} about {{lead.title}}")}
         />
       </div>
       <div className="space-y-1">
-        <Label htmlFor="internal-task-prazo">{t("Vence em (dias)")}</Label>
+        <Label htmlFor="internal-task-prazo">{t("Due in (days)")}</Label>
         <Input
           id="internal-task-prazo"
           type="number"
@@ -93,13 +93,13 @@ export function InternalTaskForm({
         />
       </div>
       <div className="space-y-1">
-        <Label htmlFor="internal-task-prioridade">{t("Prioridade")}</Label>
+        <Label htmlFor="internal-task-prioridade">{t("Priority")}</Label>
         <Select
           value={config.prioridade}
           onValueChange={(v) => gravar({ ...config, prioridade: v as PrioridadeDaTarefa })}
         >
           <SelectTrigger id="internal-task-prioridade">
-            <SelectValue placeholder={t("Prioridade")} />
+            <SelectValue placeholder={t("Priority")} />
           </SelectTrigger>
           <SelectContent>
             {PRIORIDADES_DA_TAREFA.map((valor) => (
@@ -111,7 +111,7 @@ export function InternalTaskForm({
         </Select>
       </div>
       <div className="space-y-1 sm:col-span-2">
-        <Label htmlFor="internal-task-atribuir">{t("Atribuir a")}</Label>
+        <Label htmlFor="internal-task-atribuir">{t("Assign to")}</Label>
         <Select
           value={atribuido}
           onValueChange={(v) =>
@@ -122,10 +122,10 @@ export function InternalTaskForm({
           }
         >
           <SelectTrigger id="internal-task-atribuir">
-            <SelectValue placeholder={t("Dono do negócio")} />
+            <SelectValue placeholder={t("Deal owner")} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="dono_do_lead">{t("Dono do negócio")}</SelectItem>
+            <SelectItem value="dono_do_lead">{t("Deal owner")}</SelectItem>
             {(members ?? []).map((m) => (
               <SelectItem key={m.user_id} value={m.user_id}>
                 {rotuloDoMembro(m, t)}

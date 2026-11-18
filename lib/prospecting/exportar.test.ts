@@ -177,7 +177,7 @@ describe("a lista inteira da campanha concluída", () => {
     // Contato pessoal achado pelo telefone EXTRA, na grafia sem o nono dígito.
     abordada("Contato Pessoal", "+5511987650006"),
     // Contato anonimizado pela LGPD.
-    abordada("Anonimizado", "+5511911110007", { contact_id: "c-anonimo" }),
+    abordada("Anonymized", "+5511911110007", { contact_id: "c-anonimo" }),
     // Linha suprimida pela cascata: dados já trocados, só a marca sobra.
     linha({ status: "skipped", suprimida: true, phone: null, data: empresa({ name: "Cliente Anonimizado #3", phone: null }) }),
   ];
@@ -196,7 +196,7 @@ describe("a lista inteira da campanha concluída", () => {
     expect(saem.map((c) => c.data.name)).toEqual(["Sem Resposta", "Respondeu Sim", "Falhou Antes"]);
 
     const csv = csvDaLista(saem, { comSituacao: true });
-    for (const vetado of ["Pediu Parar", "Recusou Marketing", "Contato Pessoal", "Anonimizado", "Cliente Anonimizado"])
+    for (const vetado of ["Pediu Parar", "Recusou Marketing", "Contato Pessoal", "Anonymized", "Cliente Anonimizado"])
       expect(csv).not.toContain(vetado);
     for (const telefone of ["+5511911110004", "+5511911110005", "+5511987650006", "+5511911110007"])
       expect(csv).not.toContain(telefone);
@@ -228,7 +228,7 @@ describe("a lista inteira da campanha concluída", () => {
     expect(cabecalho).toBe("empresa;telefone;site;segmento;endereco;email;redes;situacao");
     // "Falhou Antes" falhou SEM tentativa: não foi abordada, mas também não está
     // na fila — não é "não abordada" (o menu não a conta).
-    expect(linhas.map((l) => l.split(";").at(-1))).toEqual(["abordada", "respondeu", "fora da fila"]);
+    expect(linhas.map((l) => l.split(";").at(-1))).toEqual(["abordada", "respondeu", "out of the queue"]);
   });
 
   it("`abordada` só com envio confirmado: tentativa sem confirmação não é abordagem", () => {
@@ -236,9 +236,9 @@ describe("a lista inteira da campanha concluída", () => {
     expect(situacaoDaEmpresa(linha({ status: "sent", attempted_at: tentou }))).toBe("abordada");
     // O worker grava `attempted_at` ANTES da guarda, da IA e da autorização: a
     // linha que falhou num desses passos não recebeu mensagem nenhuma.
-    expect(situacaoDaEmpresa(linha({ status: "failed", attempted_at: tentou }))).toBe("envio não confirmado");
-    expect(situacaoDaEmpresa(linha({ status: "sending", attempted_at: tentou }))).toBe("envio não confirmado");
-    expect(situacaoDaEmpresa(linha({ status: "queued", attempted_at: tentou }))).toBe("envio não confirmado");
+    expect(situacaoDaEmpresa(linha({ status: "failed", attempted_at: tentou }))).toBe("send not confirmed");
+    expect(situacaoDaEmpresa(linha({ status: "sending", attempted_at: tentou }))).toBe("send not confirmed");
+    expect(situacaoDaEmpresa(linha({ status: "queued", attempted_at: tentou }))).toBe("send not confirmed");
     expect(situacaoDaEmpresa(linha({ status: "sent", respondeu: true }))).toBe("respondeu");
   });
 
@@ -255,15 +255,15 @@ describe("a lista inteira da campanha concluída", () => {
     ];
     const situacoes = campanha.map(situacaoDaEmpresa);
     expect(situacoes).toEqual([
-      "não abordada",
-      "não abordada",
-      "fora da fila",
-      "fora da fila",
-      "fora da fila",
-      "fora da fila",
+      "not contacted",
+      "not contacted",
+      "out of the queue",
+      "out of the queue",
+      "out of the queue",
+      "out of the queue",
       "abordada",
     ]);
-    expect(situacoes.filter((s) => s === "não abordada")).toHaveLength(resumoDaLista(campanha).nao_abordadas);
+    expect(situacoes.filter((s) => s === "not contacted")).toHaveLength(resumoDaLista(campanha).nao_abordadas);
   });
 
   it("a situação pode sair no idioma da organização", () => {

@@ -116,7 +116,7 @@ vi.mock("@/lib/agenda/vinculo-da-marcacao", () => ({
 const TIPOS = [
   {
     id: "tipo-1",
-    nome: "Consulta",
+    nome: "Consultation",
     duracaoMin: 30,
     donoId: null,
     localKind: null,
@@ -130,7 +130,7 @@ const FUNIS: FunilComDatas[] = [
     nome: "Viagens",
     campos: [
       { key: "data_inicio", label: "Embarque" },
-      { key: "data_fim", label: "Retorno" },
+      { key: "data_fim", label: "Follow-up" },
     ],
   },
 ];
@@ -180,7 +180,7 @@ describe("Agenda — a camada 'Datas dos negócios' desligada não muda a tela",
     expect(bloco!.querySelector('[data-testid="camada-datas-itens"]')).toBeNull();
     expect(bloco!.querySelector('[data-testid="camada-datas-campo"]')).toBeNull();
     expect(bloco!.querySelectorAll('[data-testid^="camada-datas-dia-"]')).toHaveLength(0);
-    expect(bloco!.textContent?.trim()).toBe("Datas dos negócios");
+    expect(bloco!.textContent?.trim()).toBe("Deal dates");
 
     // O CONTROLE, na letra: o resto da tela é idêntico ao de antes da entrega.
     const semBloco = container.cloneNode(true) as HTMLElement;
@@ -221,7 +221,7 @@ describe("Agenda — a janela da camada em qualquer fuso de navegador", () => {
         expect(screen.getByTestId("coluna-dia-2026-03-14")).toBeTruthy();
 
         await userEvent.click(screen.getByTestId("camada-datas-alternar"));
-        await userEvent.click(screen.getByRole("combobox", { name: "Campo de data do negócio" }));
+        await userEvent.click(screen.getByRole("combobox", { name: "Deal date field" }));
         await userEvent.click(await screen.findByRole("option", { name: "Embarque" }));
 
         const url = vi

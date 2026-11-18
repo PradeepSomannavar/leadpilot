@@ -50,7 +50,7 @@ function relativeTime(iso: string | null, locale: Locale): string {
 }
 
 function contactName(row: AdminConversationRow, t: (texto: string) => string): string {
-  return row.contacts?.name?.trim() || row.contacts?.phone_number || t("Sem nome");
+  return row.contacts?.name?.trim() || row.contacts?.phone_number || t("No name");
 }
 
 // ---------------------------------------------------------------------------
@@ -58,10 +58,10 @@ function contactName(row: AdminConversationRow, t: (texto: string) => string): s
 // ---------------------------------------------------------------------------
 
 const STATUS_OPTIONS = [
-  { value: "all", label: "Todos" },
-  { value: "pending", label: "Pendente" },
-  { value: "open", label: "Aberto" },
-  { value: "resolved", label: "Resolvido" },
+  { value: "all", label: "All" },
+  { value: "pending", label: "Pending" },
+  { value: "open", label: "Open" },
+  { value: "resolved", label: "Resolved" },
 ] as const;
 
 // ---------------------------------------------------------------------------
@@ -121,7 +121,7 @@ export function InboxList() {
           <Input
             value={rawSearch}
             onChange={(e) => setRawSearch(e.target.value)}
-            placeholder={t("Buscar mensagem...")}
+            placeholder={t("Search message...")}
             className="h-8 pl-8 text-xs"
           />
         </div>
@@ -148,19 +148,19 @@ export function InboxList() {
       <div className="flex-1 overflow-y-auto">
         {isLoading && (
           <div className="flex items-center justify-center py-8 text-muted-foreground">
-            <CircleNotch size={20} className="animate-spin" aria-label={t("Carregando")} />
+            <CircleNotch size={20} className="animate-spin" aria-label={t("Loading")} />
           </div>
         )}
 
         {isError && (
           <p className="p-4 text-center text-xs text-destructive">
-            {t("Falha ao carregar conversas.")}
+            {t("Failed to load conversations.")}
           </p>
         )}
 
         {!isLoading && rows.length === 0 && (
           <p className="p-4 text-center text-xs text-muted-foreground">
-            {t("Nenhuma conversa encontrada.")}
+            {t("No conversation found.")}
           </p>
         )}
 
@@ -169,7 +169,7 @@ export function InboxList() {
           const name = contactName(row, t);
           const org = row.organizations;
           const unread = row.unread_count_for_assignee ?? 0;
-          const preview = row.last_message_preview?.trim() || t("Sem mensagens");
+          const preview = row.last_message_preview?.trim() || t("No messages");
           const time = relativeTime(row.last_message_at, localeDaData);
 
           return (
@@ -214,7 +214,7 @@ export function InboxList() {
               disabled={isFetchingNextPage}
               className="text-xs text-muted-foreground underline-offset-2 hover:underline disabled:opacity-50"
             >
-              {isFetchingNextPage ? t("Carregando…") : t("Carregar mais")}
+              {isFetchingNextPage ? t("Loading…") : t("Load more")}
             </button>
           </div>
         )}

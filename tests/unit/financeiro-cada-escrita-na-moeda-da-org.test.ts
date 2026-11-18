@@ -177,7 +177,7 @@ describe("POST /api/v1/financeiro/catalogo/contas — a conta do catálogo", () 
 
   it("organização em BRL continua nascendo em BRL — nada muda", async () => {
     montarMundo("BRL");
-    const res = await criarConta({ name: "Caixa", kind: "cash" });
+    const res = await criarConta({ name: "Cash", kind: "cash" });
 
     expect(res.status).toBe(201);
     expect(gravada("financial_accounts").currency).toBe("BRL");
@@ -185,7 +185,7 @@ describe("POST /api/v1/financeiro/catalogo/contas — a conta do catálogo", () 
 
   it("a moeda do corpo é ignorada — quem escolhe a unidade é a organização", async () => {
     montarMundo("USD");
-    const res = await criarConta({ name: "Caixa", kind: "cash", currency: "EUR" });
+    const res = await criarConta({ name: "Cash", kind: "cash", currency: "EUR" });
 
     expect(res.status).toBe(201);
     expect(gravada("financial_accounts").currency).toBe("USD");
@@ -202,7 +202,7 @@ describe("POST /api/v1/financeiro/catalogo/recorrencias — o molde que se repet
   }
 
   const CORPO = {
-    name: "Aluguel",
+    name: "Rent",
     account_id: CONTA,
     direction: "out",
     amount_cents: 130000,
@@ -277,7 +277,7 @@ describe("POST /api/v1/honorarios/contratos/[id]/parcelas — a parcela de honor
 
 describe("os schemas do catálogo não aceitam moeda de quem chama", () => {
   it("a conta nasce SEM moeda no corpo — o servidor injeta a da organização", () => {
-    const lido = contaSchema.parse({ name: "Caixa", kind: "cash", currency: "EUR" });
+    const lido = contaSchema.parse({ name: "Cash", kind: "cash", currency: "EUR" });
 
     // O Zod descarta o campo em vez de propagá-lo: corpo não decide unidade.
     expect(lido).not.toHaveProperty("currency");
@@ -285,7 +285,7 @@ describe("os schemas do catálogo não aceitam moeda de quem chama", () => {
 
   it("a recorrência nasce SEM moeda no corpo", () => {
     const lido = recorrenciaSchema.parse({
-      name: "Aluguel",
+      name: "Rent",
       account_id: CONTA,
       account_plan_id: PLANO,
       direction: "out",

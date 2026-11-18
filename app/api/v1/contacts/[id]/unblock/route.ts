@@ -63,7 +63,7 @@ export async function POST(_req: NextRequest, ctx: Context): Promise<Response> {
   const t = (texto: string) => traduzir(texto, authz.user.idioma);
 
   if (!z.uuid().safeParse(id).success) {
-    return fail("validation_failed", t("Contato inválido."), 422, { requestId });
+    return fail("validation_failed", t("Invalid contact."), 422, { requestId });
   }
 
   const admin = createAdminClient();
@@ -78,9 +78,9 @@ export async function POST(_req: NextRequest, ctx: Context): Promise<Response> {
     .maybeSingle();
 
   if (error) {
-    return fail("internal_error", t("Não foi possível desbloquear o contato."), 500, { requestId });
+    return fail("internal_error", t("Couldn't unblock the contact."), 500, { requestId });
   }
-  if (!data) return fail("not_found", t("Contato não encontrado."), 404, { requestId });
+  if (!data) return fail("not_found", t("Contact not found."), 404, { requestId });
 
   // Espelha o registro do bloqueio (`lib/channels/pos-entrada.ts`): mesmo
   // `resourceType`, mesmo `contact_id` no metadata. O telefone NÃO entra —

@@ -42,7 +42,7 @@ export function ListaDeLinks({ links, aoClicarNoLink }: Props) {
             target="_blank"
             rel="noopener noreferrer"
             title={`${rotulo} — ${href}`}
-            aria-label={`${t("Abrir")} ${rotulo}`}
+            aria-label={`${t("Open")} ${rotulo}`}
             onClick={aoClicarNoLink}
             className="rounded-md border border-border px-1.5 py-0.5 text-[11px] leading-4 text-text-muted hover:border-accent hover:text-accent"
           >

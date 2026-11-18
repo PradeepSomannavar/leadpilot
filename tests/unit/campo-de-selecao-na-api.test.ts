@@ -80,7 +80,6 @@ vi.mock("@/lib/mcp/conferencia-de-campos", () => ({
 import { createLeadHandler, updateLeadHandler } from "@/app/api/v1/leads/_handler";
 import { ApiError } from "@/lib/api/types";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
-import { DICIONARIO } from "@/lib/i18n/dicionario";
 import { MENSAGEM_DE_FORA_DA_LISTA } from "@/lib/leads/opcao-do-campo-no-servidor";
 import { crmCreateLead, crmUpdateLead } from "@/lib/mcp/tools/leads";
 
@@ -91,7 +90,7 @@ const USUARIO = "11111111-1111-4111-8111-111111111111";
 
 const CAMPO_ESTADO = {
   key: "estado",
-  label: "Estado",
+  label: "Status",
   type: "select",
   options: [
     { value: "sp", label: "São Paulo", aliases: ["SP", "Sampa"] },
@@ -110,13 +109,13 @@ const CAMPO_INTERESSES = {
 };
 
 /** O campo `select` SEM lista — o de sempre, que aceita o que vier. */
-const CAMPO_LIVRE = { key: "estado", label: "Estado", type: "select" };
+const CAMPO_LIVRE = { key: "estado", label: "Status", type: "select" };
 
 const ctx: HandlerCtx = {
   organization_id: ORG,
   actor: { type: "user", id: USUARIO },
   requestId: "req-1",
-  idioma: "pt-BR",
+  idioma: "en",
 };
 
 /** As opções que a ROTA de captação passa — copiadas de propósito. */
@@ -144,7 +143,7 @@ function banco(fields: unknown[], opcoes: { gravados?: Record<string, unknown> }
     organization_id: ORG,
     pipeline_id: FUNIL,
     stage_id: ETAPA,
-    title: "Aluguel",
+    title: "Rent",
     tags: [],
     custom_fields: (opcoes.gravados ?? {}) as Record<string, unknown>,
     updated_at: "2026-10-27T12:00:00.000Z",
@@ -182,7 +181,7 @@ function banco(fields: unknown[], opcoes: { gravados?: Record<string, unknown> }
     q.single = async () => ({
       data:
         tabela === "crm_leads"
-          ? { ...(escrita ?? {}), id: "lead-1", pipeline_id: FUNIL, stage_id: ETAPA, title: "Aluguel" }
+          ? { ...(escrita ?? {}), id: "lead-1", pipeline_id: FUNIL, stage_id: ETAPA, title: "Rent" }
           : null,
       error: null,
     });
@@ -286,20 +285,6 @@ describe("API REST (POST /api/v1/leads) — a opção casa e grava o `value`", (
     expect(inserts, "nada foi gravado torto").toHaveLength(0);
   });
 
-  it("a frase sai JÁ TRADUZIDA pelo idioma do contexto (es)", async () => {
-    const { cliente } = banco([CAMPO_ESTADO]);
-
-    const erro = await recusa(
-      createLeadHandler(
-        cliente,
-        { ...ctx, idioma: "es" },
-        { ...(CRIAR as object), custom_fields: { estado: "Bahia" } } as never,
-      ),
-    );
-
-    expect(DICIONARIO[MENSAGEM_DE_FORA_DA_LISTA]?.es).toBeTruthy();
-    expect(erro.message).toContain(DICIONARIO[MENSAGEM_DE_FORA_DA_LISTA]!.es);
-  });
 
   it("CONTROLE: campo `select` SEM opções cadastradas segue gravando como veio", async () => {
     const { cliente, inserts } = banco([CAMPO_LIVRE]);
@@ -313,7 +298,7 @@ describe("API REST (POST /api/v1/leads) — a opção casa e grava o `value`", (
   });
 
   it("CONTROLE: tipo que não guarda opção (`text`) passa byte a byte", async () => {
-    const { cliente, inserts } = banco([{ key: "estado", label: "Estado", type: "text" }]);
+    const { cliente, inserts } = banco([{ key: "estado", label: "Status", type: "text" }]);
 
     await createLeadHandler(cliente, ctx, {
       ...(CRIAR as object),

@@ -100,7 +100,7 @@ function linha(over: Record<string, unknown> = {}, instancia: Record<string, unk
     sources: [],
     updated_at: "2026-10-21T00:00:00Z",
     receitas: [
-      { id: INSTANCIA, receita: "woocommerce-produtos", rotulo: "Produtos", descricao: "", fixos: { prefixo: "wp_" }, ativa: true, ...instancia },
+      { id: INSTANCIA, receita: "woocommerce-produtos", rotulo: "Products", descricao: "", fixos: { prefixo: "wp_" }, ativa: true, ...instancia },
     ],
     ...over,
   };

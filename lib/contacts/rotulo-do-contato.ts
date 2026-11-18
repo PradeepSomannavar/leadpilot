@@ -35,7 +35,7 @@ export interface ContatoNomeavel {
 }
 
 /** Quando não há nada apresentável. Um literal, não quatro. */
-export const SEM_NOME = "Sem nome";
+export const SEM_NOME = "No name";
 
 /**
  * Cheira a identificador de máquina?

@@ -29,10 +29,10 @@ import { traduzir } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
 const ERRO: Record<string, string> = {
-  unauthenticated: "Sua sessão expirou. Entre de novo.",
-  forbidden_tenant: "Você não está em nenhuma organização ativa.",
-  forbidden_role: "Só um administrador da organização pode mudar esta opção.",
-  mfa_required: "Confirme o segundo fator para salvar esta mudança.",
+  unauthenticated: "Your session expired. Sign in again.",
+  forbidden_tenant: "You're not in any active organization.",
+  forbidden_role: "Only an organization administrator can change this option.",
+  mfa_required: "Confirm your second factor to save this change.",
 };
 
 export function ClientePelaVenda({
@@ -66,12 +66,12 @@ export function ClientePelaVenda({
         setValor(r.ligado);
         setJanela(String(r.posVendaDias));
         setJanelaGravada(r.posVendaDias);
-        toast.success(t("Opção salva."));
+        toast.success(t("Option saved."));
         router.refresh();
         return;
       }
       setValor(ligada);
-      toast.error(t(ERRO[r.error] ?? "Não consegui salvar agora."));
+      toast.error(t(ERRO[r.error] ?? "I couldn't save right now."));
     });
   }
 
@@ -80,21 +80,21 @@ export function ClientePelaVenda({
       <div className="flex items-start justify-between gap-4">
         <div className="flex flex-col gap-1">
           <Label htmlFor="cliente_pela_venda">
-            {t("Quem já comprou volta pelo funil de clientes")}
+            {t("Returning buyers come back through the customer pipeline")}
           </Label>
           <p className="max-w-2xl text-xs text-muted-foreground">
             {t(
-              "Quando o contato já tem um negócio GANHO e nenhum aberto, a conversa nova dele nasce no funil marcado como de clientes, em vez do funil de entrada — que existe para medir quem é novo. Sem funil de clientes marcado, nada muda de destino: o negócio nasce no funil padrão, mas a linha do tempo passa a dizer que é recompra, com a data, o funil e o valor da venda anterior. Só negócio ganho conta; negócio perdido não. Vem desligada.",
+              "When the contact already has a WON deal and none open, their new conversation is created in the pipeline marked as the customer pipeline, instead of the entry pipeline — which exists to measure who's new. Without a customer pipeline marked, nothing changes destination: the deal is created in the default pipeline, but the timeline says it's a repeat purchase, with the date, pipeline and value of the previous sale. Only won deals count; lost deals don't. It comes off.",
             )}
           </p>
           <p className="max-w-2xl text-xs" data-testid="cliente-pela-venda-estado">
             {valor
-              ? t("Ligado: quem já comprou não cai mais no funil de captação.")
-              : t("Desligado: o funil continua decidido só pelo agendamento, como antes.")}
+              ? t("On: returning buyers no longer land in the acquisition pipeline.")
+              : t("Off: the pipeline is still decided only by scheduling, as before.")}
           </p>
           {!podeMudar && (
             <p className="text-xs text-muted-foreground">
-              {t("Só um administrador da organização pode mudar esta opção.")}
+              {t("Only an organization administrator can change this option.")}
             </p>
           )}
         </div>
@@ -110,10 +110,10 @@ export function ClientePelaVenda({
       </div>
 
       <div className="mt-6 flex flex-col gap-1 border-t pt-4">
-        <Label htmlFor="pos_venda_dias">{t("Janela de pós-venda (dias)")}</Label>
+        <Label htmlFor="pos_venda_dias">{t("After-sale window (days)")}</Label>
         <p className="max-w-2xl text-xs text-muted-foreground">
           {t(
-            "Dentro desta janela, a conversa de quem acabou de comprar não abre negócio nenhum — é o \"chegou certinho?\" dos primeiros dias. Zero desliga a janela e o negócio nasce sempre. Nada do que já existe é apagado ou fechado: a janela só decide se um card NOVO nasce.",
+            "Within this window, a conversation from someone who just bought doesn't open any deal — it's the \"did it arrive okay?\" of the first days. Zero turns the window off and the deal is always created. Nothing that already exists is deleted or closed: the window only decides whether a NEW card is created.",
           )}
         </p>
         <div className="mt-2 flex items-end gap-2">
@@ -131,21 +131,21 @@ export function ClientePelaVenda({
             disabled={isPending || !podeMudar || janelaInvalida || Number(janela) === janelaGravada}
             onClick={() => salvar(valor, Number(janela))}
           >
-            {t("Salvar janela")}
+            {t("Save window")}
           </Button>
         </div>
         <p className="mt-2 text-xs" data-testid="pos-venda-dias-estado">
           {/* Desligada, a janela não vale: `decidirPelaVenda` devolve "sem venda"
               antes de olhar a janela. O texto acompanha o interruptor. */}
           {janelaGravada === 0
-            ? t("Sem janela: todo retorno de quem já comprou abre negócio.")
+            ? t("No window: every return from someone who already bought opens a deal.")
             : !valor
-              ? t("Janela guardada, mas sem efeito: ela só vale com a opção acima ligada.")
-            : `${t("Janela ativa: compras dos últimos")} ${janelaGravada} ${t("dias não abrem negócio novo.")}`}
+              ? t("Window saved, but with no effect: it only applies with the option above turned on.")
+            : `${t("Window active: purchases from the last")} ${janelaGravada} ${t("days don't open a new deal.")}`}
         </p>
         {janelaInvalida && (
           <p className="text-xs text-destructive">
-            {t("Use um número inteiro entre 0 e 365.")}
+            {t("Use a whole number between 0 and 365.")}
           </p>
         )}
       </div>

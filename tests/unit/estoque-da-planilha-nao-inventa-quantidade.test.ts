@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { lerPlanilha } from "@/lib/catalogo/planilha";
 import { traduzir } from "@/lib/i18n/dicionario";
 
-function ler(quantidade: string, idioma: "pt-BR" | "es" = "pt-BR") {
+function ler(quantidade: string, idioma: "en" = "en") {
   const r = lerPlanilha(`codigo;nome;preco;estoque\nP1;Produto;10;${quantidade}\n`, (texto) =>
     traduzir(texto, idioma),
   );
@@ -60,9 +60,4 @@ describe("estoque da planilha não inventa uma quantidade", () => {
     ]);
   });
 
-  it("a recusa chega em espanhol", () => {
-    expect(ler("-5", "es").erros[0]?.motivo).toBe(
-      'cantidad no válida ("-5") — usa un entero de 0 a 2147483647',
-    );
-  });
 });

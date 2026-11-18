@@ -40,12 +40,12 @@ describe("ModelosDeProposta", () => {
     render(<ModelosDeProposta />);
     await waitFor(() => expect(screen.getByText("Site institucional")).toBeInTheDocument());
     expect(screen.getByText(/Da plataforma/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Personalizar" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Customize" })).toBeInTheDocument();
   });
 
   it("Personalizar chama POST com acao personalizar e base_slug", async () => {
     render(<ModelosDeProposta />);
-    fireEvent.click(await screen.findByRole("button", { name: "Personalizar" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Customize" }));
     await waitFor(() =>
       expect(post).toHaveBeenCalledWith("/api/v1/settings/proposal-templates", {
         acao: "personalizar",
@@ -58,7 +58,7 @@ describe("ModelosDeProposta", () => {
     const confirmar = vi.spyOn(window, "confirm").mockReturnValue(false);
     try {
       render(<ModelosDeProposta />);
-      fireEvent.click(await screen.findByRole("button", { name: "Voltar ao modelo da plataforma" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Go back to the platform template" }));
       await waitFor(() => expect(screen.getByText("E-commerce nosso")).toBeInTheDocument());
       expect(excluir).not.toHaveBeenCalled();
     } finally {
@@ -68,7 +68,7 @@ describe("ModelosDeProposta", () => {
 
   it("modelo da plataforma tem botão Não usar, que chama POST ocultar", async () => {
     render(<ModelosDeProposta />);
-    const botoes = await screen.findAllByRole("button", { name: "Não usar" });
+    const botoes = await screen.findAllByRole("button", { name: "Don't use" });
     fireEvent.click(botoes[0]!);
     await waitFor(() =>
       expect(post).toHaveBeenCalledWith("/api/v1/settings/proposal-templates", {
@@ -84,9 +84,9 @@ describe("ModelosDeProposta", () => {
     });
     render(<ModelosDeProposta />);
     await waitFor(() =>
-      expect(screen.getByText("Desligado — não aparece para a IA nem no seletor")).toBeInTheDocument(),
+      expect(screen.getByText("Off — doesn't appear for the AI or in the selector")).toBeInTheDocument(),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Usar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Use" }));
     await waitFor(() =>
       expect(post).toHaveBeenCalledWith("/api/v1/settings/proposal-templates", {
         acao: "mostrar",
@@ -101,8 +101,8 @@ describe("ModelosDeProposta", () => {
     });
     render(<ModelosDeProposta />);
     await waitFor(() => expect(screen.getByText("Locação")).toBeInTheDocument());
-    expect(screen.queryByRole("button", { name: "Não usar" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Usar" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Don't use" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Use" })).toBeNull();
   });
 
   it("importar com resposta que não é JSON avisa que a leitura demorou demais", async () => {
@@ -116,13 +116,13 @@ describe("ModelosDeProposta", () => {
     try {
       render(<ModelosDeProposta />);
       await screen.findByText("Site institucional");
-      const campo = screen.getByLabelText("Arquivo da proposta");
+      const campo = screen.getByLabelText("Proposal file");
       fireEvent.change(campo, {
         target: { files: [new File(["x"], "proposta.pdf", { type: "application/pdf" })] },
       });
       const aviso = await screen.findByRole("alert");
       expect(aviso).toHaveTextContent(
-        "A leitura demorou demais e foi interrompida. Tente de novo; se repetir, envie um arquivo menor.",
+        "Reading took too long and was interrupted. Try again; if it happens again, send a smaller file.",
       );
       // O botão tem que voltar a ficar clicável: preso em "ocupado", a segunda
       // tentativa da pessoa não existe.
@@ -138,7 +138,7 @@ describe("ModelosDeProposta", () => {
     const faixa = await screen.findByRole("status");
     expect(faixa).toHaveTextContent("Modelo «Portal» salvo.");
 
-    fireEvent.click(screen.getByRole("button", { name: "Fechar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
     await waitFor(() => expect(screen.queryByText("Modelo «Portal» salvo.")).toBeNull());
   });
 
@@ -150,12 +150,12 @@ describe("ModelosDeProposta", () => {
     render(<ModelosDeProposta />);
 
     expect(await screen.findByText(/propostas estão desligadas/i)).toBeInTheDocument();
-    expect(screen.queryByText("Carregando…")).toBeNull();
+    expect(screen.queryByText("Loading…")).toBeNull();
     expect(screen.getByRole("link", { name: /Configurações › Propostas/ })).toBeInTheDocument();
   });
 
   it("um erro que NÃO é not_found segue mostrando o erro via showApiError, não o estado de desligado", async () => {
-    get.mockRejectedValue(new ApiError(500, "internal_error", undefined, "req-1889", "Erro inesperado."));
+    get.mockRejectedValue(new ApiError(500, "internal_error", undefined, "req-1889", "Unexpected error."));
     render(<ModelosDeProposta />);
 
     await waitFor(() => expect(showApiError).toHaveBeenCalled());

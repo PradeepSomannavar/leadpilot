@@ -126,7 +126,7 @@ function dbFailure(error: { code?: string; message?: string } | null): void {
   });
   throw new ExtensionServiceError(
     "upstream_unavailable",
-    "Não foi possível confirmar o resultado. Consulte o histórico antes de repetir o pedido.",
+    "We couldn't confirm the result. Check the history before repeating the request.",
     503,
   );
 }
@@ -158,7 +158,7 @@ function operationView(value: unknown): ExtensionOperationView {
     const code = known.find((candidate) => candidate === row.error_code);
     message = code
       ? new ExtensionError(code).message
-      : "Não foi possível concluir a preparação. Confira o catálogo e faça um novo pedido.";
+      : "The preparation couldn't be completed. Check the catalog and make a new request.";
   }
   const result = tradeResult(row.result);
   const affected =
@@ -247,7 +247,7 @@ function admittedManifest(value: z.infer<typeof artifactRowSchema>): ExtensionMa
   if (leitura.code === "extension_storage_failed") {
     throw new ExtensionServiceError(
       "extension_storage_failed",
-      "O pacote local precisa ser conferido pelo administrador da instalação.",
+      "The local package needs to be checked by the installation administrator.",
       503,
     );
   }
@@ -281,7 +281,7 @@ export async function canManageInstallation(user: AuthUser): Promise<boolean> {
   if (check.response.status >= 500) {
     throw new ExtensionServiceError(
       "upstream_unavailable",
-      "Não foi possível confirmar a permissão de acesso.",
+      "We couldn't confirm the access permission.",
       503,
     );
   }
@@ -545,7 +545,7 @@ export async function loadExtensionGuide(
   if (!binding?.enabled)
     throw new ExtensionServiceError(
       "extension_inactive",
-      "Esta extensão está desativada nesta organização. Consulte o administrador para ativá-la.",
+      "This extension is deactivated in this organization. Contact the administrator to activate it.",
       404,
     );
   const artifactResult = await admin
@@ -643,7 +643,7 @@ export async function readExtensionOperation(
     if (!organizationId)
       throw new ExtensionServiceError(
         "extension_operation_not_found",
-        "Pedido não encontrado.",
+        "Request not found.",
         404,
       );
     query = query.eq("organization_id", organizationId);
@@ -651,12 +651,12 @@ export async function readExtensionOperation(
   const result = await query.maybeSingle();
   dbFailure(result.error);
   if (!result.data)
-    throw new ExtensionServiceError("extension_operation_not_found", "Pedido não encontrado.", 404);
+    throw new ExtensionServiceError("extension_operation_not_found", "Request not found.", 404);
   const [operation] = readableOperations([result.data]);
   if (!operation) {
     throw new ExtensionServiceError(
       "extension_operation_unreadable",
-      "Este pedido foi registrado por uma versão mais nova do sistema.",
+      "This request was recorded by a newer version of the system.",
       409,
     );
   }

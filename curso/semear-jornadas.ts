@@ -281,7 +281,7 @@ export async function semearCena(
   semErro(
     await db
       .from("ai_agents")
-      .update({ name: `${textoDaDemonstracao("Assistente")} · ${empresa}` })
+      .update({ name: `${textoDaDemonstracao("Assistant")} · ${empresa}` })
       .eq("id", agenteId)
       .eq("organization_id", org),
     "nome do agente",
@@ -410,7 +410,7 @@ export async function semearCena(
         conversation_id: conversa,
         created_by_user_id: pessoa.helena,
         created_by_name: "Helena Prado",
-        body: `${receita.pessoa} · ${textoDaDemonstracao(cena.titulo)}\n${textoDaDemonstracao(historia.contexto)} ${textoDaDemonstracao("Próximo passo")}: ${textoDaDemonstracao(cena.valor)}`,
+        body: `${receita.pessoa} · ${textoDaDemonstracao(cena.titulo)}\n${textoDaDemonstracao(historia.contexto)} ${textoDaDemonstracao("Next step")}: ${textoDaDemonstracao(cena.valor)}`,
         created_at: em(indice + 1),
       }),
       "nota da etapa",
@@ -536,8 +536,8 @@ export async function semearCena(
     );
     for (const [i, nome] of [
       "Novo interesse",
-      "Em análise",
-      "Próximo passo",
+      "Under review",
+      "Next step",
       "Acompanhamento",
     ].entries()) {
       if (funil.etapas[i])

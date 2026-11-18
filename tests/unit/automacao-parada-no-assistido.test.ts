@@ -66,7 +66,7 @@ function banco(acoes: Acao[] = REGRA_PADRAO): SupabaseClient {
         organization_id: ORG,
         trigger_event: "lead.stage_changed",
         is_active: true,
-        name: "Proposta enviada",
+        name: "Sent proposal",
         conditions: [],
         actions: acoes,
         trigger_config: {},
@@ -158,7 +158,7 @@ describe("automação disparada pela IA no modo assistido (doc 301 = B)", () => 
       ref_kind: "automation_rule_run",
       ref_id: RUN,
     });
-    expect(String(avisos()[0]!.body)).toContain("Proposta enviada");
+    expect(String(avisos()[0]!.body)).toContain("Sent proposal");
   });
 
   it("a ação parada não adia o evento: a janela fechada do WhatsApp não segura a etiqueta", async () => {
@@ -215,7 +215,7 @@ describe("a ai_decide no modo assistido (doc 301 = B, achado 1 do cético)", () 
       ["ai_decide", MOTIVO_PARADA_NO_ASSISTIDO],
     ]);
     expect(avisos()).toHaveLength(1);
-    expect(String(avisos()[0]!.body)).toContain("decisão da IA");
+    expect(String(avisos()[0]!.body)).toContain("AI decision");
   });
 
   it("a decisão parada não adia o evento pela janela das opções", async () => {
@@ -294,7 +294,7 @@ describe("call_webhook no modo assistido (risco da 1.111.0)", () => {
       ["call_webhook", MOTIVO_PARADA_NO_ASSISTIDO],
     ]);
     expect(avisos()).toHaveLength(1);
-    expect(String(avisos()[0]!.body)).toContain("Avisar outro sistema (webhook)");
+    expect(String(avisos()[0]!.body)).toContain("Notify another system (webhook)");
   });
 
   it("a ai_decide que pode escolher call_webhook fica parada", async () => {

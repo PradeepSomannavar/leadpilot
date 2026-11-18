@@ -25,7 +25,7 @@ import { rascunhoDoFluxo } from "@/lib/followup/rascunho";
 const GRAFO_NO_AR = {
   nodes: [
     { id: "t1", type: "trigger", label: "Conversa esfriou", position: { x: 0, y: 0 }, config: {} },
-    { id: "e1", type: "end", label: "Fim", position: { x: 200, y: 0 }, config: { outcome: "exhausted" } },
+    { id: "e1", type: "end", label: "End", position: { x: 200, y: 0 }, config: { outcome: "exhausted" } },
   ],
   edges: [{ id: "a", source: "t1", target: "e1", priority: 0, condition: { type: "always" } }],
 };

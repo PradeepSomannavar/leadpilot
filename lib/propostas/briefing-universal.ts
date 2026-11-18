@@ -50,7 +50,7 @@ export const CATEGORIAS_DO_BRIEFING: readonly CategoriaDoBriefing[] = [
   },
   {
     chave: "prazo",
-    rotulo: "Prazo",
+    rotulo: "Deadline",
     orientacao:
       "Quando o cliente precisa disto pronto, e se há data que não pode furar — " +
       "lançamento, evento, campanha. Vale para site, automação e projeto especial.",

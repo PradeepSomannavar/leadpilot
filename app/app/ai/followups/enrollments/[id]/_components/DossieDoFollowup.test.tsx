@@ -44,7 +44,7 @@ const dados = vi.hoisted(() => {
     max_attempts: 5,
     steps_taken: 2,
     contact: { id: "c1", name: "Maria" },
-    flow: { pointer_id: "p1", name: "Vendas", version_id: "v1" },
+    flow: { pointer_id: "p1", name: "Sales", version_id: "v1" },
     agent_name: null,
     no_atual: null,
     nos: [],
@@ -87,7 +87,7 @@ describe("o dossiê não lê falha do motor como contato com o cliente (#2014)",
     render(<DossieDoFollowup id={dados.data.id} canWrite={true} />);
     const aviso = screen.getByText(/Falha ao processar a etapa/);
     expect(aviso.textContent).toContain('wait node "n1" has no outbound edge after elapsing');
-    expect(aviso.textContent).toContain("nova tentativa automática");
+    expect(aviso.textContent).toContain("automatic retry");
     expect(aviso.textContent).toContain("2");
     expect(aviso.textContent).toContain("5");
     expect(aviso.textContent).not.toMatch(/Última falha|envio/i);
@@ -97,8 +97,8 @@ describe("o dossiê não lê falha do motor como contato com o cliente (#2014)",
     dados.data.last_error = null;
     dados.data.outcome = null;
     render(<DossieDoFollowup id={dados.data.id} canWrite={true} />);
-    expect(screen.queryByText("Passos dados")).toBeNull();
-    expect(screen.getByText("Etapas executadas")).toBeTruthy();
+    expect(screen.queryByText("Steps taken")).toBeNull();
+    expect(screen.getByText("Steps run")).toBeTruthy();
   });
 
   it("o desfecho sai legível em vez do valor cru do wire", () => {
@@ -106,7 +106,7 @@ describe("o dossiê não lê falha do motor como contato com o cliente (#2014)",
     dados.data.outcome = "exhausted";
     render(<DossieDoFollowup id={dados.data.id} canWrite={true} />);
     const desfecho = screen.getByText(/Desfecho/);
-    expect(desfecho.textContent).toContain("Encerrado sem conversão");
+    expect(desfecho.textContent).toContain("Ended without conversion");
     expect(desfecho.textContent).not.toContain("exhausted");
   });
 });

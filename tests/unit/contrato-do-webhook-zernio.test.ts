@@ -22,7 +22,7 @@ const SESSAO = {
   id: "sess-1",
   organization_id: "org-1",
   provider: "zernio",
-  display_name: "Loja",
+  display_name: "Store",
   phone_number: "+5531999990000",
   webhook_secret_encrypted: "\\xabcd",
   archived_at: null,

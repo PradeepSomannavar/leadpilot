@@ -30,7 +30,7 @@ export function MediaUnavailable({
       )}
     >
       <ImageIcon size={20} weight="duotone" aria-hidden />
-      <span className="text-xs">{detalhe ?? t("Mídia indisponível")}</span>
+      <span className="text-xs">{detalhe ?? t("Media unavailable")}</span>
       {!detalhe && kind && <span className="sr-only">{t(kind)}</span>}
     </div>
   );

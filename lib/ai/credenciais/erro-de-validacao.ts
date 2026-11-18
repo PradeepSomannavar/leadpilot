@@ -22,7 +22,7 @@ export interface ErroDescrito {
   generico: boolean;
 }
 
-const REDE = "Não foi possível falar com o provedor a partir deste servidor. Revalide mais tarde.";
+const REDE = "Couldn't reach the provider from this server. Revalidate later.";
 
 /**
  * A recusa com o NOME de quem recusou, para a chave do Jev: "o provedor" não diz
@@ -30,8 +30,8 @@ const REDE = "Não foi possível falar com o provedor a partir deste servidor. R
  * encaixado numa frase comum, para cada idioma poder construí-las do seu jeito.
  */
 const RECUSA_DA_TYPESAFE = {
-  chave: "A TypeSafe recusou a chave. Confira se copiou inteira ou gere uma nova.",
-  chaveOuCredito: "A TypeSafe recusou a chave. Confira se ela está inteira e se a conta na TypeSafe tem crédito.",
+  chave: "TypeSafe rejected the key. Check that you copied it in full or generate a new one.",
+  chaveOuCredito: "TypeSafe rejected the key. Check that it's complete and that your TypeSafe account has credit.",
 } as const;
 
 /**
@@ -40,8 +40,8 @@ const RECUSA_DA_TYPESAFE = {
  * quem colou uma chave da OpenRouter mandaria a pessoa conferir a conta errada.
  */
 const RECUSA_DA_OPENROUTER = {
-  chave: "A OpenRouter recusou a chave. Confira se copiou inteira ou gere uma nova.",
-  chaveOuCredito: "A OpenRouter recusou a chave. Confira se ela está inteira e se a conta na OpenRouter tem crédito.",
+  chave: "OpenRouter rejected the key. Check that you copied all of it or generate a new one.",
+  chaveOuCredito: "OpenRouter rejected the key. Check that it's complete and that the OpenRouter account has credit.",
 } as const;
 
 /**
@@ -64,7 +64,7 @@ export function descreverErroDeValidacao(codigo: string | null, provedor?: strin
     return {
       frase: recusa
         ? recusa.chave
-        : "O provedor recusou a chave. Confira se copiou inteira ou gere uma nova.",
+        : "The provider rejected the key. Check that you copied it in full or generate a new one.",
       chaveErrada: true,
       generico: false,
     };
@@ -75,7 +75,7 @@ export function descreverErroDeValidacao(codigo: string | null, provedor?: strin
   if (codigo === "base_url_ausente" || codigo === "base_url_invalida") {
     return {
       frase:
-        "Falta o endereço (base URL) do provedor personalizado, ou ele não começa com http:// ou https://. Edite a credencial e informe o endereço da API.",
+        "The custom provider's address (base URL) is missing, or it doesn't start with http:// or https://. Edit the credential and enter the API address.",
       chaveErrada: false,
       generico: false,
     };
@@ -86,14 +86,14 @@ export function descreverErroDeValidacao(codigo: string | null, provedor?: strin
   // o que fazer de um jeito diferente.
   if (codigo === "unsafe_url:dns_failed" || codigo === "unsafe_url:dns_empty") {
     return {
-      frase: "Este servidor não encontrou o endereço: o nome não resolve. Confira a base URL.",
+      frase: "This server couldn't find the address: the name doesn't resolve. Check the base URL.",
       chaveErrada: false,
       generico: false,
     };
   }
   if (codigo === "unsafe_url:https_required") {
     return {
-      frase: "Em produção, o endereço (base URL) precisa começar com https://.",
+      frase: "In production, the address (base URL) needs to start with https://.",
       chaveErrada: false,
       generico: false,
     };
@@ -101,7 +101,7 @@ export function descreverErroDeValidacao(codigo: string | null, provedor?: strin
   if (codigo === "unsafe_url:redirect_not_followed") {
     return {
       frase:
-        "Este endereço respondeu com um redirecionamento, e o CRM não segue redirecionamento em endereço cadastrado pela empresa. Informe o endereço final da API.",
+        "This address responded with a redirect, and the CRM doesn't follow redirects on an address registered by the company. Enter the final API address.",
       chaveErrada: false,
       generico: false,
     };
@@ -109,7 +109,7 @@ export function descreverErroDeValidacao(codigo: string | null, provedor?: strin
   if (codigo.startsWith("unsafe_url:")) {
     return {
       frase:
-        "Este endereço não é aceito: um endereço cadastrado pela empresa não pode apontar para a rede interna do servidor (localhost, IP privado ou serviço interno).",
+        "This address isn't accepted: an address registered by the company can't point to the server's internal network (localhost, a private IP, or an internal service).",
       chaveErrada: false,
       generico: false,
     };
@@ -118,7 +118,7 @@ export function descreverErroDeValidacao(codigo: string | null, provedor?: strin
   if (codigo === "provider_status_404") {
     return {
       frase:
-        "Este endereço não respondeu em /models. Confira a base URL: ela deve apontar para a raiz de uma API compatível com a OpenAI.",
+        "This address didn't respond at /models. Check the base URL: it should point to the root of an OpenAI-compatible API.",
       chaveErrada: false,
       generico: false,
     };
@@ -126,7 +126,7 @@ export function descreverErroDeValidacao(codigo: string | null, provedor?: strin
 
   if (codigo === "provider_status_429") {
     return {
-      frase: "O provedor limitou as chamadas desta chave. Tente de novo em alguns minutos.",
+      frase: "The provider rate-limited this key. Try again in a few minutes.",
       chaveErrada: false,
       generico: false,
     };
@@ -139,7 +139,7 @@ export function descreverErroDeValidacao(codigo: string | null, provedor?: strin
     return {
       frase: recusa
         ? recusa.chaveOuCredito
-        : "O provedor recusou a chave. Confira se ela está inteira e se a conta no provedor tem crédito.",
+        : "The provider rejected the key. Check that it's complete and that the account with the provider has credit.",
       chaveErrada: true,
       generico: false,
     };
@@ -147,7 +147,7 @@ export function descreverErroDeValidacao(codigo: string | null, provedor?: strin
 
   if (/^provider_status_5\d\d$/.test(codigo)) {
     return {
-      frase: "O provedor está fora do ar. A chave pode estar certa; revalide mais tarde.",
+      frase: "The provider is down. The key might be fine; revalidate later.",
       chaveErrada: false,
       generico: false,
     };

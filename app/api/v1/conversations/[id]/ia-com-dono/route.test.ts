@@ -94,7 +94,7 @@ const chamar = (corpo: unknown = { ligado: true }) =>
 function sessao(role = "agent") {
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
-    user: { id: EU, idioma: "pt-BR" },
+    user: { id: EU, idioma: "en" },
     org: { orgId: ORG, role },
   } as Awaited<ReturnType<typeof requireRole>>);
 }

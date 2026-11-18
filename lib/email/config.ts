@@ -25,13 +25,13 @@ export const FONTE_DO_FORMATO_DO_ENDERECO = "^[A-Za-z0-9][A-Za-z0-9._-]{0,252}$"
 export const FORMATO_DO_ENDERECO_DE_SERVIDOR = new RegExp(FONTE_DO_FORMATO_DO_ENDERECO);
 
 export const MENSAGEM_DO_ENDERECO_DE_SERVIDOR =
-  "Endereço de servidor inválido. Use o nome da máquina, como smtp.suaempresa.com ou meu_relay — sem espaço, sem barra e sem http://.";
+  "Invalid server address. Use the machine name, such as smtp.yourcompany.com or meu_relay — no spaces, no slashes, and no http://.";
 
 export const MENSAGEM_DO_REMETENTE_INVALIDO =
-  "O e-mail do remetente está em formato inválido. Use algo como suporte@suaempresa.com.";
+  "The sender email is in an invalid format. Use something like support@yourcompany.com.";
 
 export const MENSAGEM_DA_FALHA_AO_SALVAR_SMTP =
-  "Não foi possível salvar o servidor de e-mail. Nada foi gravado; tente novamente em instantes.";
+  "Could not save the email server. Nothing was saved; try again in a moment.";
 
 export interface SmtpConfig {
   host: string;
@@ -128,7 +128,7 @@ export async function saveSmtpConfig(input: Omit<SmtpConfig, "source"> & { updat
     if (!encrypted) {
       return {
         ok: false as const,
-        error: "A cifra está indisponível nesta instalação; a senha não foi gravada.",
+        error: "Encryption is unavailable on this installation; the password was not saved.",
       };
     }
   } else {

@@ -36,7 +36,7 @@ const USER = "99999999-0000-4000-8000-000000000009";
 
 const PLANO = {
   id: "proposta-enviada",
-  nome: "Proposta enviada",
+  nome: "Sent proposal",
   descricao: null,
   passos: [
     { ordem: 1, titulo: "Ligar em 2 dias", vence_em_dias: 2, prioridade: "medium", atribuir_a: "dono_do_lead" },
@@ -98,7 +98,7 @@ describe("a tela Tarefas › Planos aparece no menu", () => {
     const secoes = hubSections("crm", false, "manager");
     const destino = secoes.flatMap((s) => s.items).find((d) => d.href === HREF);
     expect(destino, "destino ausente do hub do CRM").toBeDefined();
-    expect(destino!.section).toBe("O dia a dia da venda");
+    expect(destino!.section).toBe("The day-to-day of selling");
     // É cadastro, não uso diário: cabe no hub, não ganha um pixel de sidebar.
     expect(destino!.sidebar).toBeUndefined();
   });
@@ -139,7 +139,7 @@ describe("PATCH /api/v1/settings/task-plans", () => {
   it("recusa com 422 um plano que o motor não aplicaria — e NÃO escreve nada", async () => {
     vi.mocked(createAdminClient).mockReturnValue(adminCom({ task_plans: [] }) as never);
 
-    const torto = { ...PLANO, passos: [{ titulo: "Sem prazo" }] };
+    const torto = { ...PLANO, passos: [{ titulo: "No deadline" }] };
     const res = await PATCH(requisicao({ planos: [torto] }));
     const corpo = (await res.json()) as { error: { code: string } };
 

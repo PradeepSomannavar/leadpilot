@@ -111,7 +111,7 @@ export function AttachmentPreviewDialog({
         type="button"
         onClick={() => onRemove(indice, caption.trim())}
         disabled={sending}
-        aria-label={t("Remover imagem")}
+        aria-label={t("Remove image")}
         className="absolute -right-1.5 -top-1.5 rounded-full border border-border bg-background p-0.5 text-muted-foreground hover:text-foreground disabled:opacity-50"
       >
         <X size={12} weight="bold" aria-hidden />
@@ -122,7 +122,7 @@ export function AttachmentPreviewDialog({
     <Dialog open onOpenChange={(open) => !open && onCancel()}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>{t("Enviar anexo")}</DialogTitle>
+          <DialogTitle>{t("Send attachment")}</DialogTitle>
         </DialogHeader>
         <div className="relative flex items-center justify-center rounded-lg bg-muted/40 p-3">
           {remover(0)}
@@ -176,17 +176,17 @@ export function AttachmentPreviewDialog({
           <Input
             value={caption}
             onChange={(e) => setCaption(e.target.value)}
-            placeholder={t("Legenda (opcional)")}
-            aria-label={t("Legenda")}
+            placeholder={t("Caption (optional)")}
+            aria-label={t("Caption")}
             onKeyDown={(e) => e.key === "Enter" && !sending && enviar()}
           />
         )}
         <DialogFooter>
           <Button variant="ghost" onClick={onCancel} disabled={sending}>
-            {t("Cancelar")}
+            {t("Cancel")}
           </Button>
           <Button onClick={enviar} disabled={sending}>
-            {t("Enviar")}
+            {t("Send")}
           </Button>
         </DialogFooter>
       </DialogContent>

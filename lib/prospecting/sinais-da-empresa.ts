@@ -151,6 +151,6 @@ export function sinaisDaEmpresa(dados: DadosDaFicha): Record<string, string> {
   const redes = redesComNome(dados);
   if (redes) sinais["Redes"] = redes;
   const telefone = linhaDoTelefone(dados);
-  if (telefone) sinais["Telefone"] = telefone;
+  if (telefone) sinais["Phone"] = telefone;
   return sinais;
 }

@@ -107,7 +107,7 @@ function envolver(ui: ReactNode) {
   );
 }
 
-const campo = () => screen.getByLabelText("Adicionar etiqueta");
+const campo = () => screen.getByLabelText("Add tag");
 /** A sugestão pelo rótulo que ela mesma anuncia (o chip com papel de botão). */
 const sugestao = (tag: string) => screen.queryByRole("button", { name: `Adicionar etiqueta: ${tag}` });
 
@@ -200,7 +200,7 @@ describe("a ficha pergunta ao vocabulário curado, como o Inbox (issue #3144)", 
 
     await user.type(campo(), "diam");
     await user.click(await screen.findByRole("button", { name: "Adicionar etiqueta: cliente diamante" }));
-    await user.click(screen.getByRole("button", { name: "Salvar" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(() =>
       expect(mutateAtualizar).toHaveBeenCalledWith(
@@ -235,7 +235,7 @@ describe("a ficha pergunta ao vocabulário curado, como o Inbox (issue #3144)", 
       <EditContactDialog contact={SEM_ETIQUETA} open onOpenChange={vi.fn()} vocabulario={["vip"]} />,
     );
 
-    expect(screen.getByText("Nenhuma etiqueta neste contato.")).toBeTruthy();
+    expect(screen.getByText("No tags on this contact.")).toBeTruthy();
     await user.type(campo(), "diam");
     await user.click(await screen.findByRole("button", { name: "Adicionar etiqueta: cliente diamante" }));
     expect(screen.getByRole("button", { name: "Remover etiqueta cliente diamante" })).toBeTruthy();
@@ -247,6 +247,6 @@ describe("a ficha pergunta ao vocabulário curado, como o Inbox (issue #3144)", 
       <EditContactDialog contact={CONTATO} open onOpenChange={vi.fn()} vocabulario={null} />,
     );
 
-    expect(await screen.findByText("Não foi possível carregar as tags.")).toBeTruthy();
+    expect(await screen.findByText("We couldn't load the tags.")).toBeTruthy();
   });
 });

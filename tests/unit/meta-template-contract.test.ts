@@ -94,7 +94,7 @@ describe("deriveTemplateContract contra payload real da Meta", () => {
       language: "pt_BR",
       components: [
         { type: "BODY", text: "veja" },
-        { type: "BUTTONS", buttons: [{ type: "URL", text: "Abrir", url: "https://x.com/{{1}}" }] },
+        { type: "BUTTONS", buttons: [{ type: "URL", text: "Open", url: "https://x.com/{{1}}" }] },
       ],
     });
     expect(comSufixo.slots).toHaveLength(1);

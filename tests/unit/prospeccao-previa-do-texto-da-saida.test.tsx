@@ -31,7 +31,7 @@ vi.mock("@/app/app/prospecting/_create-agent", () => ({
       onClick={() =>
         void props.onCreated(
           props.campaign.id,
-          { agent: { id: AGENTE, name: "Agente" }, model_label: "m" },
+          { agent: { id: AGENTE, name: "Agent" }, model_label: "m" },
           {
             channel_session_id: CANAL,
             pipeline_id: FUNIL,
@@ -80,7 +80,7 @@ function abrir() {
           error: null,
           conversation_id: null,
           data: {
-            name: "Empresa",
+            name: "Business",
             phone: "+5511999990000",
             website: null,
             category: "Serviços",
@@ -93,7 +93,7 @@ function abrir() {
           },
         },
       ],
-      agents: [{ id: AGENTE, name: "Agente" }],
+      agents: [{ id: AGENTE, name: "Agent" }],
       channels: [{ id: CANAL, display_name: "Comercial", phone_number: null, status: "WORKING" }],
       stages: [{ id: ETAPA, name: "Novos", pipeline_id: FUNIL, pipeline_name: "Comercial" }],
     },
@@ -106,7 +106,7 @@ function abrir() {
   );
 }
 
-const PREFIXO = "A abertura já diz como parar:";
+const PREFIXO = "The opening already says how to stop:";
 
 /** A frase citada depois do prefixo, no texto renderizado da dica. */
 function fraseDaPrevia(): string {
@@ -122,12 +122,12 @@ describe("a prévia do rádio 'Na primeira mensagem' cita o texto que o envio le
     abrir();
     fireEvent.click(await screen.findByRole("button", { name: /Clínicas A/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Entregar agente" }));
-    await screen.findByRole("region", { name: "Agente selecionado" });
+    await screen.findByRole("region", { name: "Agent selected" });
 
     expect(fraseDaPrevia()).toBe(rodapeDeSaida("pt-BR"));
 
     const proprio = "Se não fizer sentido agora, responda PARAR e eu não insisto.";
-    fireEvent.change(screen.getByLabelText("Texto da opção de parar"), {
+    fireEvent.change(screen.getByLabelText("Stop option text"), {
       target: { value: proprio },
     });
     expect(screen.queryByRole("alert")).toBeNull();

@@ -27,10 +27,10 @@ import { traduzir } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
 const ERRO: Record<string, string> = {
-  unauthenticated: "Sua sessão expirou. Entre de novo.",
-  forbidden_tenant: "Você não está em nenhuma organização ativa.",
-  forbidden_role: "Só um administrador da organização pode mudar esta opção.",
-  mfa_required: "Confirme o segundo fator para salvar esta mudança.",
+  unauthenticated: "Your session expired. Sign in again.",
+  forbidden_tenant: "You're not in any active organization.",
+  forbidden_role: "Only an organization administrator can change this option.",
+  mfa_required: "Confirm your second factor to save this change.",
 };
 
 export function TelefoneDeFichaVazia({
@@ -54,12 +54,12 @@ export function TelefoneDeFichaVazia({
       const r = await definirTelefoneDeFichaVazia(novo);
       if (r.ok) {
         setValor(r.ligado);
-        toast.success(t("Opção salva."));
+        toast.success(t("Option saved."));
         router.refresh();
         return;
       }
       setValor(!novo);
-      toast.error(t(ERRO[r.error] ?? "Não consegui salvar agora."));
+      toast.error(t(ERRO[r.error] ?? "I couldn't save right now."));
     });
   }
 
@@ -68,21 +68,21 @@ export function TelefoneDeFichaVazia({
       <div className="flex items-start justify-between gap-4">
         <div className="flex flex-col gap-1">
           <Label htmlFor="telefone_de_ficha_vazia">
-            {t("Telefone informado pelo cliente entra sozinho na ficha sem número")}
+            {t("A phone number the client gives goes into a numberless profile on its own")}
           </Label>
           <p className="max-w-2xl text-xs text-muted-foreground">
             {t(
-              "Quando o cliente diz o telefone numa conversa e a ficha do contato está SEM número, o número é gravado na hora, em formato internacional (E.164), sem esperar alguém confirmar — e aparece na linha do tempo do contato quando ele tem um negócio aberto. Nunca troca o número de quem já tem um: isso continua exigindo uma pessoa, como o e-mail, o nome e a data de nascimento. Vem desligada.",
+              "When the client says their phone number in a conversation and the contact's profile has NO number, the number is saved right away, in international format (E.164), without waiting for anyone to confirm — and it shows up in the contact's timeline when they have an open deal. It never replaces the number of someone who already has one: that still needs a person, just like the email, the name and the birth date. It comes switched off.",
             )}
           </p>
           <p className="max-w-2xl text-xs" data-testid="telefone-de-ficha-vazia-estado">
             {valor
-              ? t("Ligado: o telefone de um cadastro sem número entra sozinho, e fica registrado na linha do tempo quando o contato tem um negócio aberto.")
-              : t("Desligado: todo telefone informado vira proposta, como o resto do dado ouvido na conversa.")}
+              ? t("On: the phone of a numberless profile goes in on its own and is recorded in the timeline when the contact has an open deal.")
+              : t("Off: every phone number given becomes a proposal, like the rest of the data heard in the conversation.")}
           </p>
           {!podeMudar && (
             <p className="text-xs text-muted-foreground">
-              {t("Só um administrador da organização pode mudar esta opção.")}
+              {t("Only an organization administrator can change this option.")}
             </p>
           )}
         </div>

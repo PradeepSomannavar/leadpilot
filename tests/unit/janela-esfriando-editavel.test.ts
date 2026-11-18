@@ -138,7 +138,7 @@ describe("PATCH …/stages/[stageId] — a janela de esfriando", () => {
     // edição gravaria por cima da configuração.
     expect(etapaDe(json)?.expected_duration_hours).toBe(48);
     // Os campos de sempre continuam na resposta, com os mesmos valores.
-    expect(etapaDe(json)?.name).toBe("Proposta");
+    expect(etapaDe(json)?.name).toBe("Proposal");
     expect(etapaDe(json)?.is_won).toBe(false);
   });
 
@@ -187,17 +187,17 @@ describe("PATCH …/stages/[stageId] — a janela de esfriando", () => {
     authOk();
     const db = makeDb({ stages: funil() });
 
-    const { res, json } = await patch({ name: "Orçamento" });
+    const { res, json } = await patch({ name: "Budget" });
 
     expect(res.status).toBe(200);
     // `toEqual` exato: um campo A MAIS no update derruba o teste, inclusive
     // `expected_duration_hours: undefined` (o `undefined` some, mas a chave
     // gravada com valor não).
     expect(db.escritas).toHaveLength(1);
-    expect(db.escritas[0]?.patch).toEqual(comAutoria({ name: "Orçamento" }));
+    expect(db.escritas[0]?.patch).toEqual(comAutoria({ name: "Budget" }));
     expect(db.escritas[0]?.patch).not.toHaveProperty("expected_duration_hours");
     // E a leitura continua devolvendo o que ela sempre devolveu para a tela.
-    expect(etapaDe(json)?.name).toBe("Orçamento");
+    expect(etapaDe(json)?.name).toBe("Budget");
   });
 
   // ─── CONTROLE 2: name / is_won / is_lost / depois_de não mudam ────────────
@@ -205,9 +205,9 @@ describe("PATCH …/stages/[stageId] — a janela de esfriando", () => {
     // Renomear: um update, só o nome, com autoria.
     authOk();
     let db = makeDb({ stages: funil() });
-    let r = await patch({ name: "Orçamento" });
+    let r = await patch({ name: "Budget" });
     expect(r.res.status).toBe(200);
-    expect(db.escritas[0]?.patch).toEqual(comAutoria({ name: "Orçamento" }));
+    expect(db.escritas[0]?.patch).toEqual(comAutoria({ name: "Budget" }));
 
     // Ganho: DESMARCA a etapa de ganho antiga ANTES de marcar a nova
     // (`uniq_crm_stages_pipeline_won` é imediato) — dois updates, nesta ordem.
@@ -248,17 +248,17 @@ describe("POST e GET …/stages — a mesma coluna na outra ponta", () => {
     authOk();
     const db = makeDb({ stages: funil() });
 
-    const { res, json } = await post({ name: "Orçamento", expected_duration_hours: 72 });
+    const { res, json } = await post({ name: "Budget", expected_duration_hours: 72 });
 
     expect(res.status).toBe(201);
     expect(db.escritas).toHaveLength(1);
     expect(db.escritas[0]?.patch).toMatchObject({ expected_duration_hours: 72 });
     const criada = (db.tabelas.crm_stages as Array<Record<string, unknown>>).find(
-      (e) => e.name === "Orçamento",
+      (e) => e.name === "Budget",
     );
     expect(criada?.expected_duration_hours).toBe(72);
     expect(
-      etapasDe(json).find((e) => e.name === "Orçamento")?.expected_duration_hours,
+      etapasDe(json).find((e) => e.name === "Budget")?.expected_duration_hours,
     ).toBe(72);
   });
 
@@ -266,7 +266,7 @@ describe("POST e GET …/stages — a mesma coluna na outra ponta", () => {
     authOk();
     const db = makeDb({ stages: funil() });
 
-    const { res } = await post({ name: "Orçamento" });
+    const { res } = await post({ name: "Budget" });
 
     expect(res.status).toBe(201);
     expect(db.escritas).toHaveLength(1);
@@ -278,7 +278,7 @@ describe("POST e GET …/stages — a mesma coluna na outra ponta", () => {
     authOk();
     const db = makeDb({ stages: funil() });
 
-    const { res, json } = await post({ name: "Orçamento", expected_duration_hours: 0 });
+    const { res, json } = await post({ name: "Budget", expected_duration_hours: 0 });
 
     expect(res.status).toBe(422);
     expect(db.escritas).toEqual([]);

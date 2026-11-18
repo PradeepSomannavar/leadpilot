@@ -16,7 +16,7 @@ import {
 } from "@/lib/automation/sanitizar-resumo-para-a-equipe";
 import { montarResumoParaAEquipe } from "@/lib/automation/resumo-para-a-equipe";
 
-const MARCA = { marca: "Resumo automático" };
+const MARCA = { marca: "Automatic summary" };
 
 describe("a última porta — link e instrução não passam (#2642)", () => {
   it("reusa a régua de URL da casa e marca o texto", () => {
@@ -24,7 +24,7 @@ describe("a última porta — link e instrução não passam (#2642)", () => {
       "Resumo do lead para a equipe\nNegócio: veja http://phish.example.com/paga e www.golpe.example/x",
       MARCA,
     );
-    expect(saida.startsWith("Resumo automático")).toBe(true);
+    expect(saida.startsWith("Automatic summary")).toBe(true);
     expect(saida).not.toContain("phish.example.com");
     expect(saida).not.toContain("golpe.example");
     expect(saida).toContain("veja");
@@ -73,7 +73,7 @@ describe("resumo para a equipe — LIMITE de tamanho (#2642)", () => {
     // A `regra` sai sem teto por campo: é o campo que enche a mensagem.
     const palavras = Array.from({ length: 220 }, (_, i) => `palavra${String(i).padStart(3, "0")}`);
     const texto = montarResumoParaAEquipe({
-      idioma: "pt-BR",
+      idioma: "en",
       regra: palavras.join(" "),
       lead: { value_cents: 120_000 },
     });
@@ -81,7 +81,7 @@ describe("resumo para a equipe — LIMITE de tamanho (#2642)", () => {
     expect([...texto].length, "o teto tem de valer para a mensagem inteira").toBeLessThanOrEqual(
       TETO_DA_MENSAGEM_PARA_A_EQUIPE,
     );
-    expect(texto.startsWith("Resumo automático")).toBe(true);
+    expect(texto.startsWith("Automatic summary")).toBe(true);
     expect(texto.endsWith("…"), "o corte tem de ser VISÍVEL").toBe(true);
 
     const antes = [...texto].slice(0, -1).join("").trimEnd();
@@ -96,7 +96,7 @@ describe("resumo para a equipe — LIMITE de tamanho (#2642)", () => {
     const palavras = Array.from({ length: 220 }, (_, i) => `palavra${i}`);
     const link = "https://crm.acme.com.br/app/leads/33333333-3333-4333-8333-333333333333";
     const texto = montarResumoParaAEquipe({
-      idioma: "pt-BR",
+      idioma: "en",
       regra: palavras.join(" "),
       lead: {},
       link,
@@ -108,14 +108,14 @@ describe("resumo para a equipe — LIMITE de tamanho (#2642)", () => {
 describe("resumo para a equipe — o texto benigno não é mexido (#2642)", () => {
   it("mantém os dados de forma fixa, só acrescenta a marca do resumo automático", () => {
     const texto = montarResumoParaAEquipe({
-      idioma: "pt-BR",
+      idioma: "en",
       regra: "Avisa o closer",
       lead: { value_cents: 120_000 },
       contato: { name: "Maria da Silva", phone_number: "+5511988887777" },
       pontuacao: 72,
     });
 
-    expect(texto.startsWith("Resumo automático")).toBe(true);
+    expect(texto.startsWith("Automatic summary")).toBe(true);
     expect(texto).toContain("Regra: Avisa o closer");
     expect(texto).toContain("Cliente: Maria");
     expect(texto).toContain("Telefone: +5511988887777");
@@ -125,19 +125,19 @@ describe("resumo para a equipe — o texto benigno não é mexido (#2642)", () =
 
   it("telefone fora do E.164 não sai (mesma fronteira do CHECK do banco)", () => {
     const texto = montarResumoParaAEquipe({
-      idioma: "pt-BR",
+      idioma: "en",
       regra: "Avisa o closer",
       lead: {},
       contato: { name: "Maria", phone_number: "liga no 11 98888-7777 depois das 18h" },
     });
-    expect(texto).not.toContain("Telefone");
+    expect(texto).not.toContain("Phone");
     expect(texto).not.toContain("depois das 18h");
   });
 
   it("o nome do contato passa pela régua (quem o escreve é o cliente)", () => {
     const resumo = (name: string): string =>
       montarResumoParaAEquipe({
-        idioma: "pt-BR",
+        idioma: "en",
         regra: "Avisa o closer",
         lead: {},
         contato: { name, phone_number: "+5511988887777" },

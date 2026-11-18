@@ -19,7 +19,7 @@ import type { Stage } from "@/lib/kanban/types";
 const etapa = {
   id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
   pipeline_id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
-  name: "Proposta",
+  name: "Proposal",
   position: 1,
   color: null,
 } as unknown as Stage;
@@ -45,7 +45,7 @@ const campo = () => screen.getByTestId("nome-etapa-quadro") as HTMLInputElement;
 describe("nome da etapa no cabeçalho do quadro", () => {
   it("quem não pode renomear vê só o título, sem campo", () => {
     montar(false);
-    expect(screen.getByRole("heading", { name: "Proposta" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Proposal" })).toBeTruthy();
     expect(screen.queryByTestId("nome-etapa-quadro")).toBeNull();
   });
 
@@ -62,13 +62,13 @@ describe("nome da etapa no cabeçalho do quadro", () => {
     await userEvent.clear(campo());
     await userEvent.type(campo(), "   {Enter}");
     expect(onRenomear).not.toHaveBeenCalled();
-    expect(campo().value).toBe("Proposta");
+    expect(campo().value).toBe("Proposal");
   });
 
   it("Escape desfaz sem salvar", async () => {
     const onRenomear = montar(true);
     await userEvent.type(campo(), " fechada{Escape}");
     expect(onRenomear).not.toHaveBeenCalled();
-    expect(campo().value).toBe("Proposta");
+    expect(campo().value).toBe("Proposal");
   });
 });

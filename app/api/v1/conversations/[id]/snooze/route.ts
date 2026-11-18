@@ -43,7 +43,7 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
   const raw = await req.json().catch(() => null);
   const parsed = snoozeSchema.safeParse(raw);
   if (!parsed.success) {
-    return fail("validation_failed", t("Dados inválidos."), 422, {
+    return fail("validation_failed", t("Invalid data."), 422, {
       requestId,
       details: parsed.error.flatten().fieldErrors as Record<string, unknown>,
     });
@@ -62,7 +62,7 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
     .select("id")
     .maybeSingle();
   if (error) return fail("internal_error", error.message, 500, { requestId });
-  if (!data) return fail("not_found", t("Conversa não encontrada."), 404, { requestId });
+  if (!data) return fail("not_found", t("Conversation not found."), 404, { requestId });
 
   void audit({
     action: "conversation.snoozed",
@@ -96,7 +96,7 @@ export async function DELETE(_req: NextRequest, { params }: RouteParams): Promis
     .select("id")
     .maybeSingle();
   if (error) return fail("internal_error", error.message, 500, { requestId });
-  if (!data) return fail("not_found", t("Conversa não encontrada."), 404, { requestId });
+  if (!data) return fail("not_found", t("Conversation not found."), 404, { requestId });
 
   void audit({
     action: "conversation.snooze_cancelled",

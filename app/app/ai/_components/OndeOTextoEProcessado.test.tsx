@@ -39,7 +39,7 @@ describe("OndeOTextoEProcessado — as quatro respostas, e nenhuma delas é sil�
     expect(el).toHaveTextContent("consultada em 12/11/2026");
     // Com fonte por provedor o país é o declarado por ele — não leva a marca de sede.
     expect(el).not.toHaveTextContent("sede do provedor");
-    const fonte = screen.getByRole("link", { name: "fonte: política do provedor" });
+    const fonte = screen.getByRole("link", { name: "source: provider policy" });
     expect(fonte).toHaveAttribute("href", deepseek!.fonteDoPais!.url);
   });
 
@@ -56,7 +56,7 @@ describe("OndeOTextoEProcessado — as quatro respostas, e nenhuma delas é sil�
     expect(el).toHaveTextContent("Para onde o texto vai: Estados Unidos (sede do provedor)");
     // Código cru não vaza para a tela: quem lê é o operador, não a cláusula.
     expect(el).not.toHaveTextContent(/\bUS\b/);
-    expect(screen.queryByRole("link", { name: "fonte: política do provedor" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "source: provider policy" })).toBeNull();
   });
 
   it("provedor que não declara país: aparece o aviso, em vez de a linha sumir", () => {
@@ -65,20 +65,20 @@ describe("OndeOTextoEProcessado — as quatro respostas, e nenhuma delas é sil�
 
     const el = linha(requesty!);
     expect(el).toHaveAttribute("data-situacao", "desconhecido");
-    expect(el).toHaveTextContent("O provedor não declara o país; consulte a política dele");
+    expect(el).toHaveTextContent("The provider doesn't declare the country; check its policy");
   });
 
   it("modelo no servidor do operador: diz que nada sai da instalação", () => {
     const el = linha({ pais: "operador", fonteDoPais: null });
     expect(el).toHaveAttribute("data-situacao", "operador");
-    expect(el).toHaveTextContent("Neste servidor — nada sai da instalação");
+    expect(el).toHaveTextContent("On this server — nothing leaves the installation");
   });
 
   it("endpoint próprio configurado vence o catálogo: quem escolheu o endereço sabe onde ele fica", () => {
     const deepseek = PROVEDORES.find((p) => p.id === "deepseek");
     const el = linha(deepseek!, "https://meu-gateway.exemplo.com/v1");
     expect(el).toHaveAttribute("data-situacao", "endereco_proprio");
-    expect(el).toHaveTextContent("Endereço definido por você — o CRM não sabe onde ele fica");
+    expect(el).toHaveTextContent("Address set by you — the CRM doesn't know where it is");
     expect(el).not.toHaveTextContent("China");
   });
 
@@ -87,7 +87,7 @@ describe("OndeOTextoEProcessado — as quatro respostas, e nenhuma delas é sil�
     // consumidor que não passou pelo tipo ainda consegue entregar.
     const el = linha({ pais: "Estados Unidos", fonteDoPais: null });
     expect(el).toHaveAttribute("data-situacao", "desconhecido");
-    expect(el).toHaveTextContent("O provedor não declara o país; consulte a política dele");
+    expect(el).toHaveTextContent("The provider doesn't declare the country; check its policy");
     expect(el).not.toHaveTextContent("Estados Unidos");
   });
 
@@ -102,7 +102,7 @@ describe("OndeOTextoEProcessado — as quatro respostas, e nenhuma delas é sil�
       const el = screen.getByTestId("onde-o-texto-e-processado");
       // A linha existe e tem texto: `null` no componente reprova aqui.
       expect(el.textContent?.trim().length, `${provedor.id} ficou sem texto`).toBeGreaterThan(10);
-      expect(el).toHaveTextContent("Para onde o texto vai:");
+      expect(el).toHaveTextContent("Where the text goes:");
       // E o código do catálogo nunca aparece cru para o operador.
       expect(el).not.toHaveTextContent(/:\s*(US|CN|UE)\b/);
       unmount();

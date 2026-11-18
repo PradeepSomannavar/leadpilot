@@ -64,7 +64,7 @@ export function entregarAviso(input: EntregarAvisoInput): void {
       description: body,
       action: href
         ? {
-            label: traduzir("Abrir conversa", idioma),
+            label: traduzir("Open conversation", idioma),
             onClick: () => {
               window.location.assign(href);
             },

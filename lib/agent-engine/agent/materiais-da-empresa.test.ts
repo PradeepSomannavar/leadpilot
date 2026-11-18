@@ -195,7 +195,7 @@ describe("listarMateriaisDoAgente — só ativo, permitido e compatível com o c
     {
       ...MATERIAL_PRONTO,
       id: "eeeeeeee-0000-4000-8000-000000000002",
-      nome: "Inativo",
+      nome: "Inactive",
       ativo: false,
     },
     {
@@ -207,7 +207,7 @@ describe("listarMateriaisDoAgente — só ativo, permitido e compatível com o c
     {
       ...MATERIAL_PRONTO,
       id: "eeeeeeee-0000-4000-8000-000000000004",
-      nome: "Vídeo",
+      nome: "Video",
       storage_path: `${ORG}/99999999-2222-4333-8444-555555555555.mp4`,
       mime: "video/mp4",
     },
@@ -234,7 +234,7 @@ describe("listarMateriaisDoAgente — só ativo, permitido e compatível com o c
         {
           ...MATERIAL_PRONTO,
           id: "eeeeeeee-0000-4000-8000-000000000005",
-          nome: "Planilha",
+          nome: "Spreadsheet",
           storage_path: `${ORG}/99999999-2222-4333-8444-555555555555.xlsx`,
           mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         },

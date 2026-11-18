@@ -161,7 +161,7 @@ async function login(page: Page, email: string, senha: string): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(senha);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app/, { timeout: 60_000 });
 }
 
@@ -322,7 +322,7 @@ test.describe("Campanhas — número oficial manda modelo aprovado", () => {
     // Número oficial: o campo de texto livre dá lugar ao seletor de modelos.
     const bloco = page.getByTestId("modelo-da-campanha");
     await expect(bloco).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByLabel("Texto da mensagem")).toHaveCount(0);
+    await expect(page.getByLabel("Message text")).toHaveCount(0);
     const seletor = page.locator("#modelo");
     // O pausado aparece, mas não dá para escolher.
     await expect(seletor.locator(`option[value="${PAUSADO}|pt_BR"]`)).toBeDisabled();
@@ -346,13 +346,13 @@ test.describe("Campanhas — número oficial manda modelo aprovado", () => {
     await page.screenshot({ path: path.join(EVIDENCIA, "01-modelo-escolhido-com-previa.png"), fullPage: true });
 
     // Público pela etiqueta: quem tem nome que é só telefone fica de fora, com o motivo.
-    await page.getByLabel("Com alguma destas etiquetas").fill(ETIQUETA);
-    await page.getByRole("button", { name: "Ver quantas pessoas" }).click();
+    await page.getByLabel("With any of these tags").fill(ETIQUETA);
+    await page.getByRole("button", { name: "See how many people" }).click();
     await expect(page.getByText(/1\s*podem receber/)).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText(/Falta um dado que a mensagem usa/)).toBeVisible();
     await page.screenshot({ path: path.join(EVIDENCIA, "02-publico-com-quem-fica-de-fora.png"), fullPage: true });
 
-    await page.getByRole("button", { name: "Salvar rascunho" }).click();
+    await page.getByRole("button", { name: "Save draft" }).click();
     await page.waitForURL(/\/app\/campaigns\/[0-9a-f-]{36}$/, { timeout: 60_000 });
     campanhaId = page.url().split("/").pop()!;
 
@@ -383,8 +383,8 @@ test.describe("Campanhas — número oficial manda modelo aprovado", () => {
   test("preparar a lista congela os valores de cada contato", async ({ page }) => {
     await login(page, creds.users.manager!.email, creds.password);
     await page.goto(`/app/campaigns/${campanhaId}`);
-    await page.getByRole("button", { name: "Preparar lista" }).click();
-    await expect(page.getByRole("button", { name: "Enviar teste" })).toBeVisible({ timeout: 60_000 });
+    await page.getByRole("button", { name: "Prepare list" }).click();
+    await expect(page.getByRole("button", { name: "Send test" })).toBeVisible({ timeout: 60_000 });
 
     const { data: destinatarios } = await admin
       .from("campaign_recipients")
@@ -408,9 +408,9 @@ test.describe("Campanhas — número oficial manda modelo aprovado", () => {
     test.skip(!TEM_DUBLE, `precisa do dublê do provedor: ZERNIO_API_BASE_URL=${URL_DO_DUBLE} ZERNIO_ACCOUNT_ID=${CONTA}`);
     await login(page, creds.users.manager!.email, creds.password);
     await page.goto(`/app/campaigns/${campanhaId}`);
-    await page.getByRole("button", { name: "Enviar teste" }).click();
-    await page.getByLabel("Contato do teste").fill(`Maria José E2E ${SUFIXO}`);
-    await page.getByRole("button", { name: "Enviar para este" }).first().click();
+    await page.getByRole("button", { name: "Send test" }).click();
+    await page.getByLabel("Test contact").fill(`Maria José E2E ${SUFIXO}`);
+    await page.getByRole("button", { name: "Send to this one" }).first().click();
 
     await expect.poll(() => recebidos.filter((r) => r.caminho === "/v1/inbox/conversations").length, { timeout: 30_000 }).toBe(1);
     const pedido = recebidos.find((r) => r.caminho === "/v1/inbox/conversations")!.corpo!;
@@ -447,19 +447,19 @@ test.describe("Campanhas — número oficial manda modelo aprovado", () => {
     await expect(velocidade).toBeVisible({ timeout: 30_000 });
     // Campanha que já existia é gradual: a rápida é escolha, nunca padrão.
     await expect(velocidade.getByRole("radio", { name: "Gradual" })).toBeChecked();
-    await velocidade.getByRole("radio", { name: "Rápido" }).check();
+    await velocidade.getByRole("radio", { name: "Fast" }).check();
     // Na rápida o intervalo não vale, e a tela não o oferece.
     await expect(page.locator("#r-intervalo")).toHaveCount(0);
-    await page.getByRole("button", { name: "Salvar ritmo" }).click();
-    await expect(page.getByText("Ritmo salvo.")).toBeVisible({ timeout: 30_000 });
+    await page.getByRole("button", { name: "Save pace" }).click();
+    await expect(page.getByText("Pace saved.")).toBeVisible({ timeout: 30_000 });
 
     const { data: salva } = await admin.from("campaigns").select("velocidade").eq("id", campanhaId).single();
     expect((salva as { velocidade: string }).velocidade).toBe("rapida");
 
-    await page.getByRole("button", { name: "Iniciar envio" }).click();
+    await page.getByRole("button", { name: "Start sending" }).click();
     await expect(page.getByText(/Envio rápido: sai tudo em cerca de 1 min\./)).toBeVisible();
     await page.screenshot({ path: path.join(EVIDENCIA, "06-envio-rapido-escolhido.png"), fullPage: true });
-    await page.getByRole("button", { name: "Voltar" }).click();
+    await page.getByRole("button", { name: "Back" }).click();
   });
 
   test("⭐ envio rápido: uma rodada manda a lista inteira, cada um com o seu nome", async ({ page }) => {
@@ -474,17 +474,17 @@ test.describe("Campanhas — número oficial manda modelo aprovado", () => {
     await page.getByLabel("Origem: {{1}}", { exact: true }).selectOption("contact_first_name");
     await page.getByLabel("Origem: {{2}}", { exact: true }).selectOption("fixed");
     await page.getByLabel("Texto fixo: {{2}}", { exact: true }).fill("Cafeteira Elétrica");
-    await page.getByLabel("Com alguma destas etiquetas").fill(ETIQUETA_RAPIDA);
-    await page.getByTestId("velocidade-da-campanha").getByRole("radio", { name: "Rápido" }).check();
-    await page.getByRole("button", { name: "Salvar rascunho" }).click();
+    await page.getByLabel("With any of these tags").fill(ETIQUETA_RAPIDA);
+    await page.getByTestId("velocidade-da-campanha").getByRole("radio", { name: "Fast" }).check();
+    await page.getByRole("button", { name: "Save draft" }).click();
     await page.waitForURL(/\/app\/campaigns\/[0-9a-f-]{36}$/, { timeout: 60_000 });
     campanhaRapidaId = page.url().split("/").pop()!;
 
-    await page.getByRole("button", { name: "Preparar lista" }).click();
-    await expect(page.getByRole("button", { name: "Iniciar envio" })).toBeVisible({ timeout: 60_000 });
-    await page.getByRole("button", { name: "Iniciar envio" }).click();
+    await page.getByRole("button", { name: "Prepare list" }).click();
+    await expect(page.getByRole("button", { name: "Start sending" })).toBeVisible({ timeout: 60_000 });
+    await page.getByRole("button", { name: "Start sending" }).click();
     await expect(page.getByText(/Envio rápido: sai tudo em cerca de 1 min\./)).toBeVisible();
-    await page.getByRole("button", { name: "Confirmar" }).click();
+    await page.getByRole("button", { name: "Confirm" }).click();
     await expect
       .poll(async () => {
         const { data } = await admin.from("campaigns").select("status").eq("id", campanhaRapidaId).single();
@@ -516,7 +516,7 @@ test.describe("Campanhas — número oficial manda modelo aprovado", () => {
 
     // Pela tela: os contadores mostram a lista inteira enviada.
     await page.reload();
-    await expect(page.getByText("Enviadas", { exact: true }).locator("xpath=following-sibling::p[1]")).toHaveText(
+    await expect(page.getByText("Sent", { exact: true }).locator("xpath=following-sibling::p[1]")).toHaveText(
       String(NOMES_DA_RAPIDA.length),
       { timeout: 30_000 },
     );
@@ -576,19 +576,19 @@ test.describe("Campanhas — número oficial manda modelo aprovado", () => {
     await page.getByLabel("Texto fixo: {{1}}", { exact: true }).fill("amiga");
     await page.getByLabel("Origem: {{2}}", { exact: true }).selectOption("fixed");
     await page.getByLabel("Texto fixo: {{2}}", { exact: true }).fill("Cafeteira Elétrica");
-    await page.getByLabel("Com alguma destas etiquetas").fill(ETIQUETA_BROADCAST);
+    await page.getByLabel("With any of these tags").fill(ETIQUETA_BROADCAST);
     await page.getByTestId("velocidade-da-campanha").getByRole("radio", { name: "Broadcast" }).check();
-    await page.getByRole("button", { name: "Salvar rascunho" }).click();
+    await page.getByRole("button", { name: "Save draft" }).click();
     await page.waitForURL(/\/app\/campaigns\/[0-9a-f-]{36}$/, { timeout: 60_000 });
     campanhaBroadcastId = page.url().split("/").pop()!;
     const { data: salva } = await admin.from("campaigns").select("velocidade").eq("id", campanhaBroadcastId).single();
     expect((salva as { velocidade: string }).velocidade).toBe("transmissao");
 
-    await page.getByRole("button", { name: "Preparar lista" }).click();
-    await expect(page.getByRole("button", { name: "Iniciar envio" })).toBeVisible({ timeout: 60_000 });
-    await page.getByRole("button", { name: "Iniciar envio" }).click();
+    await page.getByRole("button", { name: "Prepare list" }).click();
+    await expect(page.getByRole("button", { name: "Start sending" })).toBeVisible({ timeout: 60_000 });
+    await page.getByRole("button", { name: "Start sending" }).click();
     await expect(page.getByText(/Broadcast: a lista inteira vai para o provedor de uma vez/)).toBeVisible();
-    await page.getByRole("button", { name: "Confirmar" }).click();
+    await page.getByRole("button", { name: "Confirm" }).click();
     await expect
       .poll(async () => {
         const { data } = await admin.from("campaigns").select("status").eq("id", campanhaBroadcastId).single();
@@ -647,7 +647,7 @@ test.describe("Campanhas — número oficial manda modelo aprovado", () => {
 
     // Pela tela: os contadores mostram a lista inteira entregue.
     await page.reload();
-    await expect(page.getByText("Entregues", { exact: true }).locator("xpath=following-sibling::p[1]")).toHaveText(
+    await expect(page.getByText("Delivered", { exact: true }).locator("xpath=following-sibling::p[1]")).toHaveText(
       String(NOMES_DO_BROADCAST.length),
       { timeout: 30_000 },
     );
@@ -673,7 +673,7 @@ test.describe("Campanhas — número oficial manda modelo aprovado", () => {
     };
     const retomarPelaTela = async () => {
       await page.reload();
-      await page.getByRole("button", { name: "Retomar", exact: true }).click();
+      await page.getByRole("button", { name: "Resume", exact: true }).click();
       await expect.poll(async () => (await daCampanha()).status, { timeout: 30_000 }).toBe("running");
     };
     const tetoDoNumero = async (teto: number) => {
@@ -691,15 +691,15 @@ test.describe("Campanhas — número oficial manda modelo aprovado", () => {
     await page.getByLabel("Texto fixo: {{1}}", { exact: true }).fill("amiga");
     await page.getByLabel("Origem: {{2}}", { exact: true }).selectOption("fixed");
     await page.getByLabel("Texto fixo: {{2}}", { exact: true }).fill("Cafeteira Elétrica");
-    await page.getByLabel("Com alguma destas etiquetas").fill(ETIQUETA_RETOMADA);
+    await page.getByLabel("With any of these tags").fill(ETIQUETA_RETOMADA);
     await page.getByTestId("velocidade-da-campanha").getByRole("radio", { name: "Broadcast" }).check();
-    await page.getByRole("button", { name: "Salvar rascunho" }).click();
+    await page.getByRole("button", { name: "Save draft" }).click();
     await page.waitForURL(/\/app\/campaigns\/[0-9a-f-]{36}$/, { timeout: 60_000 });
     campanhaRetomadaId = page.url().split("/").pop()!;
-    await page.getByRole("button", { name: "Preparar lista" }).click();
-    await expect(page.getByRole("button", { name: "Iniciar envio" })).toBeVisible({ timeout: 60_000 });
-    await page.getByRole("button", { name: "Iniciar envio" }).click();
-    await page.getByRole("button", { name: "Confirmar" }).click();
+    await page.getByRole("button", { name: "Prepare list" }).click();
+    await expect(page.getByRole("button", { name: "Start sending" })).toBeVisible({ timeout: 60_000 });
+    await page.getByRole("button", { name: "Start sending" }).click();
+    await page.getByRole("button", { name: "Confirm" }).click();
     await expect.poll(async () => (await daCampanha()).status, { timeout: 30_000 }).toBe("running");
 
     // A lista não cabe no teto do número: pausa antes de criar, e a tela diz por quê.
@@ -764,11 +764,11 @@ test.describe("Campanhas — número oficial manda modelo aprovado", () => {
     expect(porTelefone.get(telefones[2]!)).toBe("delivered");
 
     await page.reload();
-    await expect(page.getByText("Entregues", { exact: true }).locator("xpath=following-sibling::p[1]")).toHaveText("2", { timeout: 30_000 });
+    await expect(page.getByText("Delivered", { exact: true }).locator("xpath=following-sibling::p[1]")).toHaveText("2", { timeout: 30_000 });
     await page.screenshot({ path: path.join(EVIDENCIA, "12-broadcast-retomada-sem-quem-saiu.png"), fullPage: true });
     await page.setViewportSize({ width: 375, height: 800 });
     await page.reload();
-    await expect(page.getByText("Entregues", { exact: true }).locator("xpath=following-sibling::p[1]")).toHaveText("2", { timeout: 30_000 });
+    await expect(page.getByText("Delivered", { exact: true }).locator("xpath=following-sibling::p[1]")).toHaveText("2", { timeout: 30_000 });
     const larguras = await page.evaluate(() => ({ rolavel: document.documentElement.scrollWidth, tela: document.documentElement.clientWidth }));
     expect(larguras.rolavel).toBeLessThanOrEqual(larguras.tela);
     await page.screenshot({ path: path.join(EVIDENCIA, "13-broadcast-retomada-375px.png"), fullPage: true });
@@ -806,16 +806,16 @@ test("campanha de texto prepara a reserva e o dado preenchido pelo mesmo fluxo d
     await page.goto("/app/campaigns/new");
     await page.locator("#nome").fill(nome);
     await page.locator("#canal").selectOption(canal);
-    await expect(page.getByText('Para não depender do dado, ponha um texto de reserva: {{primeiro_nome|"aluno"}}.')).toBeVisible();
-    await page.getByRole("textbox", { name: "Texto da mensagem" }).fill('Oi {{primeiro_nome|"aluno"}}!');
-    await page.getByLabel("Com alguma destas etiquetas").fill(etiqueta);
-    await page.getByRole("button", { name: "Ver quantas pessoas" }).click();
+    await expect(page.getByText('To avoid depending on the data, add fallback text: {{primeiro_nome|"student"}}.')).toBeVisible();
+    await page.getByRole("textbox", { name: "Message text" }).fill('Oi {{primeiro_nome|"aluno"}}!');
+    await page.getByLabel("With any of these tags").fill(etiqueta);
+    await page.getByRole("button", { name: "See how many people" }).click();
     await expect(page.getByText(/2\s*podem receber/)).toBeVisible();
-    await page.getByRole("button", { name: "Salvar rascunho" }).click();
+    await page.getByRole("button", { name: "Save draft" }).click();
     await page.waitForURL(/\/app\/campaigns\/[0-9a-f-]{36}$/);
     campanha = page.url().split("/").pop()!;
-    await page.getByRole("button", { name: "Preparar lista" }).click();
-    await expect(page.getByRole("button", { name: "Enviar teste" })).toBeVisible();
+    await page.getByRole("button", { name: "Prepare list" }).click();
+    await expect(page.getByRole("button", { name: "Send test" })).toBeVisible();
     const snapshot = await db.from("campaign_recipients").select("rendered_body, status").eq("organization_id", cc.org_id).eq("campaign_id", campanha);
     expect(snapshot.error).toBeNull();
     expect(snapshot.data?.map((r) => r.rendered_body).sort()).toEqual(["Oi Carla!", "Oi aluno!"]);

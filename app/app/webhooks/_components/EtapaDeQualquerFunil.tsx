@@ -39,8 +39,8 @@ export function EtapaDeQualquerFunil({
   return (
     <div className="flex-1 basis-40 space-y-1">
       <Select value={conhecida ? value : ""} onValueChange={onChange} disabled={carregando || falhou}>
-        <SelectTrigger aria-label={t("Etapa")}>
-          <SelectValue placeholder={carregando ? t("Carregando etapas…") : t("Etapa")} />
+        <SelectTrigger aria-label={t("Stage")}>
+          <SelectValue placeholder={carregando ? t("Loading stages…") : t("Stage")} />
         </SelectTrigger>
         <SelectContent>
           {funis.map((funil) => (
@@ -58,7 +58,7 @@ export function EtapaDeQualquerFunil({
       {falhou && (
         <p className="text-xs text-warning-fg">
           {t(
-            "Não consegui carregar as etapas agora. O que estava escolhido continua salvo — recarregue a página para escolher outra.",
+            "I couldn't load the stages right now. What was chosen is still saved — reload the page to choose another one.",
           )}
         </p>
       )}

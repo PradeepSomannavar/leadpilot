@@ -47,18 +47,18 @@ export function ParaIntegrar({
 
   const copiar = async () => {
     const texto = preenchidos.map((c) => `${c.rotulo}: ${c.valor}`).join("\n");
-    if (await copyToClipboard(texto)) toast.success(t("Copiado."));
-    else toast.error(t("Não foi possível copiar."));
+    if (await copyToClipboard(texto)) toast.success(t("Copied."));
+    else toast.error(t("Could not copy."));
   };
 
   return (
     <Card className="flex flex-col gap-3 p-4" data-testid="para-integrar">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <h3 className="text-sm font-semibold">{t("Para integrar")}</h3>
+          <h3 className="text-sm font-semibold">{t("To integrate")}</h3>
           <p className="mt-1 text-xs text-muted-foreground">
             {t(
-              "Estes dados conectam outro sistema ao mesmo número. O token não aparece aqui — o ícone ao lado diz onde obtê-lo no painel do provedor.",
+              "These details connect another system to the same number. The token doesn't appear here — the icon next to it shows where to get it in the provider's dashboard.",
             )}
           </p>
         </div>
@@ -68,7 +68,7 @@ export function ParaIntegrar({
               <button
                 type="button"
                 className="mt-0.5 shrink-0 text-muted-foreground hover:text-foreground"
-                aria-label={t("Onde obter o token")}
+                aria-label={t("Where to get the token")}
               >
                 <Info size={18} aria-hidden />
               </button>
@@ -98,7 +98,7 @@ export function ParaIntegrar({
       <div>
         {preenchidos.length > 0 ? (
           <Button size="sm" variant="outline" onClick={copiar}>
-            {t("Copiar dados")}
+            {t("Copy data")}
           </Button>
         ) : null}
       </div>

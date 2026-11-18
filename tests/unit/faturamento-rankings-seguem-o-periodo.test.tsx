@@ -96,8 +96,8 @@ describe("faturamento — os rankings de negócios ganhos seguem o período da t
       </QueryClientProvider>,
     );
 
-    expect(await screen.findByText("Tags que mais vendem")).toBeTruthy();
-    expect(screen.getByText("Clientes que mais compram")).toBeTruthy();
+    expect(await screen.findByText("Top-selling tags")).toBeTruthy();
+    expect(screen.getByText("Top-buying customers")).toBeTruthy();
     expect(screen.getByText("plano")).toBeTruthy();
     // Um número de faturamento só: o da tela. O bloco não traz o dele.
     expect(screen.queryByText("Faturamento do período")).toBeNull();

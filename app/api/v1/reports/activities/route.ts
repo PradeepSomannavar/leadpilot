@@ -84,7 +84,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     tz: url.searchParams.get("tz") ?? undefined,
   });
   if (!parsed.success) {
-    return fail("validation_failed", "Query inválida.", 422, {
+    return fail("validation_failed", "Invalid query.", 422, {
       details: parsed.error.flatten().fieldErrors as Record<string, unknown>,
       requestId,
     });

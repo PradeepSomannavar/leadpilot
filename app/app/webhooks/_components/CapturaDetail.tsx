@@ -82,7 +82,7 @@ export function CapturaDetail({ captura, onOpenChange }: Props) {
         <SheetHeader>
           <div className="flex items-center gap-2">
             <SheetTitle className="truncate">
-              {captura.captured_name ?? captura.captured_phone ?? t("Captação")}
+              {captura.captured_name ?? captura.captured_phone ?? t("Capture")}
             </SheetTitle>
             <Badge
               variant={
@@ -97,7 +97,7 @@ export function CapturaDetail({ captura, onOpenChange }: Props) {
             </Badge>
           </div>
           <SheetDescription>
-            {t("Chegou pela fonte")} <strong className="text-text">{captura.source_name}</strong>.
+            {t("Came from the source")} <strong className="text-text">{captura.source_name}</strong>.
           </SheetDescription>
         </SheetHeader>
 
@@ -113,12 +113,12 @@ export function CapturaDetail({ captura, onOpenChange }: Props) {
 
           <section>
             <h3 className="mb-2 flex items-center gap-2 text-sm font-medium text-text">
-              <IdentificationCard className="h-4 w-4 text-accent" /> {t("O que o formulário trouxe")}
+              <IdentificationCard className="h-4 w-4 text-accent" /> {t("What the form brought in")}
             </h3>
             <dl className="divide-y divide-border rounded-sm border border-border px-3 py-1">
-              <Linha rotulo={t("Nome")}>{captura.captured_name ?? "—"}</Linha>
-              <Linha rotulo={t("Telefone")}>{captura.captured_phone ?? "—"}</Linha>
-              <Linha rotulo={t("E-mail")}>{captura.captured_email ?? "—"}</Linha>
+              <Linha rotulo={t("Name")}>{captura.captured_name ?? "—"}</Linha>
+              <Linha rotulo={t("Phone")}>{captura.captured_phone ?? "—"}</Linha>
+              <Linha rotulo={t("Email")}>{captura.captured_email ?? "—"}</Linha>
               {campos.map(([chave, valor]) => {
                 // Cadastrado no funil: a tela mostra o rótulo que a equipe escolheu, não a
                 // chave crua do formulário. Não cadastrado: oferece cadastrar aqui mesmo.
@@ -141,34 +141,34 @@ export function CapturaDetail({ captura, onOpenChange }: Props) {
             </dl>
             {campos.length === 0 ? (
               <p className="mt-2 text-xs text-muted-foreground">
-                {t("Nenhum campo além dos acima.")}
+                {t("No fields besides the ones above.")}
               </p>
             ) : null}
           </section>
 
           <section>
             <h3 className="mb-2 flex items-center gap-2 text-sm font-medium text-text">
-              <Clock className="h-4 w-4 text-accent" /> {t("Quando")}
+              <Clock className="h-4 w-4 text-accent" /> {t("When")}
             </h3>
             <p className="text-sm text-text">{dataHoraCompleta(captura.received_at, tagDoIdioma)}</p>
           </section>
 
           <section>
             <h3 className="mb-2 flex items-center gap-2 text-sm font-medium text-text">
-              <Globe className="h-4 w-4 text-accent" /> {t("De onde veio")}
+              <Globe className="h-4 w-4 text-accent" /> {t("Where it came from")}
             </h3>
             <dl className="divide-y divide-border rounded-sm border border-border px-3 py-1">
-              <Linha rotulo={t("Página")}>{captura.origin ?? t("não informada")}</Linha>
-              <Linha rotulo={t("Endereço IP")}>
+              <Linha rotulo={t("Page")}>{captura.origin ?? t("not provided")}</Linha>
+              <Linha rotulo={t("IP address")}>
                 {captura.remote_ip ?? (
                   <span className="text-muted-foreground">
                     {t(
-                      "não identificado — sua instalação não está atrás de um proxy que informe a origem",
+                      "not identified — your installation is not behind a proxy that reports the origin",
                     )}
                   </span>
                 )}
               </Linha>
-              <Linha rotulo={t("Navegador")}>{captura.user_agent ?? "—"}</Linha>
+              <Linha rotulo={t("Browser")}>{captura.user_agent ?? "—"}</Linha>
               {utms.map(([chave, valor]) => (
                 <Linha key={chave} rotulo={chave}>
                   {valor}
@@ -180,7 +180,7 @@ export function CapturaDetail({ captura, onOpenChange }: Props) {
           {captura.lead_id ? (
             <Button asChild variant="secondary">
               <Link href={`/app/leads/${captura.lead_id}`}>
-                <ArrowSquareOut /> {t("Ver o lead no funil")}
+                <ArrowSquareOut /> {t("View the lead in the pipeline")}
               </Link>
             </Button>
           ) : null}

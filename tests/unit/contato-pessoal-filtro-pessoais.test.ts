@@ -38,7 +38,7 @@ function contato(id: string, pessoal: boolean) {
     organization_id: ORG,
     kind: "person",
     name: null,
-    display_name: pessoal ? "Mãe" : "Cliente",
+    display_name: pessoal ? "Mãe" : "Client",
     email: null,
     email_normalized: null,
     phone_number: "+5511999999999",

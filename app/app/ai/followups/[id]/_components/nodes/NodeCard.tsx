@@ -134,7 +134,7 @@ export function NodeCard({
                 data-regra-sem-etapa={semEtapa || undefined}
                 title={
                   semEtapa
-                    ? `${rotulo} — ${t("Esta regra não aponta para uma etapa ativa do funil. Abra o nó e escolha a etapa na lista.")}`
+                    ? `${rotulo} — ${t("This rule doesn't point to an active pipeline stage. Open the node and choose the stage from the list.")}`
                     : rotulo
                 }
               >

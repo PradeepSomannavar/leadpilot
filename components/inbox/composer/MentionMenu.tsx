@@ -99,11 +99,11 @@ export function MentionMenu({ open, opcoes, indice, onPick }: Props) {
   return (
     <div
       role="listbox"
-      aria-label={t("Atendentes para mencionar")}
+      aria-label={t("Agents to mention")}
       className="absolute bottom-14 left-3 z-30 max-h-64 w-72 overflow-y-auto rounded-lg border border-border bg-popover p-1 shadow-lg"
     >
       {opcoes.length === 0 ? (
-        <div className="px-3 py-2 text-xs text-muted-foreground">{t("Nenhum atendente encontrado.")}</div>
+        <div className="px-3 py-2 text-xs text-muted-foreground">{t("No agent found.")}</div>
       ) : (
         opcoes.map((opcao, i) => (
           <button

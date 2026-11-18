@@ -111,7 +111,7 @@ export function ConversationTagsEditor({ conversationId, orgId, tags }: Props) {
   return (
     <section>
       <h3 className="text-xs font-semibold text-text">
-        {t("Tags da conversa")}
+        {t("Conversation tags")}
       </h3>
 
       <div className="mt-2 flex flex-wrap gap-1">
@@ -123,7 +123,7 @@ export function ConversationTagsEditor({ conversationId, orgId, tags }: Props) {
                   type="button"
                   onClick={() => remove(tag)}
                   disabled={mutation.isPending}
-                  aria-label={`${t("Remover tag")} ${tag}`}
+                  aria-label={`${t("Remove tag")} ${tag}`}
                   className="rounded-sm hover:text-destructive"
                 >
                   <X size={10} weight="bold" aria-hidden />
@@ -134,13 +134,13 @@ export function ConversationTagsEditor({ conversationId, orgId, tags }: Props) {
                 cor={cores[chaveDaEtiqueta(tag)] ?? null}
                 onChange={(tom) => void definirCor(tag, tom)}
                 tag={tag}
-                rotulo={`${t("Cor da etiqueta")} ${tag}`}
+                rotulo={`${t("Tag color")} ${tag}`}
                 disabled={mutation.isPending}
               />
             </Fragment>
           ))
         ) : (
-          <span className="text-xs text-muted-foreground">{t("Sem tags.")}</span>
+          <span className="text-xs text-muted-foreground">{t("No tags.")}</span>
         )}
       </div>
 
@@ -154,11 +154,11 @@ export function ConversationTagsEditor({ conversationId, orgId, tags }: Props) {
               add(draft);
             }
           }}
-          placeholder={t("Nova tag…")}
+          placeholder={t("New tag…")}
           maxLength={40}
           disabled={mutation.isPending || tags.length >= 20}
           className="h-7 text-xs"
-          aria-label={t("Adicionar tag à conversa")}
+          aria-label={t("Add tag to conversation")}
         />
         <SeletorDeCorDaEtiqueta
           cor={cor}
@@ -172,13 +172,13 @@ export function ConversationTagsEditor({ conversationId, orgId, tags }: Props) {
           className="h-11 min-w-11 px-2 lg:h-7 lg:min-w-0"
           onClick={() => add(draft)}
           disabled={mutation.isPending || !draft.trim() || tags.length >= 20}
-          aria-label={t("Adicionar tag")}
+          aria-label={t("Add tag")}
         >
           <Plus size={12} weight="regular" aria-hidden />
         </Button>
       </div>
 
-      {vocabularyError && <p role="alert" className="text-xs text-destructive">{t("Não foi possível carregar as tags.")}</p>}
+      {vocabularyError && <p role="alert" className="text-xs text-destructive">{t("We couldn't load the tags.")}</p>}
       {(suggestions.length > 0 || nova !== null) && (
         <div className="mt-2 flex flex-wrap gap-1">
           {suggestions.map((tag) => (
@@ -210,7 +210,7 @@ export function ConversationTagsEditor({ conversationId, orgId, tags }: Props) {
               disabled={mutation.isPending || tags.length >= 20}
               className="inline-flex items-center gap-1 rounded-full border border-dashed border-border px-2 py-0.5 text-[10px] text-muted-foreground hover:border-solid hover:text-foreground disabled:opacity-50"
             >
-              {t("Criar")} «{nova}»
+              {t("Create")} «{nova}»
             </button>
           )}
         </div>

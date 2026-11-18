@@ -73,7 +73,7 @@ export async function GET(_req: NextRequest, { params }: RouteParams): Promise<R
   const { org, user } = authz;
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) {
-    return fail("not_found", t("Conversa não encontrada."), 404, { requestId });
+    return fail("not_found", t("Conversation not found."), 404, { requestId });
   }
 
   const supabase = await createClient();
@@ -83,7 +83,7 @@ export async function GET(_req: NextRequest, { params }: RouteParams): Promise<R
     .eq("id", id)
     .eq("organization_id", org.orgId)
     .maybeSingle();
-  if (!conversa) return fail("not_found", t("Conversa não encontrada."), 404, { requestId });
+  if (!conversa) return fail("not_found", t("Conversation not found."), 404, { requestId });
 
   try {
     const destino = await carregarDestinatariosDaMensagem(createAdminClient(), org.orgId, id);

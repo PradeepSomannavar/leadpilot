@@ -32,7 +32,7 @@ function montar() {
 
 async function buscar(termo: string) {
   fireEvent.click(screen.getByRole("button", { name: "Tenants" }));
-  const campo = await screen.findByPlaceholderText("Buscar...");
+  const campo = await screen.findByPlaceholderText("Search...");
   fireEvent.change(campo, { target: { value: termo } });
   return campo;
 }
@@ -50,7 +50,7 @@ describe('Auditoria: "exclusao" acha a opção "Exclusão"', () => {
   it("termo que não existe continua devolvendo nenhum resultado", async () => {
     montar();
     await buscar("financeiro");
-    expect(screen.getByText("Nenhum resultado")).toBeTruthy();
+    expect(screen.getByText("No results")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Exclusão Fiscal/ })).toBeNull();
   });
 });

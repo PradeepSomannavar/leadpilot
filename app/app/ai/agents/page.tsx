@@ -57,10 +57,10 @@ export default async function AgentsListPage() {
       <header className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">
-            {traduzir("Agentes de IA", idioma)}
+            {traduzir("AI agents", idioma)}
           </h1>
           <p className="text-sm text-muted-foreground">
-            {traduzir("Configure o comportamento dos agentes que respondem no WhatsApp.", idioma)}
+            {traduzir("Configure the behavior of the agents that respond on WhatsApp.", idioma)}
           </p>
         </div>
       </header>

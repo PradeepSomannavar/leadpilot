@@ -147,15 +147,15 @@ export function LoseLeadDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t("Marcar como perdido")}</DialogTitle>
+          <DialogTitle>{t("Mark as lost")}</DialogTitle>
           <DialogDescription>
             {leadLabel && <span className="mb-1 block font-medium">{leadLabel}</span>}
-            {t("Informe o motivo. Essa informação ajuda a melhorar o funil.")}
+            {t("Enter the reason. This information helps improve the pipeline.")}
           </DialogDescription>
         </DialogHeader>
 
         <div className="grid gap-3">
-          <Label>{t("Motivo")}</Label>
+          <Label>{t("Reason")}</Label>
           <div className="grid grid-cols-1 gap-1.5">
             {opcoes.map((opcao) => (
               <label
@@ -175,12 +175,12 @@ export function LoseLeadDialog({
           </div>
           {reasonCode === OUTRO && (
             <div className="grid gap-1.5">
-              <Label htmlFor="lost-reason-other">{t("Detalhe (opcional)")}</Label>
+              <Label htmlFor="lost-reason-other">{t("Detail (optional)")}</Label>
               <Textarea
                 id="lost-reason-other"
                 value={otherText}
                 onChange={(e) => setOtherText(e.target.value)}
-                placeholder={t("Ex: Cliente desistiu por X motivo")}
+                placeholder={t("E.g.: Client backed out due to X reason")}
                 maxLength={MAX_LEN}
                 rows={3}
               />
@@ -196,7 +196,7 @@ export function LoseLeadDialog({
                     achar que são dois problemas.
                   */}
                   {t(
-                    "Esse motivo de perda não está na lista deste funil — escolha um dos motivos configurados.",
+                    "That loss reason isn't on this pipeline's list — choose one of the configured reasons.",
                   )}
                 </p>
               )}
@@ -214,7 +214,7 @@ export function LoseLeadDialog({
               {(funilConfigurado || outroRecusado) && (
                 <p className="text-xs text-muted-foreground">
                   {t(
-                    "Para usar um motivo que não está aqui, cadastre em CRM › Ver tudo em CRM › Etapas do funil.",
+                    "To use a reason that isn't here, add it in CRM › See all in CRM › Pipeline stages.",
                   )}
                 </p>
               )}
@@ -224,10 +224,10 @@ export function LoseLeadDialog({
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={emVoo}>
-            {t("Cancelar")}
+            {t("Cancel")}
           </Button>
           <Button onClick={handleSubmit} disabled={disabled}>
-            {emVoo ? t("Salvando...") : t("Confirmar")}
+            {emVoo ? t("Saving...") : t("Confirm")}
           </Button>
         </DialogFooter>
       </DialogContent>

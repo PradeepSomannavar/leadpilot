@@ -53,7 +53,7 @@ function dbComEtapas() {
     pipelines: [funilRow({ id: PIPE, name: "Funil comercial" })],
     stages: [
       etapa({ id: ETAPA_COMUM, name: "Triagem", position: 1000 }),
-      etapa({ id: ETAPA_PERDA, name: "Perdido", position: 2000, is_lost: true }),
+      etapa({ id: ETAPA_PERDA, name: "Lost", position: 2000, is_lost: true }),
     ],
   });
 }
@@ -73,9 +73,9 @@ describe("POST /api/v1/automation-rules — etapa de perda exige motivo (#4297)"
 
     expect(res.status).toBe(422);
     // A mensagem NOMEIA o campo — é ela que a tela mostra ao salvar.
-    expect(corpo.error.message).toContain("Motivo da perda");
-    expect(corpo.error.message).toContain("Perdido");
-    expect(corpo.error.details).toEqual({ campo: "Motivo da perda" });
+    expect(corpo.error.message).toContain("Loss reason");
+    expect(corpo.error.message).toContain("Lost");
+    expect(corpo.error.details).toEqual({ campo: "Loss reason" });
     expect(db.escritas).toEqual([]);
   });
 
@@ -120,7 +120,7 @@ describe("PATCH /api/v1/automation-rules/[id] — etapa de perda exige motivo (#
       pipelines: [funilRow({ id: PIPE, name: "Funil comercial" })],
       stages: [
         etapa({ id: ETAPA_COMUM, name: "Triagem", position: 1000 }),
-        etapa({ id: ETAPA_PERDA, name: "Perdido", position: 2000, is_lost: true }),
+        etapa({ id: ETAPA_PERDA, name: "Lost", position: 2000, is_lost: true }),
       ],
       automationRules: [
         {
@@ -154,8 +154,8 @@ describe("PATCH /api/v1/automation-rules/[id] — etapa de perda exige motivo (#
     const corpo = (await res.json()) as { error: { message: string; details?: unknown } };
 
     expect(res.status).toBe(422);
-    expect(corpo.error.message).toContain("Motivo da perda");
-    expect(corpo.error.details).toEqual({ campo: "Motivo da perda" });
+    expect(corpo.error.message).toContain("Loss reason");
+    expect(corpo.error.details).toEqual({ campo: "Loss reason" });
     expect(db.escritas).toEqual([]);
   });
 

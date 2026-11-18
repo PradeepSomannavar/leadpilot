@@ -10,15 +10,15 @@ const password=`Local-${randomUUID()}!`;
 async function insert(table:string,value:Record<string,unknown>) {
  const {data,error}=await db.from(table).insert(value).select("id").single(); if(error)throw error; return data.id as string;
 }
-async function login(page:Page,email:string){await page.goto("/login");await page.getByLabel(/e-?mail/i).fill(email);await page.getByLabel(/senha/i).fill(password);await page.getByRole("button",{name:"Entrar",exact:true}).click();await page.waitForURL(/\/app(\/|$)/,{timeout:60000});}
+async function login(page:Page,email:string){await page.goto("/login");await page.getByLabel(/e-?mail/i).fill(email);await page.getByLabel(/senha/i).fill(password);await page.getByRole("button",{name:"Log in",exact:true}).click();await page.waitForURL(/\/app(\/|$)/,{timeout:60000});}
 async function start(page:Page,org:string,readonly=false){
  await page.goto(`/admin/tenants/${org}`);
  await page.getByRole("button",{name:/Acompanhar/}).click();
- if(readonly)await page.getByLabel("Somente leitura",{exact:true}).check();
- await page.getByRole("button",{name:"Confirmar e entrar"}).click();
+ if(readonly)await page.getByLabel("Read only",{exact:true}).check();
+ await page.getByRole("button",{name:"Confirm and enter"}).click();
  await page.waitForURL("**/app/inbox");
 }
-async function end(page:Page){await page.getByRole("button",{name:"Sair do acompanhamento"}).click();await page.waitForURL("**/app/inbox");await expect(page.getByRole("button",{name:"Sair do acompanhamento"})).toHaveCount(0);}
+async function end(page:Page){await page.getByRole("button",{name:"Exit assist session"}).click();await page.waitForURL("**/app/inbox");await expect(page.getByRole("button",{name:"Exit assist session"})).toHaveCount(0);}
 
 test("suporte mantém identidade, opera B e encerra sem misturar A; readonly/expiração/revogação são reais",async({page,browser})=>{
  test.setTimeout(240000);
@@ -142,8 +142,8 @@ test("suporte mantém identidade, opera B e encerra sem misturar A; readonly/exp
   await expect(page.locator("[data-conversation-id]").getByText(`Contato A ${suffix}`,{exact:true})).toHaveCount(0);
   await other.reload();await expect(other.getByTestId("tenant-switcher")).toContainText(`Suporte A ${suffix}`);
   const members=await db.from("user_organizations").select("id").eq("organization_id",orgs[1]).eq("user_id",actor);expect(members.data).toEqual([]);
-  await page.goto(`/app/contacts/${contacts[1]}`);await page.getByRole("button",{name:"Editar",exact:true}).click();
-  await page.getByLabel("Nome",{exact:true}).fill(`Editado B ${suffix}`);await page.getByRole("button",{name:"Salvar",exact:true}).click();
+  await page.goto(`/app/contacts/${contacts[1]}`);await page.getByRole("button",{name:"Edit",exact:true}).click();
+  await page.getByLabel("Name",{exact:true}).fill(`Editado B ${suffix}`);await page.getByRole("button",{name:"Save",exact:true}).click();
   await expect.poll(async()=> (await db.from("contacts").select("name").eq("id",contacts[1]).single()).data?.name).toBe(`Editado B ${suffix}`);
   await expect.poll(async()=> (await db.from("api_audit_log").select("metadata,actor_user_id").eq("organization_id",orgs[1]).eq("actor_user_id",actor).eq("resource_id",contacts[1]).order("created_at",{ascending:false}).limit(1)).data?.[0]?.metadata?.support_session_id).toBeTruthy();
   await page.screenshot({path:"evidence/comunidade-360/suporte-full-edita-b.png"});
@@ -161,9 +161,9 @@ test("suporte mantém identidade, opera B e encerra sem misturar A; readonly/exp
   expect(receiverHits.filter(hit=>hit.startsWith("POST ")).length).toBe(3);
   // Formulário full já aberto não pode atravessar rebaixamento no servidor.
   await page.goto("/app/settings/tenant");
-  await page.getByLabel("Nome de exibição").fill("Alteração que deve ser recusada");
+  await page.getByLabel("Display name").fill("Alteração que deve ser recusada");
   const downgrade=await db.from("platform_admins").update({scope:"support_readonly"}).eq("user_id",actor);if(downgrade.error)throw downgrade.error;
-  await page.getByRole("button",{name:"Salvar",exact:true}).click();
+  await page.getByRole("button",{name:"Save",exact:true}).click();
   await expect(page.getByText(/Erro: forbidden/)).toBeVisible();
   expect((await db.from("organizations").select("display_name").eq("id",orgs[1]).single()).data?.display_name).toBe(`Suporte B ${suffix}`);
   await acknowledgeKnownAction(page,"/app/settings/tenant");
@@ -224,12 +224,12 @@ test("suporte mantém identidade, opera B e encerra sem misturar A; readonly/exp
   const otherReconnect=await other.request.post(`/api/v1/channel-sessions/${channels[0]}/reconnect`,{data:{}});
   expect(otherReconnect.status()).toBe(200);expect(receiverHits.slice(deliveredBefore).filter(hit=>hit.startsWith("POST "))).toHaveLength(3);
   const api=await page.request.patch(`/api/v1/contacts/${contacts[1]}`,{data:{name:"Forbidden"}});expect(api.status()).toBe(403);
-  const send=await page.request.post("/api/v1/messages",{data:{conversation_id:convs[1],content:"Não enviar"}});expect(send.status()).toBe(403);
+  const send=await page.request.post("/api/v1/messages",{data:{conversation_id:convs[1],content:"Don't send"}});expect(send.status()).toBe(403);
   const adminApi=await page.request.post(`/api/v1/admin/tenants/${orgs[1]}/suspend`,{data:{reason:"Teste de recusa readonly"}});expect(adminApi.status()).toBe(403);
   await page.screenshot({path:"evidence/comunidade-360/suporte-readonly-b.png"});
   const expire=await db.from("platform_support_sessions").update({expires_at:new Date(Date.now()-1000).toISOString()}).eq("actor_user_id",actor).is("ended_at",null);if(expire.error)throw expire.error;
   const stale=await page.request.patch(`/api/v1/contacts/${contacts[1]}`,{data:{name:"Forbidden expired"}});expect(stale.status()).toBe(403);
-  await page.reload();await page.waitForURL("**/support-ended");await expect(page.getByRole("heading",{name:"Encerre o acompanhamento para continuar"})).toBeVisible();
+  await page.reload();await page.waitForURL("**/support-ended");await expect(page.getByRole("heading",{name:"End the assist session to continue"})).toBeVisible();
   const revoke=await db.from("platform_admins").update({revoked_at:new Date().toISOString()}).eq("user_id",actor);if(revoke.error)throw revoke.error;
   await end(page);await expect(page.getByTestId("tenant-switcher")).toContainText(`Suporte A ${suffix}`);
   expect((await db.from("contacts").select("name").eq("id",contacts[0]).single()).data?.name).toBe(`Contato A ${suffix}`);

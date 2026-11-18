@@ -132,7 +132,7 @@ function payloadRico(comMensagens: boolean): ExportPayload {
       { id: "ps2", origem: "ferramenta_do_modelo", title: "t2", content: "por que", tentativas: "tentei", motivo_codigo: "duvida" },
       { id: "ps3", origem: "mcp_externo", title: "t3", content: "c3", tentativas: "y" },
       { id: "ps4", origem: "sistema", title: "t4", content: "c4", tentativas: "" },
-      { id: "ps5", title: "sem origem", content: "c5" },
+      { id: "ps5", title: "no source", content: "c5" },
     ],
     avisos_de_caso: [{ id: "av1", destino_mascarado: "+55***", erro_codigo: "E1", tentativas: 2, enviado_em: "2026-01-01" }],
     ai_agent_runs: [

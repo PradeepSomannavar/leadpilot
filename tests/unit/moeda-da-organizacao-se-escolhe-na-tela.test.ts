@@ -65,7 +65,7 @@ function adminFalso() {
 
 function entrada(over: Record<string, unknown> = {}) {
   return {
-    display_name: "Loja",
+    display_name: "Store",
     legal_name: "Loja SA",
     cnpj: null,
     timezone: "America/Sao_Paulo",

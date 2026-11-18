@@ -291,8 +291,8 @@ describe("a paginação por cursor `depois_de` (issue #1744)", () => {
   it("⭐ `proximo` nasce de `limite + 1` — há mais página, e o cursor aponta para o último VISTO", async () => {
     const { supabase } = db({
       linhas: [
-        { id: ID, starts_at: INICIO, title: "Consulta", ends_at: INICIO, time_zone: "America/Sao_Paulo", status: "confirmed", revision: 1 },
-        { id: "9a1f0000-0000-4000-8000-000000000002", starts_at: "2026-09-12T16:00:00.000Z", title: "Retorno", ends_at: "2026-09-12T16:30:00.000Z", time_zone: "America/Sao_Paulo", status: "confirmed", revision: 1 },
+        { id: ID, starts_at: INICIO, title: "Consultation", ends_at: INICIO, time_zone: "America/Sao_Paulo", status: "confirmed", revision: 1 },
+        { id: "9a1f0000-0000-4000-8000-000000000002", starts_at: "2026-09-12T16:00:00.000Z", title: "Follow-up", ends_at: "2026-09-12T16:30:00.000Z", time_zone: "America/Sao_Paulo", status: "confirmed", revision: 1 },
       ],
     });
 
@@ -315,7 +315,7 @@ describe("a paginação por cursor `depois_de` (issue #1744)", () => {
   it("quando a página ESGOTA, `proximo` é `null` — o integrante para de perguntar", async () => {
     const { supabase } = db({
       linhas: [
-        { id: ID, starts_at: INICIO, title: "Consulta", ends_at: INICIO, time_zone: "America/Sao_Paulo", status: "confirmed", revision: 1 },
+        { id: ID, starts_at: INICIO, title: "Consultation", ends_at: INICIO, time_zone: "America/Sao_Paulo", status: "confirmed", revision: 1 },
       ],
     });
 
@@ -343,7 +343,7 @@ describe("o que a resposta traz para um calendário desenhar (issue #1744)", () 
     contacts: { name: "Maria", display_name: "Maria Silva" },
     location_kind: "in_person",
     location_details: "Sala 2",
-    calendar_event_types: { id: "t-1", name: "Consulta", slug: "consulta" },
+    calendar_event_types: { id: "t-1", name: "Consultation", slug: "consulta" },
   };
 
   it("⭐ item com contato, tipo e local — o que o calendário mostra", async () => {
@@ -359,7 +359,7 @@ describe("o que a resposta traz para um calendário desenhar (issue #1744)", () 
     // `display_name` (o pushName do aparelho).
     expect(item.contatoNome).toBe("Maria");
     // O `id` é o que a tela usa para remarcar no tipo DO compromisso (#4507).
-    expect(item.tipo).toEqual({ id: "t-1", slug: "consulta", nome: "Consulta" });
+    expect(item.tipo).toEqual({ id: "t-1", slug: "consulta", nome: "Consultation" });
     expect(item.local).toEqual({ tipo: "in_person", descricao: "Sala 2" });
     expect(item.leadIds).toEqual([]);
   });

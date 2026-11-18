@@ -27,7 +27,7 @@ import { flowGraphSchema } from "@/lib/followup/graph-schema";
  * muda com o idioma da sessão lá, e este aqui é o que o consumidor da API lê.
  */
 export const MENSAGEM_SEM_NUMERO_CONECTADO =
-  "Conecte um número de WhatsApp antes de iniciar o follow-up.";
+  "Connect a WhatsApp number before starting the follow-up.";
 
 export const ENROLLMENT_LIST_COLUMNS =
   "id, pointer_id, version_id, contact_id, status, current_node_id, next_eval_at, outcome, started_at, completed_at, updated_at";
@@ -64,7 +64,7 @@ export async function enrollFollowupFlow(
     .eq("id", pointerId)
     .maybeSingle();
   if (pointerErr) return { ok: false, code: "internal_error", message: pointerErr.message, status: 500 };
-  if (!pointer) return { ok: false, code: "not_found", message: "Fluxo não encontrado.", status: 404 };
+  if (!pointer) return { ok: false, code: "not_found", message: "Flow not found.", status: 404 };
   // Roteiro de atendimento não se inscreve pelo relógio: ele começa no turno do
   // agente (palavra-gatilho ou roteador). O banco recusaria a linha
   // (`trg_enrollment_superficie_coerente`); aqui a recusa vira mensagem legível.
@@ -93,7 +93,7 @@ export async function enrollFollowupFlow(
     .eq("id", contactId)
     .maybeSingle();
   if (contactErr) return { ok: false, code: "internal_error", message: contactErr.message, status: 500 };
-  if (!contact) return { ok: false, code: "not_found", message: "Contato não encontrado.", status: 404 };
+  if (!contact) return { ok: false, code: "not_found", message: "Contact not found.", status: 404 };
 
   const { data: version, error: versionErr } = await supabase
     .from("followup_flow_versions")
@@ -125,7 +125,7 @@ export async function enrollFollowupFlow(
       .eq("id", input.agentId)
       .maybeSingle();
     if (agentErr) return { ok: false, code: "internal_error", message: agentErr.message, status: 500 };
-    if (!agent) return { ok: false, code: "not_found", message: "Agente não encontrado.", status: 404 };
+    if (!agent) return { ok: false, code: "not_found", message: "Agent not found.", status: 404 };
     agentId = input.agentId;
   } else {
     agentId = await resolveAgentForAutomaticTrigger(

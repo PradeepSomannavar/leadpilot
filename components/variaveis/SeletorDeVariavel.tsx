@@ -119,20 +119,20 @@ export function SeletorDeVariavel({
     <Popover open={aberto} onOpenChange={setAberto}>
       <PopoverTrigger asChild>
         <Button type="button" variant="secondary" size="sm">
-          {rotulo ?? t("Inserir variável")}
+          {rotulo ?? t("Insert variable")}
           <ChevronDown className="ml-1 h-3 w-3" aria-hidden />
         </Button>
       </PopoverTrigger>
       {/* A lista abre num diálogo (Radix): sem nome, o leitor de tela anuncia só
           "diálogo". Cada grupo vira `group` com o título que já está na tela. */}
-      <PopoverContent align="start" className="w-80 p-2" aria-label={t("Inserir variável")}>
+      <PopoverContent align="start" className="w-80 p-2" aria-label={t("Insert variable")}>
         <div className="relative mb-2">
           <Search className="absolute top-2.5 left-2 h-3.5 w-3.5 text-muted-foreground" aria-hidden />
           <Input
             value={busca}
             onChange={(e) => setBusca(e.target.value)}
-            placeholder={t("Buscar variável")}
-            aria-label={t("Buscar variável")}
+            placeholder={t("Search variable")}
+            aria-label={t("Search variable")}
             className="h-8 pl-7"
           />
         </div>
@@ -172,7 +172,7 @@ export function SeletorDeVariavel({
           ))}
           {grupos.length === 0 && (
             <p className="px-2 py-1 text-xs text-muted-foreground">
-              {t("Nenhuma variável encontrada")}
+              {t("No variable found")}
             </p>
           )}
         </div>

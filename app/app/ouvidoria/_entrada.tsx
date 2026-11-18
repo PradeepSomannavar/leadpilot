@@ -47,11 +47,11 @@ export function EntradaDaOuvidoria({ ligada }: { ligada: boolean }) {
           onCheckedChange={(v) => void trocar(v)}
           disabled={salvando}
         />
-        <Label htmlFor="ouvidoria_ativa">{t("Receber manifestações nesta empresa")}</Label>
+        <Label htmlFor="ouvidoria_ativa">{t("Receive submissions in this company")}</Label>
       </div>
       {erro && (
         <p role="alert" className="text-sm text-destructive">
-          {t("Não foi possível salvar. Tente de novo.")}
+          {t("Couldn't save. Try again.")}
         </p>
       )}
     </div>

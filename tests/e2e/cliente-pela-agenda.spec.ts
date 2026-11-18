@@ -100,7 +100,7 @@ async function entrar(page: Page, email: string) {
   await page.goto("/login");
   await page.getByLabel(/e-?mail/i).fill(email);
   await page.getByLabel(/senha/i).fill(senha);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app(?:\/|$)/, { timeout: 60_000 });
 }
 
@@ -178,7 +178,7 @@ test("ligar 'Clientes pela agenda' transforma quem tem horário marcado em clien
   // desligada que etiquetasse apareceria.
   await page.goto("/app/contacts");
   await expect(linhaDoContato(page)).toBeVisible({ timeout: 30_000 });
-  await expect(linhaDoContato(page).getByText("Cliente", { exact: true })).toHaveCount(0);
+  await expect(linhaDoContato(page).getByText("Client", { exact: true })).toHaveCount(0);
   const tagsDesligada = await celulaDeTags(page);
   await expect(tagsDesligada).toBeVisible();
   await expect(tagsDesligada.getByText("cliente", { exact: true })).toHaveCount(0);
@@ -187,13 +187,13 @@ test("ligar 'Clientes pela agenda' transforma quem tem horário marcado em clien
   await page.goto(`/app/contacts/${f.contato}`);
   await expect(page.getByRole("heading", { name: "Bruna Tatuada" })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText("cliente", { exact: true })).toHaveCount(0);
-  await expect(page.getByText("Cliente desde")).toHaveCount(0);
+  await expect(page.getByText("Client since")).toHaveCount(0);
 
   // ── 3 · a porta: Configurações › Tipos de agendamento ───────────────────
   await page.goto("/app/settings");
   await page.getByRole("link", { name: /Tipos de agendamento/ }).first().click();
   await expect(page).toHaveURL(/\/app\/settings\/tenant\/agenda/, { timeout: 30_000 });
-  await page.getByText("Regras gerais da agenda", { exact: true }).click();
+  await page.getByText("General calendar rules", { exact: true }).click();
   const secao = page.getByTestId("cliente-pela-agenda");
   await expect(secao).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId("cliente-pela-agenda-estado")).toContainText("Desligado:");
@@ -201,13 +201,13 @@ test("ligar 'Clientes pela agenda' transforma quem tem horário marcado em clien
   await evidencia(page, info, "2-regra-desligada");
 
   await page.getByTestId("cliente-pela-agenda-interruptor").click();
-  await expect(page.getByRole("alertdialog")).toContainText("Ligar clientes pela agenda?");
+  await expect(page.getByRole("alertdialog")).toContainText("Turn on clients by calendar?");
   await expect(page.getByRole("alertdialog")).toContainText("Desligar depois não tira a etiqueta de ninguém.");
   await evidencia(page, info, "3-confirmacao");
   await page.getByTestId("cliente-pela-agenda-confirmar").click();
 
   await expect(page.getByTestId("cliente-pela-agenda-resultado")).toHaveText(
-    "1 contato ganhou a etiqueta “cliente”.",
+    "1 contact got the “client” tag.",
     { timeout: 30_000 },
   );
   await expect(page.getByTestId("cliente-pela-agenda-estado")).toContainText("Ligado:");
@@ -225,7 +225,7 @@ test("ligar 'Clientes pela agenda' transforma quem tem horário marcado em clien
 
   // ── 4 · ligada: selo, filtro, ficha e funil ─────────────────────────────
   await page.goto("/app/contacts");
-  await expect(linhaDoContato(page).getByText("Cliente", { exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(linhaDoContato(page).getByText("Client", { exact: true })).toBeVisible({ timeout: 30_000 });
   await page.getByRole("button", { name: /^Tag:/ }).click();
   // Checkbox (#1274): marca e NÃO fecha o menu; fecha-se para o gatilho sair
   // do aria-hidden que o Radix põe no resto da página.
@@ -257,7 +257,7 @@ test("ligar 'Clientes pela agenda' transforma quem tem horário marcado em clien
   expect(new Date(inicio).getTime(), "controle: o horário é mesmo futuro").toBeGreaterThan(Date.now());
 
   await page.goto(`/app/contacts/${f.contato}`);
-  await expect(page.getByText("Cliente desde")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("Client since")).toBeVisible({ timeout: 30_000 });
   // O mesmo `dd/MM/yyyy` no fuso do navegador que a ficha usa.
   const [diaCombinado, diaDoHorario] = await page.evaluate(
     ([a, b]) =>
@@ -268,7 +268,7 @@ test("ligar 'Clientes pela agenda' transforma quem tem horário marcado em clien
       }),
     [desde!, inicio] as const,
   );
-  const fichaDeCliente = page.getByText("Cliente desde").locator("xpath=..");
+  const fichaDeCliente = page.getByText("Client since").locator("xpath=..");
   await expect(fichaDeCliente).toContainText(diaCombinado!);
   await expect(fichaDeCliente).not.toContainText(diaDoHorario!);
   await evidencia(page, info, "6-ficha-cliente-desde");
@@ -281,7 +281,7 @@ test("ligar 'Clientes pela agenda' transforma quem tem horário marcado em clien
   // evidência capturada era o esqueleto, com o botão já no DOM).
   const botaoDeClientes = page.locator('[data-testid^="clientes-"]').first();
   await expect(botaoDeClientes).toBeVisible({ timeout: 60_000 });
-  await expect(botaoDeClientes).toContainText("Funil de clientes");
+  await expect(botaoDeClientes).toContainText("Client pipeline");
   await expect(page.getByTestId("funis-rodape-clientes")).toBeVisible();
   await expect(page.getByTestId("funis-rodape-clientes")).toContainText(
     "Quem já tem atendimento marcado entra pelo funil de clientes.",
@@ -297,12 +297,12 @@ test("ligar 'Clientes pela agenda' transforma quem tem horário marcado em clien
   );
   await botaoDeClientes.click();
   expect((await marcouOFunil).ok(), "marcar o funil de clientes foi recusado").toBe(true);
-  await expect(page.getByTestId(`clientes-${idDoFunil}`)).toContainText("Deixar de ser funil de clientes");
+  await expect(page.getByTestId(`clientes-${idDoFunil}`)).toContainText("Stop being the client pipeline");
 
   await page.reload();
   const botaoRecarregado = page.getByTestId(`clientes-${idDoFunil}`);
   await expect(botaoRecarregado).toBeVisible({ timeout: 60_000 });
-  await expect(botaoRecarregado).toContainText("Deixar de ser funil de clientes");
-  await expect(page.getByTestId(`abrir-${idDoFunil}`).getByText("Clientes", { exact: true })).toBeVisible();
+  await expect(botaoRecarregado).toContainText("Stop being the client pipeline");
+  await expect(page.getByTestId(`abrir-${idDoFunil}`).getByText("Clients", { exact: true })).toBeVisible();
   await evidencia(page, info, "7-funis-com-funil-de-clientes");
 });

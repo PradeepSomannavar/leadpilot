@@ -38,7 +38,7 @@ export async function POST(
   const t = (texto: string) => traduzir(texto, authz.user.idioma);
   const { user: authUser, org: activeOrg } = authz;
   if (targetUserId === authUser.id) {
-    return fail("state_conflict", t("Não é possível revogar o próprio acesso."), 409, { requestId });
+    return fail("state_conflict", t("You can't revoke your own access."), 409, { requestId });
   }
 
   const supabase = await createClient();
@@ -50,7 +50,7 @@ export async function POST(
     .eq("user_id", targetUserId)
     .maybeSingle();
   if (fetchErr) return fail("internal_error", fetchErr.message, 500, { requestId });
-  if (!target) return fail("not_found", t("Membro não encontrado."), 404, { requestId });
+  if (!target) return fail("not_found", t("Member not found."), 404, { requestId });
   if (target.revoked_at) {
     return ok({ user_id: targetUserId, already_revoked: true }, { requestId });
   }
@@ -66,7 +66,7 @@ export async function POST(
     if ((count ?? 0) <= 1) {
       return fail(
         "state_conflict",
-        t("Não é possível revogar o último admin do tenant."),
+        t("You can't remove the tenant's last admin."),
         409,
         { requestId },
       );
@@ -131,7 +131,7 @@ export async function POST(
         contactId: conv.contact_id,
         tipo: "conversation_released",
         actor: { type: "user", id: authUser.id, role: authz.org.role },
-        motivo: "Atendente revogado da organização",
+        motivo: "Agent removed from the organization",
       });
     }
   }

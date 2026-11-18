@@ -21,7 +21,7 @@ describe("rótulos das variáveis", () => {
   });
 
   it("variável conhecida devolve o nome do vocabulário", () => {
-    expect(rotuloDaVariavel("scope.property_filters")).toBe("Filtros de busca de imóveis");
+    expect(rotuloDaVariavel("scope.property_filters")).toBe("Property search filters");
   });
 
   it("diz onde cada variável se preenche", () => {

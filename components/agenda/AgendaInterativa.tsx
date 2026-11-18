@@ -270,9 +270,9 @@ export function AgendaInterativa({
       // toast e a tela fica sem registro de que a remarcação não valeu.
       setOtimista(null);
       setRecusa(
-        t("A remarcação não foi aceita — o compromisso voltou para {data}.").replace(
+        t("The reschedule wasn't accepted — the appointment reverted to {data}.").replace(
           "{data}",
-          format(dataDeParede(new Date(antes.comeca), fuso), t("EEEE, d 'de' MMMM 'às' HH:mm"), {
+          format(dataDeParede(new Date(antes.comeca), fuso), t("EEEE, MMMM d, HH:mm"), {
             locale: localeDaData,
           }),
         ),
@@ -281,18 +281,18 @@ export function AgendaInterativa({
   }, [agendamentos, pendente, remarcar, localeDaData, t, fuso]);
 
   const nomeDoPendente = pendente
-    ? (agendamentos.find((a) => a.id === pendente.id)?.titulo ?? t("o compromisso"))
+    ? (agendamentos.find((a) => a.id === pendente.id)?.titulo ?? t("the appointment"))
     : "";
 
   return (
     <div className={cn("flex min-h-0 flex-col gap-2", className)}>
-      {horarios?.google_cobertura_parcial && <p role="status" className="text-xs text-warning">{t("Ocupação do Google ainda não verificada neste período.")}</p>}
+      {horarios?.google_cobertura_parcial && <p role="status" className="text-xs text-warning">{t("Google's availability hasn't been checked for this period yet.")}</p>}
       {tipos.length > 1 && (
         <div
           data-testid="tipo-da-grade"
           className="flex flex-wrap items-center gap-1.5 text-xs text-text-muted"
         >
-          <span className="shrink-0">{t("Horários livres de")}</span>
+          <span className="shrink-0">{t("Free time slots for")}</span>
           {tipos.map((t) => (
             <button
               key={t.id}
@@ -334,17 +334,17 @@ export function AgendaInterativa({
                 {/* Sem "Você": esta grade é a de quem a agenda mostra, que não é
                     necessariamente quem está logado (o atendente abre a agenda
                     da dona). Quem é, o cabeçalho acima já nomeia. */}
-                {t("A jornada de atendimento ainda não foi publicada.")}
+                {t("The support schedule hasn't been published yet.")}
               </span>{" "}
-              {t("Sem eles ninguém consegue marcar clicando na grade — nem você, nem o agente.")}
+              {t("Without them, no one can book by clicking the grid — not you, not the agent.")}
             </>
           ) : motivo === "erro" ? (
             <>
-              <span className="font-semibold text-text">{t("Não consegui carregar os horários.")}</span> {t("Os blocos ficam bloqueados até eu conseguir — é mais seguro que oferecer um horário que talvez não exista.")}
+              <span className="font-semibold text-text">{t("I couldn't load the time slots.")}</span> {t("The blocks stay locked until I can load them — it's safer than offering a time slot that might not exist.")}
             </>
           ) : (
             <>
-              <span className="font-semibold text-text">{t("Nenhum horário livre neste período.")}</span> {t("Os blocos vazios continuam aqui, e o que estiver publicado fica clicável.")}
+              <span className="font-semibold text-text">{t("No available time slots in this period.")}</span> {t("Empty blocks stay here, and whatever is published becomes clickable.")}
             </>
           )}
         </div>
@@ -360,20 +360,20 @@ export function AgendaInterativa({
           className="flex flex-wrap items-center justify-between gap-2 rounded-sm border border-accent/50 bg-accent-soft px-3 py-2"
         >
           <p className="text-xs leading-4 text-text">
-            {t("Remarcar")} <span className="font-semibold">{nomeDoPendente}</span> {t("para")}{" "}
+            {t("Reschedule")} <span className="font-semibold">{nomeDoPendente}</span> {t("to")}{" "}
             <span className="font-semibold">
-              {format(dataDeParede(new Date(pendente.instante), fuso), t("EEEE, d 'de' MMMM 'às' HH:mm"), {
+              {format(dataDeParede(new Date(pendente.instante), fuso), t("EEEE, MMMM d, HH:mm"), {
                 locale: localeDaData,
               })}
             </span>
-            {t("? Quem foi atendido recebe o aviso da mudança.")}
+            {t("? The person who was helped gets notified of the change.")}
           </p>
           <div className="flex shrink-0 gap-2">
             <Button variant="ghost" size="sm" onClick={() => setPendente(null)}>
-              {t("Cancelar")}
+              {t("Cancel")}
             </Button>
             <Button size="sm" data-testid="confirmar-remarcacao-botao" onClick={confirmar}>
-              {t("Remarcar")}
+              {t("Reschedule")}
             </Button>
           </div>
         </div>
@@ -391,7 +391,7 @@ export function AgendaInterativa({
             onClick={() => setRecusa(null)}
             className="shrink-0 text-xs font-medium text-text-muted underline underline-offset-2 hover:text-text"
           >
-            {t("Entendi")}
+            {t("Got it")}
           </button>
         </div>
       )}
@@ -441,7 +441,7 @@ export function AgendaInterativa({
                     // está na disponibilidade publicada. Remarcar assim mesmo
                     // criaria um compromisso que o motor não teria oferecido.
                     setPendente(null);
-                    setRecusa(t("Não dá para remarcar para esse horário — {motivo}.").replace("{motivo}", t(razao)));
+                    setRecusa(t("Can't reschedule to that time — {motivo}.").replace("{motivo}", t(razao)));
                     return;
                   }
                   setRecusa(null);

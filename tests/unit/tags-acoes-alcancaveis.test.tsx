@@ -40,7 +40,7 @@ function montar() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <PainelDeTags tags={[VIP]} idioma="pt-BR" />
+      <PainelDeTags tags={[VIP]} idioma="en" />
     </QueryClientProvider>,
   );
 }
@@ -56,7 +56,7 @@ describe("painel de etiquetas no celular", () => {
 
   it("Leads, Conversas e Regras saem abaixo de md, cabeçalho e célula", () => {
     montar();
-    for (const nome of ["Leads", "Conversas", "Regras de agente"]) {
+    for (const nome of ["Leads", "Conversations", "Agent rules"]) {
       expect(screen.getByRole("columnheader", { name: nome })).toHaveClass("max-md:hidden");
     }
     const celulas = screen.getAllByRole("cell");
@@ -69,6 +69,6 @@ describe("painel de etiquetas no celular", () => {
       true,
       false,
     ]);
-    expect(screen.getByRole("button", { name: "Excluir" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Delete" })).toBeInTheDocument();
   });
 });

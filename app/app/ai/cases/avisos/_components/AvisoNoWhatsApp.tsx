@@ -84,7 +84,7 @@ import { EntregasDoAviso } from "./EntregasDoAviso";
  */
 const FRASE_EXTRA_DO_TESTE = {
   espacamento:
-    "Este número mandou uma mensagem agora há pouco. O WhatsApp exige um intervalo entre elas — tente de novo em alguns segundos.",
+    "This number sent a message just now. WhatsApp requires an interval between them — try again in a few seconds.",
 } as const;
 
 const RASCUNHO_VAZIO = {
@@ -196,7 +196,7 @@ export function AvisoNoWhatsApp() {
         <WarningOctagon className="mt-0.5 h-5 w-5 shrink-0 text-destructive" weight="duotone" />
         <p className="text-sm">
           {t(
-            "Não foi possível abrir esta tela agora. Atualize a página; se continuar, avise quem instalou o sistema.",
+            "Couldn't open this screen right now. Refresh the page; if it keeps happening, let whoever installed the system know.",
           )}
         </p>
       </Card>
@@ -221,12 +221,12 @@ export function AvisoNoWhatsApp() {
           por resposta do cliente, e a fronteira vencida é o caso em que ele não sai. */}
       <p className="text-xs text-muted-foreground">
         {t(
-          "O aviso sai quando o assistente abre o caso e sai de novo quando ele registra a resposta do cliente ao que a equipe perguntou. Se a conversa foi reaberta ou o próximo passo mudou nesse meio-tempo, esse segundo aviso não sai: o caso volta a esperar você e a cobrança segue pela Central de alertas.",
+          "The alert goes out when the assistant opens the case and again when it records the client's reply to what the team asked. If the conversation was reopened or the next step changed in the meantime, this second alert doesn't go out: the case goes back to waiting for you and follow-up continues in the Notification center.",
         )}
       </p>
       <p className="text-xs text-muted-foreground">
         {t(
-          "Nas transferências para atendimento humano, há uma tentativa de aviso por episódio, sem resumo da conversa. Depois de retomar o atendimento automático, uma nova transferência pode gerar outro aviso. Consulte o resultado na Central de alertas; responda ao cliente pelo CRM.",
+          "On handoffs to human support, there's one alert attempt per episode, without a conversation summary. After automatic support resumes, a new handoff can trigger another alert. Check the result in the Alert center; reply to the customer through the CRM.",
         )}
       </p>
 
@@ -336,7 +336,7 @@ function FormularioDoAviso({ estado }: { estado: EstadoDoAviso }) {
         ...(confirma ? { confirma_contato: true } : {}),
       });
       setConfirmarContato(null);
-      toast.success(t("Aviso salvo."));
+      toast.success(t("Alert saved."));
     } catch (erro) {
       if (erro instanceof ApiError && erro.code === "aviso_numero_de_cliente") {
         setConfirmarContato(erro.message);
@@ -345,7 +345,7 @@ function FormularioDoAviso({ estado }: { estado: EstadoDoAviso }) {
       toast.error(
         erro instanceof ApiError
           ? erro.message
-          : t("Não foi possível salvar o aviso. Tente de novo."),
+          : t("Couldn't save the alert. Try again."),
       );
     }
   }
@@ -354,7 +354,7 @@ function FormularioDoAviso({ estado }: { estado: EstadoDoAviso }) {
     try {
       const r = await testar.mutateAsync();
       if (r.enviado) {
-        toast.success(t("Aviso de teste enviado. Confira o WhatsApp desse número."));
+        toast.success(t("Test alert sent. Check the WhatsApp for that number."));
         return;
       }
       const codigo = r.codigo;
@@ -364,10 +364,10 @@ function FormularioDoAviso({ estado }: { estado: EstadoDoAviso }) {
           : codigo && codigo in FRASE_DO_ERRO_DO_AVISO
             ? FRASE_DO_ERRO_DO_AVISO[codigo as keyof typeof FRASE_DO_ERRO_DO_AVISO]
             : null;
-      toast.error(frase ? t(frase) : t("O aviso de teste não saiu."));
+      toast.error(frase ? t(frase) : t("The test alert didn't go out."));
     } catch (erro) {
       toast.error(
-        erro instanceof ApiError ? erro.message : t("Não foi possível mandar o teste agora."),
+        erro instanceof ApiError ? erro.message : t("Couldn't send the test right now."),
       );
     }
   }
@@ -376,12 +376,12 @@ function FormularioDoAviso({ estado }: { estado: EstadoDoAviso }) {
     try {
       await remover.mutateAsync();
       setConfirmarRemocao(false);
-      toast.success(t("Destinatário removido."));
+      toast.success(t("Recipient removed."));
     } catch (erro) {
       toast.error(
         erro instanceof ApiError
           ? erro.message
-          : t("Não foi possível remover o destinatário. Tente de novo."),
+          : t("We couldn't remove the recipient. Try again."),
       );
     }
   }
@@ -389,7 +389,7 @@ function FormularioDoAviso({ estado }: { estado: EstadoDoAviso }) {
   return (
     <Card className="flex flex-col gap-4 p-4">
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="conexao">{t("Conexão que envia os avisos")}</Label>
+        <Label htmlFor="conexao">{t("Connection that sends alerts")}</Label>
         <Select
           value={rascunho.canal}
           onValueChange={(v) =>
@@ -402,32 +402,32 @@ function FormularioDoAviso({ estado }: { estado: EstadoDoAviso }) {
           disabled={oferecidas.length === 0}
         >
           <SelectTrigger id="conexao" className="w-full sm:w-96">
-            <SelectValue placeholder={t("Escolha um número conectado")} />
+            <SelectValue placeholder={t("Choose a connected number")} />
           </SelectTrigger>
           <SelectContent>
             {oferecidas.map((c) => (
               <SelectItem key={c.id} value={c.id}>
-                {c.aceitaMensagemLivre ? c.nome : `${c.nome} · ${t("só modelo aprovado")}`}
+                {c.aceitaMensagemLivre ? c.nome : `${c.nome} · ${t("approved templates only")}`}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
         <p className="text-xs text-muted-foreground">
           {t(
-            "Aparecem aqui os números que mandam mensagem a qualquer hora e os números oficiais que já têm um modelo aprovado com uma variável.",
+            "Listed here are the numbers that can send a message at any time and the official numbers that already have an approved template with one variable.",
           )}
         </p>
       </div>
 
       {precisaModelo ? (
         <div className="flex flex-col gap-1.5" data-testid="bloco-do-modelo">
-          <Label htmlFor="modelo">{t("Modelo aprovado que leva o aviso")}</Label>
+          <Label htmlFor="modelo">{t("Approved template that carries the alert")}</Label>
           <Select
             value={rascunho.modelo}
             onValueChange={(v) => setRascunho((r) => ({ ...r, modelo: v }))}
           >
             <SelectTrigger id="modelo" className="w-full sm:w-96">
-              <SelectValue placeholder={t("Escolha um modelo aprovado")} />
+              <SelectValue placeholder={t("Choose an approved template")} />
             </SelectTrigger>
             <SelectContent>
               {modelosDaConexao.map((m) => (
@@ -440,7 +440,7 @@ function FormularioDoAviso({ estado }: { estado: EstadoDoAviso }) {
           {modelosDaConexao.length === 0 ? (
             <p className="text-xs text-destructive" data-testid="conexao-sem-modelo">
               {t(
-                "Esta conexão não tem nenhum modelo aprovado com uma variável. Crie um na aba de modelos do número, em Conexões, ou escolha outra conexão.",
+                "This connection has no approved template with one variable. Create one in the number's templates tab, under Connections, or choose another connection.",
               )}
             </p>
           ) : null}
@@ -454,14 +454,14 @@ function FormularioDoAviso({ estado }: { estado: EstadoDoAviso }) {
           ) : null}
           <p className="text-xs text-muted-foreground">
             {t(
-              "Fora das 24 horas este número só manda modelo aprovado. O aviso vai dentro dele, numa linha só, no lugar da variável. Cada aviso é uma mensagem cobrada pela plataforma do número oficial.",
+              "Outside the 24-hour window this number only sends approved templates. The alert goes inside it, on a single line, in place of the variable. Each alert is a message charged by the official number's platform.",
             )}
           </p>
         </div>
       ) : null}
 
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="telefone">{t("Número que recebe os avisos")}</Label>
+        <Label htmlFor="telefone">{t("Number that receives alerts")}</Label>
         <Input
           id="telefone"
           inputMode="tel"
@@ -476,12 +476,12 @@ function FormularioDoAviso({ estado }: { estado: EstadoDoAviso }) {
         <p className="text-xs text-muted-foreground">
           {/* A explicação brasileira fica para o Brasil; fora dele, o exemplo do país da organização. */}
           {noBrasil
-            ? t("Comece pelo código do país. Um celular do Brasil fica assim: +55, DDD e o número.")
-            : t("Comece pelo código do país, por exemplo {exemplo}.").replace("{exemplo}", () => telefoneExemplo)}
+            ? t("Start with the country code. A cell phone number in Brazil looks like this: +55, area code, and the number.")
+            : t("Start with the country code, for example {exemplo}.").replace("{exemplo}", () => telefoneExemplo)}
         </p>
         {rascunho.telefone !== "" && !telefoneOk ? (
           <p className="text-xs text-destructive" data-testid="telefone-invalido">
-            {t("Esse número ainda não está completo.")}
+            {t("This number isn't complete yet.")}
           </p>
         ) : null}
       </div>
@@ -491,7 +491,7 @@ function FormularioDoAviso({ estado }: { estado: EstadoDoAviso }) {
           acima: em `fixo` ele é o destinatário; em `responsavel` ele é o último
           recurso. Ler o número sem saber disso é ler a tela errado. */}
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="destino-modo">{t("Quem recebe os avisos")}</Label>
+        <Label htmlFor="destino-modo">{t("Who receives the alerts")}</Label>
         <Select
           value={rascunho.destinoModo}
           onValueChange={(v) =>
@@ -502,25 +502,25 @@ function FormularioDoAviso({ estado }: { estado: EstadoDoAviso }) {
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="fixo">{t("Sempre o número da empresa")}</SelectItem>
-            <SelectItem value="responsavel">{t("Quem está com o atendimento")}</SelectItem>
+            <SelectItem value="fixo">{t("Always the company number")}</SelectItem>
+            <SelectItem value="responsavel">{t("Whoever has the conversation")}</SelectItem>
           </SelectContent>
         </Select>
         <p className="text-xs text-muted-foreground">
           {rascunho.destinoModo === "responsavel"
             ? t(
-                "O aviso vai para quem está com a conversa; se essa pessoa não tiver WhatsApp cadastrado, para quem é dono do negócio; depois, para o dono da carteira do contato. Se ninguém tiver, vai para o número acima.",
+                "The alert goes to whoever has the conversation; if that person has no WhatsApp on file, to the deal owner; then to the contact's portfolio owner. If nobody has one, it goes to the number above.",
               )
-            : t("Todo aviso vai para o número acima, como sempre foi.")}
+            : t("Every alert goes to the number above, as it always has.")}
         </p>
       </div>
 
       {rascunho.destinoModo === "responsavel" ? (
         <div className="flex flex-col gap-2 rounded-lg border p-3" data-testid="whatsapp-da-equipe">
-          <p className="text-sm font-medium">{t("WhatsApp de cada pessoa da equipe")}</p>
+          <p className="text-sm font-medium">{t("Each team member's WhatsApp")}</p>
           <p className="text-xs text-muted-foreground">
             {t(
-              "É este número que recebe o aviso quando a pessoa é a responsável. Sem número, ela é pulada — o aviso não fica sem destinatário.",
+              "This is the number that receives the alert when the person is the owner. Without a number, they're skipped — the alert doesn't go without a recipient.",
             )}
           </p>
           <p
@@ -528,18 +528,18 @@ function FormularioDoAviso({ estado }: { estado: EstadoDoAviso }) {
             data-testid="membro-que-tambem-e-cliente"
           >
             {t(
-              "A pessoa pode ser cliente da própria empresa — a equipe que viaja pela própria agência, por exemplo. Nesse caso o número ainda recebe o aviso e continua entrando no CRM: diferente de um número interno, que deixa de virar atendimento.",
+              "The person may be a customer of the company itself — the team that travels through the agency, for example. In that case the number still receives the alert and keeps coming into the CRM: unlike an internal number, which stops turning into a conversation.",
             )}
           </p>
           {equipeIndisponivel ? (
             <p className="text-xs text-destructive" data-testid="equipe-indisponivel">
               {t(
-                "Não foi possível ler os números da equipe agora. Atualize a página antes de salvar: sem eles a tela não sabe para quem os avisos vão.",
+                "We couldn't read the team's numbers right now. Refresh the page before saving: without them the screen doesn't know who the alerts go to.",
               )}
             </p>
           ) : equipe.length === 0 ? (
             <p className="text-xs text-muted-foreground">
-              {t("Ainda não há outras pessoas nesta organização.")}
+              {t("There are no other people in this organization yet.")}
             </p>
           ) : (
             equipe.map((membro) => {
@@ -551,7 +551,7 @@ function FormularioDoAviso({ estado }: { estado: EstadoDoAviso }) {
                   className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3"
                 >
                   <span className="w-full truncate text-sm sm:w-44">
-                    {membro.nome ?? t("Sem nome")}
+                    {membro.nome ?? t("No name")}
                   </span>
                   <Input
                     inputMode="tel"
@@ -572,7 +572,7 @@ function FormularioDoAviso({ estado }: { estado: EstadoDoAviso }) {
                   />
                   {ok ? null : (
                     <span className="text-xs text-destructive">
-                      {t("Esse número ainda não está completo.")}
+                      {t("This number isn't complete yet.")}
                     </span>
                   )}
                 </div>
@@ -582,7 +582,7 @@ function FormularioDoAviso({ estado }: { estado: EstadoDoAviso }) {
           {comNumero === 0 ? (
             <p className="text-xs text-muted-foreground">
               {t(
-                "Ninguém da equipe tem WhatsApp cadastrado: os avisos vão continuar saindo para o número acima.",
+                "Nobody on the team has WhatsApp on file: alerts will keep going to the number above.",
               )}
             </p>
           ) : null}
@@ -595,25 +595,25 @@ function FormularioDoAviso({ estado }: { estado: EstadoDoAviso }) {
           checked={rascunho.respostaWhatsappHabilitada}
           disabled={!jaSalvo || salvar.isPending}
           onCheckedChange={(v) => setRascunho((r) => ({ ...r, respostaWhatsappHabilitada: v }))}
-          aria-label={t("Responder casos por este WhatsApp")}
+          aria-label={t("Reply to cases from this WhatsApp")}
         />
         <div className="space-y-1">
           <Label htmlFor="resposta-whatsapp-habilitada" className="text-sm font-medium">
-            {t("Responder casos por este WhatsApp")}
+            {t("Reply to cases from this WhatsApp")}
           </Label>
           <p className="text-xs text-muted-foreground">
-            {t("Permite usar RESPONDER ou PERGUNTAR no número que recebe os avisos. Desligado por padrão.")}
+            {t("Lets the number that receives the alerts use RESPONDER or PERGUNTAR. Off by default.")}
           </p>
         </div>
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="rotulo">{t("Como chamar esse número (opcional)")}</Label>
+        <Label htmlFor="rotulo">{t("What to call this number (optional)")}</Label>
         <Input
           id="rotulo"
           className="w-full sm:w-72"
           maxLength={60}
-          placeholder={t("Plantão da Ana")}
+          placeholder={t("Ana's on-call shift")}
           value={rascunho.rotulo}
           onChange={(e) => setRascunho((r) => ({ ...r, rotulo: e.target.value }))}
         />
@@ -625,15 +625,15 @@ function FormularioDoAviso({ estado }: { estado: EstadoDoAviso }) {
           checked={rascunho.ligado}
           disabled={!podeLigar}
           onCheckedChange={(v) => setRascunho((r) => ({ ...r, ligado: v }))}
-          aria-label={t("Receber avisos no WhatsApp")}
+          aria-label={t("Receive alerts on WhatsApp")}
         />
         <div className="space-y-1">
           <Label htmlFor="ligado" className="text-sm font-medium">
-            {t("Receber avisos no WhatsApp")}
+            {t("Receive alerts on WhatsApp")}
           </Label>
           <p className="text-xs text-muted-foreground">
             {t(
-              "Os avisos podem sair fora do horário comercial e respeitam a conexão e os limites de envio do número.",
+              "Alerts may go out outside business hours and respect the number's connection and sending limits.",
             )}
           </p>
         </div>
@@ -647,15 +647,15 @@ function FormularioDoAviso({ estado }: { estado: EstadoDoAviso }) {
           <p className="text-sm font-medium">{confirmarContato}</p>
           <p className="text-xs text-muted-foreground">
             {t(
-              "Esse número passa a ser só da equipe: o que ele mandar deixa de virar atendimento.",
+              "This number becomes team-only: whatever it sends will no longer turn into a conversation.",
             )}
           </p>
           <div className="flex gap-2">
             <Button variant="destructive" size="sm" onClick={() => void enviar(true)}>
-              {t("Usar mesmo assim")}
+              {t("Use anyway")}
             </Button>
             <Button variant="ghost" size="sm" onClick={() => setConfirmarContato(null)}>
-              {t("Escolher outro número")}
+              {t("Choose another number")}
             </Button>
           </div>
         </div>
@@ -663,7 +663,7 @@ function FormularioDoAviso({ estado }: { estado: EstadoDoAviso }) {
 
       <div className="flex flex-wrap items-center gap-2">
         <Button onClick={() => void enviar(false)} disabled={!podeSalvar}>
-          {salvar.isPending ? t("Salvando…") : t("Salvar")}
+          {salvar.isPending ? t("Saving…") : t("Save")}
         </Button>
         <Button
           variant="outline"
@@ -671,18 +671,18 @@ function FormularioDoAviso({ estado }: { estado: EstadoDoAviso }) {
           disabled={!jaSalvo || testar.isPending}
         >
           <PaperPlaneTilt className="mr-2 h-4 w-4" />
-          {testar.isPending ? t("Enviando…") : t("Enviar aviso de teste")}
+          {testar.isPending ? t("Sending…") : t("Send test alert")}
         </Button>
         {testar.data?.enviado ? (
           <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
             <CheckCircle className="h-4 w-4" weight="duotone" />
-            {t("Enviado para")} {testar.data.destinoMascarado}
+            {t("Sent to")} {testar.data.destinoMascarado}
           </span>
         ) : null}
       </div>
       <p className="text-xs text-muted-foreground">
         {t(
-          "O teste manda uma mensagem de verdade e conta no limite diário desse número. Salve antes de testar.",
+          "The test sends a real message and counts toward that number's daily limit. Save before testing.",
         )}
       </p>
 
@@ -698,15 +698,15 @@ function FormularioDoAviso({ estado }: { estado: EstadoDoAviso }) {
             className="flex flex-col gap-2 rounded-lg border border-destructive/40 bg-destructive/5 p-3"
             data-testid="confirmar-remocao"
           >
-            <p className="text-sm font-medium">{t("Remover o destinatário dos avisos?")}</p>
+            <p className="text-sm font-medium">{t("Remove the alerts recipient?")}</p>
             <p className="text-xs text-muted-foreground">
               {t(
-                "A configuração de avisos é apagada e este número volta a ser um número comum: o que ele mandar passa a virar atendimento no Inbox. O histórico de entregas desta tela continua aqui.",
+                "The alert settings are deleted and this number goes back to being a regular number: whatever it sends becomes a support conversation in the Inbox. The delivery history on this screen stays here.",
               )}
             </p>
             <p className="text-xs text-muted-foreground">
               {t(
-                "Também param de sair, até você cadastrar um número de novo: os avisos de transferência para atendimento humano, os avisos da Agenda que usam o mesmo número dos casos e as automações com a ação \"Mensagem para a equipe\".",
+                "These also stop going out until you register a number again: handoff-to-human alerts, Calendar alerts that use the same number as cases, and automations with the \"Message to the team\" action.",
               )}
             </p>
             <div className="flex gap-2">
@@ -716,7 +716,7 @@ function FormularioDoAviso({ estado }: { estado: EstadoDoAviso }) {
                 onClick={() => void removerDestinatario()}
                 disabled={remover.isPending}
               >
-                {remover.isPending ? t("Removendo…") : t("Remover destinatário")}
+                {remover.isPending ? t("Removing…") : t("Remove recipient")}
               </Button>
               <Button
                 variant="ghost"
@@ -724,7 +724,7 @@ function FormularioDoAviso({ estado }: { estado: EstadoDoAviso }) {
                 onClick={() => setConfirmarRemocao(false)}
                 disabled={remover.isPending}
               >
-                {t("Manter")}
+                {t("Keep")}
               </Button>
             </div>
           </div>
@@ -736,11 +736,11 @@ function FormularioDoAviso({ estado }: { estado: EstadoDoAviso }) {
               className="self-start"
               onClick={() => setConfirmarRemocao(true)}
             >
-              {t("Remover destinatário")}
+              {t("Remove recipient")}
             </Button>
             <p className="text-xs text-muted-foreground">
               {t(
-                "Diferente de desligar os avisos: aqui o número sai da configuração e volta a entrar no Inbox.",
+                "Different from turning off alerts: here the number leaves the settings and goes back into the Inbox.",
               )}
             </p>
           </div>

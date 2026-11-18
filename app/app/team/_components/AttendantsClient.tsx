@@ -78,9 +78,9 @@ import { rotuloDoMembro } from "@/lib/users/rotulo-do-atendente";
 const DOW_LABELS: readonly string[] = ROTULOS_DOS_DIAS;
 
 const MODE_LABELS: Record<(typeof ROUTING_MODES)[number], string> = {
-  manual: "Manual (atendente puxa da fila)",
-  round_robin: "Rodízio (distribui automático)",
-  load: "Menor carga (quem tem menos conversas na mão)",
+  manual: "Manual (agent pulls from the queue)",
+  round_robin: "Round robin (distributes automatically)",
+  load: "Lowest load (whoever has the fewest conversations on hand)",
 };
 
 interface Attendant {
@@ -114,12 +114,12 @@ function SectorCell({
   const t = useT();
   const assign = useAssignSector();
   const atuais = sectors.filter((s) => attendant.sectorIds.includes(s.id));
-  const rotulo = atuais.length === 0 ? t("Sem setor") : atuais.map((s) => s.name).join(", ");
+  const rotulo = atuais.length === 0 ? t("No sector") : atuais.map((s) => s.name).join(", ");
   if (!canManage) {
     return <span className="text-sm">{rotulo}</span>;
   }
   if (sectors.length === 0) {
-    return <span className="text-xs text-muted-foreground">{t("Cadastre setores na aba Setores")}</span>;
+    return <span className="text-xs text-muted-foreground">{t("Register sectors in the Sectors tab")}</span>;
   }
   // N setores por pessoa: um Select de valor único não consegue dizer "esta pessoa
   // atende comercial E financeiro" — a célula virou lista de caixas. A troca é
@@ -133,7 +133,7 @@ function SectorCell({
           size="sm"
           className="h-8 w-[180px] justify-between font-normal"
           disabled={assign.isPending}
-          aria-label={`${t("Setores de")} ${attendant.name}`}
+          aria-label={`${t("Departments of")} ${attendant.name}`}
         >
           <span className="truncate">{rotulo}</span>
           <CaretDown className="h-3.5 w-3.5 shrink-0 opacity-60" aria-hidden />
@@ -197,7 +197,7 @@ export function fusoNoResumo(
 }
 
 function summarizeSchedule(windows: ScheduleWindow[], t: (texto: string) => string): string {
-  if (windows.length === 0) return t("Não publicado");
+  if (windows.length === 0) return t("Not published");
   return windows.map((w) => `${t(DOW_LABELS[w.dow] ?? "")} ${w.start}–${w.end}`).join(", ");
 }
 
@@ -221,18 +221,18 @@ function StatusBadge({ attendant, now }: { attendant: Attendant; now: Date }) {
   const a = attendant.availability;
   const ligado = !!a?.is_available;
   if (estaDePlantao({ isAvailable: ligado, schedule: a?.schedule }, now)) {
-    return <Badge variant="default">{t("De plantão")}</Badge>;
+    return <Badge variant="default">{t("On duty")}</Badge>;
   }
   if (ligado) {
     return (
       <Badge variant="outline" className="text-muted-foreground">
-        {t("Fora do horário")}
+        {t("Outside hours")}
       </Badge>
     );
   }
   return (
     <Badge variant="outline" className="text-muted-foreground">
-      {t("Desligado")}
+      {t("Off")}
     </Badge>
   );
 }
@@ -267,7 +267,7 @@ function PresenceBadge({ attendant }: { attendant: Attendant }) {
   if (hora === null) {
     return (
       <Badge variant="neutral" data-testid="presenca" data-presente="nao">
-        {t("Sem sinal de tela")}
+        {t("No screen signal")}
       </Badge>
     );
   }
@@ -276,15 +276,15 @@ function PresenceBadge({ attendant }: { attendant: Attendant }) {
     <span className="inline-flex items-center gap-2">
       {presente ? (
         <Badge variant="success" data-testid="presenca" data-presente="sim" title={carimbo ?? ""}>
-          {t("Com a tela aberta")}
+          {t("With the screen open")}
         </Badge>
       ) : (
         <Badge variant="neutral" data-testid="presenca" data-presente="nao" title={carimbo ?? ""}>
-          {t("Sem sinal de tela")}
+          {t("No screen signal")}
         </Badge>
       )}
       <span className="text-xs text-muted-foreground">
-        {t("último sinal às")} {hora}
+        {t("last signal at")} {hora}
       </span>
     </span>
   );
@@ -362,17 +362,17 @@ export function ScheduleDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t("Horário de")} {attendant.name}</DialogTitle>
+          <DialogTitle>{t("Hours for")} {attendant.name}</DialogTitle>
           <DialogDescription>
             {t(
-              "Sem janelas, o roteamento aceita conversa a qualquer hora — mas a Agenda não oferece NENHUM horário para marcar. Adicione janelas para publicar seus horários de atendimento.",
+              "Without windows, routing accepts conversations at any time — but the Calendar doesn't offer ANY time slot to book. Add windows to publish your support hours.",
             )}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="tz">{t("Fuso horário")}</Label>
+            <Label htmlFor="tz">{t("Time zone")}</Label>
             {/* Mesma razão do painel anti-banimento, e aqui o custo é maior:
                 este fuso é lido por `localMoment`, que LANÇA num fuso inexistente
                 — e o atendente com agenda quebrada nunca fica elegível, sem que
@@ -394,7 +394,7 @@ export function ScheduleDialog({
           <div className="space-y-2">
             {windows.length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                {t("Nenhuma janela publicada — ninguém consegue marcar com esta pessoa.")}
+                {t("No window published — nobody can book with this person.")}
               </p>
             ) : null}
             {windows.map((w, i) => (
@@ -407,7 +407,7 @@ export function ScheduleDialog({
                     )
                   }
                 >
-                  <SelectTrigger className="w-[90px]" aria-label="Dia da semana">
+                  <SelectTrigger className="w-[90px]" aria-label="Day of the week">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -422,7 +422,7 @@ export function ScheduleDialog({
                   type="time"
                   className="min-w-0 max-md:px-2"
                   value={w.start}
-                  aria-label={t("Início")}
+                  aria-label={t("Start")}
                   onChange={(e) =>
                     setWindows((ws) =>
                       ws.map((x, j) => (j === i ? { ...x, start: e.target.value } : x)),
@@ -434,7 +434,7 @@ export function ScheduleDialog({
                   type="time"
                   className="min-w-0 max-md:px-2"
                   value={w.end}
-                  aria-label="Fim"
+                  aria-label="End"
                   onChange={(e) =>
                     setWindows((ws) =>
                       ws.map((x, j) => (j === i ? { ...x, end: e.target.value } : x)),
@@ -444,7 +444,7 @@ export function ScheduleDialog({
                 <Button
                   variant="ghost"
                   size="icon"
-                  aria-label={t("Remover janela")}
+                  aria-label={t("Remove window")}
                   onClick={() => setWindows((ws) => ws.filter((_, j) => j !== i))}
                 >
                   <Trash size={18} />
@@ -476,12 +476,12 @@ export function ScheduleDialog({
               title={
                 podeCopiar || windows.length === 0
                   ? undefined
-                  : t("Limite de 50 janelas por atendente: remova algumas antes de copiar.")
+                  : t("Limit of 50 windows per agent: remove some before copying.")
               }
               onClick={() => setWindows((ws) => copiarParaDiasUteis(ws))}
             >
               <Copy size={16} className="mr-1" />{" "}
-              {t("Copiar estes horários para os outros dias úteis")}
+              {t("Copy these hours to the other weekdays")}
             </Button>
           </div>
         </div>
@@ -499,14 +499,14 @@ export function ScheduleDialog({
         <div role="status">
           {publicado ? (
             <div data-testid="resumo-publicado" className="space-y-1 rounded-md border p-3">
-              <p className="text-sm font-medium">{t("Publicado")}</p>
+              <p className="text-sm font-medium">{t("Published")}</p>
               <ul className="text-sm text-muted-foreground">
                 {resumoDaJornada(publicado, t).map((linha) => (
                   <li key={linha}>{linha}</li>
                 ))}
               </ul>
               <p className="text-xs text-muted-foreground">
-                {t("É isto que ficou gravado — confira os dias e os horários antes de sair.")}
+                {t("This is what was saved — check the days and times before leaving.")}
               </p>
             </div>
           ) : null}
@@ -514,7 +514,7 @@ export function ScheduleDialog({
 
         <DialogFooter>
           {publicado ? (
-            <Button onClick={() => onOpenChange(false)}>{t("Fechar")}</Button>
+            <Button onClick={() => onOpenChange(false)}>{t("Close")}</Button>
           ) : (
             <>
               <Button variant="ghost" onClick={() => onOpenChange(false)}>
@@ -556,7 +556,7 @@ export function RoutingCard({ canManage }: { canManage: boolean }) {
     return (
       <Card>
         <CardContent className="pt-6">
-          <p className="text-sm text-destructive">{t("Erro ao carregar a configuração de roteamento.")}</p>
+          <p className="text-sm text-destructive">{t("Error loading routing configuration.")}</p>
         </CardContent>
       </Card>
     );
@@ -573,9 +573,9 @@ export function RoutingCard({ canManage }: { canManage: boolean }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t("Modo de roteamento")}</CardTitle>
+        <CardTitle>{t("Routing mode")}</CardTitle>
         <CardDescription>
-          {t("Como as conversas novas são distribuídas entre os atendentes da organização.")}
+          {t("How new conversations are distributed among the organization's agents.")}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -587,7 +587,7 @@ export function RoutingCard({ canManage }: { canManage: boolean }) {
               disabled={!canManage}
               onValueChange={(v) => set({ mode: v as RoutingConfig["mode"] })}
             >
-              <SelectTrigger aria-label={t("Modo de roteamento")}>
+              <SelectTrigger aria-label={t("Routing mode")}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -600,7 +600,7 @@ export function RoutingCard({ canManage }: { canManage: boolean }) {
             </Select>
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="max_retries">{t("Tentativas máx.")}</Label>
+            <Label htmlFor="max_retries">{t("Max attempts")}</Label>
             <Input
               id="max_retries"
               type="number"
@@ -689,7 +689,7 @@ export function AttendantsClient({ canManage, organizationTimezone, setoresLigad
 
       <div className="rounded-md border">
         <div className="border-b px-4 py-3" data-testid="atendentes-e-horarios">
-          <h2 className="text-sm font-semibold">{t("Atendentes e horários de atendimento")}</h2>
+          <h2 className="text-sm font-semibold">{t("Agents and support hours")}</h2>
           <p className="text-xs text-muted-foreground">
             {/*
               A frase NOMEIA o que a coluna "Horário" faz, e isso é o conserto —
@@ -700,21 +700,21 @@ export function AttendantsClient({ canManage, organizationTimezone, setoresLigad
               destino tinha de dizer que é o lugar certo.
             */}
             {t(
-              "Status, carga e capacidade de cada atendente — e a jornada semanal que decide os horários oferecidos na Agenda. Sem ela ninguém consegue marcar.",
+              "Status, load, and capacity for each agent — and the weekly schedule that decides the time slots offered in the Calendar. Without it, nobody can book.",
             )}
           </p>
           {sectors.length > 0 ? (
             <div className="mt-3 flex items-center gap-2">
               <Label htmlFor="filtro-setor" className="text-xs">
-                {t("Setor")}
+                {t("Sector")}
               </Label>
               <Select value={filtroSetor} onValueChange={setFiltroSetor}>
-                <SelectTrigger id="filtro-setor" className="h-8 w-[200px]" aria-label={t("Filtrar por setor")}>
+                <SelectTrigger id="filtro-setor" className="h-8 w-[200px]" aria-label={t("Filter by sector")}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={TODOS_OS_SETORES}>{t("Todos os setores")}</SelectItem>
-                  <SelectItem value={SEM_SETOR}>{t("Sem setor")}</SelectItem>
+                  <SelectItem value={TODOS_OS_SETORES}>{t("All sectors")}</SelectItem>
+                  <SelectItem value={SEM_SETOR}>{t("No sector")}</SelectItem>
                   {sectors.map((s) => (
                     <SelectItem key={s.id} value={s.id}>
                       {s.name}
@@ -736,26 +736,26 @@ export function AttendantsClient({ canManage, organizationTimezone, setoresLigad
           <p className="p-4 text-sm text-destructive">Erro ao carregar atendentes.</p>
         ) : attendants.length === 0 ? (
           <p className="p-4 text-sm text-muted-foreground">
-            {t("Nenhum atendente na organização. Convide membros com papel de atendente ou superior.")}
+            {t("No agents in the organization. Invite members with the agent role or higher.")}
           </p>
         ) : (
           <Table className="max-md:block">
             <TableHeader className="max-md:hidden">
               <TableRow>
-                <TableHead>{t("Atendente")}</TableHead>
-                {setoresLigado ? <TableHead>{t("Setor")}</TableHead> : null}
+                <TableHead>{t("Agent")}</TableHead>
+                {setoresLigado ? <TableHead>{t("Sector")}</TableHead> : null}
                 <TableHead>Status</TableHead>
-                <TableHead>{t("Carga")}</TableHead>
-                <TableHead>{t("Capacidade")}</TableHead>
-                <TableHead>{t("Horário")}</TableHead>
-                {canManage ? <TableHead className="w-[120px]">{t("Disponível")}</TableHead> : null}
+                <TableHead>{t("Load")}</TableHead>
+                <TableHead>{t("Capacity")}</TableHead>
+                <TableHead>{t("Hours")}</TableHead>
+                {canManage ? <TableHead className="w-[120px]">{t("Available")}</TableHead> : null}
               </TableRow>
             </TableHeader>
             <TableBody className="max-md:block">
               {visiveis.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={(canManage ? 6 : 5) + (setoresLigado ? 1 : 0)} className="text-sm text-muted-foreground">
-                    {t("Nenhum atendente neste setor.")}
+                    {t("No attendants in this sector.")}
                   </TableCell>
                 </TableRow>
               ) : null}
@@ -776,7 +776,7 @@ export function AttendantsClient({ canManage, organizationTimezone, setoresLigad
                     </TableCell>
                     {setoresLigado ? (
                       <TableCell
-                        data-rotulo={t("Setor")}
+                        data-rotulo={t("Sector")}
                         className={`max-md:flex max-md:items-center max-md:p-0 ${ROTULO_NO_CELULAR}`}
                       >
                         <SectorCell attendant={a} sectors={sectors} canManage={canManage} />
@@ -788,13 +788,13 @@ export function AttendantsClient({ canManage, organizationTimezone, setoresLigad
                         <PresenceBadge attendant={a} />
                       </div>
                     </TableCell>
-                    <TableCell data-rotulo={t("Carga")} className={`max-md:p-0 ${ROTULO_NO_CELULAR}`}>
+                    <TableCell data-rotulo={t("Load")} className={`max-md:p-0 ${ROTULO_NO_CELULAR}`}>
                       <span className={load >= capacity ? "font-medium text-destructive" : ""}>
                         {load}
                       </span>
                     </TableCell>
                     <TableCell
-                      data-rotulo={t("Capacidade")}
+                      data-rotulo={t("Capacity")}
                       className={`max-md:flex max-md:items-center max-md:p-0 ${ROTULO_NO_CELULAR}`}
                     >
                       {canManage ? (
@@ -817,7 +817,7 @@ export function AttendantsClient({ canManage, organizationTimezone, setoresLigad
                       )}
                     </TableCell>
                     <TableCell
-                      data-rotulo={t("Horário")}
+                      data-rotulo={t("Hours")}
                       className={`text-sm text-muted-foreground max-md:flex max-md:basis-full max-md:items-center max-md:p-0 ${ROTULO_NO_CELULAR}`}
                     >
                       <div className="flex items-center gap-2">
@@ -838,14 +838,14 @@ export function AttendantsClient({ canManage, organizationTimezone, setoresLigad
                                 ícone solto na coluna. O `aria-label` fica, é ele
                                 que a automação e o leitor de tela usam. */}
                             <Clock size={16} />
-                            <span className="ml-1 hidden lg:inline">{t("Editar")}</span>
+                            <span className="ml-1 hidden lg:inline">{t("Edit")}</span>
                           </Button>
                         ) : null}
                       </div>
                     </TableCell>
                     {canManage ? (
                       <TableCell
-                        data-rotulo={t("Disponível")}
+                        data-rotulo={t("Available")}
                         className={`max-md:ml-auto max-md:flex max-md:items-center max-md:p-0 ${ROTULO_NO_CELULAR}`}
                       >
                         <Switch

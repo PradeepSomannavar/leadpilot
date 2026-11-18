@@ -191,7 +191,7 @@ describe("GET /api/v1/contact-tags", () => {
 
     const { body } = await chamaRota();
 
-    expect(body.error?.message).toBe("Não foi possível carregar as tags.");
+    expect(body.error?.message).toBe("We couldn't load the tags.");
     expect(JSON.stringify(body)).not.toContain("permission denied");
     expect(logError).toHaveBeenCalledWith(
       expect.any(String),

@@ -59,9 +59,9 @@ interface Props {
 }
 
 const HANDOFF_LABEL: Record<FollowupFlowDetailRow["handoff_policy"], string> = {
-  pause: "Pausar durante handoff",
-  cancel: "Cancelar durante handoff",
-  allow: "Permitir durante handoff",
+  pause: "Pause during handoff",
+  cancel: "Cancel during handoff",
+  allow: "Allow during handoff",
 };
 
 export function PublishBar({
@@ -111,7 +111,7 @@ export function PublishBar({
             else flowLevel.push(e.message);
           }
           onPublishErrors(byNode);
-          toast.error(t("Fluxo reprovado na validação — corrija os nós destacados."), {
+          toast.error(t("Flow failed validation — fix the highlighted nodes."), {
             description: flowLevel.length > 0 ? flowLevel.join(" ") : undefined,
           });
           return;
@@ -146,7 +146,7 @@ export function PublishBar({
         <FlowStatusBadge status={flow.status} />
         {dirty && (
           <Badge variant="warning" data-testid="dirty-indicator">
-            {t("Alterações não salvas")}
+            {t("Unsaved changes")}
           </Badge>
         )}
       </div>
@@ -160,7 +160,7 @@ export function PublishBar({
 
         {!deRoteiro && (
           <Select value={flow.handoff_policy} onValueChange={(v) => handoffPolicy.mutate(v as FollowupFlowDetailRow["handoff_policy"])}>
-            <SelectTrigger className="w-56" aria-label={t("Política de handoff")}>
+            <SelectTrigger className="w-56" aria-label={t("Handoff policy")}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -180,25 +180,25 @@ export function PublishBar({
           <label
             className="flex items-center gap-2 text-xs text-text"
             title={t(
-              "Os passos de texto deste fluxo saem mesmo quando um atendente é o dono da conversa. A IA continua calada nessa conversa, e contatos com opt-out, bloqueados ou fora da janela de envio não recebem.",
+              "Text steps in this flow still go out when an agent owns the conversation. The AI stays silent in that conversation, and contacts who opted out, are blocked, or are outside the sending window receive nothing.",
             )}
           >
             <Switch
               checked={flow.send_when_assigned === true}
               onCheckedChange={(v) => sendWhenAssigned.mutate(v)}
               disabled={busyDaOpcao}
-              aria-label={t("Enviar mesmo com a conversa atribuída a uma pessoa")}
+              aria-label={t("Send even when the conversation is assigned to a person")}
               data-testid="send-when-assigned"
             />
-            <span>{t("Enviar com a conversa atribuída")}</span>
+            <span>{t("Send with an assigned conversation")}</span>
           </label>
         )}
 
         <Button type="button" variant="secondary" size="sm" disabled={!dirty || busy} onClick={onSave}>
-          {save.isPending ? t("Salvando…") : t("Salvar")}
+          {save.isPending ? t("Saving…") : t("Save")}
         </Button>
         <Button type="button" size="sm" disabled={busy} onClick={onPublish} data-testid="publish-button">
-          {publish.isPending ? t("Publicando…") : t("Publicar")}
+          {publish.isPending ? t("Publishing…") : t("Publish")}
         </Button>
         <Button
           type="button"
@@ -207,7 +207,7 @@ export function PublishBar({
           disabled={busy || flow.status === "disabled"}
           onClick={onDisable}
         >
-          {t("Desativar")}
+          {t("Disable")}
         </Button>
         <Button
           type="button"
@@ -229,7 +229,7 @@ export function PublishBar({
             data-testid="auto-fit-flow"
           >
             <TreeStructure size={14} aria-hidden className="mr-1" />
-            {t("Organizar")}
+            {t("Arrange")}
           </Button>
         )}
         {selection ? (
@@ -243,22 +243,22 @@ export function PublishBar({
               onClick={() => setOpenDeleteSelection(true)}
             >
               <Trash size={14} aria-hidden className="mr-1" />
-              {selection === "node" ? t("Excluir nó") : t("Excluir aresta")}
+              {selection === "node" ? t("Delete node") : t("Delete edge")}
             </Button>
             <AlertDialog open={openDeleteSelection} onOpenChange={setOpenDeleteSelection}>
               <AlertDialogContent>
                 <AlertDialogHeader>
                   <AlertDialogTitle>
-                    {selection === "node" ? t("Excluir este nó?") : t("Excluir esta aresta?")}
+                    {selection === "node" ? t("Delete this node?") : t("Delete this edge?")}
                   </AlertDialogTitle>
                   <AlertDialogDescription>
                     {selection === "node"
-                      ? t("Este nó e as arestas ligadas a ele são apagados. Não é possível desfazer.")
-                      : t("A aresta entre os dois nós é apagada. Não é possível desfazer.")}
+                      ? t("This node and the edges connected to it will be deleted. This can't be undone.")
+                      : t("The edge between the two nodes will be deleted. This can't be undone.")}
                   </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
-                  <AlertDialogCancel>{t("Cancelar")}</AlertDialogCancel>
+                  <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
                   <AlertDialogAction
                     onClick={(e) => {
                       e.preventDefault();
@@ -266,7 +266,7 @@ export function PublishBar({
                       onDeleteSelection();
                     }}
                   >
-                    {t("Excluir")}
+                    {t("Delete")}
                   </AlertDialogAction>
                 </AlertDialogFooter>
               </AlertDialogContent>

@@ -22,14 +22,14 @@ import { detectarServidor } from "@/lib/recursos-opcionais/estado";
 import { FormularioDeComportamento, FormularioDeModulos } from "./_form";
 import { FormularioDoMoldeDeIa } from "./_molde-de-ia";
 
-export const metadata = { title: "Recursos opcionais" };
+export const metadata = { title: "Optional features" };
 
 /** Para o que depende do servidor, a voz é "configurado", não "ligado". */
 const ROTULO_NO_SERVIDOR: Record<EstadoDoRecurso, string> = {
   ...ROTULO_DO_ESTADO,
-  ligado: "Configurado",
-  desligado: "Não configurado",
-  nao_verificado: "Não dá para ver daqui",
+  ligado: "Configured",
+  desligado: "Not configured",
+  nao_verificado: "Can't be seen from here",
 };
 export const dynamic = "force-dynamic";
 
@@ -131,10 +131,10 @@ export default async function Page() {
   return (
     <div className="space-y-8">
       <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">{traduzir("Recursos opcionais", idioma)}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{traduzir("Optional features", idioma)}</h1>
         <p className="text-sm text-muted-foreground">
           {traduzir(
-            "Tudo o que se liga e desliga nesta instalação, num lugar só. Vale para todas as empresas hospedadas aqui.",
+            "Everything that turns on and off in this installation, in one place. It applies to every company hosted here.",
             idioma,
           )}
         </p>
@@ -142,7 +142,7 @@ export default async function Page() {
 
       <section className="space-y-3" aria-labelledby="bloco-modulos">
         <h2 id="bloco-modulos" className="text-lg font-semibold">
-          {traduzir("Módulos", idioma)}
+          {traduzir("Modules", idioma)}
         </h2>
         <FormularioDeModulos ligados={ligados} escondidos={escondidos} suspensasPorCobranca={suspensasPorCobranca} />
         {modulosDeOutraTela.length > 0 && (
@@ -166,7 +166,7 @@ export default async function Page() {
 
       <section className="space-y-3" aria-labelledby="bloco-comportamento">
         <h2 id="bloco-comportamento" className="text-lg font-semibold">
-          {traduzir("Comportamento", idioma)}
+          {traduzir("Behavior", idioma)}
         </h2>
         <FormularioDeComportamento
           inicial={comportamento}
@@ -185,7 +185,7 @@ export default async function Page() {
               key={r.id}
               recurso={r}
               estado="nao_verificado"
-              rotuloDoEstado={traduzir("Veja na tela dele", idioma)}
+              rotuloDoEstado={traduzir("See it on its own screen", idioma)}
               ajustar={r.href}
               idioma={idioma}
             />
@@ -196,11 +196,11 @@ export default async function Page() {
       <section className="space-y-3" aria-labelledby="bloco-servidor">
         <div className="space-y-1">
           <h2 id="bloco-servidor" className="text-lg font-semibold">
-            {traduzir("Depende do servidor", idioma)}
+            {traduzir("Depends on the server", idioma)}
           </h2>
           <p className="text-sm text-muted-foreground">
             {traduzir(
-              "Só leitura. Estes dependem de credencial ou do arquivo de ambiente do servidor. Nenhum valor de segredo aparece aqui.",
+              "Read-only. These depend on a credential or the server's environment file. No secret value appears here.",
               idioma,
             )}
           </p>

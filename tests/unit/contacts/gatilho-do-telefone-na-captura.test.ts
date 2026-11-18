@@ -388,8 +388,8 @@ describe("o PATCH da ficha segue emitindo o MESMO gatilho", () => {
       tags: [],
       email: "cliente@exemplo.com",
       phone_number: null,
-      name: "Cliente",
-      display_name: "Cliente",
+      name: "Client",
+      display_name: "Client",
       consent: {},
     };
   });

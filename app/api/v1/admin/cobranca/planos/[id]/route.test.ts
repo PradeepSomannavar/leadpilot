@@ -135,7 +135,7 @@ describe("PATCH /api/v1/admin/cobranca/planos/[id]", () => {
     h.ligada = false;
     expect((await PATCH(...pedido({ nome: "x" }))).status).toBe(404);
     h.ligada = true;
-    h.escrita.mockRejectedValueOnce(new EscritaDePlatformAdminNegada("forbidden_scope", "somente leitura"));
+    h.escrita.mockRejectedValueOnce(new EscritaDePlatformAdminNegada("forbidden_scope", "read-only"));
     expect((await PATCH(...pedido({ nome: "x" }))).status).toBe(403);
     expect(updates()).toEqual([]);
   });

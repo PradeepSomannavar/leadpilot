@@ -99,15 +99,15 @@ function SecaoDeTarefasDaDemanda({ demandaId, contactId, leadId, podeEditar }: P
     <section data-testid="inbox-tarefas-da-demanda">
       <div className="mb-2 flex items-center justify-between gap-2">
         <h3 className="text-xs font-semibold text-text">
-          {demandaId ? t("Tarefas desta demanda") : t("Tarefas do contato")}
+          {demandaId ? t("Tasks for this request") : t("Contact tasks")}
           {resumo.abertas > 0 ? (
             <span className="ml-1.5 font-normal text-muted-foreground">
-              · {resumo.abertas} {resumo.abertas === 1 ? t("aberta") : t("abertas")}
+              · {resumo.abertas} {resumo.abertas === 1 ? t("open") : t("open")}
               {resumo.atrasadas > 0 ? (
                 <span className="font-semibold text-destructive">
                   {" "}
                   · {resumo.atrasadas}{" "}
-                  {resumo.atrasadas === 1 ? t("atrasada") : t("atrasadas")}
+                  {resumo.atrasadas === 1 ? t("overdue") : t("overdue")}
                 </span>
               ) : null}
             </span>
@@ -121,22 +121,22 @@ function SecaoDeTarefasDaDemanda({ demandaId, contactId, leadId, podeEditar }: P
             className="flex items-center gap-1 text-xs font-medium text-accent hover:underline"
           >
             <Plus size={12} aria-hidden />
-            {t("Nova tarefa")}
+            {t("New task")}
           </button>
         ) : null}
       </div>
 
       {falhou ? (
-        <p className="text-xs text-destructive">{t("Não foi possível carregar as tarefas.")}</p>
+        <p className="text-xs text-destructive">{t("Couldn't load the tasks.")}</p>
       ) : carregando ? (
         <p className="text-xs text-muted-foreground" aria-busy>
-          {t("Carregando…")}
+          {t("Loading…")}
         </p>
       ) : tarefas.length === 0 ? (
         <p className="text-xs text-muted-foreground">
           {demandaId
-            ? t("Nenhuma tarefa nesta demanda. Anote o próximo passo combinado, com prazo e responsável.")
-            : t("Nenhuma tarefa para este contato. Anote o próximo passo combinado, com prazo e responsável.")}
+            ? t("No tasks in this request. Note the agreed next step, with a due date and owner.")
+            : t("No tasks for this contact. Note the agreed next step, with a due date and owner.")}
         </p>
       ) : (
         <ListaDeTarefas

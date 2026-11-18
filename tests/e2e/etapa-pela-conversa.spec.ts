@@ -83,7 +83,7 @@ test.describe("Etapa do negócio pela conversa", () => {
     await insere("crm_stages", {
       organization_id: c.org_id,
       pipeline_id: funilId,
-      name: "Cancelado",
+      name: "Canceled",
       slug: `cancelado-${SUFIXO}`,
       position: 3000,
       is_lost: true,
@@ -124,7 +124,7 @@ test.describe("Etapa do negócio pela conversa", () => {
     const opcoes = page.getByRole("option");
     await expect(opcoes.filter({ hasText: "Pedido confirmado" })).toBeVisible();
     // Perda aparece, mas pede motivo: escolhê-la abre a janela, não move (coberto no unit).
-    await expect(opcoes.filter({ hasText: "Cancelado" })).toHaveCount(1);
+    await expect(opcoes.filter({ hasText: "Canceled" })).toHaveCount(1);
     registra(`etapa · opções = ${JSON.stringify(await opcoes.allInnerTexts())}`);
     await captura(page, "etapa-02-opcoes");
 

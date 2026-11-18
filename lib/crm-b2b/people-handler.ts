@@ -304,7 +304,7 @@ export async function linkContactToPersonHandler(
     .maybeSingle();
 
   if (error) err(ctx, 422, "validation_failed", error.message);
-  if (!data) err(ctx, 404, "not_found", "Contato não encontrado.");
+  if (!data) err(ctx, 404, "not_found", "Contact not found.");
 
   await audit({
     organizationId: ctx.organization_id,
@@ -369,7 +369,7 @@ export async function getContactPersonHandler(supabase: SB, ctx: HandlerCtx, con
     .is("is_merged_into", null)
     .maybeSingle();
   if (error) err(ctx, 500, "internal_error", error.message);
-  if (!contact) err(ctx, 404, "not_found", "Contato não encontrado.");
+  if (!contact) err(ctx, 404, "not_found", "Contact not found.");
   if (!contact.person_id) return { person: null, companies: [] };
 
   const { data: person } = await supabase

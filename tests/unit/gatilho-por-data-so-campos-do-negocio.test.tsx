@@ -169,7 +169,7 @@ describe("os seletores de 'Campo de data' não oferecem campo do contato", () =>
       />,
     );
 
-    const opcoes = await opcoesDoCombobox(screen.getByRole("combobox", { name: "Campo de data" }));
+    const opcoes = await opcoesDoCombobox(screen.getByRole("combobox", { name: "Date field" }));
 
     expect(opcoes).toEqual(["Entrega", "Casamento"]);
   });

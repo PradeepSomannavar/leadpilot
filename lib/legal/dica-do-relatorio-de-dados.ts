@@ -23,7 +23,7 @@
  * teste.
  */
 export const DICA_DO_RELATORIO =
-  'O relatório de {lei} entregue ao cliente traz a {campo_alto} da sua empresa, e não o nome aqui de cima — é ela que responde legalmente pelos dados. Confira o campo "{campo}" em Configurações → Organização.';
+  'The {lei} report delivered to the client shows your company\'s {campo_alto}, not the name above — it\'s the legal name that\'s liable for the data. Check the "{campo}" field in Settings → Organization.';
 
 /**
  * A mesma frase SEM citar lei, para o país cuja citação ainda não foi revisada.
@@ -35,7 +35,7 @@ export const DICA_DO_RELATORIO =
  * lei, e a dica também não.
  */
 export const DICA_DO_RELATORIO_SEM_LEI =
-  'O relatório entregue ao cliente traz a {campo_alto} da sua empresa, e não o nome aqui de cima — é ela que responde legalmente pelos dados. Confira o campo "{campo}" em Configurações → Organização.';
+  'The report delivered to the client shows your company\'s {campo_alto}, not the name above — it\'s the legal name that\'s liable for the data. Check the "{campo}" field in Settings → Organization.';
 
 /** O vocabulário do país que a frase cita — vem do perfil, nunca do componente. */
 export interface VocabularioDaEmpresa {

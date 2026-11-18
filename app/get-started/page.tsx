@@ -77,26 +77,26 @@ export default async function GetStartedPage() {
             </p>
             <h1 className="text-2xl font-semibold tracking-tight">
               {pedido === "pending"
-                ? t("Pedido enviado")
+                ? t("Request sent")
                 : pedido === "rejected"
-                  ? t("Pedido não aprovado")
-                  : t("Configure sua organização")}
+                  ? t("Request not approved")
+                  : t("Set up your organization")}
             </h1>
             <p className="text-sm leading-relaxed text-muted-foreground">
               {pedido === "pending"
                 ? t(
-                    "Seu pedido para abrir a empresa está com quem administra esta instalação. Quando ele for aprovado, é só entrar de novo.",
+                    "Your request to open the company is with whoever administers this installation. Once it's approved, just log in again.",
                   )
                 : pedido === "rejected"
                   ? t(
-                      "Quem administra esta instalação não aprovou o pedido. Se você recebeu um convite, use o link que chegou no seu e-mail.",
+                      "Whoever administers this installation didn't approve the request. If you received an invite, use the link that arrived in your email.",
                     )
                   : comAprovacao
                     ? t(
-                        "Sua conta foi confirmada. Nesta instalação, a empresa só é criada depois da aprovação de quem administra. Confira o nome da empresa e envie o pedido.",
+                        "Your account has been confirmed. On this installation, the company is only created after approval from whoever administers it. Check the company name and send the request.",
                       )
                     : t(
-                        "Sua conta foi confirmada, mas a organização inicial ainda não foi criada. Informe o nome da sua empresa para concluir o primeiro acesso e abrir o onboarding do CRM.",
+                        "Your account is confirmed, but the initial organization hasn't been created yet. Enter your company's name to complete your first login and start the CRM onboarding.",
                       )}
             </p>
           </div>
@@ -105,7 +105,7 @@ export default async function GetStartedPage() {
           )}
           <p className="text-xs leading-relaxed text-muted-foreground">
             {t(
-              "Se você recebeu um convite, não crie uma organização nova. Use o link do convite ou peça ao administrador para reenviá-lo.",
+              "If you received an invite, don't create a new organization. Use the invite link or ask your admin to resend it.",
             )}
           </p>
         </div>

@@ -89,13 +89,13 @@ const TAMANHO_MAXIMO = 2 * 1024 * 1024;
 function mensagemDoMotivo(motivo: MotivoDeRecusa): string {
   switch (motivo) {
     case "formato":
-      return "Este arquivo não é um blueprint do {marca}.";
+      return "This file isn't a {marca} blueprint.";
     case "versao":
-      return "Este blueprint é de outra versão do formato — esta instalação lê a versão 1.";
+      return "This blueprint is from another version of the format — this installation reads version 1.";
     case "tipo":
-      return "Este blueprint não é de funis.";
+      return "This blueprint isn't for pipelines.";
     case "itens":
-      return "O arquivo tem funis inválidos: confira a quantidade (de 1 a 200), o nome do funil (até 80), a descrição (até 280) e as etapas (de 1 a 200 por funil, com nome de até 80).";
+      return "The file has invalid pipelines: check the quantity (from 1 to 200), the pipeline name (up to 80), the description (up to 280) and the stages (from 1 to 200 per pipeline, with names up to 80).";
   }
 }
 
@@ -116,7 +116,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const corpo = await lerCorpoComTeto(req, TAMANHO_MAXIMO, {
     requestId,
     idioma: authz.user.idioma,
-    acimaDoTeto: t("O arquivo passa de 2 MB."),
+    acimaDoTeto: t("The file is over 2 MB."),
   });
   if (!corpo.ok) return corpo.response;
   const texto = await corpo.corpo.text();
@@ -125,7 +125,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   try {
     bruto = JSON.parse(texto);
   } catch {
-    return fail("invalid_request", t("O arquivo não é um JSON válido."), 400, { requestId });
+    return fail("invalid_request", t("The file isn't valid JSON."), 400, { requestId });
   }
 
   const lido = lerBlueprintDeFunis(bruto);
@@ -145,7 +145,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   // A frase de quem usa é esta; o motivo do banco vai para o log, nunca para a resposta.
   const falhou = (contexto: string, detalhe: string | undefined) => {
     logger.error(`pipelines.importar.${contexto}`, { requestId, orgId, detail: detalhe });
-    return fail("internal_error", t("Não consegui importar o blueprint de funis. Nada foi aplicado."), 500, {
+    return fail("internal_error", t("I couldn't import the pipelines blueprint. Nothing was applied."), 500, {
       requestId,
     });
   };

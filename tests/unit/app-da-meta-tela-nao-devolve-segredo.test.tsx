@@ -185,18 +185,18 @@ describe("/admin/meta — o formulário", () => {
 
     const salvar = screen.getByTestId("meta-salvar") as HTMLButtonElement;
     expect(salvar.disabled).toBe(true);
-    await userEvent.type(screen.getByLabelText("Chave secreta do aplicativo"), "curta");
+    await userEvent.type(screen.getByLabelText("App secret key"), "curta");
     expect(salvar.disabled).toBe(true);
   });
 
   it("configurado: diz que existe e quando nasceu, sem mostrar valor nenhum", () => {
     render(<FormularioDaMeta {...TUDO_CONFIGURADO} />);
 
-    expect(screen.getByLabelText("Chave secreta do aplicativo").getAttribute("placeholder")).toMatch(
+    expect(screen.getByLabelText("App secret key").getAttribute("placeholder")).toMatch(
       /já cadastrada/,
     );
     expect(screen.getByTestId("meta-token-estado").textContent).toBe("Gerado em 15/09/2026, 10:00.");
-    expect(screen.getByTestId("meta-gerar-token").textContent).toBe("Gerar novo token");
+    expect(screen.getByTestId("meta-gerar-token").textContent).toBe("Generate new token");
     expect(screen.queryByTestId("meta-token-gerado")).toBeNull();
   });
 
@@ -206,7 +206,7 @@ describe("/admin/meta — o formulário", () => {
     render(<FormularioDaMeta {...NADA_CONFIGURADO} />);
 
     await userEvent.type(
-      screen.getByLabelText("Chave secreta do aplicativo"),
+      screen.getByLabelText("App secret key"),
       "0123456789abcdef0123456789abcdef",
     );
     await userEvent.click(screen.getByTestId("meta-salvar"));
@@ -214,7 +214,7 @@ describe("/admin/meta — o formulário", () => {
     const campo = (await screen.findByTestId("meta-token-gerado")) as HTMLInputElement;
     expect(campo.value).toBe(TOKEN_GERADO);
     expect(updateMetaApp).toHaveBeenCalledWith({ app_secret: "0123456789abcdef0123456789abcdef" });
-    expect(screen.getByText("Copie agora.")).toBeTruthy();
+    expect(screen.getByText("Copy it now.")).toBeTruthy();
 
     await userEvent.click(screen.getByTestId("meta-copiar-token"));
     expect(copiar).toHaveBeenCalledWith(TOKEN_GERADO);
@@ -248,7 +248,7 @@ describe("/admin/meta — o formulário", () => {
     updateMetaApp.mockResolvedValue({ ok: false, error: "invalid_input" });
     render(<FormularioDaMeta {...NADA_CONFIGURADO} />);
 
-    await userEvent.type(screen.getByLabelText("Chave secreta do aplicativo"), "0123456789abcdef-x");
+    await userEvent.type(screen.getByLabelText("App secret key"), "0123456789abcdef-x");
     await userEvent.click(screen.getByTestId("meta-salvar"));
 
     await waitFor(() => expect(toastErro).toHaveBeenCalledWith(expect.stringMatching(/32 caracteres/)));

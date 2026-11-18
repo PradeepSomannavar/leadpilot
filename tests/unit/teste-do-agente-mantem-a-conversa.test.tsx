@@ -142,7 +142,7 @@ describe("Testar agente — a conversa continua entre os turnos", () => {
       .mockResolvedValueOnce(
         resposta({ runId: "run-1", texto: "Custa R$ 600.", ferramenta: "search_knowledge" }),
       )
-      .mockResolvedValueOnce(resposta({ runId: "run-2", texto: "Oi!", ferramenta: "search_knowledge" }));
+      .mockResolvedValueOnce(resposta({ runId: "run-2", texto: "Hi!", ferramenta: "search_knowledge" }));
 
     abrir();
     await enviar("quanto custa?");
@@ -152,7 +152,7 @@ describe("Testar agente — a conversa continua entre os turnos", () => {
 
     expect(screen.queryByText("quanto custa?")).toBeNull();
     expect(screen.queryByText("Custa R$ 600.")).toBeNull();
-    expect(screen.getByText("Nenhum teste executado ainda.")).toBeInTheDocument();
+    expect(screen.getByText("No test run yet.")).toBeInTheDocument();
 
     // O rótulo volta a ser o do primeiro disparo e o corpo volta a não ter history.
     await enviar("oi de novo");

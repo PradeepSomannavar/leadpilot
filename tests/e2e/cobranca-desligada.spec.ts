@@ -29,7 +29,7 @@ async function entrar(page: Page, email: string): Promise<void> {
   await page.goto("/login");
   await page.getByLabel(/e-?mail/i).fill(email);
   await page.getByLabel(/senha/i).fill(senha);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL((url) => !url.pathname.startsWith("/login"), { timeout: 60_000 });
 }
 
@@ -72,26 +72,26 @@ test("sem a chave, nada da cobrança aparece e o que existia segue igual", async
     // ── O dono: nada de cobrança no admin ───────────────────────────────────
     await page.goto("/admin/dashboard");
     await expect(page.getByRole("link", { name: "Tenants" }).first()).toBeVisible();
-    await expect(page.getByRole("link", { name: "Cobrança" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Billing" })).toHaveCount(0);
     expect((await page.goto("/admin/cobranca"))?.status()).toBe(404);
 
     await page.goto("/admin/tenants/new");
-    await expect(page.getByRole("combobox", { name: "Plano" })).toBeVisible();
-    await expect(page.getByRole("combobox", { name: "Plano de cobrança" })).toHaveCount(0);
+    await expect(page.getByRole("combobox", { name: "Plan" })).toBeVisible();
+    await expect(page.getByRole("combobox", { name: "Billing plan" })).toHaveCount(0);
     await page.screenshot({ path: `${EVIDENCIA}/desligada-novo-tenant.png`, fullPage: true });
 
     await page.goto(`/admin/tenants/${orgId}`);
-    await expect(page.getByRole("heading", { name: "Cobrança" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Billing" })).toHaveCount(0);
 
     await page.goto("/admin/sistema");
-    await expect(page.getByRole("switch", { name: "Banco de dados externo" })).toBeVisible();
+    await expect(page.getByRole("switch", { name: "External database" })).toBeVisible();
     // PR 3a: a chave saiu de MODULOS_AINDA_NAO_LIGAVEIS — o interruptor aparece para todo dono, DESLIGADO.
-    await expect(page.getByRole("switch", { name: "Cobrança dos seus clientes" })).toHaveAttribute("aria-checked", "false");
+    await expect(page.getByRole("switch", { name: "Billing your customers" })).toHaveAttribute("aria-checked", "false");
 
     // ── A empresa: Billing como antes, nenhuma faixa, recursos sem cobrança ─
     await page.goto("/app/settings/billing");
-    await expect(page.getByRole("heading", { name: "Plano e cobrança" })).toBeVisible();
-    await expect(page.getByText("Em breve — Fase 2")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Plan and billing" })).toBeVisible();
+    await expect(page.getByText("Coming soon — Phase 2")).toBeVisible();
     await expect(page.getByText(/teste grátis/i)).toHaveCount(0);
     await page.screenshot({ path: `${EVIDENCIA}/desligada-billing.png`, fullPage: true });
 
@@ -99,7 +99,7 @@ test("sem a chave, nada da cobrança aparece e o que existia segue igual", async
     // Controle positivo: a tela da EMPRESA só renderiza os níveis instalacao+modulo,
     // organizacao e agente; "email" é nível "servidor" e só aparece em /admin/sistema.
     await expect(page.locator('[data-recurso="modulo:banco_externo"]')).toBeVisible();
-    await expect(page.getByText("Cobrança dos seus clientes")).toHaveCount(0);
+    await expect(page.getByText("Billing your customers")).toHaveCount(0);
     await page.screenshot({ path: `${EVIDENCIA}/desligada-recursos-opcionais.png`, fullPage: true });
   } catch (erro) {
     falhaDoCenario = erro;

@@ -62,9 +62,9 @@ export function PainelDeLoginCodex({
   /** As falhas que as actions devolvem — na voz de quem opera a VPS. */
   const NOSSAS_MENSAGENS: Record<string, string> = {
     invalid_input:
-      "O código colado não tem cara de código. Cole o endereço inteiro que o navegador mostrou.",
+      "The pasted code doesn't look like a code. Paste the whole address the browser showed.",
     troca_recusada:
-      "A OpenAI recusou o código. Ele é de uso único: gere o link de novo e cole o código novo.",
+      "OpenAI rejected the code. It's single-use: generate the link again and paste the new code.",
     plano_nao_autorizado:
       "Esta conta não concedeu os escopos necessários para usar modelos pela assinatura. Gere um link novo, autorize o acesso e conecte novamente.",
     identidade_invalida:
@@ -76,18 +76,18 @@ export function PainelDeLoginCodex({
     host_siwc:
       "Não foi possível registrar o identificador desta instalação. Tente de novo e, se persistir, peça ao administrador da instalação para verificar o banco.",
     cifragem:
-      "Este servidor não tem a chave de cifra (AI_CRED_AES_KEY) configurada, então o login não pode ser guardado.",
-    banco: "O banco recusou a gravação. Tente de novo em instantes.",
+      "This server doesn't have the encryption key (AI_CRED_AES_KEY) configured, so the login can't be stored.",
+    banco: "The database rejected the save. Try again in a moment.",
     modulo_desligado:
-      "O recurso está desligado nesta instalação. Só quem administra a instalação pode ligá-lo, em Recursos opcionais.",
-    forbidden_role: "Somente o administrador desta empresa pode conectar a conta.",
-    forbidden_tenant: "Você não tem uma empresa ativa para gravar esta conta.",
-    unauthenticated: "Sessão expirada. Entre de novo.",
-    somente_leitura: "Acompanhamento somente leitura ou encerrado.",
+      "The feature is off in this installation. Only whoever manages the installation can turn it on, in Optional features.",
+    forbidden_role: "Only this company's administrator can connect the account.",
+    forbidden_tenant: "You don't have an active company to save this account to.",
+    unauthenticated: "Session expired. Sign in again.",
+    somente_leitura: "Read-only or closed follow-up.",
     retorno_sem_estado:
       "Cole o endereço inteiro da barra do navegador (começa com http://127.0.0.1:1455/auth/callback), não só o código.",
     estado_invalido:
-      "Este endereço não veio do link desta tela, aberto por você nesta empresa — ou o link venceu (vale 10 minutos e uma vez só). Recarregue a página, abra o link de novo e cole o endereço novo.",
+      "This address didn't come from this screen's link, opened by you in this company — or the link expired (it's valid for 10 minutes and only once). Reload the page, open the link again and paste the new address.",
   };
 
   function conectar() {
@@ -105,7 +105,7 @@ export function PainelDeLoginCodex({
         t(
           ehRecusaDeEscrita(r.error)
             ? MENSAGEM_DA_RECUSA_DE_ESCRITA[r.error]
-            : (NOSSAS_MENSAGENS[r.error] ?? "Não deu para conectar. Tente de novo em instantes."),
+            : (NOSSAS_MENSAGENS[r.error] ?? "We couldn't connect. Try again in a moment."),
         ),
       );
     });
@@ -120,7 +120,7 @@ export function PainelDeLoginCodex({
         return;
       }
       if (r.error === "mfa_required") return irAoDesafioDeMfa();
-      setErro(t(NOSSAS_MENSAGENS[r.error] ?? "Não deu para desconectar. Tente de novo em instantes."));
+      setErro(t(NOSSAS_MENSAGENS[r.error] ?? "We couldn't disconnect. Try again in a moment."));
     });
   }
 
@@ -129,17 +129,17 @@ export function PainelDeLoginCodex({
   return (
     <Card data-testid="painel-login-codex">
       <CardHeader>
-        <CardTitle>{t("Conectar a assinatura do ChatGPT")}</CardTitle>
+        <CardTitle>{t("Connect the ChatGPT subscription")}</CardTitle>
         <CardDescription>
           {t(
-            "Cada empresa conecta a própria conta do ChatGPT. Abra o link e entre com a conta que tem a assinatura. No fim, o navegador vai para http://127.0.0.1:1455/auth/callback, que pode não abrir — é esperado. Copie esse endereço inteiro, da barra do navegador, e cole aqui.",
+            "Each company connects its own ChatGPT account. Open the link and sign in with the account that has the subscription. At the end, the browser goes to http://127.0.0.1:1455/auth/callback, which may not open — that's expected. Copy that whole address from the browser bar and paste it here.",
           )}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="space-y-1">
           <Label htmlFor="codex-link" className="text-base">
-            {t("Link de acesso")}
+            {t("Access link")}
           </Label>
           <Input id="codex-link" readOnly value={url} onFocus={(e) => e.currentTarget.select()} />
         </div>
@@ -147,7 +147,7 @@ export function PainelDeLoginCodex({
         <div className="flex items-end gap-3">
           <div className="flex-1 space-y-1">
             <Label htmlFor="codex-codigo" className="text-base">
-              {t("Endereço em que o navegador parou")}
+              {t("Address where the browser stopped")}
             </Label>
             <Input
               id="codex-codigo"
@@ -159,7 +159,7 @@ export function PainelDeLoginCodex({
             />
           </div>
           <Button onClick={conectar} disabled={pendente || codigo.trim() === ""}>
-            {t("Conectar")}
+            {t("Connect")}
           </Button>
         </div>
 
@@ -167,26 +167,26 @@ export function PainelDeLoginCodex({
           className="space-y-2 rounded-lg border border-amber-500/50 bg-amber-500/10 p-4 text-sm"
           data-testid="aviso-login-codex"
         >
-          <p className="font-medium">{t("Antes de ligar")}</p>
+          <p className="font-medium">{t("Before turning on")}</p>
           <ul className="list-disc space-y-1 pl-5">
             <li>
               {t(
-                "A autorização usa Sign in with ChatGPT para apps auto-hospedados. O acesso depende dos termos e limites de uso da assinatura e pode mudar conforme as regras da OpenAI.",
+                "Authorization uses Sign in with ChatGPT for self-hosted apps. Access depends on the subscription's terms and usage limits and may change according to OpenAI's rules.",
               )}
             </li>
             <li>
               {t(
-                "Este recurso vem desligado por padrão; só quem administra a instalação pode ligá-lo, em Recursos opcionais. Ligado, cada empresa conecta a própria conta aqui.",
+                "This feature is off by default; only whoever manages the installation can turn it on, in Optional features. When on, each company connects its own account here.",
               )}
             </li>
             <li>
               {t(
-                "A assinatura é pessoal e tem limites por janela de uso. Não compartilhe esta conta entre organizações nem tente contornar os limites.",
+                "The subscription is personal and has limits per usage window. Don't share this account across organizations or try to get around the limits.",
               )}
             </li>
             <li>
               {t(
-                "Para atendimento de clientes em volume, prefira uma chave de API da própria organização. Se configurada, ela pode servir como reserva quando a assinatura atingir limites ou falhar.",
+                "For high-volume customer support, prefer the organization's own API key. If configured, it can serve as a fallback when the subscription hits limits or fails.",
               )}
             </li>
           </ul>
@@ -195,19 +195,19 @@ export function PainelDeLoginCodex({
         <div className="flex items-center justify-between gap-3 rounded-lg border p-4 text-sm">
           <p data-testid="estado-login-codex">
             {jaConectado && !siwcAutorizado && !conectouAgora
-              ? t("Há um login anterior salvo, mas ele ainda não autorizou o uso do plano ChatGPT. Conecte novamente por este link para listar modelos e usar a assinatura.")
+              ? t("There's a previous saved login, but it hasn't authorized use of the ChatGPT plan yet. Connect again through this link to list models and use the subscription.")
               : jaConectado
               ? t(
-                  "Conta conectada nesta empresa, guardada com cifra. O sistema renova o token antes de vencer — na janela de 8 dias, e também na hora em que o sistema acordar.",
+                  "Account connected in this company, stored encrypted. The system renews the token before it expires — within the 8-day window, and also when the system wakes up.",
                 )
-              : t("Nenhuma conta conectada nesta empresa ainda.")}
+              : t("No account connected in this company yet.")}
             {jaConectado && !validada && !conectouAgora
-              ? ` ${t("Ainda sem validação registrada: gere o link de novo e conecte de novo.")}`
+              ? ` ${t("No validation recorded yet: generate the link again and reconnect.")}`
               : ""}
           </p>
           {jaConectado && (
             <Button variant="outline" onClick={desconectar} disabled={pendente}>
-              {t("Desconectar")}
+              {t("Disconnect")}
             </Button>
           )}
         </div>
@@ -215,7 +215,7 @@ export function PainelDeLoginCodex({
         {conectouAgora && (
           <p className="text-sm text-muted-foreground" role="status">
             {t(
-              "Login guardado com cifra nesta empresa. O agente pode usar a assinatura dentro dos limites dela; se houver falha elegível e uma reserva configurada, usa a chave de API desta organização.",
+              "Login stored encrypted in this company. The agent can use the subscription within its limits; if there's an eligible failure and a fallback is configured, it uses this organization's API key.",
             )}
           </p>
         )}

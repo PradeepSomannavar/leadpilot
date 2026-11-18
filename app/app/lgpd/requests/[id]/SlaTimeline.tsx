@@ -24,16 +24,16 @@ function getMilestones(
 ): { label: string; day: number }[] {
   if (requestType === "data_request") {
     return [
-      { label: "Recebido", day: 0 },
-      { label: "Revisão intermediária", day: 5 },
-      { label: "Entrega ao titular", day: 7 },
+      { label: "Received", day: 0 },
+      { label: "Intermediate review", day: 5 },
+      { label: "Delivery to the data subject", day: 7 },
     ];
   }
   // redact / store_redact
   return [
-    { label: "Recebido", day: 0 },
-    { label: "Processamento", day: 10 },
-    { label: "Anonimização concluída", day: 15 },
+    { label: "Received", day: 0 },
+    { label: "Processing", day: 10 },
+    { label: "Anonymization completed", day: 15 },
   ];
 }
 
@@ -104,13 +104,13 @@ export function SlaTimeline({ received_at, due_at, request_type }: SlaTimelinePr
       {/* Progress bar */}
       <div className="space-y-1">
         <div className="flex justify-between text-xs text-muted-foreground">
-          <span>D+{daysElapsed} ({t("hoje")})</span>
+          <span>D+{daysElapsed} ({t("today")})</span>
           <span>
             {diasRestantes > 0
-              ? `${diasRestantes}${t("d restantes")}`
+              ? `${diasRestantes}${t("d remaining")}`
               : diasRestantes === 0
-                ? t("vence hoje")
-                : `${Math.abs(diasRestantes)}${t("d em atraso")}`}
+                ? t("due today")
+                : `${Math.abs(diasRestantes)}${t("d overdue")}`}
           </span>
         </div>
         <div className="h-2 w-full overflow-hidden rounded-full bg-muted">

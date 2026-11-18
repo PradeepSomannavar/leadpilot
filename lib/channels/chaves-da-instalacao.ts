@@ -51,8 +51,8 @@ export const CHAVES_DE_CANAL_DA_INSTALACAO: readonly ChaveDeCanal[] = [
     // credentials.ts), pelo resolvedor, a cada chamada — não há par em outro
     // contêiner. Vazia, a conexão por um clique some da tela de Conexões.
     chave: "ZERNIO_PLATFORM_API_KEY",
-    rotulo: "Chave da conta da instalação no provedor parceiro",
+    rotulo: "Installation account key at the partner provider",
     explicacao:
-      "Com ela, cada empresa conecta o número oficial do WhatsApp com um clique, sem ter conta no provedor. Os números ficam na conta da instalação e entram na fatura dela.",
+      "With it, each company connects the official WhatsApp number in one click, without having a provider account. The numbers stay in the installation's account and go on its invoice.",
   },
 ] as const;

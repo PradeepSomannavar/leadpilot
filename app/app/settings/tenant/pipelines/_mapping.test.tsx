@@ -49,7 +49,7 @@ const ETAPAS = [
   { id: "e1", name: "Carrinho abandonado", is_won: false, is_lost: false },
   { id: "e2", name: "Aguardando pagamento", is_won: false, is_lost: false },
   { id: "e3", name: "Pago", is_won: true, is_lost: false },
-  { id: "e4", name: "Cancelado", is_won: false, is_lost: true },
+  { id: "e4", name: "Canceled", is_won: false, is_lost: true },
 ];
 
 const VAZIO = {
@@ -188,7 +188,7 @@ describe("mensagemDeErro — nem toda frase do servidor é texto de tela", () =>
 
   it("403 NÃO mostra a palavra «role» ao dono da clínica", () => {
     const m = mensagemDeErro(
-      new ApiError(403, "forbidden_role", undefined, "r", "Permissão insuficiente. Requer role >= manager."),
+      new ApiError(403, "forbidden_role", undefined, "r", "Insufficient permission. Requires role >= manager."),
     );
     expect(m).not.toContain("role");
     expect(m).toContain("permissão");
@@ -204,7 +204,7 @@ describe("mensagemDeErro — nem toda frase do servidor é texto de tela", () =>
 describe("AgentMappingSection — o que a tela oferece e envia", () => {
   it("«não mover» é a escolha inicial e não é apresentado como erro", async () => {
     montar();
-    expect(await screen.findByTestId("etapa-new")).toHaveTextContent("Não mover o card");
+    expect(await screen.findByTestId("etapa-new")).toHaveTextContent("Don't move the card");
     expect(screen.getByText(/Deixar em «não mover» é uma escolha válida/)).toBeInTheDocument();
     expect(screen.queryByTestId("mapeamento-erro")).not.toBeInTheDocument();
     // Nada a salvar enquanto o usuário não mexeu.
@@ -217,7 +217,7 @@ describe("AgentMappingSection — o que a tela oferece e envia", () => {
     await screen.findByTestId("etapa-new");
 
     expect(await opcoesNaTela(user, "qualifying")).toEqual([
-      "Não mover o card",
+      "Don't move the card",
       "Carrinho abandonado",
       "Aguardando pagamento",
     ]);
@@ -227,16 +227,16 @@ describe("AgentMappingSection — o que a tela oferece e envia", () => {
     await user.click(await screen.findByRole("option", { name: "Carrinho abandonado" }));
 
     expect(await opcoesNaTela(user, "qualifying")).toEqual([
-      "Não mover o card",
+      "Don't move the card",
       "Aguardando pagamento",
     ]);
     await user.keyboard("{Escape}");
 
     await user.click(screen.getByTestId("etapa-new"));
-    await user.click(await screen.findByRole("option", { name: "Não mover o card" }));
+    await user.click(await screen.findByRole("option", { name: "Don't move the card" }));
 
     expect(await opcoesNaTela(user, "qualifying")).toEqual([
-      "Não mover o card",
+      "Don't move the card",
       "Carrinho abandonado",
       "Aguardando pagamento",
     ]);
@@ -246,7 +246,7 @@ describe("AgentMappingSection — o que a tela oferece e envia", () => {
     const user = userEvent.setup();
     montar();
     await screen.findByTestId("etapa-won");
-    expect(await opcoesNaTela(user, "won")).toEqual(["Não mover o card", "Pago"]);
+    expect(await opcoesNaTela(user, "won")).toEqual(["Don't move the card", "Pago"]);
   });
 
   it("salva os SETE passos, com null explícito no que ficou sem etapa", async () => {
@@ -275,7 +275,7 @@ describe("AgentMappingSection — o que a tela oferece e envia", () => {
     });
     // Confirmação no mesmo canal do resto da tela (o editor de vocabulário, a
     // 200px daqui, também usa toast) — não em texto cinza só desta seção.
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Escolhas salvas."));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Choices saved."));
   });
 
   it("erro 500 não vira toast de sucesso nem texto cru do Postgres na tela", async () => {

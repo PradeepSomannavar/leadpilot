@@ -15,8 +15,8 @@
 const t = (texto: string) => texto;
 
 const ROTULOS = {
-  naFila: "Na fila",
-  emAtendimento: "Em atendimento",
+  naFila: "In queue",
+  emAtendimento: "In progress",
 } as const;
 
 export const tDireto = (texto: string) => t(texto);

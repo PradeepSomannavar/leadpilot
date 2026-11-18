@@ -27,7 +27,7 @@ const ENTRADA = {
   system: "system montado",
   blocoDeDados: "=== DADOS DO CASO === ... === FIM DOS DADOS ===",
   historico: [],
-  pergunta: "Por que a IA não resolveu sozinha?",
+  pergunta: "Why didn't the AI resolve this on its own?",
 };
 
 beforeEach(() => {
@@ -102,7 +102,7 @@ describe("responderSobreOCaso — o que chega ao seam de modelo", () => {
 
 describe("montarMensagens — a separação de papéis", () => {
   it("o bloco de DADOS é UM turno `user`, antes de tudo", () => {
-    const m = montarMensagens({ blocoDeDados: "DADOS", historico: [], pergunta: "por quê?" });
+    const m = montarMensagens({ blocoDeDados: "DADOS", historico: [], pergunta: "why?" });
     expect(m[0]).toEqual({ role: "user", content: "DADOS" });
   });
 

@@ -66,7 +66,7 @@ interface Escrita {
 function roteador(extra: Partial<LoadedRouter> = {}): LoadedRouter {
   return {
     id: ROUTER,
-    name: 'Roteador',
+    name: 'Router',
     classifierModel: null,
     classifierProvider: null,
     sticky: true,

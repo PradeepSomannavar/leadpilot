@@ -253,9 +253,9 @@ describe("a frase da trava distingue 'ocupado' de 'fora da jornada'", () => {
 
     expect(ocupado).toBe(true);
     const razao = razaoDoBloco({ motivo: null, ocupado, passado: false });
-    expect(razao).toBe("já há um compromisso neste horário");
+    expect(razao).toBe("there's already an appointment at this time");
     // O defeito era cair nesta frase, que manda o Atendente procurar no lugar errado.
-    expect(razao).not.toBe("fora dos horários que você publicou");
+    expect(razao).not.toBe("outside the hours you published");
   });
 
   it("sem ocupação lida (o estado do defeito), a mesma chamada produz a frase da jornada", async () => {
@@ -271,7 +271,7 @@ describe("a frase da trava distingue 'ocupado' de 'fora da jornada'", () => {
 
     expect(ocupado).toBe(false);
     expect(razaoDoBloco({ motivo: null, ocupado, passado: false })).toBe(
-      "fora dos horários que você publicou",
+      "outside the hours you published",
     );
   });
 });

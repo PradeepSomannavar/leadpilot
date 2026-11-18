@@ -6,36 +6,36 @@ type Traduzir = (texto: string) => string;
 const comN = (texto: string, n: number) => texto.replace("{n}", String(n));
 
 export function organizacoesAtivas(t: Traduzir, n: number): string {
-  if (n === 0) return t("Nenhuma organização está com esta extensão ativa.");
-  if (n === 1) return t("1 organização está com esta extensão ativa.");
-  return comN(t("{n} organizações estão com esta extensão ativa."), n);
+  if (n === 0) return t("No organization has this extension active.");
+  if (n === 1) return t("1 organization has this extension active.");
+  return comN(t("{n} organizations have this extension active."), n);
 }
 
 /** Linha curta da Atividade recente para atualizar e desfazer. */
 export function organizacoesComElaAtiva(t: Traduzir, n: number): string {
-  if (n === 0) return t("nenhuma organização com ela ativa");
-  if (n === 1) return t("1 organização com ela ativa");
-  return comN(t("{n} organizações com ela ativa"), n);
+  if (n === 0) return t("no organization with it active");
+  if (n === 1) return t("1 organization with it active");
+  return comN(t("{n} organizations with it active"), n);
 }
 
 /** Linha curta da Atividade recente para a remoção. */
 export function organizacoesDesativadas(t: Traduzir, n: number): string {
-  if (n === 0) return t("nenhuma organização desativada");
-  if (n === 1) return t("1 organização desativada");
-  return comN(t("{n} organizações desativadas"), n);
+  if (n === 0) return t("no organization deactivated");
+  if (n === 1) return t("1 organization deactivated");
+  return comN(t("{n} organizations deactivated"), n);
 }
 
 /** Confirmação de atualizar ou trocar: quem está ativo continua ativo. */
 export function continuamAtivas(t: Traduzir, n: number): string {
-  if (n === 0) return t("Nenhuma organização está com ela ativa agora.");
+  if (n === 0) return t("No organization has it active now.");
   if (n === 1) {
     return t(
-      "1 organização tem esta extensão ativa e continua com ela ativa, com a configuração de hoje.",
+      "1 organization has this extension active and will keep it active, with today's configuration.",
     );
   }
   return comN(
     t(
-      "{n} organizações têm esta extensão ativa e continuam com ela ativa, com a configuração de hoje.",
+      "{n} organizations have this extension active and will keep it active, with today's configuration.",
     ),
     n,
   );
@@ -45,17 +45,17 @@ export function continuamAtivas(t: Traduzir, n: number): string {
 export function deixamDeVer(t: Traduzir, n: number): string {
   if (n === 0) {
     return t(
-      "Nenhuma organização está com ela ativa agora; a configuração de cada uma fica guardada.",
+      "No organization has it active now; each one's configuration stays saved.",
     );
   }
   if (n === 1) {
     return t(
-      "1 organização com ela ativa deixa de ver os guias agora; a configuração dela fica guardada.",
+      "1 organization with it active stops seeing the guides now; its configuration stays saved.",
     );
   }
   return comN(
     t(
-      "{n} organizações com ela ativa deixam de ver os guias agora; a configuração de cada uma fica guardada.",
+      "{n} organizations with it active stop seeing the guides now; each one's configuration stays saved.",
     ),
     n,
   );
@@ -63,15 +63,15 @@ export function deixamDeVer(t: Traduzir, n: number): string {
 
 /** Confirmação de reinstalar: ninguém volta a ver sozinho. */
 export function usavamAntesDaRemocao(t: Traduzir, n: number): string {
-  if (n === 0) return t("Nenhuma organização a usava quando foi removida.");
+  if (n === 0) return t("No organization was using it when it was removed.");
   if (n === 1) {
     return t(
-      "1 organização a usava e não volta a vê-la sozinha: o administrador dela precisa ativar de novo.",
+      "1 organization was using it and won't see it again on its own: its administrator needs to activate it again.",
     );
   }
   return comN(
     t(
-      "{n} organizações a usavam, e nenhuma volta a vê-la sozinha: o administrador de cada uma precisa ativar de novo.",
+      "{n} organizations were using it, and none will see it again on its own: each one's administrator needs to activate it again.",
     ),
     n,
   );

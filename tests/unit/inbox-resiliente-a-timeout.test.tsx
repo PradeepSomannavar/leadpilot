@@ -138,10 +138,10 @@ describe("2. três falhas seguidas — falha visível, nunca lista vazia", () =>
 
     // O motivo, com nome: era "Erro ao carregar conversas" para TODAS as falhas.
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "A consulta das conversas excedeu o tempo limite.",
+      "The conversations query timed out.",
     );
     expect(screen.getByRole("alert")).toHaveTextContent("As conversas continuam salvas.");
-    expect(screen.getByRole("button", { name: "Tentar novamente" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
 
     // O desfecho que a issue chama de pior: dizer que a caixa está vazia.
     expect(screen.queryByText(/Sem conversas por aqui/i)).not.toBeInTheDocument();
@@ -151,14 +151,14 @@ describe("2. três falhas seguidas — falha visível, nunca lista vazia", () =>
     const semTraducao = (texto: string) => texto;
     const timeout = new DOMException("A requisição não respondeu em 10000ms.", "TimeoutError");
     expect(textoDaFalhaDaLista(timeout, semTraducao)).toBe(
-      "A consulta das conversas excedeu o tempo limite.",
+      "The conversations query timed out.",
     );
     expect(textoDaFalhaDaLista(new TypeError("fetch failed"), semTraducao)).toBe(
-      "Não foi possível falar com o servidor. Verifique a conexão.",
+      "We couldn't reach the server. Check your connection.",
     );
     // O genérico continua existindo — para o que é de fato desconhecido.
     expect(textoDaFalhaDaLista(new Error("qualquer coisa"), semTraducao)).toBe(
-      "Erro ao carregar conversas.",
+      "Error loading conversations.",
     );
   });
 });
@@ -203,7 +203,7 @@ describe("3. erro de contrato — nenhuma retentativa", () => {
       error: new ApiError(400, "invalid_request", undefined, "r-1", "cursor inválido"),
     });
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "O pedido da lista de conversas foi recusado.",
+      "The conversation list request was rejected.",
     );
     expect(screen.queryByText(/tempo limite/i)).not.toBeInTheDocument();
   });

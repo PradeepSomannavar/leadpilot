@@ -139,7 +139,6 @@ import {
   contactMayBeProspected,
   motivoDoVetoDoContato,
 } from "@/lib/prospecting/guard";
-import { DICIONARIO } from "@/lib/i18n/dicionario";
 import { recordSend } from "@/lib/agent-engine/pacing/store";
 import { ProspectingError } from "@/lib/prospecting/provider";
 import { withProspectingLock } from "@/lib/prospecting/store";
@@ -255,23 +254,23 @@ const MARCAS: Array<{
   settings?: Record<string, unknown>;
   motivo: string;
 }> = [
-  { caso: "ficha pessoal", contato: { is_personal: true }, motivo: "Contato marcado como pessoal." },
+  { caso: "ficha pessoal", contato: { is_personal: true }, motivo: "Contact marked as personal." },
   {
     caso: "sempre atendimento humano",
     contato: { ai_opt_out: true },
-    motivo: "Contato marcado como sempre atendimento humano.",
+    motivo: "Contact marked as always human support.",
   },
   {
     caso: "etiqueta de contato interno (a comparação normaliza os dois lados)",
     contato: { tags: [" Interno "] },
     settings: { crm: { internal_contact_tags: ["interno"] } },
-    motivo: "Contato interno (marcado por etiqueta).",
+    motivo: "Internal contact (marked by tag).",
   },
   {
     caso: "etiqueta de contato da equipe",
     contato: { tags: ["socio"] },
     settings: { crm: { team_contact_tags: ["Socio"] } },
-    motivo: "Contato da equipe (marcado por etiqueta).",
+    motivo: "Team contact (marked by tag).",
   },
 ];
 
@@ -349,7 +348,7 @@ describe("a guarda da abordagem fria veta as três marcas, no escopo do candidat
   it("o veto de contato que já existia (bloqueado) também deixou de pausar a campanha", async () => {
     estado.contato = { ...CONTATO_LIMPO, is_blocked: true };
     const erro = await assertProspectingDelivery(clienteDoSupa() as never, ctx).catch((e: unknown) => e);
-    expect((erro as ProspectingError).message).toBe("Contato bloqueado.");
+    expect((erro as ProspectingError).message).toBe("Contact blocked.");
     expect((erro as ProspectingError).escopo).toBe("candidato");
   });
 
@@ -369,29 +368,6 @@ describe("a guarda da abordagem fria veta as três marcas, no escopo do candidat
     expect((erro as ProspectingError).escopo).toBe("campanha");
   });
 
-  it("todo motivo que a tela mostra embaixo da empresa tem espanhol no dicionário", () => {
-    // A tela mostra `t(c.error)`: frase sem entrada cai para o português numa
-    // instalação em espanhol. Os motivos saem da régua, não de uma lista
-    // transcrita aqui, para uma frase reescrita na guarda reprovar este caso.
-    const etiquetas = { internas: ["interno"], daEquipe: ["socio"] };
-    const motivos = [
-      { is_blocked: true },
-      { is_anonymized: true },
-      { is_personal: true },
-      { ai_opt_out: true },
-      { force_human: true },
-      { tags: ["interno"] },
-      { tags: ["socio"] },
-      { consent: { legitimate_interest: { ref: "LIA-example" }, marketing: { granted: false } } },
-      { consent: null, source: "manual" },
-    ].map((marca) => motivoDoVetoDoContato({ ...CONTATO_LIMPO, ...marca }, etiquetas));
-    expect(new Set(motivos).size, "duas marcas com o mesmo motivo, ou uma sem veto").toBe(9);
-    expect(motivos).not.toContain(null);
-    for (const m of [...motivos, "A IA não pode atender este contato."])
-      expect(DICIONARIO[m as string]?.es, `sem espanhol: ${m}`).toBeTruthy();
-    // A ficha pessoal usa a MESMA frase do 403 do handler de mensagens.
-    expect(motivoDoVetoDoContato({ ...CONTATO_LIMPO, is_personal: true })).toBe("Contato marcado como pessoal.");
-  });
 
   it("a régua pura recusa as três marcas e aceita o contato limpo", () => {
     expect(contactMayBeProspected(CONTATO_LIMPO)).toBe(true);

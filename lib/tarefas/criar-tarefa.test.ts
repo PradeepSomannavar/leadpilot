@@ -26,7 +26,7 @@ vi.mock("@/lib/notifications/web_push", () => ({
 describe("interpolarTitulo", () => {
   it("⭐ substitui os dois placeholders da proposta", () => {
     expect(
-      interpolarTitulo("Ligar para {{contact.name}} sobre {{lead.title}}", {
+      interpolarTitulo("Call {{contact.name}} about {{lead.title}}", {
         lead: { id: "l1", title: "Renovação do contrato" },
         contact: { id: "c1", name: "Ana Souza" },
       }),
@@ -219,7 +219,7 @@ describe("o push de tarefa criada", () => {
   it("abre as tarefas do responsável, não a lista da organização", async () => {
     await criarTarefaInterna(dbCom(), {
       organizationId: ORG,
-      titulo: "Ligar de volta",
+      titulo: "Call back",
       venceEmDias: 1,
       atribuirA: { usuario_id: DONO },
       prioridade: "medium",

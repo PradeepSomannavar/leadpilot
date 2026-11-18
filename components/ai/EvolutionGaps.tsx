@@ -130,7 +130,7 @@ export function montaLacunas(gaps: EvolutionPayload["gaps"]): Lacuna[] {
         `atendimento encaminhar e usou o atendimento padrão. Se isso se repete, falta cadastrar esse assunto no roteador ` +
         `do seu número.`,
       href: "/app/ai/routers",
-      cta: "Abrir os roteadores",
+      cta: "Open the routers",
     });
   }
 

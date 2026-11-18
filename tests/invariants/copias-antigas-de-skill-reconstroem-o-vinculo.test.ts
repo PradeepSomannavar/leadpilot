@@ -159,7 +159,7 @@ describe("o backfill da 0644 executado sobre um histórico semeado", () => {
   });
 
   it("a trava volta ligada e recusa UPDATE de conteúdo", () => {
-    expect(medido.get("trava")).toBe("O");
+    expect(medido.get("trava")).toBe("The");
     expect(medido.get("update")).toMatch(/skill_versions é imutável/);
   });
 

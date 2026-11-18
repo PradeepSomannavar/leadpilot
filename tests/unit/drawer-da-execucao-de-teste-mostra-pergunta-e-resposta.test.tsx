@@ -112,7 +112,7 @@ describe("drawer da execução de teste (#4426)", () => {
     expect(screen.getByText("US$ 0.0700")).toBeInTheDocument();
     expect(screen.getByText("1.25s")).toBeInTheDocument();
     // E não sobra o vazio de antes.
-    expect(screen.queryByText("Sem trace disponível.")).toBeNull();
+    expect(screen.queryByText("No trace available.")).toBeNull();
   });
 
   it("desenha no trace a ação que o teste propôs", () => {
@@ -123,7 +123,7 @@ describe("drawer da execução de teste (#4426)", () => {
     expect(screen.getByText("save_lead_note")).toBeInTheDocument();
     expect(screen.getByText(/#1/)).toBeInTheDocument();
     expect(screen.getByText(/"Prefere ligação à tarde"/)).toBeInTheDocument();
-    expect(screen.queryByText("Sem trace disponível.")).toBeNull();
+    expect(screen.queryByText("No trace available.")).toBeNull();
   });
 
   it("execução real não herda texto nem passos de teste (controle positivo)", () => {
@@ -142,7 +142,7 @@ describe("drawer da execução de teste (#4426)", () => {
     expect(screen.queryByText(RESPOSTA)).toBeNull();
     expect(screen.queryByText("save_lead_note")).toBeNull();
     // Sem texto e sem passos, o trace continua dizendo o que dizia.
-    expect(screen.getByText("Sem trace disponível.")).toBeInTheDocument();
+    expect(screen.getByText("No trace available.")).toBeInTheDocument();
     // E as métricas continuam na tela.
     expect(formatarTokens(1234), "o locale do runtime não agrupa 1234 — a régua perderia o poder de discriminar").not.toBe("1234");
     expect(celulaDeTokens()).toHaveTextContent(`${formatarTokens(1234)} / ${formatarTokens(56)}`);

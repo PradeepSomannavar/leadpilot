@@ -68,7 +68,7 @@ describe("useContinuarPorOutroNumero", () => {
 
   it("409 com a conversa já sendo sua: segue sem aviso de conflito", async () => {
     post.mockRejectedValueOnce(conflito());
-    get.mockResolvedValueOnce({ data: { assigned_to_user_id: "eu", assigned_to_user_name: "Eu" } });
+    get.mockResolvedValueOnce({ data: { assigned_to_user_id: "eu", assigned_to_user_name: "Me" } });
     expect(await continuar()).toBe("conv-b");
     expect(toast.success).toHaveBeenCalled();
     expect(toast.info).not.toHaveBeenCalled();

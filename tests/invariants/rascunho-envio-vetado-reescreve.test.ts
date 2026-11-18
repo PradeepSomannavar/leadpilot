@@ -76,7 +76,7 @@ function deps(corpos: string[]) {
       if (!options.tools?.length) {
         // Sem tools = fechamento com checkpoint, que a prévia assistida já não chama.
         const fechamento = {
-          rolling_summary: "Fim",
+          rolling_summary: "End",
           commitments: [],
           objections: [],
           next_action: null,

@@ -8,7 +8,7 @@ describe("cerca de efeito antes de service role",()=>{
  it("readonly vence identidade plataforma e membership física admin",async()=>{
  loadAuthUser.mockResolvedValue({id:support.actor_user_id,is_platform_admin:true,organizations:[{organization_id:support.organization_id,role:"admin"}],support});
  const response=await requireSupportWrite();expect(response?.status).toBe(403);
- expect((await response!.json()).error.message).toContain("somente leitura");
+ expect((await response!.json()).error.message).toContain("read-only");
  });
  it("não restringe outro alvo administrativo A/C nem workers sem usuário",async()=>{
  loadAuthUser.mockResolvedValue({support});expect(await requireSupportWrite("f2200000-0000-4000-8000-000000000009")).toBeNull();

@@ -77,28 +77,28 @@ const RESPOSTA_POR_MOTIVO: Record<MotivoDaFalhaDaAgenda, { status: number; code:
     status: 409,
     code: "channel_acervo_desligado",
     mensagem:
-      "A agenda do celular não pode ser lida: ligue a opção 'Guardar o histórico anterior à vinculação' em Conexões e conecte o número de novo. Sem essa opção o aparelho não entrega a agenda.",
+      "The phone's contacts can't be read: turn on the 'Keep history from before linking' option in Connections and connect the number again. Without this option the device doesn't deliver the contacts.",
   },
   sessao_recusada: {
     status: 502,
     code: "channel_session_rejected",
-    mensagem: "O WhatsApp recusou a sessão deste número. Reconecte-o em Conexões e tente de novo.",
+    mensagem: "WhatsApp rejected this number's session. Reconnect it in Connections and try again.",
   },
   // A frase do timeout é a MESMA de antes de propósito: aqui ela está certa.
   sem_resposta: {
     status: 504,
     code: "channel_timeout",
-    mensagem: "O WhatsApp deste número não respondeu. Confira se ele está conectado e tente de novo.",
+    mensagem: "This number's WhatsApp didn't respond. Check that it's connected and try again.",
   },
   servidor: {
     status: 502,
     code: "channel_unavailable",
-    mensagem: "O serviço do WhatsApp deste número falhou. Tente de novo em instantes.",
+    mensagem: "This number's WhatsApp service failed. Try again in a moment.",
   },
   indisponivel: {
     status: 502,
     code: "channel_unavailable",
-    mensagem: "Não foi possível ler a agenda do celular agora. Tente de novo em instantes.",
+    mensagem: "We couldn't read the phone's contacts right now. Try again in a moment.",
   },
 };
 

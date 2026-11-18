@@ -40,8 +40,8 @@ import { ORG_ID, PIPE, etapa, funilRow, makeDb, negocio } from "@/tests/helpers/
  *   (ii) trocar `codigoDaRecusa` por `mensagemDeErro` derruba (b).
  */
 
-const ETAPA_ORIGEM = etapa({ id: "novo", name: "Novo lead", position: 1000 });
-const ETAPA_PERDA = etapa({ id: "perdido", name: "Perdido", position: 3000, is_lost: true });
+const ETAPA_ORIGEM = etapa({ id: "novo", name: "New lead", position: 1000 });
+const ETAPA_PERDA = etapa({ id: "perdido", name: "Lost", position: 3000, is_lost: true });
 const ETAPA_MEIO = etapa({ id: "triagem", name: "Triagem", position: 2000 });
 
 function ctxComLead(admin: ActionCtx["admin"]): ActionCtx {

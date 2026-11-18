@@ -83,13 +83,13 @@ const MENSAGEM_DA_RECUSA: Record<
   Extract<ResultadoDaListagem, { ok: false }>["error"],
   string
 > = {
-  unauthenticated: "Sua sessão expirou. Entre de novo para continuar.",
-  forbidden_role: "Só o dono da instalação vê as ferramentas do servidor externo.",
-  forbidden_tenant: "Não foi possível identificar a empresa ativa desta sessão.",
-  mfa_required: "Esta ação exige a verificação em duas etapas.",
-  upstream_unavailable: "Não foi possível falar com o servidor.",
+  unauthenticated: "Your session expired. Sign in again to continue.",
+  forbidden_role: "Only the installation owner sees the external server's tools.",
+  forbidden_tenant: "Could not identify the active company for this session.",
+  mfa_required: "This action requires two-step verification.",
+  upstream_unavailable: "Couldn't reach the server.",
   sem_servidor:
-    "Nenhum servidor externo respondeu. Confira o endereço e a chave em Configurações › Servidor MCP externo.",
+    "No external server responded. Check the address and key in Settings › External MCP server.",
 };
 
 export function ServidorExternoNoAtendimento({
@@ -130,7 +130,7 @@ export function ServidorExternoNoAtendimento({
       setFerramentas(r.ferramentas);
     } catch {
       setFerramentas(null);
-      setErro(t("Não foi possível falar com o servidor."));
+      setErro(t("Couldn't reach the server."));
     } finally {
       setCarregando(false);
     }
@@ -152,8 +152,8 @@ export function ServidorExternoNoAtendimento({
       });
       toast.success(
         valor
-          ? t("Servidor de ferramentas externo ligado no atendimento.")
-          : t("Servidor de ferramentas externo desligado no atendimento."),
+          ? t("External tool server turned on for customer service.")
+          : t("External tool server turned off for customer service."),
       );
     } catch (err) {
       setLigado(anterior);
@@ -171,8 +171,8 @@ export function ServidorExternoNoAtendimento({
     }
     if (toolIds.length >= TETO_TOOLS_POR_AGENTE) {
       setRecusa(
-        `${t("Você já ligou")} ${TETO_TOOLS_POR_AGENTE} ${t(
-          "capacidades. Desligue uma antes de ligar outra.",
+        `${t("You've already turned on")} ${TETO_TOOLS_POR_AGENTE} ${t(
+          "capabilities. Turn one off before turning on another.",
         )}`,
       );
       return;
@@ -196,19 +196,19 @@ export function ServidorExternoNoAtendimento({
           disabled={disabled || salvando}
         />
         <Label htmlFor="mcp_externo_no_atendimento">
-          {t("Usar o servidor de ferramentas externo durante o atendimento")}
+          {t("Use the external tool server during customer service")}
         </Label>
       </div>
       <p className="text-xs text-muted-foreground">
         {t(
-          "O servidor recebe a identidade do cliente da conversa e deve filtrar os dados por ela.",
+          "The server receives the identity of the customer in the conversation and must filter the data by it.",
         )}
       </p>
 
       {ligado ? (
         <div className="space-y-2 border-t border-border pt-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h4 className="text-sm font-medium">{t("Ferramentas deste servidor")}</h4>
+            <h4 className="text-sm font-medium">{t("Tools from this server")}</h4>
             <Button
               variant="outline"
               size="sm"
@@ -216,17 +216,17 @@ export function ServidorExternoNoAtendimento({
               disabled={disabled || carregando}
               data-testid="recarregar-ferramentas"
             >
-              {carregando ? t("Consultando…") : t("Recarregar a lista")}
+              {carregando ? t("Checking…") : t("Reload the list")}
             </Button>
           </div>
           <p className="text-xs text-muted-foreground">
             {t(
-              "Marque o que este agente pode usar. A marca de leitura ou escrita é sua: o servidor pode declarar leitura, mas quem decide é você.",
+              "Check what this agent can use. The read or write mark is yours: the server may declare read, but you decide.",
             )}
           </p>
           <p data-testid="aviso-escrita-na-conversa" className="text-xs text-muted-foreground">
             {t(
-              "Ferramenta marcada como escrita não roda durante a conversa com o cliente: para consultas, escolha Leitura.",
+              "A tool marked as write doesn't run during the conversation with the customer: for queries, choose Read.",
             )}
           </p>
 
@@ -238,14 +238,14 @@ export function ServidorExternoNoAtendimento({
             >
               {erro}{" "}
               <span data-testid="erro-preserva-o-salvo">
-                {t("As ferramentas já marcadas nesta versão continuam como estão.")}
+                {t("Tools already checked in this version stay as they are.")}
               </span>
             </p>
           ) : null}
 
           {carregando && ferramentas === null ? (
             <p className="text-sm text-muted-foreground">
-              {t("Consultando as ferramentas do servidor…")}
+              {t("Querying the server's tools…")}
             </p>
           ) : null}
 
@@ -261,7 +261,7 @@ export function ServidorExternoNoAtendimento({
 
           {ferramentas !== null && ferramentas.length === 0 ? (
             <p data-testid="servidor-sem-ferramentas" className="text-sm text-muted-foreground">
-              {t("O servidor não anunciou nenhuma ferramenta.")}
+              {t("The server did not announce any tools.")}
             </p>
           ) : null}
 
@@ -298,7 +298,7 @@ export function ServidorExternoNoAtendimento({
                     {marca !== null ? (
                       <select
                         data-testid={`marca-${opcao.nome}`}
-                        aria-label={`${t("Marca desta ferramenta")}: ${opcao.nome}`}
+                        aria-label={`${t("Mark for this tool")}: ${opcao.nome}`}
                         value={marca}
                         onChange={(e) => trocarMarca(opcao, e.target.value as MarcaRemota)}
                         disabled={disabled}
@@ -312,9 +312,9 @@ export function ServidorExternoNoAtendimento({
                           administrador.
                         */}
                         {opcao.declaradaLeitura ? (
-                          <option value="leitura">{t("Leitura")}</option>
+                          <option value="leitura">{t("Read")}</option>
                         ) : null}
-                        <option value="escrita">{t("Escrita")}</option>
+                        <option value="escrita">{t("Write")}</option>
                       </select>
                     ) : null}
                   </li>
@@ -329,9 +329,9 @@ export function ServidorExternoNoAtendimento({
               className="space-y-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-400"
             >
               <p>
-                {t("O servidor não anuncia mais estas ferramentas marcadas")}:{" "}
+                {t("The server no longer announces these checked tools")}:{" "}
                 <code>{orfas.map((o) => o.nome).join(", ")}</code>.{" "}
-                {t("Elas continuam na versão, mas o agente não consegue usá-las.")}
+                {t("They stay in the version, but the agent can't use them.")}
               </p>
               <button
                 type="button"
@@ -340,7 +340,7 @@ export function ServidorExternoNoAtendimento({
                 onClick={() => onChangeToolIds(removerRemotasOrfas(toolIds, anunciadas))}
                 className="font-medium underline underline-offset-4 disabled:opacity-50"
               >
-                {t("Tirar estas ferramentas da versão")}
+                {t("Remove these tools from the version")}
               </button>
             </div>
           ) : null}
@@ -351,11 +351,11 @@ export function ServidorExternoNoAtendimento({
           className="text-xs text-muted-foreground"
         >
           {escolhidas.length === 1
-            ? t("Uma ferramenta do servidor externo continua marcada nesta versão.")
+            ? t("A tool from the external server is still checked in this version.")
             : `${escolhidas.length} ${t(
-                "ferramentas do servidor externo continuam marcadas nesta versão.",
+                "tools from the external server are still checked in this version.",
               )}`}{" "}
-          {t("Sem esta opção, elas não entram em atendimento por conversa.")}
+          {t("Without this option, they don't join conversational support.")}
         </p>
       ) : null}
     </Card>

@@ -97,7 +97,7 @@ async function conversaDoTelefone(p: {
         "validation_error",
         { campo: "phone_number" },
         p.requestId,
-        p.t("Telefone inválido."),
+        p.t("Invalid phone number."),
       );
     }
     if (motivo === "session_not_found") {
@@ -106,7 +106,7 @@ async function conversaDoTelefone(p: {
         "not_found",
         undefined,
         p.requestId,
-        p.t("Sessão de canal não encontrada."),
+        p.t("Channel session not found."),
       );
     }
     if (motivo === "session_unavailable") {
@@ -115,11 +115,11 @@ async function conversaDoTelefone(p: {
         "state_conflict",
         undefined,
         p.requestId,
-        p.t("Este canal está desligado ou fora do ar. Reative a conexão ou escolha outro canal."),
+        p.t("This channel is turned off or down. Reactivate the connection or choose another channel."),
       );
     }
     if (motivo === "contact_personal") {
-      throw new ApiError(403, "forbidden", undefined, p.requestId, p.t("Contato marcado como pessoal."));
+      throw new ApiError(403, "forbidden", undefined, p.requestId, p.t("Contact marked as personal."));
     }
     throw new ApiError(
       500,
@@ -168,7 +168,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     throw err;
   }
 
-  const t = (texto: string) => traduzir(texto, idioma ?? "pt-BR");
+  const t = (texto: string) => traduzir(texto, idioma ?? "en");
 
   /**
    * ─── Os dois identificadores juntos são AMBIGUIDADE (#4513) ───────────────
@@ -221,7 +221,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     if (authz.via !== "token" || !(authz.scopes ?? []).includes(SCOPE_EM_NOME_DE)) {
       return fail(
         "forbidden",
-        t("Envio em nome de outro usuário exige o escopo messages:on_behalf."),
+        t("Sending on behalf of another user requires the messages:on_behalf scope."),
         403,
         { requestId },
       );
@@ -243,7 +243,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     if (erroDeMembro) {
       return fail(
         "internal_error",
-        t("Não foi possível ler o membro apontado em on_behalf_of_user_id."),
+        t("Could not read the member specified in on_behalf_of_user_id."),
         500,
         { requestId },
       );
@@ -252,7 +252,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     if (!papel || !roleAtLeast(papel, PAPEL_MINIMO_EM_NOME_DE)) {
       return fail(
         "forbidden",
-        t("on_behalf_of_user_id precisa apontar para um atendente ativo desta organização."),
+        t("on_behalf_of_user_id must point to an active agent of this organization."),
         403,
         { requestId },
       );
@@ -433,7 +433,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     if (desfecho.tipo === "conflito") {
       return fail(
         "idempotency_conflict",
-        t("Esta chave de idempotência já foi usada com outro conteúdo."),
+        t("This idempotency key has already been used with different content."),
         409,
         { requestId },
       );
@@ -444,7 +444,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     if (desfecho.tipo === "em_curso") {
       return fail(
         "idempotency_in_progress",
-        t("A mesma requisição ainda está em curso. Tente de novo em instantes."),
+        t("The same request is still in progress. Try again in a moment."),
         409,
         { requestId },
       );

@@ -51,7 +51,7 @@ function totais(over: Record<string, number | null>): Record<string, number | nu
 }
 
 function cartaoDaTaxa(): HTMLElement {
-  const rotulo = screen.getByText("Taxa de cache");
+  const rotulo = screen.getByText("Cache rate");
   // O rótulo é o primeiro <p> do StatCard: o pai dele é o cartão inteiro, e
   // nada dos cartões vizinhos (o "0.00%" da passagem) entra na conferência.
   const cartao = rotulo.parentElement;
@@ -68,7 +68,7 @@ describe("cartão Taxa de cache sem chamada cacheável (#4362)", () => {
     expect(cartao).toHaveTextContent("—");
     expect(cartao).not.toHaveTextContent("0%");
     expect(cartao).toHaveTextContent(
-      "nenhuma chamada no período passa do tamanho que o provedor guarda em cache",
+      "no call in the period exceeds the size the provider keeps in cache",
     );
   });
 

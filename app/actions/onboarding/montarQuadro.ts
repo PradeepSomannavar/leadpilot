@@ -54,7 +54,7 @@ async function cerebroDoFuncionario(
   if (!versionId) {
     // Quem pulou o passo de treinar, ou ficou com o agente em rascunho por não
     // ter número, chega aqui sem cérebro. Não é erro: é o quadro pronto.
-    return { erro: "seu funcionário ainda não está no ar" };
+    return { erro: "your employee isn't live yet" };
   }
 
   const { data: versao } = await admin
@@ -193,7 +193,7 @@ export async function aplicarQuadro(formData: FormData): Promise<ResultadoDoQuad
   try {
     ctx = await requireOnboardingCtx();
   } catch (err) {
-    if (err instanceof OnboardingError) return { ok: false, erro: "Sua sessão expirou. Entre de novo." };
+    if (err instanceof OnboardingError) return { ok: false, erro: "Your session expired. Sign in again." };
     throw err;
   }
 

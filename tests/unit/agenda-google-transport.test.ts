@@ -73,10 +73,10 @@ describe("receiver HTTP real: protocolos Google", () => {
     expect(requests[0]!.path).toContain("sendUpdates=all");
   });
   it("insert preserva ID reservado sem If-Match", async () => {
-    await api().write("destination", "event /exact", "POST", { summary: "Teste" }, null);
+    await api().write("destination", "event /exact", "POST", { summary: "Test" }, null);
     expect(requests[0]!.method).toBe("POST");
     expect(requests[0]!.headers["if-match"]).toBeUndefined();
-    expect(requests[0]!.body).toEqual({ summary: "Teste", id: "event /exact" });
+    expect(requests[0]!.body).toEqual({ summary: "Test", id: "event /exact" });
   });
   it("409 não dispara PUT nem segunda escrita", async () => {
     respond = (_q, r) => {

@@ -56,25 +56,25 @@ export type MotivoDaRecusa =
 /** O que a tela mostra para cada motivo, em português de gente. */
 export const MOTIVO_DA_RECUSA_LABEL: Record<MotivoDaRecusa, string> = {
   sem_campo_mapeavel:
-    "O envio não trazia nome, telefone nem e-mail reconhecíveis — confira os nomes dos campos do formulário.",
+    "The submission didn't include a recognizable name, phone, or email — check the field names in your form.",
   assinatura_invalida:
-    "A assinatura não conferiu. Quem enviou não usou o segredo configurado nesta fonte.",
+    "The signature didn't match. Whoever sent it didn't use the secret configured for this source.",
   assinatura_indecifravel:
-    "O segredo de assinatura desta fonte não pôde ser lido nesta instalação, então nada entra por ela. Cadastre a assinatura de novo na fonte.",
+    "This source's signing secret couldn't be read on this installation, so nothing comes in through it. Set up the signature again on the source.",
   erro_ao_criar_lead:
-    "Os dados chegaram, mas o lead não pôde ser criado — confira se o funil e a etapa da fonte ainda existem.",
+    "The data arrived, but the lead couldn't be created — check that the source's pipeline and stage still exist.",
   recusa_da_regra:
-    "Os dados chegaram, mas a régua de campos obrigatórios recusou o negócio: a etapa do funil exige um campo que o formulário não trouxe.",
+    "The data arrived, but the required-fields rule rejected the deal: the pipeline stage requires a field the form didn't send.",
   erro_inesperado:
-    "Os dados chegaram, mas a criação do negócio falhou por outro motivo — não é nem o funil nem a etapa da fonte.",
+    "The data arrived, but creating the deal failed for another reason — it's not the source's pipeline or stage.",
   campo_numerico_invalido:
-    "Uma resposta numérica não estava no formato aceito pelo formulário. Confira se o campo contém apenas números e use o formato BRL na pergunta de moeda.",
+    "A numeric answer did not use a format accepted by the form. Make sure the field contains only numbers and use BRL format for currency questions.",
   lead_ads_sem_respostas:
-    "O aviso da Meta chegou sem as respostas do formulário, e a busca das respostas está desligada nesta fonte. Cole o token da página e ligue a busca para os próximos entrarem.",
+    "Meta's notice arrived without the form answers, and answer lookup is turned off for this source. Paste the page token and turn on the lookup so the next ones come in.",
   lead_ads_busca_falhou:
-    "A busca das respostas na Meta não deu certo: o token pode ter vencido, estar sem permissão de leads, ou a Meta não respondeu. Confira o token da página nesta fonte.",
+    "Looking up the answers on Meta failed: the token may have expired, lack leads permission, or Meta didn't respond. Check the page token on this source.",
   lead_ads_fonte_pausada:
-    "A Meta avisou um lead da página desta fonte, mas a fonte está pausada. Reative-a para os próximos entrarem.",
+    "Meta reported a lead from this source's page, but the source is paused. Reactivate it so the next ones come in.",
 };
 
 /**

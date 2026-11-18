@@ -313,7 +313,7 @@ describe("a varredura não fecha o que o provedor abriu", () => {
     // O canal por QR depende disto: lá a varredura É a autoridade.
     const { sincronizarSaudeDaConexao } = await import("@/lib/channels/health");
     const db = bancoCom("STOPPED");
-    const r = await sincronizarSaudeDaConexao(db, SESSAO, DE_PE, "Vendas", "varredura");
+    const r = await sincronizarSaudeDaConexao(db, SESSAO, DE_PE, "Sales", "varredura");
     expect(r).toBe("resolvido");
   });
 

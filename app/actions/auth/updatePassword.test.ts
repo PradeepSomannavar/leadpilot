@@ -89,7 +89,7 @@ vi.mock("@/lib/logger", () => ({ logger: { error: m.logErro, warn: vi.fn(), info
 const { updatePassword } = await import("./updatePassword");
 
 /** A mesma frase da mensagem do schema — a chave do dicionário (pt → es). */
-const MENSAGEM = "Senha longa demais: o limite é de 72 bytes";
+const MENSAGEM = "Password too long: the limit is 72 bytes";
 
 /** 72 bytes exatos: 4 + 68 caracteres ASCII, um byte cada. */
 const SENHA_72_BYTES = `Aa1!${"b".repeat(68)}`;

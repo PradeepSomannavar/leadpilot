@@ -77,10 +77,10 @@ function formatRelative(
   tagDoIdioma: string,
   t: (texto: string) => string = (texto) => texto,
 ): string {
-  if (!iso) return t("nunca");
+  if (!iso) return t("never");
   const then = new Date(iso).getTime();
   const diffSec = Math.floor((Date.now() - then) / 1000);
-  if (diffSec < 60) return t("agora há pouco");
+  if (diffSec < 60) return t("just now");
   const diffMin = Math.floor(diffSec / 60);
   if (diffMin < 60) return `há ${diffMin} min`;
   const diffHr = Math.floor(diffMin / 60);
@@ -145,22 +145,22 @@ export function KnowledgeSourceCard({
 
       <CardContent className="flex-1 space-y-2 text-sm">
         <div className="flex items-baseline justify-between">
-          <span className="text-text-muted">{t("Preparado")}</span>
+          <span className="text-text-muted">{t("Prepared")}</span>
           <span>{formatRelative(source.last_indexed_at, tagDoIdioma, t)}</span>
         </div>
         <div className="flex items-baseline justify-between">
-          <span className="text-text-muted">{t("Trechos que o agente encontra")}</span>
+          <span className="text-text-muted">{t("Snippets the agent finds")}</span>
           <span data-testid={`material-trechos-${source.id}`}>{source.chunks_count ?? 0}</span>
         </div>
 
         {/* Quem usa este material. Sem isto, arquivar é um tiro no escuro: não dá
             para saber quantos assistentes param de saber daquilo. */}
         <div className="flex items-baseline justify-between gap-2">
-          <span className="text-text-muted">{t("Consultado por")}</span>
+          <span className="text-text-muted">{t("Looked up by")}</span>
           <span className="text-right">
             {usadoPor.length === 0 ? (
               <span className="text-warning-fg" data-testid={`material-orfao-${source.id}`}>
-                {t("nenhum assistente ainda")}
+                {t("no assistant yet")}
               </span>
             ) : (
               usadoPor.join(", ")
@@ -170,7 +170,7 @@ export function KnowledgeSourceCard({
 
         {mostraErro ? (
           <details className="rounded-md border border-error-bg bg-error-bg/30 p-2 text-xs text-error-fg">
-            <summary className="cursor-pointer font-medium">{t("Por que não entrou")}</summary>
+            <summary className="cursor-pointer font-medium">{t("Why it wasn't included")}</summary>
             <p className="mt-1 whitespace-pre-wrap break-words">{source.last_index_error}</p>
           </details>
         ) : null}
@@ -188,7 +188,7 @@ export function KnowledgeSourceCard({
             className={`mr-2 h-3.5 w-3.5 ${isReindexing ? "animate-spin" : ""}`}
             aria-hidden
           />
-          {isReindexing ? t("Preparando…") : t("Preparar de novo")}
+          {isReindexing ? t("Preparing…") : t("Prepare again")}
         </Button>
 
         {/* ABRIR O MATERIAL — ler o que está guardado nele. Fica ANTES de "Ver o
@@ -198,7 +198,7 @@ export function KnowledgeSourceCard({
           <Button variant="ghost" size="sm" asChild>
             <Link href={href} data-testid={`material-abrir-${source.id}`}>
               <FileText className="mr-2 h-3.5 w-3.5" aria-hidden />
-              {t("Ler o material")}
+              {t("Read the material")}
             </Link>
           </Button>
         ) : null}
@@ -211,7 +211,7 @@ export function KnowledgeSourceCard({
               onClick={() => setVendoTrechos(true)}
               data-testid={`material-ver-${source.id}`}
             >
-              {t("Ver o que ele aprendeu")}
+              {t("See what it learned")}
             </Button>
             {/* Montado só quando aberto: o diálogo faz `useQuery`, e mantê-lo
                 no ar fechado custa um observer por cartão numa tela que lista
@@ -237,7 +237,7 @@ export function KnowledgeSourceCard({
               onClick={() => setEditando(true)}
               data-testid={`material-editar-${source.id}`}
             >
-              {t("Editar conteúdo")}
+              {t("Edit content")}
             </Button>
             {editando ? (
               <EditarFaqDialog
@@ -259,7 +259,7 @@ export function KnowledgeSourceCard({
             data-testid={`material-arquivar-${source.id}`}
           >
             <Trash2 className="mr-2 h-3.5 w-3.5" aria-hidden />
-            {t("Arquivar")}
+            {t("Archive")}
           </Button>
         ) : null}
       </CardFooter>

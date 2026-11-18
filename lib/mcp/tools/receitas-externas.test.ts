@@ -22,7 +22,7 @@ const INSTANCIA_ID = "55555555-5555-4555-8555-555555555555";
 const INSTANCIA = {
   id: INSTANCIA_ID,
   receita: "woocommerce-produtos",
-  rotulo: "Produtos da loja WooCommerce",
+  rotulo: "WooCommerce store products",
   descricao: "",
   fixos: { prefixo: "wp_" },
   ativa: true,

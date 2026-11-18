@@ -77,9 +77,9 @@ describe("situação de uma linha", () => {
   });
   it("rótulo do evento usa o nome da regra", () => {
     const regras = [{ eventName: `Etapa:${ETAPA}`, label: "Orçamento enviado" }];
-    expect(rotuloDoEvento("Purchase", regras)).toBe("Compra");
+    expect(rotuloDoEvento("Purchase", regras)).toBe("Purchase");
     expect(rotuloDoEvento(`Etapa:${ETAPA}`, regras)).toBe("Orçamento enviado");
-    expect(rotuloDoEvento("QualifiedLead", [])).toBe("Lead qualificado");
+    expect(rotuloDoEvento("QualifiedLead", [])).toBe("Qualified lead");
   });
 });
 

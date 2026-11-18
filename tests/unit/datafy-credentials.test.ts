@@ -20,7 +20,7 @@ describe("validateGraphPartnerCredentials — descoberta via /me", () => {
         }),
       )
       .mockResolvedValueOnce(
-        new Response(JSON.stringify({ display_phone_number: "5531999998888", verified_name: "Loja" }), {
+        new Response(JSON.stringify({ display_phone_number: "5531999998888", verified_name: "Store" }), {
           status: 200,
         }),
       );
@@ -32,7 +32,7 @@ describe("validateGraphPartnerCredentials — descoberta via /me", () => {
       phoneNumberId: "106540352242922",
       wabaId: "366634483210360",
       displayPhoneNumber: "5531999998888",
-      verifiedName: "Loja",
+      verifiedName: "Store",
     });
     expect(String(fetchSpy.mock.calls[0]![0])).toBe("https://cloud.example.test/me");
     expect(String(fetchSpy.mock.calls[1]![0])).toContain("/v1/106540352242922?fields=");

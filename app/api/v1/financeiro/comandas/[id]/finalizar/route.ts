@@ -54,7 +54,7 @@ function traduzirErro(mensagem: string): { code: string; status: number; texto: 
       code: "validation_failed",
       status: 422,
       texto:
-        "Esta forma de pagamento ainda não tem conta de destino. Defina em Configurações › Financeiro.",
+        "This payment method doesn't have a destination account yet. Set it in Settings › Finance.",
     };
   }
   if (mensagem.includes("forma_de_pagamento_invalida")) {
@@ -78,7 +78,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const lido = finalizarSchema.safeParse(await req.json().catch(() => ({})));
   if (!lido.success) {
-    return fail("validation_failed", lido.error.issues[0]?.message ?? "corpo inválido", 422, {
+    return fail("validation_failed", lido.error.issues[0]?.message ?? "invalid body", 422, {
       requestId,
     });
   }

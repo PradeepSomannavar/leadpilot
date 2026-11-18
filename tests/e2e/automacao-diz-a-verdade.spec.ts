@@ -78,7 +78,7 @@ async function login(page: Page, email: string): Promise<void> {
   await page.goto(`${APP_URL}/login`);
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(creds.password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app\//);
 }
 
@@ -134,14 +134,14 @@ test.describe("a automação conta o que aconteceu de verdade", () => {
         page.waitForResponse(
           (r) => r.url().includes("/api/v1/webhook-sources") && r.request().method() === "POST",
         ),
-        page.getByRole("button", { name: "Criar fonte" }).click(),
+        page.getByRole("button", { name: "Create source" }).click(),
       ]);
       const fonte = (await criacao.json()) as { data: { id: string; path_token: string } };
       sourceId = fonte.data.id;
       await page.keyboard.press("Escape");
 
       // ── A automação, montada pela TELA, igual à do relato ────────────────
-      await page.getByRole("tab", { name: "Automações" }).click();
+      await page.getByRole("tab", { name: "Automations" }).click();
       await page.getByRole("button", { name: /Nova automação/ }).click();
       await page.locator("#rule-name").fill(RULE_NAME);
 
@@ -151,8 +151,8 @@ test.describe("a automação conta o que aconteceu de verdade", () => {
       await page.getByRole("option", { name: /contato novo \(webhook\)/i }).click();
 
       // ENTÃO: enviar mensagem no WhatsApp
-      await editor.getByRole("combobox").filter({ hasText: "Adicionar ação" }).click();
-      await page.getByRole("option", { name: "Enviar mensagem no WhatsApp" }).click();
+      await editor.getByRole("combobox").filter({ hasText: "Add action" }).click();
+      await page.getByRole("option", { name: "Send WhatsApp message" }).click();
 
       // O número: o seed garante uma sessão WORKING; se não houvesse, o teste
       // não teria o que provar — daí a espera EXPLÍCITA antes de contar.
@@ -194,14 +194,14 @@ test.describe("a automação conta o que aconteceu de verdade", () => {
         page.waitForResponse(
           (r) => r.url().includes("/api/v1/automation-rules") && r.request().method() === "POST",
         ),
-        page.getByRole("button", { name: "Criar automação" }).click(),
+        page.getByRole("button", { name: "Create automation" }).click(),
       ]);
       expect(salvo.ok()).toBeTruthy();
       ruleId = ((await salvo.json()) as { data: { id: string } }).data.id;
 
       // Liga a regra (nasce pausada, por desenho).
       await page.getByLabel(new RegExp(`Ligar ${RULE_NAME}`)).click();
-      await expect(page.getByText("Automação ligada.")).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByText("Automation turned on.")).toBeVisible({ timeout: 15_000 });
 
       // ── O lead entra pelo formulário ─────────────────────────────────────
       const envio = await request.post(
@@ -241,7 +241,7 @@ test.describe("a automação conta o que aconteceu de verdade", () => {
       ).toBeGreaterThan(0);
 
       // ── A TELA: o que a aba Atividade diz ────────────────────────────────
-      await page.getByRole("tab", { name: "Atividade" }).click();
+      await page.getByRole("tab", { name: "Activity" }).click();
       const cartao = cardDe(page.getByText(RULE_NAME, { exact: true }).first());
       await expect(
         page.getByText(RULE_NAME, { exact: true }).first(),
@@ -252,7 +252,7 @@ test.describe("a automação conta o que aconteceu de verdade", () => {
       //
       // O WhatsApp está fora do ar neste ambiente, então a mensagem não saiu.
       // A tela tem que dizer isso — e NÃO pode dizer "Sucesso".
-      await expect(cartao.getByText("Sucesso")).toHaveCount(0);
+      await expect(cartao.getByText("Success")).toHaveCount(0);
       // ⚠️ E TAMBÉM NÃO PODE ESTAR ADIADO — esta linha é diagnóstico, não régua
       // nova. Quando a janela de envio fecha, o run vira `adiado` e a tela o
       // rotula "Aguardando envio": a asserção seguinte então falha com
@@ -261,10 +261,10 @@ test.describe("a automação conta o que aconteceu de verdade", () => {
       // dizendo O QUE aconteceu. Quem garante que não acontece é o seed, que
       // fixa a janela em 0h-24h (`garantirJanelaSempreAberta`).
       await expect(
-        cartao.getByText("Aguardando envio"),
+        cartao.getByText("Waiting to send"),
         "o envio foi ADIADO (janela de envio fechada), não tentado — a janela do rig deveria estar aberta 0h-24h pelo seed",
       ).toHaveCount(0);
-      await expect(cartao.getByText("Falhou").first()).toBeVisible();
+      await expect(cartao.getByText("Failed").first()).toBeVisible();
 
       // E tem que dizer o QUE conferir, em português — não `waha_error`.
       await expect(
@@ -306,20 +306,20 @@ test.describe("a automação conta o que aconteceu de verdade", () => {
     // a feature inteira vira "manda um JSON e reza".
     await login(page, creds.users.manager!.email);
     await page.goto(`${APP_URL}/app/webhooks`);
-    await page.getByRole("tab", { name: "Automações" }).click();
+    await page.getByRole("tab", { name: "Automations" }).click();
     await page.getByRole("button", { name: /Nova automação/ }).click();
 
     const editor = page.getByRole("dialog");
     await editor.getByRole("combobox").first().click();
     await page.getByRole("option", { name: /contato novo \(webhook\)/i }).click();
 
-    await editor.getByRole("combobox").filter({ hasText: "Adicionar ação" }).click();
-    await page.getByRole("option", { name: "Mensagem escrita pela IA" }).click();
+    await editor.getByRole("combobox").filter({ hasText: "Add action" }).click();
+    await page.getByRole("option", { name: "Message written by the AI" }).click();
 
     // Os três campos, na ordem em que a decisão acontece.
-    await expect(editor.getByText("Qual agente escreve")).toBeVisible();
-    await expect(editor.getByText("Número de WhatsApp")).toBeVisible();
-    await expect(editor.getByText("O que a IA deve fazer com os dados")).toBeVisible();
+    await expect(editor.getByText("Which agent writes")).toBeVisible();
+    await expect(editor.getByText("WhatsApp number")).toBeVisible();
+    await expect(editor.getByText("What the AI should do with the data")).toBeVisible();
 
     // O campo de contexto é editável e aceita a instrução do dono do negócio.
     const contexto = editor.locator("#ai-instruction");

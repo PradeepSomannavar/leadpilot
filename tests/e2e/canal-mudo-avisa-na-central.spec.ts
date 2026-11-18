@@ -46,7 +46,7 @@ async function login(page: Page): Promise<void> {
   await page.goto("/login");
   await page.getByLabel(/e-?mail/i).fill(email);
   await page.getByLabel(/senha/i).fill(senha);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app(?:\/|$)/, { timeout: 60_000 });
 }
 
@@ -136,10 +136,10 @@ test.describe("o canal em modo de teste avisa na Central", () => {
     await expect(page.getByText(`WhatsApp mudo ${SUFIXO}`, { exact: true })).toBeVisible({
       timeout: 60_000,
     });
-    await page.getByRole("button", { name: "Configurar acesso da IA" }).click();
-    const campo = page.getByLabel("Números autorizados para teste");
+    await page.getByRole("button", { name: "Configure AI access" }).click();
+    const campo = page.getByLabel("Numbers authorized for testing");
     await campo.fill("+5511999990000");
-    await page.getByRole("button", { name: "Salvar lista de teste" }).click();
+    await page.getByRole("button", { name: "Save test list" }).click();
     // O painel fecha ao salvar: é o sinal de que o PATCH voltou 2xx, e sem ele
     // o `poll` abaixo esperaria 60s por uma escrita que nunca foi pedida.
     await expect(campo).not.toBeVisible();

@@ -17,30 +17,30 @@ export const TOOLS_FUNIL = declararTools([
   {
     name: "crm_list_leads",
     category: "read",
-    rotulo: "Listar oportunidades do funil",
+    rotulo: "List deals in the pipeline",
     explicacao:
-      "Lista as oportunidades de venda de um funil, com a etapa em que cada uma está e quem é o responsável por ela.",
-    oQueToca: "Funil de vendas",
+      "Lists a pipeline's sales opportunities, with the stage each one is in and who's responsible for it.",
+    oQueToca: "Sales pipeline",
     risco: "seguro",
     pacotes: ["vender"],
   },
   {
     name: "crm_get_lead",
     category: "read",
-    rotulo: "Ver uma oportunidade",
+    rotulo: "View a deal",
     explicacao:
-      "Abre os detalhes de uma oportunidade de venda: etapa atual, responsável, marcadores e valor do negócio.",
-    oQueToca: "Funil de vendas",
+      "Opens a sales opportunity's details: current stage, owner, tags, and deal value.",
+    oQueToca: "Sales pipeline",
     risco: "seguro",
     pacotes: ["vender"],
   },
   {
     name: "crm_list_pipelines",
     category: "read",
-    rotulo: "Listar funis",
+    rotulo: "List pipelines",
     explicacao:
-      "Mostra os funis de venda existentes e suas etapas, para o agente saber onde pode colocar uma oportunidade.",
-    oQueToca: "Funil de vendas",
+      "Shows the existing sales pipelines and their stages, so the agent knows where to put an opportunity.",
+    oQueToca: "Sales pipeline",
     risco: "seguro",
     pacotes: ["vender", "organizar"],
   },
@@ -50,7 +50,7 @@ export const TOOLS_FUNIL = declararTools([
     rotulo: "Ver a previsão do funil",
     explicacao:
       "Mostra quanto deve entrar e quando: os negócios abertos por moeda e por mês, com a chance de fechamento que cada etapa tem — e com o valor único (setup) e a recorrência nova (mensalidade) em parcelas SEPARADAS, nunca somadas. À parte, o que ainda não tem data nem chance definida.",
-    oQueToca: "Funil de vendas",
+    oQueToca: "Sales pipeline",
     risco: "seguro",
     // Leitura GERENCIAL (quanto entra e quando), não passo de venda: o agente
     // que atende não precisa dela para mover o cliente, e no pacote padrão do
@@ -61,30 +61,30 @@ export const TOOLS_FUNIL = declararTools([
   {
     name: "crm_create_lead",
     category: "write",
-    rotulo: "Criar oportunidade no funil",
+    rotulo: "Create a deal in the pipeline",
     explicacao:
-      "Registra uma nova oportunidade de venda no funil, para que o interesse demonstrado pelo cliente não se perca.",
-    oQueToca: "Funil de vendas",
+      "Registers a new sales opportunity in the pipeline, so the interest the client showed isn't lost.",
+    oQueToca: "Sales pipeline",
     risco: "atencao",
     pacotes: ["vender"],
   },
   {
     name: "crm_update_lead",
     category: "write",
-    rotulo: "Atualizar uma oportunidade",
+    rotulo: "Update a deal",
     explicacao:
-      "Altera dados de uma oportunidade de venda: valor do negócio, responsável e informações colhidas na conversa.",
-    oQueToca: "Funil de vendas",
+      "Changes data on a sales opportunity: deal value, owner, and information gathered in the conversation.",
+    oQueToca: "Sales pipeline",
     risco: "atencao",
     pacotes: ["vender"],
   },
   {
     name: "crm_move_lead_stage",
     category: "write",
-    rotulo: "Mover oportunidade de etapa",
+    rotulo: "Move a deal between stages",
     explicacao:
-      "Move a oportunidade para outra etapa do funil, registrando o avanço da negociação ou a perda do negócio.",
-    oQueToca: "Funil de vendas",
+      "Moves the opportunity to another pipeline stage, recording the deal's progress or its loss.",
+    oQueToca: "Sales pipeline",
     risco: "atencao",
     pacotes: ["vender"],
   },
@@ -94,7 +94,7 @@ export const TOOLS_FUNIL = declararTools([
     rotulo: "Retomar negócio encerrado como novo",
     explicacao:
       "Abre uma nova tentativa para um negócio perdido ou ganho, no mesmo funil e com o mesmo contato, sem alterar o negócio original.",
-    oQueToca: "Funil de vendas",
+    oQueToca: "Sales pipeline",
     risco: "atencao",
     // "reter", como `crm_propose_reactivation`: é o cliente que voltou depois
     // de uma perda. Em "vender" ela entraria no agente que nasce no onboarding
@@ -107,7 +107,7 @@ export const TOOLS_FUNIL = declararTools([
     rotulo: "Propor dados de um documento para o card",
     explicacao:
       "Separa, de um documento que o agente leu (voucher, bilhete, apólice), os valores dos campos do card do negócio como PROPOSTAS — nada é gravado sem que uma pessoa confirme campo a campo, com o trecho do documento à vista.",
-    oQueToca: "Funil de vendas",
+    oQueToca: "Sales pipeline",
     risco: "atencao",
     // Pós-venda (o funil "Experiência do Cliente" da issue): quem atende depois
     // da compra é o agente de retenção, não o de aquisição — em "vender" ela

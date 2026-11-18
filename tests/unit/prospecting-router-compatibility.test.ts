@@ -23,7 +23,7 @@ import { PUT } from "@/app/api/v1/ai/routers/[id]/members/route";
 import { replaceRouterMembersHttp } from "@/lib/ai/agents/router-members-http";
 import { NextRequest } from "next/server";
 const id = "10000000-0000-4000-8000-000000000001";
-const member = { agent_id: id, intent_name: "vendas", intent_description: "Vendas", examples: [] };
+const member = { agent_id: id, intent_name: "vendas", intent_description: "Sales", examples: [] };
 function httpDatabase(insertFails = false, foreignAgent = false) {
   const mutations: string[] = [];
   const from = vi.fn((table: string) => {

@@ -5,7 +5,7 @@ import { validatePartnerCredentials } from "./connect";
 const contaZap = {
   _id: "a".repeat(24),
   platform: "whatsapp",
-  displayName: "Loja",
+  displayName: "Store",
   metadata: { displayPhoneNumber: "5511999999999", qualityRating: "GREEN" },
 };
 
@@ -29,7 +29,7 @@ it("aceita a conta de WhatsApp ao alcance da chave", async () => {
   vi.stubGlobal("fetch", respostasContas([contaZap]));
   await expect(
     validatePartnerCredentials({ accountId: "a".repeat(24), apiKey: "chave-valida" }),
-  ).resolves.toMatchObject({ ok: true, displayName: "Loja" });
+  ).resolves.toMatchObject({ ok: true, displayName: "Store" });
 });
 
 it("diz que a chave não lista nada quando a lista vem vazia", async () => {
@@ -44,7 +44,7 @@ it("diz que a chave não lista nada quando a lista vem vazia", async () => {
 
 it("avisa que ali vai id de CONTA quando colam um id de PERFIL", async () => {
   const perfil = "c".repeat(24);
-  vi.stubGlobal("fetch", respostasContas([], [{ _id: perfil, name: "Empresa" }]));
+  vi.stubGlobal("fetch", respostasContas([], [{ _id: perfil, name: "Business" }]));
   await expect(
     validatePartnerCredentials({ accountId: perfil, apiKey: "chave-valida" }),
   ).resolves.toEqual({

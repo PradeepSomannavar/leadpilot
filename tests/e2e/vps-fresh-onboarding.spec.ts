@@ -97,7 +97,7 @@ async function login(page: Page, password = OWNER_PASSWORD): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(OWNER_EMAIL);
   await page.locator("#password").fill(password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
 }
 
 test.describe.configure({ mode: "serial", timeout: 120_000 });
@@ -190,7 +190,7 @@ test.describe("J1 — onboarding do dono numa instalação fresca", () => {
     await page.getByRole("option", { name: "Los Angeles", exact: true }).click();
     await expect(page.locator('input[name="timezone"]')).toHaveValue("America/Los_Angeles");
     await page.locator("#timezone").click();
-    await page.getByRole("option", { name: "São Paulo, Rio, Brasília, Sul e Sudeste", exact: true }).click();
+    await page.getByRole("option", { name: "São Paulo, Rio, Brasília, South and Southeast", exact: true }).click();
     await expect(page.locator('input[name="timezone"]')).toHaveValue("America/Sao_Paulo");
     await page.locator('input[type="checkbox"]').check();
     await expect(continuar).toBeEnabled();
@@ -334,7 +334,7 @@ test.describe("J1 — onboarding do dono numa instalação fresca", () => {
 
     // O que a tela mostra é o que tem de ser gravado: lido da própria tela, não
     // de uma lista fixa, para o caso valer com qualquer modelo pronto.
-    const nomeDoQuadro = await page.getByLabel("Nome do quadro").inputValue();
+    const nomeDoQuadro = await page.getByLabel("Board name").inputValue();
     const colunas = await page.getByLabel(/^Nome da coluna \d+$/).evaluateAll((els) =>
       els.map((e) => (e as HTMLInputElement).value),
     );
@@ -464,7 +464,7 @@ test.describe("J1 — onboarding do dono numa instalação fresca", () => {
     // enroll leva até os CÓDIGOS DE RECUPERAÇÃO (a regressão que o nome antigo
     // citava). Perder isso seria trocar uma tela por nenhuma.
     await page.goto("/app/settings/security");
-    await expect(page.getByText("Desativada")).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText("Disabled")).toBeVisible({ timeout: 20_000 });
     await page.getByRole("button", { name: /^ativar$/i }).click();
 
     // O título do DIÁLOGO, e não "o texto aparece em algum lugar": a página de
@@ -556,9 +556,9 @@ test.describe("J1 — onboarding do dono numa instalação fresca", () => {
     //    recarregada voltaria exatamente ao estado em que este caso COMEÇOU
     //    (selo "Desativada" + botão "Ativar") e o modal também estaria
     //    fechado — ou seja, só a asserção (1) passaria feliz. Esta reprova.
-    await expect(page.getByText("Ativada", { exact: true })).toBeVisible();
+    await expect(page.getByText("Enabled", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: /^desligar$/i })).toBeVisible();
-    await expect(page.getByText("Desativada", { exact: true })).toHaveCount(0);
+    await expect(page.getByText("Disabled", { exact: true })).toHaveCount(0);
     // e a pessoa não ficou presa: o shell do app respondeu ao reload (se a
     // sessão tivesse caído no enroll, aqui seria a tela de login).
     await expect(page.getByRole("link", { name: "Inbox", exact: true })).toBeVisible();

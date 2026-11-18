@@ -50,7 +50,7 @@ export function useContinuarPorOutroNumero() {
       const id = aberta.data.conversation_id;
       try {
         await apiClient.post(`/api/v1/conversations/${id}/claim`, { expected_assignee: null });
-        toast.success(t("Atendimento continua pelo outro número."));
+        toast.success(t("Support continues on the other number."));
       } catch (err) {
         if (!(err instanceof ApiError && err.status === 409)) {
           showApiError(err);
@@ -61,11 +61,11 @@ export function useContinuarPorOutroNumero() {
           .then((r) => r.data)
           .catch(() => null);
         if (conversa?.assigned_to_user_id === user.id) {
-          toast.success(t("Atendimento continua pelo outro número."));
+          toast.success(t("Support continues on the other number."));
         } else {
           toast.info(
-            `${t("A conversa neste número está com")} ${
-              conversa?.assigned_to_user_name ?? t("outro atendente")
+            `${t("The conversation on this number is with")} ${
+              conversa?.assigned_to_user_name ?? t("another agent")
             }.`,
           );
         }

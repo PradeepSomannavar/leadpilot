@@ -191,7 +191,7 @@ describe("classificarErroDoGoogle — `invalid_grant` com descrição", () => {
     const semStatus = classificarErroDoGoogle({ error: "sem resposta do Google: fetch failed" }, "token");
     expect(semStatus.desfecho).toBe("transitorio");
     expect(estadoDaConexaoApos(semStatus.desfecho)).toBeNull();
-    expect(semStatus.mensagem).toContain("sem resposta");
+    expect(semStatus.mensagem).toContain("without a reply");
   });
 });
 
@@ -258,7 +258,7 @@ describe("agenda-google-refresh — a rodada que precisa ESCALAR para reconectar
     expect(atualizacoes[0]?.campos).toMatchObject({ status: "error" });
     const frase = String(atualizacoes[0]?.campos.last_sync_error);
     expect(frase).toContain("HTTP 400");
-    expect(frase).not.toContain("sem resposta");
+    expect(frase).not.toContain("without a reply");
   });
 });
 

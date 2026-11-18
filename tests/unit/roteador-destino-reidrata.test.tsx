@@ -45,7 +45,7 @@ import { RouterEditorClient } from "@/app/app/ai/routers/[id]/_client";
 
 const ROTEADOR = {
   id: "r1",
-  name: "Roteador",
+  name: "Router",
   channel_session_id: "s1",
   is_active: true,
   config: {},
@@ -86,7 +86,7 @@ function respostasDaApi() {
       return { data: [{ id: "p1", name: "Funil Vendas" }] };
     }
     if (url === "/api/v1/pipelines/p1/board") {
-      return { data: { stages: [{ id: "e1", name: "Prospecção" }] } };
+      return { data: { stages: [{ id: "e1", name: "Prospecting" }] } };
     }
     return { data: null };
   });
@@ -101,7 +101,7 @@ function renderEditor(initialState: { router: typeof ROTEADOR; members: typeof M
       <RouterEditorClient
         routerId="r1"
         initialState={initialState}
-        agents={[{ id: "a1", name: "Agente" }]}
+        agents={[{ id: "a1", name: "Agent" }]}
         channelSessions={[]}
         classifierModels={[]}
       />
@@ -110,7 +110,7 @@ function renderEditor(initialState: { router: typeof ROTEADOR; members: typeof M
 }
 
 const seletorDeDestino = () =>
-  screen.getByRole("combobox", { name: "Funil de destino (opcional)" });
+  screen.getByRole("combobox", { name: "Destination pipeline (optional)" });
 
 beforeEach(() => {
   getMock.mockReset();
@@ -143,7 +143,7 @@ describe("destino do funil no editor do roteador (#2569)", () => {
     fireEvent.change(screen.getByDisplayValue("financiamento"), {
       target: { value: "financiamento novo" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(putMock).toHaveBeenCalledTimes(1));
     const corpo = putMock.mock.calls[0]?.[1] as
       | { members: Array<{ pipeline_id: string | null; stage_id: string | null }> }

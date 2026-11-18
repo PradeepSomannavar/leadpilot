@@ -138,7 +138,7 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   const parsed = listaSchema.safeParse(Object.fromEntries(new URL(req.url).searchParams));
   if (!parsed.success) {
-    return fail("validation_failed", t("Parâmetros inválidos."), 422, {
+    return fail("validation_failed", t("Invalid parameters."), 422, {
       requestId,
       details: parsed.error.flatten().fieldErrors as Record<string, unknown>,
     });
@@ -182,7 +182,7 @@ export async function GET(req: NextRequest): Promise<Response> {
       .eq("sector_id", filtros.sector_id)
       .eq("organization_id", authz.org.orgId);
     if (erroDoSetor) {
-      return fail("internal_error", t("Erro ao listar as tarefas."), 500, { requestId });
+      return fail("internal_error", t("Error listing the tasks."), 500, { requestId });
     }
     const ids = (membrosDoSetor ?? []).map((m: { user_id: string }) => m.user_id);
     // Setor sem ninguém: nenhuma tarefa é dele.
@@ -192,7 +192,7 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   const { data, error } = await query;
   if (error) {
-    return fail("internal_error", t("Erro ao listar as tarefas."), 500, { requestId });
+    return fail("internal_error", t("Error listing the tasks."), 500, { requestId });
   }
 
   return ok({ tasks: (data ?? []) as unknown as Tarefa[] }, { requestId });
@@ -211,7 +211,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const parsed = criacaoSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return fail("validation_failed", t("Dados inválidos."), 422, {
+    return fail("validation_failed", t("Invalid data."), 422, {
       requestId,
       details: parsed.error.flatten().fieldErrors as Record<string, unknown>,
     });
@@ -228,10 +228,10 @@ export async function POST(req: NextRequest): Promise<Response> {
       parsed.data.assigned_to,
     );
     if (veredito === "falha_na_consulta") {
-      return fail("internal_error", t("Erro ao salvar a tarefa."), 500, { requestId });
+      return fail("internal_error", t("Error saving the task."), 500, { requestId });
     }
     if (veredito === "fora_da_equipe") {
-      return fail("validation_failed", t("O responsável escolhido não faz parte da equipe."), 422, {
+      return fail("validation_failed", t("The chosen assignee is not on the team."), 422, {
         requestId,
       });
     }
@@ -248,15 +248,15 @@ export async function POST(req: NextRequest): Promise<Response> {
       parsed.data.demanda_id,
     );
     if (veredito === "falha_na_consulta") {
-      return fail("internal_error", t("Erro ao salvar a tarefa."), 500, { requestId });
+      return fail("internal_error", t("Error saving the task."), 500, { requestId });
     }
     if (veredito === "fora_da_organizacao") {
-      return fail("validation_failed", t("O negócio, o contato ou a demanda vinculada não existe."), 422, {
+      return fail("validation_failed", t("The linked deal, contact or request doesn't exist."), 422, {
         requestId,
       });
     }
     if (veredito === "encerrada") {
-      return fail("state_conflict", t("Esta demanda já foi encerrada. Crie a tarefa numa demanda em andamento."), 409, {
+      return fail("state_conflict", t("This request has already been closed. Create the task in a request that's in progress."), 409, {
         requestId,
       });
     }
@@ -278,7 +278,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (parsed.data.recurrence) {
     const regra = normalizarRegra(parsed.data.recurrence);
     if (!regra) {
-      return fail("validation_failed", t("Escolha pelo menos um dia da semana e um horário."), 422, {
+      return fail("validation_failed", t("Choose at least one day of the week and a time."), 422, {
         requestId,
       });
     }
@@ -309,11 +309,11 @@ export async function POST(req: NextRequest): Promise<Response> {
     // 23503 = negócio, contato ou demanda apagado no meio, entre a escolha e a
     // gravação. A recusa nomeia os campos porque quem lê é quem escolheu na tela.
     if (error.code === "23503") {
-      return fail("validation_failed", t("O negócio, o contato ou a demanda vinculada não existe."), 422, {
+      return fail("validation_failed", t("The linked deal, contact or request doesn't exist."), 422, {
         requestId,
       });
     }
-    return fail("internal_error", t("Erro ao salvar a tarefa."), 500, { requestId });
+    return fail("internal_error", t("Error saving the task."), 500, { requestId });
   }
 
   const tarefa = data as unknown as Tarefa;

@@ -117,7 +117,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     return fail("unauthenticated", "Auth required.", 401, { requestId });
   }
   const authUser = await loadAuthUser();
-  const t = (texto: string) => traduzir(texto, authUser?.idioma ?? "pt-BR");
+  const t = (texto: string) => traduzir(texto, authUser?.idioma ?? "en");
   const ativa = await orgAtivaDaApi(authUser, requestId);
   if (!ativa.ok) return ativa.response;
   const activeOrg = ativa.org;
@@ -132,7 +132,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     baixar: params.get("baixar") ?? undefined,
   });
   if (!consulta.success) {
-    return fail("validation_failed", t("Formato não suportado: use ?formato=aac."), 422, { requestId });
+    return fail("validation_failed", t("Unsupported format: use ?formato=aac."), 422, { requestId });
   }
   const paraTocar = consulta.data.formato === "aac";
   // `?baixar=1` e só ele (#2613): query é texto, e qualquer outro valor — `0`
@@ -153,7 +153,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
         )
       : porUsuario;
     if (!barrou.allowed) {
-      return fail("rate_limited", t("Muitas conversões de áudio seguidas. Tente em um minuto."), 429, {
+      return fail("rate_limited", t("Too many audio conversions in a row. Try again in a minute."), 429, {
         requestId,
         headers: {
           "Retry-After": String(JANELA_CONVERSAO_S),
@@ -173,10 +173,10 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .eq("organization_id", activeOrg.orgId)
     .maybeSingle();
   if (error) {
-    return fail("internal_error", t("Erro ao buscar mensagem."), 500, { requestId });
+    return fail("internal_error", t("Error fetching message."), 500, { requestId });
   }
   if (!msg) {
-    return fail("not_found", t("Mensagem sem mídia."), 404, { requestId });
+    return fail("not_found", t("Message has no media."), 404, { requestId });
   }
 
   // O nome do arquivo SÓ no pedido de download — o preview abre como sempre.
@@ -210,10 +210,10 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     return fail(
       expirada ? "media_expired" : "not_found",
       !expirada
-        ? t("Mensagem sem mídia.")
+        ? t("Message has no media.")
         : dias !== null
-          ? t("Mídia apagada pela política de retenção ({n} dias)").replace("{n}", String(dias))
-          : t("Mídia apagada pela política de retenção."),
+          ? t("Media deleted by the retention policy ({n} days)").replace("{n}", String(dias))
+          : t("Media deleted by the retention policy."),
       expirada ? 410 : 404,
       { requestId },
     );
@@ -223,7 +223,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   // ignora a RLS do Storage: valide ANTES de assinar ou baixar para conversão.
   // Caminho inválido não pode cair no fallback do canal.
   if (msg.media_storage_path != null && !isMediaPathInOrganization(msg.media_storage_path, activeOrg.orgId)) {
-    return fail("not_found", t("Mensagem sem mídia."), 404, { requestId });
+    return fail("not_found", t("Message has no media."), 404, { requestId });
   }
 
   if (paraTocar) return converterParaTocar(activeOrg.orgId, msg, requestId, t);
@@ -272,7 +272,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
       if (!media) {
         // Canal sem mídia de entrada não é defeito: é estado normal. 404 diz a
         // verdade ("não há o que servir"); 502 acusaria uma falha inexistente.
-        return fail("not_found", t("Mensagem sem mídia."), 404, { requestId });
+        return fail("not_found", t("Message has no media."), 404, { requestId });
       }
       return comIdDaRequisicao(new Response(new Uint8Array(media.buffer), {
         status: 200,
@@ -288,11 +288,11 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
         },
       }), requestId);
     } catch {
-      return fail("bad_gateway", t("Mídia indisponível no momento."), 502, { requestId });
+      return fail("bad_gateway", t("Media unavailable right now."), 502, { requestId });
     }
   }
 
-  return fail("not_found", t("Mensagem sem mídia."), 404, { requestId });
+  return fail("not_found", t("Message has no media."), 404, { requestId });
 }
 
 /**
@@ -309,10 +309,10 @@ async function converterParaTocar(
 ): Promise<Response> {
   const base = (msg.media_mime ?? "").split(";")[0]!.trim().toLowerCase();
   if (!AUDIO_CONVERTIVEL.has(base)) {
-    return fail("unsupported_media_type", t("Formato de áudio não suportado."), 415, { requestId });
+    return fail("unsupported_media_type", t("Unsupported audio format."), 415, { requestId });
   }
   const grandeDemais = () =>
-    fail("payload_too_large", t("Não foi possível preparar o áudio para este aparelho."), 413, { requestId });
+    fail("payload_too_large", t("Could not prepare the audio for this device."), 413, { requestId });
   if ((msg.media_size_bytes ?? 0) > TETO_REPRODUCAO_BYTES) return grandeDemais();
 
   let bytes: Buffer;
@@ -325,11 +325,11 @@ async function converterParaTocar(
       bytes = Buffer.from(await data.arrayBuffer());
     } else {
       const media = await buscarNoCanal(orgId, msg);
-      if (!media) return fail("not_found", t("Mensagem sem mídia."), 404, { requestId });
+      if (!media) return fail("not_found", t("Message has no media."), 404, { requestId });
       bytes = Buffer.from(media.buffer);
     }
   } catch {
-    return fail("bad_gateway", t("Mídia indisponível no momento."), 502, { requestId });
+    return fail("bad_gateway", t("Media unavailable right now."), 502, { requestId });
   }
   if (bytes.length > TETO_REPRODUCAO_BYTES) return grandeDemais();
 
@@ -338,7 +338,7 @@ async function converterParaTocar(
     aac = await paraReproducaoAac(bytes, orgId);
   } catch (err) {
     if (err instanceof ConversorOcupado) {
-      return fail("conversor_ocupado", t("Muitos áudios sendo preparados agora. Tente em alguns segundos."), 503, {
+      return fail("conversor_ocupado", t("Many audio files are being prepared right now. Try again in a few seconds."), 503, {
         requestId,
         headers: { "Retry-After": String(ESPERA_CONVERSOR_OCUPADO_S) },
       });
@@ -346,7 +346,7 @@ async function converterParaTocar(
     logger.error("messages.media.conversao_aac_falhou", {
       erro: err instanceof Error ? err.message : String(err),
     });
-    return fail("conversao_indisponivel", t("Não foi possível preparar o áudio para este aparelho."), 502, {
+    return fail("conversao_indisponivel", t("Could not prepare the audio for this device."), 502, {
       requestId,
     });
   }

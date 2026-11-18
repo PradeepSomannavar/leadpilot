@@ -39,10 +39,10 @@ export async function GET(
   const { id } = await ctx.params;
 
   const pagina = paginaSchema.safeParse(Object.fromEntries(new URL(req.url).searchParams));
-  if (!pagina.success) return fail("validation_failed", "Query inválida.", 422, { requestId });
+  if (!pagina.success) return fail("validation_failed", "Invalid query.", 422, { requestId });
   const { limit, cursor } = pagina.data;
   const depois = cursor ? lerPagina(cursor) : null;
-  if (cursor && !depois) return fail("invalid_cursor", "Cursor inválido.", 400, { requestId });
+  if (cursor && !depois) return fail("invalid_cursor", "Invalid cursor.", 400, { requestId });
 
   const supabase = await createClient();
   let query = supabase
@@ -83,15 +83,15 @@ export async function POST(
 
   const parsed = inscreverLeadSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return fail("validation_failed", t("Dados inválidos."), 422, { requestId, details: parsed.error.flatten() });
+    return fail("validation_failed", t("Invalid data."), 422, { requestId, details: parsed.error.flatten() });
   }
   const { lead_id, rastreio_consentido } = parsed.data;
 
   // A RPC roda como service_role; quem pede só inscreve o negócio que a SESSÃO
   // enxerga (RLS de crm_leads, fn_can_view_lead) — a régua das rotas de negócio.
   const visivel = await negocioVisivel(org.orgId, lead_id);
-  if (visivel === "erro") return fail("internal_error", t("Não foi possível inscrever o negócio."), 500, { requestId });
-  if (!visivel) return fail("not_found", t("Negócio não encontrado."), 404, { requestId });
+  if (visivel === "erro") return fail("internal_error", t("We couldn't enroll the deal."), 500, { requestId });
+  if (!visivel) return fail("not_found", t("Deal not found."), 404, { requestId });
 
   const supabase = createAdminClient();
   const { data, error } = await supabase.rpc("fn_cadencia_inscrever", {
@@ -102,18 +102,18 @@ export async function POST(
     if (error.code === "23505") return fail("cadencia_inscricao_existente", t("Este lead já está nesta cadência."), 409, { requestId });
     const mensagens: Record<string, { texto: string; status: number }> = {
       cadencia_modulo_indisponivel: { texto: "Módulo indisponível.", status: 404 },
-      cadencia_nao_encontrada: { texto: "Cadência não encontrada.", status: 404 },
+      cadencia_nao_encontrada: { texto: "Sequence not found.", status: 404 },
       cadencia_estado_invalido: { texto: "Só uma cadência ativa aceita novas inscrições.", status: 409 },
       cadencia_lead_indisponivel: { texto: "Lead não encontrado nesta organização.", status: 409 },
       cadencia_sem_email: { texto: "Este lead não tem e-mail para receber a cadência.", status: 409 },
-      cadencia_contato_restrito: { texto: "Este contato não pode receber cadências pelas preferências registradas.", status: 409 },
+      cadencia_contato_restrito: { texto: "This contact can't receive sequences based on their recorded preferences.", status: 409 },
       cadencia_descadastrado: { texto: "Este contato já pediu para não receber e-mails desta organização.", status: 409 },
     };
     const recusa = mensagens[error.message];
     if (recusa) return fail(error.message, t(recusa.texto), recusa.status, { requestId });
-    return fail("internal_error", t("Não foi possível inscrever o negócio."), 500, { requestId });
+    return fail("internal_error", t("We couldn't enroll the deal."), 500, { requestId });
   }
-  if (!data || typeof data !== "object" || typeof data.id !== "string") return fail("internal_error", t("Não foi possível inscrever o negócio."), 500, { requestId });
+  if (!data || typeof data !== "object" || typeof data.id !== "string") return fail("internal_error", t("We couldn't enroll the deal."), 500, { requestId });
   const inscricao = data as { id: string };
 
   void audit({

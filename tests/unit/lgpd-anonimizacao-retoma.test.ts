@@ -177,7 +177,7 @@ beforeEach(() => {
 describe("cascata de anonimização — retomada", () => {
   it("passo transacional revalida estado após o mutex e preserva a data de outra execução", async () => {
     const originalTime = "2026-08-01T10:00:00.000Z";
-    const client = db(contato(), [{ id: "lead-pendente", title: "Orçamento" }], [], { already_anonymized: true, anonymized_at: originalTime });
+    const client = db(contato(), [{ id: "lead-pendente", title: "Budget" }], [], { already_anonymized: true, anonymized_at: originalTime });
     const result = await anonimizar();
     expect(result.status).toBe(200);
     expect(client.rpc).toHaveBeenCalledWith("fn_lgpd_anonymize_contact", { p_organization_id: ORG, p_contact_id: CONTATO });
@@ -187,7 +187,7 @@ describe("cascata de anonimização — retomada", () => {
   });
 
   it("negação de autoridade na RPC interrompe a cascata sem declarar execução", async () => {
-    db(contato(), [{ id: "lead-pendente", title: "Orçamento" }], [], { already_anonymized: false, anonymized_at: null, error: { code: "42501", message: "contact_anonymize_forbidden" } });
+    db(contato(), [{ id: "lead-pendente", title: "Budget" }], [], { already_anonymized: false, anonymized_at: null, error: { code: "42501", message: "contact_anonymize_forbidden" } });
     const result = await anonimizar();
     expect(result.status).toBe(403);
     expect(escrito).toEqual({ contacts: [], leads: [], atividades: [] });
@@ -273,7 +273,7 @@ describe("cascata de anonimização — retomada", () => {
   });
 
   it("a retomada deixa rastro próprio, não se disfarça de primeira execução", async () => {
-    db(contato({ is_anonymized: true }), [{ id: "lead-pendente", title: "Orçamento" }]);
+    db(contato({ is_anonymized: true }), [{ id: "lead-pendente", title: "Budget" }]);
 
     await anonimizar();
 

@@ -38,14 +38,14 @@ describe("snapshot esperado da lista de mídias", () => {
   };
 
   it("preserva o JSON integral, incluindo caracteres e metadados que não são destino de upload", () => {
-    const r = updateTemplateSchema.parse({ title: "Título", midias_esperadas: [midia] });
+    const r = updateTemplateSchema.parse({ title: "Title", midias_esperadas: [midia] });
     expect(r.midias_esperadas).toEqual([midia]);
   });
 
   it("[] é uma precondição válida; null não é lista", () => {
     expect(camposDoUploadDeTemplateSchema.safeParse({ midias_esperadas: [] }).success).toBe(true);
     expect(camposDoUploadDeTemplateSchema.safeParse({ midias_esperadas: null }).success).toBe(false);
-    expect(updateTemplateSchema.safeParse({ title: "Título", midias_esperadas: null }).success).toBe(false);
+    expect(updateTemplateSchema.safeParse({ title: "Title", midias_esperadas: null }).success).toBe(false);
   });
 
   it("snapshot sozinho não é uma mutação", () => {

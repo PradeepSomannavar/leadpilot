@@ -81,8 +81,8 @@ test.describe("Prospecção a partir da própria planilha (spec 30)", () => {
     await loginComoAdmin(page, lerCreds());
     await page.goto("/app/prospecting");
 
-    await page.getByRole("tab", { name: "Usar minha planilha" }).click();
-    await expect(page.getByRole("tab", { name: "Usar minha planilha" })).toHaveAttribute(
+    await page.getByRole("tab", { name: "Use my spreadsheet" }).click();
+    await expect(page.getByRole("tab", { name: "Use my spreadsheet" })).toHaveAttribute(
       "aria-selected",
       "true",
     );
@@ -95,7 +95,7 @@ test.describe("Prospecção a partir da própria planilha (spec 30)", () => {
     await page.locator("#prospecting-lista-origem").fill("clientes da feira QA");
 
     // 0. a conferência (#3724): mostra o que entra e o que fica de fora, e NÃO cria campanha.
-    await page.getByRole("button", { name: "Conferir a lista antes de importar" }).click();
+    await page.getByRole("button", { name: "Review the list before importing" }).click();
     await expect(page.getByText("3 entram · 2 ficam de fora", { exact: true })).toBeVisible();
     await expect(page.getByText("Linha 5: Sem telefone.", { exact: true })).toBeVisible();
     await expect(page.getByText("Nada foi importado ainda", { exact: false })).toBeVisible();
@@ -107,7 +107,7 @@ test.describe("Prospecção a partir da própria planilha (spec 30)", () => {
     expect(campanhasNaPrevia).toBe(0);
 
     // Não depende da chave do provedor: o botão está habilitado numa instalação sem ela.
-    const importar = page.getByRole("button", { name: "Importar planilha" });
+    const importar = page.getByRole("button", { name: "Import spreadsheet" });
     await expect(importar).toBeEnabled();
     await importar.click();
 

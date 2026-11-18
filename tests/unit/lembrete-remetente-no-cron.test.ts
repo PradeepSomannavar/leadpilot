@@ -129,7 +129,7 @@ beforeEach(() => {
       {
         id: "cliente",
         organization_id: "org",
-        name: "Cliente",
+        name: "Client",
         phone_number: "+5500000000000",
         is_blocked: false,
       },

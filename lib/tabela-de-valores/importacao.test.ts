@@ -15,7 +15,7 @@ function ler(headers: string[], rows: string[][]): LeituraDaTabelaDeValores {
 const PLANILHA = ler(
   ["codigo", "descricao", "valor de partida", "valor limite"],
   [
-    ["1010", "Consulta", "120,00", "180,00"],
+    ["1010", "Consultation", "120,00", "180,00"],
     ["2020", "Radiografia", "45,50", "70,00"],
     ["3030", "Urgência", "300,00", "250,00"],
   ],

@@ -60,13 +60,13 @@ export async function POST(
     .maybeSingle();
 
   if (fetchErr) {
-    return fail("internal_error", "Erro ao consultar credential.", 500, { requestId });
+    return fail("internal_error", "Error querying credential.", 500, { requestId });
   }
   if (!row || row.organization_id !== activeOrg.orgId) {
-    return fail("not_found", t("Credential não encontrada."), 404, { requestId });
+    return fail("not_found", t("Credential not found."), 404, { requestId });
   }
   if (!row.is_active) {
-    return fail("credential_inactive", t("Credential desativada."), 409, { requestId });
+    return fail("credential_inactive", t("Credential disabled."), 409, { requestId });
   }
 
   // O RAMO DO LOGIN POR ASSINATURA (#1672, item 3): não existe endpoint de
@@ -131,7 +131,7 @@ export async function POST(
       return fail(
         "revalidate_in_progress",
         t(
-          "Outra renovação desta conta está em curso (ou o recurso está desligado). Aguarde alguns segundos e tente de novo.",
+          "Another renewal of this account is in progress (or the feature is off). Wait a few seconds and try again.",
         ),
         409,
         { requestId },
@@ -139,7 +139,7 @@ export async function POST(
     }
     return fail(
       "revalidate_failed",
-      t("A OpenAI recusou a renovação do login. Gere o link de novo e conecte a conta outra vez."),
+      t("OpenAI rejected the login renewal. Generate the link again and reconnect the account."),
       409,
       { requestId },
     );
@@ -159,7 +159,7 @@ export async function POST(
       credentialId: id,
       erro: err instanceof Error ? err.name : typeof err,
     });
-    return fail("decrypt_failed", t("Falha ao decifrar credential."), 500, { requestId });
+    return fail("decrypt_failed", t("Failed to decrypt credential."), 500, { requestId });
   }
 
   // O provedor personalizado (#1642) valida pelo endereço GRAVADO na linha —
@@ -190,7 +190,7 @@ export async function POST(
     .single();
 
   if (updErr || !updated) {
-    return fail("internal_error", "Erro ao atualizar credential.", 500, { requestId });
+    return fail("internal_error", "Error updating credential.", 500, { requestId });
   }
 
   await audit({

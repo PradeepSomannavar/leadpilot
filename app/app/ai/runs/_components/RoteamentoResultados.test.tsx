@@ -28,11 +28,11 @@ describe('aba de resultados do roteamento', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ data: resposta }), { status: 200 })));
     render(<RoteamentoResultados />);
     const linha = await screen.findByTestId(`roteamento-${caso.id}`);
-    expect(linha).toHaveTextContent('Jev; reserva sob demanda');
+    expect(linha).toHaveTextContent('Jev; on-demand fallback');
     expect(linha).toHaveTextContent('Janela de histórico: 8');
     expect(screen.getByRole('option', { name: 'Atendimento principal' })).toHaveValue(caso.router_id);
-    expect(screen.getByRole('link', { name: 'Abrir conversa' })).toHaveAttribute('href', `/app/inbox?id=${caso.conversation_id}`);
-    expect(screen.getByText(/Concordância de destino/)).toHaveTextContent('Sem pares');
+    expect(screen.getByRole('link', { name: 'Open conversation' })).toHaveAttribute('href', `/app/inbox?id=${caso.conversation_id}`);
+    expect(screen.getByText(/Concordância de destino/)).toHaveTextContent('No pairs');
     expect(screen.getByText(/Reservas sob demanda não formam amostra/)).toBeVisible();
   });
 
@@ -41,7 +41,7 @@ describe('aba de resultados do roteamento', () => {
       new Response(JSON.stringify(init?.method === 'PATCH' ? { data: { alterado: true } } : { data: resposta }), { status: 200 }));
     vi.stubGlobal('fetch', fetch);
     render(<RoteamentoResultados />);
-    const seletor = await screen.findByLabelText('Revisão');
+    const seletor = await screen.findByLabelText('Review');
     fireEvent.change(seletor, { target: { value: 'incorreto' } });
     await waitFor(() => expect(fetch.mock.calls.some(([, init]) => init?.method === 'PATCH')).toBe(true));
     const patch = fetch.mock.calls.find(([, init]) => init?.method === 'PATCH');

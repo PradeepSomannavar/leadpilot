@@ -23,13 +23,13 @@ import { SOM_PADRAO, TIPOS_DE_SOM, type TipoDeSom } from "@/lib/notifications/so
 
 const ROTULO: Record<TipoDeSom, { titulo: string; quando: string }> = {
   venda: {
-    titulo: "Etapa que avisa",
+    titulo: "Stage that notifies",
     quando:
-      "Quando um negócio entra numa etapa marcada para avisar na Central (por exemplo, o pedido confirmado).",
+      "When a deal enters a stage marked to notify in the Notification center (for example, order confirmed).",
   },
   pessoa: {
-    titulo: "Precisa de uma pessoa",
-    quando: "Quando o assistente passa a conversa para alguém da equipe, ou fica sem saldo no provedor de IA.",
+    titulo: "Needs a person",
+    quando: "When the assistant hands the conversation to someone on the team, or runs out of balance with the AI provider.",
   },
 };
 
@@ -62,12 +62,12 @@ export function SonsDosAvisos() {
       const res = await fetch("/api/v1/settings/sons", { method: "POST", body: form });
       if (!res.ok) {
         const corpo = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
-        throw new Error(corpo?.error?.message ?? t("Erro ao subir o som."));
+        throw new Error(corpo?.error?.message ?? t("Error uploading the sound."));
       }
-      toast.success(t("Som salvo"));
+      toast.success(t("Sound saved"));
       await qc.invalidateQueries({ queryKey: ["settings-sons"] });
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t("Erro ao subir o som."));
+      toast.error(e instanceof Error ? e.message : t("Error uploading the sound."));
     } finally {
       setEnviando(null);
     }
@@ -76,7 +76,7 @@ export function SonsDosAvisos() {
   async function remover(tipo: TipoDeSom) {
     try {
       await apiClient.delete(`/api/v1/settings/sons?tipo=${tipo}`);
-      toast.success(t("Voltou ao som do sistema"));
+      toast.success(t("Back to the system sound"));
       await qc.invalidateQueries({ queryKey: ["settings-sons"] });
     } catch (e) {
       showApiError(e);
@@ -85,9 +85,9 @@ export function SonsDosAvisos() {
 
   return (
     <Card className="p-4" data-testid="sons-dos-avisos">
-      <h2 className="text-base font-semibold">{t("Sons dos avisos")}</h2>
+      <h2 className="text-base font-semibold">{t("Alert sounds")}</h2>
       <p className="mb-3 text-sm text-muted-foreground">
-        {t("Tocam com o site aberto quando o aviso chega na Central. MP3, OGG ou WAV de até 1 MB.")}
+        {t("They play while the site is open when the alert arrives in the Notification center. MP3, OGG, or WAV up to 1 MB.")}
       </p>
       <ul className="divide-y">
         {TIPOS_DE_SOM.map((tipo) => (
@@ -96,15 +96,15 @@ export function SonsDosAvisos() {
               <p className="text-sm font-medium">{t(ROTULO[tipo].titulo)}</p>
               <p className="text-xs text-muted-foreground">{t(ROTULO[tipo].quando)}</p>
               <p className="text-xs text-muted-foreground" data-testid={`som-${tipo}-estado`}>
-                {urls?.[tipo] ? t("Som personalizado") : t("Som do sistema")}
+                {urls?.[tipo] ? t("Custom sound") : t("System sound")}
               </p>
             </div>
             <Button variant="ghost" size="sm" onClick={() => ouvir(tipo)}>
-              {t("Ouvir")}
+              {t("Listen")}
             </Button>
             {podeTrocar ? (
               <label className="cursor-pointer rounded-md border px-3 py-1.5 text-sm">
-                {enviando === tipo ? t("Enviando…") : t("Trocar som")}
+                {enviando === tipo ? t("Sending…") : t("Change sound")}
                 <input
                   type="file"
                   accept="audio/mpeg,audio/ogg,audio/wav,.mp3,.ogg,.wav"
@@ -121,7 +121,7 @@ export function SonsDosAvisos() {
             ) : null}
             {podeTrocar && urls?.[tipo] ? (
               <Button variant="ghost" size="sm" onClick={() => void remover(tipo)}>
-                {t("Usar o do sistema")}
+                {t("Use the system one")}
               </Button>
             ) : null}
           </li>

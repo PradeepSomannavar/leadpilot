@@ -75,7 +75,7 @@ beforeEach(() => {
   deps.receitas.mockReturnValue({
     ok: true,
     instancias: [
-      { id: INSTANCIA_ID, receita: "woocommerce-produtos", rotulo: "Produtos", fixos: { prefixo: "wp_" }, ativa: true },
+      { id: INSTANCIA_ID, receita: "woocommerce-produtos", rotulo: "Products", fixos: { prefixo: "wp_" }, ativa: true },
     ],
   });
   deps.receitaDe.mockReturnValue({

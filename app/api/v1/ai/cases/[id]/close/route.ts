@@ -77,7 +77,7 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
   try {
     payload = await req.json();
   } catch {
-    return fail("invalid_request", t("Body inválido."), 400, { requestId });
+    return fail("invalid_request", t("Invalid body."), 400, { requestId });
   }
   const parsed = bodySchema.safeParse(payload);
   if (!parsed.success) {
@@ -106,12 +106,12 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
   );
   const caseRow = rows[0];
   if (caseRow === undefined) {
-    return fail("not_found", t("Caso não encontrado."), 404, { requestId });
+    return fail("not_found", t("Case not found."), 404, { requestId });
   }
   if (caseRow.status !== "awaiting_human") {
     return fail(
       "invalid_state",
-      t("O caso não está aguardando resposta do atendente (awaiting_human)."),
+      t("The case isn't awaiting a response from the agent (awaiting_human)."),
       409,
       { requestId },
     );
@@ -140,7 +140,7 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
   }
   if (!encerrado) {
     // Corrida perdida entre a leitura e o update: outro atendente fechou.
-    return fail("invalid_state", t("Este caso já foi respondido por outra pessoa."), 409, {
+    return fail("invalid_state", t("This case has already been answered by someone else."), 409, {
       requestId,
     });
   }

@@ -9,14 +9,14 @@ import { WelcomeForm } from "@/app/onboarding/welcome/_form";
 beforeEach(() => vi.clearAllMocks());
 
 it.each([
-  ["organization_changed", "A empresa ativa mudou. Recarregue a página antes de continuar."],
+  ["organization_changed", "The active company changed. Reload the page before continuing."],
 ])(
   "envia o contexto exibido e explica %s sem descartar os dados digitados",
   async (error, message) => {
     const org = "11111111-1111-4111-8111-111111111111";
     f.accept.mockResolvedValue({ ok: false, error });
     const { container } = render(<WelcomeForm orgId={org} defaultOrgName="Empresa A" />);
-    fireEvent.change(screen.getByLabelText("O que vocês fazem?"), {
+    fireEvent.change(screen.getByLabelText("What do you do?"), {
       target: { value: "Serviços de teste" },
     });
     fireEvent.click(screen.getByRole("checkbox"));
@@ -26,6 +26,6 @@ it.each([
     expect(submitted.get("organization_id")).toBe(org);
     expect(submitted.get("display_name")).toBe("Empresa A");
     await waitFor(() => expect(f.toast).toHaveBeenCalledWith(message));
-    expect(screen.getByLabelText("O que vocês fazem?")).toHaveValue("Serviços de teste");
+    expect(screen.getByLabelText("What do you do?")).toHaveValue("Serviços de teste");
   },
 );

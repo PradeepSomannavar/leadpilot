@@ -35,7 +35,7 @@ export function WebhookFormFieldsEditor({ fields, onChange }: Props) {
         <div key={`${field.key}-${index}`} className="space-y-3 rounded-sm border border-border p-3">
           <div className="flex items-start justify-between gap-3">
             <p className="text-sm font-medium text-text">
-              {t("Pergunta")} {index + 1}
+              {t("Question")} {index + 1}
             </p>
             <Button
               type="button"
@@ -43,22 +43,22 @@ export function WebhookFormFieldsEditor({ fields, onChange }: Props) {
               size="sm"
               onClick={() => onChange(fields.filter((_, i) => i !== index))}
             >
-              {t("Remover")}
+              {t("Remove")}
             </Button>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1">
-              <Label htmlFor={`webhook-field-label-${index}`}>{t("Pergunta exibida")}</Label>
+              <Label htmlFor={`webhook-field-label-${index}`}>{t("Displayed question")}</Label>
               <Input
                 id={`webhook-field-label-${index}`}
                 value={field.label}
                 maxLength={120}
                 onChange={(event) => atualizar(index, { label: event.target.value })}
-                placeholder={t("Qual serviço você procura?")}
+                placeholder={t("What service are you looking for?")}
               />
             </div>
             <div className="space-y-1">
-              <Label htmlFor={`webhook-field-key-${index}`}>{t("Chave enviada ao CRM")}</Label>
+              <Label htmlFor={`webhook-field-key-${index}`}>{t("Key sent to the CRM")}</Label>
               <Input
                 id={`webhook-field-key-${index}`}
                 value={field.key}
@@ -70,7 +70,7 @@ export function WebhookFormFieldsEditor({ fields, onChange }: Props) {
           </div>
           <div className="flex flex-wrap items-center gap-4">
             <div className="min-w-48 flex-1 space-y-1">
-              <Label>{t("Tipo de resposta")}</Label>
+              <Label>{t("Answer type")}</Label>
               <Select
                 value={field.type}
                 onValueChange={(value) =>
@@ -80,16 +80,16 @@ export function WebhookFormFieldsEditor({ fields, onChange }: Props) {
                   })
                 }
               >
-                <SelectTrigger aria-label={t("Tipo de resposta")}>
+                <SelectTrigger aria-label={t("Answer type")}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="text">{t("Texto curto")}</SelectItem>
-                  <SelectItem value="textarea">{t("Texto longo")}</SelectItem>
-                  <SelectItem value="number">{t("Número")}</SelectItem>
-                  <SelectItem value="currency">{t("Moeda (BRL)")}</SelectItem>
-                  <SelectItem value="select">{t("Lista de opções")}</SelectItem>
-                  <SelectItem value="checkbox">{t("Caixa de seleção")}</SelectItem>
+                  <SelectItem value="text">{t("Short text")}</SelectItem>
+                  <SelectItem value="textarea">{t("Long text")}</SelectItem>
+                  <SelectItem value="number">{t("Number")}</SelectItem>
+                  <SelectItem value="currency">{t("Currency (BRL)")}</SelectItem>
+                  <SelectItem value="select">{t("Options list")}</SelectItem>
+                  <SelectItem value="checkbox">{t("Checkbox")}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -99,12 +99,12 @@ export function WebhookFormFieldsEditor({ fields, onChange }: Props) {
                 checked={field.required}
                 onChange={(event) => atualizar(index, { required: event.target.checked })}
               />
-              {t("Resposta obrigatória")}
+              {t("Required answer")}
             </label>
           </div>
           {field.type === "select" ? (
             <div className="space-y-1">
-              <Label htmlFor={`webhook-field-options-${index}`}>{t("Opções, uma por linha")}</Label>
+              <Label htmlFor={`webhook-field-options-${index}`}>{t("Options, one per line")}</Label>
               <Textarea
                 id={`webhook-field-options-${index}`}
                 rows={3}
@@ -117,7 +117,7 @@ export function WebhookFormFieldsEditor({ fields, onChange }: Props) {
                     options: event.target.value.split("\n"),
                   })
                 }
-                placeholder={`${t("Sites")}\n${t("Tráfego pago")}`}
+                placeholder={`${t("Websites")}\n${t("Paid ads")}`}
               />
             </div>
           ) : null}
@@ -134,10 +134,10 @@ export function WebhookFormFieldsEditor({ fields, onChange }: Props) {
             ])
           }
         >
-          + {t("Adicionar pergunta")}
+          + {t("Add question")}
         </Button>
       ) : (
-        <p className="text-xs text-muted-foreground">{t("O limite é de 20 perguntas extras por formulário.")}</p>
+        <p className="text-xs text-muted-foreground">{t("The limit is 20 extra questions per form.")}</p>
       )}
     </div>
   );

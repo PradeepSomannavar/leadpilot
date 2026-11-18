@@ -34,7 +34,7 @@ function material(parcial: Partial<MaterialDoAcervo> & { id: string }): Material
   };
 }
 
-const VIVO = material({ id: "mat-vivo", name: "Política de troca" });
+const VIVO = material({ id: "mat-vivo", name: "Exchange policy" });
 const ARQUIVADO = material({
   id: "mat-arquivado",
   name: "Tabela de preços antiga",

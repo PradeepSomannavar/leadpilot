@@ -126,7 +126,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       .is("archived_at", null)
       .maybeSingle();
     if (erroCanal) return fail("internal_error", "Não foi possível conferir o canal.", 500, { requestId });
-    if (!existe) return fail("not_found", "Canal não encontrado.", 404, { requestId });
+    if (!existe) return fail("not_found", "Channel not found.", 404, { requestId });
   }
 
   const { data, error } = await db

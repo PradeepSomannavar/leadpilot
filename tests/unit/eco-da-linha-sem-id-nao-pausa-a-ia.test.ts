@@ -326,7 +326,7 @@ const envioQueSaiuSemId = (over: Partial<Linha> = {}): Linha => ({
   ...over,
 });
 
-const logouPausa = () => logs.some((l) => l.mensagem.includes("IA pausada"));
+const logouPausa = () => logs.some((l) => l.mensagem.includes("AI paused"));
 const escreveuSilencio = (us: Array<Record<string, unknown>>) =>
   us.some((u) => "bot_silenced_until" in u);
 

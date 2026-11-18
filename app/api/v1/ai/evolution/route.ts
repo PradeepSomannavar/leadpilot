@@ -66,7 +66,7 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   const parsed = querySchema.safeParse(Object.fromEntries(req.nextUrl.searchParams.entries()));
   if (!parsed.success) {
-    return fail("validation_failed", t("Filtros inválidos."), 422, {
+    return fail("validation_failed", t("Invalid filters."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });

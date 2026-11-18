@@ -116,7 +116,7 @@ describe("aviso de janela fechada", () => {
       "a data do aviso não pode ser formatada em pt-BR — o corpo é persistido e o produto é bilíngue",
     ).not.toMatch(/31\/08/);
     // Com o domingo desligado existe uma AÇÃO concreta, e ela tem de estar dita.
-    expect(corpo).toContain("Enviar aos domingos");
+    expect(corpo).toContain("Send on Sundays");
     expect(corpo).toContain("Anti-ban");
     // E a garantia que evita o pânico: nada se perdeu.
     expect(corpo).toMatch(/nenhuma mensagem se perde/i);
@@ -129,7 +129,7 @@ describe("aviso de janela fechada", () => {
     await avisarJanelaFechada(db as never, { ...BASE, domingoDesligado: false });
 
     const corpo = String(executados[0]!.params[2]);
-    expect(corpo).not.toContain("Enviar aos domingos");
+    expect(corpo).not.toContain("Send on Sundays");
     expect(corpo).toMatch(/não é preciso fazer nada/i);
   });
 

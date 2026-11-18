@@ -263,14 +263,14 @@ describe("leitura e efeito são autoridades distintas", () => {
     expect(audit).not.toHaveBeenCalled();
   });
   it("suporte somente leitura continua lendo a lista que a RLS admite", async () => {
-    vi.mocked(requireSupportWrite).mockResolvedValue(fail("forbidden", "somente leitura", 403));
+    vi.mocked(requireSupportWrite).mockResolvedValue(fail("forbidden", "read-only", 403));
     const resposta = await GET(req(`/api/v1/conversations/${CONV_A}/participants`, "GET"), contexto());
     expect(resposta.status).toBe(200);
     expect(requireSupportWrite).not.toHaveBeenCalled();
   });
 
   it("o mesmo suporte não convida nem remove e não grava auditoria de efeito", async () => {
-    vi.mocked(requireSupportWrite).mockResolvedValue(fail("forbidden", "somente leitura", 403));
+    vi.mocked(requireSupportWrite).mockResolvedValue(fail("forbidden", "read-only", 403));
     for (const metodo of [POST, DELETE]) {
       const resposta = await metodo(req(`/api/v1/conversations/${CONV_A}/participants`, "POST", { user_id: COLEGA }), contexto());
       expect(resposta.status).toBe(403);

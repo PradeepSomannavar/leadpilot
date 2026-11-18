@@ -74,15 +74,15 @@ import { roleAtLeast } from "@/lib/auth/types";
  * recebe isso é um atendente no meio de um atendimento.
  */
 export const MENSAGEM_FORA_DA_POSSE =
-  "Este cliente não está com você. Só o atendente da conversa, o dono da carteira ou um gerente pode fazer isso; peça a um gerente para assumir o cliente.";
+  "This customer isn't with you. Only the conversation's agent, the portfolio owner or a manager can do this; ask a manager to take over the customer.";
 
 /** A carteira de um colega: a conversa não dá posse sobre ela (doc 250, 1-B). */
 export const MENSAGEM_CARTEIRA_DE_OUTRO =
-  "Este cliente está na carteira de outro vendedor. Só um gerente tira o cliente da carteira de um colega.";
+  "This customer is in another salesperson's portfolio. Only a manager can take a customer out of a colleague's portfolio.";
 
 /** A falha de leitura da régua — nunca vira "não é seu": é "não deu para conferir". */
 export const MENSAGEM_POSSE_NAO_CONFERIDA =
-  "Não foi possível conferir se este cliente está com você. Nada foi alterado.";
+  "We couldn't check whether this customer is with you. Nothing was changed.";
 
 /** O que o Atendente quer fazer — a carteira cobra mais que o follow-up (doc 250). */
 export type AcaoDaPosse = "carteira" | "follow_up";
@@ -225,13 +225,13 @@ export function respostaDaPosse(
 
   switch (decisao.motivo) {
     case "contato_inexistente":
-      return fail("contact_not_found", p.traduzir("Contato não encontrado nesta empresa."), 404, {
+      return fail("contact_not_found", p.traduzir("Contact not found in this company."), 404, {
         requestId: p.requestId,
       });
     case "conversa_inexistente":
       return fail(
         "conversation_not_found",
-        p.traduzir("Conversa não encontrada para este contato."),
+        p.traduzir("Conversation not found for this contact."),
         404,
         { requestId: p.requestId },
       );

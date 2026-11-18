@@ -116,7 +116,7 @@ export const DOMINIOS_DE_REDE = [
 const CONSTRUTORES_POR_URL: ReadonlyArray<readonly [string, string]> = [
   [".wixsite.com", "Wix"],
   ["sites.google.com", "Google Sites"],
-  [".negocio.site", "Google Meu Negócio"],
+  [".negocio.site", "Google Business Profile"],
   [".webnode.page", "Webnode"],
   [".webnode.com.br", "Webnode"],
   ["canva.site", "Canva"],
@@ -312,28 +312,28 @@ export function derivarClasse(entrada: EntradaDaClasse): ClasseDeSite {
 
 /** Problema → frase leiga para a tela e para a copy. PT-BR; a UI usa `t()` à parte. */
 const DESCRICOES: Record<string, string> = {
-  "sem-https": "sem cadeado de segurança (aparece como 'não seguro' no navegador)",
-  "http-sem-redirecionar": "o endereço do Google abre sem cadeado (o site tem versão segura, mas não leva para ela)",
-  "ssl-invalido": "certificado de segurança inválido ou vencido (o navegador mostra alerta antes de abrir)",
-  "fora-do-ar": "o site não abre",
-  "nao-medido": "não deu para abrir o site daqui (bloqueio ao nosso acesso ou rede instável) — não é defeito do site",
-  "medicao-bloqueada": "o servidor do site barrou o nosso acesso automático (proteção anti-robô) — para quem visita, o site abre",
-  "medicao-instavel": "a nossa rede não conseguiu abrir o site a tempo — não é prova de que ele esteja fora do ar",
-  "dns-morto": "o endereço do site não existe mais (domínio pode ter expirado)",
-  "nao-mobile": "não abre direito no celular",
-  lento: "muito lento para carregar",
-  "quase-vazia": "página praticamente vazia (não apresenta serviços nem contato)",
-  "sem-atualizacao": "sem sinal de atualização há anos",
-  "conteudo-misto": "página segura puxando itens inseguros (partes podem nem carregar)",
-  whatsapp: "sem botão de WhatsApp",
-  tel: "sem telefone clicável",
-  mailto: "sem e-mail de contato",
-  social: "sem link para redes sociais",
-  mapa: "sem endereço ou mapa",
-  fotos: "sem fotos do negócio",
-  titulo: "sem título descritivo na aba",
-  description: "sem descrição para aparecer no Google",
-  favicon: "sem ícone na aba do navegador",
+  "sem-https": "no security padlock (shows as 'not secure' in the browser)",
+  "http-sem-redirecionar": "the Google address opens without a padlock (the site has a secure version, but doesn't redirect to it)",
+  "ssl-invalido": "invalid or expired security certificate (the browser shows a warning before opening)",
+  "fora-do-ar": "the site doesn't open",
+  "nao-medido": "we couldn't open the site from here (our access was blocked or the network is unstable) — it isn't a fault of the site",
+  "medicao-bloqueada": "the site's server blocked our automated access (anti-bot protection) — for visitors, the site opens",
+  "medicao-instavel": "our network couldn't open the site in time — it isn't proof that it's down",
+  "dns-morto": "the website address no longer exists (the domain may have expired)",
+  "nao-mobile": "doesn't open properly on mobile",
+  lento: "too slow to load",
+  "quase-vazia": "page practically empty (doesn't show services or contact)",
+  "sem-atualizacao": "no sign of updates in years",
+  "conteudo-misto": "secure page loading insecure items (parts may not even load)",
+  whatsapp: "no WhatsApp button",
+  tel: "no clickable phone",
+  mailto: "no contact email",
+  social: "no social media links",
+  mapa: "no address or map",
+  fotos: "no photos of the business",
+  titulo: "no descriptive title on the tab",
+  description: "no description to show on Google",
+  favicon: "no icon on the browser tab",
 };
 
 /** Tradutor da tela (o `t()` do idioma). Ausente = português, o texto que vai ao agente. */
@@ -357,18 +357,18 @@ export function trocarMarcadores(texto: string, valores: Record<string, string |
  */
 export function descreverProblema(codigo: string, t: TradutorDeTexto = SEM_TRADUCAO): string {
   if (codigo.startsWith("http-"))
-    return trocarMarcadores(t("o site responde com erro ({codigo})"), { codigo: codigo.slice("http-".length) });
+    return trocarMarcadores(t("the site responds with an error ({codigo})"), { codigo: codigo.slice("http-".length) });
   if (codigo.startsWith("construtor-"))
-    return trocarMarcadores(t("feito em construtor pronto ({nome}) — mesma cara de milhares de outros"), {
+    return trocarMarcadores(t("built with a website builder ({nome}) — looks the same as thousands of others"), {
       nome: codigo.slice("construtor-".length),
     });
   if (codigo.startsWith("sem-atualizacao-desde-"))
-    return trocarMarcadores(t("parado desde {data}"), { data: codigo.slice("sem-atualizacao-desde-".length) });
+    return trocarMarcadores(t("not updated since {data}"), { data: codigo.slice("sem-atualizacao-desde-".length) });
   if (codigo.startsWith("falta-")) {
     const item = codigo.slice("falta-".length);
     return Object.hasOwn(DESCRICOES, item)
       ? t(DESCRICOES[item] as string)
-      : trocarMarcadores(t("sem {item}"), { item });
+      : trocarMarcadores(t("no {item}"), { item });
   }
   return Object.hasOwn(DESCRICOES, codigo) ? t(DESCRICOES[codigo] as string) : codigo;
 }

@@ -141,20 +141,20 @@ describe("JanelaFechadaAviso", () => {
     const [titulo, opcoes] = await enviarERecusar(
       "canal_x_error", "fetch failed http://servico-interno:3000/api/sendText",
     );
-    expect(titulo).toBe("Não consegui enviar o modelo.");
-    expect(opcoes.description).toBe("Não foi possível enviar esta mensagem.");
+    expect(titulo).toBe("Couldn't send the template.");
+    expect(opcoes.description).toBe("This message couldn't be sent.");
   });
 
   it("o caso de 21/09: falta o valor do cabeçalho, e o aviso diz isso", async () => {
     const [, opcoes] = await enviarERecusar("canal_x_error", "template_missing_values: 1");
-    expect(opcoes.description).toBe("Falta o valor de uma variável do modelo para este contato.");
+    expect(opcoes.description).toBe("A template variable's value is missing for this contact.");
   });
 
   it("modelo recusado pela plataforma (132000): a causa, não 'confira a conexão'", async () => {
     const [, opcoes] = await enviarERecusar(
       "meta_error", "meta_132000: (#132000) Number of parameters does not match the expected number of params",
     );
-    expect(opcoes.description).toBe("Os valores enviados não batem com as variáveis do modelo.");
+    expect(opcoes.description).toBe("The values sent don't match the template's variables.");
   });
 
   it("modelo recusado com código sem frase nossa (100): o texto da plataforma", async () => {
@@ -164,8 +164,8 @@ describe("JanelaFechadaAviso", () => {
 
   it("modelo recusado pelo modo de teste: o aviso conta a frase nossa", async () => {
     const [, opcoes] = await enviarERecusar(
-      "pre_go_live", "Envio automático bloqueado pelo modo de teste do canal.",
+      "pre_go_live", "Automatic sending blocked by the channel's test mode.",
     );
-    expect(opcoes.description).toBe("Envio automático bloqueado pelo modo de teste do canal.");
+    expect(opcoes.description).toBe("Automatic sending blocked by the channel's test mode.");
   });
 });

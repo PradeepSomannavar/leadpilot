@@ -74,7 +74,7 @@ const DADOS: Record<string, unknown[]> = {
   recorrencias: [
     {
       id: RECORRENCIA_ALUGUEL,
-      name: "Aluguel",
+      name: "Rent",
       account_id: CONTA_CAIXA,
       direction: "out",
       amount_cents: 250000,
@@ -115,7 +115,7 @@ async function linha(bloco: HTMLElement, texto: RegExp | string): Promise<HTMLEl
 
 /** O botão "Editar" mora NA linha do item — por isso a busca é dentro da lista. */
 async function editarItem(bloco: HTMLElement, texto: RegExp | string): Promise<void> {
-  fireEvent.click(within(await linha(bloco, texto)).getByRole("button", { name: "Editar" }));
+  fireEvent.click(within(await linha(bloco, texto)).getByRole("button", { name: "Edit" }));
 }
 
 function valorDe(bloco: HTMLElement, rotulo: string): HTMLInputElement {
@@ -123,7 +123,7 @@ function valorDe(bloco: HTMLElement, rotulo: string): HTMLInputElement {
 }
 
 function salvarDe(bloco: HTMLElement): HTMLButtonElement {
-  return within(bloco).getByRole("button", { name: "Salvar" }) as HTMLButtonElement;
+  return within(bloco).getByRole("button", { name: "Save" }) as HTMLButtonElement;
 }
 
 beforeEach(() => {
@@ -140,10 +140,10 @@ beforeEach(() => {
 describe("editar item do catálogo financeiro pela tela (#2641)", () => {
   it("edita uma conta existente pelo PATCH, sem desativar e sem recriar", async () => {
     await montar();
-    const bloco = await secao("Contas");
+    const bloco = await secao("Accounts");
     await editarItem(bloco, "Caixa principal");
 
-    const nome = valorDe(bloco, "Nome da conta");
+    const nome = valorDe(bloco, "Account name");
     expect(nome.value).toBe("Caixa principal");
     fireEvent.change(nome, { target: { value: "Caixa geral" } });
     fireEvent.click(salvarDe(bloco));
@@ -161,12 +161,12 @@ describe("editar item do catálogo financeiro pela tela (#2641)", () => {
 
   it("edita a conta de destino de uma forma de pagamento", async () => {
     await montar();
-    const bloco = await secao("Formas de pagamento");
+    const bloco = await secao("Payment methods");
     await editarItem(bloco, "Pix →");
 
-    expect(valorDe(bloco, "Nome da forma de pagamento").value).toBe("Pix");
-    expect(valorDe(bloco, "Conta de destino").value).toBe(CONTA_CAIXA);
-    fireEvent.change(valorDe(bloco, "Conta de destino"), { target: { value: CONTA_BANCO } });
+    expect(valorDe(bloco, "Payment method name").value).toBe("Pix");
+    expect(valorDe(bloco, "Destination account").value).toBe(CONTA_CAIXA);
+    fireEvent.change(valorDe(bloco, "Destination account"), { target: { value: CONTA_BANCO } });
     fireEvent.click(salvarDe(bloco));
 
     await waitFor(() =>
@@ -184,12 +184,12 @@ describe("editar item do catálogo financeiro pela tela (#2641)", () => {
 
   it("edita a direção de um plano de contas", async () => {
     await montar();
-    const bloco = await secao("Plano de contas");
+    const bloco = await secao("Chart of accounts");
     await editarItem(bloco, "Serviços ·");
 
-    expect(valorDe(bloco, "Nome do plano de contas").value).toBe("Serviços");
-    expect(valorDe(bloco, "Entrada ou saída").value).toBe("in");
-    fireEvent.change(valorDe(bloco, "Entrada ou saída"), { target: { value: "out" } });
+    expect(valorDe(bloco, "Category name").value).toBe("Serviços");
+    expect(valorDe(bloco, "Income or expense").value).toBe("in");
+    fireEvent.change(valorDe(bloco, "Income or expense"), { target: { value: "out" } });
     fireEvent.click(salvarDe(bloco));
 
     await waitFor(() =>
@@ -204,12 +204,12 @@ describe("editar item do catálogo financeiro pela tela (#2641)", () => {
 
   it("edita uma regra de comissão com os mesmos campos da criação", async () => {
     await montar();
-    const bloco = await secao("Comissão");
+    const bloco = await secao("Commission");
     await editarItem(bloco, "Ana Souza · 30%");
 
-    expect(valorDe(bloco, "Percentual").value).toBe("30");
-    expect(valorDe(bloco, "Pessoa").value).toBe("u-ana");
-    fireEvent.change(valorDe(bloco, "Percentual"), { target: { value: "35" } });
+    expect(valorDe(bloco, "Percentage").value).toBe("30");
+    expect(valorDe(bloco, "Person").value).toBe("u-ana");
+    fireEvent.change(valorDe(bloco, "Percentage"), { target: { value: "35" } });
     fireEvent.click(salvarDe(bloco));
 
     await waitFor(() =>
@@ -229,19 +229,19 @@ describe("editar item do catálogo financeiro pela tela (#2641)", () => {
 
   it("edita um lançamento recorrente com os mesmos campos da criação", async () => {
     await montar();
-    const bloco = await secao("Todo mês");
+    const bloco = await secao("Every month");
     await editarItem(bloco, "Aluguel ·");
 
-    expect(valorDe(bloco, "Nome do lançamento").value).toBe("Aluguel");
-    expect(valorDe(bloco, "Valor").value).toBe("2500,00");
-    expect(valorDe(bloco, "Dia do mês").value).toBe("5");
-    fireEvent.change(valorDe(bloco, "Valor"), { target: { value: "3000" } });
-    fireEvent.change(valorDe(bloco, "Dia do mês"), { target: { value: "10" } });
+    expect(valorDe(bloco, "Entry name").value).toBe("Rent");
+    expect(valorDe(bloco, "Value").value).toBe("2500,00");
+    expect(valorDe(bloco, "Day of the month").value).toBe("5");
+    fireEvent.change(valorDe(bloco, "Value"), { target: { value: "3000" } });
+    fireEvent.change(valorDe(bloco, "Day of the month"), { target: { value: "10" } });
     fireEvent.click(salvarDe(bloco));
 
     await waitFor(() =>
       expect(apiClient.patch).toHaveBeenCalledWith("/api/v1/financeiro/catalogo/recorrencias", {
-        name: "Aluguel",
+        name: "Rent",
         account_id: CONTA_CAIXA,
         direction: "out",
         amount_cents: 300000,
@@ -256,9 +256,9 @@ describe("editar item do catálogo financeiro pela tela (#2641)", () => {
     // Omitir `account_id` (como a criação faz) deixaria a conta antiga no lugar:
     // o PATCH só grava o que vem no corpo.
     await montar();
-    const bloco = await secao("Formas de pagamento");
+    const bloco = await secao("Payment methods");
     await editarItem(bloco, "Pix →");
-    fireEvent.change(valorDe(bloco, "Conta de destino"), { target: { value: "" } });
+    fireEvent.change(valorDe(bloco, "Destination account"), { target: { value: "" } });
     fireEvent.click(salvarDe(bloco));
 
     await waitFor(() =>
@@ -271,28 +271,28 @@ describe("editar item do catálogo financeiro pela tela (#2641)", () => {
 
   it("depois de salvar, Comissão e Recorrências saem do modo edição", async () => {
     await montar();
-    const comissao = await secao("Comissão");
+    const comissao = await secao("Commission");
     await editarItem(comissao, "Ana Souza · 30%");
     fireEvent.click(salvarDe(comissao));
     expect(
-      await within(comissao).findByRole("button", { name: "Adicionar regra" }),
+      await within(comissao).findByRole("button", { name: "Add rule" }),
     ).toBeInTheDocument();
 
-    const recorrencias = await secao("Todo mês");
+    const recorrencias = await secao("Every month");
     await editarItem(recorrencias, "Aluguel ·");
     fireEvent.click(salvarDe(recorrencias));
     expect(
-      await within(recorrencias).findByRole("button", { name: "Adicionar" }),
+      await within(recorrencias).findByRole("button", { name: "Add" }),
     ).toBeInTheDocument();
     expect(apiClient.patch).toHaveBeenCalledTimes(2);
   });
 
   it("a validação da edição é a da criação: nome de 1 letra não salva", async () => {
     await montar();
-    const bloco = await secao("Contas");
+    const bloco = await secao("Accounts");
     await editarItem(bloco, "Caixa principal");
 
-    fireEvent.change(valorDe(bloco, "Nome da conta"), { target: { value: "X" } });
+    fireEvent.change(valorDe(bloco, "Account name"), { target: { value: "X" } });
     const botao = salvarDe(bloco);
     expect(botao).toBeDisabled();
     fireEvent.click(botao);
@@ -301,10 +301,10 @@ describe("editar item do catálogo financeiro pela tela (#2641)", () => {
 
   it("sem papel manager não há Editar — nem Desativar (controle)", async () => {
     await montar(false);
-    const bloco = await secao("Contas");
+    const bloco = await secao("Accounts");
     await linha(bloco, "Caixa principal");
-    expect(within(bloco).queryByRole("button", { name: "Editar" })).toBeNull();
-    expect(within(bloco).queryByRole("button", { name: "Desativar" })).toBeNull();
-    expect(within(bloco).queryByRole("button", { name: "Salvar" })).toBeNull();
+    expect(within(bloco).queryByRole("button", { name: "Edit" })).toBeNull();
+    expect(within(bloco).queryByRole("button", { name: "Disable" })).toBeNull();
+    expect(within(bloco).queryByRole("button", { name: "Save" })).toBeNull();
   });
 });

@@ -61,7 +61,7 @@ async function login(page: Page): Promise<void> {
  * necessariamente este. O menu tem rótulo próprio, e é por ele que se pergunta.
  */
 const menuLateral = (page: Page) =>
-  page.getByRole("navigation", { name: "Navegação principal" });
+  page.getByRole("navigation", { name: "Main navigation" });
 
 async function itensDoMenu(page: Page): Promise<string[]> {
   await expect(menuLateral(page)).toBeVisible();
@@ -70,9 +70,9 @@ async function itensDoMenu(page: Page): Promise<string[]> {
     .filter(Boolean);
 }
 
-async function escolherPerfil(page: Page, perfil: "Completa" | "Simplificada"): Promise<void> {
+async function escolherPerfil(page: Page, perfil: "Full" | "Simplified"): Promise<void> {
   await page.goto(CONFIGURACOES);
-  const cartao = page.getByText("Menu lateral", { exact: true });
+  const cartao = page.getByText("Sidebar menu", { exact: true });
   await expect(cartao, "o card do menu lateral não apareceu em Configurações → Organização").toBeVisible();
   await page.getByLabel(/perfil de interface/i).selectOption({ label: perfil });
   await page.getByRole("button", { name: /aplicar interface/i }).click();
@@ -88,7 +88,7 @@ test.afterAll(async ({ browser }) => {
   esperarARevelacaoNasCargas(page);
   try {
     await login(page);
-    await escolherPerfil(page, "Completa");
+    await escolherPerfil(page, "Full");
   } finally {
     await page.close();
   }
@@ -106,11 +106,11 @@ test("o menu da empresa encolhe pela tela — e a porta que desfaz continua lá"
 
   // ── 2. A tela nova existe e é achável ──────────────────────────────────────
   await page.goto(CONFIGURACOES);
-  await expect(page.getByText("Menu lateral", { exact: true })).toBeVisible();
+  await expect(page.getByText("Sidebar menu", { exact: true })).toBeVisible();
   await page.screenshot({ path: `${EVIDENCE}/1359-2-card-menu-lateral.png`, fullPage: true });
 
   // ── 3. Escolher menos áreas encolhe o menu de verdade ──────────────────────
-  await escolherPerfil(page, "Simplificada");
+  await escolherPerfil(page, "Simplified");
   await page.goto("/app/inbox");
   const depois = await itensDoMenu(page);
   expect(
@@ -142,13 +142,13 @@ test("o menu da empresa encolhe pela tela — e a porta que desfaz continua lá"
   await page.getByRole("link", { name: /organização/i }).first().click();
   await page.waitForURL(new RegExp(CONFIGURACOES.replace(/\//g, "\\/")));
   await expect(
-    page.getByText("Menu lateral", { exact: true }),
+    page.getByText("Sidebar menu", { exact: true }),
     "chegou em Configurações → Organização e o card que desfaz a escolha não está lá",
   ).toBeVisible();
   await page.screenshot({ path: `${EVIDENCE}/1359-4-porta-de-volta.png`, fullPage: true });
 
   // ── 5. E ela funciona: desfazer pela TELA devolve o menu ───────────────────
-  await escolherPerfil(page, "Completa");
+  await escolherPerfil(page, "Full");
   await page.goto("/app/inbox");
   const restaurado = await itensDoMenu(page);
   expect(

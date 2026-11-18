@@ -55,8 +55,8 @@ export const ORIGEM_DO_EMBEDDED_SIGNUP: OrigemDaConexaoOficial = "embedded_signu
 export const ORIGEM_DO_TOKEN_MANUAL: OrigemDaConexaoOficial = "token_manual";
 
 export const ROTULOS_DA_ORIGEM: Record<OrigemDaConexaoOficial, string> = {
-  embedded_signup: "Embedded Signup da Meta",
-  token_manual: "token colado à mão",
+  embedded_signup: "Meta Embedded Signup",
+  token_manual: "token pasted by hand",
 };
 
 export type LeituraDaOrigem =

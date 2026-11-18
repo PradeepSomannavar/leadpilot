@@ -12,11 +12,11 @@
  * um aviso que faltou, um usuário com poder demais conectado ao assistente.
  */
 export const AVISO_ESCRITA =
-  "Este usuário do banco pode escrever. Crie um usuário só de leitura (apenas SELECT) para o assistente.";
+  "This database user can write. Create a read-only user (SELECT only) for the assistant.";
 export const AVISO_LEITURA_AMPLA =
-  "Este usuário lê o banco inteiro. Libere só as tabelas e views que o assistente deve ver.";
-export const AVISO_ROLE = "Não consegui conferir os papéis deste usuário. Confirme que ele só lê.";
-export const AVISO_SEM_CONFERIR = "Não consegui conferir os privilégios deste usuário. Confirme que ele só lê.";
+  "This user reads the whole database. Allow only the tables and views the assistant should see.";
+export const AVISO_ROLE = "I couldn't check this user's roles. Confirm that it only reads.";
+export const AVISO_SEM_CONFERIR = "I couldn't check this user's privileges. Confirm that it only reads.";
 
 const TETO_DO_AVISO = 500;
 

@@ -13,6 +13,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { SeletorDeIdioma } from "@/components/shell/SeletorDeIdioma";
+import { IDIOMAS_VISIVEIS } from "@/lib/i18n/registro";
 import { useT } from "@/hooks/i18n/useT";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -34,11 +35,11 @@ export function UserMenu() {
 
   return (
     <div className="flex items-center gap-2">
-      <SeletorDeIdioma />
+      {IDIOMAS_VISIVEIS.length > 1 && <SeletorDeIdioma />}
       <ThemeToggle />
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" className="rounded-full" aria-label={`${t("Menu do usuário")}: ${initials(user.full_name, user.email)}`}>
+          <Button variant="ghost" size="icon" className="rounded-full" aria-label={`${t("User menu")}: ${initials(user.full_name, user.email)}`}>
             <Avatar className="h-8 w-8">
               {user.avatar_url && <AvatarImage src={user.avatar_url} alt="" />}
               <AvatarFallback>{initials(user.full_name, user.email)}</AvatarFallback>
@@ -121,9 +122,9 @@ export function UserMenu() {
                 <Link href="/admin" data-testid="porta-modo-administrador">
                   <ShieldCheck size={16} className="mr-2" aria-hidden />
                   <span className="flex flex-col">
-                    <span>{t("Modo administrador")}</span>
+                    <span>{t("Administrator mode")}</span>
                     <span className="text-xs text-muted-foreground">
-                      {t("Configurar este servidor")}
+                      {t("Configure this server")}
                     </span>
                   </span>
                 </Link>
@@ -133,7 +134,7 @@ export function UserMenu() {
           )}
           <DropdownMenuItem disabled={isPending} onClick={() => startTransition(async () => { await signOut(); })}>
             <SignOut size={16} className="mr-2" aria-hidden />
-            {t("Sair")}
+            {t("Log out")}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

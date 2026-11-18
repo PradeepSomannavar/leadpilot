@@ -32,10 +32,10 @@ export const TOOLS_RETENCAO = declararTools([
   {
     name: "crm_schedule_followup",
     category: "write",
-    rotulo: "Agendar um retorno para o cliente",
+    rotulo: "Schedule a follow-up for the client",
     explicacao:
-      "Marca um horário para o agente voltar a falar com o cliente, para que a conversa não morra sem resposta.",
-    oQueToca: "Retornos e acompanhamento",
+      "Sets a time for the agent to talk to the client again, so the conversation doesn't die without a reply.",
+    oQueToca: "Follow-ups",
     // `atencao` e não `critico`: agendar não fala com ninguém agora. O envio no
     // horário combinado passa pelos mesmos portões de sempre, e o humano vê o
     // retorno na fila e no Radar, com botão de cancelar. É reversível pela tela —
@@ -49,7 +49,7 @@ export const TOOLS_RETENCAO = declararTools([
     rotulo: "Iniciar um acompanhamento configurado",
     explicacao:
       "Coloca o cliente num acompanhamento já montado na tela, que decide quando falar, o que dizer e quando parar.",
-    oQueToca: "Retornos e acompanhamento",
+    oQueToca: "Follow-ups",
     // Mesmo nível de `crm_schedule_followup`, e pelo mesmo motivo: inscrever não
     // fala com ninguém agora. Cada envio do fluxo passa pelos portões de sempre,
     // e o acompanhamento aparece na fila com botão de cancelar.
@@ -59,41 +59,40 @@ export const TOOLS_RETENCAO = declararTools([
   {
     name: "crm_cancel_followup",
     category: "write",
-    rotulo: "Cancelar um retorno agendado",
+    rotulo: "Cancel a scheduled follow-up",
     explicacao:
-      "Desmarca um retorno que ainda não aconteceu, para o agente não insistir com quem já respondeu.",
-    oQueToca: "Retornos e acompanhamento",
+      "Cancels a follow-up that hasn't happened yet, so the agent doesn't keep insisting with someone who already replied.",
+    oQueToca: "Follow-ups",
     risco: "atencao",
     pacotes: ["reter"],
   },
   {
     name: "crm_list_followups",
     category: "read",
-    rotulo: "Ver os retornos de um cliente",
+    rotulo: "View a client's follow-ups",
     explicacao:
-      "Mostra os retornos combinados com o cliente: o que está marcado, o que já aconteceu e o que foi desmarcado.",
-    oQueToca: "Retornos e acompanhamento",
+      "Shows the follow-ups agreed with the client: what's scheduled, what already happened, and what was canceled.",
+    oQueToca: "Follow-ups",
     risco: "seguro",
     pacotes: ["reter"],
   },
   {
     name: "crm_list_at_risk_leads",
     category: "read",
-    rotulo: "Ver quem esfriou e quem ficou sem próximo passo",
+    rotulo: "View who's gone cold and who has no next step",
     explicacao:
-      "Lista as oportunidades abertas que passaram do prazo sem movimento, das mais críticas para as menos " +
-      "urgentes — e, junto, as pessoas que estão esperando sem que nada esteja marcado para acontecer.",
-    oQueToca: "Radar de risco",
+      "Lists open opportunities past their deadline with no movement, from most critical to least urgent — along with people who are waiting with nothing scheduled to happen.",
+    oQueToca: "Risk radar",
     risco: "seguro",
     pacotes: ["reter"],
   },
   {
     name: "crm_close_demand",
     category: "write",
-    rotulo: "Encerrar o negócio como ganho ou perdido",
+    rotulo: "Close the deal as won or lost",
     explicacao:
-      "Fecha a oportunidade dizendo se ela foi ganha ou perdida e por quê, para o que já acabou parar de ser cobrado.",
-    oQueToca: "Funil de vendas",
+      "Closes the opportunity by stating whether it was won or lost and why, so what's already over stops being chased.",
+    oQueToca: "Sales pipeline",
     // `critico` porque encerrar é o desfecho: o negócio sai do quadro, some do
     // radar e das cobranças, e voltar atrás é trabalho manual. Nunca entra ligado
     // por pacote — exige marcação explícita de quem configura.
@@ -103,10 +102,10 @@ export const TOOLS_RETENCAO = declararTools([
   {
     name: "crm_propose_reactivation",
     category: "write",
-    rotulo: "Sugerir retomar contato com quem sumiu",
+    rotulo: "Suggest resuming contact with whoever went quiet",
     explicacao:
-      "Cria uma sugestão de retomar o contato com um cliente que esfriou, para uma pessoa aprovar antes de qualquer envio.",
-    oQueToca: "Radar de risco",
+      "Creates a suggestion to resume contact with a client who went cold, for a person to approve before anything is sent.",
+    oQueToca: "Risk radar",
     // Escreve uma SUGESTÃO que uma pessoa decide — nada sai para o cliente por
     // conta dela. É `atencao`, e o `critico` mora na aprovação humana.
     risco: "atencao",
@@ -119,10 +118,10 @@ export const TOOLS_RETENCAO = declararTools([
     // nascer". O pacote "reter" já não cabe no teto, então a conta dos demais não muda.
     name: "crm_get_prospecting_site_audit",
     category: "read",
-    rotulo: "Consultar a análise do site da empresa",
+    rotulo: "Check the company's website analysis",
     explicacao:
-      "O agente pode consultar o que o sistema achou no site da empresa prospectada (tem site, está fora do ar, problemas) em qualquer momento da conversa.",
-    oQueToca: "Análise do site da empresa",
+      "The agent can check what the system found on the prospected company's website (whether it has one, whether it is offline, its problems) at any point in the conversation.",
+    oQueToca: "Company website analysis",
     risco: "seguro",
     pacotes: ["reter"],
   },

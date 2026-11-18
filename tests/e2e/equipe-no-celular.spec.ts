@@ -153,20 +153,20 @@ test.describe("cuidar da equipe pelo celular", () => {
     await expect(linhaDoAgente).toBeVisible({ timeout: 30_000 });
     expect(await rolagemDoMain(page), "membros: o <main> rola para o lado").toBeLessThanOrEqual(1);
     await esperarCartao(membros, "membros");
-    await esperarAlvoNaTela(linhaDoAgente.getByRole("button", { name: "Ações" }), "membros: ⋯");
+    await esperarAlvoNaTela(linhaDoAgente.getByRole("button", { name: "Actions" }), "membros: ⋯");
 
     // ── 2. Convites ────────────────────────────────────────────────────────
-    const convites = painel.locator("section").filter({ hasText: "Convites" }).locator("table");
+    const convites = painel.locator("section").filter({ hasText: "Invitations" }).locator("table");
     const linhaDoConvite = convites.locator("tbody tr").filter({ hasText: CONVITE });
     await expect(linhaDoConvite).toBeVisible({ timeout: 30_000 });
     await esperarCartao(convites, "convites");
-    await esperarAlvoNaTela(linhaDoConvite.getByRole("button", { name: "Copiar link" }), "convites: Copiar link");
-    await esperarAlvoNaTela(linhaDoConvite.getByRole("button", { name: "Ações" }), "convites: ⋯");
+    await esperarAlvoNaTela(linhaDoConvite.getByRole("button", { name: "Copy link" }), "convites: Copiar link");
+    await esperarAlvoNaTela(linhaDoConvite.getByRole("button", { name: "Actions" }), "convites: ⋯");
     await page.screenshot({ path: path.join(EVIDENCIA, "01-membros-e-convites.png"), fullPage: true });
 
     // ── 3. Atendimento: plantão e horário ──────────────────────────────────
     // `click`, não `tap`: o gatilho de aba do Radix ativa no `mousedown`.
-    await page.getByRole("tab", { name: "Atendimento" }).click();
+    await page.getByRole("tab", { name: "Support" }).click();
     await expect(page.getByTestId("atendentes-e-horarios")).toBeVisible({ timeout: 20_000 });
     const atendentes = page.getByRole("tabpanel").locator("table");
     const atendente = atendentes.locator("tbody tr").filter({ hasText: emailDoAgente });
@@ -187,7 +187,7 @@ test.describe("cuidar da equipe pelo celular", () => {
     const dialogo = page.getByRole("dialog");
     await expect(dialogo).toBeVisible();
     if ((await dialogo.getByTestId("janela").count()) === 0) {
-      await dialogo.getByRole("button", { name: "Adicionar janela" }).tap();
+      await dialogo.getByRole("button", { name: "Add window" }).tap();
     }
     const janela = dialogo.getByTestId("janela").first();
     await expect(janela).toBeVisible();
@@ -204,7 +204,7 @@ test.describe("cuidar da equipe pelo celular", () => {
       1,
     );
     expect(
-      (await medir(janela.getByRole("button", { name: "Remover janela" }))).right,
+      (await medir(janela.getByRole("button", { name: "Remove window" }))).right,
       "a lixeira passa da borda da linha da janela",
     ).toBeLessThanOrEqual(caixaDaJanela.right + 1);
     // NÃO se mede se o horário aparece inteiro DENTRO do campo. A sonda óbvia,
@@ -215,7 +215,7 @@ test.describe("cuidar da equipe pelo celular", () => {
     // mesmo tamanho com texto comprido, deu 157 contra 36. O conteúdo do campo
     // de hora mora no shadow DOM do navegador, fora do alcance da página.
     await page.screenshot({ path: path.join(EVIDENCIA, "03-editor-de-horario.png") });
-    await dialogo.getByRole("button", { name: "Cancelar" }).tap();
+    await dialogo.getByRole("button", { name: "Cancel" }).tap();
     await expect(dialogo).toBeHidden();
 
     // ── 4. Pedidos de LGPD ─────────────────────────────────────────────────
@@ -225,7 +225,7 @@ test.describe("cuidar da equipe pelo celular", () => {
     await expect(pedido).toBeVisible({ timeout: 30_000 });
     expect(await rolagemDoMain(page), "LGPD: o <main> rola para o lado").toBeLessThanOrEqual(1);
     await esperarCartao(pedidos, "LGPD");
-    await esperarAlvoNaTela(pedido.getByRole("link", { name: "Ver" }), "LGPD: Ver");
+    await esperarAlvoNaTela(pedido.getByRole("link", { name: "View" }), "LGPD: Ver");
     await page.screenshot({ path: path.join(EVIDENCIA, "04-lgpd.png"), fullPage: true });
 
     // ── 5. Etiquetas: o bloqueio ───────────────────────────────────────────
@@ -237,7 +237,7 @@ test.describe("cuidar da equipe pelo celular", () => {
     const etiqueta = page.locator("tbody tr").filter({ hasText: ETIQUETA });
     await expect(etiqueta).toBeVisible({ timeout: 30_000 });
     expect(await rolagemDoMain(page), "etiquetas: o <main> rola para o lado").toBeLessThanOrEqual(1);
-    for (const acao of ["Cor", "Renomear", "Juntar", "Excluir"]) {
+    for (const acao of ["Color", "Rename", "Merge", "Delete"]) {
       const r = await medir(etiqueta.getByRole("button", { name: acao, exact: true }));
       expect(r.right, `etiquetas: «${acao}» cortado pela direita`).toBeLessThanOrEqual(LARGURA);
       expect(r.height, `etiquetas: «${acao}» altura`).toBeGreaterThanOrEqual(PISO_DE_TOQUE);
@@ -247,6 +247,6 @@ test.describe("cuidar da equipe pelo celular", () => {
     // ── Controle: no computador as colunas de contagem voltam ──────────────
     await page.setViewportSize({ width: 1280, height: 800 });
     await expect(page.getByRole("columnheader", { name: "Leads" })).toBeVisible();
-    await expect(page.getByRole("columnheader", { name: "Regras de agente" })).toBeVisible();
+    await expect(page.getByRole("columnheader", { name: "Agent rules" })).toBeVisible();
   });
 });

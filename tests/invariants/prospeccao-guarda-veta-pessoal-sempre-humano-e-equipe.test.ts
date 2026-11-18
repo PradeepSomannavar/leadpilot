@@ -126,21 +126,21 @@ async function vetoDe(ctx: Awaited<ReturnType<typeof cenario>>) {
 
 describe("a guarda da abordagem fria lê as três marcas do banco do baseline", () => {
   it.each([
-    { caso: "ficha pessoal", opcoes: { contato: { is_personal: true } }, motivo: "Contato marcado como pessoal." },
+    { caso: "ficha pessoal", opcoes: { contato: { is_personal: true } }, motivo: "Contact marked as personal." },
     {
       caso: "sempre atendimento humano",
       opcoes: { contato: { ai_opt_out: true } },
-      motivo: "Contato marcado como sempre atendimento humano.",
+      motivo: "Contact marked as always human support.",
     },
     {
       caso: "etiqueta de contato interno",
       opcoes: { contato: { tags: ["interno"] }, settings: { crm: { internal_contact_tags: [" Interno "] } } },
-      motivo: "Contato interno (marcado por etiqueta).",
+      motivo: "Internal contact (marked by tag).",
     },
     {
       caso: "etiqueta de contato da equipe",
       opcoes: { contato: { tags: ["socio"] }, settings: { crm: { team_contact_tags: ["socio"] } } },
-      motivo: "Contato da equipe (marcado por etiqueta).",
+      motivo: "Team contact (marked by tag).",
     },
   ])("$caso: recusa com o motivo e escopo do candidato", async ({ opcoes, motivo }) => {
     const erro = await vetoDe(await cenario(opcoes));
@@ -169,11 +169,11 @@ describe("a leitura ANTES da vaga lê as mesmas marcas do banco do baseline", ()
   // leitura errasse uma coluna, ela devolveria `null` e a vetada gastaria a
   // vaga (a guarda cheia ainda barraria o envio, mais tarde).
   it.each([
-    { opcoes: { contato: { is_personal: true } }, motivo: "Contato marcado como pessoal." },
-    { opcoes: { contato: { ai_opt_out: true } }, motivo: "Contato marcado como sempre atendimento humano." },
+    { opcoes: { contato: { is_personal: true } }, motivo: "Contact marked as personal." },
+    { opcoes: { contato: { ai_opt_out: true } }, motivo: "Contact marked as always human support." },
     {
       opcoes: { contato: { tags: ["socio"] }, settings: { crm: { team_contact_tags: ["socio"] } } },
-      motivo: "Contato da equipe (marcado por etiqueta).",
+      motivo: "Team contact (marked by tag).",
     },
   ])("$motivo", async ({ opcoes, motivo }) => {
     const ctx = await cenario(opcoes);

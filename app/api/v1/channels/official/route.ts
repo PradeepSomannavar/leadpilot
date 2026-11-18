@@ -231,7 +231,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
   const parsed = conectarSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return fail("invalid_request", t("phone_number_id, waba_id e token são obrigatórios"), 422, {
+    return fail("invalid_request", t("phone_number_id, waba_id, and token are required"), 422, {
       requestId,
     });
   }
@@ -259,7 +259,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     // recusar. O operador precisa saber que falta uma configuração de servidor.
     return fail(
       "invalid_request",
-      t("cifra indisponível nesta instalação (GUC app.nuvemshop_oauth_key ausente) — o token não foi gravado"),
+      t("encryption unavailable on this installation (GUC app.nuvemshop_oauth_key missing) — the token wasn't saved"),
       422,
       { requestId },
     );

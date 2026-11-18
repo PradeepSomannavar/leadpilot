@@ -41,7 +41,7 @@ const empresa = {
   trade_name: "Acme",
   cnpj: CNPJ_FORMATADO,
   normalized_cnpj: "33547054000120",
-  registration_status: "ATIVA",
+  registration_status: "ACTIVE",
   company_size: "ME",
   street: "Rua Beira Mar",
   number: "1000",
@@ -93,10 +93,10 @@ describe("editar empresa (#1937)", () => {
   it("abre a edição já preenchida e manda o PATCH com o CNPJ COM máscara", async () => {
     await renderTela();
 
-    fireEvent.click(screen.getByRole("button", { name: "Editar empresa" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit company" }));
     const razao = await screen.findByDisplayValue("ACME LTDA");
     fireEvent.change(razao, { target: { value: "ACME COMERCIO LTDA" } });
-    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(() => {
       const patch = fetchMock.mock.calls.find((c) => (c[1]?.method ?? "GET") === "PATCH");
@@ -113,7 +113,7 @@ describe("editar empresa (#1937)", () => {
 
     // o diálogo fecha e a tela recarrega
     await waitFor(() => {
-      expect(screen.queryByRole("button", { name: "Salvar" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
     });
   });
 });
@@ -131,20 +131,20 @@ describe("excluir empresa (#1937)", () => {
     };
     await renderTela();
 
-    fireEvent.click(screen.getByRole("button", { name: "Excluir empresa" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Excluir" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete company" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
 
     await screen.findByText(/há vínculos ativos com esta empresa/);
     expect(push).not.toHaveBeenCalled();
     // o diálogo continua aberto: nada foi prometido como feito
-    expect(screen.getByRole("button", { name: "Excluir" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Delete" })).toBeEnabled();
   });
 
   it("exclusão aceita volta para a listagem", async () => {
     await renderTela();
 
-    fireEvent.click(screen.getByRole("button", { name: "Excluir empresa" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Excluir" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete company" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
 
     await waitFor(() => expect(push).toHaveBeenCalledWith("/app/companies"));
     const deletions = fetchMock.mock.calls.filter((c) => c[1]?.method === "DELETE");

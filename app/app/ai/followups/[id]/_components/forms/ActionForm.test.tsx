@@ -14,7 +14,7 @@ const pronta = <T,>(data: T): Consulta<T> => ({ data, isLoading: false, isError:
 
 const DA_CONTA = "22222222-2222-4222-8222-222222222222";
 const DE_FORA = "33333333-3333-4333-8333-333333333333";
-const AVISO = "O modelo que estava aqui não está disponível nesta conta. Escolha um modelo para este passo.";
+const AVISO = "The template that was here isn't available in this account. Choose a template for this step.";
 
 let textos: Consulta<{ id: string; title: string }[]> = pronta([{ id: DA_CONTA, title: "Boas-vindas" }]);
 let aprovados: Consulta<{ id: string; name: string; language: string; texto: string }[]> = pronta([]);
@@ -34,7 +34,7 @@ describe("ActionForm — modelo que não existe nesta conta", () => {
     aprovados = pronta([]);
     renderizar(DE_FORA);
     expect(screen.getByRole("alert").textContent).toBe(AVISO);
-    expect(screen.getByRole("combobox", { name: "Modelo de mensagem" }).textContent).toBe("Escolha um modelo");
+    expect(screen.getByRole("combobox", { name: "Message template" }).textContent).toBe("Choose a template");
   });
 
   it("modelo da conta: sem aviso, com o nome no seletor", () => {
@@ -42,7 +42,7 @@ describe("ActionForm — modelo que não existe nesta conta", () => {
     aprovados = pronta([]);
     renderizar(DA_CONTA);
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.getByRole("combobox", { name: "Modelo de mensagem" }).textContent).toBe("Boas-vindas");
+    expect(screen.getByRole("combobox", { name: "Message template" }).textContent).toBe("Boas-vindas");
   });
 
   it("lista que falhou não prova ausência: não avisa", () => {

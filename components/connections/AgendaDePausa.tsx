@@ -109,9 +109,9 @@ export function AgendaDePausa({ canais }: { canais: CanalDaLista[] }) {
   // não no do navegador: senão quem agenda de outro fuso lê outra hora.
   const quando = new Intl.DateTimeFormat(tag, { dateStyle: "short", timeStyle: "short", timeZone: fuso });
   const alvoDa = (a: AgendaVisivel): string => {
-    if (a.channel_session_id === null) return t("Para todas as conexões");
+    if (a.channel_session_id === null) return t("For all connections");
     const canal = canais.find((c) => c.id === a.channel_session_id);
-    return canal ? nomeDoCanal(canal, t) : t("Número sem nome");
+    return canal ? nomeDoCanal(canal, t) : t("Unnamed number");
   };
 
   async function agendar(): Promise<void> {
@@ -119,18 +119,18 @@ export function AgendaDePausa({ canais }: { canais: CanalDaLista[] }) {
     // o clique não vira payload — nem se algum caminho torto chegar aqui.
     if (!fuso) {
       toast.error(
-        t("Sem o fuso da organização não dá para agendar: a janela seria gravada com a hora errada."),
+        t("Without the organization's timezone there is no scheduling: the window would be saved at the wrong time."),
       );
       return;
     }
     const starts_at = paredeParaInstante(inicio, fuso);
     const ends_at = paredeParaInstante(fim, fuso);
     if (!starts_at || !ends_at) {
-      toast.error(t("Informe os dois horários da janela."));
+      toast.error(t("Enter both times of the window."));
       return;
     }
     if (Date.parse(ends_at) <= Date.parse(starts_at)) {
-      toast.error(t("O fim precisa ser depois do início."));
+      toast.error(t("The end must come after the start."));
       return;
     }
     setSalvando(true);
@@ -140,7 +140,7 @@ export function AgendaDePausa({ canais }: { canais: CanalDaLista[] }) {
         ends_at,
         channel_session_id: escopo === TODOS ? null : escopo,
       });
-      toast.success(t("Janela agendada: a pausa e a retomada acontecem sozinhas."));
+      toast.success(t("Window scheduled: the pause and the resume happen on their own."));
       setAberto(false);
       setInicio("");
       setFim("");
@@ -148,7 +148,7 @@ export function AgendaDePausa({ canais }: { canais: CanalDaLista[] }) {
       await qc.invalidateQueries({ queryKey: ["channel-schedules"] });
     } catch (err) {
       // A recusa do servidor já diz o que fazer ("precisa começar no futuro"…).
-      toast.error(err instanceof ApiError ? t(err.message) : t("Não foi possível agendar a janela."));
+      toast.error(err instanceof ApiError ? t(err.message) : t("Could not schedule the window."));
     } finally {
       setSalvando(false);
     }
@@ -158,10 +158,10 @@ export function AgendaDePausa({ canais }: { canais: CanalDaLista[] }) {
     setCancelando(id);
     try {
       await apiClient.delete(`/api/v1/channel-schedules/${id}`);
-      toast.success(t("Janela cancelada. O que ela já pausou continua pausado."));
+      toast.success(t("Window cancelled. Whatever it already paused stays paused."));
       await qc.invalidateQueries({ queryKey: ["channel-schedules"] });
     } catch (err) {
-      toast.error(err instanceof ApiError ? t(err.message) : t("Não foi possível cancelar a janela."));
+      toast.error(err instanceof ApiError ? t(err.message) : t("Could not cancel the window."));
     } finally {
       setCancelando(null);
     }
@@ -171,22 +171,22 @@ export function AgendaDePausa({ canais }: { canais: CanalDaLista[] }) {
     <Dialog open={aberto} onOpenChange={setAberto}>
       <DialogTrigger asChild>
         <Button variant="outline" size="sm">
-          {t("Agendar pausa")}
+          {t("Schedule pause")}
         </Button>
       </DialogTrigger>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>{t("Janela de manutenção")}</DialogTitle>
+          <DialogTitle>{t("Maintenance window")}</DialogTitle>
           <DialogDescription>
             {t(
-              "A pausa e a retomada acontecem sozinhas no horário marcado. A mensagem que chegar durante a pausa fica gravada e volta na retomada.",
+              "The pause and the resume happen on their own at the marked time. Any message that arrives during the pause is stored and comes back when it resumes.",
             )}
           </DialogDescription>
         </DialogHeader>
 
         <div className="grid gap-3">
           <div className="grid gap-1.5">
-            <Label htmlFor="agenda-inicio">{t("A pausa começa (hora local)")}</Label>
+            <Label htmlFor="agenda-inicio">{t("Pause starts (local time)")}</Label>
             <Input
               id="agenda-inicio"
               type="datetime-local"
@@ -196,7 +196,7 @@ export function AgendaDePausa({ canais }: { canais: CanalDaLista[] }) {
             />
           </div>
           <div className="grid gap-1.5">
-            <Label htmlFor="agenda-fim">{t("A pausa termina (hora local)")}</Label>
+            <Label htmlFor="agenda-fim">{t("Pause ends (local time)")}</Label>
             <Input
               id="agenda-fim"
               type="datetime-local"
@@ -206,23 +206,23 @@ export function AgendaDePausa({ canais }: { canais: CanalDaLista[] }) {
             />
           </div>
           <p className="text-xs text-muted-foreground">
-            {t("Fuso da organização")}: {fuso ?? "…"}
+            {t("Organization timezone")}: {fuso ?? "…"}
           </p>
           {janelas.isError && (
             <p className="text-xs text-error-fg" role="alert">
               {t(
-                "Sem o fuso da organização não dá para agendar: a janela seria gravada com a hora errada.",
+                "Without the organization's timezone there is no scheduling: the window would be saved at the wrong time.",
               )}
             </p>
           )}
           <div className="grid gap-1.5">
-            <Label>{t("Escopo")}</Label>
+            <Label>{t("Scope")}</Label>
             <Select value={escopo} onValueChange={setEscopo}>
               <SelectTrigger>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={TODOS}>{t("Para todas as conexões")}</SelectItem>
+                <SelectItem value={TODOS}>{t("For all connections")}</SelectItem>
                 {canais.map((canal) => (
                   <SelectItem key={canal.id} value={canal.id}>
                     {nomeDoCanal(canal, t)}
@@ -235,13 +235,13 @@ export function AgendaDePausa({ canais }: { canais: CanalDaLista[] }) {
 
         {vivas.length > 0 && (
           <div className="grid gap-2">
-            <p className="text-sm font-medium">{t("Janelas agendadas")}</p>
+            <p className="text-sm font-medium">{t("Scheduled windows")}</p>
             <ul className="grid gap-1.5">
               {vivas.map((a) => (
                 <li key={a.id} className="flex items-center justify-between gap-2 text-sm">
                   <span>
                     {quando.format(new Date(a.starts_at))} — {quando.format(new Date(a.ends_at))} · {alvoDa(a)}
-                    {a.status === "running" ? ` · ${t("Em andamento")}` : ""}
+                    {a.status === "running" ? ` · ${t("In progress")}` : ""}
                   </span>
                   <Button
                     variant="ghost"
@@ -249,7 +249,7 @@ export function AgendaDePausa({ canais }: { canais: CanalDaLista[] }) {
                     disabled={cancelando === a.id}
                     onClick={() => cancelar(a.id)}
                   >
-                    {t("Cancelar janela")}
+                    {t("Cancel window")}
                   </Button>
                 </li>
               ))}
@@ -259,10 +259,10 @@ export function AgendaDePausa({ canais }: { canais: CanalDaLista[] }) {
 
         <DialogFooter>
           <Button variant="outline" onClick={() => setAberto(false)}>
-            {t("Fechar")}
+            {t("Close")}
           </Button>
           <Button onClick={agendar} disabled={salvando || !fuso}>
-            {salvando ? t("Agendando…") : t("Agendar")}
+            {salvando ? t("Scheduling…") : t("Schedule")}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -30,9 +30,9 @@ interface Props {
 }
 
 const DURATIONS: Array<{ hours: 1 | 3 | 24; label: string }> = [
-  { hours: 1, label: "Em 1 hora" },
-  { hours: 3, label: "Em 3 horas" },
-  { hours: 24, label: "Em 24 horas" },
+  { hours: 1, label: "In 1 hour" },
+  { hours: 3, label: "In 3 hours" },
+  { hours: 24, label: "In 24 hours" },
 ];
 
 function isSnoozeActive(snoozeUntil: string | null): boolean {
@@ -44,17 +44,17 @@ export function SnoozeButton({ conversationId, snoozeUntil, disabled, modo = "ba
   const { snooze, cancel } = useSnoozeConversation();
   const isActive = isSnoozeActive(snoozeUntil);
   const isPending = snooze.isPending || cancel.isPending;
-  const rotulo = isActive ? t("Lembrete ativo") : t("Lembrar");
+  const rotulo = isActive ? t("Active reminder") : t("Remind");
   /**
    * GUIA CURTA (#3003): "Lembrar" descreve o gesto e esconde o que a conversa
    * faz enquanto isso — ela sai da frente e VOLTA sozinha no horário. Quem não
    * sabe disso adia achando que está arquivando.
    */
-  const guia = t("Tira a conversa da fila até o horário escolhido; depois ela volta sozinha.");
+  const guia = t("Removes the conversation from the queue until the chosen time; then it comes back on its own.");
 
   const opcoes = isActive ? (
     <DropdownMenuItem onClick={() => cancel.mutate({ conversation_id: conversationId })}>
-      {t("Cancelar lembrete")}
+      {t("Cancel reminder")}
     </DropdownMenuItem>
   ) : (
     DURATIONS.map((d) => (

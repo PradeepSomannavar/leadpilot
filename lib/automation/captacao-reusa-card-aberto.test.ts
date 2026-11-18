@@ -236,8 +236,8 @@ describe("a captação por webhook reusa o card aberto do contato (#3101)", () =
     h.leituras.set("webhook_sources", [{ data: FONTE, error: null }]);
     h.leituras.set("crm_leads", [{ data: CARD_ABERTO, error: null }]);
     h.leituras.set("crm_stages", [{ data: [
-      { id: ETAPA_DA_FONTE, name: "Novo", position: 1 },
-      { id: ETAPA_DO_CARD, name: "Proposta", position: 9 },
+      { id: ETAPA_DA_FONTE, name: "New", position: 1 },
+      { id: ETAPA_DO_CARD, name: "Proposal", position: 9 },
     ], error: null }]);
 
     await enviar(ENVIO_SEM_EXTERNAL_ID);
@@ -254,7 +254,7 @@ describe("a captação por webhook reusa o card aberto do contato (#3101)", () =
     ]);
 
     await enviar({
-      form: { form_name: "Diagnóstico" },
+      form: { form_name: "Diagnostics" },
       respondent: {
         answers: {
           "Qual é o seu nome?": "Joana",

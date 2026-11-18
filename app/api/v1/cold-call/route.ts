@@ -216,7 +216,7 @@ export async function POST(): Promise<Response> {
       .insert({
         organization_id: orgId,
         name: nome,
-        description: traduzir("Leads para ligar, um por um.", authz.user.idioma),
+        description: traduzir("Leads to call, one by one.", authz.user.idioma),
         slug: slugDeFunil(nome, funis.map((f) => f.slug)),
         position: posicaoEntre(funis[funis.length - 1]?.position ?? null, null),
         is_default: false,
@@ -274,12 +274,12 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   const orgId = authz.org.orgId;
 
   const lido = roteiroSchema.safeParse(await req.json().catch(() => null));
-  if (!lido.success) return fail("unprocessable_entity", t("Escreva o roteiro antes de salvar."), 422, { requestId });
+  if (!lido.success) return fail("unprocessable_entity", t("Write the script before saving."), 422, { requestId });
 
   const supabase = await createClient();
   try {
     const achado = await funilDoColdCall(supabase, orgId);
-    if (!achado) return fail("not_found", t("O funil de cold call ainda não foi criado."), 404, { requestId });
+    if (!achado) return fail("not_found", t("The cold call pipeline hasn't been created yet."), 404, { requestId });
     const settings = {
       ...(achado.funil.settings as Record<string, unknown>),
       cold_call: { ativo: true, roteiro: lido.data.roteiro },

@@ -116,12 +116,12 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   try {
     json = await req.json();
   } catch {
-    return fail("invalid_request", t("Corpo não é JSON válido."), 400, { requestId });
+    return fail("invalid_request", t("Body is not valid JSON."), 400, { requestId });
   }
 
   const parsed = bodySchema.safeParse(json);
   if (!parsed.success) {
-    return fail("unprocessable_entity", t("Dê um nome à etapa — é o que aparece no topo da coluna."), 422, {
+    return fail("unprocessable_entity", t("Give the stage a name — it's what appears at the top of the column."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });

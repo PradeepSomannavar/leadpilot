@@ -220,7 +220,7 @@ async function montarPush(admin: SupabaseClient, orgId: string, item: Aviso): Pr
   // Sem saldo no provedor: o título já nasceu no idioma da organização
   // (`espera-de-saldo.ts`); o corpo diz o remédio, que fica fora do CRM.
   if (item.kind === "other" && item.ref_kind === "ai_provider_credential") {
-    const body = traduzir("Recarregue o saldo na conta do provedor: as respostas saem sozinhas quando ele voltar.", idioma);
+    const body = traduzir("Top up the balance in the provider's account: replies will go out on their own once it's back.", idioma);
     return {
       payload: {
         title: truncar(item.title),
@@ -245,7 +245,7 @@ async function montarPush(admin: SupabaseClient, orgId: string, item: Aviso): Pr
   // responder o cliente" — falso, e mandava quem atendia procurar uma conversa
   // que não existe.
   if (item.kind === "proposta_pronta_para_revisao") {
-    const body = traduzir("A IA preparou uma proposta. Confira antes de enviar.", idioma);
+    const body = traduzir("The AI prepared a proposal. Check it before sending.", idioma);
     return {
       payload: {
         title: truncar(item.title),
@@ -258,10 +258,10 @@ async function montarPush(admin: SupabaseClient, orgId: string, item: Aviso): Pr
   }
 
   if (som === "pessoa") {
-    const body = traduzir("Abra a conversa para responder o cliente.", idioma);
+    const body = traduzir("Open the conversation to reply to the client.", idioma);
     return {
       payload: {
-        title: traduzir("A IA passou uma conversa para a equipe", idioma),
+        title: traduzir("The AI handed a conversation to the team", idioma),
         body,
         corpoSemPrevia: body,
         tag,
@@ -312,7 +312,7 @@ async function montarPush(admin: SupabaseClient, orgId: string, item: Aviso): Pr
   if (item.ref_kind !== "lead" || !item.ref_id) return { payload: semValor };
   const moeda = valor?.moeda ?? null;
   const hoje = await entradasDeHoje(admin, orgId, item.title, moeda, inicioDoDia(new Date(), fuso));
-  const dia = linhaDoDia(traduzir("Hoje nesta etapa: {quantidade}", idioma), hoje, moeda);
+  const dia = linhaDoDia(traduzir("Today in this stage: {quantidade}", idioma), hoje, moeda);
   const ampla: PushPayload = {
     title: truncar(tituloComValor(item.title, valor)),
     body: dia ? truncar(dia) : fixo,

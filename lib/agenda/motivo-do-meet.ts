@@ -103,44 +103,44 @@ const POR_NOME: Readonly<Record<string, Omit<MotivoDoMeet, "naoRepetir">>> = {
     // aconteceu ("depois que o link foi criado") logo no caminho que o relator
     // descreveu: resolver a conversa → marcar o compromisso → mandar os dados.
     texto:
-      "O atendimento desta conversa mudou. Escolha a conversa atual e autorize o envio de novo.",
+      "The support handling this conversation changed. Choose the current conversation and authorize sending again.",
   },
   meet_ocupado: {
     codigo: "meet_ocupado",
     status: 409,
     texto:
-      "Este cliente está sendo atendido neste instante. Espere alguns segundos e tente de novo.",
+      "This client is being helped right now. Wait a few seconds and try again.",
   },
   meet_stale: {
     codigo: "meet_stale",
     status: 409,
-    texto: "Este compromisso mudou enquanto a tela estava aberta. Atualize a página e tente de novo.",
+    texto: "This appointment changed while the screen was open. Refresh the page and try again.",
   },
   google_conflict_requires_choice: {
     codigo: "google_conflict_requires_choice",
     status: 409,
-    texto: "O Google e o CRM discordam sobre este compromisso. Resolva a diferença antes de enviar o link.",
+    texto: "Google and the CRM disagree about this appointment. Resolve the difference before sending the link.",
   },
   meet_conversation_unavailable: {
     codigo: "meet_conversation_unavailable",
     status: 403,
     texto:
-      "Esta conversa não pode receber o link: ela é de outro contato, é um grupo, ou você não tem acesso a ela.",
+      "This conversation can't receive the link: it belongs to another contact, it's a group, or you don't have access to it.",
   },
   meet_mfa_required: {
     codigo: "mfa_required",
     status: 403,
-    texto: "Confirme a verificação em duas etapas nesta sessão para enviar o link.",
+    texto: "Confirm two-step verification in this session to send the link.",
   },
   meet_forbidden: {
     codigo: "forbidden",
     status: 403,
-    texto: "Só quem é responsável pelo compromisso pode enviar o link dele.",
+    texto: "Only whoever is responsible for the appointment can send its link.",
   },
   meet_action_invalid: {
     codigo: "validation_failed",
     status: 422,
-    texto: "Ação desconhecida para o link do Meet.",
+    texto: "Unknown action for the Meet link.",
   },
 };
 
@@ -148,7 +148,7 @@ const POR_NOME: Readonly<Record<string, Omit<MotivoDoMeet, "naoRepetir">>> = {
 const DESCONHECIDO: MotivoDoMeet = {
   codigo: "internal_error",
   status: 500,
-  texto: "Não foi possível registrar a ação. O motivo ficou registrado no servidor com o identificador abaixo.",
+  texto: "Couldn't log the action. The reason was recorded on the server with the identifier below.",
   naoRepetir: false,
 };
 
@@ -204,7 +204,7 @@ export function motivoDoMeet(erro: unknown): MotivoDoMeet {
       codigo: "meet_ocupado",
       status: 409,
       texto:
-        "Este atendimento está ocupado neste instante. Aguarde alguns segundos e tente de novo.",
+        "This conversation is busy right now. Wait a few seconds and try again.",
       naoRepetir: true,
     };
   if (code === "42501")

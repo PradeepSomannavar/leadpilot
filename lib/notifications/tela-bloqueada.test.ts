@@ -14,29 +14,26 @@ const completo: PushPayload = {
   title: "Ana",
   body: "oi",
   icon: "https://x",
-  corpoSemPrevia: "Nova mensagem",
+  corpoSemPrevia: "New message",
   tag: "msg:c1",
   href: "/app/inbox?id=c1",
 };
 
 describe("redigirParaATelaBloqueada", () => {
   it("oculto: título neutro, sem corpo nem ícone; tag e href seguem", () => {
-    expect(redigirParaATelaBloqueada(completo, "oculto", "pt-BR")).toStrictEqual({
-      title: "Novo aviso",
+    expect(redigirParaATelaBloqueada(completo, "oculto", "en")).toStrictEqual({
+      title: "New alert",
       body: "",
       tag: "msg:c1",
       href: "/app/inbox?id=c1",
     });
   });
 
-  it("oculto: o título neutro sai no idioma da organização", () => {
-    expect(redigirParaATelaBloqueada(completo, "oculto", "es").title).toBe("Nuevo aviso");
-  });
 
   it("nome: o corpo é o declarado sem prévia; título e ícone ficam", () => {
-    expect(redigirParaATelaBloqueada(completo, "nome", "pt-BR")).toStrictEqual({
+    expect(redigirParaATelaBloqueada(completo, "nome", "en")).toStrictEqual({
       title: "Ana",
-      body: "Nova mensagem",
+      body: "New message",
       icon: "https://x",
       tag: "msg:c1",
       href: "/app/inbox?id=c1",
@@ -46,11 +43,11 @@ describe("redigirParaATelaBloqueada", () => {
   it("nome: produtor que não declarou o corpo sem prévia sai com corpo vazio", () => {
     const { corpoSemPrevia: _fora, ...semDeclarar } = completo;
     void _fora;
-    expect(redigirParaATelaBloqueada(semDeclarar, "nome", "pt-BR").body).toBe("");
+    expect(redigirParaATelaBloqueada(semDeclarar, "nome", "en").body).toBe("");
   });
 
   it("nome_e_previa: igual ao payload, menos o corpo sem prévia", () => {
-    expect(redigirParaATelaBloqueada(completo, "nome_e_previa", "pt-BR")).toStrictEqual({
+    expect(redigirParaATelaBloqueada(completo, "nome_e_previa", "en")).toStrictEqual({
       title: "Ana",
       body: "oi",
       icon: "https://x",
@@ -60,8 +57,8 @@ describe("redigirParaATelaBloqueada", () => {
   });
 
   it("modo desconhecido cai no oculto", () => {
-    expect(redigirParaATelaBloqueada(completo, "tudo" as ConteudoNaTelaBloqueada, "pt-BR")).toStrictEqual(
-      redigirParaATelaBloqueada(completo, "oculto", "pt-BR"),
+    expect(redigirParaATelaBloqueada(completo, "tudo" as ConteudoNaTelaBloqueada, "en")).toStrictEqual(
+      redigirParaATelaBloqueada(completo, "oculto", "en"),
     );
   });
 
@@ -69,7 +66,7 @@ describe("redigirParaATelaBloqueada", () => {
     "%s: campo desconhecido do produtor nunca sai",
     (modo) => {
       const comExtra = { ...completo, segredo: "x" } as PushPayload;
-      const chaves = Object.keys(redigirParaATelaBloqueada(comExtra, modo, "pt-BR"));
+      const chaves = Object.keys(redigirParaATelaBloqueada(comExtra, modo, "en"));
       expect(chaves.every((c) => ["title", "body", "tag", "href", "icon"].includes(c))).toBe(true);
     },
   );

@@ -298,7 +298,7 @@ export function pecasDoLembrete(input: {
     dia,
     hora,
     endereco: input.local?.trim() ?? "",
-    quando: `${dia} ${t("às")} ${hora}`,
+    quando: `${dia} ${t("at")} ${hora}`,
     link: input.link?.trim() ?? "",
   };
 }
@@ -349,9 +349,9 @@ export function montarLembrete(input: {
   const pecas = pecasDoLembrete({ ...input, link: link?.url ?? null });
   const { nome = "", dia = "", hora = "" } = pecas;
   const linhaDoLink = link?.url
-    ? `${t("Link da reunião:")} ${link.url}`
+    ? `${t("Meeting link:")} ${link.url}`
     : link?.estado === "pendente"
-      ? t("O link da reunião chega por aqui assim que estiver pronto.")
+      ? t("The meeting link arrives here as soon as it's ready.")
       : "";
 
   const molde = input.molde?.trim();
@@ -367,11 +367,11 @@ export function montarLembrete(input: {
   // frase ("¡Hola"), e um `t("Oi")` solto com o `!` colado do lado de fora
   // devolveria "Hola, Rose!" — meio traduzido, que é o defeito que o guarda de
   // i18n existe para impedir.
-  const saudacao = nome ? `${t("Oi,")} ${nome}!` : t("Oi!");
-  const onde = pecas.endereco ? ` ${t("Endereço")}: ${pecas.endereco}.` : "";
+  const saudacao = nome ? `${t("Hi,")} ${nome}!` : t("Hi!");
+  const onde = pecas.endereco ? ` ${t("Address")}: ${pecas.endereco}.` : "";
   const frase =
-    `${saudacao} ${t("Passando pra lembrar do seu compromisso:")} ` +
-    `${input.titulo}, ${dia} ${t("às")} ${hora}.${onde}`;
+    `${saudacao} ${t("Just a reminder about your appointment:")} ` +
+    `${input.titulo}, ${dia} ${t("at")} ${hora}.${onde}`;
   return linhaDoLink ? `${frase}\n${linhaDoLink}` : frase;
 }
 

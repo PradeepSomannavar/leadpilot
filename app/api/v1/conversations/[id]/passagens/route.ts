@@ -86,7 +86,7 @@ export async function GET(_req: NextRequest, { params }: RouteParams): Promise<R
     .eq("id", id)
     .eq("organization_id", org.orgId)
     .maybeSingle();
-  if (!conversa) return fail("not_found", t("Conversa não encontrada."), 404, { requestId });
+  if (!conversa) return fail("not_found", t("Conversation not found."), 404, { requestId });
 
   const { data, error } = await supabase
     .from("passagens_de_atendimento")

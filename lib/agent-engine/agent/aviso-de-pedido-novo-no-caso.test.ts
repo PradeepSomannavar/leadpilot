@@ -171,7 +171,7 @@ function montaAviso() {
       return "Maria";
     },
     async marcaDaOrganizacao() {
-      return { nome: "Acme", idioma: "pt-BR" };
+      return { nome: "Acme", idioma: "en" };
     },
   };
 

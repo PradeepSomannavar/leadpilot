@@ -19,7 +19,7 @@ export function FaixaDoTesteGratis({ dias }: { dias: number }) {
     >
       <span>{t(fraseDaFaixa(dias)).replace("{n}", String(dias))}</span>
       <Link href="/app/settings/billing" className="font-medium underline">
-        {t("Ver o plano")}
+        {t("View the plan")}
       </Link>
     </div>
   );

@@ -64,7 +64,7 @@ function paraRetorno(row: LinhaDeCron): RetornoAgendado {
       cancelled_at: row.cancelled_at,
       last_error: row.last_error,
     }),
-    motivo: texto(payload.reason) ?? "Retorno agendado",
+    motivo: texto(payload.reason) ?? "Follow-up scheduled",
     promessa: texto(payload.promise),
     canceladoEm: row.cancelled_at,
     motivoDoCancelamento: row.cancel_reason,
@@ -363,7 +363,7 @@ export type FalhaDeAlvo = Extract<ResolucaoDoAlvo, { ok: false }>;
  */
 function motivoLegivel(texto: string): string {
   const limpo = texto.trim();
-  if (limpo === "") return "Sem motivo informado";
+  if (limpo === "") return "No reason given";
   return limpo.charAt(0).toUpperCase() + limpo.slice(1);
 }
 

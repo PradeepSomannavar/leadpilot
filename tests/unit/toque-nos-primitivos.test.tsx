@@ -54,8 +54,8 @@ function classes(el: Element): string[] {
 
 describe("primitivos com alvo de dedo", () => {
   it("o interruptor ganha uma área de 44 px só com ponteiro grosso", () => {
-    render(<Switch aria-label="Ligar" />);
-    const c = classes(screen.getByRole("switch", { name: "Ligar" }));
+    render(<Switch aria-label="Turn on" />);
+    const c = classes(screen.getByRole("switch", { name: "Turn on" }));
     expect(c).toEqual(
       expect.arrayContaining([
         "relative",
@@ -88,10 +88,10 @@ describe("primitivos com alvo de dedo", () => {
       </DropdownMenu>,
     );
     const itens = [
-      screen.getByRole("menuitem", { name: "Sair" }),
+      screen.getByRole("menuitem", { name: "Log out" }),
       screen.getByRole("menuitemcheckbox", { name: "Marcado" }),
       screen.getByRole("menuitemradio", { name: "Opção" }),
-      screen.getByRole("menuitem", { name: "Mais" }),
+      screen.getByRole("menuitem", { name: "More" }),
     ];
     for (const item of itens) expect(classes(item), item.textContent ?? "").toContain("pointer-coarse:min-h-11");
   });

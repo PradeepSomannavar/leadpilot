@@ -127,7 +127,7 @@ describe("validateConfig — cada falta do agente tem a SUA frase", () => {
 
     expect(erro.message).toContain('"Mover oportunidade de etapa"');
     // A aba onde o controle mora — a frase antiga não dizia onde era.
-    expect(erro.message).toContain("Organiza o sistema");
+    expect(erro.message).toContain("Organizes the system");
     // A OUTRA causa não aparece: era exatamente isso que a frase única fazia.
     expect(erro.message).not.toContain("não tem acesso ao funil");
   });
@@ -139,13 +139,13 @@ describe("validateConfig — cada falta do agente tem a SUA frase", () => {
 
     expect(erro.message).toContain(`não tem acesso ao funil "${NOME_DO_FUNIL}"`);
     expect(erro.message).toContain('"Em que negócios ele pode mexer"');
-    expect(erro.message).not.toContain("Mover oportunidade de etapa");
+    expect(erro.message).not.toContain("Move a deal between stages");
   });
 
   it("as duas juntas: as DUAS causas aparecem, nessa ordem", async () => {
     const erro = await recusa({ agente: { tool_ids: [], pipeline_ids: null } });
 
-    const ferramenta = erro.message.indexOf("Mover oportunidade de etapa");
+    const ferramenta = erro.message.indexOf("Move a deal between stages");
     const funil = erro.message.indexOf("não tem acesso ao funil");
     expect(ferramenta, "a falta da ferramenta sumiu da frase").toBeGreaterThanOrEqual(0);
     expect(funil, "a falta do funil sumiu da frase").toBeGreaterThanOrEqual(0);

@@ -29,10 +29,10 @@ export default async function ProposalsPage() {
   return (
     <div className="flex h-full flex-col gap-6 p-6">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">{traduzir("Propostas", idioma)}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{traduzir("Proposals", idioma)}</h1>
         <p className="text-sm text-muted-foreground">
           {traduzir(
-            "Próximos passos que o assistente sugeriu e esperam sua decisão. Aprovar e ignorar são registrados — ignorar é uma decisão, não a falta dela.",
+            "Next steps the assistant suggested that are waiting for your decision. Both approve and ignore get logged — ignoring is a decision, not the absence of one.",
             idioma,
           )}
         </p>

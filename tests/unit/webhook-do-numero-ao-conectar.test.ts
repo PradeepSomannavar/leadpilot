@@ -431,7 +431,7 @@ describe("validateMetaCredentials com wabaId — o par número/WABA (fonte real)
       )
     ).validateMetaCredentials;
 
-  const credencialOk = { display_phone_number: "5541999999999", verified_name: "Canal" };
+  const credencialOk = { display_phone_number: "5541999999999", verified_name: "Channel" };
 
   it("aceita quando a Meta lista o número na WABA informada", async () => {
     stubMeta({ numero: { status: 200, body: credencialOk }, waba: { body: { data: [{ id: NUMERO }] } } });

@@ -40,7 +40,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const params = Object.fromEntries(new URL(req.url).searchParams.entries());
   const parsed = listarCadenciasSchema.safeParse(params);
   if (!parsed.success) {
-    return fail("validation_failed", t("Query inválida."), 422, { requestId, details: parsed.error.flatten() });
+    return fail("validation_failed", t("Invalid query."), 422, { requestId, details: parsed.error.flatten() });
   }
   const q = parsed.data;
 
@@ -56,7 +56,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   if (q.status) query = query.eq("status", q.status);
   if (q.cursor) {
     const c = lerPagina(q.cursor);
-    if (!c) return fail("invalid_cursor", t("Cursor inválido."), 400, { requestId });
+    if (!c) return fail("invalid_cursor", t("Invalid cursor."), 400, { requestId });
     query = query.or(`updated_at.lt.${c.instante},and(updated_at.eq.${c.instante},id.lt.${c.id})`);
   }
 
@@ -87,7 +87,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const parsed = criarCadenciaSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return fail("validation_failed", t("Dados inválidos."), 422, {
+    return fail("validation_failed", t("Invalid data."), 422, {
       requestId,
       details: parsed.error.flatten().fieldErrors as Record<string, unknown>,
     });
@@ -112,7 +112,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     .select(COLUNAS_DA_LISTA)
     .single();
   if (error || !data) {
-    return fail("internal_error", error?.message ?? t("Não foi possível criar a cadência."), 500, { requestId });
+    return fail("internal_error", error?.message ?? t("We couldn't create the sequence."), 500, { requestId });
   }
 
   const criada = data as unknown as { id: string };

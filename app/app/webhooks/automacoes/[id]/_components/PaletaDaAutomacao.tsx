@@ -63,14 +63,14 @@ export function PaletaDaAutomacao({ evento, temCondicoes, onAdd, variant = "desk
       )}
       data-testid="paleta-da-automacao"
     >
-      <h2 className="px-1 pb-1 text-xs font-medium uppercase tracking-wide text-text-muted">{t("Filtro")}</h2>
+      <h2 className="px-1 pb-1 text-xs font-medium uppercase tracking-wide text-text-muted">{t("Filter")}</h2>
       {item(
         "condicoes",
         VISUAL_DAS_CONDICOES,
-        t("Condições"),
-        temCondicoes ? t("As condições ficam numa caixa só, e ela já está no desenho.") : null,
+        t("Terms"),
+        temCondicoes ? t("Conditions go in a single box, and it's already in the diagram.") : null,
       )}
-      <h2 className="px-1 pb-1 pt-3 text-xs font-medium uppercase tracking-wide text-text-muted">{t("Ações")}</h2>
+      <h2 className="px-1 pb-1 pt-3 text-xs font-medium uppercase tracking-wide text-text-muted">{t("Actions")}</h2>
       {ACOES_DA_PALETA.filter((tipo) => acaoOferecida(tipo, modulosLigados)).map((tipo) =>
         item(
           tipo,
@@ -80,7 +80,7 @@ export function PaletaDaAutomacao({ evento, temCondicoes, onAdd, variant = "desk
         ),
       )}
       <p className="px-1 pt-3 text-xs text-text-muted">
-        {t("Clique para pôr logo depois da caixa selecionada. Arraste para soltar onde quiser e ligar à mão.")}
+        {t("Click to place it right after the selected box. Drag to drop it wherever you want and connect it by hand.")}
       </p>
     </aside>
   );

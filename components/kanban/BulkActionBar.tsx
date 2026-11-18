@@ -131,8 +131,8 @@ export function BulkActionBar({
   // (`vocab.lead`: "Cliente") — o resto do funil já chama o card de negócio (#3811).
   const rotuloDaContagem =
     selectedIds.length === 1
-      ? `1 ${t(vocab.deal)} ${t("selecionado")}`
-      : `${selectedIds.length} ${t("selecionados")}`;
+      ? `1 ${t(vocab.deal)} ${t("selected")}`
+      : `${selectedIds.length} ${t("selected")}`;
 
   const runMove = (stageId: string) => {
     bulk.mutate(
@@ -161,7 +161,7 @@ export function BulkActionBar({
           toast.success(
             ownerId === null
               ? `${n} ${t(n > 1 ? "ficaram sem responsável." : "ficou sem responsável.")}`
-              : `${n} ${t(n > 1 ? "atribuídos." : "atribuído.")}`,
+              : `${n} ${t(n > 1 ? "assigned." : "assigned.")}`,
           );
           onClear();
         },
@@ -215,7 +215,7 @@ export function BulkActionBar({
       params: { stage_id: etapaDePerda.id, lost_reason: motivo },
     });
     const n = res.data.updated_count;
-    toast.success(`${n} ${t(n > 1 ? "marcados como perdidos." : "marcado como perdido.")}`);
+    toast.success(`${n} ${t(n > 1 ? "marked as lost." : "marked as lost.")}`);
     onClear();
   };
 
@@ -236,11 +236,11 @@ export function BulkActionBar({
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button size="sm" variant="outline" disabled={bulk.isPending}>
-              {t("Mover para…")}
+              {t("Move to…")}
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start">
-            <DropdownMenuLabel>{t("Etapa")}</DropdownMenuLabel>
+            <DropdownMenuLabel>{t("Stage")}</DropdownMenuLabel>
             <DropdownMenuSeparator />
             {stages.map((s) => (
               <DropdownMenuItem key={s.id} onClick={() => runMove(s.id)}>
@@ -258,11 +258,11 @@ export function BulkActionBar({
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button size="sm" variant="outline" disabled={bulk.isPending}>
-                {t("Responsável…")}
+                {t("Owner…")}
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start">
-              <DropdownMenuItem onClick={() => runAssign(user.id)}>{t("Eu")}</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => runAssign(user.id)}>{t("Me")}</DropdownMenuItem>
               {(members ?? [])
                 .filter((m) => m.user_id !== user.id)
                 .map((m) => (
@@ -272,7 +272,7 @@ export function BulkActionBar({
                 ))}
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={() => runAssign(null)}>
-                {t("Remover responsável")}
+                {t("Remove owner")}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -289,7 +289,7 @@ export function BulkActionBar({
               <Input
                 value={tagInput}
                 onChange={(e) => setTagInput(e.target.value)}
-                placeholder={t("nova tag")}
+                placeholder={t("new tag")}
                 className="h-8 w-40"
                 onKeyDown={(e) => {
                   // ⚠️ O MENU DO RADIX FAZ TYPEAHEAD A CADA TECLA DE UM
@@ -323,7 +323,7 @@ export function BulkActionBar({
                 }}
               />
               <Button size="sm" onClick={() => runTagAdd()} disabled={!tagInput.trim()}>
-                {t("Adicionar")}
+                {t("Add")}
               </Button>
             </div>
             {filtrarEtiquetas(tagsExistentes, tagInput)
@@ -344,7 +344,7 @@ export function BulkActionBar({
             onClick={() => setLoseOpen(true)}
             disabled={bulk.isPending}
           >
-            {t("Marcar como perdido…")}
+            {t("Mark as lost…")}
           </Button>
         )}
 
@@ -354,11 +354,11 @@ export function BulkActionBar({
           onClick={() => setConfirmDelete(true)}
           disabled={bulk.isPending}
         >
-          {t("Excluir")}
+          {t("Delete")}
         </Button>
 
         <Button size="sm" variant="ghost" onClick={onClear}>
-          {t("Cancelar")}
+          {t("Cancel")}
         </Button>
       </div>
 
@@ -367,22 +367,22 @@ export function BulkActionBar({
           <DialogHeader>
             <DialogTitle>
               {selectedIds.length === 1
-                ? `${t("Excluir")} 1 ${t(vocab.deal)}?`
-                : `${t("Excluir")} ${selectedIds.length} ${t("selecionados")}?`}
+                ? `${t("Delete")} 1 ${t(vocab.deal)}?`
+                : `${t("Delete")} ${selectedIds.length} ${t("selected")}?`}
             </DialogTitle>
             <DialogDescription>
-              {t("Esta ação remove o que está selecionado. Não pode ser desfeita.")}
+              {t("This action removes what's selected. It can't be undone.")}
               {algumTemProposta && (
-                <> {t("Propostas já enviadas continuam disponíveis em Propostas.")}</>
+                <> {t("Proposals already sent stay available in Proposals.")}</>
               )}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setConfirmDelete(false)}>
-              {t("Cancelar")}
+              {t("Cancel")}
             </Button>
             <Button variant="destructive" onClick={runDelete} disabled={bulk.isPending}>
-              {t("Excluir")}
+              {t("Delete")}
             </Button>
           </DialogFooter>
         </DialogContent>

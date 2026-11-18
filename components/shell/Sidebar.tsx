@@ -322,7 +322,7 @@ export function SidebarContent({
       */}
       <nav
         className="flex-1 space-y-2 overflow-y-auto px-2 py-1"
-        aria-label={t("Navegação principal")}
+        aria-label={t("Main navigation")}
       >
         {grupos.map(({ group, items }) => {
           const tituloId = `nav-grupo-${group.id}`;
@@ -511,7 +511,7 @@ function BotaoDeRecolher({
 }) {
   const t = useT();
   // Um rótulo só para `aria-label` e `title`: os dois nomeiam a MESMA ação.
-  const rotulo = collapsed ? t("Expandir sidebar") : t("Recolher sidebar");
+  const rotulo = collapsed ? t("Expand sidebar") : t("Collapse sidebar");
   return (
     <button
       type="button"
@@ -529,7 +529,7 @@ function BotaoDeRecolher({
       ) : (
         <CaretDoubleLeft size={14} aria-hidden />
       )}
-      {!collapsed && !soIcone && <span>{t("Recolher")}</span>}
+      {!collapsed && !soIcone && <span>{t("Collapse")}</span>}
     </button>
   );
 }

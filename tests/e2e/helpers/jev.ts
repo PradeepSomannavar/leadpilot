@@ -111,7 +111,7 @@ export async function clicarEEsperarAMudanca(page: Page, botao: Locator): Promis
 export async function ligarOJev(page: Page): Promise<string> {
   const cartao = await abrirOCartao(page);
   await expect(cartao).toHaveAttribute("data-estado", "pronto");
-  const ligar = cartao.getByRole("button", { name: "Ligar o Jev" });
+  const ligar = cartao.getByRole("button", { name: "Turn on Jev" });
   // Sem o aceite, o botão não liga: é a D6 vista pela tela.
   await expect(ligar).toBeDisabled();
   await cartao.locator("#jev-aceite").check();
@@ -127,11 +127,11 @@ export async function ligarOJev(page: Page): Promise<string> {
   // O botão DO CLIMA: cada tarefa tem o seu, e a manipulação, nova, também
   // começa observando (R7) — no cartão inteiro seriam dois. Ele só abre a
   // confirmação, que diz o efeito da tarefa; quem muda é o botão do diálogo.
-  await cartao.getByTestId("jev-tarefa-clima").getByRole("button", { name: "Deixar o Jev decidir" }).click();
+  await cartao.getByTestId("jev-tarefa-clima").getByRole("button", { name: "Let Jev decide" }).click();
   const dialogo = page.getByRole("alertdialog");
   await expect(dialogo).toHaveAttribute("data-tarefa", "clima");
-  await expect(dialogo).toContainText("Dá para voltar a só observar quando quiser.");
-  await clicarEEsperarAMudanca(page, dialogo.getByRole("button", { name: "Deixar o Jev decidir" }));
+  await expect(dialogo).toContainText("You can go back to only observing whenever you want.");
+  await clicarEEsperarAMudanca(page, dialogo.getByRole("button", { name: "Let Jev decide" }));
   return esperarNoCartao(page, ["decidindo"]);
 }
 
@@ -213,7 +213,7 @@ export async function esperarMedicaoEmExecucoes(page: Page, modelo: RegExp): Pro
     const linha = page.locator('[data-testid^="execucao-"]', { hasText: "Jev (TypeSafe AI)" }).first();
     await expect(linha).toBeVisible({ timeout: 5_000 });
     await expect(linha).toContainText(modelo);
-    await expect(linha).toContainText("Medir o clima da conversa");
+    await expect(linha).toContainText("Measure the conversation's mood");
     await expect(linha).not.toContainText("falhou");
   }).toPass({ timeout: 45_000, intervals: [1_000, 2_000, 3_000] });
   // O filtro chegou pela URL e a tela diz que está filtrando.

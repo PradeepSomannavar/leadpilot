@@ -81,7 +81,7 @@ function banco() {
 }
 
 const ctx = () => ({ params: Promise.resolve({ id: PROD }) });
-const dados = (expected_updated_at: string | null) => ({ enabled: false, kind: "text", title: "Título",
+const dados = (expected_updated_at: string | null) => ({ enabled: false, kind: "text", title: "Title",
   text_content: "Apresentação sintética", use_catalog_photos: false, show_price: false, expected_updated_at });
 const jsonRequest = (value: unknown) => ({ json: async () => value }) as NextRequest;
 function audioRequest(expected: string | null): Promise<NextRequest> {
@@ -161,7 +161,7 @@ describe("áudio do iPhone na apresentação", () => {
     mocks.transcodificar.mockResolvedValue({ buffer: grande, mime: "audio/ogg;codecs=opus", convertido: true });
     const resposta = await POST(await requestDeArquivo(Buffer.from("ftypM4A sintético"), "voz.m4a", "audio/x-m4a"), ctx());
     expect(resposta.status).toBe(413);
-    expect((await resposta.json()).error).toMatchObject({ code: "payload_too_large", message: "O áudio precisa ter até 16 MB." });
+    expect((await resposta.json()).error).toMatchObject({ code: "payload_too_large", message: "The audio must be up to 16 MB." });
     expect(mocks.upload).not.toHaveBeenCalled();
     expect(escritas).toEqual([]);
   });

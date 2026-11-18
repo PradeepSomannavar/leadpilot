@@ -214,7 +214,7 @@ function montarTabela() {
 
 async function abrirExclusao() {
   montarTabela();
-  fireEvent.click(screen.getByTitle("Excluir contato"));
+  fireEvent.click(screen.getByTitle("Delete contact"));
 }
 
 describe("diálogo 'Excluir contato?' — o aviso antes do clique", () => {
@@ -225,10 +225,10 @@ describe("diálogo 'Excluir contato?' — o aviso antes do clique", () => {
 
     expect(
       await screen.findByText(
-        "Este contato tem 1 compromisso na Agenda. Cancele ou apague o compromisso antes de excluir.",
+        "This contact has 1 appointment in the Calendar. Cancel or delete the appointment before deleting the contact.",
       ),
     ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Abrir Agenda" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Open Calendar" })).toHaveAttribute(
       "href",
       "/app/agenda",
     );
@@ -243,11 +243,11 @@ describe("diálogo 'Excluir contato?' — o aviso antes do clique", () => {
     // O diálogo continua dizendo o que a ação faz — ele é confirmação, não
     // aviso. Esperar o título é o que separa "ainda não chegou a prévia" de
     // "não havia vínculo para avisar".
-    expect(await screen.findByText("Excluir contato?")).toBeInTheDocument();
+    expect(await screen.findByText("Delete contact?")).toBeInTheDocument();
     expect(screen.queryByText(/Este contato tem/)).toBeNull();
     expect(screen.getByText(/e a conversa associada, se houver/)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Excluir" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     // `mutateAsync` entra na fila do react-query: a chamada da rota vem no
     // mesmo tick seguinte, não dentro do `fireEvent`.
     await waitFor(() =>

@@ -37,15 +37,15 @@ export async function POST() {
       .eq("organization_id", orgId)
       .maybeSingle();
   const { data, error } = await lerLinha();
-  if (error) return fail("internal_error", "Não foi possível ler a assinatura.", 500, { requestId });
+  if (error) return fail("internal_error", "We couldn't read the subscription.", 500, { requestId });
   const linha = data as { provedor: ProvedorDeCobranca | null; provedor_assinatura_id: string | null; proximo_vencimento: string | null; cancela_no_fim: boolean } | null;
-  if (!linha) return fail("not_found", "Sua empresa não tem plano de cobrança.", 404, { requestId });
+  if (!linha) return fail("not_found", "Your company has no billing plan.", 404, { requestId });
   if (!linha.provedor || !linha.provedor_assinatura_id) {
     return fail("state_conflict", "Não há assinatura paga para cancelar.", 409, { requestId });
   }
   if (linha.cancela_no_fim) return ok({ changed: false, acesso_ate: linha.proximo_vencimento }, { requestId });
   if (!(await limiteDoProvedorPorOrg(orgId))) {
-    return fail("rate_limited", "Muitas tentativas seguidas. Aguarde um minuto e tente de novo.", 429, { requestId, headers: { "Retry-After": "60" } });
+    return fail("rate_limited", "Too many attempts in a row. Wait a minute and try again.", 429, { requestId, headers: { "Retry-After": "60" } });
   }
 
   try {

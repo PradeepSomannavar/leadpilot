@@ -51,7 +51,7 @@ describe("endereço da pessoa física no contato (#3494)", () => {
   });
 
   it("aceita endereço parcial (só cidade e UF)", () => {
-    const r = contactCreateSchema.safeParse({ name: "Parcial", city: "Araucária", state: "PR" });
+    const r = contactCreateSchema.safeParse({ name: "Partial", city: "Araucária", state: "PR" });
     expect(r.success).toBe(true);
   });
 });

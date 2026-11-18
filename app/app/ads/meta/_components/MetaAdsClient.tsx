@@ -39,18 +39,18 @@ import { TabelaDeCampanhas } from "./TabelaDeCampanhas";
 
 const MENSAGEM_POR_CODIGO: Record<string, string> = {
   ads_token_invalido:
-    "A plataforma recusou o token de acesso — ele expirou ou foi revogado. Gere um novo em Configurações › Meta Ads.",
+    "The platform rejected the access token — it expired or was revoked. Generate a new one in Settings › Meta Ads.",
   ads_permissao_insuficiente:
-    "O token não tem permissão de leitura de anúncios (ads_read), ou não alcança esta conta. Refaça o token no Meta for Developers marcando essa permissão.",
+    "The token doesn't have ad read permission (ads_read), or it can't reach this account. Regenerate the token on Meta for Developers with that permission checked.",
   ads_limite_de_chamadas:
-    "A plataforma limitou as chamadas por excesso de consultas. Espere alguns minutos antes de atualizar de novo.",
+    "The platform rate-limited the calls due to too many requests. Wait a few minutes before refreshing again.",
   ads_campo_invalido:
-    "A plataforma recusou um campo desta consulta. Isso é um problema do sistema, não da sua conta — avise quem mantém a instalação.",
-  ads_sem_conexao: "Nenhuma conta de anúncios conectada.",
+    "The platform rejected a field in this query. This is a system issue, not your account's — let whoever maintains the installation know.",
+  ads_sem_conexao: "No ad account connected.",
   ads_cifra_indisponivel:
-    "A chave de criptografia da instalação não está disponível, então o token guardado não pode ser lido. Isso é configuração do servidor.",
-  upstream_unavailable: "Não consegui falar com a plataforma agora. Tente atualizar em instantes.",
-  forbidden_role: "Seu papel não permite ver os dados de anúncios.",
+    "The installation's encryption key isn't available, so the saved token can't be read. This is a server configuration issue.",
+  upstream_unavailable: "I couldn't reach the platform right now. Try refreshing again shortly.",
+  forbidden_role: "Your role doesn't allow you to view ad data.",
 };
 
 /**
@@ -63,11 +63,11 @@ const MENSAGEM_POR_CODIGO: Record<string, string> = {
 const STATUS_DA_CONTA: Record<number, string> = {
   1: "",
   2: "desativada",
-  3: "pendência de cobrança",
-  7: "em análise de risco",
-  8: "aguardando pagamento",
-  9: "em período de carência",
-  100: "encerramento pendente",
+  3: "billing issue",
+  7: "under risk review",
+  8: "awaiting payment",
+  9: "in grace period",
+  100: "closure pending",
   101: "encerrada",
 };
 
@@ -137,9 +137,9 @@ export function MetaAdsClient({ contaPadrao }: Props) {
 
   function mensagemDeErro(erro: unknown): string {
     if (erro instanceof ApiError) {
-      return t(MENSAGEM_POR_CODIGO[erro.code] ?? "Não consegui carregar os dados agora.");
+      return t(MENSAGEM_POR_CODIGO[erro.code] ?? "I couldn't load the data right now.");
     }
-    return t("Não consegui carregar os dados agora.");
+    return t("I couldn't load the data right now.");
   }
 
   const erro = contas.error ?? campanhas.error;
@@ -149,14 +149,14 @@ export function MetaAdsClient({ contaPadrao }: Props) {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end gap-3">
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="conta">{t("Conta de anúncios")}</Label>
+          <Label htmlFor="conta">{t("Ad account")}</Label>
           <Select
             value={contaEfetiva ?? ""}
             onValueChange={setConta}
             disabled={listaDeContas.length === 0}
           >
             <SelectTrigger id="conta" className="w-72">
-              <SelectValue placeholder={t("Carregando…")} />
+              <SelectValue placeholder={t("Loading…")} />
             </SelectTrigger>
             <SelectContent>
               {listaDeContas.map((c) => {
@@ -173,17 +173,17 @@ export function MetaAdsClient({ contaPadrao }: Props) {
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="periodo">{t("Período")}</Label>
+          <Label htmlFor="periodo">{t("Period")}</Label>
           <Select value={preset} onValueChange={trocarPreset}>
             <SelectTrigger id="periodo" className="w-52">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="7">{t("Últimos 7 dias")}</SelectItem>
-              <SelectItem value="14">{t("Últimos 14 dias")}</SelectItem>
-              <SelectItem value="30">{t("Últimos 30 dias")}</SelectItem>
-              <SelectItem value="90">{t("Últimos 90 dias")}</SelectItem>
-              <SelectItem value={PERSONALIZADO}>{t("Personalizado")}</SelectItem>
+              <SelectItem value="7">{t("Last 7 days")}</SelectItem>
+              <SelectItem value="14">{t("Last 14 days")}</SelectItem>
+              <SelectItem value="30">{t("Last 30 days")}</SelectItem>
+              <SelectItem value="90">{t("Last 90 days")}</SelectItem>
+              <SelectItem value={PERSONALIZADO}>{t("Custom")}</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -191,7 +191,7 @@ export function MetaAdsClient({ contaPadrao }: Props) {
         {preset === PERSONALIZADO && (
           <>
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="de">{t("De")}</Label>
+              <Label htmlFor="de">{t("Of")}</Label>
               <Input
                 id="de"
                 type="date"
@@ -202,7 +202,7 @@ export function MetaAdsClient({ contaPadrao }: Props) {
               />
             </div>
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="ate">{t("Até")}</Label>
+              <Label htmlFor="ate">{t("Until")}</Label>
               <Input
                 id="ate"
                 type="date"
@@ -223,7 +223,7 @@ export function MetaAdsClient({ contaPadrao }: Props) {
           busca convida ao clique repetido que provoca o próprio rate limit.
         */}
         <Button onClick={() => campanhas.refetch()} disabled={carregando || !contaEfetiva}>
-          {carregando ? t("Atualizando…") : t("Atualizar")}
+          {carregando ? t("Refreshing…") : t("Refresh")}
         </Button>
       </div>
 
@@ -237,7 +237,7 @@ export function MetaAdsClient({ contaPadrao }: Props) {
             // O id da requisição vai junto: é o que liga esta tela ao log do
             // servidor quando alguém precisar investigar.
             <p className="mt-1 text-xs text-muted-foreground">
-              {t("Código")}: {erro.code} · {t("Requisição")}: {erro.requestId}
+              {t("Code")}: {erro.code} · {t("Request")}: {erro.requestId}
             </p>
           )}
         </div>
@@ -256,14 +256,14 @@ export function MetaAdsClient({ contaPadrao }: Props) {
             justamente "número de agora".
           */}
           <p className="text-xs text-muted-foreground">
-            {t("Período")}: {intervalo.de} {t("a")} {intervalo.ate} · {t("lido em")}{" "}
+            {t("Period")}: {intervalo.de} {t("at")} {intervalo.ate} · {t("checked on")}{" "}
             {new Date(campanhas.data.data.lido_em).toLocaleString(tagDoIdioma)}
           </p>
         </>
       )}
 
       {campanhas.isLoading && !erro && (
-        <p className="text-sm text-muted-foreground">{t("Carregando campanhas…")}</p>
+        <p className="text-sm text-muted-foreground">{t("Loading campaigns…")}</p>
       )}
     </div>
   );

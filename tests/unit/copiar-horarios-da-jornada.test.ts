@@ -139,6 +139,6 @@ describe("resumoDaJornada", () => {
   });
 
   it("nada gravado diz que nada foi publicado", () => {
-    expect(resumoDaJornada([], t)).toEqual(["Não publicado"]);
+    expect(resumoDaJornada([], t)).toEqual(["Not published"]);
   });
 });

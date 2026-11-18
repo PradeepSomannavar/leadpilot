@@ -440,7 +440,7 @@ describe("envio feito FORA do CRM aparece no histórico", () => {
       payload: {
         ...evento({ direction: "outgoing" }),
         event: "message.sent",
-        conversation: { participantId: "595991733685", participantName: "Cliente" },
+        conversation: { participantId: "595991733685", participantName: "Client" },
       },
     });
     expect(r.status).toBe("ingested");

@@ -148,7 +148,7 @@ describe("dispensarParDeContatos: só ficha viva, e só par que é de nome", () 
     // Sabotagem: não filtrar `is_merged_into is null` ou `not is_anonymized` deixa a
     // dispensa de uma lápide ou de uma anonimizada passar.
     const viva = await criarContato(ORG, { nome: "Viva" });
-    const outra = await criarContato(ORG, { nome: "Outra" });
+    const outra = await criarContato(ORG, { nome: "Other" });
     const lapide = await criarContato(ORG, { nome: "Lápide", mescladoEm: viva });
     const anonima = await criarContato(ORG, { nome: "Anônima", anonimizado: true });
 

@@ -30,7 +30,7 @@ async function login(page: Page, email: string): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(creds.password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app\//);
 }
 
@@ -204,7 +204,7 @@ test.describe("G4-02 — inbox com escopo", () => {
         expect(resposta.status()).toBe(404);
         expect(resposta.headers().location).toBeUndefined();
         expect(await resposta.json()).toMatchObject({
-          error: { code: "not_found", message: "Mensagem sem mídia." },
+          error: { code: "not_found", message: "Message has no media." },
         });
         expect((await resposta.body()).includes(bytesB)).toBe(false);
       }
@@ -418,17 +418,17 @@ for (const origem of ["contato", "negocio"] as const) {
         await login(page, `cadastro-atendente-${marcador}@invariant.test`);
         await page.goto(origem === "contato" ? "/app/contacts" : `/app/pipelines/${funil}`);
         if (origem === "negocio") {
-          await page.getByRole("button", { name: "Novo negócio", exact: true }).click();
-          const negocio = page.getByRole("dialog", { name: "Novo negócio", exact: true });
-          await negocio.getByLabel("Título", { exact: true }).fill(titulo);
-          await negocio.getByLabel("Descrição", { exact: true }).fill(descricao);
+          await page.getByRole("button", { name: "New deal", exact: true }).click();
+          const negocio = page.getByRole("dialog", { name: "New deal", exact: true });
+          await negocio.getByLabel("Title", { exact: true }).fill(titulo);
+          await negocio.getByLabel("Description", { exact: true }).fill(descricao);
           await negocio.getByLabel(/^Valor \(/).fill("123,45");
-          await negocio.getByRole("button", { name: "Criar contato", exact: true }).click();
+          await negocio.getByRole("button", { name: "Create contact", exact: true }).click();
         } else {
-          await page.getByRole("button", { name: "Novo contato", exact: true }).click();
+          await page.getByRole("button", { name: "New contact", exact: true }).click();
         }
-        const cadastro = page.getByRole("dialog", { name: "Novo contato", exact: true });
-        await cadastro.getByLabel("Nome", { exact: true }).fill(nome);
+        const cadastro = page.getByRole("dialog", { name: "New contact", exact: true });
+        await cadastro.getByLabel("Name", { exact: true }).fill(nome);
         await cadastro.getByLabel(/^Telefone/).fill(telefone);
         const contatoSalvo = esperarPost("/api/v1/contacts");
         // Com um canal, o contato avulso já abre assim que o POST termina.
@@ -441,12 +441,12 @@ for (const origem of ["contato", "negocio"] as const) {
         );
         if (origem === "negocio") {
           await expect(
-            cadastro.getByRole("button", { name: "Salvar e iniciar conversa", exact: true }),
+            cadastro.getByRole("button", { name: "Save and start conversation", exact: true }),
           ).toHaveCount(0);
-          await cadastro.getByRole("button", { name: "Criar contato", exact: true }).click();
+          await cadastro.getByRole("button", { name: "Create contact", exact: true }).click();
         } else {
           await cadastro
-            .getByRole("button", { name: "Salvar e iniciar conversa", exact: true })
+            .getByRole("button", { name: "Save and start conversation", exact: true })
             .click();
         }
         const respostaContato = await contatoSalvo;
@@ -457,9 +457,9 @@ for (const origem of ["contato", "negocio"] as const) {
 
         let negocioId: string | null = null;
         if (origem === "negocio") {
-          const negocio = page.getByRole("dialog", { name: "Novo negócio", exact: true });
-          await expect(negocio.getByLabel("Título", { exact: true })).toHaveValue(titulo);
-          await expect(negocio.getByLabel("Descrição", { exact: true })).toHaveValue(descricao);
+          const negocio = page.getByRole("dialog", { name: "New deal", exact: true });
+          await expect(negocio.getByLabel("Title", { exact: true })).toHaveValue(titulo);
+          await expect(negocio.getByLabel("Description", { exact: true })).toHaveValue(descricao);
           await expect(negocio.getByLabel(/^Valor \(/)).toHaveValue("123,45");
           const antes = await db
             .from("crm_leads")
@@ -471,7 +471,7 @@ for (const origem of ["contato", "negocio"] as const) {
           expect(posts).toEqual([]);
           const leadSalvo = esperarPost("/api/v1/leads");
           await negocio
-            .getByRole("button", { name: "Salvar e iniciar conversa", exact: true })
+            .getByRole("button", { name: "Save and start conversation", exact: true })
             .click();
           const respostaLead = await leadSalvo;
           expect(respostaLead.status()).toBe(201);
@@ -495,13 +495,13 @@ for (const origem of ["contato", "negocio"] as const) {
         const canalEscolhido = canais[quantidadeDeCanais - 1]!;
         if (quantidadeDeCanais === 2) {
           const escolha = page.getByRole("dialog", {
-            name: "Escolha o canal para iniciar a conversa",
+            name: "Choose the channel to start the conversation",
             exact: true,
           });
           await expect(escolha).toBeVisible();
           expect(posts).toEqual([]);
           await escolha.getByRole("radio", { name: /Canal 2 da prova/ }).check();
-          await escolha.getByRole("button", { name: "Iniciar conversa", exact: true }).click();
+          await escolha.getByRole("button", { name: "Start conversation", exact: true }).click();
         }
         const respostaAbertura = await abertura;
         expect(respostaAbertura.status()).toBe(200);

@@ -75,7 +75,7 @@ const linha = {
   id,
   organization_id: org,
   provider: "anthropic",
-  label: "Produção",
+  label: "Production",
   api_key_encrypted: "\\x00",
   api_key_iv: "\\x00",
   api_key_tag: "\\x00",
@@ -87,7 +87,7 @@ const segura = {
   id,
   organization_id: org,
   provider: "anthropic",
-  label: "Produção",
+  label: "Production",
   api_key_last4: "ABCD",
   validated_at: null,
   validation_error: "unauthorized",
@@ -119,7 +119,7 @@ beforeEach(() => {
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
     org: { orgId: org, role: "admin", name: "Org" },
-    user: { id: "actor", idioma: "pt-BR" },
+    user: { id: "actor", idioma: "en" },
   } as Awaited<ReturnType<typeof requireRole>>);
 });
 

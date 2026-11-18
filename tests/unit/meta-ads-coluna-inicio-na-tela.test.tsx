@@ -65,18 +65,18 @@ function inicioDe(id: string): string {
 
 describe("coluna Início na tabela de campanhas", () => {
   it("vem logo depois da Veiculação", () => {
-    desenhar([linha("Engajamento", "2026-08-14T12:00:00+0000")]);
+    desenhar([linha("Engagement", "2026-08-14T12:00:00+0000")]);
 
     const r = rotulos();
-    expect(r[2]).toBe("Veiculação");
-    expect(r[3]).toBe("Início");
-    expect(r[4]).toBe("Resultado");
+    expect(r[2]).toBe("Delivery");
+    expect(r[3]).toBe("Start");
+    expect(r[4]).toBe("Result");
   });
 
   it("mostra o start_time como dd/MM/yyyy", () => {
-    desenhar([linha("Engajamento", "2026-08-14T12:00:00+0000")]);
+    desenhar([linha("Engagement", "2026-08-14T12:00:00+0000")]);
 
-    expect(inicioDe("Engajamento")).toBe("14/08/2026");
+    expect(inicioDe("Engagement")).toBe("14/08/2026");
   });
 
   it("campanha sem start_time mostra “—”, e as vizinhas seguem com a data", () => {
@@ -122,9 +122,9 @@ describe("coluna Início na tabela de campanhas", () => {
   });
 
   it("em espanhol, o cabeçalho é traduzido e a data continua a mesma", () => {
-    desenhar([linha("Engajamento", "2026-08-14T12:00:00+0000")], "es");
+    desenhar([linha("Engagement", "2026-08-14T12:00:00+0000")], "es");
 
     expect(rotulos()[3]).toBe("Inicio");
-    expect(inicioDe("Engajamento")).toBe("14/08/2026");
+    expect(inicioDe("Engagement")).toBe("14/08/2026");
   });
 });

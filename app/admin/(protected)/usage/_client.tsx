@@ -14,9 +14,9 @@ import { UsageTable } from "@/components/admin/usage/UsageTable";
 import { useT } from "@/hooks/i18n/useT";
 
 const RANGE_OPTIONS: { value: UsageRange; label: string }[] = [
-  { value: "7d", label: "Últimos 7 dias" },
-  { value: "30d", label: "Últimos 30 dias" },
-  { value: "90d", label: "Últimos 90 dias" },
+  { value: "7d", label: "Last 7 days" },
+  { value: "30d", label: "Last 30 days" },
+  { value: "90d", label: "Last 90 days" },
 ];
 
 export function UsageClient() {
@@ -32,16 +32,16 @@ export function UsageClient() {
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{t("Uso & Custo")}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{t("Usage & Cost")}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            {t("Consumo de mensagens, conversas e AI por tenant")}
+            {t("Message, conversation, and AI consumption by tenant")}
           </p>
         </div>
 
         {/* Range selector */}
         <Select value={range} onValueChange={(v) => setRange(v as UsageRange)}>
           <SelectTrigger className="w-[180px]">
-            <SelectValue placeholder={t("Período")} />
+            <SelectValue placeholder={t("Period")} />
           </SelectTrigger>
           <SelectContent>
             {RANGE_OPTIONS.map((opt) => (
@@ -62,7 +62,7 @@ export function UsageClient() {
         </div>
       ) : isError || !usageData ? (
         <div className="flex items-center justify-center rounded-lg border py-12 text-sm text-muted-foreground">
-          {t("Erro ao carregar dados de uso. Tente recarregar.")}
+          {t("Error loading usage data. Try reloading.")}
         </div>
       ) : (
         <>

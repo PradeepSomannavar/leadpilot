@@ -125,7 +125,7 @@ export async function salvarRegrasDeConversaoGoogle(
         organization_id: orgId,
         stage_id: r.stage_id,
         event_name: antes?.event_name ?? eventoDaEtapa(r.stage_id),
-        label: r.label || antes?.label || "Etapa do funil",
+        label: r.label || antes?.label || "Pipeline stage",
         google_action_id: r.google_action_id || antes?.google_action_id || "0",
         category: r.category,
         included_in_conversions: r.included_in_conversions,

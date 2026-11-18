@@ -84,7 +84,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     tokenRole: "admin",
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.idioma ?? "pt-BR");
+  const t = (texto: string) => traduzir(texto, authz.idioma ?? "en");
   const { organizationId } = authz;
 
   const admin = createAdminClient();
@@ -96,10 +96,10 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .eq("organization_id", organizationId)
     .maybeSingle();
   if (routerErr) {
-    return fail("internal_error", "Erro ao buscar router.", 500, { requestId });
+    return fail("internal_error", "Error fetching router.", 500, { requestId });
   }
   if (!router) {
-    return fail("not_found", t("Router não encontrado."), 404, { requestId });
+    return fail("not_found", t("Router not found."), 404, { requestId });
   }
 
   const { data: members, error: membersErr } = await admin
@@ -109,7 +109,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .eq("organization_id", organizationId)
     .order("position", { ascending: true });
   if (membersErr) {
-    return fail("internal_error", "Erro ao buscar membros do router.", 500, { requestId });
+    return fail("internal_error", "Error fetching router members.", 500, { requestId });
   }
 
   return ok({ router, members: members ?? [] }, { requestId });
@@ -137,7 +137,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
     tokenRole: "admin",
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.idioma ?? "pt-BR");
+  const t = (texto: string) => traduzir(texto, authz.idioma ?? "en");
   const { organizationId, actor } = authz;
 
   const teto = await tetoDeEscritaDoToken(authz, "ai_routers", requestId);
@@ -148,12 +148,12 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   try {
     rawBody = await req.json();
   } catch {
-    return fail("invalid_request", t("Body JSON inválido."), 400, { requestId });
+    return fail("invalid_request", t("Invalid JSON body."), 400, { requestId });
   }
 
   const parsed = patchRouterSchema.safeParse(rawBody);
   if (!parsed.success) {
-    return fail("validation_failed", t("Campos inválidos."), 422, {
+    return fail("validation_failed", t("Invalid fields."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });
@@ -177,24 +177,24 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
     if (!resultado.ok) {
       switch (resultado.code) {
         case "router_not_found":
-          return fail("not_found", t("Router não encontrado."), 404, { requestId });
+          return fail("not_found", t("Router not found."), 404, { requestId });
         case "numero_atual_ainda_ativo":
           return fail(
             "numero_atual_ainda_ativo",
-            t("Este roteador ainda aponta para um número conectado."),
+            t("This router still points to a connected number."),
             422,
             { requestId },
           );
         case "numero_novo_invalido":
-          return fail("numero_novo_invalido", t("Escolha um número conectado desta empresa."), 422, {
+          return fail("numero_novo_invalido", t("Choose a connected number from this company."), 422, {
             requestId,
           });
         case "numero_novo_ja_tem_roteador":
-          return fail("router_already_exists", t("Este número já tem um roteador."), 409, {
+          return fail("router_already_exists", t("This number already has a router."), 409, {
             requestId,
           });
         default:
-          return fail("internal_error", t("Erro ao mover o roteador de número."), 500, {
+          return fail("internal_error", t("Error moving the router to another number."), 500, {
             requestId,
           });
       }
@@ -209,10 +209,10 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
     .eq("organization_id", organizationId)
     .maybeSingle();
   if (loadErr) {
-    return fail("internal_error", "Erro ao carregar router.", 500, { requestId });
+    return fail("internal_error", "Error loading router.", 500, { requestId });
   }
   if (!existing) {
-    return fail("not_found", t("Router não encontrado."), 404, { requestId });
+    return fail("not_found", t("Router not found."), 404, { requestId });
   }
 
   const update: Record<string, unknown> = {};
@@ -262,7 +262,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
       if (found.error)
         return fail("internal_error", "Erro ao validar agentes.", 500, { requestId });
       if (found.data?.length !== ids.length)
-        return fail("validation_failed", "Agente não encontrado nesta organização.", 422, {
+        return fail("validation_failed", "Agent not found in this organization.", 422, {
           requestId,
         });
     }
@@ -283,11 +283,11 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
     .eq("organization_id", organizationId);
   if (updErr) {
     if (updErr.code === "23505") {
-      return fail("router_already_exists", t("Este número já tem um roteador ativo."), 409, {
+      return fail("router_already_exists", t("This number already has an active router."), 409, {
         requestId,
       });
     }
-    return fail("internal_error", "Erro ao atualizar router.", 500, { requestId });
+    return fail("internal_error", "Error updating router.", 500, { requestId });
   }
 
   void audit({
@@ -326,7 +326,7 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
     tokenRole: "admin",
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.idioma ?? "pt-BR");
+  const t = (texto: string) => traduzir(texto, authz.idioma ?? "en");
   const { organizationId, actor } = authz;
 
   const teto = await tetoDeEscritaDoToken(authz, "ai_routers", requestId);
@@ -342,10 +342,10 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
     .eq("organization_id", organizationId)
     .maybeSingle();
   if (loadErr) {
-    return fail("internal_error", "Erro ao carregar router.", 500, { requestId });
+    return fail("internal_error", "Error loading router.", 500, { requestId });
   }
   if (!existing) {
-    return fail("not_found", t("Router não encontrado."), 404, { requestId });
+    return fail("not_found", t("Router not found."), 404, { requestId });
   }
 
   const { error: delErr } = await admin
@@ -354,7 +354,7 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
     .eq("id", id)
     .eq("organization_id", organizationId);
   if (delErr) {
-    return fail("internal_error", "Erro ao remover router.", 500, { requestId });
+    return fail("internal_error", "Error removing router.", 500, { requestId });
   }
 
   void audit({

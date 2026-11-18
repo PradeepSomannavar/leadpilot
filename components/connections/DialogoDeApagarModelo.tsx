@@ -54,17 +54,17 @@ export function DialogoDeApagarModelo({
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>
-            {t("Apagar o modelo")} <span className="font-mono">{alvo?.name}</span>?
+            {t("Delete template")} <span className="font-mono">{alvo?.name}</span>?
           </AlertDialogTitle>
           <AlertDialogDescription>
             {t(
-              "Ele é apagado também na plataforma do WhatsApp, e não dá para desfazer. A Meta não deixa usar o mesmo nome de novo por 30 dias.",
+              "It's also deleted on the WhatsApp platform, and this can't be undone. Meta won't let you use the same name again for 30 days.",
             )}
           </AlertDialogDescription>
         </AlertDialogHeader>
         {emUso && (
           <div className="rounded-md border border-amber-300 bg-amber-50/50 p-2 text-sm dark:border-amber-800/60 dark:bg-amber-950/20">
-            <p className="font-medium">{t("Este modelo está em uso:")}</p>
+            <p className="font-medium">{t("This template is in use:")}</p>
             <ul className="mt-1 list-disc pl-5">
               {(alvo?.usos ?? []).map((u) => (
                 <li key={u}>{u}</li>
@@ -72,13 +72,13 @@ export function DialogoDeApagarModelo({
             </ul>
             <p className="mt-1 text-xs text-muted-foreground">
               {t(
-                "Sem ele, esse passo do follow-up é pulado e o agente não consegue mandá-lo. Troque antes, ou apague assim mesmo.",
+                "Without it, this follow-up step is skipped and the agent can't send it. Change it first, or delete it anyway.",
               )}
             </p>
           </div>
         )}
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={apagando}>{t("Cancelar")}</AlertDialogCancel>
+          <AlertDialogCancel disabled={apagando}>{t("Cancel")}</AlertDialogCancel>
           <AlertDialogAction
             disabled={apagando}
             className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
@@ -90,10 +90,10 @@ export function DialogoDeApagarModelo({
             }}
           >
             {apagando
-              ? t("Apagando…")
+              ? t("Deleting…")
               : emUso
-                ? t("Apagar assim mesmo")
-                : t("Apagar")}
+                ? t("Delete anyway")
+                : t("Delete")}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

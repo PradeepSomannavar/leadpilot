@@ -21,7 +21,7 @@ vi.mock("@/hooks/followup/useModelosAprovadosDoFluxo", () => ({
 }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 
-const CORPO = "Oi {{primeiro_nome}}, tudo bem?";
+const CORPO = "Hi {{primeiro_nome}}, how are you?";
 
 function renderizar(config: ConfigOf<"action">, onChange = vi.fn()) {
   render(<ActionForm config={config} onChange={onChange} />);
@@ -40,13 +40,13 @@ describe("ActionForm — redações do passo de mensagem (#4429)", () => {
     renderizar({ mode: "text", body: CORPO });
 
     expect(screen.queryByLabelText("Redação 2")).toBeNull();
-    expect((screen.getByLabelText("Texto enviado ao contato") as HTMLTextAreaElement).value).toBe(CORPO);
+    expect((screen.getByLabelText("Text sent to the contact") as HTMLTextAreaElement).value).toBe(CORPO);
   });
 
   it("⭐ o botão abre a caixa e o texto digitado vira `variacoes` no config", () => {
     const onChange = renderizar({ mode: "text", body: CORPO });
 
-    fireEvent.click(screen.getByRole("button", { name: "Redação" }));
+    fireEvent.click(screen.getByRole("button", { name: "Wording" }));
     const nova = screen.getByLabelText("Redação 2") as HTMLTextAreaElement;
     expect(nova.value).toBe("");
 
@@ -62,8 +62,8 @@ describe("ActionForm — redações do passo de mensagem (#4429)", () => {
   it("caixa vazia não entra no config — e o texto principal continua gravando", () => {
     const onChange = renderizar({ mode: "text", body: CORPO });
 
-    fireEvent.click(screen.getByRole("button", { name: "Redação" }));
-    fireEvent.change(screen.getByLabelText("Texto enviado ao contato"), { target: { value: "Oi, tudo bem?" } });
+    fireEvent.click(screen.getByRole("button", { name: "Wording" }));
+    fireEvent.change(screen.getByLabelText("Text sent to the contact"), { target: { value: "Oi, tudo bem?" } });
 
     expect(onChange).toHaveBeenLastCalledWith({ mode: "text", body: "Oi, tudo bem?" });
   });
@@ -71,7 +71,7 @@ describe("ActionForm — redações do passo de mensagem (#4429)", () => {
   it("remover a redação tira ela do config", () => {
     const onChange = renderizar({ mode: "text", body: CORPO, variacoes: ["Fica", "Sai"] });
 
-    fireEvent.click(screen.getAllByRole("button", { name: "Remover redação" })[1]!);
+    fireEvent.click(screen.getAllByRole("button", { name: "Remove wording" })[1]!);
 
     expect(onChange).toHaveBeenLastCalledWith({ mode: "text", body: CORPO, variacoes: ["Fica"] });
   });
@@ -83,6 +83,6 @@ describe("ActionForm — redações do passo de mensagem (#4429)", () => {
       variacoes: ["1", "2", "3", "4", "5"],
     });
 
-    expect((screen.getByRole("button", { name: "Redação" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Wording" }) as HTMLButtonElement).disabled).toBe(true);
   });
 });

@@ -71,9 +71,9 @@ const resumo = {
         stage_id: "s-1",
         custom_fields: {},
         field_defs: [],
-        funil_nome: "Origem",
-        etapa_nome: "Novo",
-        etapas_do_funil: [{ id: "s-1", name: "Novo", is_won: false, is_lost: false }],
+        funil_nome: "Source",
+        etapa_nome: "New",
+        etapas_do_funil: [{ id: "s-1", name: "New", is_won: false, is_lost: false }],
       },
     ],
     orders: [],
@@ -212,8 +212,8 @@ function grade(): HTMLElement {
 const trilhaDaFicha = "xl:grid-cols-[272px_1fr_296px]";
 const trilhaDoTrilho = "xl:grid-cols-[272px_1fr_2.75rem]";
 
-const botaoRecolher = () => screen.getByRole("button", { name: "Recolher painel do contato" });
-const botaoExpandir = () => screen.getByRole("button", { name: "Expandir painel do contato" });
+const botaoRecolher = () => screen.getByRole("button", { name: "Collapse contact panel" });
+const botaoExpandir = () => screen.getByRole("button", { name: "Expand contact panel" });
 
 describe("Inbox — recolher o painel do contato (#3004)", () => {
   it("aberto: o painel desenha o conteúdo e o controle no alto", async () => {
@@ -235,7 +235,7 @@ describe("Inbox — recolher o painel do contato (#3004)", () => {
 
     // O conteúdo do painel sumiu — não é uma seção interna, é o painel todo.
     expect(screen.queryByTestId("inbox-demandas")).toBeNull();
-    expect(screen.queryByText("Negócios recentes")).toBeNull();
+    expect(screen.queryByText("Recent deals")).toBeNull();
     // E ficou o trilho, com a porta de volta.
     expect(screen.getByTestId("inbox-painel-recolhido")).toBeInTheDocument();
     expect(botaoExpandir()).toBeInTheDocument();

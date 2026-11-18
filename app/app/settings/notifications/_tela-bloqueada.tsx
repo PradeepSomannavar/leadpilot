@@ -28,7 +28,7 @@ export async function ConteudoNaTelaBloqueada() {
   if (error) {
     return (
       <Card className="p-4 text-sm" data-testid="tela-bloqueada-erro">
-        {traduzir("Não consegui ler esta configuração agora.", user.idioma)}
+        {traduzir("I couldn't read this setting right now.", user.idioma)}
       </Card>
     );
   }

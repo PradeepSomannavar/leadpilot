@@ -6,7 +6,7 @@ import { agendaNoFechamento } from "@/lib/agent-engine/agent/abertura/agenda-no-
 
 const reserva = {
   id: "reserva-1",
-  title: "Consulta",
+  title: "Consultation",
   starts_at: new Date("2030-07-03T17:00:00Z"),
   ends_at: new Date("2030-07-03T17:30:00Z"),
   time_zone: "America/Sao_Paulo",

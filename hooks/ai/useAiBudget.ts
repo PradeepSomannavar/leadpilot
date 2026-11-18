@@ -84,7 +84,7 @@ export function useUpdateBudget() {
     },
     onSuccess: (data) => {
       qc.setQueryData(aiBudgetQueryKey, data);
-      toast.success(t("Orçamento atualizado"));
+      toast.success(t("Budget updated"));
     },
   });
 }

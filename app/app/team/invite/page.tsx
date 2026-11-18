@@ -19,9 +19,9 @@ export default async function TeamInvitePage() {
   return (
     <div className="flex h-full flex-col gap-6 p-6">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">{t("Convidar membros")}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("Invite members")}</h1>
         <p className="text-sm text-muted-foreground">
-          {t("Cole até 20 emails (um por linha) e escolha a role compartilhada.")}
+          {t("Paste up to 20 emails (one per line) and choose the shared role.")}
         </p>
       </header>
       <InviteForm />

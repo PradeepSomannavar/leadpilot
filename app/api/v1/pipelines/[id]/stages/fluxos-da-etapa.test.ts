@@ -41,7 +41,7 @@ const FLUXO_A = "11111111-aaaa-4aaa-8aaa-111111111111";
 const VERSAO_A = "99999999-9999-4999-8999-999999999999";
 
 const etapas = () => [
-  etapa({ id: ETAPA_A, name: "Proposta", position: 1000 }),
+  etapa({ id: ETAPA_A, name: "Proposal", position: 1000 }),
   etapa({ id: ETAPA_B, name: "Pago", position: 2000, is_won: true }),
 ];
 
@@ -136,10 +136,10 @@ describe("GET /api/v1/pipelines/[id]/stages — fluxos armados por etapa (#3603)
     db({
       stages: etapas(),
       pointers: [
-        pointer({ id: "22222222-aaaa-4aaa-8aaa-222222222222", name: "Rascunho", status: "draft" }),
+        pointer({ id: "22222222-aaaa-4aaa-8aaa-222222222222", name: "Draft", status: "draft" }),
         pointer({
           id: "33333333-aaaa-4aaa-8aaa-333333333333",
-          name: "Desligado",
+          name: "Off",
           status: "disabled",
         }),
         // Ativo mas SEM versão publicada: o motor também o ignora
@@ -173,7 +173,7 @@ describe("GET /api/v1/pipelines/[id]/stages — fluxos armados por etapa (#3603)
         }),
         pointer({
           id: "66666666-aaaa-4aaa-8aaa-666666666666",
-          name: "Silêncio",
+          name: "Silence",
           trigger_config: { kind: "silence", params: { hours: 24 } },
         }),
       ],
@@ -231,7 +231,7 @@ describe("GET /api/v1/pipelines/[id]/stages — fluxos armados por etapa (#3603)
       stages: [
         ...etapas(),
         etapa({ id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", name: "Negociação", position: 1500 }),
-        etapa({ id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee", name: "Cancelado", position: 3000 }),
+        etapa({ id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee", name: "Canceled", position: 3000 }),
       ],
       pointers: [
         pointer(),

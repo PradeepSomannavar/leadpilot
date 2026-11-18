@@ -66,7 +66,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const parsed = createGrupoSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return fail("validation_failed", t("Dados inválidos."), 422, {
+    return fail("validation_failed", t("Invalid data."), 422, {
       requestId,
       details: parsed.error.flatten().fieldErrors as Record<string, unknown>,
     });
@@ -96,7 +96,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     // espaço) é o único conflito esperado aqui — 409 com a frase da tela, não
     // um 500 que faria a pessoa recarregar a página para descobrir o motivo.
     if (error?.code === "23505") {
-      return fail("conflict", t("Já existe um grupo com esse nome."), 409, { requestId });
+      return fail("conflict", t("A group with that name already exists."), 409, { requestId });
     }
     return fail("internal_error", "Erro ao criar o grupo.", 500, { requestId });
   }

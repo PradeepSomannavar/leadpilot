@@ -63,7 +63,7 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .eq("organization_id", org.orgId)
     .maybeSingle();
   if (convErr) return fail("internal_error", t("Erro ao buscar conversa."), 500, { requestId });
-  if (!conversation) return fail("not_found", t("Conversa não encontrada."), 404, { requestId });
+  if (!conversation) return fail("not_found", t("Conversation not found."), 404, { requestId });
 
   const { data: nota, error } = await supabase
     .from("conversation_notes")

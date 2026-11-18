@@ -100,7 +100,7 @@ export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
   // mostrava, e a diferença era invisível. Mesma frase da prévia
   // (`lib/propostas/pdf-da-proposta.ts`).
   if (!proposta.template_slug) {
-    return fail("validation_failed", t("Escolha e confirme o modelo da proposta antes de enviar."), 422, { requestId });
+    return fail("validation_failed", t("Choose and confirm the proposal's template before sending."), 422, { requestId });
   }
 
   // §7 item 2 da spec — enviar com o documento cheio de "[a definir]" é pior
@@ -126,7 +126,7 @@ export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
   if (documento && documento.camposFaltando.length > 0) {
     return fail(
       "validation_failed",
-      t("Faltam {n} campo(s) do documento antes de enviar: {lista}. Abra a proposta e preencha.")
+      t("{n} document field(s) are missing before sending: {lista}. Open the proposal and fill them in.")
         .replace("{n}", String(documento.camposFaltando.length))
         .replace("{lista}", documento.camposFaltando.map((c) => t(c.rotulo)).join(", ")),
       422,

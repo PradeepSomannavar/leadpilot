@@ -36,7 +36,7 @@ const LEAD = {
   tags: [],
   expected_close_date: null,
   custom_fields: { empresa: "ACME" },
-  field_defs: [{ key: "empresa", label: "Empresa", type: "text" as const }],
+  field_defs: [{ key: "empresa", label: "Business", type: "text" as const }],
 };
 
 const RESPOSTA = {
@@ -63,7 +63,7 @@ vi.mock("@/lib/api/client", () => ({
  * deixa de ser invisível.
  */
 const ETAPA = {
-  id: "s-1", organization_id: "org-1", pipeline_id: "p-1", name: "Novo", slug: "novo",
+  id: "s-1", organization_id: "org-1", pipeline_id: "p-1", name: "New", slug: "novo",
   position: 1000, color: null, is_won: false, is_lost: false, is_archived: false,
   expected_duration_hours: null,
 };
@@ -71,7 +71,7 @@ vi.mock("@/hooks/pipelines/useDefaultPipeline", () => ({
   useDefaultPipeline: () => ({
     data: {
       pipeline: {
-        id: "p-1", organization_id: "org-1", name: "Funil", slug: "funil", description: null,
+        id: "p-1", organization_id: "org-1", name: "Pipeline", slug: "funil", description: null,
         is_default: true, is_archived: false, position: 1000, vocabulary: {}, settings: {},
       },
       stages: [ETAPA],
@@ -107,7 +107,7 @@ describe("painel do inbox — campos do lead", () => {
     expect(secao.querySelector("#title")).toBeNull();
     expect(secao.querySelector("#valueReais")).toBeNull();
 
-    const empresa = await screen.findByLabelText("Empresa");
+    const empresa = await screen.findByLabelText("Business");
     expect((empresa as HTMLInputElement).value).toBe("ACME");
   });
 
@@ -119,18 +119,18 @@ describe("painel do inbox — campos do lead", () => {
 
     const secao = await screen.findByTestId("inbox-campos-lead");
     await waitFor(() => expect(secao.textContent).toMatch(/não tem campos extras/i));
-    expect(screen.queryByLabelText("Empresa")).toBeNull();
+    expect(screen.queryByLabelText("Business")).toBeNull();
   });
 
   it("gravar manda o campo customizado no PATCH do lead", async () => {
     get.mockResolvedValue({ data: RESPOSTA });
     renderPainel();
 
-    const empresa = await screen.findByLabelText("Empresa");
+    const empresa = await screen.findByLabelText("Business");
     await userEvent.clear(empresa);
     await userEvent.type(empresa, "Nova Co");
     const chamadasAntes = get.mock.calls.length;
-    await userEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(() => expect(patch).toHaveBeenCalled());
     const [rota, corpo] = patch.mock.calls[0] as [string, Record<string, unknown>];
@@ -158,9 +158,9 @@ describe("painel do inbox — campos do lead", () => {
     renderPainel();
 
     await screen.findByTestId("inbox-lead-l-1");
-    expect((screen.getByLabelText("Empresa") as HTMLInputElement).value).toBe("ACME");
+    expect((screen.getByLabelText("Business") as HTMLInputElement).value).toBe("ACME");
     await userEvent.click(screen.getByTestId("inbox-lead-l-2"));
-    expect((screen.getByLabelText("Empresa") as HTMLInputElement).value).toBe("");
+    expect((screen.getByLabelText("Business") as HTMLInputElement).value).toBe("");
   });
 
   it("leitura que FALHA não vira 'Sem negócios.'", async () => {
@@ -180,13 +180,13 @@ describe("painel do inbox — o botão diz o que faz (issue #908)", () => {
     get.mockResolvedValue({ data: RESPOSTA });
     renderPainel();
 
-    const botao = await screen.findByRole("button", { name: "Novo negócio" });
+    const botao = await screen.findByRole("button", { name: "New deal" });
     expect(screen.queryByRole("button", { name: "Lead" })).toBeNull();
 
     // O rótulo sozinho não diz de QUEM ele é: sem o clique, trocá-lo com o do
     // editor de tags mantinha o caso verde.
     await userEvent.click(botao);
-    expect(await screen.findByRole("dialog", { name: "Novo negócio" })).toBeTruthy();
+    expect(await screen.findByRole("dialog", { name: "New deal" })).toBeTruthy();
   });
 });
 

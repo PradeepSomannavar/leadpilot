@@ -146,7 +146,7 @@ async function entrar(page: Page): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(creds.users.agent!.email);
   await page.locator("#password").fill(creds.password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app\//);
   const toque = await page.evaluate(() => window.matchMedia("(pointer: coarse)").matches);
   expect(toque, "o navegador do teste não emula toque — nada aqui mediria o celular").toBe(true);
@@ -161,7 +161,7 @@ async function abrir(page: Page): Promise<void> {
 
 const bolhas = (page: Page) => page.getByTestId("message-bubble");
 const bolha = (page: Page, texto: string) => bolhas(page).filter({ hasText: texto });
-const tentarDeNovo = (b: Locator) => b.getByRole("button", { name: "Tentar de novo" });
+const tentarDeNovo = (b: Locator) => b.getByRole("button", { name: "Try again" });
 
 async function medir(l: Locator) {
   return l.evaluate((el) => {
@@ -174,13 +174,13 @@ test.describe("reenvio pelo celular", () => {
   test("C-1 a bolha que falhou diz o motivo e oferece tentar de novo com 44px", async ({ page }) => {
     await entrar(page);
     await abrir(page);
-    await page.getByRole("textbox", { name: "Mensagem" }).fill(TEXTO_HUMANO);
-    await page.getByRole("button", { name: "Enviar", exact: true }).tap();
+    await page.getByRole("textbox", { name: "Message" }).fill(TEXTO_HUMANO);
+    await page.getByRole("button", { name: "Send", exact: true }).tap();
 
     const b = bolha(page, TEXTO_HUMANO);
-    await expect(b.getByText("Falhou")).toBeVisible({ timeout: 30_000 });
+    await expect(b.getByText("Failed")).toBeVisible({ timeout: 30_000 });
     const motivo = b.getByTestId("motivo-da-falha");
-    await expect(motivo).toHaveText("Este número está desativado. Reative em Conexões para enviar.");
+    await expect(motivo).toHaveText("This number is turned off. Turn it back on in Connections to send.");
     const textoDaBolha = (await b.innerText()).toLowerCase();
     expect(textoDaBolha, "código do canal à vista").not.toMatch(/channel_disabled|_error/);
     expect(textoDaBolha, "endereço interno à vista").not.toContain("http");
@@ -195,7 +195,7 @@ test.describe("reenvio pelo celular", () => {
 
     // A setinha de opções é o único caminho para "Responder" no toque: a área que
     // pega o dedo vai além do desenho de ~20px.
-    const alcancaOpcoes = await b.getByRole("button", { name: "Opções da mensagem" }).evaluate((el) => {
+    const alcancaOpcoes = await b.getByRole("button", { name: "Message options" }).evaluate((el) => {
       const s = el.getBoundingClientRect();
       const y = s.top + s.height / 2;
       const pega = (x: number) => document.elementFromPoint(x, y)?.closest('button[aria-label="Opções da mensagem"]') === el;
@@ -225,9 +225,9 @@ test.describe("reenvio pelo celular", () => {
     const antes = await bolhas(page).count();
     await tentarDeNovo(b).tap();
 
-    await expect(b.getByText("Não enviada — sem conexão")).toBeVisible({ timeout: 30_000 });
-    await expect(b.getByText("Aguardando conexão"), "promete um envio que ninguém faz").toHaveCount(0);
-    await expect(b.getByText("Falhou")).toHaveCount(0);
+    await expect(b.getByText("Not sent — no connection")).toBeVisible({ timeout: 30_000 });
+    await expect(b.getByText("Waiting for connection"), "promete um envio que ninguém faz").toHaveCount(0);
+    await expect(b.getByText("Failed")).toHaveCount(0);
     await expect(tentarDeNovo(b), "a mensagem parada sem conexão ficou sem saída").toBeVisible();
     expect(await bolhas(page).count(), "nasceu uma segunda bolha em vez de mudar a mesma").toBe(antes);
     // Nada saiu (o canal ainda sobe): a bolha mantém a hora e o lugar, antes da
@@ -261,7 +261,7 @@ test.describe("reenvio pelo celular", () => {
     await abrir(page);
     const b = bolha(page, TEXTO_PARADO);
     await expect(b.getByTestId("motivo-da-falha")).toHaveText(
-      "O WhatsApp não confirmou o envio a tempo. Pode ser que a mensagem tenha chegado.",
+      "WhatsApp didn't confirm the send in time. The message may have arrived.",
     );
 
     await tentarDeNovo(b).tap();
@@ -271,13 +271,13 @@ test.describe("reenvio pelo celular", () => {
     expect(caixa.left).toBeGreaterThanOrEqual(0);
     expect(caixa.right).toBeLessThanOrEqual(LARGURA);
     await page.screenshot({ path: path.join(EVIDENCE, "c3-confirmacao.png") });
-    await aviso.getByRole("button", { name: "Cancelar" }).tap();
+    await aviso.getByRole("button", { name: "Cancel" }).tap();
     await expect(aviso).toHaveCount(0);
-    await expect(b.getByText("Falhou")).toBeVisible();
+    await expect(b.getByText("Failed")).toBeVisible();
 
     await tentarDeNovo(b).tap();
-    await page.getByRole("alertdialog").getByRole("button", { name: "Enviar de novo" }).tap();
-    await expect(b.getByText("Não enviada — sem conexão")).toBeVisible({ timeout: 30_000 });
+    await page.getByRole("alertdialog").getByRole("button", { name: "Send again" }).tap();
+    await expect(b.getByText("Not sent — no connection")).toBeVisible({ timeout: 30_000 });
   });
 
   test("C-4 mensagem da IA que falhou mostra o motivo e não tem botão", async ({ page }) => {

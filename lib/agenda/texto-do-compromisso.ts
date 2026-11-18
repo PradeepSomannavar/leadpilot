@@ -51,11 +51,11 @@ export function textoDoCompromisso({
   const abertura =
     motivo === "remarcado"
       ? url
-        ? traduzir("O horário da sua reunião mudou. Agora é", idioma)
-        : traduzir("O horário do seu compromisso mudou. Agora é", idioma)
+        ? traduzir("Your meeting time has changed. It's now", idioma)
+        : traduzir("Your appointment time has changed. It's now", idioma)
       : url
-        ? traduzir("Sua reunião está marcada para", idioma)
-        : traduzir("Seu compromisso está marcado para", idioma);
-  const link = url ? ` ${traduzir("Link do Google Meet:", idioma)} ${url}` : "";
+        ? traduzir("Your meeting is scheduled for", idioma)
+        : traduzir("Your appointment is scheduled for", idioma);
+  const link = url ? ` ${traduzir("Google Meet link:", idioma)} ${url}` : "";
   return `${abertura} ${quando} (${timeZone}).${link}`;
 }

@@ -27,7 +27,7 @@ function montarDb(opts: MundoOpts = {}) {
       if (sql.includes("from contacts")) {
         return {
           rows: [{
-            name: "Cliente", display_name: null, email: null, phone_number: "5511",
+            name: "Client", display_name: null, email: null, phone_number: "5511",
             tags: [], is_blocked: false, source: "whatsapp", consent: null, is_anonymized: false,
           }],
         };

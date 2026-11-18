@@ -77,7 +77,7 @@ describe("fail() e o X-Request-Id", () => {
   });
 
   it("4xx não grava linha: recusa esperada não enche o log", () => {
-    const res = fail("validation_error", "Dados inválidos.", 400, { requestId: "req-400" });
+    const res = fail("validation_error", "Invalid data.", 400, { requestId: "req-400" });
 
     expect(res.headers.get("X-Request-Id")).toBe("req-400");
     expect(linhas()).toHaveLength(0);
@@ -88,7 +88,7 @@ describe("fail() e o X-Request-Id", () => {
     // O que as rotas da lista fazem antes de responder: gravam a causa com o id.
     logger.error("contact-tags: leitura das tags do contato falhou", { requestId: id, cause: "boom" });
 
-    const res = fail("internal_error", "Não foi possível carregar as tags.", 500, { requestId: id });
+    const res = fail("internal_error", "We couldn't load the tags.", 500, { requestId: id });
 
     expect(res.headers.get("X-Request-Id")).toBe(id);
     const doId = linhasDoId(id);

@@ -120,19 +120,19 @@ export type MotivoDeExclusao = (typeof MOTIVOS_DE_EXCLUSAO)[number];
 
 /** O que o operador lê na tela. Espanhol entra pelo `traduzir()` da borda. */
 export const TEXTO_DA_EXCLUSAO: Record<MotivoDeExclusao, string> = {
-  sem_telefone: "Sem telefone no cadastro",
-  telefone_invalido: "Telefone fora do formato de envio",
-  opt_out: "Pediu para não receber mensagens",
-  anonimizado: "Contato anonimizado (LGPD)",
-  recusou_marketing: "Recusou receber contato comercial",
-  excluido_manualmente: "Excluído à mão desta campanha",
+  sem_telefone: "No phone on file",
+  telefone_invalido: "Phone not in a valid format for sending",
+  opt_out: "Asked not to receive messages",
+  anonimizado: "Anonymized contact (LGPD)",
+  recusou_marketing: "Declined to receive business contact",
+  excluido_manualmente: "Manually excluded from this campaign",
   // "Endereço", e não "telefone": a unicidade é do canal, e na campanha de
   // e-mail o que se repete é o e-mail (#3441).
-  duplicado: "Mesmo endereço de outro contato da lista",
-  variavel_ausente: "Falta um dado que a mensagem usa",
-  ja_em_campanha: "Já está em outra campanha ainda não concluída",
-  suprimido: "Está na lista de exclusão de campanhas",
-  contato_pessoal: "Contato marcado como pessoal",
-  sem_email: "Sem e-mail no cadastro",
-  email_invalido: "E-mail fora do formato de envio",
+  duplicado: "Same address as another contact in the list",
+  variavel_ausente: "Missing a piece of data the message uses",
+  ja_em_campanha: "Already in another campaign that hasn't finished yet",
+  suprimido: "Is on the campaign exclusion list",
+  contato_pessoal: "Contact marked as personal",
+  sem_email: "No email on file",
+  email_invalido: "Email not in a sendable format",
 };

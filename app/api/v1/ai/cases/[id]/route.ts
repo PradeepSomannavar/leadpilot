@@ -55,9 +55,9 @@ export async function GET(_req: NextRequest, { params }: RouteParams): Promise<R
       caseId: id,
       erro: erro instanceof Error ? erro.message : String(erro),
     });
-    return fail("internal_error", t("Falha ao carregar o caso."), 500, { requestId });
+    return fail("internal_error", t("Failed to load the case."), 500, { requestId });
   }
-  if (!chamado) return fail("not_found", t("Caso não encontrado."), 404, { requestId });
+  if (!chamado) return fail("not_found", t("Case not found."), 404, { requestId });
 
   return ok(chamado, { requestId });
 }

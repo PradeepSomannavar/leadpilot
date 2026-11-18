@@ -384,7 +384,7 @@ describe("a coluna 'Vence em' conta até o FIM do dia, não até a meia-noite UT
       formas.add(contagemDoPrazo(prazo, "received", t, instante));
     }
     const semNumero = (s: string) => s.replace(/^\d+[hd] /, "").trim();
-    expect([...new Set([...formas].map(semNumero))].sort()).toEqual(["em atraso", "restantes"]);
+    expect([...new Set([...formas].map(semNumero))].sort()).toEqual(["overdue", "restantes"]);
   });
 
   it("o tradutor injetado é usado, com a frase como literal", () => {
@@ -398,7 +398,7 @@ describe("a coluna 'Vence em' conta até o FIM do dia, não até a meia-noite UT
     };
     const virada = new Date("2026-10-06T01:30:00.000Z");
     expect(contagemDoPrazo(prazo, "received", coletor, virada)).toBe("1h [em atraso]");
-    expect(chamada).toEqual(["em atraso"]);
+    expect(chamada).toEqual(["overdue"]);
   });
 });
 
@@ -421,7 +421,7 @@ describe("o rótulo da lista da organização mede até o FIM do dia do prazo", 
     const diffMs = new Date(prazo).getTime() - agora.getTime();
     if (diffMs < 0) {
       const overD = Math.floor(Math.abs(diffMs) / DIA_MS);
-      return overD > 0 ? `${overD}d atrasado` : "atrasado hoje";
+      return overD > 0 ? `${overD}d atrasado` : "overdue today";
     }
     const diffD = Math.floor(diffMs / DIA_MS);
     if (diffD < 1) return `em ${Math.floor(diffMs / 3_600_000)}h`;
@@ -433,7 +433,7 @@ describe("o rótulo da lista da organização mede até o FIM do dia do prazo", 
     // com o prazo ainda por vencer.
     const vesperaNoite = new Date("2026-10-05T01:00:00.000Z");
     expect(emSaoPaulo(vesperaNoite)).toBe("2026-10-04");
-    expect(rotuloAntigo(vesperaNoite)).toBe("atrasado hoje"); // o defeito
+    expect(rotuloAntigo(vesperaNoite)).toBe("overdue today"); // o defeito
     expect(diasDeAtraso(prazo, vesperaNoite)).toBe(0);
     expect(distanciaDoPrazo(prazo, t, vesperaNoite).label).toBe("em 23h");
   });
@@ -444,7 +444,7 @@ describe("o rótulo da lista da organização mede até o FIM do dia do prazo", 
     let horasDeDefeito = 0;
     for (let h = -72; h <= 72; h += 1) {
       const agora = new Date(new Date(prazo).getTime() + h * 3_600_000);
-      if (rotuloAntigo(agora) === "atrasado hoje" && diasDeAtraso(prazo, agora) === 0) {
+      if (rotuloAntigo(agora) === "overdue today" && diasDeAtraso(prazo, agora) === 0) {
         horasDeDefeito++;
       }
     }
@@ -457,7 +457,7 @@ describe("o rótulo da lista da organização mede até o FIM do dia do prazo", 
     // No instante exato do fim: `diasDeAtraso` já é 1 (o dia civil virou), e o
     // rótulo tem de acompanhar — é o mesmo milissegundo que a contagem da
     // plataforma documenta.
-    expect(distanciaDoPrazo(prazo, t, fim).label).toBe("atrasado hoje");
+    expect(distanciaDoPrazo(prazo, t, fim).label).toBe("overdue today");
     expect(diasDeAtraso(prazo, fim)).toBe(1);
     expect(computeRiskLevel(prazo, recebido, fim)).toBe("expired");
     expect(computeSlaBucket(prazo, recebido, fim)).toBe("overdue");
@@ -471,7 +471,7 @@ describe("o rótulo da lista da organização mede até o FIM do dia do prazo", 
       const agora = new Date(new Date(prazo).getTime() + h * 3_600_000);
       formas.add(distanciaDoPrazo(prazo, t, agora).label.replace(/\d+/, "N"));
     }
-    expect([...formas].sort()).toEqual(["Nd atrasado", "atrasado hoje", "em Nd", "em Nh"].sort());
+    expect([...formas].sort()).toEqual(["Nd atrasado", "overdue today", "em Nd", "em Nh"].sort());
 
     // "em 2d" às 09h de 03/10 (o antigo dizia "em 1d")
     const doisDiasAntes = new Date("2026-10-03T12:00:00.000Z");
@@ -697,7 +697,7 @@ describe("o alerta 'vencida' do painel vira junto com o selo", () => {
     expect(diasDeAtraso(prazoIso, fim)).toBe(1);
     expect(computeRiskLevel(prazoIso, recebido, fim)).toBe("expired");
     expect(computeSlaBucket(prazoIso, recebido, fim)).toBe("overdue");
-    expect(distanciaDoPrazo(prazoIso, t, fim).label).toBe("atrasado hoje");
+    expect(distanciaDoPrazo(prazoIso, t, fim).label).toBe("overdue today");
   });
 
   it("a rota filtra `due_at` só pelo corte da janela, e não lê o instante dele", () => {

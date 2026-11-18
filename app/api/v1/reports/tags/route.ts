@@ -163,7 +163,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     tags: url.searchParams.getAll("tags").join(","),
   });
   if (!parsed.success) {
-    return fail("validation_failed", "Query inválida.", 422, {
+    return fail("validation_failed", "Invalid query.", 422, {
       details: parsed.error.issues.map((i) => ({ path: i.path.join("."), message: i.message })),
       requestId,
     });

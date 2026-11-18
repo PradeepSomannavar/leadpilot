@@ -120,7 +120,7 @@ export async function semear(c: Contexto) {
     },
     {
       n: 4, fonte: 1, minutos: 5 * 60, outcome: "recusado", lead: null, nome: null, telefone: null, email: null, motivo: "sem_campo_mapeavel",
-      fields: { "your-subject": "Consulta", "your-message": "Quero marcar uma avaliação" }, utm: {},
+      fields: { "your-subject": "Consultation", "your-message": "Quero marcar uma avaliação" }, utm: {},
       origin: "https://www.clinicabemviver.com.br/contato", ip: "177.92.10.4", ua: WINDOWS,
     },
     {

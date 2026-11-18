@@ -109,19 +109,19 @@ export function montarAvisoDeCaso(aviso: AvisoDeCaso): string {
   const t = (texto: string): string => traduzir(texto, aviso.idioma);
   const failSafe = aviso.source === "guardrail_autofallback";
 
-  const linhas: string[] = [`🔔 ${aviso.marca}: ${t(aviso.atualizacao ? "atualização do caso esperando você" : "novo caso esperando você")}`, ""];
+  const linhas: string[] = [`🔔 ${aviso.marca}: ${t(aviso.atualizacao ? "case update waiting for you" : "new case waiting for you")}`, ""];
 
-  linhas.push(`${t("Tipo")}: ${t(tipoDeCasoLabel(aviso.kind ?? "outro"))}`);
+  linhas.push(`${t("Type")}: ${t(tipoDeCasoLabel(aviso.kind ?? "outro"))}`);
 
   // No caso de fail-safe o `title` é fixo e genérico (o motor o escreve quando a
   // IA prometeu algo e não pôde cumprir) — a frase própria diz mais do que ele.
   const assunto = failSafe
-    ? t("A IA prometeu algo e travou")
+    ? t("The AI promised something and got stuck")
     : sanitizarTextoDoLead(aviso.title, TETOS_DO_TEXTO_DO_LEAD.title);
-  if (assunto) linhas.push(`${t("Assunto")}: ${assunto}`);
+  if (assunto) linhas.push(`${t("Subject")}: ${assunto}`);
 
   const cliente = primeiroNome(aviso.nomeDoCliente);
-  if (cliente) linhas.push(`${t("Cliente")}: ${cliente}`);
+  if (cliente) linhas.push(`${t("Client")}: ${cliente}`);
 
   const precisa = sanitizarTextoDoLead(aviso.summary, TETOS_DO_TEXTO_DO_LEAD.summary);
   if (precisa) {
@@ -129,29 +129,29 @@ export function montarAvisoDeCaso(aviso: AvisoDeCaso): string {
     // `summary` é montado sem revisão — trecho copiado da conversa (#3725) ou a
     // frase barrada da IA — e sem a etiqueta chega à equipe com cara de
     // afirmação do sistema. Declarado como citação, volta a ser o que é.
-    if (failSafe) linhas.push(t("(montado automaticamente; confira na conversa)"));
-    linhas.push(`${t("O que o cliente precisa")}: ${precisa}`);
+    if (failSafe) linhas.push(t("(assembled automatically; check the conversation)"));
+    linhas.push(`${t("What the customer needs")}: ${precisa}`);
   }
 
   const travou = sanitizarTextoDoLead(aviso.blocker, TETOS_DO_TEXTO_DO_LEAD.blocker);
-  if (travou) linhas.push(`${t("Por que a IA travou")}: ${travou}`);
+  if (travou) linhas.push(`${t("Why the AI got stuck")}: ${travou}`);
 
   if (aviso.atualizacao) {
     const pergunta = sanitizarTextoDoLead(aviso.atualizacao.ask, TETOS_DO_TEXTO_DO_LEAD.blocker);
     const resposta = sanitizarTextoDoLead(aviso.atualizacao.info, TETOS_DO_TEXTO_DO_LEAD.summary);
-    if (pergunta) linhas.push(`${t("Pergunta da equipe")}: ${pergunta}`);
-    if (resposta) linhas.push(`${t("Nova informação do cliente")}: ${resposta}`);
+    if (pergunta) linhas.push(`${t("Team question")}: ${pergunta}`);
+    if (resposta) linhas.push(`${t("New information from the customer")}: ${resposta}`);
   }
-  linhas.push("", `${t("Abrir")}: ${aviso.link}`, "");
+  linhas.push("", `${t("Open")}: ${aviso.link}`, "");
   const ciclo = aviso.atualizacao ? `ATUALIZACAO ${aviso.atualizacao.eventId} ` : "";
   if (aviso.respostaWhatsappHabilitada) {
-    linhas.push(t("Para orientar a IA sem falar diretamente com o cliente, envie:"));
+    linhas.push(t("To guide the AI without talking to the customer directly, send:"));
     linhas.push(`RESPONDER ${aviso.caseId} ${ciclo}<resposta ou decisão>`);
-    linhas.push(t("Para pedir que a IA esclareça algo com o cliente, envie:"));
+    linhas.push(t("To ask the AI to clarify something with the customer, send:"));
     linhas.push(`PERGUNTAR ${aviso.caseId} ${ciclo}<pergunta ao cliente>`);
-    linhas.push(t("A IA usa sua orientação e o histórico para continuar o atendimento."));
+    linhas.push(t("The AI uses your guidance and the history to continue the conversation."));
   } else {
-    linhas.push(t("Responder aqui não chega ao cliente — abra o link para responder."));
+    linhas.push(t("Replying here doesn't reach the client — open the link to reply."));
   }
 
   return linhas.join("\n");
@@ -185,20 +185,20 @@ export function montarAvisoDeTeste(entrada: {
 }): string {
   const t = (texto: string): string => traduzir(texto, entrada.idioma);
   return [
-    `🔔 ${entrada.marca}: ${t("teste de aviso")}`,
+    `🔔 ${entrada.marca}: ${t("test alert")}`,
     "",
-    t("Se esta mensagem chegou, os avisos de caso estão configurados e funcionando."),
+    t("If this message arrived, case alerts are configured and working."),
     "",
     t(
-      "Quando o atendimento automático travar, chega aqui o tipo do assunto, o primeiro nome do cliente, o que ele precisa e um link para abrir o atendimento.",
+      "When the automatic conversation gets stuck, the subject type, the client's first name, what they need, and a link to open the conversation arrive here.",
     ),
     "",
-    `${t("Abrir")}: ${entrada.link}`,
+    `${t("Open")}: ${entrada.link}`,
     "",
     entrada.respostaWhatsappHabilitada
       ? t(
-          "Para orientar a IA, responda ao aviso de um caso com RESPONDER ou PERGUNTAR, o ID do caso e a sua mensagem. Responder a esta mensagem de teste não chega a ninguém.",
+          "To guide the AI, reply to a case alert with RESPONDER or PERGUNTAR, the case ID and your message. Replying to this test message reaches no one.",
         )
-      : t("Responder aqui não chega ao cliente — abra o link para responder."),
+      : t("Replying here doesn't reach the client — open the link to reply."),
   ].join("\n");
 }

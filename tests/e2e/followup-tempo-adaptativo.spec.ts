@@ -85,7 +85,7 @@ async function login(page: Page, email: string): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(creds.password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app\//);
 }
 
@@ -150,7 +150,7 @@ test.describe("nó de espera — o modo Adaptativo tem de decidir de verdade", (
 
     // ─── 1. o fluxo, criado pela tela ────────────────────────────────────
     await page.goto("/app/ai/followups");
-    await page.getByRole("button", { name: "Novo fluxo" }).click();
+    await page.getByRole("button", { name: "New flow" }).click();
     const dialog = page.getByRole("dialog");
     // Esperar o FOCO, não só a visibilidade. O Radix anima a abertura e o
     // `autoFocus` do input chega depois do primeiro paint; um `fill()` disparado
@@ -159,11 +159,11 @@ test.describe("nó de espera — o modo Adaptativo tem de decidir de verdade", (
     // diálogo que nunca vai fechar. Sob carga isso deixa de ser raro. É a mesma
     // guarda que o teste 6.1 de `followup-builder.spec.ts` já usa (e que o 6.2
     // do mesmo arquivo não usa — por isso ele falha nesta máquina).
-    const campoNome = dialog.getByLabel("Nome");
+    const campoNome = dialog.getByLabel("Name");
     await expect(campoNome).toBeFocused({ timeout: PRAZO_SOB_CARGA });
     await campoNome.fill(flowName);
     await expect(campoNome).toHaveValue(flowName);
-    await dialog.getByRole("button", { name: "Criar fluxo" }).click();
+    await dialog.getByRole("button", { name: "Create flow" }).click();
     await expect(dialog).not.toBeVisible({ timeout: PRAZO_SOB_CARGA });
 
     await page.locator("li", { hasText: flowName }).getByRole("link").click();
@@ -196,7 +196,7 @@ test.describe("nó de espera — o modo Adaptativo tem de decidir de verdade", (
     await expect(painel).toBeVisible({ timeout: PRAZO_SOB_CARGA });
 
     await painel.locator("#wait-mode").click();
-    await page.getByRole("option", { name: "A IA escolhe a hora" }).click();
+    await page.getByRole("option", { name: "The AI picks the time" }).click();
 
     await painel.locator("#wait-min").fill(String(MIN_MINUTOS));
     await painel.locator("#wait-max").fill(String(MAX_MINUTOS));
@@ -218,13 +218,13 @@ test.describe("nó de espera — o modo Adaptativo tem de decidir de verdade", (
     );
 
     // ─── 4. salvar + publicar, pelos botões ──────────────────────────────
-    await page.getByRole("button", { name: "Salvar" }).click();
+    await page.getByRole("button", { name: "Save" }).click();
     await expect(page.getByTestId("dirty-indicator")).toHaveCount(0, { timeout: PRAZO_SOB_CARGA });
     await page.getByTestId("publish-button").click();
     // O selo do fluxo passa a "Ativo" (FlowStatusBadge) e a barra confirma
     // "Fluxo publicado." — não existe rótulo "Publicado" em lugar nenhum.
-    await expect(page.getByText("Fluxo publicado.")).toBeVisible({ timeout: PRAZO_SOB_CARGA });
-    await expect(page.getByText("Ativo", { exact: true }).first()).toBeVisible({ timeout: PRAZO_SOB_CARGA });
+    await expect(page.getByText("Flow published.")).toBeVisible({ timeout: PRAZO_SOB_CARGA });
+    await expect(page.getByText("Active", { exact: true }).first()).toBeVisible({ timeout: PRAZO_SOB_CARGA });
 
     // ─── 5. um contato entra no fluxo (sem tela própria: via API) ────────
     const contactRes = await page.request.post("/api/v1/contacts", { data: { display_name: contactName } });
@@ -249,8 +249,8 @@ test.describe("nó de espera — o modo Adaptativo tem de decidir de verdade", (
 
     // ─── 7. A CONSEQUÊNCIA, lida na tela da Fila ─────────────────────────
     await page.goto("/app/ai/followups");
-    await page.getByRole("tab", { name: "Fila" }).click();
-    await page.getByLabel("Buscar contato").fill(contactName);
+    await page.getByRole("tab", { name: "Queue" }).click();
+    await page.getByLabel("Search contact").fill(contactName);
     const linha = page.locator('[data-testid="queue-row"]', { hasText: contactName });
     await expect(linha).toBeVisible({ timeout: PRAZO_SOB_CARGA });
     await page.screenshot({

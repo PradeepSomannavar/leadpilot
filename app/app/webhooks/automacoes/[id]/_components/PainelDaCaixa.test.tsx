@@ -39,7 +39,7 @@ import { PainelDasCondicoes } from "./PainelDaCaixa";
 
 const EVENTO = "lead.created";
 /** Campo curado do gatilho (`CURATED_FIELDS["lead.created"]`): rótulo conhecido. */
-const CAMPO = { field: "lead.title", rotulo: "Nome do lead" };
+const CAMPO = { field: "lead.title", rotulo: "Lead name" };
 
 function painel(linhas: LinhaDeCondicao[]) {
   return render(
@@ -82,16 +82,16 @@ describe("painel da caixa — operador sem valor não pede valor", () => {
   it.each(["is_empty", "is_not_empty"] as const)("não desenha o campo de valor em %s", (op) => {
     painel([{ field: CAMPO.field, op, value: "" }]);
 
-    expect(screen.queryByLabelText("Valor")).toBeNull();
+    expect(screen.queryByLabelText("Value")).toBeNull();
     // A LINHA continua na tela: o que sumiu foi o campo de valor, não a condição.
-    expect(screen.getByLabelText("Operador")).toBeTruthy();
-    expect(screen.getByLabelText("Campo")).toBeTruthy();
+    expect(screen.getByLabelText("Operator")).toBeTruthy();
+    expect(screen.getByLabelText("Field")).toBeTruthy();
   });
 
   it("continua desenhando o campo de valor para o operador que PEDE um valor", () => {
     painel([{ field: CAMPO.field, op: "eq", value: "Maria" }]);
 
-    expect((screen.getByLabelText("Valor") as HTMLInputElement).value).toBe("Maria");
+    expect((screen.getByLabelText("Value") as HTMLInputElement).value).toBe("Maria");
   });
 });
 

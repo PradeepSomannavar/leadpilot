@@ -230,7 +230,7 @@ describe("POST /api/v1/prospecting/importar", () => {
       repetida: false,
     });
     expect(data.recusadas).toEqual([
-      { linha: 3, telefone: null, codigo: "sem_telefone", motivo: "Sem telefone." },
+      { linha: 3, telefone: null, codigo: "sem_telefone", motivo: "No phone." },
     ]);
 
     expect(deps.importar).toHaveBeenCalledTimes(1);
@@ -318,7 +318,7 @@ describe("POST /api/v1/prospecting/importar", () => {
       linha: 2,
       telefone: null,
       codigo: "sem_telefone",
-      motivo: "Sem telefone.",
+      motivo: "No phone.",
     });
     expect(body.error.details.resumo.sem_telefone).toBe(1);
     expect(body.error.details.resumo.telefone_invalido).toBe(1);
@@ -381,13 +381,13 @@ describe("POST /api/v1/prospecting/importar — prévia", () => {
     expect(data.entram).toBe(0);
     expect(data.total_recusadas).toBe(3);
     expect(data.recusadas).toEqual([
-      { linha: 2, telefone: "+5511999990001", codigo: "contato_do_crm", motivo: "Já é contato do CRM." },
-      { linha: 3, telefone: null, codigo: "sem_telefone", motivo: "Sem telefone." },
+      { linha: 2, telefone: "+5511999990001", codigo: "contato_do_crm", motivo: "Already a CRM contact." },
+      { linha: 3, telefone: null, codigo: "sem_telefone", motivo: "No phone." },
       {
         linha: 4,
         telefone: "+5511999990003",
         codigo: "suprimido_lgpd",
-        motivo: "Excluído a pedido do titular (LGPD).",
+        motivo: "Deleted at the data subject's request (LGPD).",
       },
     ]);
     expect(data.resumo).toMatchObject({ contato_do_crm: 1, suprimido_lgpd: 1 });

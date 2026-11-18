@@ -99,7 +99,7 @@ function rodar(mensagem: string) {
     ok: true, tokenCount: 12, lgpd: { isAnonymized: false },
     context: {
       lead_id: ids.contact, conversation_id: ids.conversation, last_human_decision: null,
-      contact: { name: 'Cliente', phone: null, email: null, tags: [], is_blocked: false },
+      contact: { name: 'Client', phone: null, email: null, tags: [], is_blocked: false },
       messages: [{ direction: 'inbound', body: mensagem }],
     },
   });

@@ -66,15 +66,15 @@ export function CategoriasDePerda({
     const nome = nomeLimpo(nova);
     if (!nome) return;
     if (nome.length > MAX_CARACTERES_DA_CATEGORIA_DE_PERDA) {
-      setErro(t("Categoria longa demais."));
+      setErro(t("Category too long."));
       return;
     }
     if (categorias.includes(nome)) {
-      setErro(t("Esta categoria já existe neste funil."));
+      setErro(t("This category already exists in this pipeline."));
       return;
     }
     if (categorias.length >= MAX_CATEGORIAS_DE_PERDA) {
-      setErro(t("Limite de categorias deste funil atingido."));
+      setErro(t("This pipeline's category limit has been reached."));
       return;
     }
     setErro(null);
@@ -99,12 +99,12 @@ export function CategoriasDePerda({
       return;
     }
     if (!para || para.length > MAX_CARACTERES_DA_CATEGORIA_DE_PERDA) {
-      setErro(t("Categoria vazia ou longa demais."));
+      setErro(t("Category empty or too long."));
       limpar();
       return;
     }
     if (categorias.includes(para)) {
-      setErro(t("Esta categoria já existe neste funil."));
+      setErro(t("This category already exists in this pipeline."));
       limpar();
       return;
     }
@@ -121,10 +121,10 @@ export function CategoriasDePerda({
 
   return (
     <div className="space-y-1" data-testid="categorias-de-perda">
-      <Label className="text-xs">{t("Categorias de perda deste funil")}</Label>
+      <Label className="text-xs">{t("Loss categories for this pipeline")}</Label>
       <p className="text-xs text-muted-foreground">
         {t(
-          "Agrupa o relatório de perdas e o filtro do quadro. Esconder uma categoria não tira do grupo o motivo que já a usa.",
+          "Groups the loss report and the board filter. Hiding a category doesn't remove from the group a reason that already uses it.",
         )}
       </p>
       <div className="flex flex-wrap gap-2">
@@ -135,7 +135,7 @@ export function CategoriasDePerda({
             className="flex items-center gap-1 rounded-md border border-border px-2 py-1"
           >
             <Input
-              aria-label={`${t("Renomear categoria")} ${categoria}`}
+              aria-label={`${t("Rename category")} ${categoria}`}
               className="h-7 w-36 text-xs"
               value={rascunhos[categoria] ?? categoria}
               onChange={(e) =>
@@ -150,25 +150,25 @@ export function CategoriasDePerda({
               }}
             />
             <span className="text-xs text-muted-foreground">
-              {emUso[categoria] ? `${t("em uso")}: ${emUso[categoria]}` : t("sem uso")}
+              {emUso[categoria] ? `${t("in use")}: ${emUso[categoria]}` : t("unused")}
             </span>
             <Button
               type="button"
               variant="ghost"
               size="sm"
               className="h-7 px-2 text-xs"
-              aria-label={`${t("Esconder categoria")} ${categoria}`}
+              aria-label={`${t("Hide category")} ${categoria}`}
               onClick={() => esconder(categoria)}
             >
-              {t("Esconder")}
+              {t("Hide")}
             </Button>
           </div>
         ))}
       </div>
       <div className="flex items-center gap-2 pt-1">
         <Input
-          aria-label={t("Nova categoria")}
-          placeholder={t("Nova categoria")}
+          aria-label={t("New category")}
+          placeholder={t("New category")}
           className="h-8 w-56 text-xs"
           value={nova}
           onChange={(e) => setNova(e.target.value)}
@@ -180,7 +180,7 @@ export function CategoriasDePerda({
           }}
         />
         <Button type="button" variant="outline" size="sm" className="h-8 text-xs" onClick={acrescentar}>
-          {t("Acrescentar")}
+          {t("Add")}
         </Button>
       </div>
       {erro ? <p className="text-xs text-destructive">{erro}</p> : null}

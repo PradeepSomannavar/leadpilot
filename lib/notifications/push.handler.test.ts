@@ -35,7 +35,7 @@ vi.mock("./destinatarios-da-mensagem", () => ({
   carregarDestinatariosDaMensagem: (...args: unknown[]) => carregarDestinatariosMock(...args),
 }));
 vi.mock("@/lib/branding/saida", () => ({
-  marcaDaSaida: async () => ({ nome: "Marca" }),
+  marcaDaSaida: async () => ({ nome: "Branding" }),
 }));
 vi.mock("./web_push", () => ({
   // Referências indiretas de propósito: o factory do `vi.mock` é hoisted
@@ -180,11 +180,11 @@ describe("webPushInboundHandler", () => {
       // Grupo não tem regra própria de destinatário: o recorte é só a visibilidade.
       expect(soUsuarios).toBeUndefined();
       expect(payload).toMatchObject({
-        title: "Nova mensagem no grupo",
+        title: "New message in the group",
         href: "/app/inbox?id=conv-1",
       });
       // Nunca o desfecho do 1:1 ("Nova mensagem" quando não há nome de contato).
-      expect(payload.title).not.toBe("Nova mensagem");
+      expect(payload.title).not.toBe("New message");
       expect(enviarPushAoUsuarioMock).not.toHaveBeenCalled();
     });
 
@@ -321,7 +321,7 @@ describe("webPushInboundHandler", () => {
       const result = await webPushInboundHandler.handle(mencaoRow({ to_user_id: QUEM_VE }));
       expect(result.detail).toBe("sent:1");
       const payload = enviarPushAQuemVeAConversaMock.mock.calls[0]![2];
-      expect(payload.title).toBe("Você foi mencionado");
+      expect(payload.title).toBe("You were mentioned");
       expect(payload.body).toBe("dados do cliente");
     });
 
@@ -354,23 +354,23 @@ describe("webPushInboundHandler", () => {
 
     it("áudio diz 'Áudio' (nunca 'Mídia') no corpo e no corpo sem prévia", async () => {
       await webPushInboundHandler.handle(inbound({ type: "audio", body_preview: "legenda" }));
-      expect(enviarPushAQuemVeAConversaMock.mock.calls[0]![2]).toMatchObject({ body: "Áudio", corpoSemPrevia: "Áudio" });
+      expect(enviarPushAQuemVeAConversaMock.mock.calls[0]![2]).toMatchObject({ body: "Audio", corpoSemPrevia: "Audio" });
     });
 
     it("texto: a prévia no corpo e 'Nova mensagem' sem prévia", async () => {
       await webPushInboundHandler.handle(inbound({ type: "text", body_preview: "oi, tudo bem?" }));
       expect(enviarPushAQuemVeAConversaMock.mock.calls[0]![2]).toMatchObject({
         body: "oi, tudo bem?",
-        corpoSemPrevia: "Nova mensagem",
+        corpoSemPrevia: "New message",
       });
     });
 
     it("grupo: título fixo e o mesmo corpo sem prévia", async () => {
       await webPushInboundHandler.handle(grupoRow({ type: "image" }));
       expect(enviarPushAQuemVeAConversaMock.mock.calls[0]![2]).toMatchObject({
-        title: "Nova mensagem no grupo",
-        body: "Imagem",
-        corpoSemPrevia: "Imagem",
+        title: "New message in the group",
+        body: "Image",
+        corpoSemPrevia: "Image",
       });
     });
 

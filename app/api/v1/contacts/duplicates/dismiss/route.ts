@@ -60,21 +60,21 @@ export async function POST(req: NextRequest): Promise<Response> {
       userId: user.id,
     });
   } catch {
-    return fail("internal_error", "Não foi possível dispensar a sugestão agora.", 500, { requestId });
+    return fail("internal_error", "We couldn't dismiss the suggestion right now.", 500, { requestId });
   }
 
   if (!resultado.ok) {
     if (resultado.motivo === "nao_encontrado") {
       return fail(
         "not_found",
-        "Um dos contatos não está disponível — ele pode ter sido anonimizado ou já mesclado em outro.",
+        "One of the contacts isn't available — it may have been anonymized or already merged into another.",
         404,
         { requestId },
       );
     }
     return fail(
       "not_dismissable",
-      "Mesmo telefone, mesmo e-mail, mesmo CPF ou a mesma conta de WhatsApp não se dispensa: junte as fichas.",
+      "Same phone, same email, same tax ID (CPF) or the same WhatsApp account can't be dismissed: merge the records.",
       422,
       { requestId },
     );

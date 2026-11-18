@@ -327,7 +327,7 @@ describe("no layout — duas divisorias arrastáveis (#2579)", () => {
     janelaEm(500);
     montar();
     // A tela monta (a pergunta de sempre está lá), só a alça que não existe.
-    expect(await screen.findByText("Selecione uma conversa")).toBeInTheDocument();
+    expect(await screen.findByText("Select a conversation")).toBeInTheDocument();
     expect(screen.queryAllByRole("separator")).toEqual([]);
   });
 
@@ -512,7 +512,7 @@ describe("no layout — duas divisorias arrastáveis (#2579)", () => {
     });
     try {
       montar();
-      expect(await screen.findByText("Selecione uma conversa")).toBeInTheDocument();
+      expect(await screen.findByText("Select a conversation")).toBeInTheDocument();
       const lista = await alca(0);
       fireEvent.keyDown(lista, { key: "ArrowRight" });
       expect(lista).toHaveAttribute("aria-valuenow", String(272 + PASSO_TECLADO));

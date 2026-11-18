@@ -46,11 +46,11 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   try {
     raw = await req.json();
   } catch {
-    return fail("invalid_request", t("Body JSON inválido."), 400, { requestId });
+    return fail("invalid_request", t("Invalid JSON body."), 400, { requestId });
   }
   const parsed = bodySchema.safeParse(raw);
   if (!parsed.success) {
-    return fail("validation_failed", t("Informe o novo horário."), 422, {
+    return fail("validation_failed", t("Enter the new time."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });

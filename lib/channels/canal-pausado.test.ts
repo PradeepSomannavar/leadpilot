@@ -58,7 +58,7 @@ describe("o aviso de canal pausado", () => {
     expect(d.corpo).toContain("Ana Silva");
     expect(d.corpo).toContain(momentoDaPausa(AGORA));
     // A saída, não só o diagnóstico: quem lê precisa saber o que fazer.
-    expect(d.corpo).toContain("Conexões");
+    expect(d.corpo).toContain("Connections");
   });
 
   it("o corpo é EXATAMENTE canal + autor + horário — nada de PII de conversa", () => {

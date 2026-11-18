@@ -135,7 +135,7 @@ function montar(relacionados: unknown) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <LeadDossier open onOpenChange={() => undefined} lead={LEAD} pipelineId="funil-1" fieldDefs={[]} stageName="Novo" />
+      <LeadDossier open onOpenChange={() => undefined} lead={LEAD} pipelineId="funil-1" fieldDefs={[]} stageName="New" />
     </QueryClientProvider>,
   );
 }
@@ -180,8 +180,8 @@ describe("o dossiê mostra as conversas e ligações de todos os números (#3669
       return no as HTMLElement;
     });
     expect(ligacao.textContent).toContain("Comprador");
-    expect(ligacao.textContent).toContain("Feita");
-    expect(ligacao.textContent).toContain("Não atendida");
+    expect(ligacao.textContent).toContain("Made");
+    expect(ligacao.textContent).toContain("Not answered");
   });
 
   it("⭐ negócio SEM pessoa relacionada não ganha seção: nada a mais, nada a menos", async () => {
@@ -196,7 +196,7 @@ describe("o dossiê mostra as conversas e ligações de todos os números (#3669
     );
 
     expect(document.querySelector('[data-secao="numeros-do-negocio"]')).toBeNull();
-    expect(screen.queryByText("Conversas e ligações dos números")).not.toBeInTheDocument();
+    expect(screen.queryByText("Conversations and calls from the numbers")).not.toBeInTheDocument();
     // E a seção que já existia continua onde estava.
     expect(document.querySelector('[data-secao="contato"]')).not.toBeNull();
     expect(document.querySelector('[data-secao="linha-do-tempo"]')).not.toBeNull();

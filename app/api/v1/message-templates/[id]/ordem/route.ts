@@ -70,7 +70,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams): Promise<Re
 
   const parsed = moverTemplateSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return fail("validation_failed", t("Dados inválidos."), 422, {
+    return fail("validation_failed", t("Invalid data."), 422, {
       requestId,
       details: parsed.error.flatten().fieldErrors as Record<string, unknown>,
     });
@@ -100,15 +100,15 @@ export async function PUT(req: NextRequest, { params }: RouteParams): Promise<Re
   const atual = (lista ?? []) as Linha[];
 
   if (!atual.some((linha) => linha.id === id)) {
-    return fail("not_found", t("Template não encontrado."), 404, { requestId });
+    return fail("not_found", t("Template not found."), 404, { requestId });
   }
   // A régua de posse das mídias, aplicada ao vizinho que chega do cliente: ele
   // tem de estar na MESMA lista visível — de outra organização, ou pessoal de
   // quem este papel não lê, não está.
   if (depois_de !== null && !atual.some((linha) => linha.id === depois_de)) {
-    return fail("validation_failed", t("Dados inválidos."), 422, {
+    return fail("validation_failed", t("Invalid data."), 422, {
       requestId,
-      details: { depois_de: [t("Vizinho que não pertence a esta organização.")] },
+      details: { depois_de: [t("Neighbor that doesn't belong to this organization.")] },
     });
   }
 
@@ -156,7 +156,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams): Promise<Re
     // COMPARTILHADA): nada mudou, então nada é auditado nem respondido como
     // movido — a releitura de `finalizar` acharia a linha (ele a LÊ) e diria 200.
     if (!data) {
-      return fail("forbidden", t("Você não pode reordenar esta resposta rápida."), 403, {
+      return fail("forbidden", t("You can't reorder this quick reply."), 403, {
         requestId,
       });
     }
@@ -183,7 +183,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams): Promise<Re
   if (!atual.every(gravavel)) {
     return fail(
       "conflict",
-      t("Não foi possível reordenar a lista inteira. Recarregue a página."),
+      t("We couldn't reorder the whole list. Reload the page."),
       409,
       { requestId },
     );
@@ -210,7 +210,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams): Promise<Re
     if (!data) {
       return fail(
         "conflict",
-        t("Não foi possível reordenar a lista inteira. Recarregue a página."),
+        t("We couldn't reorder the whole list. Reload the page."),
         409,
         { requestId },
       );
@@ -243,7 +243,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams): Promise<Re
       .eq("organization_id", org.orgId)
       .maybeSingle();
     if (error || !data) {
-      return fail("not_found", t("Template não encontrado."), 404, { requestId });
+      return fail("not_found", t("Template not found."), 404, { requestId });
     }
     return ok(data, { requestId });
   }

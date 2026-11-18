@@ -140,11 +140,11 @@ export function NavHub({
                 id="hub-crm-orientacoes-instaladas"
                 className="text-xs font-medium tracking-wider text-muted-foreground uppercase"
               >
-                {traduzir("Orientações instaladas", locale)}
+                {traduzir("Installed guides", locale)}
               </h2>
               <p className="mt-1 text-xs text-muted-foreground">
                 {traduzir(
-                  "Guias adicionados depois da instalação, sem acesso aos dados do CRM.",
+                  "Guides added after installation, with no access to CRM data.",
                   locale,
                 )}
               </p>
@@ -153,7 +153,7 @@ export function NavHub({
               href="/app/extensions"
               className="text-xs font-medium text-accent underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:outline-hidden"
             >
-              {traduzir("Gerenciar extensões", locale)}
+              {traduzir("Manage extensions", locale)}
             </Link>
           </div>
 
@@ -167,11 +167,11 @@ export function NavHub({
               />
               <div>
                 <h3 className="text-sm font-semibold">
-                  {traduzir("Não foi possível conferir as orientações instaladas", locale)}
+                  {traduzir("Couldn't check the installed guides", locale)}
                 </h3>
                 <p className="mt-1 text-xs text-muted-foreground">
                   {traduzir(
-                    "Abra Extensões para tentar novamente e ver o estado registrado no servidor.",
+                    "Open Extensions to try again and see the state recorded on the server.",
                     locale,
                   )}
                 </p>
@@ -217,7 +217,7 @@ export function NavHub({
                           (guide.configuration.show_description &&
                             localize(contribution.description, locale).fallback) ? (
                             <p className="mt-1 text-[11px] text-warning-fg">
-                              {traduzir("Texto disponível em português.", locale)}
+                              {traduzir("Text available in Portuguese.", locale)}
                             </p>
                           ) : null}
                           <p className="mt-2 text-[11px] text-text-subtle">

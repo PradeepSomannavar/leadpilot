@@ -88,8 +88,8 @@ export function ActiveCallPanel() {
     call.status === "connected"
       ? formatarDuracao(duracaoExibida)
       : call.direction === "outbound"
-        ? t("Chamando…")
-        : t("Conectando…");
+        ? t("Calling…")
+        : t("Connecting…");
 
   /**
    * A linha que faltava — e a razão desta tela existir como está.
@@ -108,34 +108,34 @@ export function ActiveCallPanel() {
       // Abrir aqui sozinho trocaria a ponte do serviço de voz e emudeceria a aba
       // que ela está usando — então pergunta, com o botão.
       {
-        texto: t("O áudio desta ligação está em outra aba"),
+        texto: t("This call's audio is open in another tab"),
         grave: false,
-        ouvirAqui: t("Ouvir aqui"),
+        ouvirAqui: t("Listen here"),
       }
     : estadoDaMidia === "falhou"
       ? // Antes do "connected" também: o microfone é pedido no clique, com o
         // telefone ainda tocando, e dá tempo de corrigir antes de o cliente atender.
         {
-          texto: t("Não consegui abrir o áudio. Confira o microfone."),
+          texto: t("I couldn't open the audio. Check your microphone."),
           grave: true,
-          ouvirAqui: t("Tentar de novo"),
+          ouvirAqui: t("Try again"),
         }
       : call.status !== "connected" || estadoDaMidia === "com_audio"
         ? null
         : estadoDaMidia === "sem_rota"
           ? {
-              texto: t("Sem áudio: o canal de voz não abriu"),
+              texto: t("No audio: the voice channel didn't open"),
               grave: true,
-              ouvirAqui: t("Tentar de novo"),
+              ouvirAqui: t("Try again"),
             }
           : estadoDaMidia === "caiu"
-            ? { texto: t("O áudio caiu"), grave: true, ouvirAqui: t("Reconectar o áudio") }
-            : { texto: t("Abrindo o áudio…"), grave: false };
+            ? { texto: t("The audio dropped"), grave: true, ouvirAqui: t("Reconnect audio") }
+            : { texto: t("Opening audio…"), grave: false };
 
   return (
     <div
       role="region"
-      aria-label={t("Chamada em andamento")}
+      aria-label={t("Call in progress")}
       ref={ancora}
       // A posição no rodapé vem do contrato, não de uma classe escrita aqui: é
       // o mesmo número que a casca desconta (issue #1305). `right-4` continua
@@ -201,7 +201,7 @@ export function ActiveCallPanel() {
           onClick={toggleMute}
           disabled={call.status !== "connected"}
           aria-pressed={muted}
-          aria-label={muted ? t("Reativar microfone") : t("Silenciar microfone")}
+          aria-label={muted ? t("Turn microphone back on") : t("Mute microphone")}
         >
           {muted ? (
             <MicrophoneSlash size={16} weight="bold" aria-hidden />
@@ -216,7 +216,7 @@ export function ActiveCallPanel() {
           onClick={() => void hangUp()}
           disabled={encerrando}
           aria-busy={encerrando}
-          aria-label={t("Encerrar chamada")}
+          aria-label={t("End call")}
         >
           {encerrando ? (
             <CircleNotch size={16} weight="bold" className="animate-spin" aria-hidden />

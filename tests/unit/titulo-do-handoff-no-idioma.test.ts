@@ -12,8 +12,8 @@ import { describe, expect, it } from "vitest";
 import { traduzir } from "@/lib/i18n/dicionario";
 
 const TITULOS = [
-  { arquivo: "lib/ai/handoff/orchestrator.ts", titulo: "Atendimento automático parou — assumir a conversa" },
-  { arquivo: "lib/agent-engine/agent/human-handoff.ts", titulo: "Handoff humano solicitado — assumir a conversa" },
+  { arquivo: "lib/ai/handoff/orchestrator.ts", titulo: "Automatic support stopped — take over the conversation" },
+  { arquivo: "lib/agent-engine/agent/human-handoff.ts", titulo: "Human handoff requested — take over the conversation" },
 ];
 
 describe("título do aviso de passagem na Central", () => {
@@ -24,10 +24,5 @@ describe("título do aviso de passagem na Central", () => {
       expect(fonte).toMatch(new RegExp(`traduzir\\(\\s*['"]${escapado}['"]`));
     });
 
-    it(`"${titulo}" tem tradução para espanhol`, () => {
-      const es = traduzir(titulo, "es");
-      expect(es).not.toBe(titulo);
-      expect(es).not.toMatch(/\b(assumir|atendimento|conversa)\b/);
-    });
   }
 });

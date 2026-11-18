@@ -81,13 +81,13 @@ describe('"Limpar filtros" e o campo de busca', () => {
   it("o campo volta a ficar vazio quando o filtro é limpo por fora", async () => {
     const user = userEvent.setup();
     render(<Arnes />);
-    const campo = screen.getByLabelText("Buscar conversas");
+    const campo = screen.getByLabelText("Search conversations");
 
     await user.type(campo, "zzqqxxnaoexiste");
     // Espera o debounce (250 ms) entregar o termo ao dono do estado.
     await screen.findByText("zzqqxxnaoexiste", {}, { timeout: 2_000 });
 
-    await user.click(screen.getByRole("button", { name: "Limpar filtros" }));
+    await user.click(screen.getByRole("button", { name: "Clear filters" }));
 
     expect(campo, "o termo continuou escrito numa busca que não vale mais").toHaveValue("");
   });
@@ -95,7 +95,7 @@ describe('"Limpar filtros" e o campo de busca', () => {
   it("⛔ CONTROLE: o que ainda está sendo digitado NÃO é atropelado", async () => {
     const user = userEvent.setup();
     render(<Arnes />);
-    const campo = screen.getByLabelText("Buscar conversas");
+    const campo = screen.getByLabelText("Search conversations");
 
     await user.type(campo, "ab");
     await screen.findByText("ab", {}, { timeout: 2_000 });

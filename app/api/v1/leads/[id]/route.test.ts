@@ -32,7 +32,7 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
 vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
 vi.mock("../_handler", () => ({
-  updateLeadHandler: vi.fn(async () => ({ id: "l-1", title: "Atualizado" })),
+  updateLeadHandler: vi.fn(async () => ({ id: "l-1", title: "Updated" })),
 }));
 
 vi.mock("@/lib/mcp/auth", async () => {
@@ -68,7 +68,7 @@ function sessaoOk(): void {
     full_name: null,
     avatar_url: null,
     is_platform_admin: false,
-    idioma: "pt-BR" as const,
+    idioma: "en" as const,
     organizations: [{ organization_id: ORG_ID, organization_name: "Org", role: "agent" }],
   };
   vi.mocked(requireRole).mockResolvedValue({

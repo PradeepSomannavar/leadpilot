@@ -15,22 +15,22 @@ export function NiveisDaOrigem({ origem }: { origem: OrigemDoContato }) {
   const t = useT();
   return (
     <>
-      <NivelDaOrigem rotulo={t("Campanha")} valor={origem.campanha} />
+      <NivelDaOrigem rotulo={t("Campaign")} valor={origem.campanha} />
       <NivelDaOrigem
-        rotulo={origem.googleAds ? t("Grupo de anúncios") : t("Conjunto")}
+        rotulo={origem.googleAds ? t("Ad group") : t("Ad set")}
         valor={origem.conjunto}
       />
-      <NivelDaOrigem rotulo={t("Anúncio")} valor={origem.anuncio} />
-      <NivelDaOrigem rotulo={t("Palavra-chave")} valor={origem.palavraChave} />
-      <NivelDaOrigem rotulo={t("Conta do Google Ads")} valor={origem.contaGoogle} />
-      <NivelDaOrigem rotulo={t("Posicionamento")} valor={origem.posicionamento} />
+      <NivelDaOrigem rotulo={t("Ad")} valor={origem.anuncio} />
+      <NivelDaOrigem rotulo={t("Keyword")} valor={origem.palavraChave} />
+      <NivelDaOrigem rotulo={t("Google Ads account")} valor={origem.contaGoogle} />
+      <NivelDaOrigem rotulo={t("Placement")} valor={origem.posicionamento} />
       {origem.semPosicionamentoDeAnuncio && (
         <div>
           <dt className="text-xs uppercase text-muted-foreground">
-            {t("Posicionamento")}
+            {t("Placement")}
           </dt>
           <dd className="mt-1 text-sm text-muted-foreground">
-            {t("A plataforma não informa o posicionamento de cada clique em anúncio.")}
+            {t("The platform doesn't report the placement of each ad click.")}
           </dd>
         </div>
       )}

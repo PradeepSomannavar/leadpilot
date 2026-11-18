@@ -48,14 +48,14 @@ function SeletorComEquipe({
           "h-8 min-w-0 flex-1 rounded-full border-transparent bg-surface-elevated px-3 text-xs shadow-none",
           value != null && "border-accent bg-accent-soft text-accent",
         )}
-        aria-label={t("Filtrar por atendente")}
+        aria-label={t("Filter by agent")}
       >
-        <SelectValue placeholder={t("Todos os atendentes")} />
+        <SelectValue placeholder={t("All agents")} />
       </SelectTrigger>
       <SelectContent>
-        <SelectItem value="all">{t("Todos os atendentes")}</SelectItem>
+        <SelectItem value="all">{t("All agents")}</SelectItem>
         {foraDaLista && value != null && (
-          <SelectItem value={value}>{t("Atendente removido")}</SelectItem>
+          <SelectItem value={value}>{t("Agent removed")}</SelectItem>
         )}
         {membros.map((m) => (
           <SelectItem key={m.user_id} value={m.user_id}>

@@ -66,7 +66,7 @@ export async function GET(): Promise<Response> {
     .order("created_at", { ascending: false });
 
   if (error) {
-    return fail("internal_error", "Erro ao listar credentials.", 500, { requestId });
+    return fail("internal_error", "Error listing credentials.", 500, { requestId });
   }
   return ok(data ?? [], { requestId });
 }
@@ -85,12 +85,12 @@ export async function POST(req: NextRequest): Promise<Response> {
   try {
     rawBody = await req.json();
   } catch {
-    return fail("invalid_request", t("Body JSON inválido."), 400, { requestId });
+    return fail("invalid_request", t("Invalid JSON body."), 400, { requestId });
   }
 
   const parsed = createSchema.safeParse(rawBody);
   if (!parsed.success) {
-    return fail("validation_failed", t("Campos inválidos."), 422, {
+    return fail("validation_failed", t("Invalid fields."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });
@@ -104,7 +104,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (provider === "custom" && baseUrl === "") {
     return fail(
       "validation_failed",
-      t("Informe o endereço (base URL) do provedor personalizado."),
+      t("Enter the custom provider's address (base URL)."),
       422,
       { requestId },
     );
@@ -112,7 +112,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (baseUrl !== "" && !/^https?:\/\//i.test(baseUrl)) {
     return fail(
       "validation_failed",
-      t("O endereço (base URL) precisa começar com http:// ou https://."),
+      t("The address (base URL) needs to start with http:// or https://."),
       422,
       { requestId },
     );
@@ -124,7 +124,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (provider !== "custom" && baseUrl !== "") {
     return fail(
       "validation_failed",
-      t("Só o provedor personalizado aceita um endereço (base URL) próprio."),
+      t("Only the custom provider accepts its own address (base URL)."),
       422,
       { requestId },
     );
@@ -149,7 +149,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     if (guardado.motivo === "label_em_uso") {
       return fail(
         "label_already_used",
-        t("Já existe uma chave deste provedor com este nome. Dê outro nome a ela."),
+        t("A key from this provider with this name already exists. Give it a different name."),
         409,
         { requestId },
       );
@@ -157,7 +157,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     if (guardado.motivo === "assinatura_so_pelo_login") {
       return fail("validation_failed", t(MENSAGEM_ASSINATURA_SO_PELO_LOGIN), 422, { requestId });
     }
-    return fail("internal_error", "Erro ao criar credential.", 500, { requestId });
+    return fail("internal_error", "Error creating credential.", 500, { requestId });
   }
 
   // A resposta continua saindo da view segura: ela é quem garante que nenhum

@@ -179,7 +179,7 @@ function renderTela(podeEditar = true) {
 async function abrirQuadro(podeEditar = true) {
   renderTela(podeEditar);
   await waitFor(() => expect(fetchEspiao).toHaveBeenCalled());
-  await userEvent.click(screen.getByRole("button", { name: "Quadro" }));
+  await userEvent.click(screen.getByRole("button", { name: "Board" }));
   const quadro = await screen.findByTestId("tarefas-quadro");
   await waitFor(() => expect(dnd.onDragEnd).not.toBeNull());
   return quadro;
@@ -210,9 +210,9 @@ describe("Tarefas — visão em quadro", () => {
     renderTela();
     await waitFor(() => expect(fetchEspiao).toHaveBeenCalled());
 
-    expect(screen.getByRole("button", { name: "Lista" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Calendário" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Quadro" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "List" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Calendar" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Board" })).toBeTruthy();
   });
 
   it("o quadro mostra uma coluna por situação, com cada tarefa na sua", async () => {
@@ -239,7 +239,7 @@ describe("Tarefas — visão em quadro", () => {
   });
 
   it("⭐ arrastar o cartão grava a situação nova — e SÓ ela", async () => {
-    doQuadro = [tarefa({ id: "t-1", status: "pending", title: "Ligar de volta" })];
+    doQuadro = [tarefa({ id: "t-1", status: "pending", title: "Call back" })];
     await abrirQuadro();
 
     await arrastar("pending", "in_progress");
@@ -319,7 +319,7 @@ describe("Tarefas — visão em quadro", () => {
     await waitFor(() => expect(fetchEspiao).toHaveBeenCalled());
     const antes = urls().length;
 
-    await userEvent.click(screen.getByRole("button", { name: "Quadro" }));
+    await userEvent.click(screen.getByRole("button", { name: "Board" }));
     await screen.findByTestId("tarefas-quadro");
 
     // Abrir o quadro faz UMA busca — e ela carrega o teto de 200 no fio. A
@@ -341,7 +341,7 @@ describe("Tarefas — visão em quadro", () => {
 
     expect(
       screen.getByText(
-        "Só as primeiras tarefas aparecem aqui — use os filtros para ver as demais.",
+        "Only the first tasks show up here — use the filters to see the rest.",
       ),
     ).toBeTruthy();
   });
@@ -351,7 +351,7 @@ describe("Tarefas — visão em quadro", () => {
 
     expect(
       screen.queryByText(
-        "Só as primeiras tarefas aparecem aqui — use os filtros para ver as demais.",
+        "Only the first tasks show up here — use the filters to see the rest.",
       ),
     ).toBeNull();
   });
@@ -377,10 +377,10 @@ describe("Tarefas — visão em quadro", () => {
   it("no quadro o filtro de situação não aparece: as colunas SÃO as situações", async () => {
     renderTela();
     await waitFor(() => expect(fetchEspiao).toHaveBeenCalled());
-    expect(screen.getByRole("combobox", { name: "Situação" })).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "Status" })).toBeTruthy();
 
-    await userEvent.click(screen.getByRole("button", { name: "Quadro" }));
-    await waitFor(() => expect(screen.queryByRole("combobox", { name: "Situação" })).toBeNull());
+    await userEvent.click(screen.getByRole("button", { name: "Board" }));
+    await waitFor(() => expect(screen.queryByRole("combobox", { name: "Status" })).toBeNull());
   });
 });
 
@@ -394,10 +394,10 @@ describe("Tarefas — Lista e Calendário continuam como estavam", () => {
     // O controle positivo: a lista usa uma carga só, sem o limite do quadro.
     expect(urls().every((u) => !u.includes(`limite=${LIMITE_DO_QUADRO}`))).toBe(true);
 
-    await userEvent.click(screen.getByRole("button", { name: "Quadro" }));
+    await userEvent.click(screen.getByRole("button", { name: "Board" }));
     await screen.findByTestId("tarefas-quadro");
 
-    await userEvent.click(screen.getByRole("button", { name: "Lista" }));
+    await userEvent.click(screen.getByRole("button", { name: "List" }));
     await waitFor(() =>
       expect(screen.getByTestId("tarefas-lista").className).not.toContain("md:hidden"),
     );
@@ -408,7 +408,7 @@ describe("Tarefas — Lista e Calendário continuam como estavam", () => {
     renderTela();
     await waitFor(() => expect(fetchEspiao).toHaveBeenCalled());
 
-    await userEvent.click(screen.getByRole("button", { name: "Calendário" }));
+    await userEvent.click(screen.getByRole("button", { name: "Calendar" }));
     const calendario = await screen.findByTestId("tarefas-calendario");
     expect(calendario.className).toContain("md:block");
     expect(screen.getByTestId("tarefas-lista").className).toContain("md:hidden");

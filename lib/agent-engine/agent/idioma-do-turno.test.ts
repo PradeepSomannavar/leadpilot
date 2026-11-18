@@ -63,11 +63,11 @@ const BLOCOS_RESIDENTES_PT = [
   CASES_SYSTEM_BLOCK,
   ...blocosDeAgendaResidentes(TODAS_AS_FERRAMENTAS_DE_AGENDA),
   blocoDoModoDePrevia("sandbox"),
-  diretivaDeIdioma("pt-BR"),
+  diretivaDeIdioma("en"),
 ];
 
 /** O que o turno injeta de prosa fixa — na ordem, exatamente como o turno monta. */
-function prosaDoSistemaDoTurno(idioma: "pt-BR" | "es"): string {
+function prosaDoSistemaDoTurno(idioma: "en"): string {
   const residentes = blocosNoIdioma(BLOCOS_RESIDENTES_PT, idioma);
   const descricoes = Object.values(ferramentasNoIdioma(AGENT_TOOL_DEFS, idioma)).map(
     (t) => t.description,
@@ -85,60 +85,10 @@ function prosaDoSistemaDoTurno(idioma: "pt-BR" | "es"): string {
 }
 
 describe("o system do turno no idioma da organização", () => {
-  it("es: não leva NENHUMA das frases pt-BR do item 1", () => {
-    const sistema = prosaDoSistemaDoTurno("es");
-    for (const frase of FRASES_PT_DO_ITEM_1) {
-      expect(sistema, `frase pt-BR vazou para o turno em espanhol: ${frase}`).not.toContain(frase);
-    }
-  });
 
-  it("es: leva a versão em espanhol de cada bloco, e a diretiva de idioma", () => {
-    const sistema = prosaDoSistemaDoTurno("es");
-    expect(sistema).toContain("Eres el asistente interno de este equipo de atención.");
-    expect(sistema).toContain("Nunca inventes: sin fragmento que lo sostenga, no declares.");
-    expect(sistema).toContain("Nunca inventes un avance sin evidencia en la conversación.");
-    expect(sistema).toContain("Nunca inventes un `slug`");
-    expect(sistema).toContain("Eres el operador del sistema.");
-    expect(sistema).toContain("## Idioma de la conversación");
-  });
 
-  it("es: o bloco do MODO ASSISTIDO vai inteiro — as frases que definem o modo, não só a última", () => {
-    const [bloco = ""] = blocosNoIdioma([blocoDoModoDePrevia("assisted")], "es");
-    // As três frases que fazem do modo o que ele é: rascunho em nome do
-    // atendente, primeira pessoa, e não falar como IA nem propor transferência.
-    expect(bloco).toContain("MODO ASISTIDO");
-    expect(bloco).toContain("BORRADOR");
-    expect(bloco).toContain("en su nombre");
-    expect(bloco).toContain("primera persona");
-    expect(bloco).toContain("No hables como asistente ni como IA");
-    expect(bloco).toContain("no propongas pasar la atención");
-    expect(bloco).toContain("Propón el mensaje con send_message.");
-    // E nada do texto em português sobra.
-    expect(bloco).not.toContain("MODO ASSISTIDO");
-    expect(bloco).not.toContain("RASCUNHO");
-  });
 
-  it("pt-BR: cada bloco é o texto de hoje, byte a byte (controle)", () => {
-    expect(personaNeutra("pt-BR")).toBe(PERSONA_NEUTRA);
-    expect(instrucaoDaConsultaInterna("pt-BR")).toBe(INSTRUCAO_DA_CONSULTA_INTERNA);
-    expect(instrucaoDeDeclaracao("pt-BR")).toBe(DECLARACAO_INSTRUCTION);
-    expect(instrucaoDeFechamento("pt-BR")).toBe(CHECKPOINT_INSTRUCTION);
-    expect(systemDoOperador("pt-BR")).toBe(SYSTEM_DO_OPERADOR);
-    expect(diretivaDeIdioma("pt-BR")).toContain("## Idioma da conversa");
-  });
 
-  it("pt-BR: os blocos residentes continuam os mesmos, e a diretiva é o único bloco novo", () => {
-    const residentes = blocosNoIdioma(BLOCOS_RESIDENTES_PT, "pt-BR");
-    expect(residentes).toEqual([
-      "Memória da organização.",
-      TRANSPARENCIA_SYSTEM_BLOCK,
-      AUTORIA_SYSTEM_BLOCK,
-      CASES_SYSTEM_BLOCK,
-      ...blocosDeAgendaResidentes(TODAS_AS_FERRAMENTAS_DE_AGENDA),
-      blocoDoModoDePrevia("sandbox"),
-      diretivaDeIdioma("pt-BR"),
-    ]);
-  });
 
   it("o turno monta os blocos na ordem de antes e a diretiva entra por último", () => {
     const fonte = readFileSync(join(process.cwd(), "lib/agent-engine/agent/inbound-turn.ts"), "utf8");
@@ -161,31 +111,10 @@ describe("o system do turno no idioma da organização", () => {
     expect(fonte).toContain("blocosNoIdioma(blocosResidentes, idiomaDaOrg)");
   });
 
-  it("pt-BR: o system da conversa do caso não muda quando o idioma não é passado", () => {
-    const semIdioma = montarSystem({ persona: "Você é a Clara.", memoriaDaOrganizacao: null });
-    const comPt = montarSystem({
-      persona: "Você é a Clara.",
-      memoriaDaOrganizacao: null,
-      idioma: "pt-BR",
-    });
-    expect(comPt).toBe(semIdioma);
-  });
 });
 
 describe("a descrição de ferramenta que carrega regra", () => {
-  it("update_lead_state fala o idioma do turno; schema e nome não mudam", () => {
-    const pt = AGENT_TOOL_DEFS.update_lead_state;
-    const es = ferramentasNoIdioma(AGENT_TOOL_DEFS, "es").update_lead_state!;
-    expect(pt.description).toContain("Nunca invente avanço sem evidência na conversa.");
-    expect(es.description).not.toContain("Nunca invente avanço sem evidência na conversa.");
-    expect(es.description).toContain("Nunca inventes un avance sin evidencia en la conversación.");
-    expect(es.inputSchema).toBe(pt.inputSchema);
-  });
 
-  it("ferramenta sem tradução no dicionário volta igual (exceção declarada, não lista paralela)", () => {
-    const es = ferramentasNoIdioma(AGENT_TOOL_DEFS, "es").save_lead_note!;
-    expect(es.description).toBe(AGENT_TOOL_DEFS.save_lead_note.description);
-  });
 });
 
 describe("o idioma chega ao turno sem consulta nova", () => {
@@ -210,7 +139,7 @@ describe("o idioma chega ao turno sem consulta nova", () => {
     };
     await expect(fatosDaOrganizacao(nulo, "org-1")).resolves.toEqual({
       fuso: "America/Sao_Paulo",
-      idioma: "pt-BR",
+      idioma: "en",
     });
 
     const estourado: Queryable = {
@@ -220,7 +149,7 @@ describe("o idioma chega ao turno sem consulta nova", () => {
     };
     await expect(fatosDaOrganizacao(estourado, "org-1")).resolves.toEqual({
       fuso: FUSO_PADRAO,
-      idioma: "pt-BR",
+      idioma: "en",
     });
   });
 

@@ -330,7 +330,7 @@ export function supabaseSendLedger(db: SupabaseClient): LedgerStore {
  * compromissos na Agenda."), e a tradução mora lá.
  */
 export const MOTIVO_DO_VETO_DA_TRAVA_DE_REPETICAO =
-  "A trava de repetição (anti-ban) segurou este envio: o mesmo texto já saiu {n} vez(es) por este número. Varie o texto antes de reenviar.";
+  "The repetition safeguard (anti-ban) held this send: the same text has already gone out {n} time(s) from this number. Vary the text before resending.";
 
 /** O motivo de sempre, para toda causa de não-envio que não é a trava de repetição. */
 export const MOTIVO_DO_PASSO_SEM_ENVIO =

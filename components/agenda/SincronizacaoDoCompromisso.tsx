@@ -54,7 +54,7 @@ export function SincronizacaoDoCompromisso({
   }
   const period = (value: GoogleConflict["local"]) =>
     value.cancelled
-      ? t("Cancelado")
+      ? t("Canceled")
       : new Intl.DateTimeFormat(locale, {
           timeZone: value.time_zone,
           dateStyle: "short",
@@ -62,22 +62,22 @@ export function SincronizacaoDoCompromisso({
         }).formatRange(new Date(value.starts_at), new Date(value.ends_at));
   const c = sync.conflict;
   return (
-    <section className="space-y-2 rounded-md border p-3" aria-label={t("Sincronização Google")}>
-      <h3 className="text-sm font-medium">{t("Sincronização Google")}</h3>
+    <section className="space-y-2 rounded-md border p-3" aria-label={t("Google sync")}>
+      <h3 className="text-sm font-medium">{t("Google sync")}</h3>
       <p className="text-sm">
         {t(
-          sync.configured === false ? "Somente no CRM" : c
-            ? "Este compromisso precisa de uma decisão de sincronização."
+          sync.configured === false ? "CRM only" : c
+            ? "This appointment needs a sync decision."
             : sync.pending
-              ? "Há alterações aguardando sincronização."
+              ? "There are changes waiting to sync."
               : sync.synced_at
-                ? "Alterações sincronizadas."
-                : "Ainda não publicado no Google.",
+                ? "Changes synced."
+                : "Not yet published on Google.",
         )}
       </p>
       {sync.synced_at && (
         <p className="text-xs text-muted-foreground">
-          {t("Última sincronização")}:{" "}
+          {t("Last sync")}:{" "}
           {new Intl.DateTimeFormat(locale, { dateStyle: "short", timeStyle: "short" }).format(
             new Date(sync.synced_at),
           )}
@@ -91,23 +91,23 @@ export function SincronizacaoDoCompromisso({
       {c && (
         <div className="space-y-2 text-sm" role="alert">
           <p>
-            {t("Aqui")}: {period(c.local)}
+            {t("Here")}: {period(c.local)}
           </p>
           <p>
-            {t("No Google")}:{" "}
-            {c.remote ? period(c.remote) : t("Evento indisponível ou incompatível")}
+            {t("On Google")}:{" "}
+            {c.remote ? period(c.remote) : t("Event unavailable or incompatible")}
           </p>
           {!!c.groups.length && (
             <p>
               {t(
-                "A publicação também substituiria campos alterados no Google. Revise antes de continuar.",
+                "Publishing would also overwrite fields changed on Google. Review before continuing.",
               )}
             </p>
           )}
           {["outcome", "series", "identity", "missing"].includes(c.reason) && (
             <p>
               {t(
-                "Preservamos o histórico daqui. Revise o evento no Google ou crie outro compromisso pela Agenda.",
+                "We preserved the history from here. Review the event on Google or create another appointment from Calendar.",
               )}
             </p>
           )}
@@ -120,7 +120,7 @@ export function SincronizacaoDoCompromisso({
                   disabled={busy || !!c.resolution}
                 >
                   {t(
-                    c.remote?.cancelled ? "Usar cancelamento do Google" : "Usar horário do Google",
+                    c.remote?.cancelled ? "Use Google's cancellation" : "Use Google's time",
                   )}
                 </Button>
               )}
@@ -130,7 +130,7 @@ export function SincronizacaoDoCompromisso({
                   onClick={() => void decide("local")}
                   disabled={busy || !!c.resolution}
                 >
-                  {t(c.groups.length ? "Publicar alteração daqui" : "Manter horário daqui")}
+                  {t(c.groups.length ? "Publish the change from here" : "Keep the time from here")}
                 </Button>
               )}
               {!!c.groups.length && (
@@ -139,7 +139,7 @@ export function SincronizacaoDoCompromisso({
                   onClick={() => void decide("preserve_remote")}
                   disabled={busy || !!c.resolution}
                 >
-                  {t("Preservar campos do Google")}
+                  {t("Preserve Google's fields")}
                 </Button>
               )}
             </div>
@@ -151,17 +151,17 @@ export function SincronizacaoDoCompromisso({
         c?.resolution) && (
         <p className="text-xs">
           {t(
-            "Decisão registrada. O Google será relido antes de aplicar; mudanças novas exigem outra decisão.",
+            "Decision recorded. Google will be re-read before applying it; new changes require another decision.",
           )}
         </p>
       )}
       {!c && sync.can_resolve && (sync.error || sync.pending) && (
         <Button variant="outline" onClick={() => void decide("retry")} disabled={busy}>
-          {t("Tentar sincronizar novamente")}
+          {t("Try syncing again")}
         </Button>
       )}
       <Link href="/app/settings/tenant/agenda" className="block text-xs underline">
-        {t("Configurar suas agendas")}
+        {t("Configure your calendars")}
       </Link>
     </section>
   );

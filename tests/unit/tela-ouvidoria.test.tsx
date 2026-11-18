@@ -531,7 +531,7 @@ describe("a tela da ouvidoria", () => {
     render(await OuvidoriaPage({ searchParams: Promise.resolve({}) }));
 
     expect(screen.getByText(MAN_A.protocolo)).toBeInTheDocument();
-    expect(screen.getByText("Recebida")).toBeInTheDocument();
+    expect(screen.getByText("Received")).toBeInTheDocument();
     // O relato é do DETALHE: a lista carrega 25 linhas e nenhum texto.
     expect(screen.queryByText(MAN_A.texto)).toBeNull();
   });
@@ -563,21 +563,21 @@ describe("a tela da ouvidoria", () => {
     expect(screen.getByText(MAN_A.protocolo)).toBeInTheDocument();
     // O formulário de status é oferecido com a etapa seguinte — nunca com o
     // salto, que a action recusaria.
-    expect(screen.getByRole("heading", { name: "Mudar status" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Em análise" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Concluída" })).toBeNull();
+    expect(screen.getByRole("heading", { name: "Change status" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Under review" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Completed" })).toBeNull();
   });
 
   it("a chave de receber manifestações mostra o estado gravado na empresa", async () => {
     prepararBancos({ leitura: { manifestacoes: [], organizationSettings: { ouvidoria: { ativa: true } } } });
     render(await OuvidoriaPage({ searchParams: Promise.resolve({}) }));
-    expect(screen.getByRole("switch", { name: "Receber manifestações nesta empresa" })).toBeChecked();
+    expect(screen.getByRole("switch", { name: "Receive submissions in this company" })).toBeChecked();
   });
 
   it("sem a chave gravada, receber manifestações aparece desligado", async () => {
     prepararBancos({ leitura: { manifestacoes: [] } });
     render(await OuvidoriaPage({ searchParams: Promise.resolve({}) }));
-    expect(screen.getByRole("switch", { name: "Receber manifestações nesta empresa" })).not.toBeChecked();
+    expect(screen.getByRole("switch", { name: "Receive submissions in this company" })).not.toBeChecked();
   });
 
   it("detalhe de outra organização: 'não encontrada' e o relato não aparece", async () => {
@@ -585,7 +585,7 @@ describe("a tela da ouvidoria", () => {
 
     render(await ManifestacaoPage({ params: Promise.resolve({ id: MAN_B.id }) }));
 
-    expect(screen.getByText("Manifestação não encontrada.")).toBeInTheDocument();
+    expect(screen.getByText("Submission not found.")).toBeInTheDocument();
     expect(screen.queryByText(MAN_B.texto)).toBeNull();
   });
 });

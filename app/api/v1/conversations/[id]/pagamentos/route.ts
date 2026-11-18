@@ -74,7 +74,7 @@ export async function POST(req: NextRequest, ctx: Contexto) {
   // Depois da autorização: quem não pode registrar recebe a recusa do papel,
   // não a validação do id.
   if (!z.string().uuid().safeParse(conversationId).success) {
-    return fail("validation_failed", t("Conversa inválida."), 400, { requestId });
+    return fail("validation_failed", t("Invalid conversation."), 400, { requestId });
   }
 
   const admin = createAdminClient();
@@ -84,7 +84,7 @@ export async function POST(req: NextRequest, ctx: Contexto) {
 
   const corpo = corpoSchema.safeParse(await req.json().catch(() => ({})));
   if (!corpo.success) {
-    return fail("validation_failed", t("Pedido inválido."), 400, {
+    return fail("validation_failed", t("Invalid request."), 400, {
       requestId,
       details: corpo.error.flatten(),
     });
@@ -95,7 +95,7 @@ export async function POST(req: NextRequest, ctx: Contexto) {
   // recebimento ficaria pendente para sempre com cara de que vai confirmar.
   const base = env.NEXT_PUBLIC_APP_URL ?? "";
   if (urlDoAviso(base, d.provedor, "00000000-0000-4000-8000-000000000000", "x") === null) {
-    return fail("unavailable", t("Esta instalação não tem um endereço público https para receber o aviso de pagamento."), 503, {
+    return fail("unavailable", t("This installation has no public https address to receive the payment notice."), 503, {
       requestId,
       details: { falta: "NEXT_PUBLIC_APP_URL" },
     });
@@ -117,9 +117,9 @@ export async function POST(req: NextRequest, ctx: Contexto) {
       organization_id: authz.org.orgId,
       codigo: erroDaLeitura.code ?? null,
     });
-    return fail("internal_error", t("Não foi possível ler a conversa."), 500, { requestId });
+    return fail("internal_error", t("Couldn't read the conversation."), 500, { requestId });
   }
-  if (!visivel) return fail("not_found", t("Conversa não encontrada."), 404, { requestId });
+  if (!visivel) return fail("not_found", t("Conversation not found."), 404, { requestId });
 
   const r = await registrarRecebimento(admin, {
     organizationId: authz.org.orgId,

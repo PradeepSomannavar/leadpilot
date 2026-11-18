@@ -39,7 +39,7 @@ const CTX: HandlerCtx = {
   organization_id: ORG,
   actor: { type: "user", id: ATOR, role: "manager" },
   requestId: "req-3495",
-  idioma: "pt-BR",
+  idioma: "en",
 };
 
 const ALFA = "12ABC34501DE35";

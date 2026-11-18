@@ -85,7 +85,7 @@ export function BarraDeAcoesEmLote({
 
   const confirmarTransferencia = () => {
     if (!destino) {
-      toast.error(t("Escolha para quem transferir."));
+      toast.error(t("Choose who to transfer to."));
       return;
     }
     onTransferir(destino, motivo.trim() || undefined);
@@ -98,13 +98,13 @@ export function BarraDeAcoesEmLote({
     <div
       className="flex flex-wrap items-center gap-1.5 border-b border-border bg-surface-elevated px-3 py-2"
       role="toolbar"
-      aria-label={t("Ações em lote")}
+      aria-label={t("Bulk actions")}
       data-testid="barra-de-acoes-em-lote"
     >
       <span className="mr-1 text-xs font-medium text-foreground">
         {quantidade === 1
-          ? t("1 conversa selecionada")
-          : `${quantidade} ${t("conversas selecionadas")}`}
+          ? t("1 conversation selected")
+          : `${quantidade} ${t("conversations selected")}`}
       </span>
       <Button
         size="sm"
@@ -113,7 +113,7 @@ export function BarraDeAcoesEmLote({
         onClick={onFechar}
         data-testid="lote-fechar"
       >
-        {t("Fechar")}
+        {t("Close")}
       </Button>
       <Button
         size="sm"
@@ -122,33 +122,33 @@ export function BarraDeAcoesEmLote({
         onClick={onMarcarComoLida}
         data-testid="lote-marcar-como-lida"
       >
-        {t("Marcar como lida")}
+        {t("Mark as read")}
       </Button>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button size="sm" variant="outline" disabled={pendente}>
-            {t("Mais ações")}
+            {t("More actions")}
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start">
-          <DropdownMenuLabel>{t("Ações em lote")}</DropdownMenuLabel>
+          <DropdownMenuLabel>{t("Bulk actions")}</DropdownMenuLabel>
           <DropdownMenuItem
             onSelect={onArquivar}
             data-testid="lote-arquivar"
           >
             <Archive size={14} className="mr-2" aria-hidden />
-            {t("Arquivar")}
+            {t("Archive")}
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={onPausarIa} data-testid="lote-pausar-ia">
             <Pause size={14} className="mr-2" aria-hidden />
-            {t("Pausar IA")}
+            {t("Pause AI")}
           </DropdownMenuItem>
           <DropdownMenuItem
             onSelect={onDevolverAoAutomatico}
             data-testid="lote-devolver-ao-automatico"
           >
             <Robot size={14} className="mr-2" aria-hidden />
-            {t("Devolver ao automático")}
+            {t("Return to automatic")}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem
@@ -156,7 +156,7 @@ export function BarraDeAcoesEmLote({
             data-testid="lote-transferir"
           >
             <ArrowRight size={14} className="mr-2" aria-hidden />
-            {t("Transferir para…")}
+            {t("Transfer to…")}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -165,7 +165,7 @@ export function BarraDeAcoesEmLote({
         variant="ghost"
         onClick={onLimpar}
         className="ml-auto"
-        aria-label={t("Limpar seleção")}
+        aria-label={t("Clear selection")}
         data-testid="lote-limpar"
       >
         <X size={14} aria-hidden />
@@ -185,19 +185,19 @@ export function BarraDeAcoesEmLote({
           <DialogHeader>
             <DialogTitle>
               {quantidade === 1
-                ? t("Transferir a conversa selecionada")
-                : `${t("Transferir")} ${quantidade} ${t("conversas selecionadas")}`}
+                ? t("Transfer the selected conversation")
+                : `${t("Transfer")} ${quantidade} ${t("conversations selected")}`}
             </DialogTitle>
             <DialogDescription>
-              {t("Cada conversa é transferida pelo mesmo caminho de sempre, com evento e auditoria próprios.")}
+              {t("Each conversation is transferred the usual way, with its own event and audit.")}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
             <div className="space-y-1.5">
-              <Label htmlFor="lote-destino">{t("Para quem")}</Label>
+              <Label htmlFor="lote-destino">{t("For whom")}</Label>
               <Select value={destino} onValueChange={setDestino}>
                 <SelectTrigger id="lote-destino">
-                  <SelectValue placeholder={t("Escolha um atendente")} />
+                  <SelectValue placeholder={t("Choose an agent")} />
                 </SelectTrigger>
                 <SelectContent>
                   {lista.map((m) => (
@@ -209,12 +209,12 @@ export function BarraDeAcoesEmLote({
               </Select>
               {!membros.isLoading && lista.length === 0 && (
                 <p className="text-xs text-text-subtle">
-                  {t("Nenhum atendente disponível para transferir.")}
+                  {t("No agent available to transfer to.")}
                 </p>
               )}
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="lote-motivo">{t("Motivo (opcional)")}</Label>
+              <Label htmlFor="lote-motivo">{t("Reason (optional)")}</Label>
               <Textarea
                 id="lote-motivo"
                 value={motivo}
@@ -225,7 +225,7 @@ export function BarraDeAcoesEmLote({
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setTransferirAberto(false)}>
-              {t("Cancelar")}
+              {t("Cancel")}
             </Button>
             <Button
               onClick={confirmarTransferencia}
@@ -233,7 +233,7 @@ export function BarraDeAcoesEmLote({
               data-testid="lote-transferir-confirmar"
             >
               <Check size={14} className="mr-1.5" aria-hidden />
-              {t("Transferir")}
+              {t("Transfer")}
             </Button>
           </DialogFooter>
         </DialogContent>

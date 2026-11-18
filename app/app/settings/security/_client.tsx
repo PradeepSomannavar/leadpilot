@@ -82,7 +82,7 @@ export function SecurityClient({
         toast.error(t(r.erro));
         return;
       }
-      toast.success(t("A política de verificação foi salva."));
+      toast.success(t("The verification policy was saved."));
       window.location.reload();
     });
   }
@@ -93,7 +93,7 @@ export function SecurityClient({
       if (r.ok) {
         setCodes(r.recovery_codes);
         setGerouAgora(true);
-        toast.success(t("Novos códigos gerados."));
+        toast.success(t("New codes generated."));
       } else if (r.error === "mfa_required") {
         irAoDesafioDeMfa();
       } else {
@@ -101,10 +101,10 @@ export function SecurityClient({
         // mostrava « Erro: mfa_not_enrolled » em todo idioma.
         toast.error(
           r.error === "unauthenticated"
-            ? t("Sua sessão expirou. Entre de novo.")
+            ? t("Your session expired. Sign in again.")
             : r.error === "mfa_not_enrolled"
-              ? t("Habilite MFA antes de gerar códigos.")
-              : t("Não consegui salvar essa mudança agora."),
+              ? t("Enable MFA before generating codes.")
+              : t("I couldn't save that change right now."),
         );
       }
     });
@@ -125,10 +125,10 @@ export function SecurityClient({
       <Card className="space-y-3 p-6">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h2 className="text-sm font-semibold">{t("Verificação em duas etapas")}</h2>
+            <h2 className="text-sm font-semibold">{t("Two-step verification")}</h2>
             <p className="mt-1 text-xs text-muted-foreground">
               {t(
-                "Além da senha, o sistema pede um código de 6 dígitos que só existe no seu celular. É a proteção que segura uma senha vazada.",
+                "Besides the password, the system asks for a 6-digit code that only exists on your phone. It's the protection that stops a leaked password.",
               )}
             </p>
           </div>
@@ -140,7 +140,7 @@ export function SecurityClient({
                 : "bg-muted text-muted-foreground")
             }
           >
-            {mfaEnrolled ? t("Ativada") : t("Desativada")}
+            {mfaEnrolled ? t("Enabled") : t("Disabled")}
           </span>
         </div>
 
@@ -149,7 +149,7 @@ export function SecurityClient({
             {obrigatorio ? (
               <p className="text-xs text-muted-foreground">
                 {t(
-                  "Ela é obrigatória para você nesta empresa, então não dá para desligar aqui. Um administrador pode mudar essa regra abaixo.",
+                  "It is required for you in this company, so it can't be turned off here. An administrator can change this rule below.",
                 )}
               </p>
             ) : (
@@ -159,29 +159,29 @@ export function SecurityClient({
                 disabled={mexendo}
                 onClick={() => setConfirmDesligarMfa(true)}
               >
-                {mexendo ? t("Desligando…") : t("Desligar")}
+                {mexendo ? t("Turning off…") : t("Turn off")}
               </Button>
             )}
           </div>
         ) : (
           <Button size="sm" onClick={() => setAtivando(true)}>
-            {t("Ativar")}
+            {t("Enable")}
           </Button>
         )}
       </Card>
 
       {podeExigirDaEquipe ? (
         <Card className="space-y-3 p-6">
-          <h2 className="text-sm font-semibold">{t("Exigir da equipe")}</h2>
+          <h2 className="text-sm font-semibold">{t("Require from the team")}</h2>
           <p className="text-xs text-muted-foreground">
             {t(
-              "Escolha quem precisa configurar a verificação em duas etapas. Ligue se a sua equipe mexe com dados de clientes — é a diferença entre uma senha vazada virar um susto ou virar um vazamento.",
+              "Choose who needs to set up two-step verification. Turn it on if your team handles client data — it's the difference between a leaked password being a scare or a breach.",
             )}
           </p>
 
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
             <label className="flex flex-1 flex-col gap-1 text-sm">
-              {t("Nível mínimo")}
+              {t("Minimum level")}
               <select
                 id="mfa-papel-minimo"
                 className="h-9 rounded-md border border-input bg-background px-2 text-sm max-md:min-h-11"
@@ -189,7 +189,7 @@ export function SecurityClient({
                 disabled={mexendo}
                 onChange={(e) => setNovoPapel(e.target.value as PapelMinimoDeMfa)}
               >
-                <option value="none">{t("Não exigir de ninguém")}</option>
+                <option value="none">{t("Don't require it from anyone")}</option>
                 {(["admin", "manager", "agent", "viewer"] as const).map((p) => (
                   <option key={p} value={p}>
                     {t(ROTULO_DO_PAPEL[p])}
@@ -199,7 +199,7 @@ export function SecurityClient({
             </label>
 
             <label className="flex flex-col gap-1 text-sm">
-              {t("Dias de carência")}
+              {t("Grace days")}
               <input
                 id="mfa-carencia-dias"
                 type="number"
@@ -215,27 +215,27 @@ export function SecurityClient({
             </label>
 
             <Button size="sm" disabled={!mudou || mexendo} onClick={salvarPolitica}>
-              {mexendo ? t("Salvando…") : t("Salvar")}
+              {mexendo ? t("Saving…") : t("Save")}
             </Button>
           </div>
 
           <p className="text-xs text-muted-foreground">
             {t(
-              "O nível escolhido alcança esse papel e todos os acima dele. Quem já tem segundo fator continua provando a cada entrada, qualquer que seja esta escolha.",
+              "The chosen level covers that role and every role above it. Anyone who already has a second factor keeps proving it at every sign-in, whatever this choice.",
             )}
           </p>
           <p className="text-xs text-muted-foreground">
             {t(
-              "A carência vai de 0 a 30 dias: durante o prazo ninguém é bloqueado, e depois dele a tela trava até o cadastro. O prazo começa na mudança da regra ou na entrada da pessoa na empresa, o que for mais tarde.",
+              "The grace period runs from 0 to 30 days: during it no one is blocked, and after it the screen locks until setup. The period starts when the rule changes or when the person joins the company, whichever is later.",
             )}
           </p>
         </Card>
       ) : null}
 
       <Card className="space-y-3 p-6">
-        <h2 className="text-sm font-semibold">{t("Códigos de recuperação")}</h2>
+        <h2 className="text-sm font-semibold">{t("Recovery codes")}</h2>
         <p className="text-xs text-muted-foreground">
-          {t("Use se perder acesso ao autenticador. Cada código é de uso único.")}
+          {t("Use these if you lose access to your authenticator. Each code can only be used once.")}
         </p>
         {codes ? (
           <RecoveryCodesPanel codes={codes} onAcknowledge={() => setCodes(null)} />
@@ -243,11 +243,11 @@ export function SecurityClient({
           <div role="status" className="space-y-3 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
             <p>
               {t(
-                "Você está sem códigos de recuperação válidos: os gerados antes da última atualização deixaram de valer, e cada código só vale uma vez. Sem eles, perder o celular tira o seu acesso.",
+                "You have no valid recovery codes: codes generated before the latest update no longer work, and each code works only once. Without them, losing your phone locks you out.",
               )}
             </p>
             <Button size="sm" disabled={isPending} onClick={() => setConfirmRegenerar(true)}>
-              {isPending ? t("Gerando…") : t("Gere novos códigos de recuperação")}
+              {isPending ? t("Generating…") : t("Generate new recovery codes")}
             </Button>
           </div>
         ) : (
@@ -256,12 +256,12 @@ export function SecurityClient({
             disabled={!mfaEnrolled || isPending}
             onClick={() => setConfirmRegenerar(true)}
           >
-            {isPending ? t("Gerando…") : t("Regenerar códigos de recuperação")}
+            {isPending ? t("Generating…") : t("Regenerate recovery codes")}
           </Button>
         )}
         {!mfaEnrolled && (
           <p className="text-xs text-muted-foreground">
-            {t("Habilite MFA antes de gerar códigos.")}
+            {t("Enable MFA before generating codes.")}
           </p>
         )}
       </Card>
@@ -273,20 +273,20 @@ export function SecurityClient({
 
       {mfaEnrolled ? (
         <Card className="space-y-3 p-6">
-          <h2 className="text-sm font-semibold">{t("Dispositivos confiáveis")}</h2>
+          <h2 className="text-sm font-semibold">{t("Trusted devices")}</h2>
           <p className="text-xs text-muted-foreground">
-            {t("Navegadores onde você marcou “Confiar neste dispositivo”. Neles o login não pede o código por 30 dias.")}
+            {t("Browsers where you checked “Trust this device”. On them, sign-in doesn't ask for the code for 30 days.")}
           </p>
           {dispositivos.length === 0 ? (
-            <p className="text-xs text-muted-foreground">{t("Nenhum dispositivo confiável.")}</p>
+            <p className="text-xs text-muted-foreground">{t("No trusted devices.")}</p>
           ) : (
             <>
               <ul className="divide-y rounded-md border text-xs">
                 {dispositivos.map((d) => (
                   <li key={d.id} className="space-y-0.5 px-3 py-2">
-                    <p className="truncate font-medium">{d.user_agent ?? t("Navegador desconhecido")}</p>
+                    <p className="truncate font-medium">{d.user_agent ?? t("Unknown browser")}</p>
                     <p className="text-muted-foreground">
-                      {t("Confiável até")} {new Date(d.expires_at).toLocaleDateString(tagDeIdioma)}
+                      {t("Trusted until")} {new Date(d.expires_at).toLocaleDateString(tagDeIdioma)}
                     </p>
                   </li>
                 ))}
@@ -298,11 +298,11 @@ export function SecurityClient({
                 onClick={() =>
                   startEsquecer(async () => {
                     const r = await esquecerDispositivosConfiaveis();
-                    if (r.ok) toast.success(t("Os dispositivos voltam a pedir o código no próximo login."));
+                    if (r.ok) toast.success(t("Devices will ask for the code again at the next sign-in."));
                   })
                 }
               >
-                {esquecendo ? t("Esquecendo…") : t("Esquecer todos os dispositivos")}
+                {esquecendo ? t("Forgetting…") : t("Forget all devices")}
               </Button>
             </>
           )}
@@ -310,31 +310,31 @@ export function SecurityClient({
       ) : null}
 
       <Card className="space-y-3 p-6">
-        <h2 className="text-sm font-semibold">{t("Sessões ativas")}</h2>
+        <h2 className="text-sm font-semibold">{t("Active sessions")}</h2>
         <p className="text-xs text-muted-foreground">
-          {t("Listagem de sessões — em breve. Por enquanto, deslogue todos os dispositivos:")}
+          {t("Session listing — coming soon. For now, log out of all devices:")}
         </p>
         <Button
           variant="outline"
           disabled={isSigningOut}
           onClick={() => setConfirmSignOut(true)}
         >
-          {isSigningOut ? t("Saindo…") : t("Sair de todos os dispositivos")}
+          {isSigningOut ? t("Signing out…") : t("Sign out of all devices")}
         </Button>
       </Card>
 
       <AlertDialog open={confirmRegenerar} onOpenChange={setConfirmRegenerar}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t("Gerar novos códigos de recuperação?")}</AlertDialogTitle>
+            <AlertDialogTitle>{t("Generate new recovery codes?")}</AlertDialogTitle>
             <AlertDialogDescription>
-              {t("Os códigos atuais são invalidados imediatamente.")}
+              {t("The current codes are invalidated immediately.")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{t("Cancelar")}</AlertDialogCancel>
+            <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
             <AlertDialogAction onClick={handleRegenerate}>
-              {t("Confirmar")}
+              {t("Confirm")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -343,15 +343,15 @@ export function SecurityClient({
       <AlertDialog open={confirmSignOut} onOpenChange={setConfirmSignOut}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t("Sair de todos os dispositivos?")}</AlertDialogTitle>
+            <AlertDialogTitle>{t("Sign out of all devices?")}</AlertDialogTitle>
             <AlertDialogDescription>
-              {t("Você precisará fazer login de novo em cada um deles.")}
+              {t("You'll need to log in again on each of them.")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{t("Cancelar")}</AlertDialogCancel>
+            <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
             <AlertDialogAction onClick={handleSignOutAll}>
-              {t("Confirmar")}
+              {t("Confirm")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -360,13 +360,13 @@ export function SecurityClient({
       <AlertDialog open={confirmDesligarMfa} onOpenChange={setConfirmDesligarMfa}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t("Desligar a verificação em duas etapas?")}</AlertDialogTitle>
+            <AlertDialogTitle>{t("Turn off two-step verification?")}</AlertDialogTitle>
             <AlertDialogDescription>
-              {t("Sua conta fica sem essa camada de proteção até você ativar de novo.")}
+              {t("Your account will be without this layer of protection until you turn it on again.")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{t("Cancelar")}</AlertDialogCancel>
+            <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
                 startMexer(async () => {
@@ -379,12 +379,12 @@ export function SecurityClient({
                     toast.error(t(r.erro));
                     return;
                   }
-                  toast.success(t("Verificação desligada."));
+                  toast.success(t("Verification turned off."));
                   window.location.reload();
                 });
               }}
             >
-              {t("Desligar")}
+              {t("Turn off")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

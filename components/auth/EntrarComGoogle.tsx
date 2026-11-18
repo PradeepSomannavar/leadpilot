@@ -45,9 +45,9 @@ export function EntrarComGoogle({ next, convite }: { next?: string; convite?: st
       setErro(
         res.error === "google_indisponivel"
           ? t(
-              "O Google não está habilitado nesta instalação. Entre com e-mail e senha, ou peça a quem administra para habilitá-lo.",
+              "Google isn't enabled on this installation. Sign in with email and password, or ask your admin to enable it.",
             )
-          : t("Não foi possível falar com o Google agora. Tente novamente em instantes."),
+          : t("Couldn't reach Google right now. Try again in a moment."),
       );
     });
   };
@@ -56,7 +56,7 @@ export function EntrarComGoogle({ next, convite }: { next?: string; convite?: st
     <div className="space-y-4">
       <div className="flex items-center gap-3">
         <span className="h-px flex-1 bg-border" />
-        <span className="text-xs uppercase tracking-wide text-muted-foreground">{t("ou")}</span>
+        <span className="text-xs uppercase tracking-wide text-muted-foreground">{t("or")}</span>
         <span className="h-px flex-1 bg-border" />
       </div>
       {erro && (
@@ -75,7 +75,7 @@ export function EntrarComGoogle({ next, convite }: { next?: string; convite?: st
         disabled={isPending || saindo}
         onClick={onClick}
       >
-        {isPending || saindo ? t("Abrindo o Google...") : t("Entrar com Google")}
+        {isPending || saindo ? t("Opening Google...") : t("Sign in with Google")}
       </Button>
     </div>
   );

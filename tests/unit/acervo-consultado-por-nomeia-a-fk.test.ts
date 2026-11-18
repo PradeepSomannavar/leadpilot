@@ -157,17 +157,17 @@ describe("o mapeamento da versão publicada", () => {
       montarAgentesQueUsam([
         {
           id: "agente-1",
-          name: "Vendas",
+          name: "Sales",
           versao_publicada: { id: "v2", knowledge_source_ids: ["ks-1", "ks-2"] },
         },
       ]),
-    ).toEqual([{ id: "agente-1", nome: "Vendas", materiais: ["ks-1", "ks-2"] }]);
+    ).toEqual([{ id: "agente-1", nome: "Sales", materiais: ["ks-1", "ks-2"] }]);
   });
 
   it("sem versão publicada, sem material ou sem lista não entram na lista", () => {
     expect(
       montarAgentesQueUsam([
-        { id: "rascunho", name: "Rascunho", versao_publicada: null },
+        { id: "rascunho", name: "Draft", versao_publicada: null },
         { id: "vazio", name: "Vazio", versao_publicada: { id: "v1", knowledge_source_ids: [] } },
         { id: "nulo", name: "Nulo", versao_publicada: { id: "v3", knowledge_source_ids: null } },
       ]),

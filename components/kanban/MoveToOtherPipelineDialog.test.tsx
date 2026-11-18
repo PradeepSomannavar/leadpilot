@@ -45,14 +45,14 @@ const DESTINOS = [
         is_won: false,
         is_lost: false,
       },
-      { id: "s-ganho", name: "Ganho", position: 3000, is_won: true, is_lost: false },
-      { id: "s-perdido", name: "Perdido", position: 4000, is_won: false, is_lost: true },
+      { id: "s-ganho", name: "Won", position: 3000, is_won: true, is_lost: false },
+      { id: "s-perdido", name: "Lost", position: 4000, is_won: false, is_lost: true },
     ],
   },
   {
     id: "p-destino-2",
-    name: "Cobrança",
-    stages: [{ id: "s-cobranca", name: "Em aberto", position: 1000, is_won: false, is_lost: false }],
+    name: "Billing",
+    stages: [{ id: "s-cobranca", name: "Open", position: 1000, is_won: false, is_lost: false }],
   },
 ];
 
@@ -76,12 +76,12 @@ function renderDialog(onOpenChange = vi.fn()) {
 /** Escolhe o funil no primeiro seletor e devolve o segundo (etapa) já montado. */
 async function escolherFunil(user: ReturnType<typeof userEvent.setup>, nome: string) {
   await escolherSoOFunil(user, nome);
-  return screen.findByRole("combobox", { name: "Etapa de entrada" });
+  return screen.findByRole("combobox", { name: "Entry stage" });
 }
 
 /** Escolhe o funil sem supor que a etapa monta (funil sem etapa aberta não monta). */
 async function escolherSoOFunil(user: ReturnType<typeof userEvent.setup>, nome: string) {
-  await user.click(await screen.findByRole("combobox", { name: "Funil de destino" }));
+  await user.click(await screen.findByRole("combobox", { name: "Destination pipeline" }));
   await user.click(await screen.findByRole("option", { name: nome }));
 }
 
@@ -99,17 +99,17 @@ describe("MoveToOtherPipelineDialog", () => {
     const user = userEvent.setup();
     renderDialog();
 
-    await user.click(await screen.findByRole("combobox", { name: "Funil de destino" }));
+    await user.click(await screen.findByRole("combobox", { name: "Destination pipeline" }));
     expect(await screen.findByRole("option", { name: "Suporte" })).toBeTruthy();
-    expect(await screen.findByRole("option", { name: "Cobrança" })).toBeTruthy();
+    expect(await screen.findByRole("option", { name: "Billing" })).toBeTruthy();
     expect(get).toHaveBeenCalledWith(`/api/v1/leads/${LEAD_ID}/clone`);
   });
 
   it("confirmar sem escolher destino não envia nada — botão fica desabilitado", () => {
     renderDialog();
-    expect(screen.getByRole("button", { name: "Confirmar" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Confirm" })).toBeDisabled();
     // E a etapa nem existe antes de haver funil: a lista dela é a do funil.
-    expect(screen.queryByRole("combobox", { name: "Etapa de entrada" })).toBeNull();
+    expect(screen.queryByRole("combobox", { name: "Entry stage" })).toBeNull();
     expect(post).not.toHaveBeenCalled();
   });
 
@@ -119,7 +119,7 @@ describe("MoveToOtherPipelineDialog", () => {
     renderDialog(onOpenChange);
 
     await escolherFunil(user, "Suporte");
-    await user.click(screen.getByRole("button", { name: "Confirmar" }));
+    await user.click(screen.getByRole("button", { name: "Confirm" }));
 
     await waitFor(() =>
       expect(post).toHaveBeenCalledWith(`/api/v1/leads/${LEAD_ID}/clone`, {
@@ -136,7 +136,7 @@ describe("MoveToOtherPipelineDialog", () => {
     const etapa = await escolherFunil(user, "Suporte");
     await user.click(etapa);
     await user.click(await screen.findByRole("option", { name: "Negociando" }));
-    await user.click(screen.getByRole("button", { name: "Confirmar" }));
+    await user.click(screen.getByRole("button", { name: "Confirm" }));
 
     await waitFor(() =>
       expect(post).toHaveBeenCalledWith(`/api/v1/leads/${LEAD_ID}/clone`, {
@@ -157,8 +157,8 @@ describe("MoveToOtherPipelineDialog", () => {
       "Triagem",
       "Negociando",
     ]);
-    expect(screen.queryByRole("option", { name: "Ganho" })).toBeNull();
-    expect(screen.queryByRole("option", { name: "Perdido" })).toBeNull();
+    expect(screen.queryByRole("option", { name: "Won" })).toBeNull();
+    expect(screen.queryByRole("option", { name: "Lost" })).toBeNull();
   });
 
   it("trocar de funil LIMPA a etapa escolhida — a etapa é do funil anterior", async () => {
@@ -168,16 +168,16 @@ describe("MoveToOtherPipelineDialog", () => {
     const etapaDoSuporte = await escolherFunil(user, "Suporte");
     await user.click(etapaDoSuporte);
     await user.click(await screen.findByRole("option", { name: "Negociando" }));
-    expect(screen.getByRole("combobox", { name: "Etapa de entrada" }).textContent).toContain(
+    expect(screen.getByRole("combobox", { name: "Entry stage" }).textContent).toContain(
       "Negociando",
     );
 
-    const etapaDaCobranca = await escolherFunil(user, "Cobrança");
+    const etapaDaCobranca = await escolherFunil(user, "Billing");
     // Voltou ao padrão: nenhuma etapa escolhida, placeholder no lugar do nome.
-    expect(etapaDaCobranca.textContent).toContain("Primeira etapa aberta (padrão)");
+    expect(etapaDaCobranca.textContent).toContain("First open stage (default)");
     expect(etapaDaCobranca.textContent).not.toContain("Negociando");
 
-    await user.click(screen.getByRole("button", { name: "Confirmar" }));
+    await user.click(screen.getByRole("button", { name: "Confirm" }));
     await waitFor(() =>
       expect(post).toHaveBeenCalledWith(`/api/v1/leads/${LEAD_ID}/clone`, {
         pipeline_id: "p-destino-2",
@@ -193,8 +193,8 @@ describe("MoveToOtherPipelineDialog", () => {
             id: "p-so-terminais",
             name: "Só desfechos",
             stages: [
-              { id: "s-ganho", name: "Ganho", position: 1000, is_won: true, is_lost: false },
-              { id: "s-perdido", name: "Perdido", position: 2000, is_won: false, is_lost: true },
+              { id: "s-ganho", name: "Won", position: 1000, is_won: true, is_lost: false },
+              { id: "s-perdido", name: "Lost", position: 2000, is_won: false, is_lost: true },
             ],
           },
         ],
@@ -207,11 +207,11 @@ describe("MoveToOtherPipelineDialog", () => {
 
     expect(
       await screen.findByText(
-        "Este funil não tem etapa aberta para receber o negócio. Escolha outro funil.",
+        "This pipeline has no open stage to receive the deal. Choose another pipeline.",
       ),
     ).toBeTruthy();
-    expect(screen.queryByRole("combobox", { name: "Etapa de entrada" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Confirmar" })).toBeDisabled();
+    expect(screen.queryByRole("combobox", { name: "Entry stage" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Confirm" })).toBeDisabled();
     expect(post).not.toHaveBeenCalled();
   });
 
@@ -221,11 +221,11 @@ describe("MoveToOtherPipelineDialog", () => {
 
     expect(
       await screen.findByText(
-        "Este é o único funil. Crie outro funil para poder levar o negócio até ele.",
+        "This is the only pipeline. Create another pipeline to be able to move the deal to it.",
       ),
     ).toBeTruthy();
-    expect(screen.queryByRole("combobox", { name: "Funil de destino" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Confirmar" })).toBeDisabled();
+    expect(screen.queryByRole("combobox", { name: "Destination pipeline" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Confirm" })).toBeDisabled();
   });
 
   it("cancelar fecha sem chamar a API", async () => {
@@ -233,7 +233,7 @@ describe("MoveToOtherPipelineDialog", () => {
     const onOpenChange = vi.fn();
     renderDialog(onOpenChange);
 
-    await user.click(screen.getByRole("button", { name: "Cancelar" }));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
 
     expect(onOpenChange).toHaveBeenCalledWith(false);
     expect(post).not.toHaveBeenCalled();

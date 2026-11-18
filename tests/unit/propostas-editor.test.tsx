@@ -130,8 +130,8 @@ describe("editor de propostas", () => {
     await waitFor(() => {
       expect(screen.getByDisplayValue("Consultoria")).toBeDisabled();
     });
-    expect(screen.queryByRole("button", { name: "Salvar" })).not.toBeInTheDocument();
-    expect(screen.queryByText("+ Item à mão")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
+    expect(screen.queryByText("+ Manual item")).not.toBeInTheDocument();
   });
 
   it("desabilita campos para suporte read-only", async () => {
@@ -144,7 +144,7 @@ describe("editor de propostas", () => {
     await waitFor(() => {
       expect(screen.getByDisplayValue("Consultoria")).toBeDisabled();
     });
-    expect(screen.queryByRole("button", { name: "Salvar" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
   });
 
   it("desabilita campos quando status não é rascunho", async () => {
@@ -153,22 +153,22 @@ describe("editor de propostas", () => {
     await waitFor(() => {
       expect(screen.getByDisplayValue("Consultoria")).toBeDisabled();
     });
-    expect(screen.queryByRole("button", { name: "Salvar" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
   });
 
   it("permite salvar quando status é rascunho e tem permissão", async () => {
     render(await ProposalPage({ params: Promise.resolve({ id: "proposta-a" }) }));
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: "Salvar" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Save" })).toBeInTheDocument();
     });
-    const salvarBtn = screen.getByRole("button", { name: "Salvar" });
+    const salvarBtn = screen.getByRole("button", { name: "Save" });
     expect(salvarBtn).not.toBeDisabled();
   });
 
   it("envia PATCH com revision e itens ao salvar", async () => {
     const user = userEvent.setup();
     render(await ProposalPage({ params: Promise.resolve({ id: "proposta-a" }) }));
-    const salvarBtn = await screen.findByRole("button", { name: "Salvar" });
+    const salvarBtn = await screen.findByRole("button", { name: "Save" });
     await user.click(salvarBtn);
     await waitFor(() => {
       expect(mocks.patch).toHaveBeenCalledWith(
@@ -193,7 +193,7 @@ describe("editor de propostas", () => {
       data: { id: "proposta-a", revision: 2, total_cents: 50000 },
     });
     render(await ProposalPage({ params: Promise.resolve({ id: "proposta-a" }) }));
-    const salvarBtn = await screen.findByRole("button", { name: "Salvar" });
+    const salvarBtn = await screen.findByRole("button", { name: "Save" });
     await user.click(salvarBtn);
     await waitFor(() => {
       expect(mocks.patch).toHaveBeenCalled();
@@ -213,7 +213,7 @@ describe("editor de propostas", () => {
       ),
     );
     render(await ProposalPage({ params: Promise.resolve({ id: "proposta-a" }) }));
-    const salvarBtn = await screen.findByRole("button", { name: "Salvar" });
+    const salvarBtn = await screen.findByRole("button", { name: "Save" });
     await userSetup.click(salvarBtn);
     await waitFor(() => {
       expect(screen.getByText(/A proposta mudou/)).toBeInTheDocument();
@@ -224,12 +224,12 @@ describe("editor de propostas", () => {
     const user = userEvent.setup();
     render(await ProposalPage({ params: Promise.resolve({ id: "proposta-a" }) }));
     await waitFor(() => {
-      expect(screen.getByText("+ Item à mão")).toBeInTheDocument();
+      expect(screen.getByText("+ Manual item")).toBeInTheDocument();
     });
     const addBtn = screen.getByRole("button", { name: /Item à mão/ });
     await user.click(addBtn);
     await waitFor(() => {
-      const descricaoInputs = screen.getAllByPlaceholderText("Descrição");
+      const descricaoInputs = screen.getAllByPlaceholderText("Description");
       expect(descricaoInputs.length).toBeGreaterThan(1);
     });
   });
@@ -249,7 +249,7 @@ describe("editor de propostas", () => {
     });
     mocks.patch.mockReturnValue(patchPromise);
     render(await ProposalPage({ params: Promise.resolve({ id: "proposta-a" }) }));
-    const salvarBtn = await screen.findByRole("button", { name: "Salvar" });
+    const salvarBtn = await screen.findByRole("button", { name: "Save" });
     await user.click(salvarBtn);
     await waitFor(() => {
       expect(salvarBtn).toBeDisabled();

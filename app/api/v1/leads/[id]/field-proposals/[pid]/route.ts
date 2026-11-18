@@ -131,7 +131,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return fail("invalid_body", t("decision é obrigatório (accept | dismiss)."), 400, { requestId });
+    return fail("invalid_body", t("decision is required (accept | dismiss)."), 400, { requestId });
   }
   const { decision, motivo, valor: correcao } = parsed.data;
 
@@ -159,7 +159,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .maybeSingle();
 
   if (erroLeitura) return fail("internal_error", erroLeitura.message, 500, { requestId });
-  if (!proposta) return fail("not_found", t("Sugestão não encontrada."), 404, { requestId });
+  if (!proposta) return fail("not_found", t("Suggestion not found."), 404, { requestId });
   const p = proposta as PropostaLida;
 
   // ── O PRAZO, ANTES DE TUDO ────────────────────────────────────────────────
@@ -192,15 +192,15 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
       requestId,
       metadata: { proposal_id: p.id, campo: p.campo, motivo: "prazo", origem: "documento" },
     });
-    return fail("proposal_expired", t("Esta sugestão venceu pelo prazo."), 409, { requestId });
+    return fail("proposal_expired", t("This suggestion expired due to its deadline."), 409, { requestId });
   }
 
   if (p.status !== "pending") {
     return fail(
       "proposal_not_pending",
       p.status === "expired"
-        ? t("Esta sugestão venceu pelo prazo.")
-        : t("Esta sugestão já foi decidida."),
+        ? t("This suggestion expired due to its deadline.")
+        : t("This suggestion has already been decided."),
       409,
       { requestId },
     );
@@ -222,7 +222,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
       .maybeSingle();
     if (error) return fail("internal_error", error.message, 500, { requestId });
     if (!decidida) {
-      return fail("proposal_not_pending", t("Esta sugestão já foi decidida."), 409, { requestId });
+      return fail("proposal_not_pending", t("This suggestion has already been decided."), 409, { requestId });
     }
     await audit({
       action: "lead.field_rejected",
@@ -263,7 +263,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .eq("id", leadId)
     .maybeSingle();
   if (leadErr) return fail("internal_error", leadErr.message, 500, { requestId });
-  if (!lead) return fail("not_found", t("Negócio não encontrado."), 404, { requestId });
+  if (!lead) return fail("not_found", t("Deal not found."), 404, { requestId });
 
   const settings = await settingsDoFunil(supabase, (lead as { pipeline_id?: string | null }).pipeline_id);
   const defs = camposPorEscopo(
@@ -328,13 +328,13 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
       return fail(
         "proposal_not_pending",
         st === "expired"
-          ? t("Esta sugestão venceu pelo prazo.")
-          : t("Esta sugestão já foi decidida."),
+          ? t("This suggestion expired due to its deadline.")
+          : t("This suggestion has already been decided."),
         409,
         { requestId },
       );
     }
-    return fail("not_found", t("Sugestão não encontrada."), 404, { requestId });
+    return fail("not_found", t("Suggestion not found."), 404, { requestId });
   }
 
   // A GRAVAÇÃO: pela porta que já existe, com o `padrao` (#2730) e a mesclagem
@@ -357,7 +357,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     if (err instanceof ApiError) {
       return fail(err.code, err.message, err.status, { requestId });
     }
-    return fail("internal_error", t("Não foi possível gravar o dado."), 500, { requestId });
+    return fail("internal_error", t("It wasn't possible to save the data."), 500, { requestId });
   }
 
   await audit({

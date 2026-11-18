@@ -29,7 +29,7 @@ export function TestarClient({ nome, agenteId, versaoId }: Props) {
   const [carregando, setCarregando] = useState(false);
   const [pending, startTransition] = useTransition();
 
-  const funcionario = nome ?? t("seu funcionário");
+  const funcionario = nome ?? t("your employee");
 
   // Três estados possíveis, e nenhum deles pode virar uma tela vazia: sem
   // agente (a pessoa pulou o treinamento), agente em rascunho (não tem versão
@@ -56,7 +56,7 @@ export function TestarClient({ nome, agenteId, versaoId }: Props) {
         // "não foi possível testar" não diz se falta chave, saldo ou modelo.
         setDesfecho({
           tipo: "erro",
-          mensagem: json.error?.message ?? `${t("O ensaio falhou")} (HTTP ${res.status}).`,
+          mensagem: json.error?.message ?? `${t("The rehearsal failed")} (HTTP ${res.status}).`,
         });
         return;
       }
@@ -76,7 +76,7 @@ export function TestarClient({ nome, agenteId, versaoId }: Props) {
       if (d?.status && !["completed", "ok"].includes(d.status)) {
         setDesfecho({
           tipo: "erro",
-          mensagem: d.error_message ?? d.error_code ?? `${t("o ensaio terminou como")} "${d.status}"`,
+          mensagem: d.error_message ?? d.error_code ?? `${t("the rehearsal ended as")} "${d.status}"`,
         });
         return;
       }
@@ -84,7 +84,7 @@ export function TestarClient({ nome, agenteId, versaoId }: Props) {
       setDesfecho(
         texto
           ? { tipo: "resposta", texto }
-          : { tipo: "erro", mensagem: t("Ele executou, mas não devolveu texto nenhum.") },
+          : { tipo: "erro", mensagem: t("It ran, but didn't return any text.") },
       );
     } catch (err) {
       setDesfecho({ tipo: "erro", mensagem: err instanceof Error ? err.message : String(err) });
@@ -97,10 +97,10 @@ export function TestarClient({ nome, agenteId, versaoId }: Props) {
     <div className="space-y-4">
       {semAgente && (
         <div className="rounded-lg border bg-background p-6" role="status">
-          <p className="text-sm font-medium">{t("Você ainda não montou seu funcionário.")}</p>
+          <p className="text-sm font-medium">{t("You haven't set up your employee yet.")}</p>
           <p className="mt-1 text-sm text-muted-foreground">
             {t(
-              "Sem ninguém treinado, não há o que testar. Dá para voltar ao passo anterior agora ou fazer isso depois, em IA › Agentes.",
+              "With no one trained, there's nothing to test. You can go back to the previous step now or do this later, in AI › Agents.",
             )}
           </p>
         </div>
@@ -109,11 +109,11 @@ export function TestarClient({ nome, agenteId, versaoId }: Props) {
       {rascunho && (
         <div className="rounded-lg border bg-background p-6" role="status">
           <p className="text-sm font-medium">
-            {funcionario} {t("está como")} <strong>{t("rascunho")}</strong> — {t("ainda não foi para o ar.")}
+            {funcionario} {t("is set as")} <strong>{t("draft")}</strong> — {t("hasn't gone live yet.")}
           </p>
           <p className="mt-1 text-sm text-muted-foreground">
             {t(
-              "Rascunho não responde mensagem, então não há o que ensaiar. O passo anterior explicou o que falta; você pode resolver depois em IA › Agentes.",
+              "A draft doesn't reply to messages, so there's nothing to rehearse. The previous step explained what's missing; you can fix it later in AI › Agents.",
             )}
           </p>
         </div>
@@ -122,7 +122,7 @@ export function TestarClient({ nome, agenteId, versaoId }: Props) {
       {!semAgente && !rascunho && (
         <div className="space-y-4 rounded-lg border bg-background p-6">
           <div className="space-y-2">
-            <Label htmlFor="mensagem">{t("Escreva como se fosse um cliente")}</Label>
+            <Label htmlFor="mensagem">{t("Write as if you were a client")}</Label>
             <Textarea
               id="mensagem"
               value={mensagem}
@@ -138,18 +138,18 @@ export function TestarClient({ nome, agenteId, versaoId }: Props) {
               disabled={carregando || mensagem.trim() === ""}
               className="w-full sm:w-auto"
             >
-              {carregando ? t("Ele está pensando...") : t("Mandar mensagem")}
+              {carregando ? t("It's thinking...") : t("Send message")}
             </Button>
           </div>
 
           {desfecho?.tipo === "resposta" && (
             <div className="space-y-2 rounded-md border bg-muted/40 p-4">
               <p className="text-xs uppercase tracking-wider text-muted-foreground">
-                {funcionario} {t("respondeu")}
+                {funcionario} {t("replied")}
               </p>
               <p className="whitespace-pre-wrap text-sm">{desfecho.texto}</p>
               <p className="text-xs text-muted-foreground">
-                {t("Esta conversa não foi enviada a ninguém e não aparece no seu inbox.")}
+                {t("This conversation wasn't sent to anyone and doesn't show up in your inbox.")}
               </p>
             </div>
           )}
@@ -161,18 +161,18 @@ export function TestarClient({ nome, agenteId, versaoId }: Props) {
             >
               <p className="text-sm font-medium">
                 {t(
-                  "Ele não conseguiu responder — e é melhor descobrir isso agora do que com um cliente de verdade.",
+                  "It couldn't reply — and it's better to find that out now than with a real client.",
                 )}
               </p>
               <p className="text-xs text-muted-foreground">
-                {t("Motivo:")} <code className="break-all">{desfecho.mensagem}</code>
+                {t("Reason:")} <code className="break-all">{desfecho.mensagem}</code>
               </p>
               <p className="text-sm">
                 {t(
-                  "As causas mais comuns são a chave da empresa de IA sem saldo ou o modelo indisponível. Dá para conferir em",
+                  "The most common causes are the AI provider's key having no balance or the model being unavailable. You can check this in",
                 )}{" "}
-                <strong>{t("IA › Credenciais")}</strong>{" "}
-                {t("e seguir daqui mesmo — o que você montou está salvo.")}
+                <strong>{t("AI › Credentials")}</strong>{" "}
+                {t("and continue right from here — what you set up is saved.")}
               </p>
             </div>
           )}
@@ -186,7 +186,7 @@ export function TestarClient({ nome, agenteId, versaoId }: Props) {
           disabled={pending}
           onClick={() => startTransition(() => void pularTeste())}
         >
-          {t("Pular")}
+          {t("Skip")}
         </Button>
         <Button
           type="button"
@@ -203,12 +203,12 @@ export function TestarClient({ nome, agenteId, versaoId }: Props) {
                 await marcarTesteFeito(desfecho?.tipo === "resposta");
               } catch (err) {
                 if (err instanceof Error && err.message.startsWith("NEXT_REDIRECT")) throw err;
-                toast.error(t("Não consegui salvar este passo."));
+                toast.error(t("Couldn't save this step."));
               }
             })
           }
         >
-          {t("Continuar")}
+          {t("Continue")}
         </Button>
       </div>
     </div>

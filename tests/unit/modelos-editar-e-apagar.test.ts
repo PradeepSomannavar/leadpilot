@@ -59,7 +59,7 @@ describe("ida e volta do conteúdo", () => {
       cabecalho: { texto: "Oferta", midiaUrl: "" },
       botoes: [
         { tipo: "quick_reply", texto: "Sí, lo quiero" },
-        { tipo: "url", texto: "Ver", url: "https://loja.example/produto" },
+        { tipo: "url", texto: "View", url: "https://loja.example/produto" },
         { tipo: "phone_number", texto: "Llamar", telefone: "+5511900000000" },
       ],
     });
@@ -80,7 +80,7 @@ describe("onde o modelo está em uso", () => {
     const { cliente } = bancoFalso({
       followup_flow_pointers: [
         { name: "Remarketing", active_version_id: "v1", draft_graph: null },
-        { name: "Outro", active_version_id: "v2", draft_graph: null },
+        { name: "Other", active_version_id: "v2", draft_graph: null },
       ],
       followup_flow_versions: [
         { id: "v1", graph: { nodes: [{ config: { mode: "template", template_id: "tpl-1" } }] } },

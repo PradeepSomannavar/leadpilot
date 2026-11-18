@@ -310,20 +310,20 @@ describe("mostrar_quando — a condição do campo (issue #2728)", () => {
       key: "outro_servico",
       label: "Outro serviço (qual?)",
       type: "text",
-      mostrar_quando: { campo: "tipo_servico", contem: "Outro" },
+      mostrar_quando: { campo: "tipo_servico", contem: "Other" },
     });
     expect(r.success).toBe(true);
   });
 
   it("controlo: o campo SEM condição continua sendo aceito como sempre", () => {
-    const r = customFieldSchema.safeParse({ key: "segmento", label: "Segmento", type: "text" });
+    const r = customFieldSchema.safeParse({ key: "segmento", label: "Segment", type: "text" });
     expect(r.success).toBe(true);
   });
 
   it("mostrarQuandoSchema aceita os três operadores, na forma da issue e na forma par", () => {
     // A forma da issue: o operador É a chave.
     expect(
-      mostrarQuandoSchema.safeParse({ campo: "tipo_servico", contem: "Outro" }).success,
+      mostrarQuandoSchema.safeParse({ campo: "tipo_servico", contem: "Other" }).success,
     ).toBe(true);
     expect(mostrarQuandoSchema.safeParse({ campo: "tipo_servico", igual: "VIP" }).success).toBe(true);
     expect(mostrarQuandoSchema.safeParse({ campo: "criancas", maior_que: 0 }).success).toBe(true);
@@ -340,12 +340,12 @@ describe("mostrar_quando — a condição do campo (issue #2728)", () => {
       mostrarQuandoSchema.safeParse({ campo: "tipo_servico", operador: "contem" }).success,
     ).toBe(false);
     expect(
-      mostrarQuandoSchema.safeParse({ campo: "tipo_servico", diferente: "Outro" }).success,
+      mostrarQuandoSchema.safeParse({ campo: "tipo_servico", diferente: "Other" }).success,
     ).toBe(false);
     expect(mostrarQuandoSchema.safeParse({ campo: "tipo_servico", contem: "   " }).success).toBe(
       false,
     );
-    expect(mostrarQuandoSchema.safeParse({ operador: "igual", valor: "Outro" }).success).toBe(false);
+    expect(mostrarQuandoSchema.safeParse({ operador: "igual", valor: "Other" }).success).toBe(false);
   });
 
   it("sem condição o campo aparece — o funil de sempre não muda um byte", () => {
@@ -361,7 +361,7 @@ describe("mostrar_quando — a condição do campo (issue #2728)", () => {
   });
 
   it("contem: casa dentro do texto e dentro da lista de um multiselect", () => {
-    const texto = { campo: "tipo_servico", contem: "Outro" };
+    const texto = { campo: "tipo_servico", contem: "Other" };
     expect(campoVisivel(texto, { tipo_servico: "Outro (especifique)" })).toBe(true);
     expect(campoVisivel(texto, { tipo_servico: "Limpeza" })).toBe(false);
 
@@ -379,7 +379,7 @@ describe("mostrar_quando — a condição do campo (issue #2728)", () => {
   });
 
   it("sem valor no campo que manda, o condicional fica escondido", () => {
-    const condicao = { campo: "tipo_servico", contem: "Outro" };
+    const condicao = { campo: "tipo_servico", contem: "Other" };
     expect(campoVisivel(condicao, {})).toBe(false);
     expect(campoVisivel(condicao, { tipo_servico: null })).toBe(false);
     expect(campoVisivel(condicao, { tipo_servico: "   " })).toBe(false);
@@ -387,9 +387,9 @@ describe("mostrar_quando — a condição do campo (issue #2728)", () => {
   });
 
   it("condição ilegível mostra o campo: esconder dado por lixo no jsonb seria pior", () => {
-    expect(campoVisivel({ campo: "tipo_servico" }, { tipo_servico: "Outro" })).toBe(true);
+    expect(campoVisivel({ campo: "tipo_servico" }, { tipo_servico: "Other" })).toBe(true);
     expect(campoVisivel("x", {})).toBe(true);
-    expect(campoVisivel({ campo: "", igual: "Outro" }, {})).toBe(true);
+    expect(campoVisivel({ campo: "", igual: "Other" }, {})).toBe(true);
   });
 });
 
@@ -400,7 +400,7 @@ describe("camposVisiveis — some da tela e preserva o registro (issue #2728)", 
       key: "outro_servico",
       label: "Outro serviço (qual?)",
       type: "text" as const,
-      mostrar_quando: { campo: "tipo_servico", contem: "Outro" },
+      mostrar_quando: { campo: "tipo_servico", contem: "Other" },
     },
     { key: "criancas", label: "Crianças", type: "number" as const },
     {
@@ -439,7 +439,7 @@ describe("camposVisiveis — some da tela e preserva o registro (issue #2728)", 
 
   it("condição atendida → os dois campos condicionais voltam", () => {
     const visiveis = camposVisiveis(campos, {
-      tipo_servico: "Outro",
+      tipo_servico: "Other",
       criancas: 2,
     }).map((c) => c.key);
     expect(visiveis).toEqual(["tipo_servico", "outro_servico", "criancas", "idade_1"]);
@@ -473,7 +473,7 @@ describe("camposVisiveis olha a LISTA — apagado, laço e quem manda escondido"
   });
 
   it("campo que manda apagado/renomeado: a condição é ilegível e o dependente APARECE", () => {
-    const campos = [texto("outro", { campo: "tipo_apagado", contem: "Outro" })];
+    const campos = [texto("outro", { campo: "tipo_apagado", contem: "Other" })];
     expect(camposVisiveis(campos, { outro: "valor antigo" }).map((c) => c.key)).toEqual(["outro"]);
   });
 
@@ -494,12 +494,12 @@ describe("camposVisiveis olha a LISTA — apagado, laço e quem manda escondido"
   it("quem manda escondido esconde o dependente, mesmo com valor antigo que casaria", () => {
     const campos = [
       texto("tipo"),
-      texto("detalhe", { campo: "tipo", igual: "Outro" }),
+      texto("detalhe", { campo: "tipo", igual: "Other" }),
       texto("sub", { campo: "detalhe", contem: "piscina" }),
     ];
     const registro = { tipo: "Limpeza", detalhe: "piscina grande" };
     expect(camposVisiveis(campos, registro).map((c) => c.key)).toEqual(["tipo"]);
-    expect(camposVisiveis(campos, { ...registro, tipo: "Outro" }).map((c) => c.key)).toEqual([
+    expect(camposVisiveis(campos, { ...registro, tipo: "Other" }).map((c) => c.key)).toEqual([
       "tipo",
       "detalhe",
       "sub",

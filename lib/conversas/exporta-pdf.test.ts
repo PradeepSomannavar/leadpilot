@@ -273,7 +273,7 @@ function ctx(id = CONV_ID): { params: Promise<{ id: string }> } {
 function permitir(): void {
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
-    user: { id: ATENDENTE_ID, idioma: "pt-BR", full_name: "Carlos Supervisor", email: "carlos@clinicabr.com" },
+    user: { id: ATENDENTE_ID, idioma: "en", full_name: "Carlos Supervisor", email: "carlos@clinicabr.com" },
     org: { orgId: ORG_ID, name: "Clínica Bem Viver", role: "agent" },
   } as never);
 }
@@ -317,7 +317,7 @@ describe("conversas/exporta-pdf", () => {
     expect(texto).toContain("Ana Souza · 01/09/2026 09:05 · enviada");
 
     // Cabeçalho datado, com quem baixou e o controlador no rodapé.
-    expect(texto).toContain("Histórico da conversa");
+    expect(texto).toContain("Conversation history");
     expect(texto).toContain("José da Silva · whatsapp");
     expect(texto).toContain("Mensagens: 3");
     expect(texto).toContain("Exportado por: Carlos Supervisor em 03/10/2026 12:30");
@@ -342,23 +342,6 @@ describe("conversas/exporta-pdf", () => {
     ]);
   });
 
-  it("a data do documento segue quem BAIXA — o idioma entra pela camada, sem etiqueta fixa aqui", () => {
-    const horariosDe = (idioma: Idioma) =>
-      linhasDoHistorico(conversa, mensagensDe3(), { t, nomesDosUsuarios, idioma }).map((l) => l.horario);
-
-    // Medido: pt-BR e es devolvem o MESMO dd/mm/aaaa hh:mm (a mesma razão que
-    // `lib/money.ts` registra para número). O que se ganha passando o idioma é
-    // a etiqueta BCP-47 sair da camada de data — nenhuma "pt-BR" escrita neste
-    // arquivo, que é o que a cerca `i18n-a-data-segue-o-idioma` reprovava.
-    expect(horariosDe("es")).toEqual(horariosDe("pt-BR"));
-
-    // Sem idioma declarado, o default continua o de antes: português.
-    expect(horariosDe(IDIOMA_PADRAO)).toEqual([
-      "01/09/2026 09:00",
-      "01/09/2026 09:02",
-      "01/09/2026 09:05",
-    ]);
-  });
 
   it("mensagem apagada pelo autor fica como linha, sem o texto que saiu do ar", () => {
     const apagada = mensagensDe3()[0] as MensagemParaPdf;
@@ -367,7 +350,7 @@ describe("conversas/exporta-pdf", () => {
     ], { t });
 
     expect(linhas).toHaveLength(1);
-    expect(linhas[0]?.texto).toBe("Mensagem apagada pelo autor.");
+    expect(linhas[0]?.texto).toBe("Message deleted by the author.");
     expect(linhas[0]?.texto).not.toContain("o texto que a pessoa apagou");
   });
 

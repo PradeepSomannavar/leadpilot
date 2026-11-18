@@ -36,7 +36,7 @@ export function ArquivosNoCard({ lead }: Props) {
   return (
     <div className="mt-1 space-y-1 text-xs text-text-muted" data-testid="arquivos-no-card">
       {blocos.map((bloco) => {
-        const contagem = `${bloco.total} ${bloco.total === 1 ? t("arquivo") : t("arquivos")}`;
+        const contagem = `${bloco.total} ${bloco.total === 1 ? t("file") : t("files")}`;
         const descricao = `${bloco.rotulo}: ${contagem}`;
         const restantes = bloco.total - bloco.arquivos.length;
 
@@ -59,7 +59,7 @@ export function ArquivosNoCard({ lead }: Props) {
             </span>
             <span className="shrink-0 truncate">{bloco.rotulo}</span>
             {bloco.total === 0 ? (
-              <span className="truncate text-text-muted">{t("Nenhum arquivo anexado")}</span>
+              <span className="truncate text-text-muted">{t("No files attached")}</span>
             ) : (
               <span className="flex min-w-0 flex-wrap gap-1">
                 {bloco.arquivos.map((arquivo) => (
@@ -69,7 +69,7 @@ export function ArquivosNoCard({ lead }: Props) {
                     target="_blank"
                     rel="noopener noreferrer"
                     title={arquivo.nome}
-                    aria-label={`${t("Abrir arquivo")}: ${arquivo.nome}`}
+                    aria-label={`${t("Open file")}: ${arquivo.nome}`}
                     onClick={(e) => e.stopPropagation()}
                     className="max-w-[10rem] truncate rounded-md border border-border px-1.5 py-0.5 text-[11px] leading-4 text-text-muted hover:border-accent hover:text-accent"
                   >
@@ -79,7 +79,7 @@ export function ArquivosNoCard({ lead }: Props) {
                 {restantes > 0 && (
                   <span
                     className="text-[11px] leading-4"
-                    title={`${bloco.total} ${t("arquivos")}`}
+                    title={`${bloco.total} ${t("files")}`}
                   >
                     +{restantes}
                   </span>

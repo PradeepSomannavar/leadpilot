@@ -13,7 +13,7 @@ import {
 } from './pipeline-editing';
 
 const funis: FunilEditavel[] = [
-  { id: 'f1', name: 'Pedidos', slug: 'pedidos', position: 1000, is_default: true, is_archived: false },
+  { id: 'f1', name: 'Orders', slug: 'pedidos', position: 1000, is_default: true, is_archived: false },
   { id: 'f2', name: 'Clínica', slug: 'clinica', position: 2000, is_default: false, is_archived: false },
   { id: 'f3', name: 'Pós venda', slug: 'pos_venda', position: 3000, is_default: false, is_archived: false },
 ];
@@ -283,11 +283,11 @@ describe('regrasQueApontamPara', () => {
   });
 
   it('ignora regra inativa — ela não move nada hoje', () => {
-    expect(regrasQueApontamPara([regra('Desligada', false, 'f2')], 'f2')).toEqual([]);
+    expect(regrasQueApontamPara([regra('Off', false, 'f2')], 'f2')).toEqual([]);
   });
 
   it('ignora regra que aponta para outro funil', () => {
-    expect(regrasQueApontamPara([regra('Outra', true, 'f3')], 'f2')).toEqual([]);
+    expect(regrasQueApontamPara([regra('Other', true, 'f3')], 'f2')).toEqual([]);
   });
 
   it('ignora action de outro tipo e jsonb malformado sem quebrar', () => {

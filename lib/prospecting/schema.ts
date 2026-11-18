@@ -68,9 +68,9 @@ export type OfertaDaCampanha = (typeof OFERTAS_DA_CAMPANHA)[number];
  * mesmos textos, para os três lugares não divergirem.
  */
 export const ROTULOS_DAS_OFERTAS = {
-  site: "Site profissional",
-  automacao_crm: "Automação do atendimento (CRM)",
-  automacao_n8n: "Automações e integrações (N8N)",
+  site: "Professional website",
+  automacao_crm: "Support automation (CRM)",
+  automacao_n8n: "Automations and integrations (N8N)",
 } as const satisfies Record<OfertaDaCampanha, string>;
 
 /**

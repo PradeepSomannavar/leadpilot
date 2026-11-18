@@ -118,22 +118,22 @@ export function PainelDeAtendimento() {
   );
   const casosAbertos = casos.data?.data?.open_count ?? 0;
   const rotulo = (c: Conversa) => rotuloDoContato(c.contacts, t);
-  const rotuloIA = t("Automático atendendo");
-  const haTempo = (iso: string) => t("há {tempo}").replace("{tempo}", haQuantoTempo(iso));
+  const rotuloIA = t("Automatic responding");
+  const haTempo = (iso: string) => t("{tempo} ago").replace("{tempo}", haQuantoTempo(iso));
   // Cada consulta devolve no máximo 100: se há mais, a coluna não é a lista inteira.
   const truncado = [abertas, fila, encerradas].some((lista) => lista.data?.meta?.has_more === true);
 
   return (
     <div className="flex h-full flex-col gap-4 overflow-y-auto p-4 md:h-[calc(100dvh-var(--faixas-de-cima,0px)-3.5rem-var(--space-6)-max(var(--space-6),var(--rodape-ocupado,0px)))] md:overflow-visible md:p-6">
       <header className="flex flex-wrap items-center gap-3">
-        <h1 className="mr-auto text-2xl font-semibold tracking-tight">{t("Painel de atendimento")}</h1>
+        <h1 className="mr-auto text-2xl font-semibold tracking-tight">{t("Support dashboard")}</h1>
         <select
-          aria-label={t("Número")}
+          aria-label={t("Number")}
           value={numero}
           onChange={(e) => setNumero(e.target.value)}
           className="h-9 min-w-0 max-w-full rounded-md border border-border bg-background px-3 text-sm"
         >
-          <option value="">{t("Todos os números")}</option>
+          <option value="">{t("All numbers")}</option>
           {(numeros ?? []).map((n) => (
             <option key={n.id} value={n.id}>
               {channelLabel(n, t)}
@@ -148,42 +148,42 @@ export function PainelDeAtendimento() {
               casosAbertos > 0 ? "border-red-600 font-semibold text-red-500" : "border-border text-text-muted"
             }`}
           >
-            {t("Casos da IA")}: {casosAbertos}
+            {t("AI cases")}: {casosAbertos}
           </Link>
         )}
       </header>
       {(abertas.isError || fila.isError || encerradas.isError) && (
-        <p className="text-sm text-red-500">{t("Não deu para carregar as conversas agora.")}</p>
+        <p className="text-sm text-red-500">{t("We couldn't load the conversations right now.")}</p>
       )}
       {truncado && (
         <p className="text-xs text-text-muted">
-          {t("Há mais de 100 conversas em alguma lista. Quem espera sem dono são as 100 com mais tempo de espera; as demais são as 100 com a mensagem mais recente.")}
+          {t("There are more than 100 conversations in some list. Those waiting without an owner are the 100 that have waited longest; the rest are the 100 with the most recent message.")}
         </p>
       )}
       <div className="grid grid-cols-1 gap-4 md:min-h-0 md:flex-1 md:grid-cols-3 md:grid-rows-[minmax(0,1fr)]">
         <Coluna
-          titulo={t("Aguardando atendimento")}
+          titulo={t("Awaiting support")}
           itens={colunas.aguardando}
           destaque
-          vazio={t("Ninguém esperando.")}
+          vazio={t("Nobody waiting.")}
           rotulo={rotulo}
           automaticoDaOrg={automaticoDaOrg}
           rotuloIA={rotuloIA}
-          tempo={(c) => t("esperando há {tempo}").replace("{tempo}", haQuantoTempo(c.esperandoDesde))}
+          tempo={(c) => t("waiting for {tempo}").replace("{tempo}", haQuantoTempo(c.esperandoDesde))}
         />
         <Coluna
-          titulo={t("Em atendimento")}
+          titulo={t("In progress")}
           itens={colunas.emAtendimento}
-          vazio={t("Nenhuma conversa em andamento.")}
+          vazio={t("No conversation in progress.")}
           rotulo={rotulo}
           automaticoDaOrg={automaticoDaOrg}
           rotuloIA={rotuloIA}
           tempo={(c) => (c.last_message_at ? haTempo(c.last_message_at) : "")}
         />
         <Coluna
-          titulo={t("Atendidos hoje")}
+          titulo={t("Served today")}
           itens={colunas.atendidosHoje}
-          vazio={t("Nada encerrado hoje ainda.")}
+          vazio={t("Nothing closed today yet.")}
           rotulo={rotulo}
           automaticoDaOrg={automaticoDaOrg}
           rotuloIA={rotuloIA}

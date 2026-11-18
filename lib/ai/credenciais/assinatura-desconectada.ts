@@ -26,7 +26,7 @@ export const KIND_ASSINATURA_DESCONECTADA = "assinatura_desconectada" as const;
 
 /** O título do item. Diz a CONSEQUÊNCIA para quem atende, não o token. */
 export const TITULO_DO_AVISO_DE_ASSINATURA =
-  "A conta do ChatGPT desconectou — a IA parou de responder";
+  "The ChatGPT account disconnected — the AI stopped replying";
 
 /** O item aberto desta organização, se houver — um incidente = um item. */
 export interface ItemDaAssinaturaAberto {

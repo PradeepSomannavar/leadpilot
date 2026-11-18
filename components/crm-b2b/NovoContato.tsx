@@ -52,15 +52,15 @@ export function NovoContato({
     const fone = telefone.trim() ? telefoneOuEmail(telefone) : null;
     const mail = email.trim() ? telefoneOuEmail(email) : null;
     if (telefone.trim() && !(fone && "phone_number" in fone)) {
-      setErro(t("Telefone inválido: use DDD e número."));
+      setErro(t("Invalid phone: use area code and number."));
       return;
     }
     if (email.trim() && !(mail && "email" in mail)) {
-      setErro(t("E-mail inválido."));
+      setErro(t("Invalid email."));
       return;
     }
     if (!fone && !mail) {
-      setErro(t("Digite um telefone com DDD ou um e-mail."));
+      setErro(t("Enter a phone with area code or an email."));
       return;
     }
 
@@ -71,12 +71,12 @@ export function NovoContato({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name: nome, ...fone, ...mail, source: "manual" }),
     });
-    let falha = await mensagemDeErro(res, t("Não foi possível salvar."));
+    let falha = await mensagemDeErro(res, t("Couldn't save."));
     if (!falha) {
       const json = await res.json().catch(() => null);
       const novoId = json?.data?.contact?.id as string | undefined;
       if (!novoId) {
-        falha = t("Não foi possível salvar.");
+        falha = t("Couldn't save.");
       } else {
         // Criado e ainda solto: liga à pessoa. Se esta parte falhar, o contato
         // fica cadastrado sem pessoa — como o lead que chega pelo WhatsApp.
@@ -85,7 +85,7 @@ export function NovoContato({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ person_id: personId }),
         });
-        falha = await mensagemDeErro(liga, t("Não foi possível salvar."));
+        falha = await mensagemDeErro(liga, t("Couldn't save."));
         onCriado();
       }
     }
@@ -101,11 +101,11 @@ export function NovoContato({
     <Dialog open={Boolean(inicial)} onOpenChange={(a) => (a ? null : onFechar())}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t("Novo contato")}</DialogTitle>
+          <DialogTitle>{t("New contact")}</DialogTitle>
         </DialogHeader>
         <div className="grid gap-3 py-1">
           <div className="grid gap-1.5">
-            <Label htmlFor="novo-contato-telefone">{t("Telefone")}</Label>
+            <Label htmlFor="novo-contato-telefone">{t("Phone")}</Label>
             <Input
               id="novo-contato-telefone"
               value={telefone}
@@ -115,7 +115,7 @@ export function NovoContato({
             />
           </div>
           <div className="grid gap-1.5">
-            <Label htmlFor="novo-contato-email">{t("E-mail")}</Label>
+            <Label htmlFor="novo-contato-email">{t("Email")}</Label>
             <Input
               id="novo-contato-email"
               type="email"
@@ -131,10 +131,10 @@ export function NovoContato({
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onFechar}>
-            {t("Cancelar")}
+            {t("Cancel")}
           </Button>
           <Button disabled={salvando} onClick={() => void criar()}>
-            {salvando ? t("Salvando…") : t("Criar contato")}
+            {salvando ? t("Saving…") : t("Create contact")}
           </Button>
         </DialogFooter>
       </DialogContent>

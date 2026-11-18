@@ -150,7 +150,7 @@ function session(role: Role | null) {
         full_name: null,
         avatar_url: null,
         is_platform_admin: false,
-        idioma: "pt-BR" as const,
+        idioma: "en" as const,
         organizations: [{ organization_id: ORG_ID, organization_name: "Conta 2328", role }],
       }
     : null;

@@ -30,7 +30,7 @@ const EVENTO: InboundMessageEvent = {
   phoneNumberId: "111",
   externalId: "wamid.TESTE236",
   from: "5531998966398",
-  profileName: "Cliente",
+  profileName: "Client",
   sentAt: new Date("2026-08-20T12:00:00.000Z"),
   type: "text",
   text: "oi",

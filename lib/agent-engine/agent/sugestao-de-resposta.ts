@@ -113,20 +113,20 @@ export function motivoDaFalha(erro: unknown): MotivoDaFalha {
     return {
       codigo: "reply_no_agent",
       texto:
-        "Nenhum agente publicado atende este canal. Publique uma versão do agente em IA › Agentes.",
+        "No published agent handles this channel. Publish a version of the agent in AI › Agents.",
       acionavel: true,
     };
   if (marca === "reply_context_unavailable")
     return {
       codigo: "reply_context_unavailable",
       texto:
-        "Não dá para sugerir nesta conversa: o contato pediu para não receber mensagens, foi anonimizado, ou o histórico não pôde ser lido.",
+        "Can't suggest a reply in this conversation: the contact opted out of messages, was anonymized, or the history couldn't be read.",
       acionavel: true,
     };
   return {
     codigo: "reply_unavailable",
     texto:
-      "Não foi possível gerar a sugestão. O motivo ficou registrado no servidor com o identificador abaixo.",
+      "Couldn't generate the suggestion. The reason was logged on the server with the identifier below.",
     acionavel: false,
   };
 }
@@ -155,10 +155,10 @@ export function motivoDoVeto(codigo: string | null | undefined): MotivoDaFalha |
     case "contato_bloqueado":
       return {
         codigo,
-        causa: "o contato pediu para não receber mensagens (opt-out)",
+        causa: "the contact asked not to receive messages (opt-out)",
         acionavel: false,
         texto:
-          "O contato pediu para não receber mensagens (opt-out): o envio pelo automático fica bloqueado. Nada a enviar.",
+          "The contact asked not to receive messages (opt-out): automatic sending is blocked. Nothing to send.",
       };
     case "atendimento_com_humano":
       // #3310: NÃO é opt-out. A conversa foi passada para a equipe (ou alguém a
@@ -167,7 +167,7 @@ export function motivoDoVeto(codigo: string | null | undefined): MotivoDaFalha |
       // porque há o que fazer, e o texto diz o quê.
       return {
         codigo,
-        causa: "a conversa estava com a equipe, com o atendimento automático pausado",
+        causa: "the conversation was with the team, with automatic replies paused",
         acionavel: true,
         texto:
           "A conversa está com a equipe: o atendimento automático está pausado. Use “Devolver ao automático” para a IA voltar a responder.",
@@ -175,72 +175,72 @@ export function motivoDoVeto(codigo: string | null | undefined): MotivoDaFalha |
     case "lgpd_anonymized":
       return {
         codigo,
-        causa: "o contato foi anonimizado (LGPD)",
+        causa: "the contact has been anonymized (LGPD)",
         acionavel: false,
-        texto: "Este contato foi anonimizado (LGPD) — é proibido enviar mensagens a ele.",
+        texto: "This contact has been anonymized (LGPD) — sending messages to them is forbidden.",
       };
     case "lgpd_missing_legal_basis":
       return {
         codigo,
-        causa: "não havia base legal (LGPD) registrada para o primeiro contato com este lead",
+        causa: "no legal basis (LGPD) was recorded for the first contact with this lead",
         acionavel: true,
         texto:
-          "Não há base legal (LGPD) registrada para o primeiro contato com este lead. O time precisa regularizar o cadastro antes de abordar.",
+          "There is no registered legal basis (LGPD) for the first contact with this lead. The team must regularize the record before reaching out.",
       };
     case "promise_out_of_table":
       return {
         codigo,
-        causa: "prometia um preço ou condição fora da tabela aprovada",
+        causa: "it promised a price or condition outside the approved table",
         acionavel: true,
         texto:
-          "A resposta prometia um preço ou condição fora da tabela aprovada. Ajuste a tabela de promessas ou gere de novo sem a promessa.",
+          "The reply promised a price or condition outside the approved table. Adjust the promises table or regenerate without the promise.",
       };
     case "promise_semantic":
       return {
         codigo,
-        causa: "continha uma promessa que o sistema não registrou",
+        causa: "it contained a promise the system did not record",
         acionavel: true,
         texto:
-          "A resposta continha uma promessa que o sistema não registrou (ex.: um retorno combinado). Marque o retorno ou gere de novo sem prometer.",
+          "The reply contained a promise the system did not record (e.g., a callback). Schedule the follow-up or regenerate without promising.",
       };
     case "case_promise_without_case":
     // #2916 — o mesmo efeito para quem opera; o código separado serve ao trace e ao fail-safe.
     case "followup_promise_without_followup":
       return {
         codigo,
-        causa: "prometia voltar a falar com o cliente sem deixar o retorno marcado no CRM",
+        causa: "it promised to get back to the customer without scheduling the follow-up in the CRM",
         acionavel: true,
         texto:
-          "A resposta prometeu voltar a falar com o cliente, mas não deixou o retorno marcado no CRM. Agende o retorno ou gere de novo sem a promessa.",
+          "The reply promised to get back to the customer but left no scheduled follow-up in the CRM. Schedule it or regenerate without the promise.",
       };
     case "internal_vocabulary_leak":
       return {
         codigo,
-        causa: "usava um termo interno que não pode chegar ao cliente",
+        causa: "it used an internal term that must not reach the customer",
         acionavel: true,
         texto:
-          "A resposta usava um termo interno que não pode chegar ao cliente. Gere de novo — se repetir, ajuste o texto do agente.",
+          "The reply used an internal term that must not reach the customer. Regenerate — if it repeats, adjust the agent's text.",
       };
     case "clinical_claim":
       return {
         codigo,
-        causa: "fazia uma afirmação clínica, e a camada de afirmações clínicas está ligada",
+        causa: "it made a clinical claim, and the clinical claims layer is on",
         acionavel: true,
         texto:
-          "A resposta fazia uma afirmação clínica, e a camada de afirmações clínicas está ligada nesta organização. Gere de novo sem o trecho.",
+          "The reply made a clinical claim, and the clinical-claims layer is enabled for this organization. Regenerate without that passage.",
       };
     case "agenda_stall_sem_ferramenta":
       return {
         codigo,
-        causa: "dependia de horário, e o agente não tem ferramenta de agenda ligada",
+        causa: "it depended on a time slot, and the agent has no scheduling tool enabled",
         acionavel: true,
         texto:
-          "A resposta ia depender de horário, mas o agente não tem ferramenta de agenda ligada. Ligue a agenda no agente ou gere de novo sem horário.",
+          "The reply would depend on a time slot, but the agent has no scheduling tool enabled. Enable it on the agent or regenerate without a time.",
       };
     case "registro_afirmado_sem_efeito":
       return {
         codigo,
-        causa: "dizia que o interesse do cliente foi registrado, mas nada foi gravado neste turno",
+        causa: "said the customer's interest was recorded, but nothing was saved in this turn",
         acionavel: true,
         texto:
           "A resposta dizia que o interesse do cliente foi registrado, mas a ferramenta de registro não gravou nada neste turno. Nada foi enviado — ligue a criação de negócio no agente ou gere de novo com o registro de fato.",
@@ -248,70 +248,70 @@ export function motivoDoVeto(codigo: string | null | undefined): MotivoDaFalha |
     case "disclosure_required":
       return {
         codigo,
-        causa: "não se apresentava como assistente virtual na primeira mensagem a um contato novo",
+        causa: "it did not introduce itself as a virtual assistant in the first message to a new contact",
         acionavel: true,
         texto:
-          "A primeira mensagem a um contato novo precisa se apresentar como assistente virtual. Ajuste o modelo de apresentação e gere de novo.",
+          "The first message to a new contact must introduce itself as a virtual assistant. Adjust the disclosure template and regenerate.",
       };
     case "messaging_window_closed":
       return {
         codigo,
-        causa: "a janela de 24 horas com este contato estava fechada",
+        causa: "the 24-hour window with this contact was closed",
         acionavel: true,
         texto:
-          "A janela de 24 horas com este contato fechou: o canal recusa texto livre. Responda com um modelo aprovado ou aguarde o contato escrever de novo.",
+          "The 24-hour window with this contact has closed: the channel rejects free text. Reply with an approved template or wait for the contact to write again.",
       };
     case "factual_claim_contradicted":
       return {
         codigo,
-        causa: "afirmava um fato que o material de referência CONTRADIZ",
+        causa: "it stated a fact that the reference material CONTRADICTS",
         acionavel: true,
         texto:
-          "A resposta afirmava um fato que o material de referência CONTRADIZ. Nada foi enviado — confira a base de conhecimento e gere de novo.",
+          "The reply stated a fact that the reference material CONTRADICTS. Nothing was sent — check the knowledge base and regenerate.",
       };
     case "factual_claim_unsupported":
       return {
         codigo,
-        causa: "afirmava um fato sem apoio no material de referência",
+        causa: "it stated a fact not supported by the reference material",
         acionavel: true,
         texto:
-          "A resposta afirmava um fato sem apoio no material de referência. Nada foi enviado — confira a base de conhecimento e gere de novo.",
+          "The reply stated a fact with no support in the reference material. Nothing was sent — check the knowledge base and regenerate.",
       };
     case "produto_nao_encontrado":
       return {
         codigo,
-        causa: "ia mostrar um produto que não foi encontrado no cadastro",
+        causa: "it was going to show a product that was not found in the catalog",
         acionavel: true,
         texto:
-          "A resposta ia mostrar um produto que não foi encontrado no cadastro. Confira o produto e gere de novo.",
+          "The reply was going to show a product that was not found in the catalog. Check the product and regenerate.",
       };
     case "unknown_preview_tool":
       return {
         codigo,
         acionavel: true,
         texto:
-          "A sugestão tentou usar uma ação que a prévia não reconhece. Gere de novo; se repetir, revise as ferramentas ligadas no agente.",
+          "The suggestion tried to use an action the preview does not recognize. Regenerate; if it repeats, review the tools enabled on the agent.",
       };
     case "generation_failed":
       return {
         codigo,
         acionavel: true,
         texto:
-          "A geração da sugestão falhou, ou o contexto da conversa não pôde ser montado. Tente de novo; se repetir, o motivo ficou registrado no servidor.",
+          "Suggestion generation failed, or the conversation context could not be assembled. Try again; if it repeats, the reason was logged on the server.",
       };
     case "max_steps_exhausted":
       return {
         codigo,
         acionavel: true,
         texto:
-          "O agente gastou o teto de passos da configuração em consultas e terminou sem propor uma resposta. Nada foi enviado. Gere de novo; se repetir, aumente \"Ações por atendimento\" no agente ou reduza o que ele precisa consultar antes de responder.",
+          "The agent used up the configured step cap on lookups and finished without proposing a reply. Nothing was sent. Generate it again; if it repeats, raise \"Actions per conversation\" on the agent or reduce what it needs to look up before replying.",
       };
     case "output_truncated":
       return {
         codigo,
         acionavel: true,
         texto:
-          "A geração da sugestão foi cortada no limite de tamanho da resposta e parou antes de propor algo. Nada foi enviado ao cliente. Gere de novo; se repetir, reduza o que o agente precisa escrever de uma vez ou aumente o teto de tokens de saída do provedor.",
+          "Generating the suggestion was cut off at the reply length limit and stopped before proposing anything. Nothing was sent to the customer. Generate it again; if it repeats, reduce what the agent needs to write at once or raise the provider's output token cap.",
       };
     case "no_candidate":
       // A prévia terminou sem nenhum send_message aceito e SEM causa de parada
@@ -325,7 +325,7 @@ export function motivoDoVeto(codigo: string | null | undefined): MotivoDaFalha |
         codigo,
         acionavel: true,
         texto:
-          "O agente decidiu não responder: terminou sem propor uma resposta e sem nenhum impedimento no caminho. Se você esperava uma, gere de novo; senão, não há nada a enviar.",
+          "The agent decided not to reply: it finished without proposing a reply and without any obstacle along the way. If you expected one, generate it again; otherwise, there's nothing to send.",
       };
     default:
       return null;

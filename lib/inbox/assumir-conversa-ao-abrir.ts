@@ -88,8 +88,8 @@ export async function assumirConversaAoAbrir(
     const assumiu = conversa?.assigned_to_user_id === userId;
     if (!assumiu) {
       toast.info(
-        `${t("A conversa neste número está com")} ${
-          conversa?.assigned_to_user_name ?? t("outro atendente")
+        `${t("The conversation on this number is with")} ${
+          conversa?.assigned_to_user_name ?? t("another agent")
         }.`,
       );
     }

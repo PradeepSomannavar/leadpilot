@@ -15,27 +15,27 @@ import type { SupabaseClient } from "@supabase/supabase-js";
  * vai para a API e para a coluna `category`.
  */
 export const CATEGORIAS_DE_CONVERSAO = [
-  { valor: "DEFAULT", rotulo: "Padrão" },
-  { valor: "CONTACT", rotulo: "Contato (conversa, ligação, e-mail)" },
-  { valor: "SUBMIT_LEAD_FORM", rotulo: "Envio de formulário de lead" },
-  { valor: "IMPORTED_LEAD", rotulo: "Lead importado" },
-  { valor: "QUALIFIED_LEAD", rotulo: "Lead qualificado" },
-  { valor: "CONVERTED_LEAD", rotulo: "Lead convertido" },
-  { valor: "REQUEST_QUOTE", rotulo: "Pedido de orçamento" },
-  { valor: "BOOK_APPOINTMENT", rotulo: "Agendamento" },
-  { valor: "PURCHASE", rotulo: "Compra" },
-  { valor: "SIGNUP", rotulo: "Cadastro" },
-  { valor: "SUBSCRIBE_PAID", rotulo: "Assinatura paga" },
-  { valor: "BEGIN_CHECKOUT", rotulo: "Início de checkout" },
-  { valor: "ADD_TO_CART", rotulo: "Adicionou ao carrinho" },
-  { valor: "PHONE_CALL_LEAD", rotulo: "Lead por ligação" },
-  { valor: "STORE_VISIT", rotulo: "Visita à loja" },
-  { valor: "STORE_SALE", rotulo: "Venda em loja física" },
-  { valor: "PAGE_VIEW", rotulo: "Visualização de página" },
+  { valor: "DEFAULT", rotulo: "Default" },
+  { valor: "CONTACT", rotulo: "Contact (conversation, call, email)" },
+  { valor: "SUBMIT_LEAD_FORM", rotulo: "Lead form submission" },
+  { valor: "IMPORTED_LEAD", rotulo: "Imported lead" },
+  { valor: "QUALIFIED_LEAD", rotulo: "Qualified lead" },
+  { valor: "CONVERTED_LEAD", rotulo: "Converted lead" },
+  { valor: "REQUEST_QUOTE", rotulo: "Quote request" },
+  { valor: "BOOK_APPOINTMENT", rotulo: "Appointment" },
+  { valor: "PURCHASE", rotulo: "Purchase" },
+  { valor: "SIGNUP", rotulo: "Sign-up" },
+  { valor: "SUBSCRIBE_PAID", rotulo: "Paid subscription" },
+  { valor: "BEGIN_CHECKOUT", rotulo: "Checkout started" },
+  { valor: "ADD_TO_CART", rotulo: "Added to cart" },
+  { valor: "PHONE_CALL_LEAD", rotulo: "Lead by call" },
+  { valor: "STORE_VISIT", rotulo: "Store visit" },
+  { valor: "STORE_SALE", rotulo: "In-store sale" },
+  { valor: "PAGE_VIEW", rotulo: "Page view" },
   { valor: "DOWNLOAD", rotulo: "Download" },
-  { valor: "GET_DIRECTIONS", rotulo: "Pedido de rota" },
-  { valor: "OUTBOUND_CLICK", rotulo: "Clique de saída" },
-  { valor: "ENGAGEMENT", rotulo: "Engajamento" },
+  { valor: "GET_DIRECTIONS", rotulo: "Directions request" },
+  { valor: "OUTBOUND_CLICK", rotulo: "Outbound click" },
+  { valor: "ENGAGEMENT", rotulo: "Engagement" },
 ] as const;
 
 export type CategoriaDeConversao = (typeof CATEGORIAS_DE_CONVERSAO)[number]["valor"];
@@ -47,9 +47,9 @@ export const VALORES_DE_CATEGORIA = CATEGORIAS_DE_CONVERSAO.map((c) => c.valor) 
 
 /** Por onde o negócio entrou. "whatsapp" = tem conversa vinculada. */
 export const CANAIS_DE_ENTRADA = [
-  { valor: "todos", rotulo: "Todos os canais" },
-  { valor: "whatsapp", rotulo: "Só WhatsApp" },
-  { valor: "outros", rotulo: "Só fora do WhatsApp" },
+  { valor: "todos", rotulo: "All channels" },
+  { valor: "whatsapp", rotulo: "WhatsApp only" },
+  { valor: "outros", rotulo: "Outside WhatsApp only" },
 ] as const;
 
 export type CanalDeEntrada = (typeof CANAIS_DE_ENTRADA)[number]["valor"];

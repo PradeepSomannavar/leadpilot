@@ -298,13 +298,13 @@ describe("o aviso da Central: adendo em vez de descarte", () => {
     );
     const aviso = chamadas.find((c) => c.sql.includes("agent_inbox_items"));
     const corpo = String(aviso?.params?.[2] ?? "");
-    expect(corpo).toContain("O cliente pediu para falar com uma pessoa");
+    expect(corpo).toContain("The client asked to speak with a person");
     expect(corpo, "rótulo visível é contrato").toContain("JÁ FOI avisado");
     expect(corpo, "código de constraint não é texto para uma pessoa ler").not.toContain(
       "requested_human",
     );
     expect(corpo, "o conteúdo da conversa vazou para a Central").not.toContain("quer remarcar");
-    expect(corpo).toContain("Abra a conversa para ver o contexto.");
+    expect(corpo).toContain("Open the conversation to see the context.");
   });
 
   it("aviso na fila NÃO afirma entrega — e tem frase própria", async () => {
@@ -408,7 +408,7 @@ describe("o motor do CRM grava a passagem", () => {
   });
 
   it("com aviso JÁ aberto, a segunda passagem vira ADENDO — não é descartada", async () => {
-    abertoNaCentral.valor = { id: "aviso-1", body: "O cliente demonstrou irritação na conversa" };
+    abertoNaCentral.valor = { id: "aviso-1", body: "The client showed irritation in the conversation" };
     await triggerHandoff({
       conversationId: CONVERSA,
       organizationId: ORG,
@@ -421,8 +421,8 @@ describe("o motor do CRM grava a passagem", () => {
     ).toHaveLength(0);
     const adendo = atualizados.find((u) => u.tabela === "agent_inbox_items");
     expect(adendo, "a informação MAIS RICA era justamente a que se perdia").toBeDefined();
-    expect(String(adendo?.valores.body)).toContain("O cliente demonstrou irritação na conversa");
-    expect(String(adendo?.valores.body)).toContain("O cliente pediu para falar com uma pessoa");
+    expect(String(adendo?.valores.body)).toContain("The client showed irritation in the conversation");
+    expect(String(adendo?.valores.body)).toContain("The client asked to speak with a person");
     // E a linha da passagem nasce assim mesmo: o aviso deduplica, o FATO não.
     expect(inseridos.filter((i) => i.tabela === "passagens_de_atendimento")).toHaveLength(1);
   });

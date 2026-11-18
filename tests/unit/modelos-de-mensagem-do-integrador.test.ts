@@ -86,7 +86,7 @@ function comModelos(extra: Array<Record<string, unknown>> = []) {
       id: "t-compartilhado",
       organization_id: ORG_ID,
       owner_user_id: null,
-      title: "Política de troca",
+      title: "Exchange policy",
       body: "A troca vale por {{dias}} dias.",
       shortcut: "troca",
       updated_at: "2026-09-20T10:00:00.000Z",
@@ -271,7 +271,7 @@ describe("preencher modelo com as variáveis do integrador", () => {
   function comModelo(corpo: string, contato?: Record<string, unknown>) {
     const db = makeDb();
     (db.tabelas as unknown as Record<string, unknown[]>).message_templates = [
-      { id: "t1", organization_id: ORG_ID, owner_user_id: null, title: "Cobrança", body: corpo },
+      { id: "t1", organization_id: ORG_ID, owner_user_id: null, title: "Billing", body: corpo },
     ];
     (db.tabelas as unknown as Record<string, unknown[]>).contacts = contato ? [contato] : [];
     return db;
@@ -423,7 +423,7 @@ describe("a ferramenta da integração", () => {
         id: FONTE,
         organization_id: ORG_ID,
         owner_user_id: null,
-        title: "Cobrança",
+        title: "Billing",
         body: "Pague em {{link_formulario}}",
       },
     ];

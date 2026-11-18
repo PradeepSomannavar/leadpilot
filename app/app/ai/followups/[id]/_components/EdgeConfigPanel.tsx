@@ -54,7 +54,7 @@ export function EdgeConfigPanel({ sourceNode, targetNode, condition, onChange, o
   return (
     <div className="flex h-full flex-col gap-5 overflow-y-auto" data-testid="edge-config-panel">
       <div className="space-y-1">
-        <h2 className="text-base font-semibold text-text">{t("Condição da aresta")}</h2>
+        <h2 className="text-base font-semibold text-text">{t("Edge condition")}</h2>
         <p className="flex items-center gap-1.5 text-sm text-text-muted">
           <span className="truncate">{sourceNode?.label ?? "?"}</span>
           <ArrowRight size={12} aria-hidden className="shrink-0" />
@@ -63,7 +63,7 @@ export function EdgeConfigPanel({ sourceNode, targetNode, condition, onChange, o
       </div>
 
       <div className="space-y-2 border-t border-border pt-4">
-        <Label htmlFor="edge-condition">{t("Quando seguir por esta aresta")}</Label>
+        <Label htmlFor="edge-condition">{t("When to follow this edge")}</Label>
         <Select
           value={currentKey}
           onValueChange={(v) => {
@@ -84,7 +84,7 @@ export function EdgeConfigPanel({ sourceNode, targetNode, condition, onChange, o
         </Select>
         {sourceNode && nodeBranches(sourceNode).length > 1 && (
           <p className="text-xs text-text-muted">
-            {t("São as saídas do nó")} &quot;{sourceNode.label}&quot; — {t("as mesmas que aparecem no card.")}
+            {t("These are the node's outputs")} &quot;{sourceNode.label}&quot; — {t("the same ones that appear on the card.")}
           </p>
         )}
       </div>
@@ -99,7 +99,7 @@ export function EdgeConfigPanel({ sourceNode, targetNode, condition, onChange, o
           onClick={onDelete}
         >
           <Trash size={14} aria-hidden className="mr-1" />
-          {t("Excluir aresta")}
+          {t("Delete edge")}
         </Button>
       </div>
     </div>

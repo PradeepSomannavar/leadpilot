@@ -82,9 +82,9 @@ beforeAll(async () => {
     );
     return rows[0]!.id;
   };
-  etapaAberta = await etapa("Entrada", "entrada-lote", 1, false);
+  etapaAberta = await etapa("Income", "entrada-lote", 1, false);
   etapaComum = await etapa("Negociando", "negociando-lote", 2, false);
-  etapaDePerda = await etapa("Perdido", "perdido-lote", 3, true);
+  etapaDePerda = await etapa("Lost", "perdido-lote", 3, true);
 });
 
 afterAll(async () => {

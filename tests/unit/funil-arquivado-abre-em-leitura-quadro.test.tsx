@@ -73,7 +73,7 @@ const FUNIL_LEVE = {
   is_archived: true,
 } as unknown as Pipeline;
 const ETAPAS = [
-  { id: "e-1", name: "Prospecção", position: 0, is_won: false, is_lost: false },
+  { id: "e-1", name: "Prospecting", position: 0, is_won: false, is_lost: false },
 ] as unknown as Stage[];
 
 function montarPagina() {

@@ -49,8 +49,8 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .eq("organization_id", org.orgId)
     .maybeSingle();
 
-  if (leadErr) return fail("internal_error", t("Erro ao buscar negócio."), 500, { requestId });
-  if (!lead) return fail("not_found", t("Negócio não encontrado."), 404, { requestId });
+  if (leadErr) return fail("internal_error", t("Error fetching the deal."), 500, { requestId });
+  if (!lead) return fail("not_found", t("Deal not found."), 404, { requestId });
 
   // Busca o anexo na tabela crm_lead_attachments
   const { data: anexo, error: anexoErr } = await supabase
@@ -61,14 +61,14 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .eq("organization_id", org.orgId)
     .maybeSingle();
 
-  if (anexoErr) return fail("internal_error", t("Erro ao buscar anexo."), 500, { requestId });
+  if (anexoErr) return fail("internal_error", t("Error fetching the attachment."), 500, { requestId });
   if (!anexo || !anexo.storage_path) {
-    return fail("not_found", t("Anexo não encontrado."), 404, { requestId });
+    return fail("not_found", t("Attachment not found."), 404, { requestId });
   }
   // O link sai com o cliente admin: só assina o que mora sob o prefixo deste negócio.
   if (!isLeadAttachmentPathOwnedBy(anexo.storage_path, org.orgId, lead.id)) {
     logger.warn("[leads/attachments] caminho fora do negócio; link não assinado", { attachmentId, requestId });
-    return fail("not_found", t("Anexo não encontrado."), 404, { requestId });
+    return fail("not_found", t("Attachment not found."), 404, { requestId });
   }
 
   const admin = createAdminClient();
@@ -77,7 +77,7 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .createSignedUrl(anexo.storage_path, SIGNED_URL_TTL_S);
 
   if (signErr || !signed?.signedUrl) {
-    return fail("internal_error", t("Erro ao gerar link do arquivo."), 500, { requestId });
+    return fail("internal_error", t("Error generating the file link."), 500, { requestId });
   }
 
   const response = comIdDaRequisicao(NextResponse.redirect(signed.signedUrl, 302), requestId);

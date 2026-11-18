@@ -20,9 +20,9 @@ import { PACOTE_PADRAO } from "@/lib/onboarding/pacotes-de-funil";
 const CTX = { nome: "Clínica Bem Viver", oQueFaz: "Atendimento odontológico" };
 
 const BOM = JSON.stringify({
-  nome: "Agendamentos",
+  nome: "Appointments",
   etapas: [
-    { nome: "Novo contato", passo: "new" },
+    { nome: "New contact", passo: "new" },
     { nome: "Já respondi", passo: "contacted" },
     { nome: "Entendendo o caso", passo: "qualifying" },
     { nome: "Consulta marcada", passo: "won" },
@@ -98,7 +98,7 @@ describe("sugerir", () => {
   it("usa a proposta da IA quando ela serve", async () => {
     const s = await sugerirFunil(CTX, responde(BOM));
     expect(s.origem).toBe("ia");
-    expect(s.origem === "ia" && s.proposta.nome).toBe("Agendamentos");
+    expect(s.origem === "ia" && s.proposta.nome).toBe("Appointments");
   });
 
   it("cai no pacote do RAMO quando o modelo não responde JSON", async () => {

@@ -98,7 +98,7 @@ afterEach(() => cleanup());
 describe("#3876 — o item do ⋯ só existe para quem a rota aceita", () => {
   it("agent com o módulo ligado vê o item", () => {
     comMenu(<ItemMoverParaFila encerrada={false} onAbrir={vi.fn()} />);
-    expect(screen.getByTestId("acao-mover-para-fila").textContent).toContain("Mover para fila");
+    expect(screen.getByTestId("acao-mover-para-fila").textContent).toContain("Move to queue");
   });
 
   it("o separador vem junto com o item — e some junto, sem dobrar o do menu", () => {
@@ -159,7 +159,7 @@ describe("#3876 — o diálogo grava a fila pelo PUT que já existia", () => {
 
     const suporte = await screen.findByRole("button", { name: /Suporte/ });
     fireEvent.click(suporte);
-    fireEvent.click(screen.getByRole("button", { name: "Mover" }));
+    fireEvent.click(screen.getByRole("button", { name: "Move" }));
 
     await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
     expect(put).toHaveBeenCalledWith("/api/v1/conversations/conversa-1/sector", {
@@ -183,14 +183,14 @@ describe("#3876 — o diálogo grava a fila pelo PUT que já existia", () => {
     expect(ponto?.style.backgroundColor).toBe("rgb(255, 136, 0)");
     // Fila sem cor não desenha ponto nenhum: "sem cor" não é "cinza".
     expect(document.querySelector('[data-cor-da-fila="fila-suporte"]')).toBeNull();
-    expect(screen.getAllByText("Fila atual")).toHaveLength(1);
+    expect(screen.getAllByText("Current queue")).toHaveLength(1);
   });
 
   it("o botão Mover fica desabilitado até uma fila ser escolhida", async () => {
     comQuery(
       <DialogoMoverParaFila conversationId="conversa-1" filaAtual={null} aberto onAbertoChange={vi.fn()} />,
     );
-    const mover = await screen.findByRole("button", { name: "Mover" });
+    const mover = await screen.findByRole("button", { name: "Move" });
     expect(mover.hasAttribute("disabled")).toBe(true);
     expect(put).not.toHaveBeenCalled();
   });

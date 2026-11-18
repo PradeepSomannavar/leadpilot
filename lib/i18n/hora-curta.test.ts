@@ -12,8 +12,7 @@ import { localeDeData } from "./datas";
  * faixas são as do produto — hoje vira HORA, a semana vira DISTÂNCIA, o resto
  * vira DATA — e cada uma tem um caso que a distingue da vizinha.
  */
-const PT = localeDeData("pt-BR");
-const ES = localeDeData("es");
+const PT = localeDeData("en");
 const AGORA = new Date("2026-11-07T15:00:00");
 
 describe("horaCurta — o quando de uma linha de conversa", () => {
@@ -31,10 +30,6 @@ describe("horaCurta — o quando de uma linha de conversa", () => {
     expect(horaCurta("2026-10-28T09:41:00", PT, AGORA)).toBe("28/10");
   });
 
-  it("em espanhol a distância sai no idioma de quem lê, não em português", () => {
-    const emEs = horaCurta("2026-11-04T09:41:00", ES, AGORA);
-    expect(emEs).not.toBe(horaCurta("2026-11-04T09:41:00", PT, AGORA));
-  });
 
   it("sem data (ou data inválida) a linha não ganha texto inventado", () => {
     expect(horaCurta(null, PT, AGORA)).toBe("");

@@ -73,25 +73,25 @@ export function AgendasConectadas() {
     }
   }
   return (
-    <section className="space-y-3 rounded-md border p-4" aria-label={t("Suas agendas Google")}>
-      <h2 className="font-medium">{t("Suas agendas Google")}</h2>
+    <section className="space-y-3 rounded-md border p-4" aria-label={t("Your Google calendars")}>
+      <h2 className="font-medium">{t("Your Google calendars")}</h2>
       <p className="text-sm text-muted-foreground">
         {t(
-          "Escolha quais agendas ocupam seus horários e onde publicar novos compromissos. Os já publicados permanecem na agenda original.",
+          "Choose which calendars occupy your schedule and where to publish new appointments. Ones already published stay on the original calendar.",
         )}
       </p>
-      {query.isLoading && <p>{t("Carregando agendas…")}</p>}
+      {query.isLoading && <p>{t("Loading calendars…")}</p>}
       {query.isError && (
         <div role="alert">
-          <p>{t("Não foi possível carregar suas agendas.")}</p>
+          <p>{t("Couldn't load your calendars.")}</p>
           <Button onClick={() => void query.refetch()} variant="outline">
-            {t("Tentar novamente")}
+            {t("Try again")}
           </Button>
         </div>
       )}
       {data?.connections.length === 0 && (
         <Link className="text-sm underline" href="/app/agenda">
-          {t("Conecte sua conta pela Agenda")}
+          {t("Connect your account from Calendar")}
         </Link>
       )}
       {data?.connections.map((connection) => (
@@ -109,7 +109,7 @@ export function AgendasConectadas() {
               }
               disabled={busy}
             >
-              {t("Atualizar lista e sincronização")}
+              {t("Update list and sync")}
             </Button>
           </div>
           {connection.last_sync_error && (
@@ -138,7 +138,7 @@ export function AgendasConectadas() {
                         })
                       }
                     />
-                    {t("Conta como ocupado")}
+                    {t("Counts as busy")}
                   </label>
                   <label className="flex items-center gap-2">
                     <input
@@ -148,26 +148,26 @@ export function AgendasConectadas() {
                       disabled={busy || !calendar.can_write}
                       onChange={() => setDraft({ ...start(), destination: calendar.id })}
                     />
-                    {t("Destino dos novos compromissos")}
+                    {t("Destination for new appointments")}
                   </label>
                 </div>
                 {!calendar.can_write && (
                   <p className="text-xs text-muted-foreground">
                     {t(
                       calendar.can_read
-                        ? "Leitura permitida. Esta agenda não está disponível para publicação."
-                        : "Esta permissão não oferece a leitura de eventos necessária. Revise o acesso no Google.",
+                        ? "Reading allowed. This calendar isn't available for publishing."
+                        : "This permission doesn't provide the event reading access needed. Review access in Google.",
                     )}
                   </p>
                 )}
                 <p className="text-xs text-muted-foreground">
                   {calendar.last_sync_at
-                    ? `${t("Última sincronização")}: ${new Intl.DateTimeFormat(locale, { dateStyle: "short", timeStyle: "short" }).format(new Date(calendar.last_sync_at))}`
-                    : t("Ainda não sincronizada")}
+                    ? `${t("Last sync")}: ${new Intl.DateTimeFormat(locale, { dateStyle: "short", timeStyle: "short" }).format(new Date(calendar.last_sync_at))}`
+                    : t("Not synced yet")}
                 </p>
                 {calendar.reading && (
                   <p className="text-xs">
-                    {t("Leitura em andamento; a cobertura será confirmada ao terminar.")}
+                    {t("Reading in progress; coverage will be confirmed when it finishes.")}
                   </p>
                 )}
                 {calendar.sync_error && (
@@ -187,7 +187,7 @@ export function AgendasConectadas() {
             }
             disabled={busy || !draft || !destination}
           >
-            {t("Salvar agendas")}
+            {t("Save calendars")}
           </Button>
           {draft && (
             <Button
@@ -198,7 +198,7 @@ export function AgendasConectadas() {
               }}
               disabled={busy}
             >
-              {t("Descartar alterações")}
+              {t("Discard changes")}
             </Button>
           )}
         </div>

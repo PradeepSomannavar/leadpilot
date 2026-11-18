@@ -86,7 +86,7 @@ export const TITULO_DO_BLOCO_DE_PASSAGEM =
  */
 export function montarBlocoDePassagemDoRoteador(
   passagem: PassagemRecebida | null | undefined,
-  idioma: Idioma = 'pt-BR',
+  idioma: Idioma = 'en',
   clienteAvisado = false,
 ): string {
   if (!passagem) return '';

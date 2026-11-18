@@ -16,7 +16,7 @@ import { LIMITES_DO_PLANO } from "@/lib/tarefas/limites-do-plano";
 
 /** Também usada pela tela antes de enviar, para as duas portas falarem igual. */
 export function frasePrazoDoPasso(t: (texto: string) => string, passo: number): string {
-  return t("O prazo do passo {p} precisa ser um número inteiro de dias, de 0 a {n}.")
+  return t("The due date of step {p} must be a whole number of days, from 0 to {n}.")
     .replace("{p}", String(passo))
     .replace("{n}", String(LIMITES_DO_PLANO.venceEmDias));
 }
@@ -27,7 +27,7 @@ export function explicarRecusaDoPlano(
 ): string | null {
   for (const caminho of Object.keys(details ?? {})) {
     if (caminho === "raiz") {
-      return t("Cabem no máximo {n} planos por organização.").replace(
+      return t("An organization can have at most {n} plans.").replace(
         "{n}",
         String(LIMITES_DO_PLANO.planos),
       );
@@ -35,20 +35,20 @@ export function explicarRecusaDoPlano(
 
     const [, campo, indice, campoDoPasso] = caminho.split(".");
     if (campo === "nome") {
-      return t("O nome do plano pode ter até {n} caracteres.").replace(
+      return t("The plan name can have up to {n} characters.").replace(
         "{n}",
         String(LIMITES_DO_PLANO.nome),
       );
     }
     if (campo === "descricao") {
-      return t("A descrição do plano pode ter até {n} caracteres.").replace(
+      return t("The plan description can have up to {n} characters.").replace(
         "{n}",
         String(LIMITES_DO_PLANO.descricao),
       );
     }
     if (campo !== "passos") continue;
     if (indice === undefined) {
-      return t("O plano pode ter no máximo {n} passos.").replace(
+      return t("The plan can have at most {n} steps.").replace(
         "{n}",
         String(LIMITES_DO_PLANO.passos),
       );
@@ -56,12 +56,12 @@ export function explicarRecusaDoPlano(
 
     const passo = Number(indice) + 1;
     if (campoDoPasso === "titulo") {
-      return t("O título do passo {p} pode ter até {n} caracteres.")
+      return t("The title of step {p} can have up to {n} characters.")
         .replace("{p}", String(passo))
         .replace("{n}", String(LIMITES_DO_PLANO.tituloDoPasso));
     }
     if (campoDoPasso === "descricao") {
-      return t("A descrição do passo {p} pode ter até {n} caracteres.")
+      return t("The description of step {p} can have up to {n} characters.")
         .replace("{p}", String(passo))
         .replace("{n}", String(LIMITES_DO_PLANO.descricaoDoPasso));
     }

@@ -24,7 +24,7 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), message: v
 import { AgentForm } from "@/app/app/ai/agents/[id]/_components/AgentForm";
 
 const PROMPT_BOM = "# QUEM VOCÊ É\n\nVocê é a Vitória, da recepção da Clínica Vitalis.";
-const PROMPT_PADRAO = "Você é um atendente. Responda de forma educada e clara, em pt-BR.";
+const PROMPT_PADRAO = "You are a support agent. Respond politely and clearly, in English.";
 
 const CREDENCIAIS = [
   { id: "11111111-1111-4111-8111-111111111111", provider: "anthropic", label: "chave", is_active: true },

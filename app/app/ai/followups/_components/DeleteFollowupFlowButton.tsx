@@ -59,20 +59,20 @@ export function DeleteFollowupFlowButton({
         }}
       >
         <Trash size={14} aria-hidden className="mr-1" />
-        {t("Excluir")}
+        {t("Delete")}
       </Button>
       <AlertDialog open={open} onOpenChange={setOpen}>
         <AlertDialogContent onClick={(e) => e.stopPropagation()}>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {t("Excluir “{nome}”?").replace("{nome}", flowName)}
+              {t("Delete “{nome}”?").replace("{nome}", flowName)}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {t("Inscrições e versões deste fluxo são apagadas junto. Não é possível desfazer.")}
+              {t("Subscriptions and versions of this flow are deleted along with it. This can't be undone.")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{t("Cancelar")}</AlertDialogCancel>
+            <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
             <AlertDialogAction
               disabled={del.isPending}
               onClick={(e) => {
@@ -85,7 +85,7 @@ export function DeleteFollowupFlowButton({
                 });
               }}
             >
-              {del.isPending ? t("Excluindo…") : t("Excluir")}
+              {del.isPending ? t("Deleting…") : t("Delete")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

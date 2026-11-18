@@ -61,11 +61,11 @@ import { ROLE_RANK, type ActiveOrg, type AuthUser, type Role } from "@/lib/auth/
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 /** A frase que mente para quem não alcança a Central. */
-const FRASE_FALSA = "Nenhum aviso em aberto";
+const FRASE_FALSA = "No open notifications";
 /** A frase que diz o que é verdade. */
-const FRASE_VERDADEIRA = "A Central de avisos é para quem atende";
+const FRASE_VERDADEIRA = "The notification center is for the people who handle conversations";
 /** A segunda linha do estado vazio legítimo, que só quem alcança deve ler. */
-const EXPLICACAO_DO_ESTADO_VAZIO = "Quando o assistente precisar de você, o aviso aparece aqui.";
+const EXPLICACAO_DO_ESTADO_VAZIO = "When the assistant needs you, the notification appears here.";
 
 function usuario(): AuthUser {
   return {
@@ -74,7 +74,7 @@ function usuario(): AuthUser {
     full_name: "Quem Testa",
     avatar_url: null,
     is_platform_admin: false,
-    idioma: "pt-BR",
+    idioma: "en",
     organizations: [],
   } as AuthUser;
 }
@@ -124,7 +124,7 @@ describe("a Central de avisos não mente para quem não a alcança", () => {
       screen.queryByText(FRASE_FALSA),
       "a tela afirmou que não há aviso aberto para quem não pode ver aviso nenhum",
     ).toBeNull();
-    expect(screen.queryByText("Nenhum aviso resolvido")).toBeNull();
+    expect(screen.queryByText("No resolved notifications")).toBeNull();
     expect(screen.queryByText(EXPLICACAO_DO_ESTADO_VAZIO)).toBeNull();
     // Sem abas: as duas mostrariam a mesma frase, porque não há lista a alternar
     // (a leitura está desabilitada). Controle que não controla nada é a mesma

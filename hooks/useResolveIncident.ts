@@ -23,10 +23,10 @@ export function useResolveIncident() {
       void queryClient.invalidateQueries({
         queryKey: ["admin", "incident", variables.id],
       });
-      toast.success(t("Incidente resolvido com sucesso"));
+      toast.success(t("Incident resolved successfully"));
     },
     onError: (err: Error) => {
-      toast.error(t("Erro ao resolver incidente"), { description: err.message });
+      toast.error(t("Error resolving incident"), { description: err.message });
     },
   });
 }

@@ -12,7 +12,7 @@ import { describe, expect, it, vi } from "vitest";
 
 const TIPO_GRAVADO = {
   id: "tipo-1",
-  name: "Reunião",
+  name: "Meeting",
   levar_dados_do_negocio: true,
   buffer_before_minutes: 5,
 };

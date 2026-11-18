@@ -41,7 +41,7 @@ vi.mock("@/lib/channels/connect", () => ({
   validatePartnerCredentials: vi.fn(async () => ({
     ok: true,
     phoneNumber: "5511999990000",
-    displayName: "Loja",
+    displayName: "Store",
     qualityRating: null,
   })),
   findPartnerSession: vi.fn(async () => h.existente),
@@ -61,7 +61,7 @@ function sessaoPropria(sobre: Record<string, unknown> = {}): Record<string, unkn
   return {
     id: "sessao-1",
     accountId: CONTA,
-    displayName: "Loja",
+    displayName: "Store",
     webhookPathToken: "tok-atual",
     archivedAt: null,
     pelaInstalacao: false,

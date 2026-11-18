@@ -149,15 +149,15 @@ const EVENTOS_QUE_O_CANAL_REPASSA = EVENTOS_DE_ETAPA_NO_CANAL.map(
  */
 export const MOTIVO_LEGIVEL: Record<string, string> = {
   aguardando_processamento:
-    "A plataforma recebeu o envio. A confirmação será consultada automaticamente.",
+    "The platform received the submission. The confirmation will be checked automatically.",
   processamento_demorado:
-    "A plataforma não concluiu em 24 horas. Consulte o gerenciador e use o botão para verificar novamente.",
-  reprocessamento_solicitado: "Reprocessamento agendado. Acompanhe o resultado nesta tela.",
-  nova_tentativa_agendada: "Falha temporária. Uma nova tentativa foi agendada automaticamente.",
+    "The platform didn't finish within 24 hours. Check the manager and use the button to verify again.",
+  reprocessamento_solicitado: "Reprocessing scheduled. Track the result on this screen.",
+  nova_tentativa_agendada: "Temporary failure. A new attempt was scheduled automatically.",
   evento_de_teste:
-    "Evento recebido em modo de teste. Desative o teste antes de reportar conversões reais.",
+    "Event received in test mode. Turn off test mode before reporting real conversions.",
   sem_valor:
-    "A venda fechou sem valor preenchido. A Meta exige valor e moeda em uma compra — preencha o valor do negócio e use o botão de reprocessamento. No Google, você também pode escolher enviar a venda sem valor em \"Valor do negócio\".",
+    "The sale closed with no value filled in. Meta requires a value and currency on a purchase — fill in the deal value and use the reprocess button. In Google, you can also choose to send the sale without a value in \"Deal value\".",
   sem_conexao:
     "Nenhuma conta de anúncios conectada nesta organização. Preencha o formulário acima.",
   evento_fora_do_canal: `Este evento de etapa não sai pelo canal da conversa. Para esta etapa, escolha ${EVENTOS_QUE_O_CANAL_REPASSA}, ou configure a conexão direta da Meta no formulário acima.`,

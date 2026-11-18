@@ -235,7 +235,7 @@ async function loginComTotp(page: Page, email: string, secret: string): Promise<
   await page.goto("/login");
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(creds.password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click({ timeout: 15_000 });
+  await page.getByRole("button", { name: "Log in", exact: true }).click({ timeout: 15_000 });
   await page.waitForURL(/\/login\/mfa/);
 
   const digito1 = page.locator('input[aria-label="Dígito 1"]');
@@ -751,8 +751,8 @@ test.describe("o logo subido pela tela chega à tela", () => {
     const editor = page.locator("#custom_css");
     await expect(editor).toBeVisible();
     await editor.fill(".text-muted-foreground { color: rgb(1, 2, 3); }");
-    await page.getByRole("button", { name: "Salvar CSS", exact: true }).click();
-    await expect(page.getByText("CSS personalizado salvo.")).toBeVisible({ timeout: 15_000 });
+    await page.getByRole("button", { name: "Save CSS", exact: true }).click();
+    await expect(page.getByText("Custom CSS saved.")).toBeVisible({ timeout: 15_000 });
 
     const visitante = await browser.newContext();
     visitante.on("page", esperarARevelacaoNasCargas);
@@ -778,8 +778,8 @@ test.describe("o logo subido pela tela chega à tela", () => {
       await visitante.close();
       await page.goto("/admin/marca");
       await page.locator("#custom_css").fill("");
-      await page.getByRole("button", { name: "Salvar CSS", exact: true }).click();
-      await expect(page.getByText("CSS personalizado salvo.")).toBeVisible({ timeout: 15_000 });
+      await page.getByRole("button", { name: "Save CSS", exact: true }).click();
+      await expect(page.getByText("Custom CSS saved.")).toBeVisible({ timeout: 15_000 });
     }
   });
 
@@ -806,8 +806,8 @@ test.describe("o logo subido pela tela chega à tela", () => {
 
     try {
       await page.locator("#app_name").fill(nome);
-      await page.getByRole("button", { name: "Salvar", exact: true }).click();
-      await expect(page.getByText("Marca salva.")).toBeVisible({ timeout: 15_000 });
+      await page.getByRole("button", { name: "Save", exact: true }).click();
+      await expect(page.getByText("Brand saved.")).toBeVisible({ timeout: 15_000 });
 
       const visitante = await browser.newContext();
       visitante.on("page", esperarARevelacaoNasCargas);
@@ -825,8 +825,8 @@ test.describe("o logo subido pela tela chega à tela", () => {
       await page.goto("/admin/marca");
       await expect(hidratado).toBeVisible({ timeout: 15_000 });
       await page.locator("#app_name").fill(anterior);
-      await page.getByRole("button", { name: "Salvar", exact: true }).click();
-      await expect(page.getByText("Marca salva.")).toBeVisible({ timeout: 15_000 });
+      await page.getByRole("button", { name: "Save", exact: true }).click();
+      await expect(page.getByText("Brand saved.")).toBeVisible({ timeout: 15_000 });
     }
   });
 
@@ -1246,7 +1246,7 @@ test.describe("o logo subido pela tela chega à tela", () => {
     });
     const campo = page.locator("[data-campo-do-icone-da-aba]");
     await expect(
-      campo.getByText("Ícone do aplicativo e do navegador", { exact: true }),
+      campo.getByText("App and browser icon", { exact: true }),
     ).toBeVisible();
     try {
       await campo
@@ -1256,7 +1256,7 @@ test.describe("o logo subido pela tela chega à tela", () => {
           mimeType: "image/png",
           buffer: PNG_DA_PLATAFORMA,
         });
-      await expect(page.getByText("Ícone da aba atualizado.", { exact: true })).toBeVisible({
+      await expect(page.getByText("Tab icon updated.", { exact: true })).toBeVisible({
         timeout: 15_000,
       });
       await expect(campo.locator("[data-previa-do-icone='arquivo'] img")).toBeVisible();
@@ -1274,10 +1274,10 @@ test.describe("o logo subido pela tela chega à tela", () => {
       }
       await page.screenshot({ path: path.join(EVIDENCIA, "icone-app-pela-tela.png") });
     } finally {
-      const remover = campo.getByRole("button", { name: "Remover ícone", exact: true });
+      const remover = campo.getByRole("button", { name: "Remove icon", exact: true });
       if (await remover.count()) {
         await remover.click();
-        await expect(page.getByText("Ícone da aba removido.", { exact: true })).toBeVisible({
+        await expect(page.getByText("Tab icon removed.", { exact: true })).toBeVisible({
           timeout: 15_000,
         });
       }
@@ -1332,8 +1332,8 @@ test.describe("o logo subido pela tela chega à tela", () => {
       const cssPersonalizado = pagina.locator("#custom_css");
       if ((await cssPersonalizado.inputValue()) !== "") {
         await cssPersonalizado.fill("");
-        await pagina.getByRole("button", { name: "Salvar CSS", exact: true }).click();
-        await expect(pagina.getByText("CSS personalizado salvo.")).toBeVisible({ timeout: 15_000 });
+        await pagina.getByRole("button", { name: "Save CSS", exact: true }).click();
+        await expect(pagina.getByText("Custom CSS saved.")).toBeVisible({ timeout: 15_000 });
       }
       await removerLogoSeHouver(pagina, "/app/settings/marca", "organizacao");
       await removerLogoSeHouver(pagina, "/admin/marca", "instalacao");

@@ -22,7 +22,7 @@ export async function GET() {
     .eq("provider", "google_calendar")
     .order("id");
   if (error)
-    return fail("internal_error", "Não foi possível carregar suas agendas.", 500, { requestId });
+    return fail("internal_error", "Couldn't load your calendars.", 500, { requestId });
   if (!connections?.length) return ok({ connections: [], calendars: [] }, { requestId });
   const { data: calendars, error: ce } = await db
     .from("calendar_connection_calendars")
@@ -36,7 +36,7 @@ export async function GET() {
     )
     .order("name");
   if (ce)
-    return fail("internal_error", "Não foi possível carregar suas agendas.", 500, { requestId });
+    return fail("internal_error", "Couldn't load your calendars.", 500, { requestId });
   return ok(
     {
       connections: connections.map((c) => ({

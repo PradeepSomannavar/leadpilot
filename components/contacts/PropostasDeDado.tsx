@@ -37,10 +37,10 @@ interface Proposta {
 }
 
 const NOME_DO_CAMPO: Record<string, string> = {
-  email: "E-mail",
-  name: "Nome",
-  phone_number: "Telefone",
-  birthdate: "Data de nascimento",
+  email: "Email",
+  name: "Name",
+  phone_number: "Phone",
+  birthdate: "Date of birth",
 };
 
 /**
@@ -76,7 +76,7 @@ export function PropostasDeDado({ contactId, podeDecidir, aoDecidir }: Props) {
     } catch {
       // Não some da tela: `itens` fica como está e o erro aparece. Uma lista que
       // esvazia por falha de rede diz "não há nada pendente", que é mentira.
-      setErro(t("Não foi possível carregar as sugestões agora."));
+      setErro(t("Couldn't load suggestions right now."));
     }
   }, [contactId, t]);
 
@@ -98,14 +98,14 @@ export function PropostasDeDado({ contactId, podeDecidir, aoDecidir }: Props) {
         // A mensagem do servidor é a que explica 409 ("já foi decidida", "venceu
         // pelo prazo") — e é justamente o caso em que a pessoa precisa entender
         // por que o clique dela não valeu, em vez de tentar de novo.
-        setErro(body?.error?.message ? t(body.error.message) : t("Não foi possível registrar a decisão."));
+        setErro(body?.error?.message ? t(body.error.message) : t("Couldn't record the decision."));
         await carregar();
         return;
       }
       await carregar();
       if (decision === "accept") aoDecidir?.();
     } catch {
-      setErro(t("Não foi possível registrar a decisão."));
+      setErro(t("Couldn't record the decision."));
     } finally {
       setOcupado(null);
     }
@@ -118,11 +118,11 @@ export function PropostasDeDado({ contactId, podeDecidir, aoDecidir }: Props) {
   return (
     <Card className="border-warning-fg/30 bg-warning-bg/40 p-4">
       <div className="mb-3 flex items-center gap-2">
-        <h2 className="text-sm font-semibold">{t("O assistente ouviu isto na conversa")}</h2>
-        <Badge variant="warning">{itens?.length ?? 0} {t("aguardando você")}</Badge>
+        <h2 className="text-sm font-semibold">{t("The assistant heard this in the conversation")}</h2>
+        <Badge variant="warning">{itens?.length ?? 0} {t("awaiting you")}</Badge>
       </div>
       <p className="mb-3 text-xs text-muted-foreground">
-        {t("Nada foi salvo ainda. Confira o que a pessoa escreveu e decida.")}
+        {t("Nothing has been saved yet. Review what the person wrote and decide.")}
       </p>
 
       {erro && <p className="mb-3 text-sm text-error-fg">{erro}</p>}
@@ -139,7 +139,7 @@ export function PropostasDeDado({ contactId, podeDecidir, aoDecidir }: Props) {
                   vai ser substituído. */}
               {p.valor_anterior && (
                 <span className="text-xs text-muted-foreground">
-                  ({t("hoje:")} {valorParaExibir(p.campo, p.valor_anterior)})
+                  ({t("today:")} {valorParaExibir(p.campo, p.valor_anterior)})
                 </span>
               )}
             </div>
@@ -157,7 +157,7 @@ export function PropostasDeDado({ contactId, podeDecidir, aoDecidir }: Props) {
                   disabled={ocupado === p.id}
                   onClick={() => void decidir(p.id, "accept")}
                 >
-                  {ocupado === p.id ? t("Salvando…") : t("Está certo, salvar")}
+                  {ocupado === p.id ? t("Saving…") : t("That's correct, save")}
                 </Button>
                 <Button
                   size="sm"
@@ -165,7 +165,7 @@ export function PropostasDeDado({ contactId, podeDecidir, aoDecidir }: Props) {
                   disabled={ocupado === p.id}
                   onClick={() => void decidir(p.id, "dismiss")}
                 >
-                  {t("Descartar")}
+                  {t("Discard")}
                 </Button>
               </div>
             )}

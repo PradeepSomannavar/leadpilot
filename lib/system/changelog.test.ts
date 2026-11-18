@@ -125,7 +125,7 @@ Novo`;
     const section = extractChangelogSection(CHANGELOG, "1.1.0");
     expect(section?.requiresAttention).toContain("reconecte depois de atualizar");
     expect(section?.body).not.toContain("reconecte depois de atualizar");
-    expect(section?.body).not.toContain("Requer atenção");
+    expect(section?.body).not.toContain("Requires attention");
   });
 
   it("body NÃO contém o bloco de atenção do CHANGELOG.md real (heading)", () => {
@@ -133,7 +133,7 @@ Novo`;
     const section = extractChangelogSection(realChangelog, "1.0.0");
     expect(section?.requiresAttention).toContain("Node 22");
     expect(section?.body).not.toContain("Node 22 é obrigatório");
-    expect(section?.body).not.toContain("Requer atenção");
+    expect(section?.body).not.toContain("Requires attention");
   });
 
   it("remove referencias de link do bloco de atencao (versao ultima com bloco)", () => {
@@ -168,7 +168,7 @@ describe("markdownParaTextoSimples", () => {
     const section = extractChangelogSection(realChangelog, "1.0.0");
     const limpo = markdownParaTextoSimples(section!.body);
     expect(limpo).not.toMatch(/[*`#]/);
-    expect(limpo).toContain("Plataforma");
+    expect(limpo).toContain("Platform");
     expect(limpo).toContain("fn_user_org_ids()");
     expect(limpo).toMatch(/•\s+Multi-tenancy/);
   });

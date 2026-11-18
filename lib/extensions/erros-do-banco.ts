@@ -9,45 +9,45 @@
  */
 export const SQL_ERRORS: Readonly<Record<string, { message: string; status: number }>> = {
   extension_forbidden: {
-    message: "Seu acesso mudou. Entre novamente para continuar.",
+    message: "Your access changed. Sign in again to continue.",
     status: 403,
   },
   extension_invalid_input: {
-    message: "Confira os dados do pedido e tente novamente.",
+    message: "Check the request details and try again.",
     status: 422,
   },
   extension_idempotency_conflict: {
-    message: "Este pedido já foi usado com outros dados. Recarregue a página.",
+    message: "This request was already used with other data. Reload the page.",
     status: 409,
   },
   extension_catalog_not_found: {
-    message: "Catálogo não encontrado. Recarregue a lista de extensões.",
+    message: "Catalog not found. Reload the extension list.",
     status: 404,
   },
   extension_catalog_revision_conflict: {
     message:
-      "O catálogo tem uma revisão anterior ou diferente da já admitida. Peça o arquivo atual ao mantenedor.",
+      "The catalog has an earlier or different revision than the one already admitted. Ask the maintainer for the current file.",
     status: 409,
   },
   extension_catalog_stale: {
-    message: "O catálogo mudou durante a preparação. Recarregue a lista antes de instalar.",
+    message: "The catalog changed during preparation. Reload the list before installing.",
     status: 409,
   },
   extension_entry_not_found: {
-    message: "Esta versão não está no catálogo admitido. Recarregue a lista.",
+    message: "This version isn't in the admitted catalog. Reload the list.",
     status: 404,
   },
   extension_operation_not_found: {
-    message: "Pedido não encontrado. Consulte o histórico da instalação.",
+    message: "Request not found. Check the installation history.",
     status: 404,
   },
   extension_operation_conflict: {
-    message: "Este pedido mudou de estado. Consulte o histórico antes de continuar.",
+    message: "This request changed state. Check the history before continuing.",
     status: 409,
   },
-  extension_installation_not_found: { message: "Extensão não encontrada.", status: 404 },
+  extension_installation_not_found: { message: "Extension not found.", status: 404 },
   extension_version_conflict: {
-    message: "Já existe conteúdo diferente para esta versão. Peça uma nova versão ao mantenedor.",
+    message: "Different content already exists for this version. Ask the maintainer for a new version.",
     status: 409,
   },
   extension_permissions_changed: {
@@ -56,38 +56,38 @@ export const SQL_ERRORS: Readonly<Record<string, { message: string; status: numb
     status: 409,
   },
   extension_version_changed: {
-    message: "A extensão mudou em outra sessão. Recarregue antes de continuar.",
+    message: "The extension changed in another session. Reload before continuing.",
     status: 409,
   },
   extension_no_previous_version: {
-    message: "Não há troca para desfazer nesta extensão.",
+    message: "There's no switch to undo on this extension.",
     status: 409,
   },
   // 410 e não 404: a extensão existiu e foi tirada de propósito, e a tela diz isso em vez de
   // sugerir que ela foi desativada nesta organização.
   extension_removed: {
-    message: "O responsável pela instalação removeu esta extensão de todas as organizações.",
+    message: "The installation owner removed this extension from all organizations.",
     status: 410,
   },
   extension_artifact_mismatch: {
     message:
-      "O arquivo recebido não corresponde à versão admitida. Peça ao mantenedor para conferir a publicação.",
+      "The received file doesn't match the admitted version. Ask the maintainer to check the release.",
     status: 422,
   },
   extension_revision_conflict: {
-    message: "A configuração mudou em outra sessão. Recarregue antes de salvar.",
+    message: "The configuration changed in another session. Reload before saving.",
     status: 409,
   },
   extension_active_limit: {
-    message: "O limite de extensões ativas foi atingido. Desative uma antes de ativar outra.",
+    message: "The active extension limit has been reached. Deactivate one before activating another.",
     status: 409,
   },
   extension_catalog_limit: {
-    message: "O limite de catálogos desta instalação foi atingido.",
+    message: "This installation's catalog limit has been reached.",
     status: 409,
   },
   extension_installation_limit: {
-    message: "O limite de pacotes desta instalação foi atingido.",
+    message: "This installation's package limit has been reached.",
     status: 409,
   },
   extension_module_unknown: {
@@ -95,12 +95,12 @@ export const SQL_ERRORS: Readonly<Record<string, { message: string; status: numb
     status: 404,
   },
   extension_core_update_in_progress: {
-    message: "O sistema está sendo atualizado. Aguarde a conclusão para alterar extensões.",
+    message: "The system is being updated. Wait for it to finish before changing extensions.",
     status: 409,
   },
   extension_preparation_in_progress: {
     message:
-      "Já existe uma preparação em andamento. Em Atividade recente, quem pediu pode retomá-la, e qualquer responsável pela instalação pode cancelá-la.",
+      "A preparation is already in progress. In Recent activity, whoever requested it can resume it, and any installation owner can cancel it.",
     status: 409,
   },
 };

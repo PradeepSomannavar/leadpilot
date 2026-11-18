@@ -256,7 +256,7 @@ function makeDb(pointers: Row[], versions: Row[], stages: Row[] = [], conexoes: 
   return { from: (table: string) => builder(table), rpc };
 }
 
-function session(effectiveRole: Role, db: ReturnType<typeof makeDb>, idioma: AuthUser["idioma"] = "pt-BR") {
+function session(effectiveRole: Role, db: ReturnType<typeof makeDb>, idioma: AuthUser["idioma"] = "en") {
   const user: AuthUser = {
     id: USER_ID,
     email: "m@example.com",
@@ -478,12 +478,12 @@ describe("PATCH /api/v1/ai/followup-flows/:id", () => {
     session("manager", db);
     const { PATCH } = await import("@/app/api/v1/ai/followup-flows/[id]/route");
     const res = await PATCH(
-      req("PATCH", { name: "Novo nome" }),
+      req("PATCH", { name: "New name" }),
       ctx("33333333-3333-4333-8333-333333333333"),
     );
     expect(res.status).toBe(200);
     const body = (await res.json()) as { data: Row };
-    expect(body.data.name).toBe("Novo nome");
+    expect(body.data.name).toBe("New name");
   });
 
   it("nome já usado na mesma org → 409 conflict", async () => {
@@ -604,23 +604,6 @@ describe("POST /api/v1/ai/followup-flows/:id/publish", () => {
     });
     const ponteiro = (g: FlowGraph) => [{ id: PID, organization_id: ORG_ID, status: "draft", draft_graph: g }];
 
-    it("modelo de OUTRA org → 422 modelo_inexistente, com a frase no idioma de quem publica", async () => {
-      const db = makeDb(ponteiro(comPassos(passoDeModelo)), [], [], [], [
-        { tabela: "message_templates", id: MODELO, organization_id: OTHER_ORG_ID },
-      ]);
-      session("manager", db, "es");
-      const { POST } = await import("@/app/api/v1/ai/followup-flows/[id]/publish/route");
-      const res = await POST(req("POST"), ctx(PID));
-      expect(res.status).toBe(422);
-      const body = (await res.json()) as { error: { details: { errors: Array<{ code: string; message: string }> } } };
-      expect(body.error.details.errors).toEqual([
-        {
-          node_id: "m1",
-          code: "modelo_inexistente",
-          message: "Elige una plantilla de mensaje: la que estaba aquí no existe en esta cuenta.",
-        },
-      ]);
-    });
 
     it("plano B apontando para texto pronto → 422: o motor só lê o plano B em meta_templates", async () => {
       const db = makeDb(ponteiro(comPassos(iaComPlanoB())), [], [], [], [
@@ -715,7 +698,7 @@ describe("POST /api/v1/ai/followup-flows/:id/publish", () => {
         },
       ],
       [],
-      [{ id: STAGE_ID, organization_id: ORG_ID, name: "Proposta enviada", is_archived: false }],
+      [{ id: STAGE_ID, organization_id: ORG_ID, name: "Sent proposal", is_archived: false }],
     );
     session("manager", db);
     const { POST } = await import("@/app/api/v1/ai/followup-flows/[id]/publish/route");
@@ -773,7 +756,7 @@ describe("POST /api/v1/ai/followup-flows/:id/publish", () => {
 
     it("etapa ativa da organização → publica", async () => {
       const res = await publicar(STAGE_ID, [
-        { id: STAGE_ID, organization_id: ORG_ID, name: "Pago", is_archived: false, crm_pipelines: { name: "Vendas" } },
+        { id: STAGE_ID, organization_id: ORG_ID, name: "Pago", is_archived: false, crm_pipelines: { name: "Sales" } },
       ]);
       expect(res.status).toBe(200);
     });
@@ -786,7 +769,7 @@ describe("POST /api/v1/ai/followup-flows/:id/publish", () => {
 
     it("etapa de OUTRA organização → 422, igual a etapa que não existe", async () => {
       const res = await publicar(STAGE_ID, [
-        { id: STAGE_ID, organization_id: OTHER_ORG_ID, name: "Pago", is_archived: false, crm_pipelines: { name: "Vendas" } },
+        { id: STAGE_ID, organization_id: OTHER_ORG_ID, name: "Pago", is_archived: false, crm_pipelines: { name: "Sales" } },
       ]);
       expect(res.status).toBe(422);
       expect(await codigos(res)).toEqual(["check_stage_not_found"]);
@@ -794,7 +777,7 @@ describe("POST /api/v1/ai/followup-flows/:id/publish", () => {
 
     it("etapa arquivada → 422 check_stage_archived", async () => {
       const res = await publicar(STAGE_ID, [
-        { id: STAGE_ID, organization_id: ORG_ID, name: "Pago", is_archived: true, crm_pipelines: { name: "Vendas" } },
+        { id: STAGE_ID, organization_id: ORG_ID, name: "Pago", is_archived: true, crm_pipelines: { name: "Sales" } },
       ]);
       expect(res.status).toBe(422);
       expect(await codigos(res)).toEqual(["check_stage_archived"]);
@@ -915,9 +898,9 @@ describe("POST /api/v1/ai/followup-flows/:id/publish — roteiro que encadeia (r
       {
         id: "c",
         type: "collect",
-        label: "Nome",
+        label: "Name",
         position: pos,
-        config: { key: "nome", label: "Nome", type: "text", required: true, permite_correcao: true },
+        config: { key: "nome", label: "Name", type: "text", required: true, permite_correcao: true },
       },
       {
         id: "f",
@@ -932,7 +915,7 @@ describe("POST /api/v1/ai/followup-flows/:id/publish — roteiro que encadeia (r
   const cenario = (bVaiPara: string | null) =>
     makeDb(
       [
-        { id: A, organization_id: ORG_ID, name: "Cadastro", status: "draft", surface: "atendimento", draft_graph: roteiroQueVaiPara(B), trigger_config: { kind: "manual" } },
+        { id: A, organization_id: ORG_ID, name: "Sign-up", status: "draft", surface: "atendimento", draft_graph: roteiroQueVaiPara(B), trigger_config: { kind: "manual" } },
         { id: B, organization_id: ORG_ID, name: "Financiamento", status: "active", surface: "atendimento", active_version_id: VB, trigger_config: { kind: "manual" } },
       ],
       [{ id: VB, organization_id: ORG_ID, pointer_id: B, graph: roteiroQueVaiPara(bVaiPara) }],
@@ -1120,7 +1103,7 @@ describe("POST /api/v1/ai/followup-flows/:id/duplicate", () => {
     return {
       id: P1,
       organization_id: ORG_ID,
-      name: "Carrinho",
+      name: "Cart",
       status: "active",
       draft_graph: VALID_GRAPH,
       trigger_config: { kind: "silence", params: { threshold_minutes: 30 } },

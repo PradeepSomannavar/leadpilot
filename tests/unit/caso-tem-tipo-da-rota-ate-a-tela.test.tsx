@@ -163,8 +163,8 @@ describe("o assunto do caso atravessa a rota inteira", () => {
     expect(
       linha.textContent,
       "a fila mostra o rótulo genérico: quem tria não consegue separar 'quer marcar horário' de 'está reclamando' antes de abrir cada caso, que é a única coisa que esta feature serve para fazer",
-    ).toContain("Horário");
-    expect(linha.textContent).not.toContain("Outro");
+    ).toContain("Hours");
+    expect(linha.textContent).not.toContain("Other");
   });
 
   it("assunto que este build não conhece cai no genérico em vez de quebrar a tela", async () => {
@@ -187,6 +187,6 @@ describe("o assunto do caso atravessa a rota inteira", () => {
     envolver(<CaseList />);
 
     await waitFor(() => expect(screen.getByTestId("case-item")).toBeInTheDocument());
-    expect(screen.getByTestId("case-item").textContent).toContain("Outro");
+    expect(screen.getByTestId("case-item").textContent).toContain("Other");
   });
 });

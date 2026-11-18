@@ -244,7 +244,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (input.ids.length > TETO_DO_LOTE) {
     return fail(
       "bulk_too_large",
-      `${t("Máximo")} ${TETO_DO_LOTE} ${t("contatos por chamada.")}`,
+      `${t("Maximum")} ${TETO_DO_LOTE} ${t("contacts per call.")}`,
       422,
       { requestId },
     );

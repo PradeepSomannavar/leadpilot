@@ -158,13 +158,13 @@ export function haEmailAntes(passos: Passo[], id: string): boolean {
 }
 
 export type ProblemaDoPasso =
-  | "Retire as variáveis indisponíveis antes de ativar."
-  | "Informe o assunto do e-mail."
-  | "Escreva o corpo do e-mail."
-  | "A espera precisa ser de pelo menos 1 dia útil."
-  | "Escreva a mensagem do WhatsApp."
-  | "Dê um título à tarefa."
-  | "O ramo precisa de pelo menos um passo em um dos lados.";
+  | "Remove the unavailable variables before activating."
+  | "Enter the email subject."
+  | "Write the email body."
+  | "The wait must be at least 1 business day."
+  | "Write the WhatsApp message."
+  | "Give the task a title."
+  | "The branch needs at least one step on one of the sides.";
 
 /** Problemas que impedem ativar, por passo. Chaves são textos de `t()`. */
 export function validarPassos(passos: Passo[]): Map<string, ProblemaDoPasso[]> {
@@ -172,17 +172,17 @@ export function validarPassos(passos: Passo[]): Map<string, ProblemaDoPasso[]> {
   for (const p of todosOsPassos(passos)) {
     const lista: ProblemaDoPasso[] = [];
     if (p.tipo === "email") {
-      if (!p.assunto.trim() && !p.mesmaConversa) lista.push("Informe o assunto do e-mail.");
-      if (!p.corpo.trim()) lista.push("Escreva o corpo do e-mail.");
-      if (variaveisDesconhecidas(`${p.assunto}\n${p.corpo}`).length) lista.push("Retire as variáveis indisponíveis antes de ativar.");
+      if (!p.assunto.trim() && !p.mesmaConversa) lista.push("Enter the email subject.");
+      if (!p.corpo.trim()) lista.push("Write the email body.");
+      if (variaveisDesconhecidas(`${p.assunto}\n${p.corpo}`).length) lista.push("Remove the unavailable variables before activating.");
     }
     if (p.tipo === "espera" && !(p.diasUteis >= 1)) {
-      lista.push("A espera precisa ser de pelo menos 1 dia útil.");
+      lista.push("The wait must be at least 1 business day.");
     }
-    if (p.tipo === "whatsapp" && !p.mensagem.trim()) lista.push("Escreva a mensagem do WhatsApp.");
-    if (p.tipo === "tarefa" && !p.titulo.trim()) lista.push("Dê um título à tarefa.");
+    if (p.tipo === "whatsapp" && !p.mensagem.trim()) lista.push("Write the WhatsApp message.");
+    if (p.tipo === "tarefa" && !p.titulo.trim()) lista.push("Give the task a title.");
     if (p.tipo === "ramo" && p.sim.length === 0 && p.nao.length === 0) {
-      lista.push("O ramo precisa de pelo menos um passo em um dos lados.");
+      lista.push("The branch needs at least one step on one of the sides.");
     }
     if (lista.length > 0) erros.set(p.id, lista);
   }

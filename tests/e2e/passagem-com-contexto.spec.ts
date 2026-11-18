@@ -81,7 +81,7 @@ async function login(page: Page, email: string): Promise<void> {
     await expect(page.locator("#email")).toBeVisible({ timeout: ESPERA });
     await page.locator("#email").fill(email);
     await page.locator("#password").fill(creds.password);
-    await page.getByRole("button", { name: "Entrar", exact: true }).click();
+    await page.getByRole("button", { name: "Log in", exact: true }).click();
     try {
       await page.waitForURL(/\/app(\/|$)/, { timeout: 25_000 });
       return;
@@ -174,7 +174,7 @@ test.describe("a passagem para humano chega com contexto", () => {
     // `.first()` porque o rótulo da seção e o corpo do resumo (que narra "Por
     // que a IA passou…") carregam o mesmo trecho — sem ele o localizador vira
     // *strict mode violation* e o vermelho fala de sintaxe, não do produto.
-    await expect(cartao.getByText("O cliente quer").first()).toBeVisible();
+    await expect(cartao.getByText("The client wants").first()).toBeVisible();
     await expect(
       cartao,
       "o cartão tem de dizer o que o cliente quer, na leitura da IA",
@@ -301,14 +301,14 @@ test.describe("a passagem para humano chega com contexto", () => {
     // conversa, e não para "alguma".
     const abrir = page
       .locator(`a[href*="/app/inbox/${cenario.conversation_id}"]`)
-      .filter({ hasText: "Abrir conversa" });
+      .filter({ hasText: "Open conversation" });
     await expect(
       abrir,
       "a passagem tem de virar aviso na Central, apontando para ESTA conversa — senão ninguém descobre que há alguém esperando",
     ).toBeVisible({ timeout: ESPERA });
     const linhaDoAviso = page
       .locator("li, article, div")
-      .filter({ hasText: "O assistente passou um atendimento para um humano" })
+      .filter({ hasText: "The assistant handed a conversation off to a human" })
       .filter({ has: abrir })
       .last();
     await expect(linhaDoAviso).toBeVisible({ timeout: ESPERA });
@@ -358,7 +358,7 @@ test.describe("a passagem para humano chega com contexto", () => {
 
     await page.goto("/app/ai/inbox");
     await expect(
-      page.getByRole("link", { name: "Abrir conversa" }).filter({
+      page.getByRole("link", { name: "Open conversation" }).filter({
         has: page.locator(`[href*="${cenario.conversation_id}"]`),
       }),
     ).toHaveCount(0, { timeout: ESPERA });

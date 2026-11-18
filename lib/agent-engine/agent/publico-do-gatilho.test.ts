@@ -46,7 +46,7 @@ describe('lerPublicoDoGatilho — a leitura defensiva do jsonb', () => {
     const p = lerPublicoDoGatilho({
       filters: {
         include_tags: ['Cliente Ativo'],
-        exclude_tags: ['Bloqueado'],
+        exclude_tags: ['Blocked'],
         include_pipeline_ids: ['p1'],
         exclude_pipeline_ids: ['p2'],
         include_sources: ['whatsapp'],
@@ -55,7 +55,7 @@ describe('lerPublicoDoGatilho — a leitura defensiva do jsonb', () => {
     });
     expect(p).toEqual({
       incluirEtiquetas: ['Cliente Ativo'],
-      excluirEtiquetas: ['Bloqueado'],
+      excluirEtiquetas: ['Blocked'],
       incluirFunis: ['p1'],
       excluirFunis: ['p2'],
       incluirOrigens: ['whatsapp'],
@@ -85,7 +85,7 @@ describe('lerPublicoDoGatilho — a leitura defensiva do jsonb', () => {
     const p = lerPublicoDoGatilho({
       filters: { include_tags: ['  Cliente  ', '', 'cliente', 'VIP'] },
     });
-    expect(p?.incluirEtiquetas).toEqual(['Cliente', 'VIP']);
+    expect(p?.incluirEtiquetas).toEqual(['Client', 'VIP']);
   });
 
   it('lista malformada não derruba a lista boa (falha aberta por lista)', () => {

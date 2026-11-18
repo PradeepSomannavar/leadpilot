@@ -78,7 +78,7 @@ async function organizacaoComCandidato(classe: string) {
       org,
       campanha,
       `place-${org.slice(0, 8)}`,
-      JSON.stringify({ name: "Empresa", website: "https://x.com.br", site: siteGravado(classe) }),
+      JSON.stringify({ name: "Business", website: "https://x.com.br", site: siteGravado(classe) }),
       contato,
     ],
   );
@@ -114,6 +114,6 @@ describe("crm_get_prospecting_site_audit — isolamento entre organizações", (
   it("controle: a B lê a auditoria da B, com o tipo dela", async () => {
     const b = await organizacaoComCandidato("fora-do-ar");
     const r = await crmGetProspectingSiteAudit.handler({}, ctxDe(b.org, b.contato));
-    expect(r).toMatchObject({ disponivel: true, tipo_do_site: "Site fora do ar" });
+    expect(r).toMatchObject({ disponivel: true, tipo_do_site: "Website down" });
   });
 });

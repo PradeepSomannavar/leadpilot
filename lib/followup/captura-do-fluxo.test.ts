@@ -16,12 +16,12 @@ import {
 const campo = (
   type: CampoPendenteParaCaptura["type"],
   extra: Partial<CampoPendenteParaCaptura> = {},
-): CampoPendenteParaCaptura => ({ key: "campo", label: "Campo", type, ...extra });
+): CampoPendenteParaCaptura => ({ key: "campo", label: "Field", type, ...extra });
 
 describe("normalizarValorDoCampo", () => {
   it("normaliza data BR para AAAA-MM-DD", () => {
     const r = normalizarValorDoCampo(
-      campo("date", { key: "nascimento", label: "Data de nascimento" }),
+      campo("date", { key: "nascimento", label: "Date of birth" }),
       "nasci em 10/05/1990",
       { exigirContexto: false },
     );
@@ -72,7 +72,7 @@ describe("normalizarValorDoCampo", () => {
   it("select casa a opção", () => {
     const c = campo("select", {
       key: "pagamento",
-      label: "Forma de pagamento",
+      label: "Payment method",
       options: ["Financiamento", "À vista"],
     });
     expect(normalizarValorDoCampo(c, "quero financiamento", { exigirContexto: false })?.valor).toBe(
@@ -92,22 +92,22 @@ describe("classificarInbound", () => {
   });
 
   it("desviou quando o cliente pergunta outra coisa", () => {
-    const r = classificarInbound(campo("text", { key: "nome", label: "Nome" }), "quanto custa a moto?");
+    const r = classificarInbound(campo("text", { key: "nome", label: "Name" }), "quanto custa a moto?");
     expect(r.resultado).toBe("desviou");
   });
 
   it("ignorou em aceno curto", () => {
-    expect(classificarInbound(campo("text", { key: "nome", label: "Nome" }), "ok").resultado).toBe(
+    expect(classificarInbound(campo("text", { key: "nome", label: "Name" }), "ok").resultado).toBe(
       "ignorou",
     );
-    expect(classificarInbound(campo("text", { key: "nome", label: "Nome" }), "👍").resultado).toBe(
+    expect(classificarInbound(campo("text", { key: "nome", label: "Name" }), "👍").resultado).toBe(
       "ignorou",
     );
   });
 
   it("nao_identificado em texto substantivo sem regra", () => {
     expect(
-      classificarInbound(campo("text", { key: "cidade", label: "Cidade" }), "moro em Campinas").resultado,
+      classificarInbound(campo("text", { key: "cidade", label: "City" }), "moro em Campinas").resultado,
     ).toBe("nao_identificado");
   });
 });
@@ -154,13 +154,13 @@ describe("valorBateComTipo — o flow_collect do modelo respeita o tipo", () => 
   });
 
   it("select recusa valor fora das opções", () => {
-    const c = campo("select", { key: "cor", label: "Cor", options: ["Azul", "Vermelha"] });
+    const c = campo("select", { key: "cor", label: "Color", options: ["Blue", "Vermelha"] });
     expect(valorBateComTipo(c, "verde")).toBe(false);
     expect(valorBateComTipo(c, "azul")).toBe(true);
   });
 
   it("text aceita qualquer coisa não-vazia", () => {
-    const t = campo("text", { key: "obs", label: "Observação" });
+    const t = campo("text", { key: "obs", label: "Note" });
     expect(valorBateComTipo(t, "qualquer coisa")).toBe(true);
     expect(valorBateComTipo(t, "")).toBe(false);
   });
@@ -187,12 +187,12 @@ describe("tipo cpf (achado 7 da prova do #1130)", () => {
 describe("respostaTemLastro", () => {
   const ano = { key: "ano_troca", label: "Ano da moto", type: "number" as const };
   const km = { key: "km", label: "Quilometragem", type: "number" as const };
-  const modelo = { key: "modelo", label: "Modelo", type: "select" as const, options: ["CG 160", "Outra"] };
-  const nome = { key: "nome", label: "Nome completo", type: "text" as const };
+  const modelo = { key: "modelo", label: "Model", type: "select" as const, options: ["CG 160", "Other"] };
+  const nome = { key: "nome", label: "Full name", type: "text" as const };
   const cnh = { key: "cnh", label: "Tem CNH", type: "boolean" as const };
 
   it("select: a opção precisa estar no texto", () => {
-    expect(respostaTemLastro(modelo, "Outra", "moto de uns 15 mil", { perguntaAtual: true })).toBe(false);
+    expect(respostaTemLastro(modelo, "Other", "moto de uns 15 mil", { perguntaAtual: true })).toBe(false);
     expect(respostaTemLastro(modelo, "CG 160", "quero a cg 160", { perguntaAtual: false })).toBe(true);
   });
 
@@ -231,14 +231,14 @@ describe("revisão adversarial do PR 2", () => {
   });
 
   it("opção é PALAVRA inteira; opção de 1–2 letras só vale sozinha", () => {
-    expect(textoCitaAOpcao("quero ver outras cores", "Outra")).toBe(false);
-    expect(textoCitaAOpcao("vou de outra, então", "Outra")).toBe(true);
+    expect(textoCitaAOpcao("quero ver outras cores", "Other")).toBe(false);
+    expect(textoCitaAOpcao("vou de outra, então", "Other")).toBe(true);
     expect(textoCitaAOpcao("quero ver a moto grande", "G")).toBe(false);
     expect(textoCitaAOpcao("G", "G")).toBe(true);
     // Opção "A" (plano A/B) e o artigo "a": palavra inteira não basta.
     expect(textoCitaAOpcao("quero a moto", "A")).toBe(false);
     expect(textoCitaAOpcao("tem tamanho G e M?", "M")).toBe(false);
-    const cor = { key: "cor", label: "Cor", type: "select" as const, options: ["Outra", "Azul"] };
+    const cor = { key: "cor", label: "Color", type: "select" as const, options: ["Other", "Blue"] };
     expect(classificarInbound(cor, "quero ver outras cores").resultado).not.toBe("respondeu");
   });
 

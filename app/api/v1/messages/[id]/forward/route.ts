@@ -47,7 +47,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const { id } = await ctx.params;
   if (!z.string().uuid().safeParse(id).success) {
-    return fail("validation_failed", t("Dados inválidos."), 422, { requestId });
+    return fail("validation_failed", t("Invalid data."), 422, { requestId });
   }
 
   let corpo: z.infer<typeof corpoSchema>;
@@ -101,7 +101,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     if (desfecho.tipo === "conflito") {
       return fail(
         "idempotency_conflict",
-        t("Esta chave de idempotência já foi usada com outro conteúdo."),
+        t("This idempotency key has already been used with different content."),
         409,
         { requestId },
       );
@@ -109,7 +109,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     if (desfecho.tipo === "em_curso") {
       return fail(
         "idempotency_in_progress",
-        t("A mesma requisição ainda está em curso. Tente de novo em instantes."),
+        t("The same request is still in progress. Try again in a moment."),
         409,
         { requestId },
       );

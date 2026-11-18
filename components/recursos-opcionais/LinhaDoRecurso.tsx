@@ -58,8 +58,8 @@ export function LinhaDoRecurso({
         <Badge variant={VARIANTE[estado]}>{rotuloDoEstado}</Badge>
         {ajustar && (
           <Button asChild size="sm" variant="outline">
-            <Link href={ajustar} aria-label={`${traduzir("Ajustar", idioma)}: ${traduzir(recurso.nome, idioma)}`}>
-              {traduzir("Ajustar", idioma)}
+            <Link href={ajustar} aria-label={`${traduzir("Adjust", idioma)}: ${traduzir(recurso.nome, idioma)}`}>
+              {traduzir("Adjust", idioma)}
             </Link>
           </Button>
         )}

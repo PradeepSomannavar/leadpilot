@@ -96,7 +96,7 @@ test.describe("Lote 12 — #955 o vocabulário de etiquetas", () => {
     expect(celulas[4]!.trim()).toBe("1");
     await captura(page, "955-02-lista-com-contagens");
 
-    for (const acao of ["Renomear", "Juntar", "Excluir"]) {
+    for (const acao of ["Rename", "Merge", "Delete"]) {
       await expect(linha.getByRole("button", { name: acao })).toBeVisible();
     }
   });
@@ -106,16 +106,16 @@ test.describe("Lote 12 — #955 o vocabulário de etiquetas", () => {
     await page.goto("/app/settings/tags");
     const linha = page.getByRole("row", { name: new RegExp(TAG_A) });
     await expect(linha).toBeVisible({ timeout: 60_000 });
-    await linha.getByRole("button", { name: "Renomear" }).click();
+    await linha.getByRole("button", { name: "Rename" }).click();
 
     await expect(page.getByText(`Renomear ${TAG_A} para:`)).toBeVisible();
     const novo = `${TAG_A}-renomeada`;
-    await page.getByLabel("Novo nome").fill(novo);
+    await page.getByLabel("New name").fill(novo);
     await captura(page, "955-03-renomear-formulario");
     const resposta = page.waitForResponse(
       (r) => r.url().includes("/api/v1/tags/vocabulario") && r.request().method() === "POST",
     );
-    await page.getByRole("button", { name: "Confirmar" }).click();
+    await page.getByRole("button", { name: "Confirm" }).click();
     const r = await resposta;
     registra(`#955 renomear · POST = ${r.status()} · ${await r.text()}`);
     expect(r.status()).toBe(200);
@@ -138,26 +138,26 @@ test.describe("Lote 12 — #955 o vocabulário de etiquetas", () => {
     const inicioDaConferenciaDeCaixa = performance.now();
     await test.step("renomear só na caixa conserva os contatos no filtro real", async () => {
       const nomeDigitado = novo.toUpperCase();
-      await page.getByRole("row", { name: new RegExp(novo) }).getByRole("button", { name: "Renomear" }).click();
+      await page.getByRole("row", { name: new RegExp(novo) }).getByRole("button", { name: "Rename" }).click();
       await expect(page.getByText("Renomear " + novo + " para:")).toBeVisible();
-      await page.getByLabel("Novo nome").fill(nomeDigitado);
+      await page.getByLabel("New name").fill(nomeDigitado);
       const [renome] = await Promise.all([
         page.waitForResponse((resposta) => {
           const url = new URL(resposta.url());
           return url.pathname === "/api/v1/tags/vocabulario" && resposta.request().method() === "POST";
         }),
-        page.getByRole("button", { name: "Confirmar" }).click(),
+        page.getByRole("button", { name: "Confirm" }).click(),
       ]);
       expect(renome.status()).toBe(200);
       await expect(page.getByRole("row", { name: new RegExp(nomeDigitado) })).toBeVisible();
       await captura(page, "3507-01-nome-de-exibicao-com-caixa");
 
       await page.goto("/app/contacts");
-      await page.getByPlaceholder("Buscar por nome, email ou telefone…").fill("Tagueado " + SUFIXO);
+      await page.getByPlaceholder("Search by name, email, or phone…").fill("Tagueado " + SUFIXO);
       const contato = (numero: number) => page.getByRole("row", { name: new RegExp("Tagueado " + SUFIXO + " " + numero + "\\b") });
       // O controle sem etiqueta precisa existir ANTES e sumir DEPOIS do filtro.
       for (const numero of [1, 2, 3]) await expect(contato(numero)).toBeVisible();
-      await page.getByRole("button", { name: "Tag: todas", exact: true }).click();
+      await page.getByRole("button", { name: "Tag: all", exact: true }).click();
       const [filtro] = await Promise.all([
         page.waitForResponse((resposta) => {
           const url = new URL(resposta.url());
@@ -200,12 +200,12 @@ test.describe("Lote 12 — #955 o vocabulário de etiquetas", () => {
     await page.goto("/app/settings/tags");
     const linha = page.getByRole("row", { name: new RegExp(TAG_C) });
     await expect(linha).toBeVisible({ timeout: 60_000 });
-    await linha.getByRole("button", { name: "Juntar" }).click();
+    await linha.getByRole("button", { name: "Merge" }).click();
     await expect(page.getByText(`Juntar ${TAG_C} em outra etiqueta existente:`)).toBeVisible();
 
     // #2855 — a tela é paginada: o destino é DIGITADO (com sugestões da página
     // num datalist), porque a etiqueta que fica pode estar em outra página.
-    const destino = page.getByLabel("Etiqueta de destino");
+    const destino = page.getByLabel("Target tag");
     const opcoes = await page.locator("#destinos-da-juncao option").evaluateAll((os) =>
       os.map((o) => (o as HTMLOptionElement).value),
     );
@@ -216,7 +216,7 @@ test.describe("Lote 12 — #955 o vocabulário de etiquetas", () => {
     const resposta = page.waitForResponse(
       (r) => r.url().includes("/api/v1/tags/vocabulario") && r.request().method() === "POST",
     );
-    await page.getByRole("button", { name: "Confirmar" }).click();
+    await page.getByRole("button", { name: "Confirm" }).click();
     const r = await resposta;
     registra(`#955 juntar · POST = ${r.status()} · ${await r.text()}`);
     expect(r.status()).toBe(200);
@@ -236,19 +236,19 @@ test.describe("Lote 12 — #955 o vocabulário de etiquetas", () => {
     const alvo = `${TAG_A}-renomeada`;
     const linha = page.getByRole("row", { name: new RegExp(alvo) });
     await expect(linha).toBeVisible({ timeout: 60_000 });
-    await linha.getByRole("button", { name: "Excluir" }).click();
+    await linha.getByRole("button", { name: "Delete" }).click();
 
-    const painel = page.locator("form").filter({ hasText: "Excluir" }).first();
+    const painel = page.locator("form").filter({ hasText: "Delete" }).first();
     const texto = await page.locator("body").innerText();
     registra(`#955 excluir · aviso na tela = ${JSON.stringify(texto.slice(texto.indexOf("Excluir " + alvo), texto.indexOf("Excluir " + alvo) + 400))}`);
-    await expect(page.getByText("Atenção:")).toBeVisible();
+    await expect(page.getByText("Attention:")).toBeVisible();
     await expect(page.getByText(/regra\(s\) de agente continuam citando esta etiqueta/)).toBeVisible();
     await captura(page, "955-07-excluir-aviso-de-regras");
 
     const resposta = page.waitForResponse(
       (r) => r.url().includes("/api/v1/tags/vocabulario") && r.request().method() === "POST",
     );
-    await page.getByRole("button", { name: "Confirmar" }).click();
+    await page.getByRole("button", { name: "Confirm" }).click();
     const r = await resposta;
     registra(`#955 excluir · POST = ${r.status()}`);
     expect(r.status()).toBe(200);
@@ -304,8 +304,8 @@ test.describe("Lote 12 — #941 radar sem funil arquivado e #907 o nome escolhid
     });
 
     for (const [rotulo, arquivado] of [
-      ["Ativo", false],
-      ["Arquivado", true],
+      ["Active", false],
+      ["Archived", true],
     ] as [string, boolean][]) {
       const pid = await insere("crm_pipelines", {
         organization_id: cc.org_id,
@@ -318,7 +318,7 @@ test.describe("Lote 12 — #941 radar sem funil arquivado e #907 o nome escolhid
       const eid = await insere("crm_stages", {
         organization_id: cc.org_id,
         pipeline_id: pid,
-        name: "Aberto",
+        name: "Open",
         slug: `aberto-${rotulo.toLowerCase()}-${S}`,
         position: 1000,
       });
@@ -352,7 +352,7 @@ test.describe("Lote 12 — #941 radar sem funil arquivado e #907 o nome escolhid
   }) => {
     await login(page, cc.users.manager!.email, cc.password);
     await page.goto("/app/radar");
-    await expect(page.getByRole("heading", { name: "Radar de risco" })).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByRole("heading", { name: "Risk radar" })).toBeVisible({ timeout: 60_000 });
     await page.waitForLoadState("networkidle").catch(() => {});
 
     const corpo = await page.locator("main").innerText();

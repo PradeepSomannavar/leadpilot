@@ -19,17 +19,17 @@ export function Configuracao({ enabled: inicial }: { enabled: boolean }) {
       if (!res.ok) throw new Error();
       setEnabled(novo);
       router.refresh();
-      toast.success(t("Configuração salva."));
-    } catch { toast.error(t("Não foi possível salvar a configuração.")); }
+      toast.success(t("Configuration saved."));
+    } catch { toast.error(t("We couldn't save the settings.")); }
     finally { setSalvando(false); }
   }
   return <div className="mx-auto max-w-3xl space-y-6 p-6">
-    <h1 className="text-xl font-semibold">{t("Cadências de e-mail")}</h1>
+    <h1 className="text-xl font-semibold">{t("Email sequences")}</h1>
     <Card className="space-y-4 p-6">
-      <label className="flex items-center justify-between gap-4"><span>{t("Usar cadências nesta empresa")}</span><Switch checked={enabled} disabled={salvando} onCheckedChange={(novo) => void gravar(novo)} /></label>
-      <p className="text-sm text-text-muted">{t("Desligar preserva as cadências e inscrições e impede novos envios. Os links de descadastro continuam funcionando.")}</p>
-      <p className="text-sm text-text-muted">{t("Os e-mails usam o transporte configurado pelo dono do servidor. A inscrição é manual; abertura só é contada com autorização do destinatário.")}</p>
-      {enabled && <Button asChild><Link href="/app/cadencias">{t("Abrir cadências")}</Link></Button>}
+      <label className="flex items-center justify-between gap-4"><span>{t("Use sequences in this company")}</span><Switch checked={enabled} disabled={salvando} onCheckedChange={(novo) => void gravar(novo)} /></label>
+      <p className="text-sm text-text-muted">{t("Turning it off keeps the sequences and enrollments and stops new sends. Unsubscribe links keep working.")}</p>
+      <p className="text-sm text-text-muted">{t("Emails use the transport configured by the server owner. Enrollment is manual; opens are only counted with the recipient's permission.")}</p>
+      {enabled && <Button asChild><Link href="/app/cadencias">{t("Open sequences")}</Link></Button>}
     </Card>
   </div>;
 }

@@ -117,7 +117,7 @@ describe("crm_start_conversation_and_send — freio anti-ban do número", () => 
     } as any);
 
     await crmStartConversationAndSend.handler(
-      { channel_session_id: SESSION_ID, contact_id: CONTACT_ID, body: "Oi!", type: "text" } as never,
+      { channel_session_id: SESSION_ID, contact_id: CONTACT_ID, body: "Hi!", type: "text" } as never,
       makeCtx({ cached: null, inserts: [] }),
     );
 
@@ -138,7 +138,7 @@ describe("crm_start_conversation_and_send — freio anti-ban do número", () => 
 
     await expect(
       crmStartConversationAndSend.handler(
-        { channel_session_id: SESSION_ID, contact_id: CONTACT_ID, body: "Oi!", type: "text" } as never,
+        { channel_session_id: SESSION_ID, contact_id: CONTACT_ID, body: "Hi!", type: "text" } as never,
         makeCtx({ cached: null, inserts: [] }),
       ),
     ).rejects.toBeInstanceOf(ApiError);
@@ -249,7 +249,7 @@ describe("crm_start_conversation_and_send", () => {
       {
         channel_session_id: SESSION_ID,
         contact_id: CONTACT_ID,
-        body: "Oi!",
+        body: "Hi!",
         type: "text",
         idempotency_key: "run-1:step-1",
       } as never,
@@ -283,7 +283,7 @@ describe("crm_start_conversation_and_send", () => {
       {
         channel_session_id: SESSION_ID,
         contact_id: CONTACT_ID,
-        body: "Oi!",
+        body: "Hi!",
         type: "text",
         idempotency_key: "run-1:step-1",
       } as never,

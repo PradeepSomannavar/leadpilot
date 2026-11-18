@@ -8,7 +8,7 @@ import { modulosLigados } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Configurações" };
+export const metadata: Metadata = { title: "Settings" };
 
 /**
  * Hub de Organização.
@@ -54,8 +54,8 @@ export default async function SettingsHubPage() {
         interfaceSettings={activeOrg?.interface_settings}
         // A porta do banco externo mora neste hub, e só existe com o módulo ligado.
         modulosLigados={ligados}
-        title={traduzir("Configurações", idioma)}
-        subtitle={traduzir("Sua conta, os dados da empresa e quem tem acesso ao quê.", idioma)}
+        title={traduzir("Settings", idioma)}
+        subtitle={traduzir("Your account, your company's data, and who has access to what.", idioma)}
         locale={idioma}
       />
     </>

@@ -197,11 +197,11 @@ export function razaoDoBloco(entrada: {
   /** O instante já passou — não há o que marcar no passado. */
   passado: boolean;
 }): string {
-  if (entrada.passado) return "este horário já passou";
-  if (entrada.ocupado) return "já há um compromisso neste horário";
-  if (entrada.motivo === "sem-jornada") return "você ainda não publicou seus horários";
-  if (entrada.motivo === "erro") return "não consegui carregar os horários";
-  return "fora dos horários que você publicou";
+  if (entrada.passado) return "this time has already passed";
+  if (entrada.ocupado) return "there's already an appointment at this time";
+  if (entrada.motivo === "sem-jornada") return "you haven't published your hours yet";
+  if (entrada.motivo === "erro") return "I couldn't load the time slots";
+  return "outside the hours you published";
 }
 
 /**

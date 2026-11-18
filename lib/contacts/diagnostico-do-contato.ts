@@ -105,7 +105,7 @@ export const cnpjSchema = z
   .transform((v, ctx) => {
     const normalizado = normalizeCnpj(v.trim());
     if (!normalizado) {
-      ctx.addIssue({ code: "custom", message: "CNPJ inválido." });
+      ctx.addIssue({ code: "custom", message: "Invalid tax ID (CNPJ)." });
       return z.NEVER;
     }
     return normalizado;

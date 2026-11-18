@@ -23,8 +23,8 @@ import { buscarComRelaxamento } from "@/lib/catalogo/busca";
  */
 
 const LOJA_SEM_512 = [
-  { codigo: "IP15P-128", nome: "iPhone 15 Pro 128GB", marca: "Apple", categoria: "Celular" },
-  { codigo: "IP15P-256", nome: "iPhone 15 Pro 256GB", marca: "Apple", categoria: "Celular" },
+  { codigo: "IP15P-128", nome: "iPhone 15 Pro 128GB", marca: "Apple", categoria: "Mobile" },
+  { codigo: "IP15P-256", nome: "iPhone 15 Pro 256GB", marca: "Apple", categoria: "Mobile" },
 ];
 
 describe("os dois avisos somam, e o relaxamento vem primeiro", () => {

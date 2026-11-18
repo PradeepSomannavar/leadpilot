@@ -79,7 +79,7 @@ function fakeDb(respostas: Resposta[]) {
 
 const LINHA = {
   id: "canal-1",
-  display_name: "Vendas",
+  display_name: "Sales",
   status: "WORKING",
   phone_number: "5511999999999",
   waha_session_name: "org_1111_aaa",
@@ -153,7 +153,7 @@ describe("listSelectableChannels", () => {
     const canais = await listSelectableChannels(db, "org-1");
 
     expect(canais[0]?.display_name).not.toContain("org_");
-    expect(canais[0]?.display_name).toBe("Número sem nome");
+    expect(canais[0]?.display_name).toBe("Unnamed number");
   });
 
   it("a linha de chamada de voz não é oferecida como canal de mensagem", async () => {
@@ -177,12 +177,12 @@ describe("listSelectableChannels", () => {
   it("o apelido continua vencendo tudo", async () => {
     const { db } = fakeDb([
       {
-        data: [{ ...LINHA, display_name: "Vendas", waha_session_name: "org_x" }],
+        data: [{ ...LINHA, display_name: "Sales", waha_session_name: "org_x" }],
         error: null,
       },
       { data: [], error: null },
     ]);
-    expect((await listSelectableChannels(db, "org-1"))[0]?.display_name).toBe("Vendas");
+    expect((await listSelectableChannels(db, "org-1"))[0]?.display_name).toBe("Sales");
   });
 });
 

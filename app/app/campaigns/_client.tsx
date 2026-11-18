@@ -33,19 +33,19 @@ export function ListaDeCampanhas() {
     <div className="space-y-4 p-6">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight">{t("Campanhas")}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{t("Campaigns")}</h1>
           <p className="text-sm text-muted-foreground">
-            {t("Escolha o público, escreva a mensagem e acompanhe quem recebeu.")}
+            {t("Choose the audience, write the message, and track who received it.")}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
         <Button variant="outline" asChild>
-          <Link href="/app/campaigns/settings">{t("Configuração")}</Link>
+          <Link href="/app/campaigns/settings">{t("Configuration")}</Link>
         </Button>
         <Button asChild>
           <Link href="/app/campaigns/new">
             <Plus size={16} weight="bold" aria-hidden />
-            <span>{t("Nova campanha")}</span>
+            <span>{t("New campaign")}</span>
           </Link>
         </Button>
         </div>
@@ -53,7 +53,7 @@ export function ListaDeCampanhas() {
 
       <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-surface p-2">
         <label className="text-sm text-muted-foreground" htmlFor="filtro-status">
-          {t("Situação")}
+          {t("Status")}
         </label>
         <select
           id="filtro-status"
@@ -61,7 +61,7 @@ export function ListaDeCampanhas() {
           value={status}
           onChange={(e) => setStatus(e.target.value)}
         >
-          <option value="">{t("Todas")}</option>
+          <option value="">{t("All")}</option>
           {STATUS_DA_CAMPANHA.map((s) => (
             <option key={s} value={s}>
               {t(rotulo(s))}
@@ -78,20 +78,20 @@ export function ListaDeCampanhas() {
         </div>
       ) : q.isError ? (
         <Card className="p-6 text-center">
-          <p className="text-sm text-error-fg">{t("Erro ao carregar as campanhas.")}</p>
+          <p className="text-sm text-error-fg">{t("Error loading campaigns.")}</p>
           <Button size="sm" variant="outline" className="mt-2" onClick={() => q.refetch()}>
-            {t("Tentar novamente")}
+            {t("Try again")}
           </Button>
         </Card>
       ) : campanhas.length === 0 ? (
         <Card className="p-2">
           <EmptyState
             icon={Megaphone}
-            headline={t("Nenhuma campanha ainda.")}
+            headline={t("No campaigns yet.")}
             subcopy={t(
-              "Uma campanha fala com uma lista de contatos que você escolhe, no ritmo do número — nunca em rajada.",
+              "A campaign talks to a list of contacts you choose, at the number's pace — never in a burst.",
             )}
-            primary={{ label: t("Nova campanha"), href: "/app/campaigns/new" }}
+            primary={{ label: t("New campaign"), href: "/app/campaigns/new" }}
           />
         </Card>
       ) : (
@@ -107,9 +107,9 @@ export function ListaDeCampanhas() {
                   <p className="truncate font-medium">{c.name}</p>
                   <p className="text-sm text-muted-foreground">
                     {c.snapshot_eligible > 0
-                      ? `${c.snapshot_eligible} ${t("contatos na lista")}`
-                      : t("lista ainda não preparada")}
-                    {c.snapshot_excluded > 0 ? ` · ${c.snapshot_excluded} ${t("fora")}` : ""}
+                      ? `${c.snapshot_eligible} ${t("contacts in the list")}`
+                      : t("list not prepared yet")}
+                    {c.snapshot_excluded > 0 ? ` · ${c.snapshot_excluded} ${t("out")}` : ""}
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-3">
@@ -127,7 +127,7 @@ export function ListaDeCampanhas() {
                 onClick={() => q.fetchNextPage()}
                 disabled={q.isFetchingNextPage}
               >
-                {q.isFetchingNextPage ? t("Carregando…") : t("Carregar mais")}
+                {q.isFetchingNextPage ? t("Loading…") : t("Load more")}
               </Button>
             </div>
           )}
@@ -139,15 +139,15 @@ export function ListaDeCampanhas() {
 
 function rotulo(status: string): string {
   const mapa: Record<string, string> = {
-    draft: "Rascunho",
+    draft: "Draft",
     preparing: "Montando a lista",
     ready: "Pronta para iniciar",
-    scheduled: "Agendada",
-    running: "Enviando",
-    paused: "Pausada",
-    completed: "Concluída",
-    cancelled: "Cancelada",
-    failed: "Falhou",
+    scheduled: "Scheduled",
+    running: "Sending",
+    paused: "Paused",
+    completed: "Completed",
+    cancelled: "Canceled",
+    failed: "Failed",
   };
   return mapa[status] ?? status;
 }
@@ -160,8 +160,8 @@ function quando(
 ): string {
   const fmt = (iso: string) =>
     new Date(iso).toLocaleString(idioma, { dateStyle: "short", timeStyle: "short" });
-  if (c.status === "scheduled" && c.scheduled_at) return `${t("começa")} ${fmt(c.scheduled_at)}`;
-  if (c.completed_at) return `${t("terminou")} ${fmt(c.completed_at)}`;
-  if (c.started_at) return `${t("começou")} ${fmt(c.started_at)}`;
-  return `${t("criada")} ${fmt(c.created_at)}`;
+  if (c.status === "scheduled" && c.scheduled_at) return `${t("starts")} ${fmt(c.scheduled_at)}`;
+  if (c.completed_at) return `${t("finished")} ${fmt(c.completed_at)}`;
+  if (c.started_at) return `${t("started")} ${fmt(c.started_at)}`;
+  return `${t("created")} ${fmt(c.created_at)}`;
 }

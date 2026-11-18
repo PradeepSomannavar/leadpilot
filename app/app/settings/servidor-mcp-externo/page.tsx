@@ -12,7 +12,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { CadastroDoServidorMcpExterno } from "./_components/CadastroDoServidorMcpExterno";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Servidor MCP externo" };
+export const metadata = { title: "External MCP server" };
 
 /**
  * A tela do servidor MCP externo da empresa (#2948).
@@ -67,10 +67,10 @@ export default async function ServidorMcpExternoPage() {
 
   return (
     <div className="flex h-full flex-col gap-6 p-6">
-      <CabecalhoDaSubTela titulo={traduzir("Servidor MCP externo", idioma)} idioma={idioma}>
+      <CabecalhoDaSubTela titulo={traduzir("External MCP server", idioma)} idioma={idioma}>
         <p className="text-sm text-muted-foreground">
           {traduzir(
-            "O endereço e a chave do sistema de fora que a IA desta empresa pode consultar. Só o dono da instalação vê esta tela.",
+            "The address and key of the outside system this company's AI can query. Only the installation owner sees this screen.",
             idioma,
           )}
         </p>

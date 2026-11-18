@@ -92,7 +92,7 @@ export function QuadroPorProfissional({
     [primeiraHora, ultimaHora, passoMin],
   );
   const molde = `${LARGURA_DOS_NOMES} repeat(${colunas.length}, minmax(${LARGURA_MINIMA_DA_COLUNA}, 1fr))`;
-  const dataEscrita = format(dia, t("d 'de' MMMM"), { locale: localeDaData });
+  const dataEscrita = format(dia, t("MMMM d"), { locale: localeDaData });
 
   return (
     <div
@@ -104,7 +104,7 @@ export function QuadroPorProfissional({
       )}
     >
       <section
-        aria-label={t("Quadro por profissional de {data}").replace("{data}", dataEscrita)}
+        aria-label={t("Board by professional for {data}").replace("{data}", dataEscrita)}
         className="min-w-max"
       >
         <div
@@ -112,7 +112,7 @@ export function QuadroPorProfissional({
           style={{ gridTemplateColumns: molde }}
         >
           <div className="sticky left-0 z-10 flex items-center border-r border-border bg-surface px-3 py-2 text-[11px] font-semibold tracking-wide text-text-muted uppercase">
-            {t("Profissional")}
+            {t("Professional")}
           </div>
           {colunas.map((c) => (
             <div
@@ -131,7 +131,7 @@ export function QuadroPorProfissional({
         {pessoas.length === 0 ? (
           <p role="status" className="px-3 py-6 text-sm text-text-muted">
             {t(
-              "Nenhum profissional na agenda ainda. Quem atende é definido em Configurações › Agendamentos.",
+              "No professionals on the calendar yet. Who serves customers is set in Settings › Appointments.",
             )}
           </p>
         ) : (
@@ -232,8 +232,8 @@ function LinhaDoProfissional({
           <span className="block truncate text-xs font-semibold text-text">{pessoa.nome}</span>
           <span className="block text-[10px] text-text-muted">
             {quantos === 1
-              ? t("1 agendamento")
-              : t("{n} agendamentos").replace("{n}", String(quantos))}
+              ? t("1 appointment")
+              : t("{n} appointments").replace("{n}", String(quantos))}
           </span>
         </span>
       </div>
@@ -251,11 +251,11 @@ function LinhaDoProfissional({
             disabled={!clicavel}
             aria-label={
               clicavel
-                ? t("Marcar com {pessoa} às {hora} de {data}")
+                ? t("Book with {pessoa} at {hora} on {data}")
                     .replace("{pessoa}", pessoa.nome)
                     .replace("{hora}", oferta.rotulo)
                     .replace("{data}", dataEscrita)
-                : t("{pessoa} às {hora} — sem horário livre")
+                : t("{pessoa} at {hora} — no free time")
                     .replace("{pessoa}", pessoa.nome)
                     .replace("{hora}", c.rotulo)
             }
@@ -286,7 +286,7 @@ function LinhaDoProfissional({
               style={{ ...estilo, background: HACHURA_DO_FECHAMENTO }}
             >
               <span className="block truncate text-[10px] leading-4 font-semibold text-text-muted">
-                {f.motivo || t("Fechado")}
+                {f.motivo || t("Closed")}
               </span>
             </div>
           );
@@ -295,7 +295,7 @@ function LinhaDoProfissional({
         const doGoogle = a.origem === "google_sync";
         const inicio = format(dataDeParede(new Date(a.comeca), fuso), "HH:mm");
         const fim = format(dataDeParede(new Date(a.termina), fuso), "HH:mm");
-        const titulo = doGoogle ? t("Ocupado") : a.titulo;
+        const titulo = doGoogle ? t("Busy") : a.titulo;
         return (
           <button
             key={`a-${a.id}`}

@@ -142,7 +142,7 @@ function audioSemTranscricao(minutos: number): Linha {
 }
 
 const LINHA_DO_CONTATO = {
-  name: "Cliente",
+  name: "Client",
   display_name: null,
   email: null,
   phone_number: "5511999999999",
@@ -322,7 +322,7 @@ describe("turno REAL — o filtro que PARA e o que SEGUE", () => {
 
   it("CONTROLE — sem filtro nenhum a mesma mensagem segue (o portão não é o turno)", async () => {
     const pool = poolCom(
-      [texto("outbound", "Oi!", 0), texto("inbound", "camiseta azul, tamanho M", 3)],
+      [texto("outbound", "Hi!", 0), texto("inbound", "camiseta azul, tamanho M", 3)],
       texto("inbound", "camiseta azul, tamanho M", 3),
     );
     await expect(turno(pool, null, logFalso())).rejects.toThrow(/config LLM/);
@@ -349,7 +349,7 @@ describe("ponto 3 do CR — a RAJADA é julgada pelo conjunto", () => {
     const log = logFalso();
     const pool = poolCom(
       [
-        texto("outbound", "Oi!", 0),
+        texto("outbound", "Hi!", 0),
         texto("inbound", "oi", 3),
         texto("inbound", "camiseta azul, tamanho M", 4),
       ],
@@ -363,7 +363,7 @@ describe("ponto 3 do CR — a RAJADA é julgada pelo conjunto", () => {
 describe("ponto 2 do CR — mídia chega como [audio], não como null", () => {
   it("áudio sem transcrição atravessa o filtro (falha ABERTA da mídia roda)", async () => {
     const fixada = audioSemTranscricao(3);
-    const pool = poolCom([texto("outbound", "Oi!", 0), fixada], fixada);
+    const pool = poolCom([texto("outbound", "Hi!", 0), fixada], fixada);
 
     // `corpoDaMensagem` compõe `[audio]`; se o portão testasse `corpo === null`,
     // este turno seria calado (era o defeito medido pelo mantenedor).
@@ -375,7 +375,7 @@ describe("ponto 1 do CR — as detecções rodam ANTES do portão", () => {
   it("pedido de atendente sem a palavra do filtro: handoff acontece", async () => {
     const log = logFalso();
     const pool = poolCom(
-      [texto("outbound", "Oi!", 0), texto("inbound", "quero falar com um atendente", 3)],
+      [texto("outbound", "Hi!", 0), texto("inbound", "quero falar com um atendente", 3)],
       texto("inbound", "quero falar com um atendente", 3),
     );
 
@@ -392,7 +392,7 @@ describe("ponto 1 do CR — as detecções rodam ANTES do portão", () => {
 
   it("opt-out ambíguo sem a palavra do filtro: silencia e escala na Central", async () => {
     const pool = poolCom(
-      [texto("outbound", "Oi!", 0), texto("inbound", "me deixa em paz", 3)],
+      [texto("outbound", "Hi!", 0), texto("inbound", "me deixa em paz", 3)],
       texto("inbound", "me deixa em paz", 3),
     );
 
@@ -409,7 +409,7 @@ describe("ponto 1 do CR — as detecções rodam ANTES do portão", () => {
     // lê: as duas perguntas não podem divergir.
     const pool = poolCom(
       [
-        texto("outbound", "Oi!", 0),
+        texto("outbound", "Hi!", 0),
         texto("inbound", "oi", 3),
         texto("inbound", "quero falar com uma pessoa", 4),
       ],
@@ -570,7 +570,7 @@ describe("#3142 — o filtro decide a ENTRADA, não cada mensagem", () => {
   });
 
   it("CONTROLE — sem filtro configurado o turno segue idêntico (com ou sem âncora)", async () => {
-    const pool = poolCom([texto("outbound", "Oi!", 0), COMPRA_AZUL], COMPRA_AZUL);
+    const pool = poolCom([texto("outbound", "Hi!", 0), COMPRA_AZUL], COMPRA_AZUL);
     await expect(turno(pool, null, logFalso(), "com-roteador")).rejects.toThrow(/config LLM/);
   });
 
@@ -599,7 +599,7 @@ describe("#3142 — o filtro decide a ENTRADA, não cada mensagem", () => {
     // devolve null (falha aberta), e o turno segue, com ou sem âncora.
     const quebrado = lerFiltroDePalavraChave({ filters: { keyword_regex: "(orçamento" } });
     expect(quebrado).toBeNull();
-    const pool = poolCom([texto("outbound", "Oi!", 0), COMPRA_AZUL], COMPRA_AZUL);
+    const pool = poolCom([texto("outbound", "Hi!", 0), COMPRA_AZUL], COMPRA_AZUL);
     await expect(turno(pool, quebrado, logFalso())).rejects.toThrow(/config LLM/);
   });
 });

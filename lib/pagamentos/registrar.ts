@@ -83,7 +83,7 @@ export async function registrarRecebimento(
 ): Promise<ResultadoDoRegistro> {
   const moeda = (entrada.moeda ?? MOEDA_PADRAO).toUpperCase();
   if (!Number.isInteger(entrada.valorCents) || entrada.valorCents <= 0 || entrada.valorCents > VALOR_MAXIMO_CENTS) {
-    return recusa("validation_failed", 422, "O valor precisa ser maior que zero e caber no teto.", {
+    return recusa("validation_failed", 422, "The amount must be greater than zero and within the limit.", {
       campo: "valor_cents",
       limite: VALOR_MAXIMO_CENTS,
     });
@@ -100,10 +100,10 @@ export async function registrarRecebimento(
       organization_id: entrada.organizationId,
       codigo: erroDaConversa.code ?? null,
     });
-    return recusa("internal_error", 500, "Não foi possível ler a conversa.");
+    return recusa("internal_error", 500, "Couldn't read the conversation.");
   }
   const conversa = conversaBruta as { id: string; contact_id: string | null } | null;
-  if (!conversa) return recusa("not_found", 404, "Conversa não encontrada.");
+  if (!conversa) return recusa("not_found", 404, "Conversation not found.");
 
   // O negócio aberto do CONTATO é o candidato a ser movido quando o pagamento
   // confirmar. Nenhum ou mais de um: `lead_id` fica nulo — escolher sozinho entre
@@ -131,7 +131,7 @@ export async function registrarRecebimento(
       provedor: entrada.provedor,
       codigo: erroDoInsert?.code ?? null,
     });
-    return recusa("internal_error", 500, "Não foi possível registrar o pagamento.");
+    return recusa("internal_error", 500, "Couldn't record the payment.");
   }
   return { ok: true, recebimento: inserido as unknown as Recebimento, token };
 }

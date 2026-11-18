@@ -171,7 +171,7 @@ describe("o papel declara o que o pedido precisa provar", () => {
     // E a frase de ausência NÃO substitui a citação: ela diria "país sem citação
     // revisada", que é FALSO para Portugal (o perfil de lá tem citação).
     expect(p).not.toContain("não declarada (país sem citação revisada)");
-    expect(p).not.toContain("Base legal");
+    expect(p).not.toContain("Legal basis");
   });
 
   it("a declaração é de FATO — nenhum artigo, e o vínculo é o protocolo", () => {

@@ -68,16 +68,16 @@ export interface TipoRow {
  * interno para quem está usando.
  */
 const CATEGORIAS: Array<{ valor: string; rotulo: string }> = [
-  { valor: "consulta", rotulo: "Consulta" },
-  { valor: "procedimento", rotulo: "Procedimento" },
-  { valor: "retorno", rotulo: "Retorno" },
-  { valor: "visita", rotulo: "Visita" },
-  { valor: "vistoria", rotulo: "Vistoria" },
-  { valor: "reuniao", rotulo: "Reunião" },
+  { valor: "consulta", rotulo: "Consultation" },
+  { valor: "procedimento", rotulo: "Procedure" },
+  { valor: "retorno", rotulo: "Follow-up" },
+  { valor: "visita", rotulo: "Visit" },
+  { valor: "vistoria", rotulo: "Inspection" },
+  { valor: "reuniao", rotulo: "Meeting" },
   { valor: "call", rotulo: "Call" },
-  { valor: "orcamento", rotulo: "Orçamento" },
-  { valor: "demonstracao", rotulo: "Demonstração" },
-  { valor: "outro", rotulo: "Outro" },
+  { valor: "orcamento", rotulo: "Budget" },
+  { valor: "demonstracao", rotulo: "Demo" },
+  { valor: "outro", rotulo: "Other" },
 ];
 
 // Fonte única: a tela que MARCA precisa do mesmo vocabulário, e copiá-lo para lá
@@ -214,10 +214,10 @@ function LembreteDoCompromisso({
           onChange={(e) => setLigado(e.target.checked)}
           className="size-4 shrink-0 rounded-sm border-border accent-accent"
         />
-        {t("Avisar o cliente antes do compromisso, pelo WhatsApp")}
+        {t("Notify the client before the appointment, via WhatsApp")}
       </label>
       <label className="grid gap-1 text-xs text-text-muted">
-        {t("Canal para enviar os lembretes")}
+        {t("Channel for sending reminders")}
         <select
           name="reminder_channel_session_id"
           disabled={!ligado || Boolean(erroCanais)}
@@ -226,12 +226,12 @@ function LembreteDoCompromisso({
           className="w-full min-w-0 rounded-md border border-border bg-surface p-2 text-sm text-text disabled:opacity-50 max-md:min-h-11"
         >
           <option value="">
-            {t("Automático — conversa da reserva ou único canal disponível")}
+            {t("Automatic — the booking's conversation or the only available channel")}
           </option>
           {tipo.reminder_channel_session_id &&
           !canais.some((c) => c.id === tipo.reminder_channel_session_id) ? (
             <option value={tipo.reminder_channel_session_id}>
-              {t("Canal configurado indisponível — escolha outro")}
+              {t("Configured channel unavailable — choose another")}
             </option>
           ) : null}
           {canais.map((c) => (
@@ -242,13 +242,13 @@ function LembreteDoCompromisso({
         </select>
         <span>
           {t(
-            "O canal escolhido vale para todas as reservas deste tipo, inclusive as criadas manualmente. Se ele não puder enviar, a equipe recebe um aviso; o sistema não troca de número sozinho.",
+            "The chosen channel applies to all bookings of this type, including those created manually. If it can't send, the team gets an alert; the system doesn't switch numbers on its own.",
           )}
         </span>
         {erroCanais ? (
           <span role="alert">
             {t(
-              "Não foi possível carregar os canais. A escolha guardada será preservada; tente novamente.",
+              "We couldn't load the channels. The saved choice will be kept; try again.",
             )}
           </span>
         ) : null}
@@ -261,7 +261,7 @@ function LembreteDoCompromisso({
         entra no FormData, então falha de leitura preserva a escolha guardada.
       */}
       <label className="grid gap-1 text-xs text-text-muted">
-        {t("Se a janela de 24 h do cliente já tiver fechado, mandar este modelo aprovado")}
+        {t("If the customer's 24-hour window has already closed, send this approved template")}
         <select
           name="reminder_meta_template_id"
           disabled={!ligado || Boolean(erroModelos)}
@@ -270,12 +270,12 @@ function LembreteDoCompromisso({
           className="w-full min-w-0 rounded-md border border-border bg-surface p-2 text-sm text-text disabled:opacity-50 max-md:min-h-11"
         >
           <option value="">
-            {t("Nenhum — fora da janela o lembrete não sai e a equipe recebe um aviso")}
+            {t("None — outside the window the reminder doesn't go out and the team gets an alert")}
           </option>
           {tipo.reminder_meta_template_id &&
           !modelos.some((m) => m.id === tipo.reminder_meta_template_id) ? (
             <option value={tipo.reminder_meta_template_id}>
-              {t("Modelo configurado indisponível — escolha outro")}
+              {t("Configured template unavailable — choose another")}
             </option>
           ) : null}
           {modelos.map((m) => (
@@ -286,19 +286,19 @@ function LembreteDoCompromisso({
         </select>
         <span>
           {t(
-            "Vale só para o número oficial, que depois de 24 horas sem mensagem do cliente aceita apenas modelo aprovado. O modelo sai pelo número dono dele, e as variáveis recebem, nesta ordem: {{1}} primeiro nome, {{2}} dia e hora, {{3}} título, {{4}} endereço.",
+            "Only applies to the official number, which after 24 hours without a customer message accepts only approved templates. The template is sent from the number that owns it, and the variables receive, in this order: {{1}} first name, {{2}} day and time, {{3}} title, {{4}} address.",
           )}
         </span>
         {erroModelos ? (
           <span role="alert">
             {t(
-              "Não foi possível carregar os modelos aprovados. A escolha guardada será preservada; tente novamente.",
+              "We couldn't load the approved templates. The saved choice will be kept; try again.",
             )}
           </span>
         ) : modelos.length === 0 ? (
           <span>
             {t(
-              "Nenhum modelo aprovado no WhatsApp ainda. Crie um em Conexões → Modelos e ele aparece aqui quando for aprovado.",
+              "No WhatsApp-approved templates yet. Create one in Connections → Templates and it'll show up here once approved.",
             )}
           </span>
         ) : null}
@@ -320,7 +320,7 @@ function LembreteDoCompromisso({
             >
               <div className="flex flex-wrap items-end gap-2">
                 <label className="flex min-w-22 flex-col gap-1 text-xs text-text-muted">
-                  {t("Quanto antes")}
+                  {t("How far in advance")}
                   <input
                     type="number"
                     min={min}
@@ -337,7 +337,7 @@ function LembreteDoCompromisso({
                   />
                 </label>
                 <label className="flex min-w-28 flex-col gap-1 text-xs text-text-muted">
-                  <span className="sr-only">{t("Unidade")}</span>
+                  <span className="sr-only">{t("Unit")}</span>
                   <select
                     disabled={!ligado}
                     value={c.unidade}
@@ -349,12 +349,12 @@ function LembreteDoCompromisso({
                     }
                     className="rounded-md border border-border bg-surface p-2 text-sm text-text disabled:opacity-50"
                   >
-                    <option value="minutos">{t("minutos")}</option>
-                    <option value="horas">{t("horas")}</option>
-                    <option value="dias">{t("dias")}</option>
+                    <option value="minutos">{t("minutes")}</option>
+                    <option value="horas">{t("hours")}</option>
+                    <option value="dias">{t("days")}</option>
                   </select>
                 </label>
-                <span className="pb-2 text-xs text-text-muted">{t("antes")}</span>
+                <span className="pb-2 text-xs text-text-muted">{t("before")}</span>
                 {ligado && cartoes.length > 1 ? (
                   <Button
                     type="button"
@@ -364,12 +364,12 @@ function LembreteDoCompromisso({
                     data-testid={`editar-lembrete-remover-${tipo.id}-${i}`}
                     onClick={() => setCartoes((cs) => cs.filter((x) => x.id !== c.id))}
                   >
-                    {t("Remover")}
+                    {t("Remove")}
                   </Button>
                 ) : null}
               </div>
               <label className="flex flex-col gap-1 text-xs text-text-muted">
-                {t("Mensagem deste lembrete")}
+                {t("This reminder's message")}
                 <textarea
                   rows={3}
                   maxLength={1000}
@@ -377,7 +377,7 @@ function LembreteDoCompromisso({
                   value={c.body}
                   onChange={(e) => atualizar(c.id, { body: e.target.value })}
                   placeholder={t(
-                    "Oi {{nome}}! Passando pra lembrar: {{titulo}}, {{dia}} às {{hora}}.",
+                    "Hi {{nome}}! Just a reminder: {{titulo}}, {{dia}} at {{hora}}.",
                   )}
                   data-testid={
                     i === 0
@@ -411,12 +411,12 @@ function LembreteDoCompromisso({
             ]);
           }}
         >
-          {t("Adicionar lembrete")}
+          {t("Add reminder")}
         </Button>
       ) : null}
       <p className="text-[11px] text-text-muted">
         {t(
-          "Deixe a mensagem em branco para o texto padrão. Variáveis: {{nome}}, {{titulo}}, {{dia}}, {{hora}}, {{endereco}}.",
+          "Leave the message blank for the default text. Variables: {{nome}}, {{titulo}}, {{dia}}, {{hora}}, {{endereco}}.",
         )}
       </p>
     </div>
@@ -539,7 +539,7 @@ export function TiposDeAgendamentoClient({
                         ? { default_owner_user_id: rascunho.default_owner_user_id }
                         : {}),
                     }),
-                  t("Tipo de agendamento criado."),
+                  t("Appointment type created."),
                 );
                 if (feito) {
                   setCriando(false);
@@ -548,19 +548,19 @@ export function TiposDeAgendamentoClient({
               }}
             >
               <label className="flex flex-col gap-1 text-xs font-medium text-text-muted">
-                {t("Nome")}
+                {t("Name")}
                 <input
                   data-testid="novo-tipo-nome"
                   required
                   minLength={2}
                   value={rascunho.name}
                   onChange={(e) => setRascunho((r) => ({ ...r, name: e.target.value }))}
-                  placeholder={t("Retorno")}
+                  placeholder={t("Follow-up")}
                   className="rounded-md border border-border bg-surface-elevated p-2 text-sm text-text outline-hidden focus:border-border-strong"
                 />
               </label>
               <label className="flex flex-col gap-1 text-xs font-medium text-text-muted">
-                {t("Categoria")}
+                {t("Category")}
                 <select
                   data-testid="novo-tipo-categoria"
                   value={rascunho.category}
@@ -575,7 +575,7 @@ export function TiposDeAgendamentoClient({
                 </select>
               </label>
               <label className="flex flex-col gap-1 text-xs font-medium text-text-muted">
-                {t("Duração (minutos)")}
+                {t("Duration (minutes)")}
                 <input
                   data-testid="novo-tipo-duracao"
                   type="number"
@@ -589,7 +589,7 @@ export function TiposDeAgendamentoClient({
                 />
               </label>
               <label className="flex flex-col gap-1 text-xs font-medium text-text-muted">
-                {t("Onde acontece")}
+                {t("Where it happens")}
                 <select
                   data-testid="novo-tipo-local"
                   value={rascunho.location_kind}
@@ -608,7 +608,7 @@ export function TiposDeAgendamentoClient({
                     dono para saber de QUEM é a jornada; sem ele a rota devolve
                     `sem_responsavel` e a tela de marcar não oferece horário nenhum.
                     Era exatamente o estado dos três tipos semeados. */}
-                {t("Quem atende (sem isto, não há horário para oferecer)")}
+                {t("Who attends (without this, there are no times to offer)")}
                 <select
                   data-testid="novo-tipo-dono"
                   value={rascunho.default_owner_user_id}
@@ -617,7 +617,7 @@ export function TiposDeAgendamentoClient({
                   }
                   className="rounded-md border border-border bg-surface-elevated p-2 text-sm text-text outline-hidden focus:border-border-strong"
                 >
-                  <option value="">{t("Definir depois")}</option>
+                  <option value="">{t("Set later")}</option>
                   {pessoas.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.nome}
@@ -625,20 +625,20 @@ export function TiposDeAgendamentoClient({
                   ))}
                 </select>
               </label>
-              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={serviceDraft} onChange={(e) => setServiceDraft(e.target.checked)}/>{t("Criar como serviço em rascunho")}</label>
-              {serviceDraft && <p className="text-sm text-text-muted">{t("Depois de criar, abra Serviço e horários para configurar e ativar. Nenhuma reserva é oferecida antes da ativação.")}</p>}
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={serviceDraft} onChange={(e) => setServiceDraft(e.target.checked)}/>{t("Create as a draft service")}</label>
+              {serviceDraft && <p className="text-sm text-text-muted">{t("After creating, open Service and hours to set up and activate. No booking is offered before activation.")}</p>}
               <div className="flex justify-end gap-2 sm:col-span-2">
                 <Button type="button" variant="ghost" size="sm" onClick={() => setCriando(false)}>
-                  {t("Cancelar")}
+                  {t("Cancel")}
                 </Button>
                 <Button type="submit" size="sm" data-testid="salvar-novo-tipo" disabled={salvando}>
-                  {salvando ? t("Criando…") : t("Criar tipo")}
+                  {salvando ? t("Creating…") : t("Create type")}
                 </Button>
               </div>
             </form>
           ) : (
             <Button size="sm" data-testid="abrir-novo-tipo" onClick={() => setCriando(true)}>
-              {t("Novo tipo de agendamento")}
+              {t("New appointment type")}
             </Button>
           )}
         </div>
@@ -659,11 +659,11 @@ export function TiposDeAgendamentoClient({
             className="rounded-lg border border-destructive/50 bg-destructive/5 p-4 text-sm"
           >
             <p className="font-medium text-destructive">
-              {t("Não consegui carregar os tipos de agendamento.")}
+              {t("Couldn't load the appointment types.")}
             </p>
             <p className="mt-1 text-text-muted">
               {t(
-                "Isto é uma falha de leitura, não uma lista vazia — pode haver tipos cadastrados que não estão aparecendo. Recarregue a página; se continuar, avise quem cuida da instalação.",
+                "This is a read failure, not an empty list — there may be registered types that aren't showing up. Reload the page; if it continues, let whoever maintains the installation know.",
               )}
             </p>
             <p className="mt-1 font-mono text-xs text-text-muted">{erroDeLeitura}</p>
@@ -674,7 +674,7 @@ export function TiposDeAgendamentoClient({
             className="rounded-lg border border-border bg-surface p-4 text-sm text-text-muted"
           >
             {t(
-              "Nenhum tipo de agendamento ainda. Crie o primeiro para que a Agenda tenha o que oferecer.",
+              "No appointment types yet. Create the first one so the Calendar has something to offer.",
             )}
           </li>
         ) : null}
@@ -694,7 +694,7 @@ export function TiposDeAgendamentoClient({
               </span>
               <span className="text-xs tabular-nums text-text-muted">{tipo.duration_minutes} min</span>
               <span className="text-xs text-text-muted">{t(rotuloDe(LOCAIS, tipo.location_kind))}</span>
-              {tipo.service_enabled && <span className="text-xs text-text-muted">{tipo.booking_mode === "collective_limited" ? `${t("Coletivo com capacidade")} · ${tipo.service_capacity}` : tipo.booking_mode === "collective_unlimited" ? t("Coletivo sem limite automático") : t("Individual por profissional")}</span>}
+              {tipo.service_enabled && <span className="text-xs text-text-muted">{tipo.booking_mode === "collective_limited" ? `${t("Group with capacity")} · ${tipo.service_capacity}` : tipo.booking_mode === "collective_unlimited" ? t("Group with no automatic limit") : t("Individual per professional")}</span>}
               {!tipo.default_owner_user_id && !tipo.service_enabled ? (
                 // O aviso existe porque o sintoma é MUDO: sem dono, a tela de
                 // marcar simplesmente não mostra horário, sem dizer por quê.
@@ -715,11 +715,11 @@ export function TiposDeAgendamentoClient({
                     onClick={() => setEditandoId(tipo.id)}
                     className="text-xs text-warning underline underline-offset-2"
                   >
-                    {t("sem responsável — definir quem atende")}
+                    {t("no owner — set who handles it")}
                   </button>
                 ) : (
                   <span data-testid={`sem-dono-${tipo.id}`} className="text-xs text-warning">
-                    {t("sem responsável — não aparece para marcar")}
+                    {t("no one assigned — won't show up for booking")}
                   </span>
                 )
               ) : null}
@@ -731,27 +731,27 @@ export function TiposDeAgendamentoClient({
                   data-testid={`lembrete-ligado-${tipo.id}`}
                   className="text-xs text-text-muted tabular-nums"
                 >
-                  {t("avisa o cliente")}{" "}
+                  {t("notifies the client")}{" "}
                   {[tipo.reminder_minutes_before, ...(tipo.reminder_extra_offsets_minutes ?? [])]
                     .sort((a, b) => b - a)
                     .join(", ")}{" "}
-                  min {t("antes")}
+                  min {t("before")}
                   {tipo.reminder_body || Object.keys(tipo.reminder_bodies ?? {}).length > 0
-                    ? ` · ${t("texto próprio")}`
+                    ? ` · ${t("custom text")}`
                     : ""}
                 </span>
               ) : null}
-              {!tipo.is_active ? <span className="text-xs text-text-subtle">{tipo.service_enabled ? t("Rascunho: novas reservas estão desativadas.") : t("desativado")}</span> : null}
+              {!tipo.is_active ? <span className="text-xs text-text-subtle">{tipo.service_enabled ? t("Draft: new bookings are turned off.") : t("disabled")}</span> : null}
               {podeEditar ? (
                 <span className="ml-auto flex flex-wrap gap-1">
-                  {(tipo.is_active || !tipo.service_enabled) && <Button variant="outline" size="sm" className="h-auto min-h-11 whitespace-normal text-left" onClick={() => { setServicoId(servicoId === tipo.id ? null : tipo.id); window.scrollTo({ top: 0, behavior: "smooth" }); }}>{t("Configurar")} {tipo.name}</Button>}
+                  {(tipo.is_active || !tipo.service_enabled) && <Button variant="outline" size="sm" className="h-auto min-h-11 whitespace-normal text-left" onClick={() => { setServicoId(servicoId === tipo.id ? null : tipo.id); window.scrollTo({ top: 0, behavior: "smooth" }); }}>{t("Configure")} {tipo.name}</Button>}
                   <Button
                     variant="ghost"
                     size="sm"
                     data-testid={`editar-${tipo.id}`}
                     onClick={() => setEditandoId(editandoId === tipo.id ? null : tipo.id)}
                   >
-                    {editandoId === tipo.id ? t("Fechar") : t("Editar")}
+                    {editandoId === tipo.id ? t("Close") : t("Edit")}
                   </Button>
                   {tipo.is_active ? (
                     <Button
@@ -769,7 +769,7 @@ export function TiposDeAgendamentoClient({
                       Desativar
                     </Button>
                   ) : tipo.service_enabled ? (
-                    <Button variant="outline" size="sm" className="h-auto min-h-11 whitespace-normal text-left" onClick={() => { setServicoId(tipo.id); window.scrollTo({ top: 0, behavior: "smooth" }); }}>{t("Configurar")} {tipo.name}</Button>
+                    <Button variant="outline" size="sm" className="h-auto min-h-11 whitespace-normal text-left" onClick={() => { setServicoId(tipo.id); window.scrollTo({ top: 0, behavior: "smooth" }); }}>{t("Configure")} {tipo.name}</Button>
                   ) : (
                     <Button
                       variant="ghost"
@@ -892,7 +892,7 @@ export function TiposDeAgendamentoClient({
                     />
                   </label>
                   <label className="flex flex-col gap-1 text-xs text-text-muted">
-                    {t("Duração")}
+                    {t("Duration")}
                     <input
                       name="duration_minutes"
                       type="number"
@@ -904,14 +904,14 @@ export function TiposDeAgendamentoClient({
                     />
                   </label>
                   <label className="flex flex-col gap-1 text-xs text-text-muted">
-                    {t("Quem atende")}
+                    {t("Who attends")}
                     <select
                       name="default_owner_user_id"
                       defaultValue={tipo.default_owner_user_id ?? ""}
                       data-testid={`editar-dono-${tipo.id}`}
                       className="rounded-md border border-border bg-surface-elevated p-2 text-sm text-text"
                     >
-                      <option value="">{t("Sem responsável")}</option>
+                      <option value="">{t("No owner")}</option>
                       {pessoas.map((p) => (
                         <option key={p.id} value={p.id}>
                           {p.nome}
@@ -920,12 +920,12 @@ export function TiposDeAgendamentoClient({
                     </select>
                   </label>
                   <label className="flex flex-col gap-1 text-xs text-text-muted">
-                    {t("Preço padrão")}
+                    {t("Standard price")}
                     <input
                       name="default_price_cents"
                       type="text"
                       inputMode="decimal"
-                      placeholder={t("digite na hora")}
+                      placeholder={t("enter it at the time")}
                       defaultValue={
                         tipo.default_price_cents === null
                           ? ""
@@ -935,7 +935,7 @@ export function TiposDeAgendamentoClient({
                       className="rounded-md border border-border bg-surface-elevated p-2 text-sm text-text"
                     />
                     <span className="text-[11px] text-text-muted">
-                      {t("Opcional. Vira o valor sugerido na comanda, e pode ser mudado lá.")}
+                      {t("Optional. Becomes the suggested amount on the service order, and can be changed there.")}
                     </span>
                   </label>
                 </div>
@@ -950,9 +950,9 @@ export function TiposDeAgendamentoClient({
                     className="mt-0.5 size-4 shrink-0 rounded-sm border-border accent-accent"
                   />
                   <span className="grid gap-0.5">
-                    <span>{t("Levar os dados do negócio para o Google")}</span>
+                    <span>{t("Bring the deal details to Google")}</span>
                     <span className="text-[11px]">
-                      {t("Negócio, etapa, produtos, cliente e telefone entram na descrição do evento. Todo convidado lê, inclusive o cliente.")}
+                      {t("Deal, stage, products, customer and phone go into the event description. Every guest reads it, including the customer.")}
                     </span>
                   </span>
                 </label>
@@ -970,7 +970,7 @@ export function TiposDeAgendamentoClient({
                     data-testid={`salvar-${tipo.id}`}
                     disabled={salvando}
                   >
-                    {salvando ? t("Salvando…") : t("Salvar")}
+                    {salvando ? t("Saving…") : t("Save")}
                   </Button>
                 </div>
               </form>
@@ -978,8 +978,8 @@ export function TiposDeAgendamentoClient({
           </li>
         ))}
       </ul>
-      {podeConfigurarGoogle && <details className="rounded-lg border border-border bg-surface p-4"><summary className="cursor-pointer font-semibold">{t("Contas e calendários Google")}</summary><div className="mt-4"><AgendasConectadas /></div></details>}
-      <details className="rounded-lg border border-border bg-surface p-4"><summary className="cursor-pointer font-semibold">{t("Regras gerais da agenda")}</summary><div className="mt-4 space-y-4">
+      {podeConfigurarGoogle && <details className="rounded-lg border border-border bg-surface p-4"><summary className="cursor-pointer font-semibold">{t("Google accounts and calendars")}</summary><div className="mt-4"><AgendasConectadas /></div></details>}
+      <details className="rounded-lg border border-border bg-surface p-4"><summary className="cursor-pointer font-semibold">{t("General calendar rules")}</summary><div className="mt-4 space-y-4">
         <TituloDaAgenda tituloInicial={tituloDaAgenda} podeEditar={podeEditar}/>
       <PrazosDePresenca podeEditar={podeEditar}/>
       <ClientePelaAgenda

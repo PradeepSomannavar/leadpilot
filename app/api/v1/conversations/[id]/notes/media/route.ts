@@ -75,20 +75,20 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .eq("id", conversationId)
     .eq("organization_id", activeOrg.orgId)
     .maybeSingle();
-  if (convErr) return fail("internal_error", t("Erro ao validar conversa."), 500, { requestId });
-  if (!conv) return fail("not_found", t("Conversa não encontrada."), 404, { requestId });
+  if (convErr) return fail("internal_error", t("Error validating conversation."), 500, { requestId });
+  if (!conv) return fail("not_found", t("Conversation not found."), 404, { requestId });
 
   // Guard de DoS: o corpo nunca passa do teto, nem sem Content-Length.
   const corpo = await lerCorpoComTeto(req, MAX_MEDIA_BYTES + 1_048_576, {
     requestId,
     idioma: authz.idioma ?? IDIOMA_PADRAO,
-    acimaDoTeto: t("Arquivo acima de 50MB."),
+    acimaDoTeto: t("File over 50MB."),
   });
   if (!corpo.ok) return corpo.response;
   const form = await corpo.corpo.formData().catch(() => null);
   const file = form?.get("file");
   if (!(file instanceof File)) {
-    return fail("validation_failed", t("Campo 'file' (multipart) obrigatório."), 422, { requestId });
+    return fail("validation_failed", t("'file' field (multipart) is required."), 422, { requestId });
   }
 
   const mime = file.type || "application/octet-stream";
@@ -107,7 +107,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .upload(storagePath, buffer, { contentType: mime, upsert: false });
   if (upErr) {
     console.error("[conversations.notes.media] upload failed", upErr.message);
-    return fail("internal_error", t("Erro ao subir o arquivo."), 500, { requestId });
+    return fail("internal_error", t("Error uploading the file."), 500, { requestId });
   }
 
   return ok(

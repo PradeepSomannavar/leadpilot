@@ -62,7 +62,7 @@ function abrir(comMidia: boolean) {
         },
       ],
       candidates: [],
-      agents: [{ id: AGENT, name: "Agente" }],
+      agents: [{ id: AGENT, name: "Agent" }],
       channels: [{ id: CHANNEL, display_name: "Comercial", phone_number: null, status: "WORKING" }],
       stages: [{ id: STAGE, name: "Novos", pipeline_id: PIPELINE, pipeline_name: "Comercial" }],
     },

@@ -97,7 +97,7 @@ async function loginComTotp(page: Page, email: string, secret: string): Promise<
   await expect(page.locator("#email")).toBeVisible({ timeout: ESPERA });
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(creds.password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/login\/mfa/, { timeout: ESPERA });
 
   for (let tentativa = 0; tentativa < 3; tentativa++) {
@@ -118,8 +118,8 @@ async function loginComTotp(page: Page, email: string, secret: string): Promise<
  *  que esta spec prova é o GATILHO; a espera é escolha de quem monta o fluxo. */
 const GRAFO_MINIMO = {
   nodes: [
-    { id: "trigger-1", type: "trigger", label: "Início", position: { x: 0, y: 0 }, config: {} },
-    { id: "end-1", type: "end", label: "Fim", position: { x: 0, y: 200 }, config: { outcome: "exhausted" } },
+    { id: "trigger-1", type: "trigger", label: "Start", position: { x: 0, y: 0 }, config: {} },
+    { id: "end-1", type: "end", label: "End", position: { x: 0, y: 200 }, config: { outcome: "exhausted" } },
   ],
   edges: [{ id: "edge-1", source: "trigger-1", target: "end-1", priority: 0, condition: { type: "always" } }],
 };
@@ -191,7 +191,7 @@ test.describe("gatilho de caso aberto", () => {
       const painel = page.getByTestId("trigger-config-panel");
       await expect(painel).toBeVisible({ timeout: ESPERA });
       await painel.getByRole("combobox").first().click();
-      await page.getByRole("option", { name: "Agente pediu ajuda", exact: true }).click({ timeout: ESPERA });
+      await page.getByRole("option", { name: "Agent asked for help", exact: true }).click({ timeout: ESPERA });
 
       // A tela tem que EXPLICAR o que o gatilho faz, e avisar do risco de duas
       // vozes. Se algum dia essa orientação sumir, é esta linha que reprova —
@@ -212,7 +212,7 @@ test.describe("gatilho de caso aberto", () => {
 
       // ---- 2. publica pela tela (o selo vira "Ativo"; não existe "Publicado") ----
       await page.getByRole("button", { name: /^Publicar$/ }).click();
-      await expect(page.getByText("Fluxo publicado.").first()).toBeVisible({ timeout: ESPERA });
+      await expect(page.getByText("Flow published.").first()).toBeVisible({ timeout: ESPERA });
       await page.screenshot({ path: path.join(ARTIFACTS_DIR, "caso-02-publicado.png"), fullPage: true });
 
       // ---- 3. cenário: o agente publicado que ARMA o fluxo (o gate) ----
@@ -259,7 +259,7 @@ test.describe("gatilho de caso aberto", () => {
         .toBe(true);
 
       await page.goto("/app/ai/followups");
-      await page.getByRole("tab", { name: "Fila" }).click();
+      await page.getByRole("tab", { name: "Queue" }).click();
       const linha = page.getByTestId("queue-row").filter({ hasText: cenario.contactName });
       await expect(linha).toHaveCount(1, { timeout: ESPERA });
       await page.screenshot({ path: path.join(ARTIFACTS_DIR, "caso-03-fila-com-o-followup.png"), fullPage: true });
@@ -294,18 +294,18 @@ test.describe("gatilho de caso aberto", () => {
         .toBe("cancelled");
 
       await page.reload();
-      await page.getByRole("tab", { name: "Fila" }).click();
+      await page.getByRole("tab", { name: "Queue" }).click();
       // ⚠️ BUSCAR, E NÃO CONFIAR NA PRIMEIRA PÁGINA. Cancelar zera o
       // `next_eval_at`, e a linha afunda na ordenação da fila — numa conta com
       // dezenas de follow-ups ela sai da primeira página. Medido: a asserção sem
       // busca reprovou com 0 linhas num banco com 52 enrollments, sendo que a
       // API devolvia a linha corretamente. É também o que o operador faria.
-      await page.getByLabel("Buscar contato").fill(cenario.contactName);
+      await page.getByLabel("Search contact").fill(cenario.contactName);
       const linhaCancelada = page.getByTestId("queue-row").filter({ hasText: cenario.contactName });
       await expect(linhaCancelada).toHaveCount(1, { timeout: ESPERA });
       // Pela TELA, e em português: o operador tem que conseguir ler que aquele
       // follow-up foi cancelado, não deduzir pela ausência.
-      await expect(linhaCancelada.getByText("Cancelado", { exact: true })).toBeVisible({ timeout: ESPERA });
+      await expect(linhaCancelada.getByText("Canceled", { exact: true })).toBeVisible({ timeout: ESPERA });
       await page.screenshot({ path: path.join(ARTIFACTS_DIR, "caso-04-cancelado-apos-resolver.png"), fullPage: true });
     } finally {
       if (flowId) await page.request.post(`/api/v1/ai/followup-flows/${flowId}/disable`, { data: {} });

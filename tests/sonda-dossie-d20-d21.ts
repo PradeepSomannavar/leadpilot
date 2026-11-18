@@ -63,13 +63,13 @@ async function main(): Promise<void> {
 
   // ── D20 ────────────────────────────────────────────────────────────────
   await sheet.locator("#description").fill(marca);
-  await sheet.getByRole("button", { name: "Salvar" }).click();
+  await sheet.getByRole("button", { name: "Save" }).click();
   await page.waitForTimeout(3_000);
 
   const aberto = await sheet.isVisible();
   const depois = await linhasDaTimeline(page);
   const novas = depois.filter((l) => !antes.includes(l));
-  const edicao = depois.find((l) => l.includes("Dados do negócio alterados"));
+  const edicao = depois.find((l) => l.includes("Deal data changed"));
   console.info(`D20.1 Sheet continua aberto ........ ${aberto}`);
   console.info(`D20.2 linhas: ${antes.length} → ${depois.length} (${novas.length} nova(s))`);
   console.info(`D20.3 linha da edição .............. ${edicao ? JSON.stringify(edicao) : "AUSENTE"}`);
@@ -96,7 +96,7 @@ async function main(): Promise<void> {
   page.on("request", (r) => {
     if (r.method() === "PATCH" && r.url().includes(`/api/v1/leads/${lead}`)) patchesEnviados += 1;
   });
-  await sheet.getByRole("button", { name: "Salvar" }).click();
+  await sheet.getByRole("button", { name: "Save" }).click();
   await page.waitForTimeout(3_000);
   const depoisVazio = await linhasDaTimeline(page);
   const carimboDepois = sql(`select updated_at from crm_leads where id = '${lead}'`);

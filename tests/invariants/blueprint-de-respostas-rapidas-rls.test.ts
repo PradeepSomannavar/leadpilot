@@ -45,7 +45,7 @@ const ITENS = [
     mostrar_na_barra: true,
   },
   { titulo: "Audio", corpo: "", atalho: null, mostrar_na_barra: true },
-  { titulo: "Prazo", corpo: "Chega em 5 dias.", atalho: null, mostrar_na_barra: false },
+  { titulo: "Deadline", corpo: "Chega em 5 dias.", atalho: null, mostrar_na_barra: false },
 ];
 
 const chamada = (org: string) =>

@@ -16,26 +16,26 @@ import { z } from "zod";
  * É módulo opcional da instalação, desligado por padrão (`cold_call` em `lib/instalacao/modulos.ts`).
  */
 export const ETAPAS_DO_COLD_CALL = [
-  { slug: "na-fila", name: "Na fila", is_won: false, is_lost: false },
-  { slug: "nao-atendeu", name: "Não atendeu", is_won: false, is_lost: false },
-  { slug: "caixa-postal", name: "Caixa postal", is_won: false, is_lost: false },
+  { slug: "na-fila", name: "In queue", is_won: false, is_lost: false },
+  { slug: "nao-atendeu", name: "No answer", is_won: false, is_lost: false },
+  { slug: "caixa-postal", name: "Voicemail", is_won: false, is_lost: false },
   { slug: "follow-up", name: "Follow-up", is_won: false, is_lost: false },
   { slug: "reuniao-pedida", name: "Reunião pedida", is_won: false, is_lost: false },
-  { slug: "ganho", name: "Ganho", is_won: true, is_lost: false },
-  { slug: "perdido", name: "Perdido", is_won: false, is_lost: true },
+  { slug: "ganho", name: "Won", is_won: true, is_lost: false },
+  { slug: "perdido", name: "Lost", is_won: false, is_lost: true },
 ] as const;
 
 /** Etapas que voltam a tocar: quem não atendeu continua na fila, depois de quem nunca foi tentado. */
 export const ETAPAS_DA_FILA: readonly string[] = ["na-fila", "nao-atendeu", "caixa-postal"];
 
 export const RESULTADOS = {
-  nao_atendeu: { rotulo: "Não atendeu", etapa: "nao-atendeu" },
-  caixa_postal: { rotulo: "Caixa postal", etapa: "caixa-postal" },
+  nao_atendeu: { rotulo: "No answer", etapa: "nao-atendeu" },
+  caixa_postal: { rotulo: "Voicemail", etapa: "caixa-postal" },
   follow_up: { rotulo: "Follow-up", etapa: "follow-up" },
-  reuniao: { rotulo: "Pediu reunião", etapa: "reuniao-pedida" },
-  sem_interesse: { rotulo: "Não tem interesse", perde: true },
-  numero_errado: { rotulo: "Número errado", perde: true },
-  removido: { rotulo: "Tirado da fila", perde: true },
+  reuniao: { rotulo: "Asked for a meeting", etapa: "reuniao-pedida" },
+  sem_interesse: { rotulo: "Not interested", perde: true },
+  numero_errado: { rotulo: "Wrong number", perde: true },
+  removido: { rotulo: "Removed from the queue", perde: true },
 } as const;
 
 export type ResultadoDaLigacao = keyof typeof RESULTADOS;
@@ -264,7 +264,7 @@ export function aceitaResultadoDaLigacao(naoLigar: MotivoParaNaoLigar | null | u
 
 /** O motivo como a tela o escreve (chave de `t()`). */
 export const ROTULO_DE_NAO_LIGAR: Record<MotivoParaNaoLigar, string> = {
-  bloqueado: "Pediu para não ser incomodado",
-  pessoal: "Contato pessoal",
-  anonimizado: "Contato anonimizado",
+  bloqueado: "Asked not to be contacted",
+  pessoal: "Personal contact",
+  anonimizado: "Anonymized contact",
 };

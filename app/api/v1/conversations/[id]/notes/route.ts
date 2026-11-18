@@ -53,7 +53,7 @@ export async function GET(_req: NextRequest, { params }: RouteParams): Promise<R
     .eq("id", id)
     .eq("organization_id", org.orgId)
     .maybeSingle();
-  if (!conversation) return fail("not_found", t("Conversa não encontrada."), 404, { requestId });
+  if (!conversation) return fail("not_found", t("Conversation not found."), 404, { requestId });
 
   const { data, error } = await supabase
     .from("conversation_notes")
@@ -61,7 +61,7 @@ export async function GET(_req: NextRequest, { params }: RouteParams): Promise<R
     .eq("conversation_id", id)
     .eq("organization_id", org.orgId)
     .order("created_at", { ascending: true });
-  if (error) return fail("internal_error", "Erro ao listar notas.", 500, { requestId });
+  if (error) return fail("internal_error", "Error listing notes.", 500, { requestId });
   return ok(data ?? [], { requestId });
 }
 
@@ -83,12 +83,12 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
     .eq("id", id)
     .eq("organization_id", org.orgId)
     .maybeSingle();
-  if (!conversation) return fail("not_found", t("Conversa não encontrada."), 404, { requestId });
+  if (!conversation) return fail("not_found", t("Conversation not found."), 404, { requestId });
 
   const raw = await req.json().catch(() => null);
   const parsed = createNoteSchema.safeParse(raw);
   if (!parsed.success) {
-    return fail("validation_failed", t("Dados inválidos."), 422, {
+    return fail("validation_failed", t("Invalid data."), 422, {
       requestId,
       details: parsed.error.flatten().fieldErrors as Record<string, unknown>,
     });
@@ -101,7 +101,7 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
   // de uma conversa que não é dele, nem que o cliente tenha agent.
   const anexo = parsed.data.anexo;
   if (anexo && !isMediaPathOwnedBy(anexo.storage_path, org.orgId, id)) {
-    return fail("validation_failed", t("Dados inválidos."), 422, {
+    return fail("validation_failed", t("Invalid data."), 422, {
       requestId,
       details: { anexo: ["anexo fora desta conversa."] },
     });
@@ -125,7 +125,7 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
     })
     .select(COLS)
     .single();
-  if (error || !data) return fail("internal_error", "Erro ao criar nota.", 500, { requestId });
+  if (error || !data) return fail("internal_error", "Error creating note.", 500, { requestId });
 
   void audit({
     action: "conversation.note_added",

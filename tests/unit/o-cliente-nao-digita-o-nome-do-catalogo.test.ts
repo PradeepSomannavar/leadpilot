@@ -28,9 +28,9 @@ import { buscarComRelaxamento, ordenarPorRelevancia, pontuar, tokenizar } from "
  */
 
 const CATALOGO = [
-  { codigo: "IP15-128-PRE", nome: "iPhone 15 128GB Preto", marca: "Apple", categoria: "Celular" },
-  { codigo: "IP15P-256-TIT", nome: "iPhone 15 Pro 256GB Titânio", marca: "Apple", categoria: "Celular" },
-  { codigo: "IP15PM-256-TIT", nome: "iPhone 15 Pro Max 256GB Titânio", marca: "Apple", categoria: "Celular" },
+  { codigo: "IP15-128-PRE", nome: "iPhone 15 128GB Preto", marca: "Apple", categoria: "Mobile" },
+  { codigo: "IP15P-256-TIT", nome: "iPhone 15 Pro 256GB Titânio", marca: "Apple", categoria: "Mobile" },
+  { codigo: "IP15PM-256-TIT", nome: "iPhone 15 Pro Max 256GB Titânio", marca: "Apple", categoria: "Mobile" },
   { codigo: "MBA-M3-256", nome: "MacBook Air M3 256GB", marca: "Apple", categoria: "Notebook" },
   { codigo: "PERF-212-VIP", nome: "212 VIP Men 100ml", marca: "Carolina Herrera", categoria: "Perfume" },
   { codigo: "PERF-212-SEXY", nome: "212 Sexy Men 100ml", marca: "Carolina Herrera", categoria: "Perfume" },

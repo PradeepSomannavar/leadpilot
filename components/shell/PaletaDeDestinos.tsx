@@ -243,7 +243,7 @@ function Resultados({
             onClick={() => aoDigitar("")}
             className="rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-muted"
           >
-            {t("Limpar")}
+            {t("Clear")}
           </button>
         )}
       </div>
@@ -260,7 +260,7 @@ function Resultados({
               : "text-muted-foreground hover:bg-muted hover:text-foreground",
           )}
         >
-          {t("Todas")} ({destinos.length})
+          {t("All")} ({destinos.length})
         </button>
         {categoriasDisponiveis.map((cat) => {
           const qtd = destinos.filter((v) => v.group === cat.id).length;
@@ -285,10 +285,10 @@ function Resultados({
       {resultados.length === 0 ? (
         <div className="px-4 py-12 text-center text-sm text-muted-foreground">
           <p className="font-medium text-foreground">
-            {t("Nada encontrado para")} “{busca}”.
+            {t("Nothing found for")} “{busca}”.
           </p>
           <p className="mt-1 text-xs">
-            {t("Tente buscar por outro termo ou selecione 'Todas' nas categorias.")}
+            {t("Try searching for another term or select 'All' in categories.")}
           </p>
         </div>
       ) : emModoCatalogo ? (
@@ -308,7 +308,7 @@ function Resultados({
                     {t(label)}
                   </h3>
                   <span className="text-[11px] text-muted-foreground">
-                    {itens.length} {itens.length === 1 ? t("ferramenta") : t("ferramentas")}
+                    {itens.length} {itens.length === 1 ? t("tool") : t("tools")}
                   </span>
                 </div>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -424,8 +424,8 @@ function Resultados({
         </ul>
       )}
       <div className="flex items-center justify-between border-t bg-muted/20 px-4 py-2 text-[11px] text-muted-foreground pointer-coarse:hidden">
-        <span>{t("Use as setas ↑↓ e Enter para navegar")}</span>
-        <span>{t("ESC para fechar")}</span>
+        <span>{t("Use the ↑↓ arrows and Enter to navigate")}</span>
+        <span>{t("ESC to close")}</span>
       </div>
     </>
   );

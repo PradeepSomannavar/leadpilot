@@ -86,7 +86,7 @@ describe("linhasDoRoteiro", () => {
       quemLiga: "Caio",
     });
     expect(linhas).toEqual([
-      { tipo: "titulo", texto: "Abertura" },
+      { tipo: "titulo", texto: "Opening" },
       { tipo: "fala", marca: null, texto: "É da Pet Exemplo?" },
       { tipo: "fala", marca: "Resposta positiva", texto: "Sou o Caio." },
     ]);
@@ -213,13 +213,13 @@ describe("comMotivosDoColdCall", () => {
   it("funil sem lista ganha os três motivos dos resultados que encerram", () => {
     expect(comMotivosDoColdCall({ cold_call: { ativo: true } })).toEqual({
       cold_call: { ativo: true },
-      lost_reasons: ["Não tem interesse", "Número errado", "Tirado da fila"],
+      lost_reasons: ["Not interested", "Wrong number", "Removed from the queue"],
     });
   });
 
   it("acrescenta só o que falta, e lê o rótulo nos dois formatos", () => {
-    expect(comMotivosDoColdCall({ lost_reasons: ["Preço", { label: "Número errado" }] })).toEqual({
-      lost_reasons: ["Preço", { label: "Número errado" }, "Não tem interesse", "Tirado da fila"],
+    expect(comMotivosDoColdCall({ lost_reasons: ["Price", { label: "Wrong number" }] })).toEqual({
+      lost_reasons: ["Price", { label: "Wrong number" }, "Not interested", "Removed from the queue"],
     });
   });
 

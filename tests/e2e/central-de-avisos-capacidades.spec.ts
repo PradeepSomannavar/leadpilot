@@ -43,7 +43,7 @@ async function login(page: Page, email: string, senha: string): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(senha);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app/, { timeout: 60_000 });
 }
 
@@ -58,14 +58,14 @@ test.describe("Central de avisos — o atendimento que saiu sem as ferramentas",
     await login(page, creds.users.agent!.email, creds.password);
     await page.goto("/app/ai/inbox");
 
-    await expect(page.getByRole("heading", { name: "Central de avisos" })).toBeVisible({
+    await expect(page.getByRole("heading", { name: "Notification center" })).toBeVisible({
       timeout: 30_000,
     });
 
     // (1) O RÓTULO. Diz o que aconteceu com o CLIENTE, não o que quebrou por
     // dentro — `kindLabel` cai em "Aviso do assistente" para kind desconhecido,
     // então este texto também prova que o kind chegou ao mapa de tradução.
-    const aviso = page.getByText("Um atendimento saiu sem as ferramentas que você ligou").first();
+    const aviso = page.getByText("A conversation ended without the tools you turned on").first();
     await expect(
       aviso,
       "kind sem rótulo cairia no genérico 'Aviso do assistente' — o item existiria e não diria nada",
@@ -103,7 +103,7 @@ test.describe("Central de avisos — o atendimento que saiu sem as ferramentas",
     await login(page, creds.users.agent!.email, creds.password);
     await page.goto("/app/ai/inbox");
 
-    const aviso = page.getByText("Um atendimento saiu sem as ferramentas que você ligou").first();
+    const aviso = page.getByText("A conversation ended without the tools you turned on").first();
     await expect(aviso).toBeVisible({ timeout: 30_000 });
 
     const cartao = page
@@ -115,7 +115,7 @@ test.describe("Central de avisos — o atendimento que saiu sem as ferramentas",
     await cartao.getByRole("button", { name: /Marcar resolvido/i }).click();
 
     await expect(
-      page.getByText("Um atendimento saiu sem as ferramentas que você ligou"),
+      page.getByText("A conversation ended without the tools you turned on"),
     ).toHaveCount(0, { timeout: 30_000 });
 
     await page.screenshot({

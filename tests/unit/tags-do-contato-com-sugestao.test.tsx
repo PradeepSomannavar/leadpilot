@@ -106,8 +106,8 @@ describe("ContactTagsEditor", () => {
       </QueryClientProvider>,
     );
 
-    await userEvent.type(screen.getByLabelText("Adicionar tag ao contato"), "vip");
-    await userEvent.click(screen.getByRole("button", { name: "Adicionar tag" }));
+    await userEvent.type(screen.getByLabelText("Add tag to contact"), "vip");
+    await userEvent.click(screen.getByRole("button", { name: "Add tag" }));
 
     expect(mutate).not.toHaveBeenCalled();
   });

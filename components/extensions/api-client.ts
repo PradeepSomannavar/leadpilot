@@ -28,7 +28,7 @@ export async function requestExtensionApi<T>(
       uncertain: true,
       error: {
         code: "connection_failed",
-        message: "A conexão caiu antes de o servidor confirmar o resultado.",
+        message: "The connection dropped before the server confirmed the result.",
       },
     };
   }
@@ -43,7 +43,7 @@ export async function requestExtensionApi<T>(
       uncertain: isMutation,
       error: {
         code: "unexpected_response",
-        message: "O servidor respondeu em um formato inesperado. Recarregue e tente novamente.",
+        message: "The server responded in an unexpected format. Reload and try again.",
       },
     };
   }
@@ -56,7 +56,7 @@ export async function requestExtensionApi<T>(
       uncertain: isMutation && (response.status >= 500 || response.ok),
       error: {
         code: body?.error?.code ?? "request_failed",
-        message: body?.error?.message ?? "Não foi possível concluir a operação.",
+        message: body?.error?.message ?? "The operation couldn't be completed.",
       },
     };
   }

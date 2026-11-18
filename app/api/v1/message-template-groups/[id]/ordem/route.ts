@@ -56,7 +56,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams): Promise<Re
 
   const parsed = moverGrupoSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return fail("validation_failed", t("Dados inválidos."), 422, {
+    return fail("validation_failed", t("Invalid data."), 422, {
       requestId,
       details: parsed.error.flatten().fieldErrors as Record<string, unknown>,
     });
@@ -81,12 +81,12 @@ export async function PUT(req: NextRequest, { params }: RouteParams): Promise<Re
   const atual = (lista ?? []) as Linha[];
 
   if (!atual.some((linha) => linha.id === id)) {
-    return fail("not_found", t("Grupo não encontrado."), 404, { requestId });
+    return fail("not_found", t("Group not found."), 404, { requestId });
   }
   if (depois_de !== null && !atual.some((linha) => linha.id === depois_de)) {
-    return fail("validation_failed", t("Dados inválidos."), 422, {
+    return fail("validation_failed", t("Invalid data."), 422, {
       requestId,
-      details: { depois_de: [t("Grupo que não pertence a esta organização.")] },
+      details: { depois_de: [t("Group that doesn't belong to this organization.")] },
     });
   }
 
@@ -150,7 +150,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams): Promise<Re
     }
     if (ids[i] === id) atualizado = data as Record<string, unknown>;
   }
-  if (!atualizado) return fail("not_found", t("Grupo não encontrado."), 404, { requestId });
+  if (!atualizado) return fail("not_found", t("Group not found."), 404, { requestId });
   return finalizar(atualizado, true);
 
   /** Registra o efeito e devolve o grupo já na posição final. */

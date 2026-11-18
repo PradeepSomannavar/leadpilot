@@ -37,7 +37,7 @@ const ENTRADA_FAKE = {
   description: "faz algo",
   rotulo: "Fazer algo",
   explicacao: "Uma explicação com tamanho suficiente para o humano entender o efeito disto.",
-  oQueToca: "Atendimento",
+  oQueToca: "Support",
   risco: "seguro" as const,
   pacotes: ["atender" as const],
 };
@@ -53,7 +53,7 @@ describe("juntar as duas metades do catálogo", () => {
       requires_scope: "mcp:read",
       rotulo: "Fazer algo",
       explicacao: ENTRADA_FAKE.explicacao,
-      o_que_toca: "Atendimento",
+      o_que_toca: "Support",
       risco: "seguro",
       pacotes: ["atender"],
       marcavel: true,

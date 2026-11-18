@@ -156,7 +156,7 @@ export interface RelatorioDeFunil {
   vazio: { motivo: string } | null;
 }
 
-export const SEM_ORIGEM = "sem origem";
+export const SEM_ORIGEM = "no source";
 /** Ordem de leitura da matriz origem × status: o que interessa primeiro. */
 const ORDEM_DO_STATUS: ReadonlyArray<LeadDaJanela["status"]> = ["won", "lost", "open"];
 

@@ -21,7 +21,7 @@ function montar(valor: string) {
       <ValidadeDaLinha id="v" valor={valor} onSalvar={onSalvar} />
     </>,
   );
-  return { onSalvar, campo: screen.getByLabelText("Vale até") as HTMLInputElement };
+  return { onSalvar, campo: screen.getByLabelText("Valid until") as HTMLInputElement };
 }
 
 describe("ValidadeDaLinha", () => {

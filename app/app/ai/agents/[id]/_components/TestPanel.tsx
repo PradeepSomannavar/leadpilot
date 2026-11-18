@@ -174,7 +174,7 @@ function Verificacoes({ g }: { g: NonNullable<TestResponse["data"]["guardrails"]
           data-testid="teste-vazamento-limpo"
           className="rounded-md border border-border/60 bg-muted/40 p-2 text-xs"
         >
-          {t("A resposta não usa palavras internas do sistema.")}
+          {t("The response doesn't use internal system words.")}
         </p>
       ) : (
         <div
@@ -182,10 +182,10 @@ function Verificacoes({ g }: { g: NonNullable<TestResponse["data"]["guardrails"]
           className="rounded-md border border-destructive/50 bg-destructive/5 p-2 text-xs"
         >
           <p className="font-medium text-destructive">
-            {t("Esta resposta usa palavras que o cliente não deveria ver.")}
+            {t("This response uses words the client shouldn't see.")}
           </p>
           <p className="mt-1 text-muted-foreground">
-            {t("Em produção ela seria barrada e o assistente teria que reescrever. Encontrado:")}{" "}
+            {t("In production it would be blocked and the assistant would have to rewrite it. Found:")}{" "}
             <span className="font-mono">{g.termos.join(", ")}</span>
           </p>
         </div>
@@ -194,8 +194,8 @@ function Verificacoes({ g }: { g: NonNullable<TestResponse["data"]["guardrails"]
       {/* Esta lista descreve somente o alcance da checagem textual adicional. */}
       <details className="text-xs text-muted-foreground">
         <summary className="cursor-pointer" data-testid="teste-nao-verificado">
-          {t("A checagem textual não reavalia todas as regras (")}
-          {g.naoAvaliados.length} {t("verificações fora desta camada)")}
+          {t("The text check doesn't re-evaluate every rule (")}
+          {g.naoAvaliados.length} {t("checks outside this layer)")}
         </summary>
         <ul className="mt-2 space-y-1 pl-4">
           {g.naoAvaliados.map((n) => (
@@ -204,9 +204,9 @@ function Verificacoes({ g }: { g: NonNullable<TestResponse["data"]["guardrails"]
         </ul>
         <p className="mt-2">
           {t(
-            "O motor de prévia pode executar algumas dessas verificações com dados simulados e fazer chamadas ao modelo. Isso não comprova liberação para envio real. Para ver as regras de envio, abra a aba",
+            "The preview engine may run some of these checks with simulated data and make calls to the model. That doesn't prove a real send is cleared. To see the sending rules, open the",
           )}{" "}
-          <span className="font-medium text-foreground">{t("Confere antes de enviar")}</span>.
+          <span className="font-medium text-foreground">{t("Checks before sending")}</span>.
         </p>
       </details>
     </div>
@@ -258,19 +258,19 @@ export function TestPanel({ agent, draft, published, readOnly, channelSessions }
   if (!target) {
     return (
       <p className="text-sm text-muted-foreground">
-        {t("Configure e salve uma versão antes de testar.")}
+        {t("Configure and save a version before testing.")}
       </p>
     );
   }
 
   const versionLabel =
     target.status === "published"
-      ? `v${target.version_number} ${t("(publicada)")}`
-      : `v${target.version_number} ${t("(rascunho)")}`;
+      ? `v${target.version_number} ${t("(published)")}`
+      : `v${target.version_number} ${t("(draft)")}`;
 
   async function handleRun() {
     if (!message.trim()) {
-      toast.error(t("Informe uma mensagem de teste."));
+      toast.error(t("Enter a test message."));
       return;
     }
     if (!target) return;
@@ -312,12 +312,12 @@ export function TestPanel({ agent, draft, published, readOnly, channelSessions }
       setTurnos((anteriores) => [...anteriores, { pergunta, resultado: res.data }]);
       setMessage("");
       qc.invalidateQueries({ queryKey: agentRunsKey(agent.id) });
-      toast.success(t("Teste executado."));
+      toast.success(t("Test run."));
     } catch (err) {
       if (err instanceof ApiError) {
-        toast.error(t(err.message) || `${t("Erro")}: ${err.code}`);
+        toast.error(t(err.message) || `${t("Error")}: ${err.code}`);
       } else {
-        toast.error(t("Erro inesperado."));
+        toast.error(t("Unexpected error."));
       }
     } finally {
       setPending(false);
@@ -335,7 +335,7 @@ export function TestPanel({ agent, draft, published, readOnly, channelSessions }
       <div className="flex flex-col gap-4">
         <div>
           <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-            {t("Versão alvo")}
+            {t("Target version")}
           </p>
           <div className="flex items-center gap-2 text-sm">
             <Badge variant="outline">{versionLabel}</Badge>
@@ -347,20 +347,20 @@ export function TestPanel({ agent, draft, published, readOnly, channelSessions }
 
         <div className="rounded-md border border-amber-500/40 bg-amber-500/5 p-3 text-xs">
           <p className="font-medium text-amber-700 dark:text-amber-400">
-            {t("⚠ Modo teste consome créditos do provider.")}
+            {t("⚠ Test mode uses provider credits.")}
           </p>
           <p className="mt-1 text-muted-foreground">
-            {t("Nenhuma mensagem é enviada via WhatsApp. O run é registrado como dry-run.")}
+            {t("No message is sent via WhatsApp. The run is logged as a dry run.")}
           </p>
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="test-message">{t("Mensagem do cliente (sample)")}</Label>
+          <Label htmlFor="test-message">{t("Client message (sample)")}</Label>
           <Textarea
             id="test-message"
             value={message}
             onChange={(e) => setMessage(e.target.value)}
-            placeholder={t("Oi, quanto custa X?")}
+            placeholder={t("Hi, how much does X cost?")}
             rows={4}
             disabled={pending || readOnly}
           />
@@ -368,7 +368,7 @@ export function TestPanel({ agent, draft, published, readOnly, channelSessions }
 
         <div className="grid grid-cols-2 gap-2">
           <div className="space-y-2">
-            <Label htmlFor="test-name">{t("Nome (opcional)")}</Label>
+            <Label htmlFor="test-name">{t("Name (optional)")}</Label>
             <Input
               id="test-name"
               value={contactName}
@@ -378,7 +378,7 @@ export function TestPanel({ agent, draft, published, readOnly, channelSessions }
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="test-phone">{t("Telefone (opcional)")}</Label>
+            <Label htmlFor="test-phone">{t("Phone (optional)")}</Label>
             <Input
               id="test-phone"
               value={contactPhone}
@@ -390,17 +390,17 @@ export function TestPanel({ agent, draft, published, readOnly, channelSessions }
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="test-tags">{t("Etiquetas da conversa (simulação)")}</Label>
+          <Label htmlFor="test-tags">{t("Conversation tags (simulation)")}</Label>
           <Input
             id="test-tags"
             value={contactTags}
             onChange={(e) => setContactTags(e.target.value)}
-            placeholder={t("Ex.: estetica, vip")}
+            placeholder={t("E.g.: aesthetics, vip")}
             disabled={pending || readOnly}
           />
           <p className="text-xs text-muted-foreground">
             {t(
-              "Separe por vírgula. As skills com estas etiquetas entram neste teste, como entrariam numa conversa com elas.",
+              "Separate with commas. Skills with these tags join this test, as they would in a conversation with them.",
             )}
           </p>
         </div>
@@ -409,11 +409,11 @@ export function TestPanel({ agent, draft, published, readOnly, channelSessions }
 
         <div className="flex items-center gap-2">
           <Button onClick={handleRun} disabled={pending || readOnly}>
-            {pending ? t("Executando…") : turnos.length > 0 ? t("Enviar mensagem") : t("Executar teste")}
+            {pending ? t("Running…") : turnos.length > 0 ? t("Send message") : t("Run test")}
           </Button>
           {turnos.length > 0 ? (
             <Button variant="outline" onClick={handleRestart} disabled={pending || readOnly}>
-              {t("Recomeçar conversa")}
+              {t("Restart conversation")}
             </Button>
           ) : null}
         </div>
@@ -422,21 +422,21 @@ export function TestPanel({ agent, draft, published, readOnly, channelSessions }
       <div className="flex flex-col gap-3">
         <div className="flex items-center justify-between">
           <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-            {t("Conversa")}
+            {t("Conversation")}
           </p>
           {turnos.length > 0 ? (
             <p className="text-xs text-muted-foreground">
-              {turnos.length} {turnos.length === 1 ? t("turno") : t("turnos")}
+              {turnos.length} {turnos.length === 1 ? t("turn") : t("turns")}
             </p>
           ) : null}
         </div>
 
         {!result && !pending ? (
-          <p className="text-sm text-muted-foreground">{t("Nenhum teste executado ainda.")}</p>
+          <p className="text-sm text-muted-foreground">{t("No test run yet.")}</p>
         ) : null}
 
         {pending ? (
-          <p className="text-sm text-muted-foreground">{t("Executando dry-run…")}</p>
+          <p className="text-sm text-muted-foreground">{t("Running dry run…")}</p>
         ) : null}
 
         {turnos.map((turno, indice) => (
@@ -448,38 +448,38 @@ export function TestPanel({ agent, draft, published, readOnly, channelSessions }
             {result.stub ? (
               <p className="rounded-md border border-border/60 bg-muted/40 p-2 text-xs text-muted-foreground">
                 {t(
-                  "Provedor de teste controlado. O motor e as verificações são os mesmos; não há chamada a uma IA externa.",
+                  "Controlled test provider. The engine and checks are the same; there's no call to an external AI.",
                 )}
               </p>
             ) : null}
 
             <div className="grid grid-cols-2 gap-2 text-xs">
               <Cell label={t("Status")}>{result.status}</Cell>
-              <Cell label={t("Latência")}>
+              <Cell label={t("Latency")}>
                 {typeof result.latency_ms === "number" ? `${result.latency_ms}ms` : "—"}
               </Cell>
               <Cell label={t("Tokens in/out")}>
                 {result.tokens_in?.toLocaleString()??"—"} /{" "}
                 {result.tokens_out?.toLocaleString()??"—"}
               </Cell>
-              <Cell label={t("Custo (cents)")}>{result.cost_cents ?? "—"}</Cell>
+              <Cell label={t("Cost (cents)")}>{result.cost_cents ?? "—"}</Cell>
             </div>
 
             {result.candidates ? (
               <div className="space-y-2 text-xs">
                 <p>
                   {t(
-                    "Mesmo motor e conhecimento do agente; nenhuma alteração é aplicada ao cliente.",
+                    "Same engine and knowledge as the agent; no change is applied to the client.",
                   )}
                 </p>
                 <p>
                   {t(
-                    "Estado do contato simulado. Canal, opt-out e contexto serão conferidos novamente antes de um envio real.",
+                    "Contact state simulated. Channel, opt-out, and context will be checked again before a real send.",
                   )}
                 </p>
                 {result.candidates.map((candidate, i) => (
                   <details key={i}>
-                    <summary>{t("Verificações da resposta")}</summary>
+                    <summary>{t("Reply checks")}</summary>
                     <pre className="overflow-auto whitespace-pre-wrap">
                       {JSON.stringify(candidate.trace, null, 2)}
                     </pre>
@@ -537,22 +537,22 @@ function TurnoDoTesteCard({ turno, indice }: { turno: TurnoDoTeste; indice: numb
     >
       <div>
         <p className="text-[10px] tracking-wide text-muted-foreground uppercase">
-          {t("Cliente")} · {t("turno")} {indice}
+          {t("Client")} · {t("turn")} {indice}
         </p>
         <p className="text-sm whitespace-pre-wrap">{turno.pergunta}</p>
       </div>
       <div>
         <p className="text-[10px] tracking-wide text-muted-foreground uppercase">
-          {t("Agente")} · {t("turno")} {indice}
+          {t("Agent")} · {t("turn")} {indice}
         </p>
         <p className="text-sm whitespace-pre-wrap">
-          {resposta || t("A IA não devolveu texto neste turno.")}
+          {resposta || t("The AI returned no text in this turn.")}
         </p>
       </div>
       {ferramentas.length > 0 ? (
         <div className="space-y-1">
           <p className="text-[10px] tracking-wide text-muted-foreground uppercase">
-            {t("Ferramentas usadas")}
+            {t("Tools used")}
           </p>
           <ul className="flex flex-wrap gap-1">
             {ferramentas.map((f, i) => (
@@ -563,7 +563,7 @@ function TurnoDoTesteCard({ turno, indice }: { turno: TurnoDoTeste; indice: numb
                 >
                   {f.nome}
                   {typeof f.duracao_ms === "number" ? ` · ${f.duracao_ms}ms` : ""}
-                  {f.estado === "ok" ? "" : ` · ${t("falhou")}`}
+                  {f.estado === "ok" ? "" : ` · ${t("failed")}`}
                 </Badge>
               </li>
             ))}
@@ -573,7 +573,7 @@ function TurnoDoTesteCard({ turno, indice }: { turno: TurnoDoTeste; indice: numb
       {propostas.length > 0 ? (
         <div className="space-y-1">
           <p className="text-[10px] tracking-wide text-muted-foreground uppercase">
-            {t("Ações propostas (não executadas)")}
+            {t("Proposed actions (not executed)")}
           </p>
           <ul className="flex flex-wrap gap-1">
             {propostas.map((p, i) => (
@@ -591,10 +591,10 @@ function TurnoDoTesteCard({ turno, indice }: { turno: TurnoDoTeste; indice: numb
           data-testid={`teste-vetos-${indice}`}
           className="space-y-1 rounded-md border border-destructive/50 bg-destructive/5 p-2 text-xs"
         >
-          <p className="font-medium text-destructive">{t("Vetado pela trava antes de enviar")}</p>
+          <p className="font-medium text-destructive">{t("Blocked by the safeguard before sending")}</p>
           <p className="text-muted-foreground">
             {t(
-              "O agente escreveu esta resposta, mas a verificação de envio a barrou: o texto não chegaria ao cliente. O código abaixo identifica a trava que cortou.",
+              "The agent wrote this reply, but the send check blocked it: the text would not reach the customer. The code below identifies the safeguard that stopped it.",
             )}
           </p>
           <ul className="space-y-1">
@@ -608,7 +608,7 @@ function TurnoDoTesteCard({ turno, indice }: { turno: TurnoDoTeste; indice: numb
         </div>
       ) : null}
       <details className="text-xs text-muted-foreground">
-        <summary className="cursor-pointer">{t("Detalhes do turno")}</summary>
+        <summary className="cursor-pointer">{t("Turn details")}</summary>
         <div className="mt-2 space-y-2">
           {ferramentas.some((f) => f.erro) ? (
             <ul className="space-y-1">
@@ -624,7 +624,7 @@ function TurnoDoTesteCard({ turno, indice }: { turno: TurnoDoTeste; indice: numb
           <RunTrace
             toolCalls={resultado.tool_calls}
             finalText={null}
-            emptyMessage={t("Sem ações propostas neste turno.")}
+            emptyMessage={t("No proposed actions in this turn.")}
           />
         </div>
       </details>

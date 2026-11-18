@@ -213,7 +213,7 @@ function semear(opcoes: { anexos?: Record<string, unknown>[]; settings?: unknown
     },
   ];
   h.db.crm_stages = [
-    { id: ETAPA_A, pipeline_id: FUNIL, organization_id: ORG_A, name: "Entrada", is_won: false, is_lost: false },
+    { id: ETAPA_A, pipeline_id: FUNIL, organization_id: ORG_A, name: "Income", is_won: false, is_lost: false },
     { id: ETAPA_X, pipeline_id: FUNIL, organization_id: ORG_A, name: "Documentação", is_won: false, is_lost: false },
   ];
   h.db.crm_pipelines = [{ id: FUNIL, organization_id: ORG_A, settings: opcoes.settings ?? EXIGE_ARQUIVO }];

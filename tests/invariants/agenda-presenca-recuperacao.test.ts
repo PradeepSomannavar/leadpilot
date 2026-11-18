@@ -90,11 +90,11 @@ async function flow() {
         GOV_ORG,
         {
           nodes: [
-            { id: "t", type: "trigger", label: "Falta", position: { x: 0, y: 0 }, config: {} },
+            { id: "t", type: "trigger", label: "Missing", position: { x: 0, y: 0 }, config: {} },
             {
               id: "end",
               type: "end",
-              label: "Fim",
+              label: "End",
               position: { x: 0, y: 1 },
               config: { outcome: "converted" },
             },
@@ -322,8 +322,8 @@ describe("presença e recuperação transacionais", () => {
           GOV_ORG,
           {
             nodes: [
-              { id: "t", type: "trigger", label: "Falta", position: { x: 0, y: 0 }, config: {} },
-              { id: "end", type: "end", label: "Fim", position: { x: 0, y: 1 }, config: { outcome: "exhausted" } },
+              { id: "t", type: "trigger", label: "Missing", position: { x: 0, y: 0 }, config: {} },
+              { id: "end", type: "end", label: "End", position: { x: 0, y: 1 }, config: { outcome: "exhausted" } },
             ],
             edges: [{ id: "e", source: "t", target: "end", priority: 0, condition: { type: "always" } }],
           },
@@ -783,8 +783,8 @@ describe("presença e recuperação transacionais", () => {
           GOV_ORG,
           {
             nodes: [
-              { id: "t", type: "trigger", label: "Falta", position: { x: 0, y: 0 }, config: {} },
-              { id: "end", type: "end", label: "Fim", position: { x: 0, y: 1 }, config: { outcome: "exhausted" } },
+              { id: "t", type: "trigger", label: "Missing", position: { x: 0, y: 0 }, config: {} },
+              { id: "end", type: "end", label: "End", position: { x: 0, y: 1 }, config: { outcome: "exhausted" } },
             ],
             edges: [{ id: "e", source: "t", target: "end", priority: 0, condition: { type: "always" } }],
           },

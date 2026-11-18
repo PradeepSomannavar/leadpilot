@@ -31,7 +31,7 @@ export async function POST(
   });
   if (!authz.ok) return authz.response;
   if (await mfaEmDivida())
-    return fail("mfa_required", "Confirme a verificação em duas etapas.", 403, {
+    return fail("mfa_required", "Confirm two-step verification.", 403, {
       requestId,
       headers,
     });
@@ -41,7 +41,7 @@ export async function POST(
   if (!path.success || !body.success)
     return fail(
       "validation_error",
-      t("Informe o telefone completo com código do país e DDD."),
+      t("Enter the full phone number with country code and area code."),
       400,
       { requestId, headers },
     );
@@ -69,7 +69,7 @@ export async function POST(
       });
     return fail(
       "pairing_unavailable",
-      t("Não foi possível gerar o código. Tente novamente."),
+      t("Couldn't generate the code. Try again."),
       502,
       { requestId, headers },
     );

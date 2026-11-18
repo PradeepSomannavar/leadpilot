@@ -65,7 +65,7 @@ const REVISADOLANDIA: PerfilDoPais = {
   // País sintético declara os SEUS papéis legais (#2344).
   papel: { controlador: "Controlador de Revisadolândia", encarregado: "Encarregado de Revisadolândia" },
   documento: {
-    rotulo: "Documento",
+    rotulo: "Document",
     exemplo: "000000000",
     regra: "forma",
     mensagemInvalido: "Documento inválido",

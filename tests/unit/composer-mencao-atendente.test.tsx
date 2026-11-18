@@ -284,10 +284,10 @@ describe("o rótulo do atendente sem nome, num lugar só (#3023)", () => {
   it("o helper é a fonte: nome cadastrado passa; vazio, em branco ou nulo cai no rótulo único", () => {
     const t = (chave: string) => chave;
     expect(rotuloDoAtendente("Ana Lima", t)).toBe("Ana Lima");
-    expect(rotuloDoAtendente(null, t)).toBe("Atendente sem nome");
-    expect(rotuloDoAtendente(undefined, t)).toBe("Atendente sem nome");
+    expect(rotuloDoAtendente(null, t)).toBe("Agent with no name");
+    expect(rotuloDoAtendente(undefined, t)).toBe("Agent with no name");
     // `"   "` não é nome de ninguém: sem o trim a opção sairia em branco.
-    expect(rotuloDoAtendente("   ", t)).toBe("Atendente sem nome");
+    expect(rotuloDoAtendente("   ", t)).toBe("Agent with no name");
     // O rótulo não é derivado do id: o id não entra na função.
     expect(rotuloDoAtendente(null, t)).not.toMatch(/sem-nome-0004/);
   });

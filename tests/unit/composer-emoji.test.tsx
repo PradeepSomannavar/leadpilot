@@ -27,7 +27,7 @@ describe("EmojiButton", () => {
     const dica = await screen.findByRole("tooltip", {}, { timeout: 2000 });
     expect(dica).toHaveTextContent("Emoji");
     // Rótulo DAQUELE ícone: a dica de anexos não vaza para cá.
-    expect(dica).not.toHaveTextContent("Anexar");
+    expect(dica).not.toHaveTextContent("Attach");
   });
 
   it("abre o picker ao clicar e propaga o emoji escolhido", async () => {

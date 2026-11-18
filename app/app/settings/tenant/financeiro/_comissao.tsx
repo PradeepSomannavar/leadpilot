@@ -70,9 +70,9 @@ export function RegrasDeComissao({
 
   const nomeDaPessoa = (id: string) => {
     const p = pessoas.find((x) => x.user_id === id);
-    return p ? rotuloDoMembro(p, t) : t("alguém");
+    return p ? rotuloDoMembro(p, t) : t("someone");
   };
-  const nomeDoServico = (id: string) => servicos.find((x) => x.id === id)?.name ?? t("um serviço");
+  const nomeDoServico = (id: string) => servicos.find((x) => x.id === id)?.name ?? t("a service");
 
   /** O nome é rótulo de lista montado da mesma forma na criação e na edição. */
   const nomeSugerido = () =>
@@ -93,25 +93,25 @@ export function RegrasDeComissao({
 
   return (
     <section className="space-y-3 rounded-xl border p-4">
-      <h2 className="font-semibold">{t("Comissão")}</h2>
+      <h2 className="font-semibold">{t("Commission")}</h2>
       <p className="text-sm text-text-muted">
-        {t("Quanto cada pessoa recebe por atendimento. Sem regra, a comissão é zero.")}
+        {t("How much each person earns per appointment. Without a rule, the commission is zero.")}
       </p>
       <p className="text-xs text-text-muted">
         {t(
-          "A regra mais específica vence: pessoa e serviço vence pessoa, que vence serviço. Não é o maior percentual que ganha.",
+          "The most specific rule wins: person and service beats person, which beats service. It's not the highest percentage that wins.",
         )}
       </p>
 
       {podeEditar ? (
         <div className="flex flex-wrap items-end gap-2">
           <select
-            aria-label={t("Pessoa")}
+            aria-label={t("Person")}
             className="min-h-11 rounded-md border p-2"
             value={pessoaId}
             onChange={(e) => setPessoaId(e.target.value)}
           >
-            <option value="">{t("Qualquer pessoa")}</option>
+            <option value="">{t("Any person")}</option>
             {pessoas.map((p) => (
               <option key={p.user_id} value={p.user_id}>
                 {rotuloDoMembro(p, t)}
@@ -120,12 +120,12 @@ export function RegrasDeComissao({
           </select>
 
           <select
-            aria-label={t("Serviço")}
+            aria-label={t("Service")}
             className="min-h-11 rounded-md border p-2"
             value={servicoId}
             onChange={(e) => setServicoId(e.target.value)}
           >
-            <option value="">{t("Qualquer serviço")}</option>
+            <option value="">{t("Any service")}</option>
             {servicos.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}
@@ -134,7 +134,7 @@ export function RegrasDeComissao({
           </select>
 
           <input
-            aria-label={t("Percentual")}
+            aria-label={t("Percentage")}
             className="min-h-11 w-24 rounded-md border p-2"
             placeholder="30"
             inputMode="decimal"
@@ -158,27 +158,27 @@ export function RegrasDeComissao({
               else onCriar(corpo);
             }}
           >
-            {editandoId ? t("Salvar") : t("Adicionar regra")}
+            {editandoId ? t("Save") : t("Add rule")}
           </Button>
           {editandoId ? (
             <Button variant="ghost" className="min-h-11" onClick={limpar}>
-              {t("Cancelar")}
+              {t("Cancel")}
             </Button>
           ) : null}
 
           {!temAlvo ? (
             <p className="w-full text-xs text-text-muted">
-              {t("Escolha ao menos uma pessoa ou um serviço.")}
+              {t("Choose at least one person or one service.")}
             </p>
           ) : null}
         </div>
       ) : null}
 
       {carregando ? (
-        <p className="text-sm text-text-muted">{t("Carregando...")}</p>
+        <p className="text-sm text-text-muted">{t("Loading...")}</p>
       ) : regras.length === 0 ? (
         <p className="text-sm text-text-muted">
-          {t("Nenhuma regra de comissão. Todo item entra com zero.")}
+          {t("No commission rules. Every item starts at zero.")}
         </p>
       ) : (
         <ul className="space-y-1">
@@ -204,11 +204,11 @@ export function RegrasDeComissao({
                       setEditandoId(r.id);
                     }}
                   >
-                    {t("Editar")}
+                    {t("Edit")}
                   </Button>
                   <button
                     type="button"
-                    aria-label={t("Remover regra")}
+                    aria-label={t("Remove rule")}
                     onClick={() => onInativar(r.id)}
                     className="text-text-muted hover:text-text"
                   >

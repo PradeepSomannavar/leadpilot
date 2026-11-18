@@ -85,7 +85,7 @@ const usuario = {
   full_name: "Gestão",
   avatar_url: null,
   is_platform_admin: false,
-  idioma: "pt-BR" as const,
+  idioma: "en" as const,
   organizations: [{ organization_id: ORG, organization_name: "Clínica", role: "manager" }],
 } as AuthUser;
 const orgAtiva: ActiveOrg = { orgId: ORG, name: "Clínica", role: "manager" };
@@ -132,7 +132,7 @@ function mundo(acoesDaRegra = ["add_tag", "send_whatsapp_message", "send_email"]
       },
     ],
     automation_rules: [
-      { id: REGRA, organization_id: ORG, name: "Proposta enviada", actions: acoesDaRegra.map((type) => ({ type, config: {} })) },
+      { id: REGRA, organization_id: ORG, name: "Sent proposal", actions: acoesDaRegra.map((type) => ({ type, config: {} })) },
     ],
     event_log: [{ id: "evt-1", organization_id: ORG, event_type: "lead.stage_changed", metadata: { actor_operation_mode: "assisted" } }],
   };

@@ -85,7 +85,7 @@ describe("GruposSheet", () => {
     );
     render(<GruposSheet channelId="s1" onClose={() => {}} />);
     await screen.findByText("Grupo São Paulo");
-    const campo = screen.getByPlaceholderText("Buscar grupo");
+    const campo = screen.getByPlaceholderText("Search group");
     fireEvent.change(campo, { target: { value: "grupo sao" } });
     expect(screen.getByText("Grupo São Paulo")).toBeInTheDocument();
     expect(screen.queryByText("Família")).not.toBeInTheDocument();
@@ -99,10 +99,10 @@ describe("GruposSheet", () => {
     );
     render(<GruposSheet channelId="s1" onClose={() => {}} />);
     await screen.findByText("Cliente A");
-    fireEvent.change(screen.getByPlaceholderText("Buscar grupo"), {
+    fireEvent.change(screen.getByPlaceholderText("Search group"), {
       target: { value: "não existe" },
     });
-    expect(await screen.findByText("Nenhum grupo encontrado")).toBeInTheDocument();
+    expect(await screen.findByText("No group found")).toBeInTheDocument();
   });
 
   it("mostra o contador de grupos ligados", async () => {
@@ -123,7 +123,7 @@ describe("GruposSheet", () => {
     );
     render(<GruposSheet channelId="s1" onClose={() => {}} />);
     await screen.findByText("A");
-    expect(screen.queryByRole("button", { name: "Desligar todos" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Turn off all" })).not.toBeInTheDocument();
   });
 
   it("'Desligar todos' confirma e envia um PUT por grupo, sequencialmente", async () => {
@@ -153,11 +153,11 @@ describe("GruposSheet", () => {
     render(<GruposSheet channelId="s1" onClose={() => {}} />);
     await screen.findByText("A");
 
-    fireEvent.click(screen.getByRole("button", { name: "Desligar todos" }));
+    fireEvent.click(screen.getByRole("button", { name: "Turn off all" }));
     expect(
       await screen.findByText(/vão parar de aparecer no chat/i),
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Desligar todos mesmo assim" }));
+    fireEvent.click(screen.getByRole("button", { name: "Turn off all anyway" }));
 
     // Só o primeiro PUT deve ter disparado até aqui — a prova de sequencial.
     await waitFor(() => expect(estado.resolver).not.toBeNull());
@@ -180,7 +180,7 @@ describe("GruposSheet", () => {
     );
     render(<GruposSheet channelId="s1" onClose={() => {}} />);
     await screen.findByText("A");
-    expect(screen.queryByRole("button", { name: "Ligar todos" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Turn on all" })).not.toBeInTheDocument();
   });
 
   it("o rótulo muda para 'Ligar os N do filtro' quando a busca está ativa", async () => {
@@ -192,12 +192,12 @@ describe("GruposSheet", () => {
     );
     render(<GruposSheet channelId="s1" onClose={() => {}} />);
     await screen.findByText("Cliente A");
-    expect(screen.getByRole("button", { name: "Ligar todos" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Turn on all" })).toBeInTheDocument();
 
-    fireEvent.change(screen.getByPlaceholderText("Buscar grupo"), {
+    fireEvent.change(screen.getByPlaceholderText("Search group"), {
       target: { value: "cliente" },
     });
-    expect(screen.queryByRole("button", { name: "Ligar todos" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Turn on all" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Ligar os 1 do filtro" })).toBeInTheDocument();
   });
 
@@ -220,12 +220,12 @@ describe("GruposSheet", () => {
 
     render(<GruposSheet channelId="s1" onClose={() => {}} />);
     await screen.findByText("Cliente A");
-    fireEvent.change(screen.getByPlaceholderText("Buscar grupo"), {
+    fireEvent.change(screen.getByPlaceholderText("Search group"), {
       target: { value: "cliente" },
     });
 
     fireEvent.click(screen.getByRole("button", { name: "Ligar os 1 do filtro" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Ligar todos mesmo assim" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Turn on all anyway" }));
 
     await waitFor(() => expect(screen.getByText("2 de 3 ligados")).toBeInTheDocument());
 
@@ -248,7 +248,7 @@ describe("GruposSheet", () => {
     );
     render(<GruposSheet channelId="s1" onClose={() => {}} />);
     await screen.findByText("A");
-    fireEvent.click(screen.getByRole("button", { name: "Ligar todos" }));
+    fireEvent.click(screen.getByRole("button", { name: "Turn on all" }));
 
     expect(await screen.findByText(/2 grupos vão ligar e aparecer no chat/i)).toBeInTheDocument();
     expect(
@@ -268,7 +268,7 @@ describe("GruposSheet", () => {
     );
     render(<GruposSheet channelId="s1" onClose={() => {}} />);
     await screen.findByText("A");
-    fireEvent.click(screen.getByRole("button", { name: "Ligar todos" }));
+    fireEvent.click(screen.getByRole("button", { name: "Turn on all" }));
 
     expect(await screen.findByText(/1 grupos vão ligar e aparecer no chat/i)).toBeInTheDocument();
     expect(
@@ -302,8 +302,8 @@ describe("GruposSheet", () => {
     render(<GruposSheet channelId="s1" onClose={() => {}} />);
     await screen.findByText("A");
 
-    fireEvent.click(screen.getByRole("button", { name: "Ligar todos" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Ligar todos mesmo assim" }));
+    fireEvent.click(screen.getByRole("button", { name: "Turn on all" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Turn on all anyway" }));
 
     // Só o primeiro PUT deve ter disparado até aqui — a prova de sequencial.
     await waitFor(() => expect(estado.resolver).not.toBeNull());
@@ -338,8 +338,8 @@ describe("GruposSheet", () => {
 
     render(<GruposSheet channelId="s1" onClose={() => {}} />);
     await screen.findByText("A");
-    fireEvent.click(screen.getByRole("button", { name: "Ligar todos" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Ligar todos mesmo assim" }));
+    fireEvent.click(screen.getByRole("button", { name: "Turn on all" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Turn on all anyway" }));
 
     await waitFor(() =>
       expect(screen.getByText(/Falhou em "A" depois de ligar 0/i)).toBeInTheDocument(),
@@ -364,8 +364,8 @@ describe("GruposSheet", () => {
 
     render(<GruposSheet channelId="s1" onClose={() => {}} />);
     await screen.findByText("A");
-    fireEvent.click(screen.getByRole("button", { name: "Desligar todos" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Desligar todos mesmo assim" }));
+    fireEvent.click(screen.getByRole("button", { name: "Turn off all" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Turn off all anyway" }));
 
     await waitFor(() =>
       expect(screen.getByText(/Falhou em "A" depois de desligar 0/i)).toBeInTheDocument(),

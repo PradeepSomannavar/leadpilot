@@ -178,9 +178,9 @@ export const CATALOGO_DA_INSTALACAO: readonly ChaveDaInstalacao[] = [
   // (`lib/cobranca/configuracao.ts`) ignoram o `.env`: só vale o que a tela gravou.
   {
     chave: "COBRANCA_PROVEDOR",
-    rotulo: "Provedor de cobrança dos seus clientes",
+    rotulo: "Your customers' billing provider",
     explicacao:
-      "Por onde as empresas desta instalação pagam a assinatura. É escolhido quando você conecta a chave em Cobrança › Conexão.",
+      "How the companies in this installation pay for the subscription. It's chosen when you connect the key in Billing › Connection.",
     grupo: "integracao",
     natureza: "texto",
     controle: "edita",
@@ -188,9 +188,9 @@ export const CATALOGO_DA_INSTALACAO: readonly ChaveDaInstalacao[] = [
   },
   {
     chave: "COBRANCA_TOLERANCIA_DIAS",
-    rotulo: "Dias de tolerância antes de suspender",
+    rotulo: "Grace days before suspending",
     explicacao:
-      "Quantos dias depois do vencimento a empresa ainda usa o sistema antes de ser suspensa. De 5 a 30; o padrão é 7.",
+      "How many days after the due date the company can still use the system before being suspended. From 5 to 30; the default is 7.",
     grupo: "integracao",
     natureza: "numero",
     controle: "edita",
@@ -198,9 +198,9 @@ export const CATALOGO_DA_INSTALACAO: readonly ChaveDaInstalacao[] = [
   },
   {
     chave: "STRIPE_SECRET_KEY",
-    rotulo: "Chave secreta da Stripe",
+    rotulo: "Stripe secret key",
     explicacao:
-      "A chave que deixa o sistema criar assinaturas e ler pagamentos na sua conta Stripe. Prefira a chave restrita, que começa com rk_.",
+      "The key that lets the system create subscriptions and read payments in your Stripe account. Prefer the restricted key, which starts with rk_.",
     grupo: "integracao",
     natureza: "segredo",
     controle: "edita",
@@ -208,9 +208,9 @@ export const CATALOGO_DA_INSTALACAO: readonly ChaveDaInstalacao[] = [
   },
   {
     chave: "STRIPE_WEBHOOK_SECRET",
-    rotulo: "Segredo dos avisos de pagamento da Stripe",
+    rotulo: "Stripe payment notification secret",
     explicacao:
-      "Confere que um aviso de pagamento veio mesmo da Stripe. É criado sozinho quando você conecta a chave.",
+      "Confirms that a payment notification really came from Stripe. It's created automatically when you connect the key.",
     grupo: "integracao",
     natureza: "segredo",
     controle: "edita",
@@ -218,9 +218,9 @@ export const CATALOGO_DA_INSTALACAO: readonly ChaveDaInstalacao[] = [
   },
   {
     chave: "ASAAS_API_KEY",
-    rotulo: "Chave de API do Asaas",
+    rotulo: "Asaas API key",
     explicacao:
-      "A chave que deixa o sistema criar assinaturas e ler pagamentos na sua conta Asaas. Comece pela do sandbox, que começa com $aact_hmlg_.",
+      "The key that lets the system create subscriptions and read payments in your Asaas account. Start with the sandbox one, which starts with $aact_hmlg_.",
     grupo: "integracao",
     natureza: "segredo",
     controle: "edita",
@@ -228,9 +228,9 @@ export const CATALOGO_DA_INSTALACAO: readonly ChaveDaInstalacao[] = [
   },
   {
     chave: "ASAAS_WEBHOOK_TOKEN",
-    rotulo: "Token dos avisos de pagamento do Asaas",
+    rotulo: "Asaas payment notification token",
     explicacao:
-      "Confere que um aviso de pagamento veio mesmo do Asaas. É criado quando você conecta a chave; se o Asaas pedir o cadastro manual do aviso, a tela mostra o token uma única vez.",
+      "Confirms that a payment notification really came from Asaas. It's created when you connect the key; if Asaas asks for the notification to be registered manually, the screen shows the token only once.",
     grupo: "integracao",
     natureza: "segredo",
     controle: "edita",

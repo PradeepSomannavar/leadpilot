@@ -90,7 +90,7 @@ export function MetricsClient({ canCompare, currentUserId }: Props) {
       <div
         className="flex flex-col gap-6"
         aria-busy="true"
-        aria-label={t("Carregando o desempenho")}
+        aria-label={t("Loading performance")}
       >
         {canCompare ? <Skeleton className="h-10 w-64" /> : null}
         <Skeleton className="h-32 w-full" />
@@ -121,7 +121,7 @@ export function MetricsClient({ canCompare, currentUserId }: Props) {
         icon={WarningOctagon}
         headline="Não consegui carregar o desempenho"
         subcopy="Pode ser uma falha de rede, ou este painel pode não estar incluído no plano da sua empresa."
-        primary={{ label: t("Tentar de novo"), onClick: () => void refetch() }}
+        primary={{ label: t("Try again"), onClick: () => void refetch() }}
       />
     );
   }
@@ -134,19 +134,19 @@ export function MetricsClient({ canCompare, currentUserId }: Props) {
     <div className="flex flex-col gap-6">
       {canCompare ? (
         <div className="flex flex-wrap items-center gap-3">
-          <span className="text-sm text-muted-foreground">{t("Atendente")}</span>
+          <span className="text-sm text-muted-foreground">{t("Agent")}</span>
           <Select value={owner} onValueChange={setOwner}>
             <SelectTrigger className="w-full max-w-64">
-              <SelectValue placeholder={t("Todos os atendentes")} />
+              <SelectValue placeholder={t("All agents")} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={ALL}>{t("Todos os atendentes")}</SelectItem>
+              <SelectItem value={ALL}>{t("All agents")}</SelectItem>
               {(team.data?.data ?? [])
                 .filter((m) => m.role !== "viewer")
                 .map((m) => (
                   <SelectItem key={m.user_id} value={m.user_id}>
                     {rotuloDoMembro(m, t)}
-                    {m.user_id === currentUserId ? ` ${t("(você)")}` : ""}
+                    {m.user_id === currentUserId ? ` ${t("(you)")}` : ""}
                   </SelectItem>
                 ))}
             </SelectContent>
@@ -187,13 +187,13 @@ export function MetricsClient({ canCompare, currentUserId }: Props) {
       <Card>
         <CardHeader>
           <CardTitle className="text-base">
-            {t("Funil")} {selectedOwner ? t("do atendente") : ""} · {funnelTotal}{" "}
-            {funnelTotal === 1 ? t("aberto") : t("abertos")}
+            {t("Pipeline")} {selectedOwner ? t("of the agent") : ""} · {funnelTotal}{" "}
+            {funnelTotal === 1 ? t("open") : t("open")}
           </CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
           {metrics.funnel.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{t("Nenhuma etapa configurada.")}</p>
+            <p className="text-sm text-muted-foreground">{t("No stage configured.")}</p>
           ) : (
             metrics.funnel.map((s) => (
               <div key={s.stage_id} className="flex items-center gap-3">
@@ -214,23 +214,23 @@ export function MetricsClient({ canCompare, currentUserId }: Props) {
       <Card>
         <CardHeader>
           <CardTitle className="text-base">
-            {canCompare ? t("Performance por atendente") : t("Sua performance")}
+            {canCompare ? t("Performance by agent") : t("Your performance")}
           </CardTitle>
         </CardHeader>
         <CardContent>
           {metrics.attendants.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              {t("Sem atividade no período (ganhos/perdidos, conversas ou respostas).")}
+              {t("No activity in the period (won/lost, conversations, or replies).")}
             </p>
           ) : (
             <Table className="max-md:block">
               <TableHeader className="max-md:hidden">
                 <TableRow>
-                  <TableHead>{t("Atendente")}</TableHead>
-                  <TableHead className="text-right">{t("Ganhos")}</TableHead>
-                  <TableHead className="text-right">{t("Perdidos")}</TableHead>
-                  <TableHead className="text-right">{t("Conversas")}</TableHead>
-                  <TableHead className="text-right">{t("1ª resposta (média / mediana)")}</TableHead>
+                  <TableHead>{t("Agent")}</TableHead>
+                  <TableHead className="text-right">{t("Won")}</TableHead>
+                  <TableHead className="text-right">{t("Lost")}</TableHead>
+                  <TableHead className="text-right">{t("Conversations")}</TableHead>
+                  <TableHead className="text-right">{t("1st reply (average / median)")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody className="max-md:block">
@@ -242,20 +242,20 @@ export function MetricsClient({ canCompare, currentUserId }: Props) {
                     <TableCell className="font-medium max-md:col-span-2 max-md:p-0">
                       {attendantLabel(a, t)}
                       {a.user_id === currentUserId ? (
-                        <span className="text-muted-foreground"> {t("(você)")}</span>
+                        <span className="text-muted-foreground"> {t("(you)")}</span>
                       ) : null}
                     </TableCell>
-                    <TableCell data-rotulo={t("Ganhos")} className={CELULA_DE_NUMERO}>
+                    <TableCell data-rotulo={t("Won")} className={CELULA_DE_NUMERO}>
                       {a.won}
                     </TableCell>
-                    <TableCell data-rotulo={t("Perdidos")} className={CELULA_DE_NUMERO}>
+                    <TableCell data-rotulo={t("Lost")} className={CELULA_DE_NUMERO}>
                       {a.lost}
                     </TableCell>
-                    <TableCell data-rotulo={t("Conversas")} className={CELULA_DE_NUMERO}>
+                    <TableCell data-rotulo={t("Conversations")} className={CELULA_DE_NUMERO}>
                       {a.conversations_handled}
                     </TableCell>
                     <TableCell
-                      data-rotulo={t("1ª resposta (média / mediana)")}
+                      data-rotulo={t("1st reply (average / median)")}
                       className={`${CELULA_DE_NUMERO} max-md:col-span-2`}
                     >
                       {formatarDuracao(a.avg_first_response_seconds)} ·{" "}

@@ -245,6 +245,6 @@ export function textoDoAvisoDeTarefa(
 ): { titulo: string; corpo: string } {
   const titulo = tarefa.title.trim();
   return categoria === "task_due"
-    ? { titulo: "Uma tarefa está perto do vencimento", corpo: titulo }
-    : { titulo: "Uma tarefa venceu sem conclusão", corpo: titulo };
+    ? { titulo: "A task is close to its due date", corpo: titulo }
+    : { titulo: "A task passed its due date without being completed", corpo: titulo };
 }

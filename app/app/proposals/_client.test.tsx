@@ -24,7 +24,7 @@ describe("lista de propostas", () => {
     await waitFor(() => expect(screen.getByText("Da IA")).toBeInTheDocument());
     const titulos = screen.getAllByRole("link").map((l) => l.textContent);
     expect(titulos.indexOf("Da IA")).toBeLessThan(titulos.indexOf("Enviada antiga"));
-    expect(screen.getByText("Aguardando revisão")).toBeInTheDocument();
-    expect(screen.getAllByText("Aguardando revisão")).toHaveLength(1);
+    expect(screen.getByText("Awaiting review")).toBeInTheDocument();
+    expect(screen.getAllByText("Awaiting review")).toHaveLength(1);
   });
 });

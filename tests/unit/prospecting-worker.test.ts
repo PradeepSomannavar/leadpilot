@@ -383,10 +383,10 @@ describe("gradual outreach", () => {
       return mocks.generate.mock.calls[0]?.[2]?.dados as Record<string, string>;
     };
     const primeira = await dadosDoModo("first_message");
-    expect(Object.keys(primeira)).toEqual(expect.arrayContaining(["Auditoria", "Detalhe", "Rascunho de abordagem"]));
+    expect(Object.keys(primeira)).toEqual(expect.arrayContaining(["Audit", "Detalhe", "Rascunho de abordagem"]));
     const segunda = await dadosDoModo("second_message");
-    expect(segunda["Empresa"]).toBe("Example");
-    for (const chave of ["Auditoria", "Detalhe", "Rascunho de abordagem"]) expect(segunda).not.toHaveProperty(chave);
+    expect(segunda["Business"]).toBe("Example");
+    for (const chave of ["Audit", "Detalhe", "Rascunho de abordagem"]) expect(segunda).not.toHaveProperty(chave);
   });
 });
 
@@ -780,7 +780,7 @@ describe("tick da prospecção × organização que para no meio do envio", () =
     const falhou = db.query.mock.calls.find(([sql]) =>
       String(sql).startsWith("update prospecting_candidates set status='failed',error=$3"),
     ) as unknown[] | undefined;
-    expect((falhou?.[1] as unknown[] | undefined)?.[2]).toBe("A IA não pode atender este contato.");
+    expect((falhou?.[1] as unknown[] | undefined)?.[2]).toBe("The AI can't serve this contact.");
   });
 
   it("controle: falha inesperada do envio continua pausando a campanha e marcando o candidato failed", async () => {
@@ -929,8 +929,8 @@ describe("#4170: a recusa do canal pausa a campanha com texto de gente", () => {
     const mensagem = (erro as ProspectingError).message;
     expect(mensagem).toContain("modo de teste");
     expect(mensagem).toContain("só fala com os números da lista de teste");
-    expect(mensagem).toContain("Configurar acesso da IA");
-    expect(mensagem).toContain("Liberar atendimento ao público");
+    expect(mensagem).toContain("Configure AI access");
+    expect(mensagem).toContain("Open support to the public");
     expect(mensagem, "o código interno não é texto de tela").not.toContain(
       "fora_da_lista_de_teste",
     );
@@ -1007,7 +1007,7 @@ describe("a abordagem fria leva a estratégia e a prévia guardada (par com a te
     };
     expect(args.dados["Rascunho de abordagem"]).toBe("Rascunho guardado pela tela");
     // A mesma estratégia que a tela mostra ("Sem site", sem-site derivado).
-    expect(args.instrucao).toContain("Sem site");
+    expect(args.instrucao).toContain("No website");
     expect(args.instrucao).toContain("Estratégia");
   });
 
@@ -1018,7 +1018,7 @@ describe("a abordagem fria leva a estratégia e a prévia guardada (par com a te
       dados: Record<string, string>;
     };
     expect(args.dados["Rascunho de abordagem"]).toBeUndefined();
-    expect(args.instrucao).toContain("Sem site");
+    expect(args.instrucao).toContain("No website");
   });
 });
 

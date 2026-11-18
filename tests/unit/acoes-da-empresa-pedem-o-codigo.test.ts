@@ -87,7 +87,7 @@ const ACOES: Array<[string, () => Promise<{ ok: boolean; error?: string }>]> = [
     "updateTenant",
     () =>
       updateTenant({
-        display_name: "Loja",
+        display_name: "Store",
         legal_name: "Loja SA",
         cnpj: null,
         timezone: "America/Sao_Paulo",

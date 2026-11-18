@@ -130,16 +130,16 @@ describe("tela do canal oficial direto — gestão de modelo", () => {
     const form = document.querySelector('[data-formulario-do-modelo="criar"]') as HTMLElement;
     expect(form).toBeTruthy();
 
-    fireEvent.change(within(form).getByLabelText("Nome do modelo"), {
+    fireEvent.change(within(form).getByLabelText("Template name"), {
       target: { value: "pedido_saiu" },
     });
-    fireEvent.change(within(form).getByLabelText("Conteúdo"), {
+    fireEvent.change(within(form).getByLabelText("Content"), {
       target: { value: "Olá {{1}}, seu pedido saiu." },
     });
     fireEvent.change(within(form).getByLabelText("Exemplo do valor 1"), {
       target: { value: "Ana" },
     });
-    fireEvent.click(within(form).getByRole("button", { name: "Enviar para revisão" }));
+    fireEvent.click(within(form).getByRole("button", { name: "Submit for review" }));
 
     await waitFor(() => expect(h.post).toHaveBeenCalledTimes(1));
     const [url, corpo] = h.post.mock.calls[0]!;
@@ -160,17 +160,17 @@ describe("tela do canal oficial direto — gestão de modelo", () => {
     h.post.mockResolvedValue({ data: {} });
     montar();
 
-    fireEvent.click(screen.getByRole("button", { name: "Editar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
 
     const form = document.querySelector('[data-formulario-do-modelo="editar"]') as HTMLElement;
     expect(form).toBeTruthy();
-    const corpo = within(form).getByLabelText("Conteúdo") as HTMLTextAreaElement;
+    const corpo = within(form).getByLabelText("Content") as HTMLTextAreaElement;
     // Nasce do modelo escolhido, não vazio: quem edita uma vírgula não redigita.
     expect(corpo.value).toBe("Olá {{1}}, seu pedido saiu.");
     // E com a amostra que a revisão já recebeu — senão o Salvar nasce bloqueado.
     expect((within(form).getByLabelText("Exemplo do valor 1") as HTMLInputElement).value).toBe("Ana");
 
-    fireEvent.click(within(form).getByRole("button", { name: "Salvar e enviar para revisão" }));
+    fireEvent.click(within(form).getByRole("button", { name: "Save and submit for review" }));
 
     await waitFor(() => expect(h.post).toHaveBeenCalledTimes(1));
     const corpoEnviado = h.post.mock.calls[0]![1] as Record<string, unknown>;
@@ -186,9 +186,9 @@ describe("tela do canal oficial direto — gestão de modelo", () => {
     h.post.mockResolvedValue({ data: {} });
     montar();
 
-    fireEvent.click(screen.getByRole("button", { name: "Editar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
     const form = document.querySelector('[data-formulario-do-modelo="editar"]') as HTMLElement;
-    const salvar = within(form).getByRole("button", { name: "Salvar e enviar para revisão" });
+    const salvar = within(form).getByRole("button", { name: "Save and submit for review" });
 
     expect(within(form).getByText(/A variável 1 do corpo está sem exemplo/)).toBeTruthy();
     expect((salvar as HTMLButtonElement).disabled).toBe(true);
@@ -205,11 +205,11 @@ describe("tela do canal oficial direto — gestão de modelo", () => {
     h.post.mockResolvedValue({ data: {} });
     montar();
 
-    fireEvent.click(screen.getByRole("button", { name: "Apagar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     const caixa = await screen.findByRole("alertdialog");
     expect(within(caixa).getByText(/boas_vindas/)).toBeTruthy();
 
-    fireEvent.click(within(caixa).getByRole("button", { name: "Apagar" }));
+    fireEvent.click(within(caixa).getByRole("button", { name: "Delete" }));
 
     await waitFor(() => expect(h.post).toHaveBeenCalledTimes(1));
     expect(h.post.mock.calls[0]![1]).toMatchObject({
@@ -222,20 +222,20 @@ describe("tela do canal oficial direto — gestão de modelo", () => {
 
   it("⭐ modelo EM USO mantém a caixa aberta, mostrando onde ele está", async () => {
     h.post.mockRejectedValue(
-      new ApiError(409, "template_in_use", { usos: ["Follow-up «Remarketing»"] }, "req-1", "em uso"),
+      new ApiError(409, "template_in_use", { usos: ["Follow-up «Remarketing»"] }, "req-1", "in use"),
     );
     montar();
 
-    fireEvent.click(screen.getByRole("button", { name: "Apagar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     let caixa = await screen.findByRole("alertdialog");
-    fireEvent.click(within(caixa).getByRole("button", { name: "Apagar" }));
+    fireEvent.click(within(caixa).getByRole("button", { name: "Delete" }));
 
     // A caixa NÃO fecha: a lista de usos é a informação que a rota devolveu.
     await waitFor(() => expect(screen.getByRole("alertdialog")).toBeTruthy());
     caixa = screen.getByRole("alertdialog");
     expect(within(caixa).getByText("Follow-up «Remarketing»")).toBeTruthy();
     // E o botão passa a ser o de confirmar assim mesmo.
-    expect(within(caixa).getByRole("button", { name: "Apagar assim mesmo" })).toBeTruthy();
+    expect(within(caixa).getByRole("button", { name: "Delete anyway" })).toBeTruthy();
   });
 
   it("⭐ o idioma do modelo novo nasce no idioma da organização", () => {
@@ -245,7 +245,7 @@ describe("tela do canal oficial direto — gestão de modelo", () => {
 
     fireEvent.click(screen.getByTestId("btn-criar-modelo"));
     const form = document.querySelector('[data-formulario-do-modelo="criar"]') as HTMLElement;
-    expect((within(form).getByLabelText("Idioma") as HTMLSelectElement).value).toBe("en");
+    expect((within(form).getByLabelText("Language") as HTMLSelectElement).value).toBe("en");
   });
 
   it("⭐ modelo de OUTRA conexão aparece sem Editar nem Apagar", () => {
@@ -254,10 +254,10 @@ describe("tela do canal oficial direto — gestão de modelo", () => {
     const cards = screen.getAllByTestId("template-card");
     expect(cards).toHaveLength(2);
     const [daConexao, doParceiro] = cards as [HTMLElement, HTMLElement];
-    expect(within(daConexao).getByRole("button", { name: "Editar" })).toBeTruthy();
-    expect(within(daConexao).getByRole("button", { name: "Apagar" })).toBeTruthy();
-    expect(within(doParceiro).queryByRole("button", { name: "Editar" })).toBeNull();
-    expect(within(doParceiro).queryByRole("button", { name: "Apagar" })).toBeNull();
+    expect(within(daConexao).getByRole("button", { name: "Edit" })).toBeTruthy();
+    expect(within(daConexao).getByRole("button", { name: "Delete" })).toBeTruthy();
+    expect(within(doParceiro).queryByRole("button", { name: "Edit" })).toBeNull();
+    expect(within(doParceiro).queryByRole("button", { name: "Delete" })).toBeNull();
   });
 
   it("a linha de ações quebra em tela estreita em vez de estourar a largura", () => {

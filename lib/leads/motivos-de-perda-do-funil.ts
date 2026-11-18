@@ -119,7 +119,7 @@ export function motivosDoFunil(settings: unknown): string[] {
  * mesmo que o relatório, o filtro do quadro e a tela de Funis usam — uma cópia
  * em cada arquivo divergiria no primeiro ajuste.
  */
-export const SEM_CATEGORIA = "Sem categoria";
+export const SEM_CATEGORIA = "No category";
 
 /**
  * As categorias que o FUNIL DECLAROU (`settings.lost_reason_categories`, #4437),

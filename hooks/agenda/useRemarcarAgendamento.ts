@@ -52,7 +52,7 @@ export function useRemarcarAgendamento() {
       duration_minutes?: number;
     }) => apiClient.patch<{ data: { id: string } }>("/api/v1/agenda/agendamentos", entrada),
     onSuccess: () => {
-      toast.success(t("Agendamento remarcado."));
+      toast.success(t("Appointment rescheduled."));
       void qc.invalidateQueries({ queryKey: ["agenda"] });
     },
     onError: (err) => showApiError(err),
@@ -68,7 +68,7 @@ export function useCancelarAgendamento() {
     mutationFn: async (entrada: { id: string; revision?: number; reason: string }) =>
       apiClient.delete<{ data: { id: string } }>("/api/v1/agenda/agendamentos", entrada),
     onSuccess: () => {
-      toast.success(t("Agendamento cancelado."));
+      toast.success(t("Appointment canceled."));
       void qc.invalidateQueries({ queryKey: ["agenda"] });
     },
     onError: (err) => showApiError(err),
@@ -113,10 +113,10 @@ export function useRegistrarDesfecho() {
     onSuccess: (_dados, entrada) => {
       toast.success(
         entrada.status === "confirmed"
-          ? t("Horário confirmado.")
+          ? t("Time confirmed.")
           : entrada.status === "completed"
-            ? t("Marcado como realizado.")
-            : t("Marcado como falta — o horário volta a ficar livre."),
+            ? t("Marked as completed.")
+            : t("Marked as no-show — the time slot becomes free again."),
       );
       void qc.invalidateQueries({ queryKey: ["agenda"] });
     },

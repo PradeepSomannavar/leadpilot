@@ -81,7 +81,7 @@ const CARD = {
 };
 
 const ETAPAS = [
-  { id: "stage-1", name: "Cadastro", position: 1 },
+  { id: "stage-1", name: "Sign-up", position: 1 },
   { id: "stage-2", name: "Pagou", position: 2 },
   { id: "stage-3", name: "Primeiro talhão", position: 3 },
 ];
@@ -199,7 +199,7 @@ describe("external_id que já existe com dado DIFERENTE (#2316)", () => {
       external_id: "ext-1",
       nome: "Joana",
       telefone: "+5511999990000",
-      stage: "Cadastro",
+      stage: "Sign-up",
     });
 
     expect(h.moverLead, "webhook não anda para trás").not.toHaveBeenCalled();

@@ -172,8 +172,8 @@ const LINHAS: Linha[] = [
   // dígito verificador errado: a linha para antes de criar qualquer coisa
   { n: 9, lote: 1, status: "failed", erro: MENSAGEM_DE_CNPJ_INVALIDO,
     planilha: { empresa: "Mercado Bom Preço", cnpj: "52.638.417/0001-00", nome: "Rogério Antunes", cargo: "Comprador", telefone: "(11) 97654-1008", email: "" } },
-  { n: 10, lote: 1, status: "failed", erro: "Telefone inválido.",
-    planilha: { empresa: "Lavanderia Bolha Azul", cnpj: "", nome: "Tânia Reis", cargo: "Gerente", telefone: "9765-41", email: "" } },
+  { n: 10, lote: 1, status: "failed", erro: "Invalid phone number.",
+    planilha: { empresa: "Lavanderia Bolha Azul", cnpj: "", nome: "Tânia Reis", cargo: "Manager", telefone: "9765-41", email: "" } },
 ];
 
 const LOTES = [
@@ -217,7 +217,7 @@ export async function semear(c: Contexto) {
           trade_name: e.receita?.trade_name ?? e.planilha,
           cnpj: e.cnpj,
           normalized_cnpj: cnpj,
-          registration_status: e.receita ? "ATIVA" : null,
+          registration_status: e.receita ? "ACTIVE" : null,
           legal_nature: e.receita ? "206-2 - Sociedade Empresária Limitada" : null,
           company_size: e.receita?.company_size ?? null,
           opened_at: e.receita?.opened_at ?? null,

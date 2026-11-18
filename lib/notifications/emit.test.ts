@@ -22,7 +22,7 @@ describe("emitNotification", () => {
 
     emitNotification({
       kind: "message_inbound",
-      title: "Nova mensagem",
+      title: "New message",
       body: "oi",
     });
 

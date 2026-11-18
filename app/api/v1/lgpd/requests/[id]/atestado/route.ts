@@ -59,7 +59,7 @@ export async function GET(
   });
   if (!authz.ok) return authz.response;
   const orgId = authz.org?.orgId;
-  if (!orgId) return fail("no_active_org", "Nenhuma organização ativa.", 403, { requestId });
+  if (!orgId) return fail("no_active_org", "No active organization.", 403, { requestId });
 
   const admin = createAdminClient();
   const { data: pedido, error } = await admin
@@ -70,7 +70,7 @@ export async function GET(
     .maybeSingle();
 
   if (error) return fail("internal_error", error.message, 500, { requestId });
-  if (!pedido) return fail("not_found", "Solicitação não encontrada.", 404, { requestId });
+  if (!pedido) return fail("not_found", "Request not found.", 404, { requestId });
 
   const resultado =
     typeof pedido.result === "object" && pedido.result !== null

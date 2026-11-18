@@ -104,17 +104,17 @@ export function InteligenciaDele({ inicial }: { inicial: EstadoDaChave }) {
     return (
       <section className="space-y-3 rounded-lg border border-amber-500/40 bg-amber-500/5 p-5">
         <div>
-          <h3 className="text-sm font-medium">{t("Ele ainda não tem cérebro")}</h3>
+          <h3 className="text-sm font-medium">{t("It doesn't have a brain yet")}</h3>
           <p className="mt-1 text-sm text-muted-foreground">
             {t(
-              "Seu funcionário pensa com a inteligência artificial que você contratar. A instalação não trouxe nenhuma chave — cole a sua aqui e ele já nasce funcionando.",
+              "Your employee thinks using the AI you sign up for. The installation didn't come with a key — paste yours here and it'll start working right away.",
             )}
           </p>
         </div>
 
         <div className="grid gap-3 sm:grid-cols-[minmax(0,180px)_1fr]">
           <div className="space-y-1.5">
-            <Label htmlFor="provedor_da_ia">{t("Qual você contratou")}</Label>
+            <Label htmlFor="provedor_da_ia">{t("Which one did you sign up for")}</Label>
             <select
               id="provedor_da_ia"
               value={provedor}
@@ -130,13 +130,13 @@ export function InteligenciaDele({ inicial }: { inicial: EstadoDaChave }) {
             </select>
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="api_key_da_ia">{t("A chave")}</Label>
+            <Label htmlFor="api_key_da_ia">{t("The key")}</Label>
             <Input
               id="api_key_da_ia"
               type="password"
               value={apiKey}
               onChange={(e) => setApiKey(e.target.value)}
-              placeholder={t("Cole aqui a chave que a empresa de IA te deu")}
+              placeholder={t("Paste the key the AI provider gave you here")}
               autoComplete="off"
             />
           </div>
@@ -149,7 +149,7 @@ export function InteligenciaDele({ inicial }: { inicial: EstadoDaChave }) {
         */}
         <p className="text-xs text-muted-foreground">
           {t(
-            "Esta escolha passa a valer para a empresa inteira: é esta inteligência que atende seus clientes.",
+            "This choice applies to your whole company: this is the AI that handles your clients.",
           )}
         </p>
 
@@ -182,24 +182,24 @@ export function InteligenciaDele({ inicial }: { inicial: EstadoDaChave }) {
               if (r.aviso === "sem_modelo_no_catalogo") {
                 toast.warning(
                   t(
-                    "A chave foi guardada. A lista de modelos desta empresa de IA ainda não chegou nesta instalação — por enquanto a IA da empresa continua a anterior. Não precisa colar a chave de novo.",
+                    "The key was saved. This AI provider's list of models hasn't reached this installation yet — for now the company's AI stays the same as before. No need to paste the key again.",
                   ),
                 );
               } else if (r.aviso) {
                 toast.warning(
                   t(
-                    "A chave foi guardada, mas não consegui mudar a IA da empresa agora. Dá para trocar em IA › Provedores.",
+                    "The key was saved, but I couldn't change the company's AI right now. You can switch it in AI › Providers.",
                   ),
                 );
               } else {
-                toast.success(t("Chave guardada. Agora ele pode pensar."));
+                toast.success(t("Key saved. Now it can think."));
               }
             }}
           >
-            {salvando ? t("Guardando...") : t("Guardar a chave")}
+            {salvando ? t("Saving...") : t("Save the key")}
           </Button>
           <span className="text-xs text-muted-foreground">
-            {t("Ela é guardada cifrada — nem nós conseguimos lê-la depois.")}
+            {t("It's stored encrypted — not even we can read it afterward.")}
           </span>
         </div>
       </section>
@@ -209,19 +209,19 @@ export function InteligenciaDele({ inicial }: { inicial: EstadoDaChave }) {
   return (
     <section className="space-y-1 rounded-lg border bg-background p-5">
       <h3 className="text-sm font-medium">
-        {t("O cérebro dele:")} {chave.rotulo}
+        {t("Its brain:")} {chave.rotulo}
         {chave.final ? (
           <span className="ml-1 font-normal text-muted-foreground">
-            ({t("final")} {chave.final})
+            ({t("ending in")} {chave.final})
           </span>
         ) : null}
       </h3>
       <p className="text-sm text-muted-foreground">
-        {prova?.estado === "conferindo" && t("Conferindo se a chave tem crédito…")}
-        {prova?.estado === "ok" && t("Testei agora: a chave respondeu e tem crédito.")}
+        {prova?.estado === "conferindo" && t("Checking whether the key has credit…")}
+        {prova?.estado === "ok" && t("Just tested it: the key responded and has credit.")}
         {prova?.estado === "problema" && (
           <>
-            {t("A chave foi aceita, mas o teste não passou:")}{" "}
+            {t("The key was accepted, but the test didn't pass:")}{" "}
             <span className="text-amber-700 dark:text-amber-500">
               {t(explicacaoParaQuemInstala(prova.codigo))}
             </span>
@@ -229,9 +229,9 @@ export function InteligenciaDele({ inicial }: { inicial: EstadoDaChave }) {
         )}
         {prova?.estado === "nao_deu" &&
           t(
-            "Não consegui testar o crédito agora. Dá para seguir — mas confira o saldo na conta da empresa de IA antes de confiar nele.",
+            "Couldn't test the credit right now. You can move on — but check the balance in the AI provider's account before relying on it.",
           )}
-        {prova === null && t("Pronta para uso.")}
+        {prova === null && t("Ready to use.")}
       </p>
     </section>
   );

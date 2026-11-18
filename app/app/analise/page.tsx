@@ -6,7 +6,7 @@ import { modulosLigados } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Análise" };
+export const metadata: Metadata = { title: "Analytics" };
 
 /**
  * Hub da Análise.
@@ -39,9 +39,9 @@ export default async function AnaliseHubPage() {
       role={activeOrg?.role ?? null}
       interfaceSettings={activeOrg?.interface_settings}
       modulosLigados={await modulosLigados(createAdminClient())}
-      title={traduzir("Análise", idioma)}
+      title={traduzir("Analytics", idioma)}
       subtitle={traduzir(
-        "Como o negócio foi no período — e o histórico para quando alguém perguntar por quê.",
+        "How the business did in the period — and the history for when someone asks why.",
         idioma,
       )}
       locale={idioma}

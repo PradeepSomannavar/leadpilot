@@ -88,7 +88,7 @@ export async function POST(req: NextRequest) {
       // gravá-lo seria criar um recado que nunca chega. O corpo diz o que fazer.
       return fail(
         "aviso_agendado_nao_suportado",
-        t("O agendamento de aviso ainda não está disponível. Publique agora ou envie sem data de publicação."),
+        t("Scheduling an announcement is not available yet. Publish it now or send it without a publication date."),
         400,
         { requestId },
       );

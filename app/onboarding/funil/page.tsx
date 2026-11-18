@@ -31,11 +31,11 @@ export default async function FunilPage() {
     <div className="space-y-6">
       <header>
         <h2 className="text-2xl font-semibold tracking-tight">
-          {traduzir("Onde ele organiza seus clientes", idioma)}
+          {traduzir("Where it organizes your clients", idioma)}
         </h2>
         <p className="text-sm text-muted-foreground">
           {traduzir(
-            "Cada cliente vira um cartão que anda por essas colunas. Ele mesmo move o cartão conforme a conversa avança — por isso cada coluna diz também quando ele deve usá-la.",
+            "Each client becomes a card that moves through these columns. It moves the card itself as the conversation progresses — that's why each column also says when it should use it.",
             idioma,
           )}
         </p>

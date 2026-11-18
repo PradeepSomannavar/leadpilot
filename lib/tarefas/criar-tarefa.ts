@@ -289,7 +289,7 @@ export async function criarTarefaInterna(
   if (assignedTo) {
     try {
       await enviarPushAoUsuario(pedido.organizationId, assignedTo, {
-        title: "Nova tarefa",
+        title: "New task",
         body: truncar(titulo),
         tag: `task:${tarefaId}`,
         href: HREF_MINHAS_TAREFAS,

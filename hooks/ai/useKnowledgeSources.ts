@@ -110,7 +110,7 @@ export function useReindexSource() {
       return res.data;
     },
     onSuccess: () => {
-      toast.success(t("Vou preparar este material de novo — leva alguns instantes."));
+      toast.success(t("I'll prepare this material again — it takes a few moments."));
     },
     onError: (err) => showApiError(err),
     onSettled: () => {
@@ -133,8 +133,8 @@ export function useReindexAll() {
     onSuccess: (r) => {
       toast.success(
         r.total === 0
-          ? t("Não há material para reindexar.")
-          : t("Vou preparar o que falta e o que mudou; o material sem alteração é pulado."),
+          ? t("There's no material to reindex.")
+          : t("I'll prepare what's missing and what changed; material with no changes is skipped."),
       );
     },
     onError: (err) => showApiError(err),
@@ -154,7 +154,7 @@ export function useArquivarSource() {
       return id;
     },
     onSuccess: () => {
-      toast.success(t("Material arquivado. O agente para de consultá-lo."));
+      toast.success(t("Material archived. The agent stops consulting it."));
     },
     onError: (err) => showApiError(err),
     onSettled: () => {

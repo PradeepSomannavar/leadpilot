@@ -72,7 +72,7 @@ export type ModoDeOrcamento = 'off' | 'avisar' | 'bloquear';
  * `warn` vs `critical` é deliberado: o aviso diz que o gasto passou do ponto que
  * a pessoa escolheu e a IA CONTINUA respondendo; a parada diz que algo parou.
  */
-export const AVISO_TITULO = 'O gasto de IA passou do aviso que você definiu';
+export const AVISO_TITULO = 'AI spending went over the alert threshold you set';
 export const AVISO_CORPO =
   'A IA continua respondendo normalmente — isto é o aviso, não a parada. ' +
   'Veja quanto já foi gasto e ajuste o limite em Uso de IA › Orçamento.';
@@ -439,10 +439,9 @@ select (select teto from orc)         as teto,
 // caminho legado (`workers/ai-response-worker.ts`) importa a decisão e os
 // textos sem poder arrastar o engine.
 
-export const TITULO_TETO_DO_PLANO = 'O uso de IA do plano acabou';
+export const TITULO_TETO_DO_PLANO = 'The plan\'s AI usage has run out';
 export const CORPO_TETO_DO_PLANO =
-  'O uso de IA incluído no plano acabou neste mês. As conversas foram para a equipe. ' +
-  'Troque de plano em Configurações › Plano e cobrança, cadastre uma chave de IA própria ou aguarde o próximo mês.';
+  'The AI usage included in the plan has run out this month. Conversations went to the team. Change plans in Settings › Plan and billing, add your own AI key or wait for next month.';
 /** Vai para `llm_calls.error_message` e para o `last_error` da fila — a instrução numa linha. */
 export const MOTIVO_TETO_DO_PLANO =
   'uso de IA incluído no plano da empresa esgotado neste mês — chamada recusada antes de sair byte para o provedor; troque de plano em Configurações › Plano e cobrança, cadastre uma chave de IA própria ou aguarde a virada do mês (agent_inbox_items kind=budget_exceeded ref_kind=plano)';

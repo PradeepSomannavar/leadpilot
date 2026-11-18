@@ -30,8 +30,8 @@ const ICON_MAP: Record<string, PhosphorIcon> = {
 };
 
 function dayHeader(d: Date, t: (texto: string) => string = (texto) => texto, locale: Locale): string {
-  if (isToday(d)) return t("Hoje");
-  if (isYesterday(d)) return t("Ontem");
+  if (isToday(d)) return t("Today");
+  if (isYesterday(d)) return t("Yesterday");
   return format(d, "dd/MM/yyyy", { locale: locale });
 }
 
@@ -98,9 +98,9 @@ export function TimelineView({ contactId, types }: Props) {
   if (q.isError) {
     return (
       <Card className="p-4">
-        <p className="text-sm text-error-fg">{t("Erro ao carregar timeline.")}</p>
+        <p className="text-sm text-error-fg">{t("Error loading timeline.")}</p>
         <Button size="sm" variant="outline" className="mt-2" onClick={() => q.refetch()}>
-          {t("Tentar novamente")}
+          {t("Try again")}
         </Button>
       </Card>
     );
@@ -109,7 +109,7 @@ export function TimelineView({ contactId, types }: Props) {
   if (grouped.length === 0) {
     return (
       <Card className="p-6 text-center text-sm text-muted-foreground">
-        {t("Nenhuma atividade registrada ainda.")}
+        {t("No activity recorded yet.")}
       </Card>
     );
   }
@@ -199,7 +199,7 @@ export function TimelineView({ contactId, types }: Props) {
             onClick={() => q.fetchNextPage()}
             disabled={q.isFetchingNextPage}
           >
-            {q.isFetchingNextPage ? t("Carregando…") : t("Carregar mais")}
+            {q.isFetchingNextPage ? t("Loading…") : t("Load more")}
           </Button>
         </div>
       )}

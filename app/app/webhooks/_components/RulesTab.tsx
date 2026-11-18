@@ -58,7 +58,7 @@ export function RulesTab() {
     update.mutate(
       { id: rule.id, is_active: checked },
       {
-        onSuccess: () => toast.success(checked ? t("Automação ligada.") : t("Automação pausada.")),
+        onSuccess: () => toast.success(checked ? t("Automation turned on.") : t("Automation paused.")),
         onError: () => qc.invalidateQueries({ queryKey: RULES_QUERY_KEY }),
       },
     );
@@ -89,20 +89,20 @@ export function RulesTab() {
         <Card className="max-w-md">
           <CardHeader className="items-center text-center">
             <Robot className="mb-2 h-10 w-10 text-accent" />
-            <CardTitle>{t("Crie sua primeira automação")}</CardTitle>
+            <CardTitle>{t("Create your first automation")}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4 text-center">
             <p className="text-sm text-muted-foreground">
-              {t("Ex.: quando entrar um contato novo, enviar uma mensagem de boas-vindas.")}
+              {t("E.g.: when a new contact comes in, send a welcome message.")}
             </p>
             <Button onClick={openCreate}>
-              <Plus /> {t("Nova automação")}
+              <Plus /> {t("New automation")}
             </Button>
             {/* Fase 1 do designer: a mesma automação, montada no canvas. É link
                 (não botão) para não colidir com quem procura "Nova automação". */}
             <Button asChild variant="secondary">
               <Link href={DESIGNER_NOVA}>
-                <FlowArrow /> {t("Montar no designer")}
+                <FlowArrow /> {t("Build in the designer")}
               </Link>
             </Button>
           </CardContent>
@@ -117,11 +117,11 @@ export function RulesTab() {
       <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
         <Button asChild variant="secondary" className="w-full sm:w-auto">
           <Link href={DESIGNER_NOVA}>
-            <FlowArrow /> {t("Montar no designer")}
+            <FlowArrow /> {t("Build in the designer")}
           </Link>
         </Button>
         <Button onClick={openCreate} className="w-full sm:w-auto">
-          <Plus /> {t("Nova automação")}
+          <Plus /> {t("New automation")}
         </Button>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -131,12 +131,12 @@ export function RulesTab() {
               <div className="flex items-center justify-between gap-2">
                 <CardTitle className="truncate">{r.name}</CardTitle>
                 <Badge variant={r.is_active ? "success" : "neutral"}>
-                  {r.is_active ? t("Ativa") : t("Pausada")}
+                  {r.is_active ? t("Active") : t("Paused")}
                 </Badge>
               </div>
               <p className="text-xs text-muted-foreground">{triggerLabel(r.trigger_event, t)}</p>
               <p className="text-xs text-muted-foreground">
-                {r.actions.length} {r.actions.length === 1 ? t("ação") : t("ações")}
+                {r.actions.length} {r.actions.length === 1 ? t("action") : t("actions")}
               </p>
               {/* Uma regra ligada roda sozinha para sempre: quem a ligou é parte
                   do estado dela, não um detalhe de auditoria. */}
@@ -147,11 +147,11 @@ export function RulesTab() {
                 checked={r.is_active}
                 disabled={update.isPending}
                 onCheckedChange={(checked) => toggleActive(r, checked)}
-                aria-label={`${r.is_active ? t("Pausar") : t("Ligar")} ${r.name}`}
+                aria-label={`${r.is_active ? t("Pause") : t("Turn on")} ${r.name}`}
               />
               <div className="flex items-center gap-1">
                 <Button asChild variant="ghost" size="icon">
-                  <Link href={`/app/webhooks/automacoes/${r.id}`} aria-label={t("Abrir no designer")}>
+                  <Link href={`/app/webhooks/automacoes/${r.id}`} aria-label={t("Open in the designer")}>
                     <FlowArrow />
                   </Link>
                 </Button>
@@ -160,7 +160,7 @@ export function RulesTab() {
                   variant="ghost"
                   size="icon"
                   onClick={() => openEdit(r)}
-                  aria-label={t("Editar automação")}
+                  aria-label={t("Edit automation")}
                 >
                   <PencilSimple />
                 </Button>
@@ -169,7 +169,7 @@ export function RulesTab() {
                   variant="ghost"
                   size="icon"
                   onClick={() => setDeleting(r)}
-                  aria-label={t("Excluir automação")}
+                  aria-label={t("Delete automation")}
                 >
                   <Trash />
                 </Button>
@@ -184,22 +184,22 @@ export function RulesTab() {
       <AlertDialog open={!!deleting} onOpenChange={(o) => !o && setDeleting(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t("Excluir esta automação?")}</AlertDialogTitle>
+            <AlertDialogTitle>{t("Delete this automation?")}</AlertDialogTitle>
             <AlertDialogDescription>
-              {deleting?.name} {t("para de rodar imediatamente. Essa ação não pode ser desfeita.")}
+              {deleting?.name} {t("stops running immediately. This action can't be undone.")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{t("Cancelar")}</AlertDialogCancel>
+            <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
             <AlertDialogAction
               onClick={async () => {
                 if (!deleting) return;
                 await del.mutateAsync(deleting.id);
-                toast.success(t("Automação excluída."));
+                toast.success(t("Automation deleted."));
                 setDeleting(null);
               }}
             >
-              {t("Excluir")}
+              {t("Delete")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -80,7 +80,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const requestId = randomUUID();
   let body: unknown = {};
   const text = await req.text();
-  try { body = text ? JSON.parse(text) : {}; } catch { return fail("validation_failed", "Corpo inválido.", 422, { requestId }); }
+  try { body = text ? JSON.parse(text) : {}; } catch { return fail("validation_failed", "Invalid body.", 422, { requestId }); }
   const parsed = z.object({
     expected_revision: z.number().int().positive().optional(),
     devolver_ao_automatico: z.boolean().optional(),
@@ -99,7 +99,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .select("id, organization_id, assigned_to_user_id, service_revision").eq("id", id)
     .eq("organization_id", authz.org.orgId).maybeSingle();
   if (readError) return fail("internal_error", readError.message, 500, { requestId });
-  if (!visible) return fail("not_found", t("Conversa não encontrada."), 404, { requestId });
+  if (!visible) return fail("not_found", t("Conversation not found."), 404, { requestId });
   try {
     await exigirControleDaConversa(supabase, {
       organization_id: authz.org.orgId, actor: { type: "user", id: user.id }, requestId,

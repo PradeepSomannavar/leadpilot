@@ -125,7 +125,7 @@ export function AudioRecorder({ conversationId, disabled }: Props) {
       // permissão negada / sem mic — não gravar é o estado final; toast simples
       const { showApiError } = await import("@/components/feedback/ApiErrorToast");
       showApiError(
-        new Error(t("Não consegui acessar o microfone. Verifique a permissão do navegador.")),
+        new Error(t("Couldn't access the microphone. Check your browser permission.")),
       );
     } finally {
       startingRef.current = false;
@@ -144,7 +144,7 @@ export function AudioRecorder({ conversationId, disabled }: Props) {
         type="button"
         size="icon"
         className="shrink-0"
-        aria-label={t("Gravar áudio")}
+        aria-label={t("Record audio")}
         onClick={start}
         disabled={disabled}
       >
@@ -160,7 +160,7 @@ export function AudioRecorder({ conversationId, disabled }: Props) {
         size="icon"
         variant="ghost"
         className="shrink-0 text-destructive"
-        aria-label={t("Cancelar gravação")}
+        aria-label={t("Cancel recording")}
         onClick={() => {
           discardRef.current = true;
           stopIfRecording();
@@ -176,7 +176,7 @@ export function AudioRecorder({ conversationId, disabled }: Props) {
         type="button"
         size="icon"
         className="shrink-0"
-        aria-label={t("Enviar áudio")}
+        aria-label={t("Send audio")}
         onClick={stopIfRecording}
       >
         <PaperPlaneTilt size={16} weight="fill" aria-hidden />

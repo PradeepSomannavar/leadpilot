@@ -99,7 +99,7 @@ async function marcar(page: Page, campo: string, rota: string, tag: string): Pro
 
 /** Troca de conversa SEM recarregar: busca pelo nome e clica no item. */
 async function irPelaLista(page: Page, nome: string, conversaId: string): Promise<void> {
-  const busca = page.getByLabel("Buscar conversas");
+  const busca = page.getByLabel("Search conversations");
   await busca.fill(nome);
   await itemDaLista(page, conversaId).click();
   await expect(itemDaLista(page, conversaId)).toHaveAttribute("aria-current", "true");
@@ -209,15 +209,15 @@ test.describe("filtro por marcador, pela tela", () => {
     await page.getByRole("tab", { name: /^Todas/ }).click();
 
     // 1. Caixa da CONVERSA, pelo editor da conversa.
-    await marcar(page, "Adicionar tag à conversa", `/conversations/${a.conversa}`, tagDaConversa);
+    await marcar(page, "Add tag to conversation", `/conversations/${a.conversa}`, tagDaConversa);
 
     // 2. Caixa do CONTATO, noutra conversa — sem recarregar.
     await irPelaLista(page, nomeContato, b.conversa);
-    await page.getByRole("button", { name: "Tags do contato", exact: true }).click();
-    await marcar(page, "Adicionar tag ao contato", "/contacts/", tagDoContato);
+    await page.getByRole("button", { name: "Contact tags", exact: true }).click();
+    await marcar(page, "Add tag to contact", "/contacts/", tagDoContato);
 
     // 3. O seletor oferece a UNIÃO dos dois vocabulários.
-    const seletor = page.getByRole("button", { name: "Filtrar por tag" });
+    const seletor = page.getByRole("button", { name: "Filter by tag" });
     await seletor.click();
     await expect(page.getByRole("menuitemcheckbox", { name: tagDaConversa, exact: true })).toBeVisible({
       timeout: 30_000,
@@ -380,15 +380,15 @@ test.describe("filtro por marcador, pela tela", () => {
     await page.getByRole("tab", { name: /^Todas/ }).click();
 
     // 1. Caixa da CONVERSA, pelo editor da conversa.
-    await marcar(page, "Adicionar tag à conversa", `/conversations/${a.conversa}`, tagDaConversa);
+    await marcar(page, "Add tag to conversation", `/conversations/${a.conversa}`, tagDaConversa);
 
     // 2. Caixa do CONTATO, noutra conversa — sem recarregar.
     await irPelaLista(page, nomeContato, b.conversa);
-    await page.getByRole("button", { name: "Tags do contato", exact: true }).click();
-    await marcar(page, "Adicionar tag ao contato", "/contacts/", tagDoContato);
+    await page.getByRole("button", { name: "Contact tags", exact: true }).click();
+    await marcar(page, "Add tag to contact", "/contacts/", tagDoContato);
 
     // 3. O seletor oferece a UNIÃO dos dois vocabulários.
-    const seletor = page.getByRole("button", { name: "Filtrar por tag" });
+    const seletor = page.getByRole("button", { name: "Filter by tag" });
     await seletor.click();
     await expect(page.getByRole("menuitemcheckbox", { name: tagDaConversa, exact: true })).toBeVisible({
       timeout: 30_000,
@@ -505,15 +505,15 @@ test.describe("filtro por marcador, pela tela", () => {
     // Marca pelo Inbox: a PESSOA em "Tags do contato", e a CONVERSA à parte.
     await login(page, c.users.manager!.email, c.password);
     await abreConversa(page, alvo.conversa);
-    await page.getByRole("button", { name: "Tags do contato", exact: true }).click();
-    await marcar(page, "Adicionar tag ao contato", "/contacts/", tagDoContato);
-    await marcar(page, "Adicionar tag à conversa", `/conversations/${alvo.conversa}`, soNaConversa);
+    await page.getByRole("button", { name: "Contact tags", exact: true }).click();
+    await marcar(page, "Add tag to contact", "/contacts/", tagDoContato);
+    await marcar(page, "Add tag to conversation", `/conversations/${alvo.conversa}`, soNaConversa);
 
     // O quadro, com os dois cards.
     await abreQuadro(page, funil, cardMarcado);
     await expect(page.getByRole("group", { name: `Negócio: ${cardNeutro}` })).toBeVisible();
 
-    await page.getByRole("button", { name: "Tag: todas" }).click();
+    await page.getByRole("button", { name: "Tag: all" }).click();
     await expect(page.getByRole("menuitemcheckbox", { name: tagDoContato, exact: true })).toBeVisible({
       timeout: 30_000,
     });

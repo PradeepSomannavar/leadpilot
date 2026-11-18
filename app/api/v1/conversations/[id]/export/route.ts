@@ -68,7 +68,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   const { id } = await ctx.params;
   if (!z.uuid().safeParse(id).success) {
-    return fail("not_found", t("Conversa não encontrada."), 404, { requestId });
+    return fail("not_found", t("Conversation not found."), 404, { requestId });
   }
 
   // 422 em formato desconhecido em vez de devolver PDF para quem pediu CSV:
@@ -85,7 +85,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     ? await checkRateLimit(`conversa-export-org:${authz.org.orgId}`, TETO_POR_ORGANIZACAO, JANELA_SEGUNDOS)
     : porUsuario;
   if (!barrou.allowed) {
-    return fail("rate_limited", t("Muitas exportações seguidas. Tente em um minuto."), 429, {
+    return fail("rate_limited", t("Too many exports in a row. Try again in a minute."), 429, {
       requestId,
       headers: {
         "Retry-After": String(JANELA_SEGUNDOS),
@@ -106,7 +106,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   if (erroDaConversa) {
     return fail("internal_error", t("Erro ao ler a conversa."), 500, { requestId });
   }
-  if (!conversa) return fail("not_found", t("Conversa não encontrada."), 404, { requestId });
+  if (!conversa) return fail("not_found", t("Conversation not found."), 404, { requestId });
 
   // Mensagem importada pode ter sido gravada muito depois do envio. Cada
   // região oferece até limite + 1 candidatos pelo instante que o PDF exibe.
@@ -132,7 +132,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
       .limit(LIMITE_DE_MENSAGENS + 1),
   ]);
   if (contato.error) {
-    return fail("internal_error", t("Erro ao ler o contato."), 500, { requestId });
+    return fail("internal_error", t("Error reading the contact."), 500, { requestId });
   }
   if (semEnvio.error) {
     return fail("internal_error", t("Erro ao ler as mensagens."), 500, { requestId });

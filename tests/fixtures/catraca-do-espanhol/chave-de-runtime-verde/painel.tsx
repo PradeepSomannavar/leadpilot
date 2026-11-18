@@ -17,7 +17,7 @@
 const t = (texto: string) => texto;
 
 const ROTULO_FIXO = "Fila do dia";
-const ROTULOS = { aberta: "Aberta" } as const;
+const ROTULOS = { aberta: "Open" } as const;
 
 export const tDireto = (texto: string) => t(texto);
 

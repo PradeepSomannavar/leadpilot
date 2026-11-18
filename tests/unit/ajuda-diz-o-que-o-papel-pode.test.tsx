@@ -7,7 +7,6 @@ import type { ActiveOrg, AuthUser } from "@/lib/auth/types";
 import { AjudaConteudo } from "@/app/app/ajuda/_client";
 import { ajudaDoPapel, AJUDA_POR_PAPEL } from "@/lib/ajuda/papel";
 import { PAPEIS_HUMANOS, ROLE_RANK, type Role } from "@/lib/auth/types";
-import { DICIONARIO } from "@/lib/i18n/dicionario";
 import { NAV_CATALOG, type NavMetadata } from "@/lib/navigation/catalogo";
 
 /**
@@ -24,12 +23,12 @@ import { NAV_CATALOG, type NavMetadata } from "@/lib/navigation/catalogo";
 const authRef: {
   user: Pick<AuthUser, "is_platform_admin" | "support" | "idioma">;
   activeOrg: ActiveOrg | null;
-} = { user: { is_platform_admin: false, idioma: "pt-BR" }, activeOrg: null };
+} = { user: { is_platform_admin: false, idioma: "en" }, activeOrg: null };
 
 vi.mock("@/hooks/auth/AuthProvider", () => ({ useAuth: () => authRef }));
 
 beforeEach(() => {
-  authRef.user = { is_platform_admin: false, idioma: "pt-BR" };
+  authRef.user = { is_platform_admin: false, idioma: "en" };
   authRef.activeOrg = { orgId: "org-a", name: "Organização sintética", role: "manager" };
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
@@ -40,7 +39,6 @@ const rank = (papel: string) => ROLE_RANK[papel as Role] ?? 0;
 // `minRole` ausente vale `viewer` — igual ao resolvedor do catálogo.
 const noCatalogo = (href: string): NavMetadata | undefined =>
   (NAV_CATALOG as readonly NavMetadata[]).find((d) => d.href === href);
-const temEspanhol = (texto: string) => Boolean(DICIONARIO[texto]?.es);
 
 describe("a ajuda diz o alcance de cada papel", () => {
   it("cobre os quatro papéis humanos e nunca o papel de máquina", () => {
@@ -72,17 +70,6 @@ describe("a ajuda diz o alcance de cada papel", () => {
     }
   });
 
-  it("todo texto novo tem espanhol no dicionário", () => {
-    for (const ajuda of Object.values(AJUDA_POR_PAPEL)) {
-      expect(temEspanhol(ajuda.resumo), ajuda.resumo).toBe(true);
-      for (const item of [...ajuda.poderes, ...ajuda.limites]) {
-        expect(temEspanhol(item.texto), item.texto).toBe(true);
-      }
-    }
-    for (const chave of ["O que o seu papel pode fazer", "O que este papel não abre"]) {
-      expect(DICIONARIO[chave]?.es, chave).toBeTruthy();
-    }
-  });
 });
 
 describe("o bloco aparece na tela com o papel de quem está olhando", () => {

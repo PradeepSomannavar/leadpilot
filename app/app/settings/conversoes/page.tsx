@@ -87,7 +87,7 @@ import { listarRegrasGoogle } from "@/lib/conversoes/regras-google";
 import { RegrasDeConversaoMeta } from "./_regrasMeta";
 import { listarRegrasMeta } from "@/lib/conversoes/regras-meta";
 
-export const metadata = { title: "Conversões" };
+export const metadata = { title: "Conversions" };
 export const dynamic = "force-dynamic";
 
 /** O que a volta do OAuth do Google Ads diz, traduzido — ver o callback. */
@@ -203,7 +203,7 @@ export default async function ConversoesPage({
       nome: e.name,
       pipelineId: e.pipeline_id,
       funil:
-        (Array.isArray(e.crm_pipelines) ? e.crm_pipelines[0] : e.crm_pipelines)?.name ?? "Funil",
+        (Array.isArray(e.crm_pipelines) ? e.crm_pipelines[0] : e.crm_pipelines)?.name ?? "Pipeline",
     }))
     .sort((a, b) => a.funil.localeCompare(b.funil))
     .map((e) => {
@@ -259,26 +259,26 @@ export default async function ConversoesPage({
   const codigoDeExemplo =
     montarCodigoDeOrigemDoSite({ utm_source: "instagram", utm_campaign: "promo-junina" }) ?? "";
   const linkDeExemplo = `https://wa.me/5511999999999?text=${encodeURIComponent(
-    `${t("Olá! Vim pelo site.")} ${codigoDeExemplo}`.trim(),
+    `${t("Hi! I came from the site.")} ${codigoDeExemplo}`.trim(),
   )}`;
 
   return (
     <div className="flex h-full flex-col gap-6 overflow-y-auto p-6">
-      <CabecalhoDaSubTela titulo={t("Conversões")} idioma={idioma}>
+      <CabecalhoDaSubTela titulo={t("Conversions")} idioma={idioma}>
         <p className="max-w-2xl text-sm text-muted-foreground">
           {t(
-            "Quando um negócio que veio de anúncio é marcado como ganho, o valor da venda volta para a plataforma que trouxe o cliente. É esse retorno que ensina o anúncio a procurar mais gente parecida com quem comprou.",
+            "When a deal that came from an ad is marked as won, the sale value is sent back to the platform that brought the client. That feedback is what teaches the ad to look for more people like the ones who bought.",
           )}
         </p>
       </CabecalhoDaSubTela>
 
-      <nav className="flex gap-1 border-b" aria-label={t("Seções de conversões")}>
+      <nav className="flex gap-1 border-b" aria-label={t("Conversion sections")}>
         {(
           [
-            ["configuracao", t("Configuração")],
-            ["historico", t("Histórico de envios")],
-            ["diagnostico", t("Diagnóstico")],
-            ["links", t("Links rastreáveis")],
+            ["configuracao", t("Configuration")],
+            ["historico", t("Submission history")],
+            ["diagnostico", t("Diagnostics")],
+            ["links", t("Trackable links")],
           ] as const
         ).map(([chave, rotulo]) => (
           <a
@@ -309,7 +309,7 @@ export default async function ConversoesPage({
           </div>
         ) : (
           <p role="alert">
-            {t("Não foi possível ler os links. Atualize a página para tentar novamente.")}
+            {t("We couldn't read the links. Refresh the page to try again.")}
           </p>
         )
       ) : aba === "historico" ? (
@@ -327,14 +327,14 @@ export default async function ConversoesPage({
             ) : (
               <p role="alert" className="rounded-md border p-4 text-sm">
                 {t(
-                  "Não consegui ler o histórico de cliques agora. Atualize a página em instantes.",
+                  "Could not read click history. Refresh the page in a moment.",
                 )}
               </p>
             )}
           </div>
         ) : (
           <p className="rounded-md border p-4 text-sm">
-            {t("Não consegui ler o histórico agora. Atualize a página em instantes.")}
+            {t("We couldn't read the history right now. Refresh the page in a moment.")}
           </p>
         )
       ) : aba === "diagnostico" ? (
@@ -342,7 +342,7 @@ export default async function ConversoesPage({
           <DiagnosticoGoogle itens={diagnostico} idioma={idioma} />
         ) : (
           <p className="rounded-md border p-4 text-sm">
-            {t("Não consegui ler o diagnóstico agora. Atualize a página em instantes.")}
+            {t("We couldn't read the diagnostics right now. Refresh the page in a moment.")}
           </p>
         )
       ) : (
@@ -357,14 +357,14 @@ export default async function ConversoesPage({
           )}
           {okDoGoogle && (
             <div className="rounded-md border border-emerald-500/40 bg-emerald-500/10 p-4 text-sm">
-              {t("Google Ads autorizado. Agora informe a conta e a ação de conversão abaixo.")}
+              {t("Google Ads authorized. Now enter the account and the conversion action below.")}
             </div>
           )}
 
           {estado.conectada && !estado.habilitada && (
             <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-4 text-sm">
               {t(
-                "O envio está pausado. As vendas continuam sendo registradas aqui, mas não vão para a plataforma enquanto isto estiver desligado.",
+                "Sending is paused. Sales keep being recorded here, but they won't go to the platform while this is off.",
               )}
             </div>
           )}
@@ -372,7 +372,7 @@ export default async function ConversoesPage({
           {estado.testEventCode && (
             <div className="rounded-md border border-sky-500/40 bg-sky-500/10 p-4 text-sm">
               {t(
-                "Modo de teste ligado: as vendas vão marcadas como teste e não contam para a otimização. Apague o código de teste quando terminar de conferir.",
+                "Test mode on: sales are sent marked as test and don't count toward optimization. Delete the test code when you're done checking.",
               )}
             </div>
           )}
@@ -381,7 +381,7 @@ export default async function ConversoesPage({
           {organizacao.error || !linhaDaOrganizacao ? (
             <p role="alert" className="rounded-md border border-destructive/40 p-4 text-sm">
               {t(
-                "Não foi possível ler a ativação de LeadSubmitted. Atualize a página para tentar novamente.",
+                "Could not read the LeadSubmitted setting. Refresh the page and try again.",
               )}
             </p>
           ) : (
@@ -444,14 +444,14 @@ export default async function ConversoesPage({
 
           <p className="text-sm text-muted-foreground">
             {t(
-              "Aceite da API não confirma atribuição ao anúncio. Confira os diagnósticos no gerenciador da plataforma. Depois de corrigir uma pendência, use o botão de reprocessamento.",
+              "API acceptance doesn't confirm attribution to the ad. Check the diagnostics in the platform's manager. After fixing a pending issue, use the reprocess button.",
             )}
           </p>
           <section className="flex flex-col gap-3">
             <div className="flex items-baseline justify-between">
-              <h2 className="text-lg font-semibold">{t("Conversões que não foram reportadas")}</h2>
+              <h2 className="text-lg font-semibold">{t("Conversions that weren't reported")}</h2>
               <span className="text-sm text-muted-foreground">
-                {enviadas} {t("conversões aceitas pela plataforma")}
+                {enviadas} {t("conversions accepted by the platform")}
               </span>
             </div>
 
@@ -464,7 +464,7 @@ export default async function ConversoesPage({
               saber que a lista vazia ainda não prova que funciona.
             */}
                 {t(
-                  "Nenhuma pendência. Ainda pode não haver vendas ou qualificações com origem em anúncio.",
+                  "Nothing pending. There may still be no sales or qualifications sourced from an ad.",
                 )}
               </p>
             ) : (
@@ -472,13 +472,13 @@ export default async function ConversoesPage({
                 <table className="w-full text-sm">
                   <thead className="bg-muted/50 text-left">
                     <tr>
-                      <th className="p-3 font-medium">{t("Negócio")}</th>
-                      <th className="p-3 font-medium">{t("Evento")}</th>
-                      <th className="p-3 font-medium">{t("Origem")}</th>
-                      <th className="p-3 font-medium">{t("Valor")}</th>
-                      <th className="p-3 font-medium">{t("O que houve")}</th>
-                      <th className="p-3 font-medium">{t("Quando")}</th>
-                      <th className="p-3 font-medium">{t("Próximo passo")}</th>
+                      <th className="p-3 font-medium">{t("Deal")}</th>
+                      <th className="p-3 font-medium">{t("Event")}</th>
+                      <th className="p-3 font-medium">{t("Source")}</th>
+                      <th className="p-3 font-medium">{t("Value")}</th>
+                      <th className="p-3 font-medium">{t("What happened")}</th>
+                      <th className="p-3 font-medium">{t("When")}</th>
+                      <th className="p-3 font-medium">{t("Next step")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -486,13 +486,13 @@ export default async function ConversoesPage({
                       <tr key={`${p.leadId}:${p.evento}`} className="border-t align-top">
                         <td className="p-3">
                           <LinkDoNegocio className="underline underline-offset-2" leadId={p.leadId}>
-                            {p.tituloDoLead ?? t("(sem título)")}
+                            {p.tituloDoLead ?? t("(untitled)")}
                           </LinkDoNegocio>
                         </td>
                         <td className="p-3">
                           {p.evento.startsWith("MetaEtapa:")
                             ? [
-                                t("Entrada na etapa"),
+                                t("Entry into stage"),
                                 rotulosDeEtapa.find((r) => r.eventName === p.evento)?.label,
                               ]
                                 .filter(Boolean)
@@ -554,24 +554,24 @@ export default async function ConversoesPage({
             />
           ) : null}
           <section className="flex flex-col gap-3">
-            <h2 className="text-lg font-semibold">{t("Quem chegou pelo site")}</h2>
+            <h2 className="text-lg font-semibold">{t("Who came through the site")}</h2>
             <p className="max-w-2xl text-sm text-muted-foreground">
               {t(
-                "Quando a pessoa vê a campanha numa página sua e toca num botão que abre o WhatsApp, o link desse botão pode levar a origem junto. O código abaixo vai no texto da mensagem, e a conversa entra no CRM já com a origem do site.",
+                "When someone sees the campaign on one of your pages and taps a button that opens WhatsApp, that button's link can carry the source along. The code below goes in the message text, and the conversation enters the CRM already tagged with the site as its source.",
               )}
             </p>
 
             <div className="rounded-md border p-4 text-sm">
-              <p className="font-medium">{t("Como montar o link do botão")}</p>
+              <p className="font-medium">{t("How to build the button link")}</p>
               <ol className="mt-2 flex list-decimal flex-col gap-2 pl-5">
                 <li>
                   {t(
-                    "Monte o texto que a pessoa vai enviar — uma saudação basta — e termine com o código.",
+                    "Write the text the person will send — a greeting is enough — and end it with the code.",
                   )}
                 </li>
                 <li>
                   {t(
-                    "Troque o número pelo WhatsApp da empresa e o texto pelo seu, mantendo o código no fim:",
+                    "Replace the number with the company's WhatsApp and the text with yours, keeping the code at the end:",
                   )}
                 </li>
               </ol>
@@ -589,7 +589,7 @@ export default async function ConversoesPage({
             EXATA, e um template literal não casaria chave nenhuma.
           */}
               <p className="mt-3 text-xs text-muted-foreground">
-                {t("Este exemplo foi gerado por esta tela. Os campos que o código aceita são:")}{" "}
+                {t("This example was generated by this screen. The fields the code accepts are:")}{" "}
                 {CHAVES_DE_UTM.join(", ")}.
               </p>
             </div>
@@ -610,7 +610,7 @@ export default async function ConversoesPage({
             ) : (
               <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-4 text-sm">
                 {t(
-                  "Esta organização ainda não tem um apelido de URL, e o endereço de captura precisa de um. Fale com quem administra o servidor.",
+                  "This organization doesn't have a URL alias yet, and the capture address needs one. Talk to whoever manages the server.",
                 )}
               </div>
             )}
@@ -618,23 +618,23 @@ export default async function ConversoesPage({
             <ul className="flex max-w-2xl list-disc flex-col gap-2 pl-5 text-sm text-muted-foreground">
               <li>
                 {t(
-                  "O código vale só na primeira mensagem do contato: quem recebe um link encaminhado não ganha a origem de quem encaminhou.",
+                  "The code only applies to the contact's first message: whoever receives a forwarded link doesn't inherit the source of whoever forwarded it.",
                 )}
               </li>
               <li>
                 {t(
-                  "Ele nunca sobrescreve uma origem já gravada, inclusive a de anúncio: quem chegou do Meta ou do Google antes mantém o anúncio.",
+                  "It never overwrites a source that's already saved, including an ad source: whoever came from Meta or Google before keeps the ad.",
                 )}
               </li>
               <li>
                 {t(
-                  "Só campos de campanha viajam no código, e nenhum dado pessoal: nome, telefone, e-mail e documento ficam de fora.",
+                  "Only campaign fields travel in the code, and no personal data: name, phone, email, and ID document are left out.",
                 )}{" "}
-                {t("O código inteiro tem um teto de")} {TAMANHO_MAXIMO_DO_CODIGO} {t("caracteres.")}
+                {t("The whole code has a cap of")} {TAMANHO_MAXIMO_DO_CODIGO} {t("characters.")}
               </li>
               <li>
                 {t(
-                  'A origem aparece na ficha do contato e no filtro "Site (landing page)" da lista de contatos.',
+                  'The source appears on the contact\'s record and in the "Site (landing page)" filter of the contacts list.',
                 )}
               </li>
             </ul>

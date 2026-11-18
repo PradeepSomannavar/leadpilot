@@ -58,13 +58,13 @@ import type { FunilComDatas } from "@/lib/agenda/datas-dos-negocios";
 import { cn } from "@/lib/utils";
 
 const VISOES: Array<{ id: VisaoDaAgenda; rotulo: string }> = [
-  { id: "dia", rotulo: "Dia" },
-  { id: "semana", rotulo: "Semana" },
-  { id: "mes", rotulo: "Mês" },
+  { id: "dia", rotulo: "Day" },
+  { id: "semana", rotulo: "Week" },
+  { id: "mes", rotulo: "Month" },
   // UMA LINHA POR PROFISSIONAL, o dia na horizontal (#4186). É uma visão da
   // MESMA agenda, não uma tela à parte: mesmos compromissos, mesmos filtros,
   // mesma navegação de um dia por vez.
-  { id: "quadro", rotulo: "Quadro" },
+  { id: "quadro", rotulo: "Board" },
 ];
 
 /**
@@ -676,10 +676,10 @@ export function AgendaClient({
   // data de outro jeito não precisa de código novo aqui.
   const periodo =
     visao === "mes"
-      ? format(ancora, t("MMMM 'de' yyyy"), { locale: localeDaData })
+      ? format(ancora, t("MMMM yyyy"), { locale: localeDaData })
       : visao === "semana"
-        ? `${format(startOfWeek(ancora, { weekStartsOn: 0 }), t("d 'de' MMM"), { locale: localeDaData })} — ${format(addDays(startOfWeek(ancora, { weekStartsOn: 0 }), 6), t("d 'de' MMM"), { locale: localeDaData })}`
-        : format(ancora, t("EEEE, d 'de' MMMM"), { locale: localeDaData });
+        ? `${format(startOfWeek(ancora, { weekStartsOn: 0 }), t("MMM d"), { locale: localeDaData })} — ${format(addDays(startOfWeek(ancora, { weekStartsOn: 0 }), 6), t("MMM d"), { locale: localeDaData })}`
+        : format(ancora, t("EEEE, MMMM d"), { locale: localeDaData });
 
   return (
     <div
@@ -709,9 +709,9 @@ export function AgendaClient({
 
       <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
         <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight">{tituloDaAgenda ?? t("Agendamentos")}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{tituloDaAgenda ?? t("Appointments")}</h1>
           <p className="text-sm text-muted-foreground">
-            {t("O que está marcado, com quem, e quem atende — seu e da equipe.")}
+            {t("What's booked, with whom, and who's attending — yours and your team's.")}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
@@ -723,7 +723,7 @@ export function AgendaClient({
             size="sm"
             onClick={() => setAncora(ancoraLocalDoDia(hojeNaOrganizacao))}
           >
-            {t("Hoje")}
+            {t("Today")}
           </Button>
           {/*
             DESABILITADO COM O MOTIVO À VISTA, e não ligado a um `onClick` vazio.
@@ -749,7 +749,7 @@ export function AgendaClient({
               data-testid="motivo-novo-agendamento"
               className="hidden text-xs text-text-subtle sm:inline"
             >
-              {t("Cadastre um tipo de agendamento para começar")}
+              {t("Register an appointment type to get started")}
             </span>
           )}
           {/* PRIMEIRA PORTA da escrita nesta tela. Quem só lê não vê o botão: o
@@ -768,11 +768,11 @@ export function AgendaClient({
               // o caminho estável; trocar a spec para usá-lo é decisão de quem a
               // escreveu, e vai anotada no PR.
               data-testid="novo-agendamento"
-              title={tipo ? undefined : t("Cadastre um tipo de agendamento para começar")}
+              title={tipo ? undefined : t("Register an appointment type to get started")}
               onClick={abrirMarcacao}
             >
               <CalendarPlus size={16} weight="bold" aria-hidden />
-              <span>{t("Novo agendamento")}</span>
+              <span>{t("New appointment")}</span>
             </Button>
           )}
         </div>
@@ -784,7 +784,7 @@ export function AgendaClient({
             <Button
               variant="ghost"
               size="icon"
-              aria-label={t("Período anterior")}
+              aria-label={t("Previous period")}
               data-testid="periodo-anterior"
               onClick={() => setAncora((d) => addDays(d, -passo))}
             >
@@ -793,7 +793,7 @@ export function AgendaClient({
             <Button
               variant="ghost"
               size="icon"
-              aria-label={t("Próximo período")}
+              aria-label={t("Next period")}
               data-testid="periodo-seguinte"
               onClick={() => setAncora((d) => addDays(d, passo))}
             >
@@ -1003,7 +1003,7 @@ export function AgendaClient({
         >
           <SheetHeader>
             <SheetTitle>
-              {remarcandoId ? t("Remarcar agendamento") : t("Novo agendamento")}
+              {remarcandoId ? t("Reschedule appointment") : t("New appointment")}
             </SheetTitle>
           </SheetHeader>
           <div className="grid shrink-0 gap-3 rounded-lg border p-3 lg:grid-cols-2">
@@ -1018,7 +1018,7 @@ export function AgendaClient({
             ) : null}
             {tiposIniciais.length > 1 && (
               <div className="lg:col-span-2" data-testid="tipos-de-agendamento">
-                <p className="mb-2 text-sm font-medium">{t("Tipo de agendamento")}</p>
+                <p className="mb-2 text-sm font-medium">{t("Appointment type")}</p>
                 <div className="flex flex-wrap gap-1.5">
                   {tiposIniciais.map((opcao) => (
                     <button
@@ -1058,8 +1058,8 @@ export function AgendaClient({
               */
               <div className="lg:col-span-2">
                 <label className="block" htmlFor="titulo-do-compromisso">
-                  {t("Título do compromisso")}{" "}
-                  <span className="font-normal opacity-70">({t("opcional")})</span>
+                  {t("Appointment title")}{" "}
+                  <span className="font-normal opacity-70">({t("optional")})</span>
                 </label>
                 <input
                   id="titulo-do-compromisso"
@@ -1072,11 +1072,11 @@ export function AgendaClient({
                   value={tituloLivre}
                   onChange={(e) => setTituloLivre(e.target.value)}
                   className="mt-1 w-full rounded-md border border-border bg-surface p-2 outline-hidden focus:border-border-strong"
-                  placeholder={t("OS 1234 · Atendimento fulano")}
+                  placeholder={t("WO 1234 · Appointment for John")}
                   aria-describedby="ajuda-do-titulo"
                 />
                 <p id="ajuda-do-titulo" className="mt-1 text-xs text-text-muted">
-                  {t("Aparece na agenda e também para o cliente, no lembrete e no convite. Em branco, usa o nome do tipo de agendamento.")}
+                  {t("Appears on the calendar and also to the customer, in the reminder and the invitation. When blank, it uses the appointment type's name.")}
                 </p>
               </div>
             ) : null}
@@ -1092,8 +1092,8 @@ export function AgendaClient({
             */}
             <div>
               <label className="block" htmlFor="email-do-convidado">
-                {t("E-mail do convidado")}{" "}
-                <span className="font-normal opacity-70">({t("opcional")})</span>
+                {t("Guest email")}{" "}
+                <span className="font-normal opacity-70">({t("optional")})</span>
               </label>
               <input
                 id="email-do-convidado"
@@ -1112,15 +1112,15 @@ export function AgendaClient({
                     ? "border-danger focus:border-danger"
                     : "border-border focus:border-border-strong",
                 )}
-                placeholder={t("cliente@empresa.com")}
+                placeholder={t("client@company.com")}
                 aria-invalid={emailConvidadoInvalido || undefined}
                 aria-describedby="ajuda-do-convidado"
               />
               <p id="ajuda-do-convidado" className="mt-1 text-xs text-text-muted">
                 {emailConvidadoInvalido
-                  ? t("Endereço inválido — confira antes de marcar.")
+                  ? t("Invalid address — check it before scheduling.")
                   : t(
-                      "O cliente com e-mail na ficha já recebe o convite. Preencha só se quiser chamar mais alguém.",
+                      "The client with an email on file already gets the invite. Fill this in only if you want to invite someone else.",
                     )}
               </p>
             </div>
@@ -1140,12 +1140,12 @@ export function AgendaClient({
             {!tipo?.servico ? (
               <fieldset>
                 <legend className="block">
-                  {t("Equipe no compromisso")}{" "}
-                  <span className="font-normal opacity-70">({t("opcional")})</span>
+                  {t("Team on the appointment")}{" "}
+                  <span className="font-normal opacity-70">({t("optional")})</span>
                 </legend>
                 <p className="mt-1 text-xs text-text-muted">
                   {t(
-                    "O responsável já recebe o convite. Marque quem mais precisa participar: cada pessoa vê o compromisso na própria agenda.",
+                    "The owner already gets the invitation. Check who else needs to attend: each person sees the appointment on their own calendar.",
                   )}
                 </p>
                 <div className="mt-2 flex flex-wrap gap-2" data-testid="convidados-da-equipe">
@@ -1163,7 +1163,7 @@ export function AgendaClient({
                             : "border-border bg-surface",
                           cheio && "cursor-not-allowed opacity-50",
                         )}
-                        title={cheio ? t("O convite cabe em até 20 pessoas da equipe.") : undefined}
+                        title={cheio ? t("The invitation fits up to 20 team members.") : undefined}
                       >
                         <input
                           type="checkbox"
@@ -1184,8 +1184,8 @@ export function AgendaClient({
                 <EnderecoDaMarcacao value={endereco} onChange={setEnderecoEditado} />
                 <div>
                   <label className="block" htmlFor="observacao-do-compromisso">
-                    {t("Observação")}{" "}
-                    <span className="font-normal opacity-70">({t("opcional")})</span>
+                    {t("Note")}{" "}
+                    <span className="font-normal opacity-70">({t("optional")})</span>
                   </label>
                   <textarea
                     id="observacao-do-compromisso"
@@ -1194,11 +1194,11 @@ export function AgendaClient({
                     value={observacao}
                     onChange={(e) => setObservacao(e.target.value)}
                     className="mt-1 w-full resize-none rounded-md border bg-surface p-2 outline-hidden"
-                    placeholder={t("O que a equipe precisa lembrar neste horário")}
+                    placeholder={t("What the team needs to remember for this time slot")}
                     aria-describedby="ajuda-da-observacao"
                   />
                   <p id="ajuda-da-observacao" className="mt-1 text-xs text-text-muted">
-                    {t("Aparece na descrição do compromisso.")}
+                    {t("Appears in the appointment description.")}
                   </p>
                 </div>
               </>
@@ -1307,7 +1307,7 @@ export function AgendaClient({
                   // o 422 voltasse, e desfazer aquilo é pior do que não deixar
                   // sair. O campo já está vermelho e explicado quando isto corta.
                   if (emailConvidadoInvalido) {
-                    return Promise.reject(new Error(t("e-mail do convidado inválido")));
+                    return Promise.reject(new Error(t("invalid guest email")));
                   }
                   // `|| undefined` e não a string vazia: campo em branco tem de
                   // ficar FORA do corpo, senão o PATCH leria "" como "apague o
@@ -1433,17 +1433,17 @@ export function AgendaClient({
       >
         <SheetContent side="right" className="w-full sm:max-w-md">
           <SheetHeader>
-            <SheetTitle>{t("Cancelar agendamento")}</SheetTitle>
+            <SheetTitle>{t("Cancel appointment")}</SheetTitle>
           </SheetHeader>
           <div className="mt-4 space-y-3" data-testid="painel-de-cancelamento">
             <p className="text-sm text-text-muted">
               {(() => {
                 const alvo = todos.find((a) => a.id === cancelandoId);
-                if (!alvo) return t("Este agendamento não está mais na lista.");
-                const quem = alvo.quemSeraAtendido ? ` ${t("de")} ${alvo.quemSeraAtendido}` : "";
+                if (!alvo) return t("This appointment is no longer on the list.");
+                const quem = alvo.quemSeraAtendido ? ` ${t("of")} ${alvo.quemSeraAtendido}` : "";
                 return `${alvo.titulo}${quem}, ${format(
                   dataDeParede(new Date(alvo.comeca), fusoDaAgenda),
-                  t("d 'de' MMMM 'às' HH:mm"),
+                  t("MMMM d, HH:mm"),
                   { locale: localeDaData },
                 )}.`;
               })()}
@@ -1452,7 +1452,7 @@ export function AgendaClient({
               className="block text-xs font-medium text-text-muted"
               htmlFor="motivo-do-cancelamento"
             >
-              {t("Por que está cancelando?")}
+              {t("Why are you canceling?")}
             </label>
             <textarea
               id="motivo-do-cancelamento"
@@ -1461,11 +1461,11 @@ export function AgendaClient({
               onChange={(e) => setMotivo(e.target.value)}
               rows={3}
               className="w-full rounded-md border border-border bg-surface p-2 text-sm outline-hidden focus:border-border-strong"
-              placeholder={t("O paciente pediu para remarcar por telefone")}
+              placeholder={t("The patient asked to reschedule by phone")}
             />
             <div className="flex justify-end gap-2">
               <Button variant="ghost" size="sm" onClick={() => setCancelandoId(null)}>
-                {t("Voltar")}
+                {t("Back")}
               </Button>
               <Button
                 size="sm"
@@ -1488,7 +1488,7 @@ export function AgendaClient({
                     );
                 }}
               >
-                {cancelar.isPending ? t("Cancelando…") : t("Cancelar agendamento")}
+                {cancelar.isPending ? t("Canceling…") : t("Cancel appointment")}
               </Button>
             </div>
           </div>

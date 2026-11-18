@@ -81,7 +81,7 @@ export async function POST(
   if (!authz.ok) return authz.response;
   const t = (texto: string) => traduzir(texto, authz.user.idioma);
   const { user, org: activeOrg } = authz;
-  if (await mfaEmDivida()) return fail("mfa_required", "Confirme a verificação em duas etapas.", 403, { requestId });
+  if (await mfaEmDivida()) return fail("mfa_required", "Confirm two-step verification.", 403, { requestId });
 
   const supabase = await createClient();
   const buscar = (colunas: string) =>
@@ -106,11 +106,11 @@ export async function POST(
     archived_at?: string | null;
     metadata?: Record<string, unknown> | null;
   } | null;
-  if (!session) return fail("not_found", t("Canal não encontrado."), 404, { requestId });
+  if (!session) return fail("not_found", t("Channel not found."), 404, { requestId });
   if (session.archived_at) {
     return fail(
       "channel_archived",
-      t("Este número foi excluído da Central de Conexões — reconectar não o traz de volta. Conecte um número para voltar a atender."),
+      t("This number was removed from the Connections Center — reconnecting won't bring it back. Connect a number to resume support."),
       409,
       { requestId },
     );
@@ -124,7 +124,7 @@ export async function POST(
   if (!nomeSessao) {
     return fail(
       "channel_without_session",
-      t("Este canal é o oficial (API da plataforma): ele não tem sessão de WhatsApp para reiniciar. Se parou de entregar, atualize a credencial na tela do canal oficial."),
+      t("This is the official channel (platform API): it has no WhatsApp session to restart. If it stopped delivering, update the credential on the official channel screen."),
       422,
       { requestId },
     );
@@ -134,7 +134,7 @@ export async function POST(
   if (!waha) {
     return fail(
       "waha_not_configured",
-      t("O WhatsApp (WAHA) não está configurado neste ambiente: faltam WAHA_API_BASE_URL e/ou WAHA_API_KEY. Configure-as e tente de novo."),
+      t("WhatsApp (WAHA) isn't configured in this environment: WAHA_API_BASE_URL and/or WAHA_API_KEY are missing. Configure them and try again."),
       503,
       { requestId },
     );
@@ -177,7 +177,7 @@ export async function POST(
     if (vaga.error) {
       const limite = traduzirLimiteDoPlano(vaga.error, authz.user.idioma);
       if (limite) return fail(limite.code, limite.message, 409, { requestId, details: limite.details });
-      return fail("internal_error", t("Não foi possível concluir a conexão. Tente novamente."), 500, { requestId });
+      return fail("internal_error", t("We couldn't complete the connection. Try again."), 500, { requestId });
     }
     await waha.stopSession(nomeParaOTransporte);
     // Só no modo forçado: descartar a credencial é irreversível — obriga a

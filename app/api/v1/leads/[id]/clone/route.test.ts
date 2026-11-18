@@ -176,11 +176,11 @@ function seed() {
       { id: P2, organization_id: ORG_ID, name: "Suporte", position: 2000, is_archived: false },
     ],
     crm_stages: [
-      { id: S1_A, organization_id: ORG_ID, pipeline_id: P1, name: "Novo", position: 1000, is_won: false, is_lost: false, is_archived: false },
-      { id: S1_LOST, organization_id: ORG_ID, pipeline_id: P1, name: "Perdido", position: 9000, is_won: false, is_lost: true, is_archived: false },
+      { id: S1_A, organization_id: ORG_ID, pipeline_id: P1, name: "New", position: 1000, is_won: false, is_lost: false, is_archived: false },
+      { id: S1_LOST, organization_id: ORG_ID, pipeline_id: P1, name: "Lost", position: 9000, is_won: false, is_lost: true, is_archived: false },
       { id: S2_A, organization_id: ORG_ID, pipeline_id: P2, name: "Triagem", position: 1000, is_won: false, is_lost: false, is_archived: false },
-      { id: S2_B, organization_id: ORG_ID, pipeline_id: P2, name: "Em análise", position: 2000, is_won: false, is_lost: false, is_archived: false },
-      { id: S2_LOST, organization_id: ORG_ID, pipeline_id: P2, name: "Perdido", position: 9000, is_won: false, is_lost: true, is_archived: false },
+      { id: S2_B, organization_id: ORG_ID, pipeline_id: P2, name: "Under review", position: 2000, is_won: false, is_lost: false, is_archived: false },
+      { id: S2_LOST, organization_id: ORG_ID, pipeline_id: P2, name: "Lost", position: 9000, is_won: false, is_lost: true, is_archived: false },
     ],
     crm_leads: [
       {
@@ -269,8 +269,8 @@ describe("GET /api/v1/leads/[id]/clone", () => {
         name: "Suporte",
         stages: [
           { id: S2_A, name: "Triagem", position: 1000, is_won: false, is_lost: false },
-          { id: S2_B, name: "Em análise", position: 2000, is_won: false, is_lost: false },
-          { id: S2_LOST, name: "Perdido", position: 9000, is_won: false, is_lost: true },
+          { id: S2_B, name: "Under review", position: 2000, is_won: false, is_lost: false },
+          { id: S2_LOST, name: "Lost", position: 9000, is_won: false, is_lost: true },
         ],
       },
     ]);

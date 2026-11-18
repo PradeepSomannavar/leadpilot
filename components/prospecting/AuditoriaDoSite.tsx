@@ -75,18 +75,18 @@ export function AuditoriaDoSite({
   return (
     <div className="mt-3 space-y-3 border-t pt-3">
       <div>
-        <h4 className="font-medium">{t("Auditoria do site")}</h4>
+        <h4 className="font-medium">{t("Website audit")}</h4>
         <p className="mt-1 text-xs text-muted-foreground">
           {rotuloDaClasse(site.classe, t)}
           {site.provisorio === true
-            ? ` — ${t("verificação pendente, sem citar na abordagem")}`
+            ? ` — ${t("verification pending, don't mention in outreach")}`
             : site.classe === "nao-medido"
-              ? ` — ${t("não medido, sem citar na abordagem")}`
+              ? ` — ${t("not measured, don't mention in outreach")}`
               : ""}
         </p>
         {verificadoEm && !Number.isNaN(verificadoEm.getTime()) && (
           <p className="text-xs text-muted-foreground">
-            {t("Verificado em")} {format(verificadoEm, "P", { locale })}
+            {t("Checked on")} {format(verificadoEm, "P", { locale })}
           </p>
         )}
       </div>
@@ -100,14 +100,14 @@ export function AuditoriaDoSite({
       {site.checklist?.inconclusivo === true && (
         <p className="text-xs text-muted-foreground">
           {t(
-            "Checklist não medido: a página é montada por JavaScript e o HTML baixado não traz o conteúdo. Não cite estes itens.",
+            "Checklist not measured: the page is built by JavaScript and the downloaded HTML doesn't contain the content. Don't mention these items.",
           )}
         </p>
       )}
       {(tem.length > 0 || falta.length > 0) && (
         <div className="grid grid-cols-2 gap-2 text-xs">
           <div>
-            <h5 className="text-muted-foreground">{t("O que o site já tem")}</h5>
+            <h5 className="text-muted-foreground">{t("What the website already has")}</h5>
             <ul className="mt-1 space-y-0.5">
               {tem.map((item) => (
                 <li key={item}>+ {rotuloDoItem(item, t)}</li>
@@ -115,7 +115,7 @@ export function AuditoriaDoSite({
             </ul>
           </div>
           <div>
-            <h5 className="text-muted-foreground">{t("O que falta no site")}</h5>
+            <h5 className="text-muted-foreground">{t("What the website is missing")}</h5>
             <ul className="mt-1 space-y-0.5">
               {falta.map((item) => (
                 <li key={item}>− {rotuloDoItem(item, t)}</li>
@@ -125,7 +125,7 @@ export function AuditoriaDoSite({
         </div>
       )}
       <div className="text-xs leading-relaxed">
-        <h4 className="font-medium">{t("Estratégia de abordagem")}</h4>
+        <h4 className="font-medium">{t("Outreach strategy")}</h4>
         <p className="mt-1">{estrategia.cenario}</p>
         <p className="mt-1 text-muted-foreground">{estrategia.angulo}</p>
         {estrategia.complementar && <p className="mt-1">{estrategia.complementar}</p>}
@@ -138,7 +138,7 @@ export function AuditoriaDoSite({
         )}
         {estrategia.objecoes.length > 0 && (
           <div className="mt-2">
-            <h5 className="text-muted-foreground">{t("Objeções e respostas")}</h5>
+            <h5 className="text-muted-foreground">{t("Objections and answers")}</h5>
             <ul className="mt-1 space-y-2">
               {estrategia.objecoes.map((o) => (
                 <li key={o.objecao}>
@@ -152,7 +152,7 @@ export function AuditoriaDoSite({
         )}
         {estrategia.proximoPasso && (
           <p className="mt-2">
-            <span className="font-medium">{t("Próximo passo")}: </span>
+            <span className="font-medium">{t("Next step")}: </span>
             {estrategia.proximoPasso}
           </p>
         )}

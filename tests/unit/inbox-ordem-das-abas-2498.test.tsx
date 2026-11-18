@@ -71,12 +71,12 @@ describe("as seis abas, na ordem pedida pela #2498", () => {
   it("Automático, Fila, Minhas, Todas, Fechadas, Arquivadas — nessa ordem", () => {
     render(<InboxFilters value={VALUE} onChange={() => {}} />);
     expect(abasRenderizadas()).toEqual([
-      "Automático",
-      "Fila",
-      "Minhas",
-      "Todas",
-      "Fechadas",
-      "Arquivadas",
+      "Automatic",
+      "Queue",
+      "Mine",
+      "All",
+      "Closed",
+      "Archived",
     ]);
   });
 

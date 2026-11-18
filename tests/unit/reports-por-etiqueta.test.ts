@@ -206,7 +206,7 @@ beforeEach(() => {
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
     org: { orgId: ORG, role: "manager", name: "Org" },
-    user: { id: USUARIO, idioma: "pt-BR" },
+    user: { id: USUARIO, idioma: "en" },
   } as Awaited<ReturnType<typeof requireRole>>);
   vi.mocked(createClient).mockResolvedValue(clientFalso() as never);
   tabela = [];
@@ -455,8 +455,8 @@ describe("a janela é do fuso de quem lê, e o pedido é validado", () => {
   it.each([
     ["?de=2026-09-30&ate=2026-09-01", 422, "A data inicial é depois da final."],
     ["?de=2026-01-01&ate=2026-09-30", 422, "no máximo 90"],
-    ["?de=01/09/2026&ate=2026-09-30", 422, "Query inválida."],
-    ["?tz=Marte/Cratera", 422, "Query inválida."],
+    ["?de=01/09/2026&ate=2026-09-30", 422, "Invalid query."],
+    ["?tz=Marte/Cratera", 422, "Invalid query."],
     // Formato certo, calendário impossível: o regex deixava passar, `diasDeJanela`
     // dava NaN, o teto de 90 não disparava e a janela ia até 2034.
     ["?de=2026-09-01&ate=2026-99-99", 422, "Data final inválida."],

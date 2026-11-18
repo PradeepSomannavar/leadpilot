@@ -127,7 +127,7 @@ describe("a página entrega à tela o limite salvo da empresa", () => {
     await abrir();
     expect(screen.getByTestId("memoria-peso-aviso")).not.toBeNull();
     fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "5000" } });
-    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(screen.queryByTestId("memoria-peso-aviso")).toBeNull());
     expect(definir).toHaveBeenCalledWith(5_000);
   });

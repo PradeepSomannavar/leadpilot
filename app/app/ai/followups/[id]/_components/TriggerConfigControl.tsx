@@ -135,20 +135,20 @@ const NAO_MOVER = "nao_mover";
 const QUALQUER_FUNIL = "qualquer_funil";
 
 const KIND_LABEL: Record<TriggerKind, string> = {
-  appointment_no_show:"Falta confirmada pela equipe",
+  appointment_no_show:"No-show confirmed by the team",
   manual: "Manual",
-  silence: "Silêncio",
-  stage_change: "Etapa do funil",
+  silence: "Silence",
+  stage_change: "Pipeline stage",
   // "Agente pediu ajuda", e não "Pedido de ajuda": numa lista ao lado de
   // "Manual", "Silêncio" e "Etapa do funil", o rótulo sem sujeito não diz
   // QUEM pediu. O resumo do botão (`resumoDoGatilho`) e o vocabulário
   // (`lib/followup/vocabulario.ts`) já falam de "o agente pede ajuda" —
   // esta era a única das três grafias sem sujeito, e as duas specs que
   // cercam o gatilho procuram por ela com `exact: true`.
-  case_opened: "Agente pediu ajuda",
-  webhook: "Automação (Webhooks)",
-  inbound_after_silence: "Cliente voltou",
-  lead_created: "Lead criado",
+  case_opened: "Agent asked for help",
+  webhook: "Automation (Webhooks)",
+  inbound_after_silence: "Client came back",
+  lead_created: "Lead created",
 };
 
 function parseTriggerConfig(raw: Record<string, unknown>): TriggerFormState {
@@ -314,7 +314,7 @@ function summaryLabel(
   /** Nome do funil do filtro do gatilho de card (#4587); null = não resolvido. */
   funilDoFiltro: string | null = null,
 ): string {
-  if(cfg.kind === "appointment_no_show") return t("Gatilho: falta confirmada pela equipe");
+  if(cfg.kind === "appointment_no_show") return t("Trigger: no-show confirmed by the team");
   if (cfg.kind === "silence") {
     const params = cfg.params as
       | { threshold_minutes?: number; reentry_pause_minutes?: number; max_silence_minutes?: number; reentry_pause_basis?: string }
@@ -326,11 +326,11 @@ function summaryLabel(
       typeof minutes === "number" ? (typeof teto === "number" && teto > 0 ? `${minutes}–${teto} min` : `${minutes} min`) : null,
       typeof pausa === "number" && pausa > 0
         ? params?.reentry_pause_basis === "ultimo_envio"
-          ? `${t("no máximo 1× a cada")} ${Math.round((pausa / 60) * 10) / 10} h`
-          : `${t("pausa de")} ${Math.round((pausa / 60) * 10) / 10} h`
+          ? `${t("at most once every")} ${Math.round((pausa / 60) * 10) / 10} h`
+          : `${t("pause of")} ${Math.round((pausa / 60) * 10) / 10} h`
         : null,
     ].filter(Boolean);
-    return `${t("Gatilho")}: ${t("Silêncio")}${detalhe.length > 0 ? ` (${detalhe.join(" · ")})` : ""}`;
+    return `${t("Trigger")}: ${t("Silence")}${detalhe.length > 0 ? ` (${detalhe.join(" · ")})` : ""}`;
   }
   if (cfg.kind === "inbound_after_silence") {
     const minutes = (cfg.params as { threshold_minutes?: number } | undefined)?.threshold_minutes;
@@ -338,16 +338,16 @@ function summaryLabel(
     const unidade =
       tela.unidade === "days"
         ? tela.valor === 1
-          ? t("dia")
-          : t("dias")
+          ? t("day")
+          : t("days")
         : tela.unidade === "hours"
           ? tela.valor === 1
-            ? t("hora")
-            : t("horas")
+            ? t("hour")
+            : t("hours")
           : tela.valor === 1
-            ? t("minuto")
-            : t("minutos");
-    return `${t("Gatilho")}: ${t("Cliente voltou")} (${tela.valor} ${unidade})`;
+            ? t("minute")
+            : t("minutes");
+    return `${t("Trigger")}: ${t("Client came back")} (${tela.valor} ${unidade})`;
   }
   if (cfg.kind === "stage_change") {
     // Enquanto os nomes não chegaram (ou a etapa sumiu do funil) o rótulo diz o
@@ -355,11 +355,11 @@ function summaryLabel(
     // Com o funil junto, este rótulo passa a distinguir as homônimas: é a única
     // superfície que o dono lê uma semana depois, sem abrir nada.
     return etapa
-      ? `${t("Gatilho")}: ${t("entrou em")} «${etapa.stageName}» ${t("em")} ${etapa.pipelineName}`
-      : `${t("Gatilho")}: ${t("Etapa do funil")}`;
+      ? `${t("Trigger")}: ${t("entered")} «${etapa.stageName}» ${t("in")} ${etapa.pipelineName}`
+      : `${t("Trigger")}: ${t("Pipeline stage")}`;
   }
-  if (cfg.kind === "case_opened") return `${t("Gatilho")}: ${t("quando o agente pede ajuda")}`;
-  if (cfg.kind === "webhook") return t("Disparado por uma automação em Webhooks");
+  if (cfg.kind === "case_opened") return `${t("Trigger")}: ${t("when the agent asks for help")}`;
+  if (cfg.kind === "webhook") return t("Triggered by an automation in Webhooks");
   // #4587 — o rótulo diz o que está escolhido: um fluxo «Lead criado» com
   // filtro e um sem filtro fazem coisas diferentes, e é o botão fechado que o
   // dono lê uma semana depois.
@@ -367,17 +367,17 @@ function summaryLabel(
     const p = cfg.params as { pipeline_id?: string; tag?: string } | undefined;
     const partes: string[] = [];
     if (typeof p?.pipeline_id === "string" && p.pipeline_id) {
-      partes.push(`${t("no funil")} «${funilDoFiltro ?? t("escolhido")}»`);
+      partes.push(`${t("in the pipeline")} «${funilDoFiltro ?? t("chosen")}»`);
     }
-    if (typeof p?.tag === "string" && p.tag) partes.push(`${t("com a etiqueta")} «${p.tag}»`);
+    if (typeof p?.tag === "string" && p.tag) partes.push(`${t("with the tag")} «${p.tag}»`);
     return partes.length > 0
-      ? `${t("Gatilho")}: ${t("Lead criado")} (${partes.join(" · ")})`
-      : `${t("Gatilho")}: ${t("Lead criado")}`;
+      ? `${t("Trigger")}: ${t("Lead created")} (${partes.join(" · ")})`
+      : `${t("Trigger")}: ${t("Lead created")}`;
   }
-  if (cfg.kind === "manual" || cfg.kind === undefined) return `${t("Gatilho")}: ${t("Manual")}`;
+  if (cfg.kind === "manual" || cfg.kind === undefined) return `${t("Trigger")}: ${t("Manual")}`;
   // conversation_end de dados antigos (API crua) — sem UI própria, mas mostrado
   // com transparência em vez de mentir "Manual".
-  return `${t("Gatilho")}: ${String(cfg.kind)} (${t("indisponível")})`;
+  return `${t("Trigger")}: ${String(cfg.kind)} (${t("unavailable")})`;
 }
 
 interface Props {
@@ -493,7 +493,7 @@ export function TriggerConfigControl({ flowId, triggerConfig }: Props) {
       >
         <div className="space-y-3">
           <div className="space-y-2">
-            <Label htmlFor="trigger-kind">{t("Tipo de gatilho")}</Label>
+            <Label htmlFor="trigger-kind">{t("Trigger type")}</Label>
             <Select
               value={form.kind}
               onValueChange={(v) =>
@@ -525,14 +525,14 @@ export function TriggerConfigControl({ flowId, triggerConfig }: Props) {
 
           {form.kind === "stage_change" && (
             <div className="space-y-2">
-              <Label htmlFor="trigger-stage">{t("Etapa que dispara o fluxo")}</Label>
+              <Label htmlFor="trigger-stage">{t("Stage that triggers the flow")}</Label>
               <Select
                 value={form.stageId}
                 onValueChange={(v) => setForm((f) => ({ ...f, stageId: v }))}
                 disabled={etapasCarregando || etapas.length === 0}
               >
                 <SelectTrigger id="trigger-stage" data-testid="trigger-stage-select" aria-invalid={stageInvalid}>
-                  <SelectValue placeholder={etapasCarregando ? t("Carregando etapas…") : t("Escolha a etapa")} />
+                  <SelectValue placeholder={etapasCarregando ? t("Loading stages…") : t("Choose the stage")} />
                 </SelectTrigger>
                 <SelectContent>
                   {funis.map((funil) => (
@@ -554,35 +554,35 @@ export function TriggerConfigControl({ flowId, triggerConfig }: Props) {
               </Select>
               {!etapasCarregando && etapas.length === 0 && (
                 <p className="text-xs text-error-fg">
-                  {t("Nenhuma etapa ativa encontrada — crie o funil antes de armar este gatilho.")}
+                  {t("No active stage found — create the pipeline before setting up this trigger.")}
                 </p>
               )}
               <p className="text-xs text-muted-foreground">
-                {t("O fluxo começa quando um negócio entra nesta etapa, por arrasto no quadro ou por automação. A entrada na fila leva poucos minutos, não é instantânea.")}
+                {t("The flow starts when a deal enters this stage, whether by dragging it on the board or through automation. Entering the queue takes a few minutes — it's not instant.")}
               </p>
             </div>
           )}
 
           {form.kind === "appointment_no_show" && <div className="space-y-2">
-            <p className="text-xs text-muted-foreground">{t("Só começa após falta confirmada pela equipe. Remarcação, cancelamento ou nova resposta interrompem a recuperação. Outro acompanhamento ativo impede o início.")}</p>
-            <p className="text-xs">{t("Tipos de compromisso (nenhum selecionado = todos)")}</p>
+            <p className="text-xs text-muted-foreground">{t("Only starts after the team confirms a no-show. Rescheduling, cancellation, or a new reply interrupts the recovery. Another active follow-up prevents it from starting.")}</p>
+            <p className="text-xs">{t("Appointment types (none selected = all)")}</p>
             {eventTypes.data?.map(type=><label key={type.id} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.eventTypeIds.includes(type.id)} onChange={e=>setForm(f=>({...f,eventTypeIds:e.target.checked?[...f.eventTypeIds,type.id]:f.eventTypeIds.filter(id=>id!==type.id)}))}/>{type.name}</label>)}
-            {eventTypes.isError?<p role="alert">{t("Não foi possível carregar os tipos de compromisso.")}</p>:null}
+            {eventTypes.isError?<p role="alert">{t("Couldn't load the appointment types.")}</p>:null}
           </div>}
           {form.kind === "case_opened" && (
             <div className="space-y-2">
               <p className="text-xs text-muted-foreground">
-                {t("O fluxo começa quando o agente abre um caso — o momento em que ele diz que precisa de uma pessoa. Não há o que escolher aqui: vale para qualquer caso desta conta.")}
+                {t("The flow starts when the agent opens a case — the moment it indicates it needs a person. There's nothing to choose here: it applies to any case in this account.")}
               </p>
               {/* ⚠️ ESTA FRASE NÃO É DICA, É A DEFESA PRINCIPAL. Abrir um caso não
                   cala o agente: ele continua conversando. Um fluxo que fale no mesmo
                   instante põe duas vozes na mesma conversa. O atraso é do FLUXO, e
                   quem monta precisa saber disso antes de publicar. */}
               <p className="text-xs text-muted-foreground">
-                <strong className="font-medium">{t("Comece o fluxo por uma espera.")}</strong> {t("O agente continua conversando depois de abrir o caso — sem espera, o cliente recebe duas mensagens ao mesmo tempo.")}
+                <strong className="font-medium">{t("Start the flow with a wait.")}</strong> {t("The agent keeps talking after opening the case — without a wait, the client gets two messages at the same time.")}
               </p>
               <p className="text-xs text-muted-foreground">
-                {t("Se o caso for resolvido antes, o follow-up é cancelado sozinho.")}
+                {t("If the case is resolved before that, the follow-up cancels itself.")}
               </p>
             </div>
           )}
@@ -593,7 +593,7 @@ export function TriggerConfigControl({ flowId, triggerConfig }: Props) {
                   funil inscrevia o contato neste fluxo e, por só existir um
                   fluxo vivo por contato, bloqueava o fluxo do funil certo. */}
               <div className="space-y-2">
-                <Label htmlFor="trigger-lead-pipeline">{t("Funil (opcional)")}</Label>
+                <Label htmlFor="trigger-lead-pipeline">{t("Pipeline (optional)")}</Label>
                 <Select
                   value={form.pipelineId || QUALQUER_FUNIL}
                   onValueChange={(v) =>
@@ -605,7 +605,7 @@ export function TriggerConfigControl({ flowId, triggerConfig }: Props) {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value={QUALQUER_FUNIL}>{t("Qualquer funil")}</SelectItem>
+                    <SelectItem value={QUALQUER_FUNIL}>{t("Any pipeline")}</SelectItem>
                     {funis.map((funil) => (
                       <SelectItem key={funil.id} value={funil.id}>
                         {funil.nome}
@@ -616,36 +616,36 @@ export function TriggerConfigControl({ flowId, triggerConfig }: Props) {
                         seletor em branco — o valor continua no `trigger_config`. */}
                     {form.pipelineId && !funis.some((f) => f.id === form.pipelineId) && (
                       <SelectItem value={form.pipelineId}>
-                        {funilDoFiltro ?? t("escolhido")}
+                        {funilDoFiltro ?? t("chosen")}
                       </SelectItem>
                     )}
                   </SelectContent>
                 </Select>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="trigger-lead-tag">{t("Etiqueta do negócio (opcional)")}</Label>
+                <Label htmlFor="trigger-lead-tag">{t("Deal tag (optional)")}</Label>
                 <Input
                   id="trigger-lead-tag"
-                  placeholder={t("ex: vip")}
+                  placeholder={t("e.g. vip")}
                   value={form.tagDoNegocio}
                   onChange={(e) => setForm((f) => ({ ...f, tagDoNegocio: e.target.value }))}
                   data-testid="trigger-lead-tag"
                 />
                 <p className="text-xs text-muted-foreground">
                   {t(
-                    "Só começa para negócios criados neste funil e/ou com esta etiqueta. Em branco = qualquer funil, qualquer etiqueta.",
+                    "Only starts for deals created in this pipeline and/or with this tag. Blank = any pipeline, any tag.",
                   )}
                 </p>
               </div>
               <p className="text-xs text-muted-foreground">
                 {t(
-                  "O fluxo começa quando um negócio nasce: a primeira mensagem que abre o card, um formulário ou o cadastro manual. Negócios importados por planilha não entram. A entrada na fila leva poucos minutos, não é instantânea.",
+                  "The flow starts when a deal is born: the first message that opens the card, a form, or a manual entry. Deals imported via spreadsheet don't enter. Entering the queue takes a few minutes — it's not instant.",
                 )}
               </p>
               <p className="text-xs text-muted-foreground">
-                <strong className="font-medium">{t("Comece o fluxo por uma espera.")}</strong>{" "}
+                <strong className="font-medium">{t("Start the flow with a wait.")}</strong>{" "}
                 {t(
-                  "Quem escreveu pode receber a resposta do agente no mesmo instante — sem espera, saem duas mensagens juntas.",
+                  "Whoever wrote in can get the agent's reply at the same instant — with no wait, two messages go out together.",
                 )}
               </p>
             </div>
@@ -654,7 +654,7 @@ export function TriggerConfigControl({ flowId, triggerConfig }: Props) {
           {form.kind === "webhook" && (
             <p className="text-xs text-muted-foreground">
               {t(
-                "O fluxo começa quando uma regra em Webhooks usa a ação «Iniciar fluxo de mensagem» apontando para este fluxo publicado.",
+                "The flow starts when a rule in Webhooks uses the «Start message flow» action pointing to this published flow.",
               )}
             </p>
           )}
@@ -662,7 +662,7 @@ export function TriggerConfigControl({ flowId, triggerConfig }: Props) {
           {form.kind === "inbound_after_silence" && (
             <>
               <div className="space-y-2">
-                <Label htmlFor="trigger-retorno-valor">{t("Tempo sem o cliente falar")}</Label>
+                <Label htmlFor="trigger-retorno-valor">{t("Time without the client messaging")}</Label>
                 <div className="flex gap-2">
                   <Input
                     id="trigger-retorno-valor"
@@ -690,20 +690,20 @@ export function TriggerConfigControl({ flowId, triggerConfig }: Props) {
                 </div>
                 {retornoInvalid && (
                   <p className="text-xs text-error-fg">
-                    {t("Mínimo de")} 1 {t("hora")}. {t("Máximo de")} 90 {t("dias")}.
+                    {t("Minimum of")} 1 {t("hour")}. {t("Maximum of")} 90 {t("days")}.
                   </p>
                 )}
               </div>
               <p className="text-xs text-muted-foreground">
                 {t(
-                  "O fluxo começa quando o cliente escreve depois de ficar este tempo sem mandar mensagem. Não é o mesmo que silêncio: silêncio avisa enquanto ele some; este avisa quando ele volta.",
+                  "The flow starts when the client writes after going this long without sending a message. It's not the same as silence: silence alerts while they're gone; this alerts when they come back.",
                 )}
               </p>
               <div className="space-y-2">
-                <Label htmlFor="trigger-retorno-segments">{t("Segmentos (tags, opcional)")}</Label>
+                <Label htmlFor="trigger-retorno-segments">{t("Segments (tags, optional)")}</Label>
                 <Input
                   id="trigger-retorno-segments"
-                  placeholder={t("ex: vip, carrinho-abandonado")}
+                  placeholder={t("e.g.: vip, abandoned-cart")}
                   value={form.segments}
                   onChange={(e) => setForm((f) => ({ ...f, segments: e.target.value }))}
                 />
@@ -714,7 +714,7 @@ export function TriggerConfigControl({ flowId, triggerConfig }: Props) {
           {form.kind === "silence" && (
             <>
               <div className="space-y-2">
-                <Label htmlFor="trigger-threshold">{t("Minutos de silêncio")}</Label>
+                <Label htmlFor="trigger-threshold">{t("Minutes of silence")}</Label>
                 <Input
                   id="trigger-threshold"
                   type="number"
@@ -724,11 +724,11 @@ export function TriggerConfigControl({ flowId, triggerConfig }: Props) {
                   aria-invalid={thresholdInvalid}
                 />
                 {thresholdInvalid && !tetoInvalid && !pausaInvalid && (
-                  <p className="text-xs text-error-fg">{t("Mínimo de")} {MIN_THRESHOLD_MINUTES} {t("minutos.")}</p>
+                  <p className="text-xs text-error-fg">{t("Minimum of")} {MIN_THRESHOLD_MINUTES} {t("minutes.")}</p>
                 )}
               </div>
               <div className="space-y-2">
-                <Label htmlFor="trigger-max-silence">{t("Silêncio máximo, em minutos (opcional)")}</Label>
+                <Label htmlFor="trigger-max-silence">{t("Maximum silence, in minutes (optional)")}</Label>
                 <Input
                   id="trigger-max-silence"
                   type="number"
@@ -740,25 +740,25 @@ export function TriggerConfigControl({ flowId, triggerConfig }: Props) {
                   data-testid="trigger-max-silence"
                 />
                 {tetoInvalid && (
-                  <p className="text-xs text-error-fg">{t("Precisa ser maior que o mínimo e no máximo 10080 (7 dias).")}</p>
+                  <p className="text-xs text-error-fg">{t("Must be greater than the minimum and at most 10080 (7 days).")}</p>
                 )}
                 <p className="text-xs text-muted-foreground">
                   {t(
-                    "Com um máximo, o fluxo só começa enquanto o silêncio for recente — por exemplo, entre 10 e 60 minutos depois da última mensagem do cliente. Quem está calado há mais tempo fica de fora. 0 = sem máximo.",
+                    "With a maximum, the flow only starts while the silence is recent — for example, between 10 and 60 minutes after the client's last message. Anyone who has been quiet for longer is left out. 0 = no maximum.",
                   )}
                 </p>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="trigger-segments">{t("Segmentos (tags, opcional)")}</Label>
+                <Label htmlFor="trigger-segments">{t("Segments (tags, optional)")}</Label>
                 <Input
                   id="trigger-segments"
-                  placeholder={t("ex: vip, carrinho-abandonado")}
+                  placeholder={t("e.g.: vip, abandoned-cart")}
                   value={form.segments}
                   onChange={(e) => setForm((f) => ({ ...f, segments: e.target.value }))}
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="trigger-reentry-pause">{t("Pausa antes de recomeçar (horas)")}</Label>
+                <Label htmlFor="trigger-reentry-pause">{t("Pause before restarting (hours)")}</Label>
                 <Input
                   id="trigger-reentry-pause"
                   type="number"
@@ -770,17 +770,17 @@ export function TriggerConfigControl({ flowId, triggerConfig }: Props) {
                   data-testid="trigger-reentry-pause"
                 />
                 {pausaInvalid && (
-                  <p className="text-xs text-error-fg">{t("Use de 0 a 2160 horas (90 dias).")}</p>
+                  <p className="text-xs text-error-fg">{t("Use 0 to 2160 hours (90 days).")}</p>
                 )}
                 <p className="text-xs text-muted-foreground">
                   {t(
-                    "Vale para quem já passou por este fluxo e respondeu ou chegou ao fim: ele só recomeça depois deste tempo sem o cliente escrever. Quem nunca passou por ele entra no tempo de silêncio de sempre. 0 = sem pausa.",
+                    "Applies to anyone who has already gone through this flow and replied or reached the end: it only restarts after this much time without the client writing. Anyone who has never gone through it gets the usual silence time. 0 = no pause.",
                   )}
                 </p>
                 {form.reentryPauseHours > 0 && (
                   <div className="flex items-start justify-between gap-2">
                     <Label htmlFor="trigger-pause-basis" className="text-xs font-normal leading-snug">
-                      {t("Contar a pausa a partir do último envio deste fluxo (e não da última mensagem do cliente)")}
+                      {t("Count the pause from this flow's last send (not from the client's last message)")}
                     </Label>
                     <Switch
                       id="trigger-pause-basis"
@@ -793,7 +793,7 @@ export function TriggerConfigControl({ flowId, triggerConfig }: Props) {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="trigger-max-enrollments">
-                  {t("Quantas vezes no máximo, por contato (opcional)")}
+                  {t("Maximum number of times per contact (optional)")}
                 </Label>
                 <Input
                   id="trigger-max-enrollments"
@@ -806,7 +806,7 @@ export function TriggerConfigControl({ flowId, triggerConfig }: Props) {
                 />
                 <p className="text-xs text-muted-foreground">
                   {t(
-                    "A pausa acima só espaça os reinícios: quem nunca responde volta a receber o fluxo a cada pausa, para sempre. Com um limite, o fluxo para de recomeçar depois deste número de vezes. 0 = sem limite.",
+                    "The pause above only spaces out the restarts: someone who never replies keeps receiving the flow after each pause, forever. With a limit, the flow stops restarting after this many times. 0 = no limit.",
                   )}
                 </p>
               </div>
@@ -816,7 +816,7 @@ export function TriggerConfigControl({ flowId, triggerConfig }: Props) {
                     htmlFor="trigger-exige-resposta"
                     className="text-xs font-normal leading-snug"
                   >
-                    {t("Só começar se a equipe já respondeu a última mensagem do cliente")}
+                    {t("Only start if the team has already replied to the customer's last message")}
                   </Label>
                   <Switch
                     id="trigger-exige-resposta"
@@ -827,7 +827,7 @@ export function TriggerConfigControl({ flowId, triggerConfig }: Props) {
                 </div>
                 <p className="text-xs text-muted-foreground">
                   {t(
-                    "O tempo de silêncio conta da última mensagem do cliente, e mensagem da equipe não zera essa conta — então quem escreveu e ainda não foi atendido também entra no fluxo. Ligue isto quando o fluxo é para quem sumiu, e não para quem está esperando resposta.",
+                    "Silence time is counted from the customer's last message, and a team message doesn't reset that count — so someone who wrote and hasn't been helped yet also enters the flow. Turn this on when the flow is for people who went quiet, and not for people waiting for a reply.",
                   )}
                 </p>
               </div>
@@ -835,7 +835,7 @@ export function TriggerConfigControl({ flowId, triggerConfig }: Props) {
           )}
 
           <div className="flex items-center justify-between gap-2">
-            <Label htmlFor="trigger-cancel-on-reply">{t("Cancelar se o lead responder")}</Label>
+            <Label htmlFor="trigger-cancel-on-reply">{t("Cancel if the lead replies")}</Label>
             {/* ⚠️ NÃO DESTRAVE ESTE INTERRUPTOR NO GATILHO DE FALTA. Ele é a
                 única coisa travada do painel porque não há escolha: a sequência
                 de falta só existe para o silêncio de quem não compareceu. O
@@ -859,7 +859,7 @@ export function TriggerConfigControl({ flowId, triggerConfig }: Props) {
           {form.kind === "stage_change" && (
             <div className="space-y-2">
               <Label htmlFor="trigger-move-on-reply">
-                {t("Quando o cliente responder, mover o card para")}
+                {t("When the customer replies, move the card to")}
               </Label>
               <Select
                 value={form.moveToStageId || NAO_MOVER}
@@ -870,7 +870,7 @@ export function TriggerConfigControl({ flowId, triggerConfig }: Props) {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={NAO_MOVER}>{t("Não mover o card")}</SelectItem>
+                  <SelectItem value={NAO_MOVER}>{t("Don't move the card")}</SelectItem>
                   {etapasDoFunilDoGatilho
                     .filter((etapa) => etapa.stageId !== form.stageId)
                     .map((etapa) => (
@@ -882,7 +882,7 @@ export function TriggerConfigControl({ flowId, triggerConfig }: Props) {
               </Select>
               <p className="text-xs text-muted-foreground">
                 {t(
-                  "O card que este gatilho armou — o negócio do contato que está na etapa acima — vai para a etapa escolhida quando o cliente responder. Sem card nessa etapa, nada se move, e a trilha da inscrição registra o motivo.",
+                  "The card this trigger set up — the contact's deal that is in the stage above — moves to the chosen stage when the customer replies. Without a card in that stage, nothing moves, and the enrollment trail records the reason.",
                 )}
               </p>
             </div>
@@ -896,7 +896,7 @@ export function TriggerConfigControl({ flowId, triggerConfig }: Props) {
             onClick={onSave}
             data-testid="trigger-config-save"
           >
-            {update.isPending ? t("Salvando…") : t("Salvar gatilho")}
+            {update.isPending ? t("Saving…") : t("Save trigger")}
           </Button>
         </div>
       </PopoverContent>

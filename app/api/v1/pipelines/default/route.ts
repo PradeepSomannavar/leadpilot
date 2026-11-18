@@ -36,7 +36,7 @@ export async function GET(): Promise<Response> {
     .maybeSingle();
   if (pipelineErr) return fail("internal_error", pipelineErr.message, 500, { requestId });
   if (!pipeline) {
-    return fail("resource_not_found", t("Nenhum funil configurado nesta organização."), 404, {
+    return fail("resource_not_found", t("No pipeline configured in this organization."), 404, {
       requestId,
     });
   }

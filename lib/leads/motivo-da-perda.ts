@@ -87,11 +87,11 @@ export function motivoDaPerdaDaOrigem(informado?: string | null): string {
  * para um lugar que não existe.
  */
 export const MOTIVO_DA_PERDA_OBRIGATORIO =
-  "Informe o motivo da perda: use “Marcar como perdido” no menu do card, que pede o motivo.";
+  "Provide the reason for the loss: use “Mark as lost” in the card menu, which asks for the reason.";
 
 /** O texto base da recusa por vocabulário — o mesmo que a rede de segurança usa. */
 export const MOTIVO_DA_PERDA_FORA_DO_VOCABULARIO =
-  "Esse motivo de perda não está na lista deste funil — escolha um dos motivos configurados.";
+  "That loss reason isn't on this pipeline's list — choose one of the configured reasons.";
 
 /**
  * A etapa de destino, com o mínimo que a decisão precisa saber dela. Aceita `null`

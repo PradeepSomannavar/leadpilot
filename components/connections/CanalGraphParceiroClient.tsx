@@ -63,10 +63,10 @@ function ParaColar({ rotulo, valor }: { rotulo: string; valor: string }) {
           variant="outline"
           onClick={async () => {
             await copyToClipboard(valor);
-            toast.success(t("Copiado."));
+            toast.success(t("Copied."));
           }}
         >
-          {t("Copiar")}
+          {t("Copy")}
         </Button>
       </div>
     </div>
@@ -93,10 +93,10 @@ export function CanalGraphParceiroClient() {
       await apiClient.post(ROTA, { token });
       // O token sai da memória da tela assim que é gravado: ele não volta num GET.
       setToken("");
-      toast.success(t("Canal conectado."));
+      toast.success(t("Channel connected."));
       await carregar();
     } catch (e) {
-      toast.error(e instanceof Error ? t(e.message) : t("Não foi possível conectar."));
+      toast.error(e instanceof Error ? t(e.message) : t("Couldn't connect."));
     } finally {
       setSalvando(null);
     }
@@ -107,16 +107,16 @@ export function CanalGraphParceiroClient() {
     try {
       await apiClient.patch(ROTA, { signing_secret: segredo });
       setSegredo("");
-      toast.success(t("Segredo gravado. O canal passa a receber mensagens."));
+      toast.success(t("Secret saved. The channel will now receive messages."));
       await carregar();
     } catch (e) {
-      toast.error(e instanceof Error ? t(e.message) : t("Não foi possível gravar o segredo."));
+      toast.error(e instanceof Error ? t(e.message) : t("Couldn't save the secret."));
     } finally {
       setSalvando(null);
     }
   };
 
-  const rotulo = estado?.label ?? t("provedor parceiro");
+  const rotulo = estado?.label ?? t("partner provider");
   const conectado = estado?.connected ?? false;
 
   return (
@@ -125,18 +125,18 @@ export function CanalGraphParceiroClient() {
         <div className="flex items-start justify-between gap-3">
           <div>
             <h3 className="text-sm font-semibold">
-              {t("Conectar por")} {rotulo}
+              {t("Connect via")} {rotulo}
             </h3>
             <p className="text-xs text-muted-foreground">
               {t(
-                "Um número oficial (WhatsApp Business) por um parceiro homologado pela Meta. Você cola só o token: o número e a conta são descobertos sozinhos.",
+                "An official number (WhatsApp Business) through a partner approved by Meta. You just paste the token: the number and account are discovered automatically.",
               )}
             </p>
           </div>
           {conectado ? (
-            <Badge variant="secondary">{t("Conectado")}</Badge>
+            <Badge variant="secondary">{t("Connected")}</Badge>
           ) : (
-            <Badge variant="outline">{t("Não conectado")}</Badge>
+            <Badge variant="outline">{t("Not connected")}</Badge>
           )}
         </div>
 
@@ -144,7 +144,7 @@ export function CanalGraphParceiroClient() {
           <div className="rounded-md border border-border bg-muted/40 p-3 text-sm">
             <p className="font-medium">{nomeDoCanal(estado ?? {}, t)}</p>
             <p className="text-xs text-muted-foreground">
-              {estado?.phone_number ?? t("sem número informado")} · {estado?.status ?? "—"}
+              {estado?.phone_number ?? t("no number provided")} · {estado?.status ?? "—"}
             </p>
           </div>
         )}
@@ -152,28 +152,28 @@ export function CanalGraphParceiroClient() {
         {estado?.channel_session_id && <ChannelAiAccess channelId={estado.channel_session_id} />}
 
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="graph-parceiro-token">{t("Token de acesso")}</Label>
+          <Label htmlFor="graph-parceiro-token">{t("Access token")}</Label>
           <Input
             id="graph-parceiro-token"
             type="password"
             value={token}
             onChange={(e) => setToken(e.target.value)}
-            placeholder={estado?.has_token ? t("gravada — preencha para trocar") : "sk_live_…"}
+            placeholder={estado?.has_token ? t("saved — fill in to replace it") : "sk_live_…"}
             autoComplete="off"
           />
           <p className="text-xs text-muted-foreground">
             {t(
-              "Guardada cifrada. Depois de gravar ela não é mostrada de novo — para trocar, cole a nova.",
+              "Saved encrypted. Once saved it isn't shown again — to change it, paste the new one.",
             )}
           </p>
         </div>
 
         <div>
           <Button onClick={conectar} disabled={salvando !== null || token.trim().length < 20}>
-            {salvando === "token" ? t("Verificando…") : conectado ? t("Reconectar") : t("Conectar")}
+            {salvando === "token" ? t("Verifying…") : conectado ? t("Reconnect") : t("Connect")}
           </Button>
           <p className="mt-1.5 text-xs text-muted-foreground">
-            {t("A credencial é testada contra o provedor antes de ser gravada.")}
+            {t("The credential is tested against the provider before it's saved.")}
           </p>
         </div>
       </Card>
@@ -190,30 +190,30 @@ export function CanalGraphParceiroClient() {
         >
           <div className="flex items-start justify-between gap-3">
             <div>
-              <h3 className="text-sm font-semibold">{t("Receber as respostas")}</h3>
+              <h3 className="text-sm font-semibold">{t("Receive replies")}</h3>
               <p className="text-xs text-muted-foreground">
                 {t(
-                  "No painel do provedor, cole a URL abaixo no webhook do número e ative a assinatura. Depois cole aqui o segredo que o painel mostrar. Sem o segredo o CRM envia, mas recusa tudo o que chega — a resposta do cliente não entra.",
+                  "In the provider's dashboard, paste the URL below into the number's webhook and turn on the signature. Then paste here the secret the dashboard shows. Without the secret the CRM sends, but rejects everything that comes in — the client's reply never gets through.",
                 )}
               </p>
             </div>
             {estado.has_signing_secret ? (
-              <Badge variant="secondary">{t("Recebendo")}</Badge>
+              <Badge variant="secondary">{t("Receiving")}</Badge>
             ) : (
-              <Badge variant="outline">{t("Não recebe")}</Badge>
+              <Badge variant="outline">{t("Not receiving")}</Badge>
             )}
           </div>
 
-          <ParaColar rotulo={t("URL do webhook")} valor={estado.webhook_url} />
+          <ParaColar rotulo={t("Webhook URL")} valor={estado.webhook_url} />
 
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="graph-parceiro-segredo">{t("Segredo de assinatura")}</Label>
+            <Label htmlFor="graph-parceiro-segredo">{t("Signing secret")}</Label>
             <Input
               id="graph-parceiro-segredo"
               type="password"
               value={segredo}
               onChange={(e) => setSegredo(e.target.value)}
-              placeholder={estado.has_signing_secret ? t("gravada — preencha para trocar") : "whsec_…"}
+              placeholder={estado.has_signing_secret ? t("saved — fill in to replace it") : "whsec_…"}
               autoComplete="off"
             />
           </div>
@@ -223,7 +223,7 @@ export function CanalGraphParceiroClient() {
               onClick={gravarSegredo}
               disabled={salvando !== null || !segredo.trim().startsWith("whsec_")}
             >
-              {salvando === "segredo" ? t("Salvando…") : t("Salvar")}
+              {salvando === "segredo" ? t("Saving…") : t("Save")}
             </Button>
           </div>
         </Card>

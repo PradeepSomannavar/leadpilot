@@ -8,7 +8,7 @@ import { traduzir } from "@/lib/i18n/dicionario";
 import { normalizarIdioma } from "@/lib/i18n/idiomas";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-export const metadata = { title: "Extensões da instalação" };
+export const metadata = { title: "Installation extensions" };
 export const dynamic = "force-dynamic";
 
 /**
@@ -83,24 +83,24 @@ export default async function Page() {
   return (
     <div className="space-y-6" data-testid="tela-extensoes-da-instalacao">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{t("Extensões da instalação")}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("Installation extensions")}</h1>
         <p className="mt-1 max-w-2xl text-sm text-text-muted">
           {t(
-            "O que este servidor conhece, de onde veio e quem está usando. Instalar e configurar continua sendo feito dentro de cada empresa.",
+            "What this server knows, where it came from, and who is using it. Installing and configuring is still done inside each company.",
           )}
         </p>
       </div>
 
       <Card className="p-5">
-        <h2 className="text-base font-semibold">{t("De onde vêm as extensões")}</h2>
+        <h2 className="text-base font-semibold">{t("Where extensions come from")}</h2>
         <p className="text-sm text-text-muted">
-          {t("O catálogo admitido neste servidor. É a origem que o instalador aceita.")}
+          {t("The catalog allowed on this server. It's the source the installer accepts.")}
         </p>
         <div className="mt-3 space-y-3">
           {(catalogos.data ?? []).length === 0 ? (
             <p data-testid="extensoes-sem-catalogo" className="text-sm text-text-muted">
               {t(
-                "Nenhum catálogo admitido ainda — enquanto não houver, não há extensão para instalar.",
+                "No catalog allowed yet — until there is one, there's no extension to install.",
               )}
             </p>
           ) : (
@@ -108,10 +108,10 @@ export default async function Page() {
               <div key={c.id} data-testid={`catalogo-${c.id}`} className="text-sm">
                 <p className="font-medium break-all">{c.origin}</p>
                 <p className="text-xs text-text-muted">
-                  {t("Revisão")} {c.revision} · {t("admitido em")} {dataLegivel(c.admitted_at)} ·{" "}
+                  {t("Review")} {c.revision} · {t("allowed on")} {dataLegivel(c.admitted_at)} ·{" "}
                   {/* Os 12 primeiros do digest: identifica a revisão numa conversa de suporte
                       sem virar uma parede de 64 caracteres na tela. */}
-                  {t("impressão digital")} {c.digest.slice(0, 12)}
+                  {t("fingerprint")} {c.digest.slice(0, 12)}
                 </p>
               </div>
             ))
@@ -120,14 +120,14 @@ export default async function Page() {
       </Card>
 
       <Card className="p-5">
-        <h2 className="text-base font-semibold">{t("Instaladas neste servidor")}</h2>
+        <h2 className="text-base font-semibold">{t("Installed on this server")}</h2>
         <p className="text-sm text-text-muted">
-          {t("Cada extensão é instalada uma vez no servidor e ligada por empresa.")}
+          {t("Each extension is installed once on the server and turned on per company.")}
         </p>
         <div className="mt-3 space-y-3">
           {(instalacoes.data ?? []).length === 0 ? (
             <p data-testid="extensoes-sem-instalacao" className="text-sm text-text-muted">
-              {t("Nenhuma extensão instalada ainda.")}
+              {t("No extensions installed yet.")}
             </p>
           ) : (
             (instalacoes.data ?? []).map((e) => {
@@ -144,10 +144,10 @@ export default async function Page() {
                         diferente de "ninguém instalou", e some se a tela contar só
                         vínculos. */}
                     {uso.total === 0
-                      ? t("Nenhuma empresa usa esta extensão")
-                      : `${uso.ligadas} ${t("de")} ${uso.total} ${t("empresa(s) com ela ligada")}`}
+                      ? t("No company uses this extension")
+                      : `${uso.ligadas} ${t("of")} ${uso.total} ${t("company(ies) with it turned on")}`}
                     {" · "}
-                    {t("instalada em")} {dataLegivel(e.installed_at)}
+                    {t("installed on")} {dataLegivel(e.installed_at)}
                   </p>
                 </div>
               );
@@ -157,13 +157,13 @@ export default async function Page() {
       </Card>
 
       <p className="text-sm text-text-muted">
-        {t("Para instalar ou configurar uma extensão, entre na empresa:")}{" "}
+        {t("To install or configure an extension, go into the company:")}{" "}
         <Link
           href="/app/extensions"
           data-testid="ponteiro-extensoes-da-empresa"
           className="font-medium text-text underline underline-offset-4"
         >
-          {t("Extensões da empresa →")}
+          {t("Company extensions →")}
         </Link>
       </p>
     </div>

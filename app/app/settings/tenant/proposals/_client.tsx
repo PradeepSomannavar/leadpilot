@@ -48,24 +48,24 @@ export function ProposalsSettingsClient() {
     }
   }
 
-  if (!cfg) return <div className="p-6">{t("Carregando…")}</div>;
+  if (!cfg) return <div className="p-6">{t("Loading…")}</div>;
 
   return (
     <div className="mx-auto w-full max-w-2xl space-y-4 p-6">
-      <h1 className="text-xl font-semibold">{t("Propostas")}</h1>
+      <h1 className="text-xl font-semibold">{t("Proposals")}</h1>
       {enabledSalvo ? (
         <p className="text-sm">
           <Link href="/app/settings/tenant/proposals/modelos" className="underline underline-offset-4">
-            {t("Modelos de proposta")}
+            {t("Proposal templates")}
           </Link>
         </p>
       ) : null}
       <div className="flex items-center gap-2">
         <Switch id="proposals_enabled" checked={cfg.enabled} onCheckedChange={(v) => setCfg({ ...cfg, enabled: v })} />
-        <Label htmlFor="proposals_enabled">{t("Ligar propostas comerciais para esta organização")}</Label>
+        <Label htmlFor="proposals_enabled">{t("Turn on commercial proposals for this organization")}</Label>
       </div>
       <div className="space-y-1">
-        <Label htmlFor="proposals_valid_days">{t("Validade padrão (dias)")}</Label>
+        <Label htmlFor="proposals_valid_days">{t("Default validity (days)")}</Label>
         <Input
           id="proposals_valid_days"
           type="number"
@@ -75,7 +75,7 @@ export function ProposalsSettingsClient() {
         />
       </div>
       <div className="space-y-1">
-        <Label htmlFor="proposals_conditions">{t("Condições padrão")}</Label>
+        <Label htmlFor="proposals_conditions">{t("Default terms")}</Label>
         <Textarea
           id="proposals_conditions"
           rows={4}
@@ -91,14 +91,14 @@ export function ProposalsSettingsClient() {
         />
         <div className="space-y-1">
           <Label htmlFor="proposals_avisar_whatsapp">
-            {t("Avisar no WhatsApp da equipe quando a IA rascunhar uma proposta")}
+            {t("Notify the team's WhatsApp when the AI drafts a proposal")}
           </Label>
           <p className="text-xs text-muted-foreground">
-            {t("Usa o número configurado em Aviso no WhatsApp. Sem ele configurado e ligado, nada é enviado.")}
+            {t("Uses the number set in WhatsApp notification. Without it configured and on, nothing is sent.")}
           </p>
         </div>
       </div>
-      <Button onClick={salvar} disabled={salvando}>{salvando ? t("Salvando…") : t("Salvar")}</Button>
+      <Button onClick={salvar} disabled={salvando}>{salvando ? t("Saving…") : t("Save")}</Button>
     </div>
   );
 }

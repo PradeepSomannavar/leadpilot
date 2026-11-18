@@ -112,7 +112,7 @@ describe("veto vira atividade no negócio certo", () => {
       source_module: "agent_guardrails",
       source_id: traceId,
       trace_no_lastro: traceId,
-      reason: "Não enviei: o contato pediu para parar de receber mensagens",
+      reason: "Didn't send: the contact asked to stop receiving messages",
     });
   });
 
@@ -136,7 +136,7 @@ describe("veto vira atividade no negócio certo", () => {
     expect(rows[0]).toMatchObject({
       actor_kind: "system",
       actor_agent_id: null,
-      reason: "Não enviei: fora da janela de horário permitida",
+      reason: "Didn't send: outside the allowed time window",
     });
   });
 });
@@ -234,7 +234,7 @@ describe("veto sem negócio para pendurar", () => {
 
 describe("vetoReason", () => {
   it("traduz os gates conhecidos para linguagem de gente", () => {
-    expect(vetoReason("stop", "opted_out")).toContain("pediu para parar");
+    expect(vetoReason("stop", "opted_out")).toContain("asked to stop");
     expect(vetoReason("budget", "exhausted")).toContain("orçamento");
   });
 

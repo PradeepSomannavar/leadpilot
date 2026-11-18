@@ -13,12 +13,12 @@ import { FormularioDeCadastro } from "./_form";
 
 describe("FormularioDeCadastro — recusa de escrita de admin", () => {
   it.each([
-    ["forbidden_scope", "Seu acesso à administração da plataforma é somente leitura."],
-    ["mfa_required", "Confirme a verificação em duas etapas nesta sessão."],
+    ["forbidden_scope", "Your access to platform administration is read-only."],
+    ["mfa_required", "Confirm two-step verification in this session."],
   ])("%s → mostra o motivo e desfaz o interruptor", async (codigo, frase) => {
     updateSignupMode.mockResolvedValue({ ok: false, error: codigo });
     render(<FormularioDeCadastro modoInicial="aberto" />);
-    const chave = screen.getByRole("switch", { name: "Cadastro apenas por convite" });
+    const chave = screen.getByRole("switch", { name: "Sign-up by invite only" });
     fireEvent.click(chave);
     expect(await screen.findByText(frase)).toBeInTheDocument();
     await waitFor(() => expect(chave).toHaveAttribute("aria-checked", "false"));
@@ -27,7 +27,7 @@ describe("FormularioDeCadastro — recusa de escrita de admin", () => {
   it("falha comum segue com a mensagem genérica", async () => {
     updateSignupMode.mockResolvedValue({ ok: false, error: "write_failed" });
     render(<FormularioDeCadastro modoInicial="aberto" />);
-    fireEvent.click(screen.getByRole("switch", { name: "Cadastro apenas por convite" }));
-    expect(await screen.findByText("Não deu para salvar. Tente de novo em instantes.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("switch", { name: "Sign-up by invite only" }));
+    expect(await screen.findByText("Couldn't save. Try again in a moment.")).toBeInTheDocument();
   });
 });

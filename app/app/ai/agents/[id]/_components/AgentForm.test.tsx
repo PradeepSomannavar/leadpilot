@@ -166,7 +166,7 @@ describe("follow-up do agente — quando o contato tiver horário marcado", () =
     expect(botaoEnviar()).not.toBeChecked();
     expect(botaoNaoEnviar()).not.toBeChecked();
     // O rótulo do grupo é o da issue, não o nome da chave.
-    expect(screen.getByText("Quando o contato tiver horário marcado")).toBeInTheDocument();
+    expect(screen.getByText("When the contact has an appointment booked")).toBeInTheDocument();
   });
 
   it("escolher NÃO ENVIAR grava a chave no followup da versão salva", async () => {

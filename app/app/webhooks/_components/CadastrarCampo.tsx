@@ -66,7 +66,7 @@ export function useCampoDoFunilDaCaptacao(webhookSourceId: string | null): Campo
       const fresco = await refetchFunis();
       const atual = fresco.data?.data.find((p) => p.id === pipelineId);
       if (!atual) {
-        toast.error(t("Não foi possível ler o funil desta fonte."));
+        toast.error(t("Couldn't read this source's pipeline."));
         return false;
       }
       const novo = comNovoCampo(camposDoFunil(atual.settings), chave, rotulo, tipo);
@@ -81,12 +81,12 @@ export function useCampoDoFunilDaCaptacao(webhookSourceId: string | null): Campo
           return false;
         }
         toast.error(
-          t("Não foi possível cadastrar o campo. Só quem administra o funil pode fazer isso."),
+          t("Couldn't add the field. Only someone who manages the pipeline can do that."),
         );
         return false;
       }
       toast.success(
-        t("Campo cadastrado. Ele já aparece no card do lead e pode ser usado nas mensagens."),
+        t("Field added. It already shows on the lead card and can be used in messages."),
       );
       await refetchFunis();
       return true;
@@ -104,14 +104,14 @@ function mensagemDoMotivo(
   switch (motivo) {
     case "chave_invalida":
       return t(
-        "Este nome de campo não pode ser cadastrado aqui. Cadastre em CRM › Ver tudo em CRM › Etapas do funil.",
+        "This field name can't be added here. Add it in CRM › See all in CRM › Pipeline stages.",
       );
     case "ja_cadastrado":
-      return t("Esse campo já está cadastrado.");
+      return t("This field is already added.");
     case "limite":
-      return t("O funil já tem o máximo de campos.");
+      return t("The pipeline already has the maximum number of fields.");
     case "rotulo_vazio":
-      return t("Dê um rótulo ao campo.");
+      return t("Give the field a label.");
   }
 }
 
@@ -151,7 +151,7 @@ export function CadastrarCampo({
         className="mt-1"
         onClick={() => setAberto(true)}
       >
-        {t("Cadastrar como campo do lead")}
+        {t("Add as a lead field")}
       </Button>
     );
   }
@@ -169,7 +169,7 @@ export function CadastrarCampo({
     <div className="mt-2 space-y-2 rounded-sm border border-border p-2">
       <div className="space-y-1">
         <Label className="text-xs text-muted-foreground" htmlFor={`rotulo-${chave}`}>
-          {t("Rótulo")}
+          {t("Label")}
         </Label>
         <Input
           id={`rotulo-${chave}`}
@@ -179,7 +179,7 @@ export function CadastrarCampo({
         />
       </div>
       <div className="space-y-1">
-        <Label className="text-xs text-muted-foreground">{t("Tipo")}</Label>
+        <Label className="text-xs text-muted-foreground">{t("Type")}</Label>
         <Select value={tipo} onValueChange={(v) => setTipo(v as TipoCadastravel)}>
           <SelectTrigger>
             <SelectValue />
@@ -195,7 +195,7 @@ export function CadastrarCampo({
       </div>
       <div className="flex gap-2">
         <Button type="button" size="sm" disabled={salvando} onClick={salvar}>
-          {t("Salvar")}
+          {t("Save")}
         </Button>
         <Button
           type="button"
@@ -204,7 +204,7 @@ export function CadastrarCampo({
           disabled={salvando}
           onClick={() => setAberto(false)}
         >
-          {t("Cancelar")}
+          {t("Cancel")}
         </Button>
       </div>
     </div>

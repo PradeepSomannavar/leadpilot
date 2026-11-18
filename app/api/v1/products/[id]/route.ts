@@ -38,13 +38,13 @@ export async function PATCH(
 
   const parsed = produtoPatchSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return fail("validation_failed", t("Dados inválidos."), 422, {
+    return fail("validation_failed", t("Invalid data."), 422, {
       requestId,
       details: parsed.error.flatten().fieldErrors as Record<string, unknown>,
     });
   }
   if (Object.keys(parsed.data).length === 0) {
-    return fail("validation_failed", t("Nada para alterar."), 422, { requestId });
+    return fail("validation_failed", t("Nothing to change."), 422, { requestId });
   }
 
   // `fotos` é URL de ENTRADA, não coluna: sai do corpo antes do update, igual ao
@@ -56,7 +56,7 @@ export async function PATCH(
     campos.capacidade &&
     !(await capacidadesDaOrganizacao(supabase, authz.org.orgId)).includes("capacidade_do_produto")
   ) {
-    return fail("validation_failed", t("A capacidade do produto está desligada nesta empresa."), 422, { requestId });
+    return fail("validation_failed", t("Product capacity is turned off for this company."), 422, { requestId });
   }
 
   /**
@@ -85,7 +85,7 @@ export async function PATCH(
       .eq("id", id)
       .maybeSingle();
     if (erroDaLeitura) return fail("internal_error", "Erro ao salvar o produto.", 500, { requestId });
-    if (!atual) return fail("not_found", t("Produto não encontrado."), 404, { requestId });
+    if (!atual) return fail("not_found", t("Product not found."), 404, { requestId });
     antigas = ((atual as { fotos: string[] | null }).fotos ?? []).slice();
 
     const guardadas = await guardarFotosPorUrl({ orgId: authz.org.orgId, produtoId: id, urls: fotos, t });
@@ -110,7 +110,7 @@ export async function PATCH(
     // O update falhou depois do upload: os arquivos novos não são de ninguém.
     if (caminhos?.length) await apagarDoBucket(authz.org.orgId, id, caminhos, requestId);
     if (error.code === "23505") {
-      return fail("conflict", t("Já existe um produto com esse código."), 409, { requestId });
+      return fail("conflict", t("A product with that code already exists."), 409, { requestId });
     }
     return fail("internal_error", "Erro ao salvar o produto.", 500, { requestId });
   }
@@ -118,7 +118,7 @@ export async function PATCH(
   // dois são "não existe para você", e 404 é a resposta honesta.
   if (!data) {
     if (caminhos?.length) await apagarDoBucket(authz.org.orgId, id, caminhos, requestId);
-    return fail("not_found", t("Produto não encontrado."), 404, { requestId });
+    return fail("not_found", t("Product not found."), 404, { requestId });
   }
 
   // A foto que a lista nova não trouxe sai do bucket — a mesma limpeza que a
@@ -171,7 +171,7 @@ export async function DELETE(
     .maybeSingle();
 
   if (error) return fail("internal_error", "Erro ao remover o produto.", 500, { requestId });
-  if (!data) return fail("not_found", t("Produto não encontrado."), 404, { requestId });
+  if (!data) return fail("not_found", t("Product not found."), 404, { requestId });
   // As fotos saem junto: a linha era a única referência a elas.
   await apagarDoBucket(authz.org.orgId, id, (data as { fotos: string[] | null }).fotos ?? [], requestId);
   await removeCatalogPresentationAudio(

@@ -70,7 +70,7 @@ export async function POST(
     .eq("user_id", targetUserId)
     .maybeSingle();
   if (fetchErr) return fail("internal_error", fetchErr.message, 500, { requestId });
-  if (!target) return fail("not_found", t("Membro não encontrado."), 404, { requestId });
+  if (!target) return fail("not_found", t("Member not found."), 404, { requestId });
 
   // Idempotente, na mesma forma que `revoke` usa para o caso simétrico: dois
   // cliques seguidos não podem virar erro na cara de quem administra.

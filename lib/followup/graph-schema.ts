@@ -937,7 +937,7 @@ export type FlowBranch = {
 };
 
 /** Nó de saída ÚNICA: a aresta sai por ali sempre, e é isso que o rótulo diz. */
-const FALLBACK_ALWAYS_LABEL = 'Sempre';
+const FALLBACK_ALWAYS_LABEL = 'Always';
 /**
  * Nó que JÁ tem saídas específicas. O motor só usa esta aresta quando nenhuma
  * outra serve (`selectEdge`, node-handlers), e nunca manda o lead por duas ao
@@ -945,10 +945,10 @@ const FALLBACK_ALWAYS_LABEL = 'Sempre';
  * justamente isso, e quem montava o fluxo ligava aqui a mensagem que queria
  * mandar a todo mundo.
  */
-const FALLBACK_OTHERS_LABEL = 'Outros casos';
+const FALLBACK_OTHERS_LABEL = 'Other cases';
 /** O mesmo escape num nó cujas saídas são REGRAS: "o resto", dito com a palavra das regras. */
-const FALLBACK_NONE_LABEL = 'Nenhuma delas';
-const NO_REPLY_LABEL = 'Sem resposta';
+const FALLBACK_NONE_LABEL = 'None of them';
+const NO_REPLY_LABEL = 'No response';
 
 function fallbackBranch(label: string): FlowBranch {
   return {
@@ -988,14 +988,14 @@ export function nodeBranches(node: BranchableNode): FlowBranch[] {
       return [
         {
           id: CONDITION_TRUE_BRANCH_ID,
-          label: 'Sim',
+          label: 'Yes',
           check: null,
           kind: 'match',
           condition: { type: 'cond_result', value: true },
         },
         {
           id: CONDITION_FALSE_BRANCH_ID,
-          label: 'Não',
+          label: 'No',
           check: null,
           kind: 'match',
           condition: { type: 'cond_result', value: false },
@@ -1061,14 +1061,14 @@ export function nodeBranches(node: BranchableNode): FlowBranch[] {
       return [
         {
           id: REPEAT_BODY_BRANCH_ID,
-          label: 'Próxima volta',
+          label: 'Next round',
           check: null,
           kind: 'match',
           condition: { type: 'branch', branch_id: REPEAT_BODY_BRANCH_ID },
         },
         {
           id: REPEAT_DONE_BRANCH_ID,
-          label: 'Acabou',
+          label: 'Ended',
           check: null,
           kind: 'match',
           condition: { type: 'branch', branch_id: REPEAT_DONE_BRANCH_ID },

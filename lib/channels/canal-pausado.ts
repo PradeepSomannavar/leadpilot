@@ -118,7 +118,7 @@ export const TITULO_DO_AVISO_DE_PAUSA =
  * seria a mesma tela meio traduzida que aquele guarda existe para impedir.
  */
 export function momentoDaPausa(agora: Date, idioma?: Idioma): string {
-  return new Intl.DateTimeFormat(tagDeIdioma(idioma ?? "pt-BR"), {
+  return new Intl.DateTimeFormat(tagDeIdioma(idioma ?? "en"), {
     dateStyle: "short",
     timeStyle: "short",
     timeZone: FUSO_PADRAO,

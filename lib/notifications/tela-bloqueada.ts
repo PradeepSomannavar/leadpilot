@@ -15,7 +15,7 @@ import { conteudoNaTelaBloqueada, type ConteudoNaTelaBloqueada } from "@/lib/sch
 
 import type { PushPayload } from "./push_payload";
 
-export const TITULO_NEUTRO = "Novo aviso";
+export const TITULO_NEUTRO = "New alert";
 
 export type AvisoNaTela = { title: string; body: string; tag?: string; href?: string; icon?: string };
 

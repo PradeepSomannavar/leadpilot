@@ -160,7 +160,7 @@ describe("signUp — o plano do cadastro com a cobrança ligada", () => {
         is: vi.fn((col: keyof LinhaDePlano, v: unknown) => { filtradas = filtradas.filter((l) => l[col] === v); return q; }),
         eq: vi.fn((col: keyof LinhaDePlano, v: unknown) => { filtradas = filtradas.filter((l) => l[col] === v); return q; }),
         order: vi.fn(async () => (p.erro ? { data: null, error: { code: "57014" } } : {
-          data: filtradas.map(({ id }) => ({ id, nome: "Plano", preco_cents: 4990, intervalo: "mes", trial_dias: 0 })), error: null,
+          data: filtradas.map(({ id }) => ({ id, nome: "Plan", preco_cents: 4990, intervalo: "mes", trial_dias: 0 })), error: null,
         })),
         maybeSingle: vi.fn(async () => ({ data: filtradas[0] ? { id: filtradas[0].id } : null, error: null })),
       };

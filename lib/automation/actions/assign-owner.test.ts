@@ -32,7 +32,7 @@ function ctx(admin: ReturnType<typeof adminFalso>, lead: { id: string } | null =
     admin: admin as unknown as ActionCtx["admin"],
     organizationId: "org-1",
     ruleId: "rule-1",
-    ruleName: "Regra",
+    ruleName: "Rule",
     requestId: "evt-1",
     event: {
       id: "evt-1",

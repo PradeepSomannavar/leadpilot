@@ -95,7 +95,7 @@ async function montarCasos(): Promise<Record<string, Caso>> {
     { chave: "A", leads: 1, acao: `Enviar o orçamento do protocolo (${RUN}/A)` },
     { chave: "C", leads: 1, acao: `Ligar para confirmar o horário (${RUN}/C)` },
     { chave: "D", leads: 2, acao: `Confirmar qual negócio seguir (${RUN}/D)` },
-    { chave: "E", leads: 1, acao: `Mandar o contrato versão UM (${RUN}/E)` },
+    { chave: "AND", leads: 1, acao: `Mandar o contrato versão UM (${RUN}/E)` },
     { chave: "N", leads: 1, acao: null },
   ];
 
@@ -232,7 +232,7 @@ async function botoesDoCard(card: Locator): Promise<string[]> {
   const n = await botoes.count();
   const nomes: string[] = [];
   for (let i = 0; i < n; i++) {
-    nomes.push((await nomeAcessivel(botoes.nth(i))) || "(sem nome)");
+    nomes.push((await nomeAcessivel(botoes.nth(i))) || "(no name)");
   }
   return nomes;
 }
@@ -702,13 +702,13 @@ async function main(): Promise<void> {
         "14.b",
         "faixa reservada NÃO AFIRMA ausência — e o card no estado normal não está vazio",
         !AFIRMA_AUSENCIA.test(faixaN.texto) && alturaIgual && temEstagio,
-        `faixa: "${faixaN.texto || "(sem texto)"}" · ${Math.round(faixaN.altura)}px vs ` +
+        `faixa: "${faixaN.texto || "(no text)"}" · ${Math.round(faixaN.altura)}px vs ` +
           `${Math.round(faixaA.altura)}px no card com proposta (igual=${alturaIgual}) · ` +
           `rodapé com estágio=${temEstagio}`,
       );
       const semDecisao =
         !botoesN.some((b) => APROVAR.test(b)) &&
-        !botoesN.some((b) => IGNORAR.test(b) && b !== "(sem nome)");
+        !botoesN.some((b) => IGNORAR.test(b) && b !== "(no name)");
       record(
         "14.c",
         "card sem proposta NÃO tem botões de decisão",

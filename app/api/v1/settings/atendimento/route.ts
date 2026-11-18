@@ -68,11 +68,11 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   try {
     corpo = await req.json();
   } catch {
-    return fail("validation_failed", t("Corpo inválido."), 422, { requestId });
+    return fail("validation_failed", t("Invalid body."), 422, { requestId });
   }
   const parsed = patchSchema.safeParse(corpo);
   if (!parsed.success) {
-    return fail("validation_failed", t("Configuração inválida."), 422, {
+    return fail("validation_failed", t("Invalid configuration."), 422, {
       details: parsed.error.flatten().fieldErrors as Record<string, unknown>,
       requestId,
     });

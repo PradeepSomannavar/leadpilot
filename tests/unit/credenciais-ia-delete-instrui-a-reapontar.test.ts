@@ -66,7 +66,7 @@ const cred = {
   id,
   organization_id: org,
   provider: "anthropic",
-  label: "Produção",
+  label: "Production",
   api_key_last4: "abcd",
 };
 
@@ -81,7 +81,7 @@ function versao(over: {
     credential_id: id,
     version_number: over.version_number ?? 1,
     status: over.status ?? "draft",
-    ai_agents: { id: "a1", name: over.nome ?? "Atendimento", archived_at: null, published_version_id: null },
+    ai_agents: { id: "a1", name: over.nome ?? "Support", archived_at: null, published_version_id: null },
   };
 }
 
@@ -96,7 +96,7 @@ beforeEach(() => {
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
     org: { orgId: org, role: "admin", name: "Org" },
-    user: { id: "actor", idioma: "pt-BR" },
+    user: { id: "actor", idioma: "en" },
   } as Awaited<ReturnType<typeof requireRole>>);
 });
 
@@ -139,7 +139,7 @@ describe("DELETE /api/v1/ai/credentials/:id instrui a repontar", () => {
         "ai_agent_versions:select": {
           data: [
             versao({ id: "v3", version_number: 3, status: "superseded", nome: "Triagem" }),
-            versao({ id: "v2", version_number: 2, status: "draft", nome: "Atendimento" }),
+            versao({ id: "v2", version_number: 2, status: "draft", nome: "Support" }),
           ],
           error: null,
         },

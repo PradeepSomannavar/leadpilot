@@ -201,11 +201,6 @@ describe("os registros da conta são a referência", () => {
 });
 
 describe("DMARC e estado oficial permanecem separados", () => {
-  it("a explicação derivada do DNS possui tradução, sem usar o domínio como chave", () => {
-    const r = linha("mx", []);
-    expect(r.problema).toBeTruthy();
-    expect(traduzir(r.problema!, "es")).not.toBe(r.problema);
-  });
   function diagnostico(dmarcTxt: RespostasDns["dmarcTxt"]) {
     return diagnosticarDominioDeEnvio(dominioOficial(), respostasBoas({ dmarcTxt }), AGORA)!;
   }

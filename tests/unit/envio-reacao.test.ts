@@ -60,8 +60,8 @@ describe("envio de reação", () => {
     expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "message.reaction_sent", organizationId: org, resourceId: id }));
   });
   it.each([
-    ["bloqueou o atendimento (opt-out)", { is_blocked: true }, "Contato bloqueou o atendimento."],
-    ["é pessoal", { is_personal: true }, "Contato marcado como pessoal."],
+    ["bloqueou o atendimento (opt-out)", { is_blocked: true }, "Contact blocked support."],
+    ["é pessoal", { is_personal: true }, "Contact marked as personal."],
   ])("não reage a contato que %s", async (_caso, extra, mensagem) => {
     contato = { ...contatoPadrao, ...extra }; sendReaction.mockClear(); writes.length = 0; audit.mockClear();
     const response = await POST(request("👍"), ctx);

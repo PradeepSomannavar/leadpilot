@@ -29,11 +29,11 @@ vi.mock("@/app/actions/settings/updateTenant", () => ({
 }));
 
 const BASE: TenantInput = {
-  display_name: "Empresa",
+  display_name: "Business",
   legal_name: "Empresa Lda",
   cnpj: null,
   timezone: "Europe/Lisbon",
-  locale: "pt-BR",
+  locale: "en",
   currency: "EUR",
   media_retention_days: 365,
   media_retention_enforced: true,
@@ -52,23 +52,23 @@ function tela(country: string | null, locale: "pt-BR" | "es" = "pt-BR") {
 describe("os rótulos da organização seguem o perfil do país", () => {
   it("Brasil rotula 'Razão social' e 'CNPJ', e nada de rótulo português", () => {
     tela("BR");
-    expect(screen.getByLabelText("Razão social")).toBeTruthy();
+    expect(screen.getByLabelText("Legal name")).toBeTruthy();
     expect(screen.getByLabelText("CNPJ")).toBeTruthy();
-    expect(screen.queryByLabelText("Denominação social")).toBeNull();
+    expect(screen.queryByLabelText("Corporate name")).toBeNull();
     expect(screen.queryByLabelText("NIPC")).toBeNull();
   });
 
   it("Portugal rotula 'Denominação social' e 'NIPC', e nada de rótulo brasileiro", () => {
     tela("PT");
-    expect(screen.getByLabelText("Denominação social")).toBeTruthy();
+    expect(screen.getByLabelText("Corporate name")).toBeTruthy();
     expect(screen.getByLabelText("NIPC")).toBeTruthy();
-    expect(screen.queryByLabelText("Razão social")).toBeNull();
+    expect(screen.queryByLabelText("Legal name")).toBeNull();
     expect(screen.queryByLabelText("CNPJ")).toBeNull();
   });
 
   it("país vazio (a coluna nula) vale Brasil — o mesmo degrau do resto do perfil", () => {
     tela(null);
-    expect(screen.getByLabelText("Razão social")).toBeTruthy();
+    expect(screen.getByLabelText("Legal name")).toBeTruthy();
     expect(screen.getByLabelText("CNPJ")).toBeTruthy();
   });
 

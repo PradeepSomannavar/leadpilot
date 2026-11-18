@@ -118,7 +118,7 @@ describe("ondeOModuloAparece: a tela pode dizer o que ligar vai mudar", () => {
     const onde = ondeOModuloAparece("crm_b2b");
     expect(onde.map((p) => p.href)).toEqual(["/app/companies", "/app/people", "/app/imports"]);
     expect(onde.every((p) => p.grupo === "CRM")).toBe(true);
-    expect(onde[0]!.label).toBe("Empresas");
+    expect(onde[0]!.label).toBe("Companies");
   });
 
   it("módulo SEM porta no CRM devolve lista vazia — e não um palpite", () => {
@@ -194,8 +194,8 @@ describe("o grupo é o que está NA TELA, não o rótulo do modelo de dados", ()
   it("⭐ porta que mora no hub declara o passo do hub", () => {
     const onde = ondeOModuloAparece("crm_b2b");
     expect(onde[0]!.grupo).toBe("CRM");
-    expect(onde[0]!.hub).toBe("Ver tudo em CRM");
-    expect(onde[0]!.label).toBe("Empresas");
+    expect(onde[0]!.hub).toBe("See all in CRM");
+    expect(onde[0]!.label).toBe("Companies");
   });
 
   it("⭐ grupo do RODAPÉ não ganha passo extra: o rodapé já É o hub", () => {
@@ -203,9 +203,9 @@ describe("o grupo é o que está NA TELA, não o rótulo do modelo de dados", ()
     // primeiro passo e não há um segundo. Dizer "Configurações › Configurações › Dados externos"
     // seria inventar um clique que não existe.
     const onde = ondeOModuloAparece("banco_externo");
-    expect(onde[0]!.grupo).toBe("Configurações");
+    expect(onde[0]!.grupo).toBe("Settings");
     expect(onde[0]!.hub).toBeUndefined();
-    expect(onde[0]!.label).toBe("Dados externos");
+    expect(onde[0]!.label).toBe("External data");
   });
 
   it("toda porta de módulo é de hub hoje — se alguma subir ao menu, este caso avisa", () => {
@@ -215,7 +215,7 @@ describe("o grupo é o que está NA TELA, não o rótulo do modelo de dados", ()
     const semHub = MODULOS_OPCIONAIS.flatMap((m) => ondeOModuloAparece(m)).filter((p) => !p.hub);
     // As de `organizacao` (rodapé) não têm `hub`; todas as outras têm.
     expect(comHub.length).toBeGreaterThan(0);
-    expect(semHub.every((p) => p.grupo === "Configurações")).toBe(true);
+    expect(semHub.every((p) => p.grupo === "Settings")).toBe(true);
   });
 
   it("⭐ grupo do rodapé: diz 'Configurações', que é o que o menu escreve", () => {
@@ -223,14 +223,14 @@ describe("o grupo é o que está NA TELA, não o rótulo do modelo de dados", ()
     // `GRUPO_NO_RODAPE`: o Sidebar o desenha mostrando só o hub ("Configurações").
     // A palavra "Organização" não aparece na tela — mandar procurar por ela é
     // instrução errada com ar de certeza.
-    expect(ondeOModuloAparece("banco_externo")[0]!.grupo).toBe("Configurações");
-    expect(ondeOModuloAparece("propostas")[0]!.grupo).toBe("Configurações");
+    expect(ondeOModuloAparece("banco_externo")[0]!.grupo).toBe("Settings");
+    expect(ondeOModuloAparece("propostas")[0]!.grupo).toBe("Settings");
   });
 
   it("os outros grupos seguem pelo próprio rótulo (controle)", () => {
     expect(ondeOModuloAparece("crm_b2b")[0]!.grupo).toBe("CRM");
-    expect(ondeOModuloAparece("fluxos_atendimento")[0]!.grupo).toBe("Agente de IA");
-    expect(ondeOModuloAparece("honorarios")[0]!.grupo).toBe("Análise");
+    expect(ondeOModuloAparece("fluxos_atendimento")[0]!.grupo).toBe("AI agent");
+    expect(ondeOModuloAparece("honorarios")[0]!.grupo).toBe("Analytics");
   });
 });
 
@@ -367,9 +367,9 @@ describe("nenhum caminho de menu é escrito à mão", () => {
   it("⭐ o painel do login por assinatura declara o caminho DERIVADO, com o passo do hub", () => {
     const onde = caminhoDaPorta("/app/ai/credentials");
     expect(onde).not.toBeNull();
-    expect(onde!.grupo).toBe("Agente de IA");
-    expect(onde!.hub).toBe("Ver tudo em IA");
-    expect(onde!.label).toBe("Credenciais");
+    expect(onde!.grupo).toBe("AI agent");
+    expect(onde!.hub).toBe("See all in AI");
+    expect(onde!.label).toBe("Credentials");
   });
 
   it("⭐ nenhum texto de `foraDoMenu` contém `›` — caminho ali seria escrito à mão", () => {

@@ -39,8 +39,8 @@ describe("/legal/privacy — seção dos dados do Google", () => {
     const texto = container.textContent ?? "";
 
     expect(container.querySelector("#dados-do-google")).not.toBeNull();
-    expect(texto).toContain("9. Dados do Google (Agenda, Meet e Google Ads)");
-    expect(texto).toContain("Google Agenda:");
+    expect(texto).toContain("9. Google data (Calendar, Meet and Google Ads)");
+    expect(texto).toContain("Google Calendar:");
     expect(texto).toContain("O sistema não lê e-mails");
     expect(texto).toContain("Google Meet:");
     expect(texto).toContain("espaços de reunião do Google Meet");
@@ -60,14 +60,14 @@ describe("/legal/privacy — seção dos dados do Google", () => {
     const { container } = render(await PrivacyPage());
     const titulos = Array.from(container.querySelectorAll("h2")).map((h) => h.textContent);
     expect(titulos.slice(0, 8)).toEqual([
-      "1. Quem é o controlador",
-      "2. Que dados são tratados",
-      "3. Para que são usados",
-      "4. Com quem são compartilhados",
-      "5. Por quanto tempo",
-      "6. Seus direitos",
-      "7. Segurança",
-      "8. Encarregado e contato",
+      "1. Who is the data controller",
+      "2. What data is processed",
+      "3. What they're used for",
+      "4. Who they're shared with",
+      "5. For how long",
+      "6. Your rights",
+      "7. Security",
+      "8. Data protection officer and contact",
     ]);
   });
 });

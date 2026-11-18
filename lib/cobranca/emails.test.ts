@@ -41,7 +41,7 @@ beforeEach(() => {
 describe("enviarAvisoAosAdmins", () => {
   it("⭐ um e-mail por admin ativo da empresa, com o link de pagamento no botão", async () => {
     const { admin, banco } = montar(() => ({ data: [{ user_id: "ana" }, { user_id: "bia" }] }));
-    await enviarAvisoAosAdmins(admin, { id: ORG, idioma: "pt-BR" }, TEXTO, "https://invoice.stripe.com/i/x");
+    await enviarAvisoAosAdmins(admin, { id: ORG, idioma: "en" }, TEXTO, "https://invoice.stripe.com/i/x");
     expect(filtros(banco.cadeias[0]!)).toEqual([
       ["eq", "organization_id", ORG],
       ["eq", "role", "admin"],
@@ -55,27 +55,27 @@ describe("enviarAvisoAosAdmins", () => {
 
   it("sem link de pagamento, o botão abre Plano e cobrança", async () => {
     const { admin } = montar(() => ({ data: [{ user_id: "ana" }] }));
-    await enviarAvisoAosAdmins(admin, { id: ORG, idioma: "pt-BR" }, TEXTO, null);
+    await enviarAvisoAosAdmins(admin, { id: ORG, idioma: "en" }, TEXTO, null);
     expect(h.enviar.mock.calls[0]?.[0].html).toContain('href="https://crm.exemplo.com/app/settings/billing"');
   });
 
   it("⭐ SMTP recusou: não lança, registra sem o endereço", async () => {
     h.enviar.mockResolvedValue({ ok: false, error: "sender_rejected", via: "smtp" });
     const { admin } = montar(() => ({ data: [{ user_id: "ana" }] }));
-    await expect(enviarAvisoAosAdmins(admin, { id: ORG, idioma: "pt-BR" }, TEXTO, null)).resolves.toBeUndefined();
+    await expect(enviarAvisoAosAdmins(admin, { id: ORG, idioma: "en" }, TEXTO, null)).resolves.toBeUndefined();
     expect(h.aviso).toHaveBeenCalledWith("cobranca.email_nao_saiu", { organization_id: ORG, erro: "sender_rejected", via: "smtp" });
     expect(JSON.stringify(h.aviso.mock.calls)).not.toContain("@exemplo.com");
   });
 
   it("o Auth falhou na leitura de um admin: os outros recebem mesmo assim (melhor esforço)", async () => {
     const { admin } = montar(() => ({ data: [{ user_id: "ana" }, { user_id: "bia" }] }), { authFalhaPara: ["ana"] });
-    await enviarAvisoAosAdmins(admin, { id: ORG, idioma: "pt-BR" }, TEXTO, null);
+    await enviarAvisoAosAdmins(admin, { id: ORG, idioma: "en" }, TEXTO, null);
     expect(h.enviar.mock.calls.map((c) => c[0].to)).toEqual(["bia@exemplo.com"]);
   });
 
   it("leitura dos admins falhou: não lança e não envia", async () => {
     const { admin } = montar(() => ({ error: { code: "57014", message: "timeout" } }));
-    await expect(enviarAvisoAosAdmins(admin, { id: ORG, idioma: "pt-BR" }, TEXTO, null)).resolves.toBeUndefined();
+    await expect(enviarAvisoAosAdmins(admin, { id: ORG, idioma: "en" }, TEXTO, null)).resolves.toBeUndefined();
     expect(h.enviar).not.toHaveBeenCalled();
   });
 });
@@ -115,7 +115,7 @@ describe("emailDoAdminDaEmpresa (o e-mail do cliente quando o dono gera o link)"
     const { admin } = comDonos([], (c) => (valorDoFiltro(c, "eq", "provisional_until_handover") === false ? [] : ["dono"]));
     expect(await emailDoAdminDaEmpresa(admin, ORG)).toBeNull();
     // Os avisos da régua seguem chegando ao dono provisório.
-    await enviarAvisoAosAdmins(admin, { id: ORG, idioma: "pt-BR" }, TEXTO, null);
+    await enviarAvisoAosAdmins(admin, { id: ORG, idioma: "en" }, TEXTO, null);
     expect(h.enviar.mock.calls.map((c) => c[0].to)).toEqual(["dono@exemplo.com"]);
   });
 

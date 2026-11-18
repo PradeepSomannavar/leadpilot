@@ -362,7 +362,7 @@ describe("(e) remarcar", () => {
       remarcar: true,
     });
     const preparo = await outputDe("call-p");
-    expect(preparo).toContain("Remarcar");
+    expect(preparo).toContain("Reschedule");
     expect(preparo).not.toMatch(UUID);
 
     const codigo = /prep-\d+/.exec(preparo)?.[0];

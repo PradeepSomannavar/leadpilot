@@ -48,7 +48,7 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .eq("organization_id", activeOrg.orgId)
     .maybeSingle();
   if (error) return fail("internal_error", error.message, 500, { requestId });
-  if (!data) return fail("not_found", t("Fluxo não encontrado."), 404, { requestId });
+  if (!data) return fail("not_found", t("Flow not found."), 404, { requestId });
 
   // Linhagem de versions (Task 6.2 — builder): o PublishBar precisa saber se
   // existe versão anterior pra habilitar Rollback. `.limit()` deliberadamente
@@ -102,12 +102,12 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   try {
     raw = await req.json();
   } catch {
-    return fail("invalid_request", t("Body JSON inválido."), 400, { requestId });
+    return fail("invalid_request", t("Invalid JSON body."), 400, { requestId });
   }
 
   const parsed = patchFollowupFlowSchema.safeParse(raw);
   if (!parsed.success) {
-    return fail("validation_failed", t("Campos inválidos."), 422, {
+    return fail("validation_failed", t("Invalid fields."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });
@@ -121,7 +121,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
     .eq("organization_id", activeOrg.orgId)
     .maybeSingle();
   if (fetchErr) return fail("internal_error", fetchErr.message, 500, { requestId });
-  if (!existing) return fail("not_found", t("Fluxo não encontrado."), 404, { requestId });
+  if (!existing) return fail("not_found", t("Flow not found."), 404, { requestId });
 
   const patch = parsed.data;
   if (Object.keys(patch).length === 0) {
@@ -149,14 +149,14 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
 
   if (updErr || !updated) {
     if (updErr?.code === "23505") {
-      return fail("conflict", t("Já existe um fluxo com este nome."), 409, { requestId });
+      return fail("conflict", t("A flow with this name already exists."), 409, { requestId });
     }
     // O banco recusa gatilho de relógio em roteiro de atendimento (0394,
     // `followup_flow_pointers_roteiro_so_manual`): ele começa na conversa.
     if (updErr?.code === "23514") {
       return fail(
         "validation_failed",
-        t("Roteiro de atendimento começa por palavra-gatilho ou pelo roteador, não por gatilho de follow-up."),
+        t("The support script starts with a trigger word or the router, not a follow-up trigger."),
         422,
         { requestId },
       );
@@ -202,7 +202,7 @@ export async function DELETE(_req: NextRequest, ctx: RouteCtx): Promise<Response
     .eq("organization_id", activeOrg.orgId)
     .maybeSingle();
   if (fetchErr) return fail("internal_error", fetchErr.message, 500, { requestId });
-  if (!existing) return fail("not_found", t("Fluxo não encontrado."), 404, { requestId });
+  if (!existing) return fail("not_found", t("Flow not found."), 404, { requestId });
 
   // Enrollment referencia version_id; pointer referencia active_version_id.
   // Soltar o relógio nessa ordem evita 23503 no Postgres.

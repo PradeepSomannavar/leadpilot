@@ -52,7 +52,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const params = Object.fromEntries(new URL(req.url).searchParams.entries());
   const parsed = listarCampanhasSchema.safeParse(params);
   if (!parsed.success) {
-    return fail("validation_failed", t("Query inválida."), 422, {
+    return fail("validation_failed", t("Invalid query."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });
@@ -71,7 +71,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   if (q.status) query = query.eq("status", q.status);
   if (q.cursor) {
     const c = decodificarCursor(q.cursor);
-    if (!c) return fail("invalid_cursor", t("Cursor inválido."), 400, { requestId });
+    if (!c) return fail("invalid_cursor", t("Invalid cursor."), 400, { requestId });
     query = query.or(`created_at.lt.${c.created_at},and(created_at.eq.${c.created_at},id.lt.${c.id})`);
   }
 
@@ -104,7 +104,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const parsed = criarCampanhaSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return fail("validation_failed", t("Dados inválidos."), 422, {
+    return fail("validation_failed", t("Invalid data."), 422, {
       requestId,
       details: parsed.error.flatten().fieldErrors as Record<string, unknown>,
     });

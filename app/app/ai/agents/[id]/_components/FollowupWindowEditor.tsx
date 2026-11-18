@@ -55,19 +55,19 @@ export function FollowupWindowEditor({ value, onChange, disabled }: Props) {
     // Literais de propósito: o gate de espanhol enxerga cada chave usada.
     switch (day) {
       case 0:
-        return t("Dom");
+        return t("Sun");
       case 1:
-        return t("Seg");
+        return t("Mon");
       case 2:
-        return t("Ter");
+        return t("Tue");
       case 3:
-        return t("Qua");
+        return t("Wed");
       case 4:
-        return t("Qui");
+        return t("Thu");
       case 5:
-        return t("Sex");
+        return t("Fri");
       case 6:
-        return t("Sáb");
+        return t("Sat");
       default:
         return "";
     }
@@ -83,7 +83,7 @@ export function FollowupWindowEditor({ value, onChange, disabled }: Props) {
           disabled={disabled}
         />
         <Label htmlFor="followup_window_enabled">
-          {t("Só enviar follow-up nestes horários")}
+          {t("Only send follow-ups during these hours")}
         </Label>
       </div>
 
@@ -91,7 +91,7 @@ export function FollowupWindowEditor({ value, onChange, disabled }: Props) {
         <div className="space-y-2">
           <div className="grid grid-cols-2 gap-2">
             <div className="space-y-1">
-              <Label htmlFor="followup_window_start">{t("Início")}</Label>
+              <Label htmlFor="followup_window_start">{t("Start")}</Label>
               <Input
                 id="followup_window_start"
                 type="time"
@@ -102,7 +102,7 @@ export function FollowupWindowEditor({ value, onChange, disabled }: Props) {
               />
             </div>
             <div className="space-y-1">
-              <Label htmlFor="followup_window_end">{t("Fim")}</Label>
+              <Label htmlFor="followup_window_end">{t("End")}</Label>
               <Input
                 id="followup_window_end"
                 type="time"
@@ -114,11 +114,11 @@ export function FollowupWindowEditor({ value, onChange, disabled }: Props) {
             </div>
           </div>
           {invalidRange ? (
-            <p className="text-xs text-destructive">{t("Campo inválido.")}</p>
+            <p className="text-xs text-destructive">{t("Invalid field.")}</p>
           ) : null}
 
           <div>
-            <Label className="mb-1 block">{t("Dias")}</Label>
+            <Label className="mb-1 block">{t("Days")}</Label>
             <div className="flex flex-wrap gap-1">
               {WEEKDAYS.map((day) => {
                 const active = value.weekdays.includes(day);

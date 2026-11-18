@@ -32,7 +32,7 @@ export function MoveLeadNode({ id, data, selected }: NodeProps<RFNode>) {
     etapa?.isPerda === true
       ? motivo
         ? `${base} · ${t(rotuloDoMotivoDePerda(motivo))}`
-        : `${base} · ${t("falta o motivo da perda")}`
+        : `${base} · ${t("missing the loss reason")}`
       : base;
   return (
     <NodeCard

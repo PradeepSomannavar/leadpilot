@@ -56,7 +56,7 @@ function rotuloDaOpcao(campo: CustomFieldDef, valor: unknown): string {
 export function valorLegivel(campo: CustomFieldDef, valor: unknown): string | null {
   if (valor === null || valor === undefined) return null;
   if (campo.type === 'file') return null;
-  if (campo.type === 'boolean') return valor === true ? 'Sim' : valor === false ? 'Não' : null;
+  if (campo.type === 'boolean') return valor === true ? 'Yes' : valor === false ? 'No' : null;
   if (Array.isArray(valor)) {
     const itens = valor.filter((v) => v !== null && v !== undefined && String(v).trim() !== '');
     return itens.length === 0 ? null : itens.map((v) => rotuloDaOpcao(campo, v)).join(', ');

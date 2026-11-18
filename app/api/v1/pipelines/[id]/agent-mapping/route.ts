@@ -191,7 +191,7 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   try {
     const funil = await lerFunil(supabase, authz.org.orgId, pipelineId);
-    if (!funil) return fail("not_found", t("Funil não encontrado."), 404, { requestId });
+    if (!funil) return fail("not_found", t("Pipeline not found."), 404, { requestId });
     // #3603 — uma consulta só para o funil inteiro (não uma por etapa). Falha
     // aqui NÃO derruba a leitura do mapeamento: a resposta sai sem `fluxos` e a
     // tela omite a linha em vez de afirmar «nenhum fluxo».
@@ -223,14 +223,14 @@ export async function PUT(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   try {
     json = await req.json();
   } catch {
-    return fail("invalid_request", t("Corpo não é JSON válido."), 400, { requestId });
+    return fail("invalid_request", t("Body is not valid JSON."), 400, { requestId });
   }
 
   const parsed = bodySchema.safeParse(json);
   if (!parsed.success) {
     return fail(
       "validation_failed",
-      t("Envie o mapeamento completo dos sete passos do atendimento."),
+      t("Send the full mapping of the seven support steps."),
       422,
       { requestId, details: parsed.error.flatten() },
     );
@@ -246,7 +246,7 @@ export async function PUT(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   }
   // Pipeline de outra org morre AQUI, antes de qualquer escrita: responder 404
   // depois de gravar seria pior que responder 200.
-  if (!funil) return fail("not_found", t("Funil não encontrado."), 404, { requestId });
+  if (!funil) return fail("not_found", t("Pipeline not found."), 404, { requestId });
 
   const { mapeamento } = parsed.data;
 
@@ -317,7 +317,7 @@ export async function PUT(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   // inclusive se um update parcial deixou o funil diferente do mapa enviado.
   try {
     const depois = await lerFunil(supabase, orgId, pipelineId);
-    if (!depois) return fail("not_found", t("Funil não encontrado."), 404, { requestId });
+    if (!depois) return fail("not_found", t("Pipeline not found."), 404, { requestId });
     // #3603 — a resposta do PUT SUBSTITUI o cache da tela, então ela carrega a
     // lista de fluxos igual ao GET: sem isso, salvar o mapeamento faria a linha
     // dos fluxos sumir até o próximo recarregamento.

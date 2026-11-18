@@ -43,10 +43,10 @@ export function RankingsDeNegociosGanhos({ de, ate }: { de: string; ate: string 
   const moldura = (conteudo: ReactNode) => (
     <section data-testid="rankings-de-negocios-ganhos" className="flex flex-col gap-3">
       <div>
-        <h2 className="text-base font-semibold">{t("Negócios ganhos")}</h2>
+        <h2 className="text-base font-semibold">{t("Deals won")}</h2>
         <p className="text-xs text-text-muted">
           {t(
-            "Estes dois rankings somam os negócios marcados como ganhos no período — não as comandas dos números acima.",
+            "These two rankings add up the deals marked as won in the period — not the tabs in the numbers above.",
           )}
         </p>
       </div>
@@ -54,48 +54,48 @@ export function RankingsDeNegociosGanhos({ de, ate }: { de: string; ate: string 
     </section>
   );
 
-  if (isLoading) return moldura(<p className="text-sm text-text-muted">{t("Carregando…")}</p>);
+  if (isLoading) return moldura(<p className="text-sm text-text-muted">{t("Loading…")}</p>);
 
   if (isError || !relatorio) {
-    return moldura(<p className="text-sm text-danger">{t("Erro ao carregar o relatório.")}</p>);
+    return moldura(<p className="text-sm text-danger">{t("Error loading the report.")}</p>);
   }
 
   if (relatorio.sem_dados) {
     return moldura(
-      <p className="text-sm text-text-muted">{t("Nenhum negócio ganho no período.")}</p>,
+      <p className="text-sm text-text-muted">{t("No deals won in the period.")}</p>,
     );
   }
 
   const avisos: string[] = [];
   if (relatorio.truncado) {
     avisos.push(
-      t("Os números são um piso: a leitura foi interrompida antes do fim do período."),
+      t("The numbers are a floor: reading was interrupted before the end of the period."),
     );
   }
   if (relatorio.negocios_sem_valor > 0) {
     avisos.push(
-      `${relatorio.negocios_sem_valor} ${t("negócio(s) sem valor preenchido somam zero — valor ausente, não venda de zero.")}`,
+      `${relatorio.negocios_sem_valor} ${t("deal(s) without a value filled in count as zero — a missing value, not a zero sale.")}`,
     );
   }
   if (relatorio.excluidos.outra_moeda > 0) {
     avisos.push(
-      `${relatorio.excluidos.outra_moeda} ${t("negócio(s) em outra moeda ficaram fora: o painel soma na moeda da empresa e não converte.")}`,
+      `${relatorio.excluidos.outra_moeda} ${t("deal(s) in another currency were left out: the panel adds up in the company's currency and doesn't convert.")}`,
     );
   }
   if (relatorio.excluidos.sem_data_de_ganho > 0) {
     avisos.push(
-      `${relatorio.excluidos.sem_data_de_ganho} ${t("negócio(s) ganho(s) sem data de fechamento não entram em nenhum recorte de período.")}`,
+      `${relatorio.excluidos.sem_data_de_ganho} ${t("won deal(s) without a close date aren't included in any period slice.")}`,
     );
   }
   if (relatorio.negocios_sem_contato > 0) {
     avisos.push(
-      `${relatorio.negocios_sem_contato} ${t("negócio(s) ganho(s) sem contato não entram no ranking de clientes.")}`,
+      `${relatorio.negocios_sem_contato} ${t("won deal(s) without a contact aren't included in the customer ranking.")}`,
     );
   }
 
   const nomeDoContato = (contactId: string) => {
     const contato = relatorio.contatos[contactId] ?? null;
-    if (!contato) return t("Contato");
+    if (!contato) return t("Contact");
     return rotuloDoContato(
       { display_name: contato.display_name, name: contato.name, phone_number: contato.phone_number },
       t,
@@ -107,20 +107,20 @@ export function RankingsDeNegociosGanhos({ de, ate }: { de: string; ate: string 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">{t("Tags que mais vendem")}</CardTitle>
+            <CardTitle className="text-base">{t("Top-selling tags")}</CardTitle>
           </CardHeader>
           <CardContent>
             {relatorio.tags.length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                {t("Nenhum negócio ganho no período tem tag.")}
+                {t("No deal won in the period has a tag.")}
               </p>
             ) : (
               <Table>
                 <TableHeader>
                   <TableRow>
                     <TableHead>{t("Tag")}</TableHead>
-                    <TableHead className="text-right">{t("Negócios")}</TableHead>
-                    <TableHead className="text-right">{t("Valor")}</TableHead>
+                    <TableHead className="text-right">{t("Deals")}</TableHead>
+                    <TableHead className="text-right">{t("Value")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -141,20 +141,20 @@ export function RankingsDeNegociosGanhos({ de, ate }: { de: string; ate: string 
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">{t("Clientes que mais compram")}</CardTitle>
+            <CardTitle className="text-base">{t("Top-buying customers")}</CardTitle>
           </CardHeader>
           <CardContent>
             {relatorio.clientes.length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                {t("Nenhum negócio ganho no período tem contato.")}
+                {t("No deal won in the period has a contact.")}
               </p>
             ) : (
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>{t("Cliente")}</TableHead>
-                    <TableHead className="text-right">{t("Negócios")}</TableHead>
-                    <TableHead className="text-right">{t("Valor")}</TableHead>
+                    <TableHead>{t("Client")}</TableHead>
+                    <TableHead className="text-right">{t("Deals")}</TableHead>
+                    <TableHead className="text-right">{t("Value")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>

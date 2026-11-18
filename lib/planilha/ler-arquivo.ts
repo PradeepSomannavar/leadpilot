@@ -62,7 +62,7 @@ export async function parseImportFile(
   }
   if (isXlsxFilename(filename)) return parseXlsx(bytes, maxLinhas);
   if (isCsvFilename(filename)) return parseCsvBytes(bytes, maxLinhas);
-  return { ok: false, error: "Formato não suportado — envie .csv ou .xlsx." };
+  return { ok: false, error: "Unsupported format — upload a .csv or .xlsx." };
 }
 
 /** Cabeçalho + linhas, cada linha aparada ou completada até a largura do cabeçalho. */

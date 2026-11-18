@@ -49,7 +49,7 @@ function envelope(phoneNumberId: string, wabaId = "WABA"): string {
             value: {
               messaging_product: "whatsapp",
               metadata: { display_phone_number: "5531900000000", phone_number_id: phoneNumberId },
-              contacts: [{ profile: { name: "Cliente" }, wa_id: "5531999998888" }],
+              contacts: [{ profile: { name: "Client" }, wa_id: "5531999998888" }],
               messages: [
                 { from: "5531999998888", id: `wamid.${phoneNumberId}`, timestamp: TS, type: "text", text: { body: "oi" } },
               ],

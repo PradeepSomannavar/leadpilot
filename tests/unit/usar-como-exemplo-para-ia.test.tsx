@@ -62,8 +62,8 @@ const { ConversationListItem } = await import("@/components/inbox/ConversationLi
 
 const ROTA = `/api/v1/conversations/${conversaDeExemplo.conversation.id}/usable-for-rag`;
 
-const ROTULO_MARCAR = "Usar como exemplo para a IA";
-const ROTULO_DESMARCAR = "Deixar de usar como exemplo";
+const ROTULO_MARCAR = "Use as an example for the AI";
+const ROTULO_DESMARCAR = "Stop using as an example";
 
 function comExemplo(usable: boolean): ConversationWithContact {
   return { ...conversaDeExemplo.conversation, usable_for_rag: usable };
@@ -148,7 +148,7 @@ describe("o selo da conversa marcada (#3006)", () => {
   it("marcada mostra o selo", () => {
     montarLinha(comExemplo(true));
     const selo = screen.getByTestId("selo-exemplo-ia");
-    expect(selo).toHaveTextContent("Exemplo para a IA");
+    expect(selo).toHaveTextContent("AI example");
   });
 
   it("não marcada não mostra selo nenhum", () => {
@@ -189,6 +189,6 @@ describe("quem só lê vê o selo e não o controle (#3006)", () => {
   it("sem `podeMarcarExemplo` a lista não monta o botão, e o selo continua", () => {
     montarLista(comExemplo(true), false);
     expect(screen.queryByTestId(`exemplo-ia-${conversaDeExemplo.conversation.id}`)).toBeNull();
-    expect(screen.getByTestId("selo-exemplo-ia")).toHaveTextContent("Exemplo para a IA");
+    expect(screen.getByTestId("selo-exemplo-ia")).toHaveTextContent("AI example");
   });
 });

@@ -290,7 +290,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         : {},
   );
   if (!parsed.success) {
-    return fail("validation_failed", t("Faltam nome, idioma ou conteúdo."), 422, { requestId });
+    return fail("validation_failed", t("Missing name, language, or content."), 422, { requestId });
   }
   const corpo = parsed.data;
 
@@ -336,7 +336,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     // oficial ele é o `phone_number_id`, e é por ele que a credencial e a WABA
     // são resolvidas. Sem número gravado não há conta a alcançar.
     if (corpo.acao !== "sincronizar" && !sessao.phoneNumberId) {
-      return fail("failed_precondition", t("A conexão oficial não tem número gravado."), 409, {
+      return fail("failed_precondition", t("The official connection has no number saved."), 409, {
         requestId,
       });
     }
@@ -352,16 +352,16 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       // de outra conexão (o parceiro) listado no espelho não pode virar edição —
       // ou apagamento, que é irreversível — na conta oficial.
       if ((await linhasDoModeloNaConexao(createAdminClient(), escopo, corpo)).length === 0) {
-        return fail("not_found", t("Este modelo não é da conta oficial desta conexão."), 404, { requestId });
+        return fail("not_found", t("This template doesn't belong to this connection's official account."), 404, { requestId });
       }
       const gestao = await executarGestao(metaCloudTemplateOps, createAdminClient(), escopo, corpo);
       if (!gestao.ok) {
         // Apagar um modelo em uso faria o passo do follow-up pular e o agente
         // errar o envio, em silêncio. A tela mostra ONDE e pede a confirmação.
-        return fail("template_in_use", t("Este modelo está em uso. Confirme para apagar assim mesmo."), 409, {
+        return fail("template_in_use", t("This template is in use. Confirm to delete it anyway."), 409, {
           requestId,
           details: {
-            usos: gestao.usos.map((u) => `${u.tipo === "fluxo" ? t("Follow-up") : t("Agente")} «${u.nome}»`),
+            usos: gestao.usos.map((u) => `${u.tipo === "fluxo" ? t("Follow-up") : t("Agent")} «${u.nome}»`),
           },
         });
       }
@@ -421,7 +421,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       return fail(
         "forbidden",
         t(
-          "A conta do WhatsApp não permite gerenciar modelos por esta conexão. Falta a permissão whatsapp_business_management no app da Meta.",
+          "The WhatsApp account doesn't allow managing templates through this connection. The whatsapp_business_management permission is missing in the Meta app.",
         ),
         403,
         { requestId },
@@ -432,7 +432,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     if (msg.startsWith("meta_modelo_sem_waba")) {
       return fail(
         "failed_precondition",
-        t("Esta conexão oficial não tem conta do WhatsApp (WABA) gravada. Reconecte o número."),
+        t("This official connection has no WhatsApp account (WABA) saved. Reconnect the number."),
         409,
         { requestId },
       );
@@ -440,7 +440,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     if (msg.startsWith("meta_modelo_sem_credencial")) {
       return fail(
         "failed_precondition",
-        t("Esta conexão oficial não tem token para gerenciar modelos. Reconecte o número."),
+        t("This official connection has no token to manage templates. Reconnect the number."),
         409,
         { requestId },
       );

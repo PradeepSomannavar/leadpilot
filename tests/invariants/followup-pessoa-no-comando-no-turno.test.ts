@@ -50,8 +50,8 @@ const NO = "a1";
 const GRAFO = flowGraphSchema.parse({
   nodes: [
     { id: "t1", type: "trigger", label: "Start", position: { x: 0, y: 0 }, config: {} },
-    { id: NO, type: "action", label: "IA", position: { x: 0, y: 0 }, config: { mode: "ai_message", prompt_hint: "retome" } },
-    { id: "e1", type: "end", label: "Fim", position: { x: 0, y: 0 }, config: { outcome: "converted" } },
+    { id: NO, type: "action", label: "AI", position: { x: 0, y: 0 }, config: { mode: "ai_message", prompt_hint: "retome" } },
+    { id: "e1", type: "end", label: "End", position: { x: 0, y: 0 }, config: { outcome: "converted" } },
   ],
   edges: [
     { id: "t1-a1", source: "t1", target: NO, priority: 0, condition: { type: "always" } },

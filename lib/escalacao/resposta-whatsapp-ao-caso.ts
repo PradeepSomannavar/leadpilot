@@ -249,9 +249,9 @@ async function enviarConfirmacao(
     const decisao = await pacing.decide(entrada.organizationId, entrada.channelSessionId, agora);
     if (!decisao.liberado) return;
     const frases = {
-      accepted: "Recebido. A IA vai seguir com o cliente.",
-      unavailable: "Não consegui: esse caso já foi respondido ou não existe.",
-      malformed: "Formato: RESPONDER <id> <orientação> ou PERGUNTAR <id> <pergunta>.",
+      accepted: "Received. The AI will continue with the customer.",
+      unavailable: "Couldn't do it: this case was already answered or doesn't exist.",
+      malformed: "Format: RESPONDER <id> <guidance> or PERGUNTAR <id> <question>.",
     };
     const { data: idiomaData } = await admin
       .from("organizations")

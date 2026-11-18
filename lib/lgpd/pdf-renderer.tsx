@@ -179,15 +179,15 @@ function encarregado(data: ExportPayload): string {
 // Concluir o processamento do job não comprova envio: ele também pode terminar
 // com um bloqueio. O relatório conserva essa diferença, sem anunciar entrega.
 const deliveryStatus: Record<string, string> = {
-  pending: "Pendente",
-  running: "Em processamento",
+  pending: "Pending",
+  running: "Processing",
   done: "Processamento concluído",
   failed: "Falha no processamento",
   dead: "Tentativas encerradas",
 };
 const noticeStatus: Record<string, string> = {
-  open: "Aberto",
-  resolved: "Resolvido",
+  open: "Open",
+  resolved: "Resolved",
   dismissed: "Dispensado",
 };
 
@@ -240,7 +240,7 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
             {/* A lei vem do PERFIL do país da organização (issue #1033): país
                 sem citação revisada não cita lei nenhuma — citar a errada é
                 pior do que não citar artigo nenhum. */}
-            {`${data.lei_rotulo ?? PADRAO.lei?.rotuloNoDocumento ?? "Base legal"}: `}{data.lei_citada ?? "não declarada (país sem citação revisada)"} ·
+            {`${data.lei_rotulo ?? PADRAO.lei?.rotuloNoDocumento ?? "Legal basis"}: `}{data.lei_citada ?? "não declarada (país sem citação revisada)"} ·
             Solicitação #{shortId}
           </Text>
         </View>
@@ -374,7 +374,7 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
             </View>
             <View style={styles.row}>
               <Text style={styles.label}>Anonimizado:</Text>
-              <Text style={styles.value}>{data.contact.is_anonymized ? "Sim" : "Não"}</Text>
+              <Text style={styles.value}>{data.contact.is_anonymized ? "Yes" : "No"}</Text>
             </View>
           </View>
         ) : null}
@@ -480,7 +480,7 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
             {data.leads.map((l) => (
               <View key={l.id} style={styles.itemBlock}>
                 <Text>
-                  {l.title ?? "(sem título)"} · {l.status} ·{" "}
+                  {l.title ?? "(untitled)"} · {l.status} ·{" "}
                   {fmtMoney(l.value_cents, l.currency)}
                 </Text>
                 <Text style={styles.small}>Criado em {fmtDate(l.created_at)}</Text>
@@ -536,7 +536,7 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
             {data.appointments.map((c) => (
               <View key={c.id} style={styles.itemBlock}>
                 <Text>
-                  {c.title ?? "(sem título)"} · {c.status}
+                  {c.title ?? "(untitled)"} · {c.status}
                   {c.location_details ? ` · ${c.location_details}` : ""}
                 </Text>
                 <Text style={styles.small}>

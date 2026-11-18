@@ -693,7 +693,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
 
   const parsed = corpoDoPatch.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return fail("invalid_body", t("corpo inválido"), 422, { requestId, details: parsed.error.issues });
+    return fail("invalid_body", t("invalid body"), 422, { requestId, details: parsed.error.issues });
   }
   const corpo = parsed.data;
 
@@ -730,9 +730,9 @@ export async function PATCH(req: NextRequest): Promise<Response> {
         "jev_exige_chave_validada",
         corpo.origem === "openrouter"
           ? t(
-              "Para o Jev responder pela OpenRouter, a chave da OpenRouter precisa estar cadastrada e conferida em Credenciais. É a mesma chave que a sua IA de conversa usa.",
+              "For Jev to answer through OpenRouter, the OpenRouter key must be added and verified in Credentials. It's the same key your conversation AI uses.",
             )
-          : t("Para o Jev responder pela TypeSafe, cole a chave dele em Credenciais e espere o teste da chave passar."),
+          : t("For Jev to answer through TypeSafe, paste its key in Credentials and wait for the key test to pass."),
         422,
         { requestId },
       );
@@ -746,7 +746,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
         return fail(
           "jev_exige_aceite",
           t(
-            "Pela OpenRouter, cada mensagem dos clientes vai, uma de cada vez e sem o resto da conversa, para a TypeSafe AI, pela OpenRouter, nos Estados Unidos. Para trocar, confirme que você está de acordo.",
+            "Through OpenRouter, each customer message goes, one at a time and without the rest of the conversation, to TypeSafe AI, through OpenRouter, in the United States. To switch, confirm that you agree.",
           ),
           422,
           { requestId },
@@ -795,7 +795,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
     if (credencialEmUsoPeloJev(creds ?? [], atual.origem) === null) {
       return fail(
         "jev_exige_chave_validada",
-        t("Para ligar o Jev, cole a chave dele em Credenciais e espere o teste da chave passar."),
+        t("To turn on Jev, paste its key in Credentials and wait for the key test to pass."),
         422,
         { requestId },
       );
@@ -805,7 +805,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
         return fail(
           "jev_exige_aceite",
           t(
-            "Ligar o Jev manda cada mensagem dos clientes, uma de cada vez e sem o resto da conversa, para a TypeSafe AI, nos Estados Unidos. Para ligar, confirme que você está de acordo.",
+            "Turning on Jev sends each client message, one at a time and without the rest of the conversation, to TypeSafe AI, in the United States. To turn it on, confirm that you agree.",
           ),
           422,
           { requestId },
@@ -825,7 +825,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
 
   const gravado = await gravarConfigDoJev({ admin, orgId: org.orgId, actorUserId: user.id, mudanca });
   if (!gravado.ok) {
-    return fail("save_failed", t("nada foi gravado — verifique as permissões da organização"), 500, {
+    return fail("save_failed", t("nothing was saved — check the organization's permissions"), 500, {
       requestId,
     });
   }

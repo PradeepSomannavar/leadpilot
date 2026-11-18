@@ -34,8 +34,8 @@ import { mirrorLeadStageToCrm, MIRROR_WARN_ONLY } from "@/lib/agent-engine/edge/
 function funilDaClinica(over: Partial<EstagioCandidato> = {}): EstagioCandidato[] {
   return [
     { id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", name: "Avaliação", agent_stage_hint: "qualifying", is_archived: false, is_lost: false },
-    { id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", name: "Procedimento", agent_stage_hint: "negotiating", is_archived: false, is_lost: false },
-    { id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", name: "Perdido", agent_stage_hint: "lost", is_archived: false, is_lost: true },
+    { id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", name: "Procedure", agent_stage_hint: "negotiating", is_archived: false, is_lost: false },
+    { id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", name: "Lost", agent_stage_hint: "lost", is_archived: false, is_lost: true },
     ...(over ? [over as EstagioCandidato] : []),
   ];
 }
@@ -54,7 +54,7 @@ describe("o resolvedor do agente e a etapa de perda (#917)", () => {
       move: false,
       motivo: "perda_sem_motivo",
       passo: "lost",
-      stageName: "Perdido",
+      stageName: "Lost",
     });
   });
 
@@ -67,7 +67,7 @@ describe("o resolvedor do agente e a etapa de perda (#917)", () => {
     expect(destino).toEqual({
       move: true,
       stageId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
-      stageName: "Procedimento",
+      stageName: "Procedure",
     });
   });
 
@@ -78,7 +78,7 @@ describe("o resolvedor do agente e a etapa de perda (#917)", () => {
       [
         {
           id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
-          name: "Perdido",
+          name: "Lost",
           agent_stage_hint: "lost",
           is_archived: false,
           is_lost: false,

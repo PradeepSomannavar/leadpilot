@@ -42,12 +42,12 @@ export function UltimasCompras({
   if (erro) {
     return (
       <section data-testid="ultimas-compras">
-        <h3 className="text-xs font-semibold text-text">{t("Últimas compras")}</h3>
+        <h3 className="text-xs font-semibold text-text">{t("Latest purchases")}</h3>
         <div className="mt-2 space-y-1">
-          <p className="text-xs text-error-fg">{t("Não consegui ler as compras.")}</p>
+          <p className="text-xs text-error-fg">{t("I couldn't read the purchases.")}</p>
           {onTentarDeNovo && (
             <Button size="sm" variant="outline" onClick={onTentarDeNovo}>
-              {t("Tentar de novo")}
+              {t("Try again")}
             </Button>
           )}
         </div>
@@ -61,7 +61,7 @@ export function UltimasCompras({
 
   return (
     <section data-testid="ultimas-compras">
-      <h3 className="text-xs font-semibold text-text">{t("Últimas compras")}</h3>
+      <h3 className="text-xs font-semibold text-text">{t("Latest purchases")}</h3>
       <ul className="mt-2 space-y-1.5">
         {compras.map((compra) => {
           // A MENSALIDADE da compra (fatia 1 da #3602), ao lado do que foi pago
@@ -71,7 +71,7 @@ export function UltimasCompras({
             compra.recurring_value_cents,
             compra.recurring_period,
             compra.currency ?? "BRL",
-            { sufixo: t("/mês") },
+            { sufixo: t("/month") },
           );
           return (
           <li
@@ -94,7 +94,7 @@ export function UltimasCompras({
             </div>
             {compra.closed_at && (
               <div className="mt-0.5 text-muted-foreground" data-testid="compra-data">
-                {t("Ganho em {data}").replace(
+                {t("Won on {data}").replace(
                   "{data}",
                   format(new Date(compra.closed_at), "dd/MM/yyyy", { locale: localeDaData }),
                 )}
@@ -112,7 +112,7 @@ export function UltimasCompras({
             )}
             <Button asChild size="sm" variant="ghost" className="mt-1 h-7 px-2 text-xs">
               <Link href={`/app/leads/${compra.id}`} data-testid={`compra-abrir-${compra.id}`}>
-                {t("Abrir negócio")}
+                {t("Open deal")}
                 <ArrowRight size={12} className="ml-1" weight="regular" aria-hidden />
               </Link>
             </Button>

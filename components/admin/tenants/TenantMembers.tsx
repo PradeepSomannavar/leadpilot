@@ -46,15 +46,15 @@ export function TenantMembers({ organizationId, readOnly = false }: TenantMember
   return (
     <div className="space-y-4 rounded-lg border bg-card p-5">
       <h2 className="text-sm font-semibold tracking-wider text-muted-foreground uppercase">
-        {t("Membros e e-mails de acesso")}
+        {t("Members and access emails")}
       </h2>
 
       {isLoading && <Skeleton className="h-24 w-full" />}
       {isError && (
-        <p className="text-sm text-destructive">{t("Não foi possível carregar os membros.")}</p>
+        <p className="text-sm text-destructive">{t("We couldn't load the members.")}</p>
       )}
       {!isLoading && !isError && membros.length === 0 && (
-        <p className="text-sm text-muted-foreground">{t("Nenhum membro neste tenant.")}</p>
+        <p className="text-sm text-muted-foreground">{t("No members in this tenant.")}</p>
       )}
 
       <ul className="divide-y">
@@ -62,13 +62,13 @@ export function TenantMembers({ organizationId, readOnly = false }: TenantMember
           <li key={m.user_id} className="flex flex-wrap items-center justify-between gap-3 py-3">
             <div className="min-w-0 space-y-1">
               <p className="truncate text-sm font-medium" data-testid="membro-email">
-                {m.email ?? t("(sem e-mail)")}
+                {m.email ?? t("(no email)")}
               </p>
               <div className="flex flex-wrap gap-1.5">
                 <Badge variant="neutral">{t(ROTULO_DO_PAPEL[m.role as Role] ?? m.role)}</Badge>
-                {m.is_owner && <Badge variant="info">{t("Dono")}</Badge>}
-                {m.is_platform_admin && <Badge variant="default">{t("Admin da plataforma")}</Badge>}
-                {m.revoked_at && <Badge variant="warning">{t("Acesso revogado")}</Badge>}
+                {m.is_owner && <Badge variant="info">{t("Owner")}</Badge>}
+                {m.is_platform_admin && <Badge variant="default">{t("Platform admin")}</Badge>}
+                {m.revoked_at && <Badge variant="warning">{t("Access revoked")}</Badge>}
               </div>
             </div>
             {!readOnly && (
@@ -80,16 +80,16 @@ export function TenantMembers({ organizationId, readOnly = false }: TenantMember
                 title={
                   m.is_platform_admin
                     ? t(
-                        "O e-mail de um administrador da plataforma só é trocado pelo próprio dono da conta.",
+                        "A platform administrator's email can only be changed by the account owner.",
                       )
                     : m.revoked_at
                       ? t(
-                          "Quem perdeu o acesso a este tenant não tem o e-mail trocado por aqui: a empresa avisada seria uma em que a pessoa já não está.",
+                          "Someone who lost access to this tenant can't have their email changed here: the company notified would be one the person is no longer in.",
                         )
                       : undefined
                 }
               >
-                {t("Alterar e-mail")}
+                {t("Change email")}
               </Button>
             )}
           </li>
@@ -134,16 +134,16 @@ function TrocarEmailDialog({
       { userId: membro.user_id, email: normalizado },
       {
         onSuccess: () => {
-          toast.success(t("E-mail alterado."), {
+          toast.success(t("Email changed."), {
             description: t(
-              "A pessoa já entra com o novo endereço, e a recuperação de senha vai para ele. A empresa foi avisada na Central.",
+              "The person now signs in with the new address, and password recovery goes to it. The company was notified in the Center.",
             ),
           });
           setEmail("");
           onClose();
         },
         onError: (err: Error) =>
-          toast.error(t("Não foi possível alterar o e-mail"), { description: err.message }),
+          toast.error(t("We couldn't change the email"), { description: err.message }),
       },
     );
   }
@@ -157,19 +157,19 @@ function TrocarEmailDialog({
     >
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t("Alterar e-mail de acesso")}</DialogTitle>
+          <DialogTitle>{t("Change access email")}</DialogTitle>
           <DialogDescription>
             {t(
-              "O novo endereço passa a ser o login e o destino da recuperação de senha. Confirme que ele pertence mesmo a esta pessoa.",
+              "The new address becomes the login and the destination for password recovery. Confirm that it really belongs to this person.",
             )}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
           <p className="text-sm">
-            {t("E-mail atual")}: <strong>{membro?.email ?? "—"}</strong>
+            {t("Current email")}: <strong>{membro?.email ?? "—"}</strong>
           </p>
           <div className="space-y-2">
-            <Label htmlFor="novo-email">{t("Novo e-mail")}</Label>
+            <Label htmlFor="novo-email">{t("New email")}</Label>
             <Input
               id="novo-email"
               type="email"
@@ -180,22 +180,22 @@ function TrocarEmailDialog({
             />
             {email.length > 0 && !valido && (
               <p className="text-xs text-destructive" role="alert">
-                {t("E-mail inválido")}
+                {t("Invalid email")}
               </p>
             )}
             {valido && igual && (
               <p className="text-xs text-muted-foreground">
-                {t("Este já é o e-mail desta pessoa.")}
+                {t("This is already this person's email.")}
               </p>
             )}
           </div>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={fechar} disabled={trocar.isPending}>
-            {t("Cancelar")}
+            {t("Cancel")}
           </Button>
           <Button onClick={salvar} disabled={!valido || igual || trocar.isPending}>
-            {trocar.isPending ? t("Salvando…") : t("Salvar e-mail")}
+            {trocar.isPending ? t("Saving…") : t("Save email")}
           </Button>
         </DialogFooter>
       </DialogContent>

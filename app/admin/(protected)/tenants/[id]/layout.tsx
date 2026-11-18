@@ -21,10 +21,10 @@ const STATUS_VARIANTS: Record<string, "success" | "info" | "warning" | "error" |
 };
 
 const STATUS_LABELS: Record<string, string> = {
-  active: "Ativo",
+  active: "Active",
   onboarding: "Onboarding",
-  suspended: "Suspenso",
-  redacted: "Redigido",
+  suspended: "Suspended",
+  redacted: "Anonymized",
 };
 
 // ---------------------------------------------------------------------------
@@ -38,10 +38,10 @@ interface TabItem {
 }
 
 const TABS: TabItem[] = [
-  { label: "Visão Geral", href: "", disabled: false },
-  { label: "Saúde", href: "/health", disabled: false },
-  { label: "Agente", href: "/agent", disabled: false },
-  { label: "Equipe", href: "/team", disabled: true },
+  { label: "Overview", href: "", disabled: false },
+  { label: "Health", href: "/health", disabled: false },
+  { label: "Agent", href: "/agent", disabled: false },
+  { label: "Team", href: "/team", disabled: true },
   { label: "Uso", href: "/usage", disabled: true },
 ];
 

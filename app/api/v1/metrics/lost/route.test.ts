@@ -36,7 +36,7 @@ function usuario(): AuthUser {
     full_name: null,
     avatar_url: null,
     is_platform_admin: false,
-    idioma: "pt-BR",
+    idioma: "en",
     organizations: [{ organization_id: ORG_ID, organization_name: "Org", role: "manager" }],
   } as AuthUser;
 }
@@ -136,7 +136,7 @@ function fakeSupabase(dados: Record<string, Linha[]>, erroEm?: string) {
 }
 
 const FUNIS: Linha[] = [{ id: "f1", settings: { lost_reasons: ["price"] } }];
-const ETAPAS: Linha[] = [{ id: "S1", name: "Proposta" }];
+const ETAPAS: Linha[] = [{ id: "S1", name: "Proposal" }];
 
 function perda(i: number, parcial: Linha = {}): Linha {
   return {

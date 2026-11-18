@@ -159,7 +159,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
         reason: "payload_fora_do_contrato",
         // Mesma frase do dicionário: nada novo para traduzir, e o detalhe
         // operacional vai nos campos de máquina abaixo.
-        detail: "payload fora do contrato do canal",
+        detail: "payload outside the channel contract",
         campos: leitura.campos,
         // `error` = esta entrega acabou de ser arquivada; `ja_arquivado` = a
         // Meta reentregou a mesma entrega; `nao_arquivado` = o banco recusou a

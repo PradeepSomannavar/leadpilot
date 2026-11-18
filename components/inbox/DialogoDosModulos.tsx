@@ -59,10 +59,10 @@ interface Props {
 }
 
 const MENSAGEM_DO_ERRO: Record<ErroDosModulosDaLateral, string> = {
-  sessao: "Sua sessão expirou. Entre novamente para salvar a lateral.",
-  somente_leitura: "Este acesso é somente leitura: a lateral não pode ser salva.",
-  validacao: "A escolha enviada não é válida. Recarregue a página e tente de novo.",
-  falha: "Não foi possível salvar a lateral. Tente novamente.",
+  sessao: "Your session expired. Sign in again to save the sidebar.",
+  somente_leitura: "This access is read-only: the sidebar can't be saved.",
+  validacao: "The submitted choice isn't valid. Reload the page and try again.",
+  falha: "We couldn't save the sidebar. Try again.",
 };
 
 export function DialogoDosModulos({ modulos, onSalvos }: Props) {
@@ -105,7 +105,7 @@ export function DialogoDosModulos({ modulos, onSalvos }: Props) {
         return;
       }
       onSalvos(resposta.modulos);
-      toast.success(t("Lateral do Inbox atualizada."));
+      toast.success(t("Inbox sidebar updated."));
       setAberto(false);
     } catch {
       toast.error(t(MENSAGEM_DO_ERRO.falha));
@@ -121,8 +121,8 @@ export function DialogoDosModulos({ modulos, onSalvos }: Props) {
       <DialogTrigger asChild>
         <button
           type="button"
-          aria-label={t("Personalizar lateral")}
-          title={t("Personalizar lateral")}
+          aria-label={t("Customize sidebar")}
+          title={t("Customize sidebar")}
           className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-surface hover:text-text focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Gear size={14} aria-hidden />
@@ -130,10 +130,10 @@ export function DialogoDosModulos({ modulos, onSalvos }: Props) {
       </DialogTrigger>
       <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{t("Personalizar lateral")}</DialogTitle>
+          <DialogTitle>{t("Customize sidebar")}</DialogTitle>
           <DialogDescription>
             {t(
-              "Escolha o que aparece nesta lateral e em que ordem. Vale para você — os colegas continuam com a deles.",
+              "Choose what appears in this sidebar and in what order. It applies to you — your colleagues keep theirs.",
             )}
           </DialogDescription>
         </DialogHeader>
@@ -153,7 +153,7 @@ export function DialogoDosModulos({ modulos, onSalvos }: Props) {
                       >
                         <span
                           {...arrastavel.dragHandleProps}
-                          aria-label={t("Arrastar para reordenar")}
+                          aria-label={t("Drag to reorder")}
                           className="shrink-0 cursor-grab text-muted-foreground"
                         >
                           <DragHandle size={14} aria-hidden />
@@ -164,7 +164,7 @@ export function DialogoDosModulos({ modulos, onSalvos }: Props) {
                             nas pontas, para o gesto não parecer possível. */}
                         <button
                           type="button"
-                          aria-label={`${t("Mover para cima")} · ${t(ROTULO_DO_MODULO[modulo.id])}`}
+                          aria-label={`${t("Move up")} · ${t(ROTULO_DO_MODULO[modulo.id])}`}
                           disabled={indice === 0}
                           onClick={() => mover(indice, indice - 1)}
                           className="h-6 w-6 rounded-md text-xs text-muted-foreground hover:bg-surface disabled:opacity-40"
@@ -173,7 +173,7 @@ export function DialogoDosModulos({ modulos, onSalvos }: Props) {
                         </button>
                         <button
                           type="button"
-                          aria-label={`${t("Mover para baixo")} · ${t(ROTULO_DO_MODULO[modulo.id])}`}
+                          aria-label={`${t("Move down")} · ${t(ROTULO_DO_MODULO[modulo.id])}`}
                           disabled={indice === rascunho.length - 1}
                           onClick={() => mover(indice, indice + 1)}
                           className="h-6 w-6 rounded-md text-xs text-muted-foreground hover:bg-surface disabled:opacity-40"
@@ -183,7 +183,7 @@ export function DialogoDosModulos({ modulos, onSalvos }: Props) {
                         <Switch
                           checked={modulo.visivel}
                           onCheckedChange={(visivel) => alternar(modulo.id, visivel)}
-                          aria-label={`${t("Mostrar módulo")} · ${t(ROTULO_DO_MODULO[modulo.id])}`}
+                          aria-label={`${t("Show module")} · ${t(ROTULO_DO_MODULO[modulo.id])}`}
                         />
                       </li>
                     )}
@@ -197,7 +197,7 @@ export function DialogoDosModulos({ modulos, onSalvos }: Props) {
 
         {escondidos > 0 && (
           <p className="text-xs text-muted-foreground">
-            {t("Módulos ocultos continuam existindo: nada é apagado nem desativado no CRM.")}
+            {t("Hidden modules still exist: nothing is deleted or turned off in the CRM.")}
           </p>
         )}
 
@@ -209,14 +209,14 @@ export function DialogoDosModulos({ modulos, onSalvos }: Props) {
             disabled={salvando}
           >
             <ArrowsClockwise size={14} className="mr-1" aria-hidden />
-            {t("Restaurar padrão")}
+            {t("Restore default")}
           </Button>
           <div className="flex gap-2">
             <Button type="button" variant="outline" onClick={() => setAberto(false)} disabled={salvando}>
-              {t("Cancelar")}
+              {t("Cancel")}
             </Button>
             <Button type="button" onClick={() => void salvar()} disabled={salvando}>
-              {salvando ? t("Salvando…") : t("Salvar")}
+              {salvando ? t("Saving…") : t("Save")}
             </Button>
           </div>
         </DialogFooter>

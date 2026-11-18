@@ -105,14 +105,14 @@ function classeDaVariante(
 describe("TenantOverview — status da Nuvemshop", () => {
   it("integração saudável lê 'Conectado', não a string do banco", () => {
     const badge = badgeNuvemshop("healthy");
-    expect(badge).toHaveTextContent("Conectado");
+    expect(badge).toHaveTextContent("Connected");
     expect(badge.textContent).not.toContain("healthy");
     expect(badge.className).toBe(classeDaVariante("success"));
   });
 
   it("token vencido é erro visível, o ramo que era inalcançável", () => {
     const badge = badgeNuvemshop("token_expired");
-    expect(badge).toHaveTextContent("Token expirado");
+    expect(badge).toHaveTextContent("Token expired");
     expect(badge.className).toBe(classeDaVariante("error"));
     // Antes do conserto, TODO status conhecido caía no ramo final e saía com
     // cara de alerta genérico.
@@ -121,7 +121,7 @@ describe("TenantOverview — status da Nuvemshop", () => {
 
   it("tenant sem integração diz 'Não integrado' em tom neutro", () => {
     const badge = badgeNuvemshop(null);
-    expect(badge).toHaveTextContent("Não integrado");
+    expect(badge).toHaveTextContent("Not integrated");
     expect(badge.className).toBe(classeDaVariante("neutral"));
   });
 

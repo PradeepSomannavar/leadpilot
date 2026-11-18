@@ -24,11 +24,11 @@ import { InterruptorAiDecide } from "./_interruptor";
 
 export const dynamic = "force-dynamic";
 
-const DESCRICAO = "O freio único do passo em que a IA escolhe entre as opções de uma regra, para a empresa inteira.";
+const DESCRICAO = "The single brake for the step where the AI chooses among a rule's options, for the whole company.";
 // Falhar ABERTO na informação: com a leitura falhando, mostrar LIGADO seria a
 // tela afirmar um estado que ela não leu — e a empresa pode ter desligado.
 const ERRO_DE_LEITURA =
-  "Não consegui ler agora o estado deste interruptor. Enquanto ele não puder ser lido, nenhum passo a IA decide consulta o modelo. Recarregue a página; se continuar, avise quem cuida da instalação.";
+  "I couldn't read this switch's state right now. While it can't be read, no AI-decides step consults the model. Reload the page; if it keeps happening, tell whoever looks after the installation.";
 
 export default async function AutomacoesSettingsPage() {
   const user = await requireAuth();
@@ -57,7 +57,7 @@ export default async function AutomacoesSettingsPage() {
 
   return (
     <div className="flex h-full flex-col gap-6 overflow-y-auto p-6">
-      <CabecalhoDaSubTela titulo={traduzir("Automações", idioma)} idioma={idioma}>
+      <CabecalhoDaSubTela titulo={traduzir("Automations", idioma)} idioma={idioma}>
         <p className="max-w-2xl text-sm text-muted-foreground">{traduzir(DESCRICAO, idioma)}</p>
       </CabecalhoDaSubTela>
 

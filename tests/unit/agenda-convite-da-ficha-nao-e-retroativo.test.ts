@@ -29,7 +29,7 @@ import type { AgendamentoParaGoogle } from "@/lib/agenda/google/evento";
 const antigo: AgendamentoParaGoogle & { guest_email: string | null } = {
   id: "a",
   organization_id: "o",
-  title: "Consulta",
+  title: "Consultation",
   starts_at: "2026-10-10T12:00:00Z",
   ends_at: "2026-10-10T13:00:00Z",
   time_zone: "America/Sao_Paulo",
@@ -40,7 +40,7 @@ const antigo: AgendamentoParaGoogle & { guest_email: string | null } = {
 /** Já publicado ANTES da atualização: no Google, sem o e-mail da ficha. */
 const evento = {
   id: "remote",
-  summary: "Consulta",
+  summary: "Consultation",
   start: { dateTime: antigo.starts_at, timeZone: antigo.time_zone },
   end: { dateTime: antigo.ends_at },
 };

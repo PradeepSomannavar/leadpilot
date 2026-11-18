@@ -46,7 +46,7 @@ describe("sugerir-funil — extrairJson (#2124, leitor 1 de 6)", () => {
 
     expect(extrairJson(texto)).toEqual({
       nome: "Quadro A",
-      etapas: [{ nome: "Novo", passo: "cliente entrou" }],
+      etapas: [{ nome: "New", passo: "cliente entrou" }],
     });
   });
 

@@ -77,7 +77,7 @@ describe("documento do contato: a tela valida no campo", () => {
     await usuario.type(screen.getByLabelText(/^Email$/), "contato@example.test");
     const campo = screen.getByLabelText(/CPF/i);
     await usuario.type(campo, "123.456.789-00");
-    await usuario.click(screen.getByRole("button", { name: "Criar contato" }));
+    await usuario.click(screen.getByRole("button", { name: "Create contact" }));
     await screen.findByRole("alert");
     expect(api.post).not.toHaveBeenCalled();
 
@@ -85,7 +85,7 @@ describe("documento do contato: a tela valida no campo", () => {
     await usuario.type(campo, "529.982.247-25");
     await usuario.tab();
     await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
-    await usuario.click(screen.getByRole("button", { name: "Criar contato" }));
+    await usuario.click(screen.getByRole("button", { name: "Create contact" }));
     await waitFor(() => expect(api.post).toHaveBeenCalledOnce());
     expect(api.post).toHaveBeenCalledWith(
       "/api/v1/contacts",

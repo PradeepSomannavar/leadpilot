@@ -150,7 +150,7 @@ test.describe("Ver as fotos que o cliente envia, por agente", () => {
       const chave = page.locator("#image_vision_enabled");
       // O padrão de quem nasce pela API: o default da coluna.
       await expect(chave).toHaveAttribute("aria-checked", "true");
-      await expect(page.getByText("Ver as fotos que o cliente envia", { exact: true })).toBeVisible();
+      await expect(page.getByText("See the photos the client sends", { exact: true })).toBeVisible();
       const ajuda = page.getByTestId("visao-de-foto-ajuda");
       await expect(ajuda).toContainText("cada foto descrita é uma chamada paga");
       await expect(ajuda).toContainText("PDF não muda com esta opção");
@@ -162,7 +162,7 @@ test.describe("Ver as fotos que o cliente envia, por agente", () => {
 
       await chave.click();
       await expect(chave).toHaveAttribute("aria-checked", "false");
-      const salvar = page.getByRole("button", { name: "Salvar rascunho" });
+      const salvar = page.getByRole("button", { name: "Save draft" });
       await expect(salvar, "desligar a chave de fotos não contou como mudança a salvar").toBeEnabled();
       await salvar.click();
       await expect(page.getByText("Rascunho v2 salvo.")).toBeVisible({ timeout: 30_000 });
@@ -175,9 +175,9 @@ test.describe("Ver as fotos que o cliente envia, por agente", () => {
       await foto(page, "fotos-02-desligada-depois-de-recarregar");
 
       // A comparação de versões: v2 publicada, v1 substituída.
-      await page.getByRole("tab", { name: "Histórico" }).click();
+      await page.getByRole("tab", { name: "History" }).click();
       const linhaV2 = page.locator("li").filter({ has: page.locator("span.font-mono", { hasText: /^v2$/ }) });
-      await linhaV2.getByRole("button", { name: "Diff" }).click();
+      await linhaV2.getByRole("button", { name: "Compare" }).click();
       const dialogo = page.getByRole("dialog");
       await expect(dialogo.getByRole("heading", { name: "Diff v1 ↔ v2" })).toBeVisible();
       const troca = dialogo.locator("tr").filter({ hasText: "image_vision_enabled" });
@@ -194,8 +194,8 @@ test.describe("Ver as fotos que o cliente envia, por agente", () => {
       // A 375 px a fila de seis abas transborda. Ir ao Histórico e voltar prova
       // que a PRIMEIRA aba continua alcançável (centralizada, ela ficava em
       // left = -80 px, fora da rolagem — components/ui/tabs.tsx).
-      await page.getByRole("tab", { name: "Histórico" }).click();
-      const abaConfig = page.getByRole("tab", { name: "Configuração" });
+      await page.getByRole("tab", { name: "History" }).click();
+      const abaConfig = page.getByRole("tab", { name: "Configuration" });
       await abaConfig.click({ timeout: 15_000 });
       await expect(abaConfig).toHaveAttribute("aria-selected", "true");
       const fila = await abaConfig.evaluate((aba) => {
@@ -236,8 +236,8 @@ async function tokensNaTela(page: Page): Promise<number> {
 async function salvarLimite(page: Page, valor: number): Promise<void> {
   const campo = page.locator("#memoria-limite-tokens");
   await campo.fill(String(valor));
-  await page.getByTestId("memoria-limite").getByRole("button", { name: "Salvar" }).click();
-  await expect(page.getByText("Salvo", { exact: true }).first()).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId("memoria-limite").getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Saved", { exact: true }).first()).toBeVisible({ timeout: 30_000 });
   await expect(campo).toHaveValue(String(valor));
 }
 
@@ -249,7 +249,7 @@ test.describe("Limite do aviso de peso da Memória da IA", () => {
     await page.goto("/app/ai/memory");
     const campo = page.locator("#memoria-limite-tokens");
     await expect(campo).toHaveValue("1500");
-    await expect(page.getByTestId("memoria-limite")).toContainText("Mostrar o aviso de peso acima de");
+    await expect(page.getByTestId("memoria-limite")).toContainText("Show the weight warning above");
     await expect(page.getByText(/^Recomendado: 1\.500 tokens\./)).toBeVisible();
 
     const textarea = page.locator("textarea").first();
@@ -296,7 +296,7 @@ test.describe("Limite do aviso de peso da Memória da IA", () => {
         await gerente.goto("/login");
         await gerente.locator("#email").fill(creds.users.manager!.email);
         await gerente.locator("#password").fill(creds.password);
-        await gerente.getByRole("button", { name: "Entrar", exact: true }).click();
+        await gerente.getByRole("button", { name: "Log in", exact: true }).click();
         await gerente.waitForURL(/\/app(\/|$)/, { timeout: 60_000 });
         await gerente.goto("/app/ai/memory");
         await esperarARevelacao(gerente);
@@ -304,7 +304,7 @@ test.describe("Limite do aviso de peso da Memória da IA", () => {
         await expect(leitura).toHaveText("Mostrar o aviso de peso acima de 100 tokens");
         console.info(`[prova-memoria] gerente="${(await leitura.innerText()).trim()}"`);
         await expect(gerente.locator("#memoria-limite-tokens")).toHaveCount(0);
-        await expect(leitura.getByRole("button", { name: "Salvar" })).toHaveCount(0);
+        await expect(leitura.getByRole("button", { name: "Save" })).toHaveCount(0);
         await gerente.locator("textarea").first().fill(TEXTO_CURTO);
         await expect(gerente.getByTestId("memoria-peso-aviso")).toBeVisible();
         await gerente.screenshot({ path: path.join(EVIDENCIA, "memoria-04-gerente-so-le.png"), fullPage: true });
@@ -334,7 +334,7 @@ test.describe("Skills por agente", () => {
 
       const secao = page.getByTestId("agente-skills");
       const todas = page.getByTestId("skills-todas");
-      await expect(secao.getByText("Usar todas as skills da organização (padrão)")).toBeVisible();
+      await expect(secao.getByText("Use all of the organization's skills (default)")).toBeVisible();
       await expect(todas).toBeChecked();
 
       await todas.uncheck();
@@ -350,7 +350,7 @@ test.describe("Skills por agente", () => {
       console.info(`[prova-skills] marcada=${idDaEscolhida} de ${quantas}`);
       await foto(page, "skills-01-lista-propria-antes-de-salvar");
 
-      await page.getByRole("button", { name: "Salvar rascunho" }).click();
+      await page.getByRole("button", { name: "Save draft" }).click();
       await expect(page.getByText(/^Rascunho v\d+ salvo\.$/)).toBeVisible({ timeout: 30_000 });
 
       await page.reload();

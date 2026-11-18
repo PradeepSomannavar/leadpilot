@@ -17,7 +17,7 @@ export function AlertsBanner({ alerts }: AlertsBannerProps) {
         <CardContent className="flex items-center gap-3 py-5">
           <CheckCircle className="h-5 w-5 text-emerald-500 shrink-0" />
           <p className="text-sm text-muted-foreground">
-            {t("Nenhum alerta crítico no momento. Tudo certo!")}
+            {t("No critical alerts right now. All good!")}
           </p>
         </CardContent>
       </Card>
@@ -34,9 +34,9 @@ export function AlertsBanner({ alerts }: AlertsBannerProps) {
           <Warning
             className={`h-4 w-4 ${hasCritical ? "text-red-500" : "text-amber-500"}`}
           />
-          {t("Alertas ativos")}
+          {t("Active alerts")}
           <span className="ml-auto text-xs font-normal text-muted-foreground">
-            {alerts.length} {alerts.length === 1 ? t("alerta") : t("alertas")}
+            {alerts.length} {alerts.length === 1 ? t("alert") : t("alerts")}
           </span>
         </CardTitle>
       </CardHeader>
@@ -48,7 +48,7 @@ export function AlertsBanner({ alerts }: AlertsBannerProps) {
         </div>
         {alerts.length > 10 && (
           <p className="px-3 py-2 text-xs text-muted-foreground border-t">
-            +{alerts.length - 10} {t("alertas adicionais")}
+            +{alerts.length - 10} {t("additional alerts")}
           </p>
         )}
       </CardContent>

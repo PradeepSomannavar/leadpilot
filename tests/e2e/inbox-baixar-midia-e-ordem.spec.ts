@@ -182,7 +182,7 @@ async function abrirConversa(page: Page): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(creds.users.agent!.email);
   await page.locator("#password").fill(creds.password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app\//);
   await page.goto(`/app/inbox?filter=all&id=${conversa}`);
   await expect(page.getByTestId("message-bubble").first()).toBeVisible({ timeout: 30_000 });
@@ -209,8 +209,8 @@ test("fotos e PDFs mandados no mesmo segundo aparecem na ordem em que chegaram",
   ]);
   await bolha(page, "Foto 1").scrollIntoViewIfNeeded();
   // O botão de baixar só aparece com a foto carregada: é o sinal para fotografar.
-  await expect(bolha(page, "Foto 1").getByRole("link", { name: "Baixar imagem" })).toBeVisible();
-  await expect(bolha(page, "Foto 2").getByRole("link", { name: "Baixar imagem" })).toBeVisible();
+  await expect(bolha(page, "Foto 1").getByRole("link", { name: "Download image" })).toBeVisible();
+  await expect(bolha(page, "Foto 2").getByRole("link", { name: "Download image" })).toBeVisible();
   await page.screenshot({ path: path.join(EVIDENCE, "01-ordem-das-fotos.png") });
   await bolha(page, "documento-teste-3.pdf").scrollIntoViewIfNeeded();
   await page.screenshot({ path: path.join(EVIDENCE, "02-ordem-dos-pdfs.png") });
@@ -223,7 +223,7 @@ test("a foto baixa pela miniatura, pela foto ampliada e pelo menu, com nome e by
   const nomeEsperado = new RegExp(`^foto-\\d{4}-\\d{2}-\\d{2}-\\d{2}h\\d{2}-${fotos[0]!.id.replace(/-/g, "").slice(0, 6)}\\.png$`);
 
   // 1. Miniatura.
-  const botao = foto1.getByRole("link", { name: "Baixar imagem" });
+  const botao = foto1.getByRole("link", { name: "Download image" });
   await expect(botao).toBeVisible();
   const caixa = await botao.evaluate((el) => {
     const r = el.getBoundingClientRect();
@@ -238,9 +238,9 @@ test("a foto baixa pela miniatura, pela foto ampliada e pelo menu, com nome e by
   expect(fs.readFileSync((await d1.path())!)).toEqual(fotos[0]!.bytes);
 
   // 2. Foto ampliada.
-  await foto1.getByRole("button", { name: "Ampliar imagem" }).click();
+  await foto1.getByRole("button", { name: "Zoom image" }).click();
   const dialogo = page.getByRole("dialog");
-  const baixarAmpliada = dialogo.getByRole("link", { name: "Baixar", exact: true });
+  const baixarAmpliada = dialogo.getByRole("link", { name: "Download", exact: true });
   await expect(baixarAmpliada).toBeVisible();
   await page.screenshot({ path: path.join(EVIDENCE, "04-foto-ampliada-com-baixar.png") });
   const [d2] = await Promise.all([page.waitForEvent("download"), baixarAmpliada.click()]);
@@ -251,8 +251,8 @@ test("a foto baixa pela miniatura, pela foto ampliada e pelo menu, com nome e by
   // 3. Menu "Opções da mensagem".
   const foto2 = bolha(page, "Foto 2");
   await foto2.hover();
-  await foto2.getByRole("button", { name: "Opções da mensagem" }).click();
-  const item = page.getByRole("menuitem", { name: "Baixar", exact: true });
+  await foto2.getByRole("button", { name: "Message options" }).click();
+  const item = page.getByRole("menuitem", { name: "Download", exact: true });
   await expect(item).toBeVisible();
   await page.screenshot({ path: path.join(EVIDENCE, "05-menu-da-foto-com-baixar.png") });
   const [d3] = await Promise.all([page.waitForEvent("download"), item.click()]);
@@ -267,8 +267,8 @@ test("o PDF também tem 'Baixar' no menu, com o nome original", async ({ page })
   const pdf = bolha(page, "documento-teste-2.pdf");
   await pdf.scrollIntoViewIfNeeded();
   await pdf.hover();
-  await pdf.getByRole("button", { name: "Opções da mensagem" }).click();
-  const item = page.getByRole("menuitem", { name: "Baixar", exact: true });
+  await pdf.getByRole("button", { name: "Message options" }).click();
+  const item = page.getByRole("menuitem", { name: "Download", exact: true });
   await expect(item).toBeVisible();
   await page.screenshot({ path: path.join(EVIDENCE, "06-menu-do-pdf-com-baixar.png") });
   const [d] = await Promise.all([page.waitForEvent("download"), item.click()]);

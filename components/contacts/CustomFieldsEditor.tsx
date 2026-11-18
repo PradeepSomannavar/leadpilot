@@ -274,7 +274,7 @@ export function CustomFieldsEditor({ fields, value, onChange, mode, disabled, cl
                   disabled={disabled}
                 >
                   <SelectTrigger id={id}>
-                    <SelectValue placeholder={t("Selecione…")} />
+                    <SelectValue placeholder={t("Select…")} />
                   </SelectTrigger>
                   <SelectContent>
                     {f.options?.map((o) => (
@@ -378,7 +378,7 @@ export function CustomFieldsEditor({ fields, value, onChange, mode, disabled, cl
                     fornecedores, o registro ocupa o espaço do que foi escolhido,
                     não o da lista. */}
                 {multiplo && escolhidos.length > 0 && (
-                  <ul className="flex flex-wrap gap-1" aria-label={t("Escolhidos")}>
+                  <ul className="flex flex-wrap gap-1" aria-label={t("Chosen")}>
                     {escolhidos.map((valor) => {
                       const rotulo = rotuloDe(valor);
                       return (
@@ -389,7 +389,7 @@ export function CustomFieldsEditor({ fields, value, onChange, mode, disabled, cl
                           {rotulo}
                           <button
                             type="button"
-                            aria-label={`${t("Remover")} ${rotulo}`}
+                            aria-label={`${t("Remove")} ${rotulo}`}
                             className="text-text-muted hover:text-error-fg"
                             onClick={() => set(f.key, escolhidos.filter((x) => x !== valor))}
                             disabled={disabled}
@@ -414,7 +414,7 @@ export function CustomFieldsEditor({ fields, value, onChange, mode, disabled, cl
                     }
                     autoComplete="off"
                     placeholder={
-                      multiplo ? t("Digite para buscar e acrescentar…") : t("Digite para buscar…")
+                      multiplo ? t("Type to search and add…") : t("Type to search…")
                     }
                     value={rascunho ?? (multiplo ? "" : rotuloAtual)}
                     onFocus={() => {
@@ -492,12 +492,12 @@ export function CustomFieldsEditor({ fields, value, onChange, mode, disabled, cl
                 </div>
                 {recusados[f.key] && (
                   <p className="text-xs text-destructive">
-                    {t("Esse valor não está na lista. Escolha uma das opções.")}
+                    {t("That value isn't in the list. Choose one of the options.")}
                   </p>
                 )}
                 {aceitaNovo && (
                   <p className="text-xs text-muted-foreground">
-                    {t("Este campo aceita um valor novo, fora da lista.")}
+                    {t("This field accepts a new value, outside the list.")}
                   </p>
                 )}
               </div>
@@ -540,7 +540,7 @@ export function CustomFieldsEditor({ fields, value, onChange, mode, disabled, cl
                   onChange={(e) => set(f.key, e.target.value)}
                   disabled={disabled}
                 />
-                <p className="text-xs text-muted-foreground">{t("Formato E.164")}</p>
+                <p className="text-xs text-muted-foreground">{t("E.164 format")}</p>
               </div>
             );
           case "file":
@@ -550,7 +550,7 @@ export function CustomFieldsEditor({ fields, value, onChange, mode, disabled, cl
               return (
                 <div key={f.key} className="space-y-1">
                   <Label className="text-xs">{f.label}</Label>
-                  <p className="text-xs text-muted-foreground">{t("Os anexos ficam no negócio.")}</p>
+                  <p className="text-xs text-muted-foreground">{t("Attachments stay on the deal.")}</p>
                 </div>
               );
             }

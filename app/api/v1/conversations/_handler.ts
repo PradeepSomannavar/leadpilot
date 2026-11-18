@@ -515,7 +515,7 @@ export async function listConversationsHandler(
         "invalid_cursor",
         undefined,
         ctx.requestId,
-        traduzir("Cursor inválido.", ctx.idioma ?? "pt-BR"),
+        traduzir("Invalid cursor.", ctx.idioma ?? "en"),
       );
     }
     const op = asc ? "gt" : "lt";
@@ -572,7 +572,7 @@ export async function getConversationHandler(
       "not_found",
       undefined,
       ctx.requestId,
-      traduzir("Conversa não encontrada.", ctx.idioma ?? "pt-BR"),
+      traduzir("Conversation not found.", ctx.idioma ?? "en"),
     );
   }
   // Pessoal some até por link direto (spec 21, D10 — critério 1): a conversa de
@@ -586,7 +586,7 @@ export async function getConversationHandler(
       "not_found",
       undefined,
       ctx.requestId,
-      traduzir("Conversa não encontrada.", ctx.idioma ?? "pt-BR"),
+      traduzir("Conversation not found.", ctx.idioma ?? "en"),
     );
   }
   return data as unknown as Conversation;
@@ -650,7 +650,7 @@ export async function patchConversationHandler(
     const conflito = statusError?.code === "PT409" || statusError?.code === "40001";
     if (statusError) throw new ApiError(conflito ? 409 : statusError.code === "P0002" ? 404 : 500,
       conflito ? "conflict" : statusError.code === "P0002" ? "not_found" : "internal_error", undefined, ctx.requestId,
-      conflito ? traduzir("O atendimento mudou. Atualize e tente novamente.", ctx.idioma ?? "pt-BR") : statusError.message);
+      conflito ? traduzir("O atendimento mudou. Atualize e tente novamente.", ctx.idioma ?? "en") : statusError.message);
   }
   if (input.tags !== undefined) {
     update.tags = input.tags;
@@ -673,7 +673,7 @@ export async function patchConversationHandler(
       "not_found",
       undefined,
       ctx.requestId,
-      traduzir("Conversa não encontrada.", ctx.idioma ?? "pt-BR"),
+      traduzir("Conversation not found.", ctx.idioma ?? "en"),
     );
   }
 
@@ -741,7 +741,7 @@ export async function markConversationReadHandler(
       "not_found",
       undefined,
       ctx.requestId,
-      traduzir("Conversa não encontrada.", ctx.idioma ?? "pt-BR"),
+      traduzir("Conversation not found.", ctx.idioma ?? "en"),
     );
   }
   return data as unknown as Conversation;

@@ -74,7 +74,7 @@ beforeEach(() => {
 describe("funil arquivado — o caminho de volta (#979)", () => {
   it("a resposta separa os arquivados dos vivos, em vez de escondê-los", () => {
     const body = corpo([
-      funilRow({ id: PIPE, name: "Vendas" }),
+      funilRow({ id: PIPE, name: "Sales" }),
       funilRow({ id: ARQUIVADO, name: "GMN antigo", is_archived: true }),
     ]);
 
@@ -88,7 +88,7 @@ describe("funil arquivado — o caminho de volta (#979)", () => {
   it("o PATCH tira o funil do arquivo quando o pedido é só esse", async () => {
     const db = makeDb({
       pipelines: [
-        funilRow({ id: PIPE, name: "Vendas", is_default: true }),
+        funilRow({ id: PIPE, name: "Sales", is_default: true }),
         funilRow({ id: ARQUIVADO, name: "GMN antigo", is_archived: true }),
       ],
     });
@@ -105,7 +105,7 @@ describe("funil arquivado — o caminho de volta (#979)", () => {
   it("o resto continua recusado: editar um funil que sumiu da lista segue 409", async () => {
     const db = makeDb({
       pipelines: [
-        funilRow({ id: PIPE, name: "Vendas", is_default: true }),
+        funilRow({ id: PIPE, name: "Sales", is_default: true }),
         funilRow({ id: ARQUIVADO, name: "GMN antigo", is_archived: true }),
       ],
     });
@@ -120,7 +120,7 @@ describe("funil arquivado — o caminho de volta (#979)", () => {
   it("desarquivar junto com outra mudança é recusado — o pedido misto vira edição", async () => {
     const db = makeDb({
       pipelines: [
-        funilRow({ id: PIPE, name: "Vendas", is_default: true }),
+        funilRow({ id: PIPE, name: "Sales", is_default: true }),
         funilRow({ id: ARQUIVADO, name: "GMN antigo", is_archived: true }),
       ],
     });
@@ -143,7 +143,7 @@ describe("funil arquivado — o caminho de volta (#979)", () => {
   it("tirar do arquivo com o nome já ocupado por um ATIVO é recusado com o conselho (#2559)", async () => {
     const db = makeDb({
       pipelines: [
-        funilRow({ id: PIPE, name: "Vendas", is_default: true }),
+        funilRow({ id: PIPE, name: "Sales", is_default: true }),
         funilRow({ id: OCUPANTE, name: "GMN antigo" }),
         // Caixa e espaço sobrando: quem digita "gmn antigo " é o MESMO funil
         // para `chaveDeNome`, e a régua tem de casar igual.
@@ -173,8 +173,8 @@ describe("funil arquivado — o caminho de volta (#979)", () => {
   it("arquivar o funil de clientes sem outro marcado é recusado com o conselho (#2559)", async () => {
     const db = makeDb({
       pipelines: [
-        funilRow({ id: PIPE, name: "Vendas", is_default: true }),
-        funilRow({ id: CLIENTES, name: "Clientes", is_client_pipeline: true }),
+        funilRow({ id: PIPE, name: "Sales", is_default: true }),
+        funilRow({ id: CLIENTES, name: "Clients", is_client_pipeline: true }),
       ],
     });
     vi.mocked(createClient).mockResolvedValue(db.client as never);
@@ -193,8 +193,8 @@ describe("funil arquivado — o caminho de volta (#979)", () => {
   it("arquivar um funil sem marca continua gravando só is_archived", async () => {
     const db = makeDb({
       pipelines: [
-        funilRow({ id: PIPE, name: "Vendas", is_default: true }),
-        funilRow({ id: CLIENTES, name: "Clientes" }),
+        funilRow({ id: PIPE, name: "Sales", is_default: true }),
+        funilRow({ id: CLIENTES, name: "Clients" }),
       ],
     });
     vi.mocked(createClient).mockResolvedValue(db.client as never);

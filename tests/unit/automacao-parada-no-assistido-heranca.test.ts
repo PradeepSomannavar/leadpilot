@@ -25,8 +25,8 @@ import { ORG_ID, PIPE, etapa, funilRow, makeDb, negocio } from "@/tests/helpers/
  * O controle é o mesmo evento sem a marca: nenhum dos dois aparece.
  */
 
-const ORIGEM = etapa({ id: "novo", name: "Novo lead", position: 1000 });
-const GANHO = etapa({ id: "ganho", name: "Ganho", position: 3000, is_won: true });
+const ORIGEM = etapa({ id: "novo", name: "New lead", position: 1000 });
+const GANHO = etapa({ id: "ganho", name: "Won", position: 3000, is_won: true });
 
 function ctx(admin: ActionCtx["admin"], metadata: Record<string, unknown>): ActionCtx {
   return {

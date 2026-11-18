@@ -178,7 +178,7 @@ function clientQueLista(tabelas: Record<string, { data: unknown; error?: unknown
 }
 
 const LINHAS = [
-  { id: "f1", user_id: EU, exception_date: "2026-11-03", is_unavailable: true, start_minute: 840, end_minute: 900, reason: "Banco" },
+  { id: "f1", user_id: EU, exception_date: "2026-11-03", is_unavailable: true, start_minute: 840, end_minute: 900, reason: "Bank" },
   { id: "f2", user_id: COLEGA, exception_date: "2026-11-03", is_unavailable: true, start_minute: 840, end_minute: 900, reason: null },
 ];
 

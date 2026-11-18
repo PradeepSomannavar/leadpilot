@@ -144,11 +144,11 @@ describe("Composer: a legenda vai só com o anexo que a leva (#3151)", () => {
     fireEvent.click(screen.getByRole("button", { name: /áudio com recado/i }));
 
     const fila = await screen.findByRole("dialog");
-    expect(within(fila).queryByLabelText("Legenda")).toBeNull();
+    expect(within(fila).queryByLabelText("Caption")).toBeNull();
     expect(screen.getByLabelText(/mensagem/i)).toHaveValue("Ouve o áudio, Ana");
 
     await act(async () => {
-      fireEvent.click(within(fila).getByRole("button", { name: "Enviar" }));
+      fireEvent.click(within(fila).getByRole("button", { name: "Send" }));
     });
 
     expect(enviados()).toEqual([{ type: "audio", body: undefined }]);
@@ -160,10 +160,10 @@ describe("Composer: a legenda vai só com o anexo que a leva (#3151)", () => {
     fireEvent.click(screen.getByRole("button", { name: /áudio e tabela/i }));
 
     const fila = await screen.findByRole("dialog");
-    expect(within(fila).getByLabelText("Legenda")).toHaveValue("Segue a tabela");
+    expect(within(fila).getByLabelText("Caption")).toHaveValue("Segue a tabela");
 
     await act(async () => {
-      fireEvent.click(within(fila).getByRole("button", { name: "Enviar" }));
+      fireEvent.click(within(fila).getByRole("button", { name: "Send" }));
     });
 
     expect(enviados()).toEqual([
@@ -178,11 +178,11 @@ describe("Composer: a legenda vai só com o anexo que a leva (#3151)", () => {
     fireEvent.click(screen.getByRole("button", { name: /tabela e áudio/i }));
 
     const fila = await screen.findByRole("dialog");
-    expect(within(fila).getByLabelText("Legenda")).toHaveValue("Olha a tabela");
+    expect(within(fila).getByLabelText("Caption")).toHaveValue("Olha a tabela");
     expect(screen.getByLabelText(/mensagem/i)).toHaveValue("");
 
     // O primeiro "remover" é o da capa, que aqui é a imagem.
-    const [removerCapa] = within(fila).getAllByRole("button", { name: "Remover imagem" });
+    const [removerCapa] = within(fila).getAllByRole("button", { name: "Remove image" });
     if (!removerCapa) throw new Error("o diálogo não mostrou o botão de remover a capa");
     fireEvent.click(removerCapa);
     await act(async () => {
@@ -193,7 +193,7 @@ describe("Composer: a legenda vai só com o anexo que a leva (#3151)", () => {
     expect(campo).toHaveValue("Olha a tabela");
     expect(campo).not.toHaveFocus();
     const restante = screen.getByRole("dialog");
-    expect(within(restante).queryByLabelText("Legenda")).toBeNull();
+    expect(within(restante).queryByLabelText("Caption")).toBeNull();
     expect(sendMock).not.toHaveBeenCalled();
   });
 });

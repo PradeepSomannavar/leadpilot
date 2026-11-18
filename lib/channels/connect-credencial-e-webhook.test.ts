@@ -107,7 +107,7 @@ describe("savePartnerSession pela instalação", () => {
       webhookPathToken: "tok",
       webhookSecretEncrypted: "seg",
       phoneNumber: "+5511987650000",
-      displayName: "Loja",
+      displayName: "Store",
     });
     expect(r).toEqual({ error: null, id: "sessao-1" });
     const update = escritas.find((e) => e.tabela === "channel_sessions" && e.op === "update");
@@ -131,7 +131,7 @@ describe("savePartnerSession pela instalação", () => {
       webhookPathToken: "tok",
       webhookSecretEncrypted: "seg",
       phoneNumber: null,
-      displayName: "Loja",
+      displayName: "Store",
     });
     expect(escritas.find((e) => e.op === "update")?.valor).toMatchObject({
       zernio_token_encrypted: "chave-cifrada",

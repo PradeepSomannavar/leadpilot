@@ -147,7 +147,7 @@ beforeEach(() => {
   vi.mocked(loadAuthUser).mockResolvedValue(null);
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
-    user: { id: ORG, idioma: "pt-BR" },
+    user: { id: ORG, idioma: "en" },
     org: { orgId: ORG, role: "manager" },
   } as Awaited<ReturnType<typeof requireRole>>);
   vi.mocked(createAdminClient).mockReturnValue({

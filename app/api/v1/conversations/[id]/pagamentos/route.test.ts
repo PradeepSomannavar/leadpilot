@@ -200,12 +200,12 @@ describe("POST /api/v1/conversations/[id]/pagamentos", () => {
     h.leituraDaSessao = { data: { id: CONV } };
     expect(await mensagem(await pedir({ provedor: "infinitepay", valor_cents: 15000, moeda: "USD" }))).toBe("Solicitud inválida.");
 
-    h.resultado = { ok: false, code: "internal_error", message: "Não foi possível registrar o pagamento.", status: 500 };
+    h.resultado = { ok: false, code: "internal_error", message: "Couldn't record the payment.", status: 500 };
     expect(await mensagem(await pedir())).toBe("No fue posible registrar el pago.");
   });
 
   it("recusa do registro (conversa de outra empresa): repassa o 404", async () => {
-    h.resultado = { ok: false, code: "not_found", message: "Conversa não encontrada.", status: 404 };
+    h.resultado = { ok: false, code: "not_found", message: "Conversation not found.", status: 404 };
     expect((await pedir()).status).toBe(404);
     expect(h.auditorias).toEqual([]);
   });

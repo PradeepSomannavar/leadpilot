@@ -54,14 +54,14 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const t = (texto: string) => traduzir(texto, authz.user.idioma);
 
   if (!(await moduloLigado(createAdminClient(), "fluxos_atendimento"))) {
-    return fail("not_found", t("Recurso não encontrado."), 404, { requestId });
+    return fail("not_found", t("Resource not found."), 404, { requestId });
   }
 
   let corpo: { lead_id?: unknown };
   try {
     corpo = (await req.json()) as { lead_id?: unknown };
   } catch {
-    return fail("invalid_request", "JSON inválido.", 400, { requestId });
+    return fail("invalid_request", "Invalid JSON.", 400, { requestId });
   }
   const leadId = corpo.lead_id;
   if (typeof leadId !== "string" || !UUID_RX.test(leadId)) {

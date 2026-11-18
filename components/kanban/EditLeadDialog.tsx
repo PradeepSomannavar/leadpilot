@@ -99,7 +99,7 @@ export function EditLeadDialog({ open, onOpenChange, lead, pipelineId }: Props) 
       // que decide se a vírgula é decimal ou separador de milhar (#3331).
       valueCents = parseReaisToCents(reais, moedaDoValor);
       if (valueCents === null) {
-        form.setError("valueReais", { message: t("Valor inválido") });
+        form.setError("valueReais", { message: t("Invalid value") });
         return;
       }
     }
@@ -122,10 +122,10 @@ export function EditLeadDialog({ open, onOpenChange, lead, pipelineId }: Props) 
       form.setError(leitura.campo === "valor" ? "valorRecorrenteReais" : "recorrenciaMeses", {
         message:
           leitura.motivo === "valor_invalido"
-            ? t("Valor inválido")
+            ? t("Invalid value")
             : leitura.motivo === "duracao_invalida"
-              ? t("Duração inválida")
-              : t("Informe a mensalidade para usar a duração"),
+              ? t("Invalid duration")
+              : t("Enter the monthly fee to use the duration"),
       });
       return;
     }
@@ -141,7 +141,7 @@ export function EditLeadDialog({ open, onOpenChange, lead, pipelineId }: Props) 
     const parsed = updateLeadSchema.safeParse(patch);
     if (!parsed.success) {
       const first = parsed.error.issues[0];
-      toast.error(first?.message ?? t("Dados inválidos"));
+      toast.error(first?.message ?? t("Invalid data"));
       return;
     }
 
@@ -150,7 +150,7 @@ export function EditLeadDialog({ open, onOpenChange, lead, pipelineId }: Props) 
         leadId: lead.id,
         patch: parsed.data as UpdateLeadInput,
       });
-      toast.success(t("Negócio atualizado"));
+      toast.success(t("Deal updated"));
       onOpenChange(false);
     } catch {
       // toast already shown
@@ -161,14 +161,14 @@ export function EditLeadDialog({ open, onOpenChange, lead, pipelineId }: Props) 
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t("Editar negócio")}</DialogTitle>
+          <DialogTitle>{t("Edit deal")}</DialogTitle>
           <DialogDescription>
-            {t("Atualize os campos. Mover de etapa ou marcar ganho/perdido tem opções próprias.")}
+            {t("Update the fields. Moving between stages or marking won/lost has its own options.")}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="title">{t("Título")}</Label>
+            <Label htmlFor="title">{t("Title")}</Label>
             <Input
               id="title"
               {...form.register("title", { required: true, minLength: 2 })}
@@ -176,7 +176,7 @@ export function EditLeadDialog({ open, onOpenChange, lead, pipelineId }: Props) 
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="description">{t("Descrição")}</Label>
+            <Label htmlFor="description">{t("Description")}</Label>
             <Textarea id="description" rows={3} {...form.register("description")} />
           </div>
 
@@ -184,7 +184,7 @@ export function EditLeadDialog({ open, onOpenChange, lead, pipelineId }: Props) 
             <div className="space-y-2">
               {/* O rótulo segue a moeda do NEGÓCIO (a organização é a reserva):
                   `R$` em duro mentia para quem opera em euro. */}
-              <Label htmlFor="valueReais">{t("Valor")} ({simboloDaMoeda(moedaDoValor)})</Label>
+              <Label htmlFor="valueReais">{t("Value")} ({simboloDaMoeda(moedaDoValor)})</Label>
               <Input
                 id="valueReais"
                 inputMode="decimal"
@@ -199,7 +199,7 @@ export function EditLeadDialog({ open, onOpenChange, lead, pipelineId }: Props) 
               )}
             </div>
             <div className="space-y-2">
-              <Label htmlFor="expected_close_date">{t("Fechamento previsto")}</Label>
+              <Label htmlFor="expected_close_date">{t("Expected close date")}</Label>
               <Input
                 id="expected_close_date"
                 type="date"
@@ -214,7 +214,7 @@ export function EditLeadDialog({ open, onOpenChange, lead, pipelineId }: Props) 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2">
               <Label htmlFor="valorRecorrenteReais">
-                {t("Valor recorrente (mensal)")} ({simboloDaMoeda(moedaDoValor)})
+                {t("Recurring value (monthly)")} ({simboloDaMoeda(moedaDoValor)})
               </Label>
               <Input
                 id="valorRecorrenteReais"
@@ -234,11 +234,11 @@ export function EditLeadDialog({ open, onOpenChange, lead, pipelineId }: Props) 
               )}
             </div>
             <div className="space-y-2">
-              <Label htmlFor="recorrenciaMeses">{t("Duração (meses)")}</Label>
+              <Label htmlFor="recorrenciaMeses">{t("Duration (months)")}</Label>
               <Input
                 id="recorrenciaMeses"
                 inputMode="numeric"
-                placeholder={t("sem prazo")}
+                placeholder={t("no end date")}
                 {...form.register("recorrenciaMeses")}
               />
               {form.formState.errors.recorrenciaMeses && (
@@ -255,7 +255,7 @@ export function EditLeadDialog({ open, onOpenChange, lead, pipelineId }: Props) 
                 nunca o perfil do contato (`lib/types/leads.ts`). Ele grava na
                 hora, como no Inbox; por isso este formulário não carrega mais
                 o campo de texto livre que substituía a lista inteira. */}
-            <p className="text-sm font-medium">{t("Tags do negócio")}</p>
+            <p className="text-sm font-medium">{t("Deal tags")}</p>
             <ContactTagsEditor
               entityType="lead"
               entityId={lead.id}
@@ -272,10 +272,10 @@ export function EditLeadDialog({ open, onOpenChange, lead, pipelineId }: Props) 
               onClick={() => onOpenChange(false)}
               disabled={edit.isPending}
             >
-              {t("Cancelar")}
+              {t("Cancel")}
             </Button>
             <Button type="submit" disabled={edit.isPending}>
-              {edit.isPending ? t("Salvando…") : t("Salvar")}
+              {edit.isPending ? t("Saving…") : t("Save")}
             </Button>
           </DialogFooter>
         </form>

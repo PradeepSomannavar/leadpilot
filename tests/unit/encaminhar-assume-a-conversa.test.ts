@@ -60,7 +60,7 @@ const ctx: HandlerCtx = {
   organization_id: ORG,
   actor: { type: "user", id: USUARIO },
   requestId: "req-1",
-  idioma: "pt-BR",
+  idioma: "en",
 };
 
 function origemDeTexto() {
@@ -152,7 +152,7 @@ describe("(a) assumirConversaAposEnvio — quem assume, e quem não assume", () 
   it.each([
     ["token de servidor", { via: "token" as const, actor: { type: "user" as const, id: USUARIO }, status: "queued" }],
     [
-      "IA",
+      "AI",
       {
         via: "session" as const,
         actor: { type: "ai_agent" as const, id: USUARIO, role: "agent" },

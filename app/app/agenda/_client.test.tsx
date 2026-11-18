@@ -170,7 +170,7 @@ const BRUNO: Pessoa = { id: "bruno", nome: "Bruno Lima", trilha: 2 };
 const TIPOS = [
   {
     id: "tipo-1",
-    nome: "Consulta",
+    nome: "Consultation",
     duracaoMin: 30,
     // O dono do tipo é o Bruno: sem isolamento, é ele que o painel mostra e é
     // na agenda dele que o POST cai (o comportamento de antes).

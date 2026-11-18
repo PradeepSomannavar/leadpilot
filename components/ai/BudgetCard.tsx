@@ -108,18 +108,18 @@ function frameDoEstado(
 ): string {
   const efetivoEm = status.enforcement_effective_at;
   if (status.enforcement_mode === "off") {
-    return t("Isto é só acompanhamento. A IA não vai parar sozinha por gasto.");
+    return t("This is just for tracking. The AI won't stop on its own due to spend.");
   }
   if (status.enforcement_mode === "avisar") {
-    return `${t("Avisamos ao passar de")} ${status.alarm_threshold_pct}% ${t("do limite. A IA não para.")}`;
+    return `${t("We notify when it passes")} ${status.alarm_threshold_pct}% ${t("of the limit. The AI doesn't stop.")}`;
   }
   if (efetivoEm && new Date(efetivoEm).getTime() > Date.now()) {
-    return `${t("A parada começa a valer em")} ${fmtData(efetivoEm, tagDoIdioma)}. ${t("Até lá, só avisamos.")}`;
+    return `${t("The stop takes effect on")} ${fmtData(efetivoEm, tagDoIdioma)}. ${t("Until then, we'll just notify you.")}`;
   }
   return (
-    `${t("A IA para de responder ao chegar em")} ${fmtCents(status.monthly_limit_cents)}. ` +
+    `${t("The AI stops responding when it reaches")} ${fmtCents(status.monthly_limit_cents)}. ` +
     t(
-      "Quando isso acontecer, as conversas em andamento vão para a fila de atendimento humano e voltam ao automático uma a uma, pelo cabeçalho de cada conversa.",
+      "When that happens, ongoing conversations go to the human support queue and return to automatic mode one by one, from each conversation's header.",
     )
   );
 }
@@ -132,12 +132,12 @@ function frameDoEstado(
 function avisoDaChave(status: BudgetStatus, t: (texto: string) => string = (texto) => texto): string | null {
   if (status.enforcement_env === "off") {
     return t(
-      "A proteção de gasto está desligada nesta instalação. O que estiver escolhido aqui não vale até que alguém religue em Recursos opcionais › Comportamento, no Admin.",
+      "Spend protection is off in this installation. Whatever is chosen here won't take effect until someone turns it back on in Optional features › Behavior, in Admin.",
     );
   }
   if (status.enforcement_env === "avisar") {
     return t(
-      'Nesta instalação a proteção só avisa: mesmo com "Parar a IA" escolhido, ela vai continuar respondendo. Quem administra a instalação escolheu assim em Recursos opcionais › Comportamento, no Admin.',
+      'In this installation the protection only warns: even with "Stop the AI" chosen, it will keep responding. Whoever administers the installation set it up that way in Optional features › Behavior, in Admin.',
     );
   }
   return null;
@@ -153,10 +153,7 @@ function avisoDaChave(status: BudgetStatus, t: (texto: string) => string = (text
  * promete uma parada que nunca dispara. Prometer é pior que não oferecer.
  */
 const AVISO_DE_MEDICAO =
-  "Parte do que a IA gastou este mês não entra nesta conta: o produto ainda não sabe " +
-  "o preço do modelo que está em uso, então o número abaixo é MENOR que o real e a " +
-  "parada no limite pode não acontecer. Enquanto isso, acompanhe o gasto direto no " +
-  "painel do seu provedor de IA.";
+  "Part of what the AI spent this month isn't included in this total: the product doesn't know the price of the model in use yet, so the number below is LOWER than the real one and the stop at the limit may not happen. In the meantime, track the spend directly on your AI provider's dashboard.";
 
 export function BudgetCard({ initialData, isAdmin }: Props) {
   const tagDoIdioma = useTagDeIdioma();
@@ -167,7 +164,7 @@ export function BudgetCard({ initialData, isAdmin }: Props) {
   if (!status) {
     return (
       <Card className="p-4">
-        <p className="text-sm text-muted-foreground">{t("Carregando orçamento...")}</p>
+        <p className="text-sm text-muted-foreground">{t("Loading budget...")}</p>
       </Card>
     );
   }
@@ -182,18 +179,18 @@ export function BudgetCard({ initialData, isAdmin }: Props) {
     <Card className="p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-base font-semibold tracking-tight">{t("Orçamento mensal de IA")}</h2>
+          <h2 className="text-base font-semibold tracking-tight">{t("Monthly AI budget")}</h2>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            {t("Gasto de")} {mesCorrente(tagDoIdioma)} ·{" "}
-            {t("valores em dólar (é a moeda em que o provedor de IA cobra)")}
+            {t("Spend of")} {mesCorrente(tagDoIdioma)} ·{" "}
+            {t("amounts in dollars (the currency the AI provider charges in)")}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {/* Um badge só de parada, e ele vem do ÚNICO produtor real: um
               `budget_exceeded` aberto na Central. */}
-          {status.blocked_now && <Badge variant="destructive">{t("IA parada por gasto")}</Badge>}
+          {status.blocked_now && <Badge variant="destructive">{t("AI stopped due to spend")}</Badge>}
           {!status.blocked_now && overLimit && limit > 0 && (
-            <Badge variant="secondary">{t("Passou do limite")}</Badge>
+            <Badge variant="secondary">{t("Went over the limit")}</Badge>
           )}
           {isAdmin && <EditBudgetDialog status={status} />}
         </div>
@@ -237,19 +234,19 @@ export function BudgetCard({ initialData, isAdmin }: Props) {
             {limit > 0 ? (
               <>
                 {" "}
-                {t("gastos de")} {fmtCents(limit)}
+                {t("spent of")} {fmtCents(limit)}
               </>
             ) : (
-              <> {t("gastos este mês")}</>
+              <> {t("spent this month")}</>
             )}
           </span>
           <span className="text-muted-foreground">
             {limit > 0 ? (
               <>
-                {status.pct.toFixed(0)}% {t("do limite")} · {frameDoEstado(status, t, tagDoIdioma)}
+                {status.pct.toFixed(0)}% {t("of the limit")} · {frameDoEstado(status, t, tagDoIdioma)}
               </>
             ) : (
-              t("Sem limite definido — a IA não vai parar sozinha por gasto.")
+              t("No limit set — the AI won't stop on its own due to spend.")
             )}
           </span>
         </div>
@@ -380,15 +377,15 @@ function EditBudgetDialog({ status }: { status: BudgetStatus }) {
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button size="sm" variant="outline">
-          {t("Editar limite")}
+          {t("Edit limit")}
         </Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t("Orçamento de IA")}</DialogTitle>
+          <DialogTitle>{t("AI budget")}</DialogTitle>
           <DialogDescription>
             {t(
-              "Escolha o que acontece quando o gasto do mês chega no limite. Os valores são em dólar — é a moeda em que o provedor de IA cobra.",
+              "Choose what happens when the month's spend reaches the limit. Amounts are in dollars — that's the currency the AI provider charges in.",
             )}
           </DialogDescription>
         </DialogHeader>
@@ -399,31 +396,31 @@ function EditBudgetDialog({ status }: { status: BudgetStatus }) {
               atual={modo}
               onPick={setModo}
               disabled={update.isPending}
-              titulo={t("Só acompanhar")}
-              corpo={t("A IA nunca para por gasto. Você vê o número nesta tela e decide o que fazer.")}
+              titulo={t("Just monitor")}
+              corpo={t("The AI never stops due to spend. You see the number on this screen and decide what to do.")}
             />
             <OpcaoDeModo
               valor="avisar"
               atual={modo}
               onPick={setModo}
               disabled={update.isPending}
-              titulo={`${t("Me avisar ao passar de")} ${limiarEfetivo}% ${t("de")} ${fmtCents(tetoParaCopy)}`}
-              corpo={t("Abrimos um aviso na Central de avisos. A IA continua respondendo normalmente.")}
+              titulo={`${t("Notify me when it passes")} ${limiarEfetivo}% ${t("of")} ${fmtCents(tetoParaCopy)}`}
+              corpo={t("We open a notification in the Notification center. The AI keeps responding normally.")}
             />
             <OpcaoDeModo
               valor="bloquear"
               atual={modo}
               onPick={setModo}
               disabled={update.isPending || pularDegrau}
-              titulo={`${t("Parar a IA ao chegar em")} ${fmtCents(tetoParaCopy)}`}
+              titulo={`${t("Stop the AI when it reaches")} ${fmtCents(tetoParaCopy)}`}
               corpo={
                 t(
-                  'As conversas em andamento vão para a fila de atendimento humano — ninguém fica sem resposta, mas alguém precisa responder. Cada uma volta ao automático pelo botão "Devolver ao automático" no cabeçalho dela.',
+                  'Ongoing conversations go to the human support queue — no one is left without a response, but someone has to reply. Each one returns to automatic mode via the "Return to automatic" button in its header.',
                 ) +
                 (status.gasto_incompleto
                   ? " " +
                     t(
-                      "⚠️ Atenção: o produto ainda não sabe o preço do modelo em uso, então o gasto medido é menor que o real e esta parada pode não disparar.",
+                      "⚠️ Attention: the product doesn't know the price of the model in use yet, so the measured spend is lower than the real one and this stop may not trigger.",
                     )
                   : "")
               }
@@ -436,7 +433,7 @@ function EditBudgetDialog({ status }: { status: BudgetStatus }) {
                     // Quem garante tempo é a carência de 72h — e é dela que a frase
                     // fala agora.
                     motivoBloqueado: t(
-                      'Disponível depois de salvar "Me avisar" — e, quando você armar a parada, ela só começa a valer 72 horas depois.',
+                      'Available after saving "Notify me" — and once you arm the stop, it only takes effect 72 hours later.',
                     ),
                   }
                 : {})}
@@ -444,7 +441,7 @@ function EditBudgetDialog({ status }: { status: BudgetStatus }) {
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="limit-usd">{t("Limite mensal (US$)")}</Label>
+            <Label htmlFor="limit-usd">{t("Monthly limit (US$)")}</Label>
             <Input
               id="limit-usd"
               type="number"
@@ -456,10 +453,10 @@ function EditBudgetDialog({ status }: { status: BudgetStatus }) {
             />
             {tetoInsuficiente && (
               <p className="text-xs text-destructive">
-                {t("Para avisar ou parar no limite, ele precisa ser de pelo menos")}{" "}
-                {fmtCents(PISO_DE_TETO_CENTS)} {t("por mês. Abaixo disso não é orçamento de")}{" "}
+                {t("To notify or stop at the limit, it needs to be at least")}{" "}
+                {fmtCents(PISO_DE_TETO_CENTS)} {t("per month. Below that it isn't a budget of")}{" "}
                 {t(
-                  'um atendimento — é erro de digitação. Se você só quer acompanhar o gasto sem limite, escolha "Só acompanhar".',
+                  'a conversation — it\'s a typo. If you just want to track spending with no limit, choose "Just track".',
                 )}
               </p>
             )}
@@ -467,7 +464,7 @@ function EditBudgetDialog({ status }: { status: BudgetStatus }) {
 
           {modo !== "off" && (
             <div className="space-y-1.5">
-              <Label htmlFor="threshold-pct">{t("Avisar ao chegar em (% do limite)")}</Label>
+              <Label htmlFor="threshold-pct">{t("Notify when it reaches (% of the limit)")}</Label>
               <Input
                 id="threshold-pct"
                 type="number"
@@ -483,7 +480,7 @@ function EditBudgetDialog({ status }: { status: BudgetStatus }) {
           {armando && (
             <div className="space-y-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3">
               <p className="text-xs">
-                {t("A parada começa a valer")} <strong>72 {t("horas")}</strong> {t("depois de salvar. É o tempo de você ver o aviso chegar antes que alguma conversa pare.")}
+                {t("The stop takes effect")} <strong>72 {t("hours")}</strong> {t("after saving. It's the time for you to see the alert arrive before any conversation stalls.")}
               </p>
               <label className="flex cursor-pointer items-center gap-2 text-xs">
                 <input
@@ -492,7 +489,7 @@ function EditBudgetDialog({ status }: { status: BudgetStatus }) {
                   onChange={(e) => setImediato(e.target.checked)}
                   className="h-4 w-4 accent-primary"
                 />
-                {t("Começar a valer agora, sem esperar as 72 horas")}
+                {t("Take effect now, without waiting the 72 hours")}
               </label>
             </div>
           )}
@@ -504,10 +501,10 @@ function EditBudgetDialog({ status }: { status: BudgetStatus }) {
               onClick={() => setOpen(false)}
               disabled={update.isPending}
             >
-              {t("Cancelar")}
+              {t("Cancel")}
             </Button>
             <Button type="submit" disabled={update.isPending || !centsValidos || tetoInsuficiente}>
-              {update.isPending ? t("Salvando...") : t("Salvar")}
+              {update.isPending ? t("Saving...") : t("Save")}
             </Button>
           </DialogFooter>
         </form>

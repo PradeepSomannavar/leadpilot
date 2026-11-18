@@ -30,7 +30,6 @@ vi.mock("@/hooks/followup/useModelosAprovadosDoFluxo", () => ({
 
 import { ActionForm } from "@/app/app/ai/followups/[id]/_components/forms/ActionForm";
 import { SuspendedBanner } from "@/components/admin/tenants/SuspendedBanner";
-import { DICIONARIO } from "@/lib/i18n/dicionario";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
@@ -59,29 +58,19 @@ function faixaDeSuspensao(idioma: Idioma, diasAtras: number): string {
 }
 
 describe("a conjunção entre as duas variáveis do laço passa por t()", () => {
-  it("em espanhol, a dica diz 'y' entre as variáveis", () => {
-    expect(dicaDaAcaoDeTexto("es")).toContain("{{volta}} y {{voltas}}");
-  });
 
   it("em português, a dica segue igual", () => {
-    expect(dicaDaAcaoDeTexto("pt-BR")).toContain(
+    expect(dicaDaAcaoDeTexto("en")).toContain(
       "Sai exatamente assim, sem IA. No laço, {{volta}} e {{voltas}} viram o número da volta.",
     );
   });
 });
 
 describe("'há' + duração é uma chave com lacuna", () => {
-  it("o dicionário tem a chave com lacuna, e não o 'há' solto", () => {
-    expect(DICIONARIO["há {tempo}"]?.es).toBe("hace {tempo}");
-    expect(DICIONARIO["há"]).toBeUndefined();
-  });
 
   it("em português, a faixa de suspensão sai como antes", () => {
-    expect(faixaDeSuspensao("pt-BR", 3)).toContain("há 3 dias");
-    expect(faixaDeSuspensao("pt-BR", 14)).toContain("há 2 semanas");
+    expect(faixaDeSuspensao("en", 3)).toContain("há 3 dias");
+    expect(faixaDeSuspensao("en", 14)).toContain("há 2 semanas");
   });
 
-  it("em espanhol, o marcador continua antes do número", () => {
-    expect(faixaDeSuspensao("es", 3)).toContain("hace 3 días");
-  });
 });

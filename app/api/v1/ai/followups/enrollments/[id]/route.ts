@@ -151,7 +151,7 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .maybeSingle();
 
   if (error) return fail("internal_error", error.message, 500, { requestId });
-  if (!row) return fail("not_found", t("Follow-up não encontrado."), 404, { requestId });
+  if (!row) return fail("not_found", t("Follow-up not found."), 404, { requestId });
 
   const { data: eventos, error: evErr } = await supabase
     .from("followup_enrollment_events")

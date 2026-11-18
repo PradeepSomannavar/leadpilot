@@ -64,7 +64,7 @@ describe("prospectingConversationContext — o que o agente lê sobre as ofertas
   ])("campanha %s: o contexto fica como antes, sem a linha das ofertas", async (_caso, config) => {
     const texto = await prospectingConversationContext(bancoCom(config, []), ORG_A, CONVERSA);
     expect(texto).not.toContain(LINHA_DO_OFERTAS);
-    expect(texto).not.toContain("Site profissional");
+    expect(texto).not.toContain("Professional website");
     expect(texto).toContain(
       "Critérios de qualificação a confirmar com a pessoa: Confirmar se a clínica recebe agendamentos pelo WhatsApp.\nConverse naturalmente, uma pergunta por vez.",
     );

@@ -66,7 +66,7 @@ export async function GET(
   const { name: rawName } = await ctx.params;
   const nameParsed = nameSchema.safeParse(decodeURIComponent(rawName));
   if (!nameParsed.success) {
-    return fail("validation_failed", t("Nome de skill inválido."), 422, { requestId });
+    return fail("validation_failed", t("Invalid skill name."), 422, { requestId });
   }
   const name = nameParsed.data;
 
@@ -81,7 +81,7 @@ export async function GET(
     return fail("internal_error", "Erro ao carregar a skill.", 500, { requestId });
   }
   if (!pointer) {
-    return fail("not_found", t("Skill não está instalada nesta organização."), 404, { requestId });
+    return fail("not_found", t("The skill isn't installed in this organization."), 404, { requestId });
   }
 
   const { data: version, error: verErr } = await admin
@@ -93,7 +93,7 @@ export async function GET(
     return fail("internal_error", "Erro ao carregar o corpo da skill.", 500, { requestId });
   }
   if (!version) {
-    return fail("not_found", t("Versão da skill não encontrada."), 404, { requestId });
+    return fail("not_found", t("Skill version not found."), 404, { requestId });
   }
 
   const arquivosDoPacote = caminhosDoManifesto(
@@ -134,7 +134,7 @@ export async function PUT(
   const { name: rawName } = await ctx.params;
   const nameParsed = nameSchema.safeParse(decodeURIComponent(rawName));
   if (!nameParsed.success) {
-    return fail("validation_failed", t("Nome de skill inválido."), 422, { requestId });
+    return fail("validation_failed", t("Invalid skill name."), 422, { requestId });
   }
   const name = nameParsed.data;
 
@@ -142,11 +142,11 @@ export async function PUT(
   try {
     rawBody = await req.json();
   } catch {
-    return fail("invalid_request", t("Body JSON inválido."), 400, { requestId });
+    return fail("invalid_request", t("Invalid JSON body."), 400, { requestId });
   }
   const parsed = salvarSkillSchema.safeParse(rawBody);
   if (!parsed.success) {
-    return fail("validation_failed", t("Campos inválidos."), 422, {
+    return fail("validation_failed", t("Invalid fields."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });
@@ -166,7 +166,7 @@ export async function PUT(
     return fail("internal_error", "Erro ao carregar a skill.", 500, { requestId });
   }
   if (!pointer) {
-    return fail("not_found", t("Skill não está instalada nesta organização."), 404, { requestId });
+    return fail("not_found", t("The skill isn't installed in this organization."), 404, { requestId });
   }
   // `forked_from_version_id` desce junto: a cópia editada continua sendo cópia da
   // MESMA versão de plataforma (não vira manual), senão o aviso de versão nova
@@ -238,7 +238,7 @@ export async function PUT(
         // continua na versão antiga, com as references inteiras.
         return fail(
           "internal_error",
-          t("Não foi possível copiar os arquivos do pacote para a versão nova. Nada mudou — tente de novo."),
+          t("We couldn't copy the package files to the new version. Nothing changed — try again."),
           500,
           { requestId },
         );
@@ -289,7 +289,7 @@ export async function DELETE(
   const { name: rawName } = await ctx.params;
   const nameParsed = nameSchema.safeParse(decodeURIComponent(rawName));
   if (!nameParsed.success) {
-    return fail("validation_failed", t("Nome de skill inválido."), 422, { requestId });
+    return fail("validation_failed", t("Invalid skill name."), 422, { requestId });
   }
   const name = nameParsed.data;
 
@@ -302,10 +302,10 @@ export async function DELETE(
     .select("name");
 
   if (error) {
-    return fail("internal_error", "Erro ao desinstalar a skill.", 500, { requestId });
+    return fail("internal_error", "Error uninstalling the skill.", 500, { requestId });
   }
   if (!deleted || deleted.length === 0) {
-    return fail("not_found", t("Skill não está instalada nesta organização."), 404, { requestId });
+    return fail("not_found", t("The skill isn't installed in this organization."), 404, { requestId });
   }
 
   await audit({

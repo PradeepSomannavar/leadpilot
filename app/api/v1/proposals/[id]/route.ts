@@ -37,7 +37,7 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
   const t = (texto: string) => traduzir(texto, authz.user.idioma);
   const params = paramsSchema.safeParse(await ctx.params);
   if (!params.success) {
-    return fail("validation_failed", t("Campos inválidos."), 422, { requestId, details: params.error.flatten() });
+    return fail("validation_failed", t("Invalid fields."), 422, { requestId, details: params.error.flatten() });
   }
   const { id } = params.data;
   const supabase = await createClient();
@@ -95,12 +95,12 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   const t = (texto: string) => traduzir(texto, authz.user.idioma);
   const params = paramsSchema.safeParse(await ctx.params);
   if (!params.success) {
-    return fail("validation_failed", t("Campos inválidos."), 422, { requestId, details: params.error.flatten() });
+    return fail("validation_failed", t("Invalid fields."), 422, { requestId, details: params.error.flatten() });
   }
   const { id } = params.data;
   const parsed = patchSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return fail("validation_failed", t("Campos inválidos."), 422, { requestId, details: parsed.error.flatten() });
+    return fail("validation_failed", t("Invalid fields."), 422, { requestId, details: parsed.error.flatten() });
   }
   const input = parsed.data;
   const supabase = await createClient();
@@ -214,7 +214,7 @@ export async function DELETE(_req: NextRequest, ctx: Ctx): Promise<Response> {
   const t = (texto: string) => traduzir(texto, authz.user.idioma);
   const params = paramsSchema.safeParse(await ctx.params);
   if (!params.success) {
-    return fail("validation_failed", t("Campos inválidos."), 422, { requestId, details: params.error.flatten() });
+    return fail("validation_failed", t("Invalid fields."), 422, { requestId, details: params.error.flatten() });
   }
   const { id } = params.data;
   const supabase = await createClient();

@@ -38,7 +38,7 @@ function agente(over: Partial<AgentRow>): AgentRow {
   return {
     id: "a1",
     organization_id: "org-1",
-    name: "Agente",
+    name: "Agent",
     description: null,
     model: "claude-sonnet-4-6",
     system_prompt: "instruções",

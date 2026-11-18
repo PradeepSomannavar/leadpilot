@@ -54,50 +54,50 @@ export interface EntradaDaEstrategia {
 
 const OBJETOES_SEM_SITE: ObjecaoComResposta[] = [
   {
-    objecao: "Já tenho Instagram/WhatsApp, não preciso de site",
+    objecao: "I already have Instagram/WhatsApp, I don't need a website",
     resposta:
-      "Instagram alcança quem já segue; o site captura quem pesquisa no Google sem conhecer. Um completa o outro — e o site dá o endereço profissional que passa confiança na hora de fechar.",
+      "Instagram reaches people who already follow you; the website captures people searching Google who don't know you yet. One complements the other — and the website gives you the professional address that builds trust when closing.",
   },
   {
-    objecao: "Site é caro / não é prioridade agora",
+    objecao: "A website is expensive / not a priority right now",
     resposta:
-      "Compare com UM cliente que pesquisou, não achou e fechou com o concorrente. O site se paga com o primeiro cliente que trouxer — e dá para começar simples.",
+      "Compare it with ONE customer who searched, didn't find you and closed with the competitor. The website pays for itself with the first customer it brings — and you can start simple.",
   },
   {
-    objecao: "Não tenho tempo para cuidar disso",
+    objecao: "I don't have time to look after that",
     resposta:
-      "Você não cuida de nada — textos, fotos, publicação e manutenção por nossa conta. Só uma conversa curta para entender o negócio.",
+      "You don't look after anything — texts, photos, publishing and maintenance are on us. Just a short conversation to understand the business.",
   },
 ];
 
 const OBJETOES_SITE_RUIM: ObjecaoComResposta[] = [
   {
-    objecao: "Já tenho site",
+    objecao: "I already have a website",
     resposta:
-      "A questão não é ter, é o site trabalhar a favor. Hoje ele afasta cliente em vez de trazer — e no celular o visitante desiste em segundos.",
+      "The point isn't having one, it's the website working in your favor. Today it drives customers away instead of bringing them — and on mobile visitors give up in seconds.",
   },
   {
-    objecao: "Foi um conhecido que fez",
+    objecao: "An acquaintance made it",
     resposta:
-      "Sem desmerecer — tecnologia de site envelhece rápido, e o Google penaliza base antiga. Dá para aproveitar o conteúdo e modernizar a base.",
+      "No disrespect — website technology ages fast, and Google penalizes old foundations. We can keep the content and modernize the foundation.",
   },
   {
-    objecao: "Vou ver com quem fez o site",
+    objecao: "I'll check with whoever made the site",
     resposta:
-      "Perfeito — e se quiser uma segunda opinião sem compromisso, mando um diagnóstico gratuito do que está pegando para comparar propostas.",
+      "Perfect — and if you'd like a no-obligation second opinion, I'll send a free diagnosis of what's wrong so you can compare proposals.",
   },
 ];
 
 /** Vocabulário por nicho (base em código; override por org em settings). Nicho novo = linha nova. */
 const VOCABULARIO_POR_NICHO: Readonly<Record<string, string>> = {
-  clinica: "agenda de pacientes",
-  estetica: "agenda de pacientes",
-  restaurante: "reservas e pedidos",
-  imobiliaria: "captação de clientes",
-  advocacia: "captação de casos",
-  oficina: "agendamento de serviços",
-  salao: "agendamento de horários",
-  academia: "matrículas e retenção",
+  clinica: "patient scheduling",
+  estetica: "patient scheduling",
+  restaurante: "reservations and orders",
+  imobiliaria: "customer acquisition",
+  advocacia: "case acquisition",
+  oficina: "service scheduling",
+  salao: "appointment booking",
+  academia: "enrollments and retention",
 };
 
 export function normalizarNicho(nicho: string): string {
@@ -126,7 +126,7 @@ export function vocabularioDoNicho(
   for (const prefixo of Object.keys(VOCABULARIO_POR_NICHO)) {
     if (chave.includes(prefixo)) return t(VOCABULARIO_POR_NICHO[prefixo] as string);
   }
-  return chave ? trocarMarcadores(t("clientes de {nicho}"), { nicho: nicho.trim() }) : t("clientes novos");
+  return chave ? trocarMarcadores(t("{nicho} customers"), { nicho: nicho.trim() }) : t("new customers");
 }
 
 function ganchoDeReputacao(nota: number | null, avaliacoes: number | null, t: TradutorDeTexto): string {
@@ -134,16 +134,16 @@ function ganchoDeReputacao(nota: number | null, avaliacoes: number | null, t: Tr
   const total = avaliacoes ?? 0;
   if (n >= 4.8 && total >= 50)
     return trocarMarcadores(
-      t("Nota {nota} com {total} avaliações: reputação de sobra e negócio estabelecido — colhe resultado rápido."),
+      t("Rating {nota} with {total} reviews: plenty of reputation and an established business — results come quickly."),
       { nota: n, total },
     );
   if (n >= 4.5 && total >= 10)
     return trocarMarcadores(
-      t("Nota {nota} com {total} avaliações: a reputação já existe, só não trabalha fora do Maps."),
+      t("Rating {nota} with {total} reviews: the reputation already exists, it just doesn't work outside Maps."),
       { nota: n, total },
     );
-  if (n > 0) return trocarMarcadores(t("Nota {nota} no Google — use como abertura, nunca como crítica."), { nota: n });
-  return t("Sem avaliações visíveis — posicione presença digital como começo, não conserto.");
+  if (n > 0) return trocarMarcadores(t("Rating {nota} on Google — use it as an opener, never as criticism."), { nota: n });
+  return t("No visible reviews — position digital presence as a beginning, not a fix.");
 }
 
 function juntarProblemas(problemas: string[], t: TradutorDeTexto): string | null {
@@ -164,23 +164,23 @@ function fraseDeAutomacaoComplementar(ofertas: OfertaDaCampanha[], t: TradutorDe
   const n8n = ofertas.includes("automacao_n8n");
   if (!ofertas.includes("site")) {
     if (crm && n8n)
-      return t("O atendimento automatizado responde quem chama fora de hora e as automações tiram o trabalho repetido, sem trocar ninguém da equipe.");
+      return t("Automated support answers people who reach out after hours and automations remove repetitive work, without replacing anyone on the team.");
     if (crm)
-      return t("O atendimento automatizado responde quem chama fora de hora, sem trocar ninguém da equipe.");
+      return t("Automated support answers people who reach out after hours, without replacing anyone on the team.");
     if (n8n)
-      return t("As automações tiram o trabalho repetido, sem trocar ninguém da equipe.");
+      return t("Automations remove repetitive work, without replacing anyone on the team.");
     return null;
   }
   if (crm && n8n)
     return t(
-      "Além do site, o atendimento automatizado responde quem chama fora de hora e as automações tiram o trabalho repetido, sem trocar ninguém da equipe.",
+      "Beyond the website, automated support answers people who reach out after hours and automations remove repetitive work, without replacing anyone on the team.",
     );
   if (crm)
     return t(
-      "Além do site, o atendimento automatizado responde quem chama fora de hora, sem trocar ninguém da equipe.",
+      "Beyond the website, automated support answers people who reach out after hours, without replacing anyone on the team.",
     );
   if (n8n)
-    return t("Além do site, as automações tiram o trabalho repetido, sem trocar ninguém da equipe.");
+    return t("Beyond the website, automations remove repetitive work, without replacing anyone on the team.");
   return null;
 }
 
@@ -201,18 +201,18 @@ export function montarEstrategia(entrada: EntradaDaEstrategia, t: TradutorDeText
   if (entrada.provisorio || entrada.classe === "nao-medido") {
     const medido = entrada.classe === "nao-medido" && !entrada.provisorio;
     return {
-      cenario: t(medido ? "Site não medido" : "Verificação pendente"),
+      cenario: t(medido ? "Website not measured" : "Verification pending"),
       angulo: t(
         medido
-          ? "Não deu para abrir o site daqui (bloqueio ao nosso acesso automático ou rede instável), então NÃO há defeito medido para citar. Aborde pelo que é público e comprovado — nota, avaliações, presença — e não fale do site."
-          : "A verificação do site foi inconclusiva (instabilidade de rede, não defeito comprovado). Sem gancho até a reverificação confirmar — abordar citando queda seria mentir com dados.",
+          ? "We couldn't open the site from here (our automated access was blocked or the network is unstable), so there's NO measured fault to mention. Reach out based on what's public and proven — rating, reviews, presence — and don't talk about the site."
+          : "The website check was inconclusive (network instability, not a proven fault). No hook until the recheck confirms — reaching out by citing downtime would be lying with data.",
       ),
       ganchos: [],
       objecoes: [],
       proximoPasso: t(
         medido
-          ? "Aborde sem citar o site. Para ter diagnóstico, rode \"Reanalisar site\" de outra rede ou noutro dia."
-          : "Aguardar a reverificação automática; se esgotar as tentativas, o veredito fica \"não medido\" e a abordagem segue sem citar o site.",
+          ? "Reach out without mentioning the site. To get a diagnosis, run \"Reanalyze website\" from another network or on another day."
+          : "Wait for the automatic recheck; if the attempts run out, the verdict stays \"not measured\" and outreach continues without mentioning the site.",
       ),
       complementar: null,
     };
@@ -233,106 +233,106 @@ export function montarEstrategia(entrada: EntradaDaEstrategia, t: TradutorDeText
   if (entrada.classe === "site-ok") {
     if (querAutomacao && volumeAlto) {
       complementar = null;
-      cenario = t("Site ok, demanda alta");
+      cenario = t("Site OK, high demand");
       angulo = trocarMarcadores(
-        t("Site em ordem e movimento alto: a dor não é vitrine, é atendimento — mensagens sem resposta e {vocabulario} perdido no volume. O ângulo é automação (fila, resposta imediata, follow-up automático), não site."),
+        t("Website in good shape and high traffic: the pain isn't the storefront, it's support — unanswered messages and {vocabulario} lost in the volume. The angle is automation (queue, instant reply, automatic follow-up), not the website."),
         { vocabulario },
       );
       objecoes = [
         {
-          objecao: "Meu atendimento dá conta",
+          objecao: "My support handles it",
           resposta:
-            "Que bom — e é justamente quem tem movimento que mais perde no detalhe: mensagem fora de hora, follow-up esquecido. Automação não troca ninguém, só garante que nada cai no chão.",
+            "Great — and it's precisely busy businesses that lose the most in the details: after-hours messages, forgotten follow-ups. Automation doesn't replace anyone, it just makes sure nothing falls through the cracks.",
         },
       ];
       ganchos.push(
-        t("Volume alto + site ok: pergunte quantas mensagens ficam sem resposta por dia — a conta se vende sozinha."),
+        t("High volume + site OK: ask how many messages go unanswered per day — the math sells itself."),
       );
     } else {
       return {
-        cenario: t("Site ok"),
+        cenario: t("Site OK"),
         angulo: t(
-          "Sem problema técnico à vista para vender conserto. Se abordar, o ângulo muda para melhoria de resultado (mais contatos, melhor posição) — caso contrário, priorize os mais quentes.",
+          "No visible technical problem to sell a fix for. If you reach out, the angle shifts to better results (more contacts, better ranking) — otherwise, prioritize the warmer ones.",
         ),
         ganchos,
         objecoes: [],
         proximoPasso: t(
-          "Prioridade baixa: compete com sem-site e site ruim na fila. Aborde só se a região ou o nicho for estratégico.",
+          "Low priority: it competes with no-website and bad-website leads in the queue. Reach out only if the region or niche is strategic.",
         ),
         complementar,
       };
     }
   } else if (entrada.classe === "agregador" || entrada.classe === "sem-site") {
-    cenario = t(entrada.classe === "agregador" ? "Só rede social" : "Sem site");
+    cenario = t(entrada.classe === "agregador" ? "Social media only" : "No website");
     angulo =
       trocarMarcadores(
-        t("Negócio bem avaliado mas invisível para quem pesquisa no Google fora do Maps. Cada pesquisa sem resultado é {vocabulario} indo para o concorrente que aparece."),
+        t("A well-rated business that's invisible to people searching Google outside Maps. Every search with no result is {vocabulario} going to the competitor who shows up."),
         { vocabulario },
       ) +
       " " +
       t(
         entrada.temInstagram
-          ? "O Instagram é ativo — posicione o site como o complemento que captura quem pesquisa, nunca como substituto da rede."
-          : "Presença digital quase zero: hoje só chega quem indica. Um site abre o canal de quem pesquisa por conta própria.",
+          ? "Instagram is active — position the website as the complement that captures searchers, never as a replacement for the social network."
+          : "Almost zero digital presence: today only referrals arrive. A website opens the channel for people searching on their own.",
       );
     objecoes = OBJETOES_SEM_SITE;
   } else if (entrada.classe === "fora-do-ar") {
     const dominioMorto = entrada.problemas.includes("dns-morto");
-    cenario = t("Site fora do ar");
+    cenario = t("Website down");
     angulo = t(
       dominioMorto
-        ? "O endereço do site NÃO EXISTE MAIS (domínio pode ter expirado) — quem clica no link do Google não chega a lugar nenhum. Abra como AVISO de cortesia e ofereça um endereço novo, rápido: a marca perde quem pesquisa todos os dias."
-        : "O site NÃO ABRE — quem clica encontra erro. Abra como AVISO de cortesia (gera gratidão, não parece venda) e ofereça reconstruir rápido. Maior urgência, melhor resposta.",
+        ? "The website address NO LONGER EXISTS (the domain may have expired) — anyone who clicks the Google link gets nowhere. Open with a courtesy WARNING and offer a new address, fast: the brand loses everyone who searches every day."
+        : "The site DOESN'T OPEN — anyone who clicks finds an error. Open with a courtesy WARNING (it creates gratitude, doesn't feel like a sale) and offer to rebuild it fast. Highest urgency, best response.",
     );
     ganchos.push(
-      t("Diga que tentou acessar e está fora do ar — você está avisando, não vendendo. A oferta vem depois da reação."),
+      t("Say you tried to access it and it's down — you're warning them, not selling. The offer comes after their reaction."),
     );
   } else if (entrada.classe === "ssl-invalido" || entrada.problemas.includes("sem-https") || entrada.problemas.includes("http-sem-redirecionar")) {
-    cenario = t("Site inseguro");
+    cenario = t("Insecure website");
     angulo = t(
-      "O navegador marca o site como “não seguro” — espanta cliente na hora e derruba a posição no Google. A reputação construída está sendo minada por um cadeado vermelho.",
+      "The browser marks the site as “not secure” — it scares customers away instantly and drops the Google ranking. The reputation they built is being undermined by a red padlock.",
     );
-    ganchos.push(t("Mande um print do aviso do navegador — é visual, indiscutível, e ninguém quer isso na marca."));
+    ganchos.push(t("Send a screenshot of the browser warning — it's visual, indisputable, and nobody wants that on their brand."));
   } else if (entrada.problemas.includes("nao-mobile")) {
-    cenario = t("Site não-mobile");
+    cenario = t("Site not mobile-friendly");
     angulo = trocarMarcadores(
-      t("O site quebra no celular — e quase toda pesquisa local é no celular. O site atende bem quem quase não existe (desktop) e falha onde está {vocabulario}."),
+      t("The site breaks on mobile — and almost every local search is on mobile. The site serves well the people who barely exist (desktop) and fails where {vocabulario} actually is."),
       { vocabulario },
     );
-    ganchos.push(t("Sugira abrirem o próprio site no celular agora — a experiência ruim se vende sozinha."));
+    ganchos.push(t("Suggest they open their own site on their phone right now — the bad experience sells itself."));
   } else if (entrada.problemas.includes("lento")) {
-    cenario = t("Site lento");
+    cenario = t("Slow site");
     angulo = t(
-      "Funciona, mas demora tanto que parte dos visitantes desiste antes de ver qualquer coisa. Não é trocar por vaidade — é parar de perder quem já clicou.",
+      "It works, but takes so long that some visitors give up before seeing anything. It's not about vanity — it's about stopping losing people who already clicked.",
     );
-    ganchos.push(t("Sugira abrir no 4G sem Wi-Fi; com a nota do PageSpeed em mãos, fecha a questão."));
+    ganchos.push(t("Suggest opening it on 4G without Wi-Fi; with the PageSpeed score in hand, that settles it."));
   } else if (entrada.problemas.some((p) => p.startsWith("construtor-"))) {
-    cenario = t("Site de construtor");
+    cenario = t("Website-builder site");
     angulo = t(
-      "Modelo pronto: funciona, mas igual a milhares de outros, sem a credibilidade que a reputação merece. Negócio com nota alta merece site próprio, com cara própria.",
+      "Ready-made template: it works, but it's the same as thousands of others, without the credibility the reputation deserves. A highly rated business deserves its own website, with its own look.",
     );
     objecoes = [
       {
-        objecao: "O construtor me atende",
+        objecao: "The website builder works for me",
         resposta:
-          "Atende como cartão improvisado: existe, mas não diferencia. Site próprio tem domínio profissional, carrega mais rápido e posiciona melhor — outro nível de impressão.",
+          "It works like a makeshift business card: it exists, but doesn't set you apart. Your own website has a professional domain, loads faster and ranks better — a different level of impression.",
       },
       {
-        objecao: "Eu mesmo atualizo, é prático",
+        objecao: "I update it myself, it's practical",
         resposta:
-          "Continua igual — painel simples para editar o que quiser. A diferença está na base: design exclusivo e estrutura que o Google leva a sério.",
+          "That stays the same — a simple panel to edit whatever you want. The difference is in the foundation: exclusive design and a structure Google takes seriously.",
       },
     ];
     ganchos.push(
-      t("Cite que dá para notar o modelo pronto — e emende com a reputação: “um negócio com essa nota merece um site à altura”."),
+      t("Mention that the ready-made template is noticeable — and tie it to the reputation: “a business with this rating deserves a website to match”."),
     );
   } else {
-    cenario = t("Site com problemas");
+    cenario = t("Website with problems");
     angulo = t(
-      "Site existe mas custa clientes. Aborde como diagnóstico: aponte o problema em linguagem leiga e ofereça a reformulação como solução direta.",
+      "The site exists but costs customers. Approach it as a diagnosis: point out the problem in plain language and offer the redesign as a direct solution.",
     );
     const detalhe = juntarProblemas(entrada.problemas, t);
-    if (detalhe) ganchos.push(trocarMarcadores(t("Problemas detectados: {detalhe}."), { detalhe }));
+    if (detalhe) ganchos.push(trocarMarcadores(t("Problems detected: {detalhe}."), { detalhe }));
   }
 
   // O checklist NÃO entra em gancho (#3723). `falta-tel`, `falta-fotos`,
@@ -341,7 +341,7 @@ export function montarEstrategia(entrada: EntradaDaEstrategia, t: TradutorDeText
   // provou e qualquer pessoa confirma abrindo o site, e disso já cuidam os
   // ramos acima: não abre, domínio morto, "não seguro", quebrado no celular.
   if (entrada.temInstagram && entrada.classe !== "agregador" && entrada.classe !== "sem-site") {
-    ganchos.push(t("O Instagram pode estar mais atualizado que o site — use isso a favor do diagnóstico."));
+    ganchos.push(t("Instagram may be more up to date than the site — use that in favor of the diagnosis."));
   }
 
   // `status` é o de `prospecting_candidates` ('new','queued','sending','sent',
@@ -352,15 +352,15 @@ export function montarEstrategia(entrada: EntradaDaEstrategia, t: TradutorDeText
   const proximoPasso =
     entrada.followUpsEnviados > 0
       ? trocarMarcadores(
-          t("Já foram {n} follow-up(s): gere a próxima copy trazendo um elemento NOVO (prazo, exemplo, diagnóstico) — repetir o argumento queima o lead."),
+          t("There have already been {n} follow-up(s): generate the next copy with a NEW element (deadline, example, diagnosis) — repeating the argument burns the lead."),
           { n: entrada.followUpsEnviados },
         )
       : entrada.status === "sent"
-        ? t("Lead contatado sem resposta: follow-up leve de lembrete, com pedido de ação fechado.")
+        ? t("Lead contacted without reply: light reminder follow-up, with a clear call to action.")
         : ["", "skipped", "failed"].includes(entrada.status)
           ? ""
           : t(
-              "Gere a prévia da abordagem, revise com seu tom e envie pelo WhatsApp; ao responder, siga com a estratégia acima. Depois marque como contatado.",
+              "Generate the outreach preview, review it in your tone and send it over WhatsApp; when they reply, continue with the strategy above. Then mark it as contacted.",
             );
 
   return { cenario, angulo, ganchos, objecoes: objecoesTraduzidas(objecoes), proximoPasso, complementar };
@@ -448,25 +448,25 @@ export function pontuarCandidato(
   const pontosSite = provisorio ? 18 : (pesosSite[classe] ?? 0);
   const valor = Math.round(pontosNota + pontosAvaliacoes + pontosSite);
   const parcelas: Array<[number, string]> = [
-    [pontosNota, t("nota alta")],
-    [pontosAvaliacoes, t("volume de avaliações")],
+    [pontosNota, t("high rating")],
+    [pontosAvaliacoes, t("review volume")],
     [
       pontosSite,
       t(
         classe === "site-ok"
-          ? "site em ordem"
+          ? "website in good shape"
           : classe === "agregador" || classe === "sem-site"
-            ? "sem site próprio"
+            ? "no website of their own"
             : classe === "nao-medido"
-              ? "site não medido"
-              : "site com problemas",
+              ? "website not measured"
+              : "website with problems",
       ),
     ],
   ];
   parcelas.sort((a, b) => b[0] - a[0]);
   const motivoBase =
-    parcelas[0]![0] > 0 ? `${parcelas[0]![1]}${parcelas[1]![0] > 0 ? ` + ${parcelas[1]![1]}` : ""}` : t("sem sinais positivos");
-  return { valor, motivo: provisorio ? `${motivoBase} · ${t("verificação pendente")}` : motivoBase };
+    parcelas[0]![0] > 0 ? `${parcelas[0]![1]}${parcelas[1]![0] > 0 ? ` + ${parcelas[1]![1]}` : ""}` : t("no positive signals");
+  return { valor, motivo: provisorio ? `${motivoBase} · ${t("verification pending")}` : motivoBase };
 }
 
 /**
@@ -474,13 +474,13 @@ export function pontuarCandidato(
  * classe nova sem rótulo não compila. A tela aplica `t()` em cima.
  */
 export const ROTULOS_DA_CLASSE = {
-  agregador: "Só rede social",
-  "sem-site": "Sem site próprio",
-  "site-ok": "Site em ordem",
-  "site-ruim": "Site com problemas",
-  "ssl-invalido": "Site inseguro",
-  "fora-do-ar": "Site fora do ar",
-  "nao-medido": "Site não medido",
+  agregador: "Social media only",
+  "sem-site": "No website of their own",
+  "site-ok": "Website in good shape",
+  "site-ruim": "Website with problems",
+  "ssl-invalido": "Insecure website",
+  "fora-do-ar": "Website down",
+  "nao-medido": "Website not measured",
 } as const satisfies Record<ClasseDeSite, string>;
 
 export function rotuloDaClasse(classe: ClasseDeSite, t: (texto: string) => string = (texto) => texto): string {
@@ -490,14 +490,14 @@ export function rotuloDaClasse(classe: ClasseDeSite, t: (texto: string) => strin
 /** Rótulos PT-BR dos itens do raio-X para a tela (a UI aplica `t()`). */
 export const ROTULOS_DO_CHECKLIST = {
   whatsapp: "WhatsApp",
-  tel: "Telefone",
-  mailto: "E-mail",
-  social: "Redes sociais",
-  mapa: "Endereço e mapa",
-  fotos: "Fotos",
-  titulo: "Título",
-  description: "Descrição no Google",
-  favicon: "Ícone da aba",
+  tel: "Phone",
+  mailto: "Email",
+  social: "Social media",
+  mapa: "Address and map",
+  fotos: "Photos",
+  titulo: "Title",
+  description: "Google description",
+  favicon: "Tab icon",
 } as const satisfies Record<ItemDoRaioX, string>;
 
 export function rotuloDoItem(item: ItemDoRaioX, t: (texto: string) => string = (texto) => texto): string {
@@ -625,7 +625,7 @@ export function montarDadosDeAbordagem(
   if (site && citavelNoArgumento(site)) {
     const problemas = problemasMedidos(site.problemas).map((p) => descreverProblema(p)).filter(Boolean);
     const dataMedicao = site.verificado_em.slice(0, 10).split("-").reverse().join("/");
-    dados["Auditoria"] =
+    dados["Audit"] =
       `${ROTULOS_DA_CLASSE[site.classe]} (verificado em ${dataMedicao})` +
       (problemas.length > 0 ? ` — ${problemas.slice(0, 3).join("; ")}` : "");
     if (site.conteudo_resumo) dados["Detalhe"] = site.conteudo_resumo;

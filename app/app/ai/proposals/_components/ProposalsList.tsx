@@ -36,9 +36,9 @@ export function ProposalsList({ canDecide }: { canDecide: boolean }) {
       <Tabs value={tab} onValueChange={(v) => setTab(v as "pending" | "history")}>
         <TabsList>
           <TabsTrigger value="pending">
-            {t("Aguardando decisão")}{data ? ` (${data.pending.length})` : ""}
+            {t("Awaiting decision")}{data ? ` (${data.pending.length})` : ""}
           </TabsTrigger>
-          <TabsTrigger value="history">{t("Já decididas")}</TabsTrigger>
+          <TabsTrigger value="history">{t("Already decided")}</TabsTrigger>
         </TabsList>
       </Tabs>
 
@@ -77,9 +77,9 @@ function Pendentes({
   if (itens.length === 0) {
     return (
       <Vazio
-        titulo={t("Nenhuma proposta esperando você")}
+        titulo={t("No proposals waiting for you")}
         detalhe={t(
-          "Quando o assistente sugerir um próximo passo, ele aparece aqui — e some daqui assim que você decidir.",
+          "When the assistant suggests a next step, it appears here — and disappears as soon as you decide.",
         )}
       />
     );
@@ -102,7 +102,7 @@ function Pendentes({
             {/* Há quanto tempo espera é a informação que decide a ORDEM de quem
                 olha — por isso fica na linha do título, não escondida embaixo. */}
             <span className="text-xs text-muted-foreground">
-              {t("proposta")} {quando(p.proposed_at, localeDaData)}
+              {t("proposal")} {quando(p.proposed_at, localeDaData)}
             </span>
           </div>
 
@@ -113,20 +113,20 @@ function Pendentes({
               size="sm"
               disabled={!canDecide || pending}
               onClick={() => onDecidir(p.lead_id, "approve", p.seq)}
-              aria-label={`${t("Aprovar")}: ${p.next_action}`}
+              aria-label={`${t("Approve")}: ${p.next_action}`}
             >
               <Check size={14} aria-hidden />
-              {t("Aprovar")}
+              {t("Approve")}
             </Button>
             <Button
               size="sm"
               variant="outline"
               disabled={!canDecide || pending}
               onClick={() => onDecidir(p.lead_id, "dismiss", p.seq)}
-              aria-label={`${t("Ignorar")}: ${p.next_action}`}
+              aria-label={`${t("Ignore")}: ${p.next_action}`}
             >
               <X size={14} aria-hidden />
-              {t("Ignorar")}
+              {t("Ignore")}
             </Button>
           </div>
         </li>
@@ -141,9 +141,9 @@ function Historico({ itens }: { itens: DecisaoPassada[] }) {
   if (itens.length === 0) {
     return (
       <Vazio
-        titulo={t("Nenhuma decisão registrada ainda")}
+        titulo={t("No decision logged yet")}
         detalhe={t(
-          "Aprovar e ignorar viram registro — os dois. Quando você decidir a primeira, ela fica aqui.",
+          "Approve and Ignore both leave a record. Once you make either decision, it appears here.",
         )}
       />
     );
@@ -158,11 +158,11 @@ function Historico({ itens }: { itens: DecisaoPassada[] }) {
                 aprovar, porque a wave 4 existe exatamente para que a recusa
                 seja uma decisão registrada e não uma ausência. */}
             <Badge variant={d.decision === "approve" ? "success" : "secondary"}>
-              {d.decision === "approve" ? t("Aprovada") : t("Ignorada")}
+              {d.decision === "approve" ? t("Approved") : t("Ignored")}
             </Badge>
             <span className="text-sm font-medium">{d.lead_title}</span>
             <span className="text-xs text-muted-foreground">
-              {t("por")} {d.decided_by ?? "—"} · {quando(d.decided_at, localeDaData)}
+              {t("per")} {d.decided_by ?? "—"} · {quando(d.decided_at, localeDaData)}
             </span>
           </div>
           <p className="text-sm text-muted-foreground">{d.next_action}</p>

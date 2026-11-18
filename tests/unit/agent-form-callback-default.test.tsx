@@ -63,11 +63,11 @@ describe("configuração de callbacks do editor de agentes", () => {
 
     expect(
       screen.getByRole("switch", {
-        name: "Permitir que o agente marque novos retornos por conta própria",
+        name: "Allow the agent to schedule new follow-ups on its own",
       }),
     ).toBeChecked();
     expect(
-      screen.getByRole("switch", { name: "Habilitar gatilhos automáticos de follow-up" }),
+      screen.getByRole("switch", { name: "Enable automatic follow-up triggers" }),
     ).not.toBeChecked();
   });
 });

@@ -108,7 +108,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   const lidos = lerFiltrosDaLista(params);
   if (!lidos.ok) {
-    return fail("validation_failed", t("Parâmetros inválidos."), 422, {
+    return fail("validation_failed", t("Invalid parameters."), 422, {
       requestId,
       details: { [lidos.campo]: ["valor desconhecido"] },
     });
@@ -127,7 +127,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     return fail("internal_error", funilErr.message, 500, { requestId });
   }
   if (!funil) {
-    return fail("resource_not_found", t("Funil não encontrado."), 404, { requestId });
+    return fail("resource_not_found", t("Pipeline not found."), 404, { requestId });
   }
 
   // ─── A contagem exata saiu; o `has_more` vem de UMA linha a mais ──────────

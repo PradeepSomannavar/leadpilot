@@ -606,7 +606,7 @@ describe("crm_close_demand", () => {
     const resolver: Resolver = (c) => {
       if (c.table === "crm_leads" && c.terminal === "maybeSingle") return { data: leadAberto, error: null };
       if (c.table === "crm_stages" && c.terminal === "maybeSingle") {
-        return { data: { id: STAGE_PERDA, name: "Perdido" }, error: null };
+        return { data: { id: STAGE_PERDA, name: "Lost" }, error: null };
       }
       return { data: c.terminal === "list" ? [] : null, error: null };
     };
@@ -800,7 +800,7 @@ describe("o texto que aparece na linha do tempo", () => {
         };
       }
       if (c.table === "crm_stages" && c.terminal === "maybeSingle") {
-        return { data: { id: STAGE_PERDA, name: "Perdido" }, error: null };
+        return { data: { id: STAGE_PERDA, name: "Lost" }, error: null };
       }
       return { data: c.terminal === "list" ? [] : null, error: null };
     };
@@ -833,7 +833,7 @@ describe("crm_list_at_risk_leads", () => {
         data: [
           {
             id: LEAD,
-            title: "Negócio",
+            title: "Deal",
             contact_id: CONTATO,
             owner_user_id: null,
             owner_kind: "ai_agent",

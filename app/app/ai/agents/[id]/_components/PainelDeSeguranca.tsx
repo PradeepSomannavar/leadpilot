@@ -88,7 +88,7 @@ function Conferencia({
         {c.escolha === null ? (
           <p data-testid={`conferencia-${c.nome}-fixa`} className="text-xs text-muted-foreground">
             <span className="font-medium text-foreground">
-              {t(c.escolhaEmOutraTela ?? "Isto não se desliga.")}
+              {t(c.escolhaEmOutraTela ?? "This can't be turned off.")}
             </span>{" "}
             {t(c.porQueNaoSeDesliga)}
           </p>
@@ -104,24 +104,24 @@ function Conferencia({
               />
               <span className="text-xs text-muted-foreground">
                 {estado === undefined
-                  ? t("carregando…")
+                  ? t("loading…")
                   : estado.escolha === null
                     ? c.escolha.consultaModelo
-                      ? `${estado.efetivo ? t("Ligada") : t("Desligada")} ${t("— vem da configuração do servidor")}`
+                      ? `${estado.efetivo ? t("On") : t("Off")} ${t("— comes from the server configuration")}`
                       : estado.efetivo
-                        ? t("Ligada")
-                        : t("Desligada")
+                        ? t("On")
+                        : t("Off")
                     : estado.escolha
-                      ? t("Ligada por você")
-                      : t("Desligada por você")}
+                      ? t("Turned on by you")
+                      : t("Turned off by you")}
               </span>
             </div>
             {c.escolha.consultaModelo ? (
               <p className="text-xs text-muted-foreground">
-                {t("Custa")} {t(c.escolha.custo)}
-                {t(". O modelo usado se escolhe em")}{" "}
+                {t("Costs")} {t(c.escolha.custo)}
+                {t(". The model used is chosen in")}{" "}
                 <a className="underline underline-offset-2" href="/app/ai/providers">
-                  {t("Provedores de IA")}
+                  {t("AI providers")}
                 </a>
                 .
               </p>
@@ -163,11 +163,11 @@ export function PainelDeSeguranca() {
       <AjustesDeEstilo />
 
       <Card className="space-y-2 p-4">
-        <h3 className="text-sm font-medium">{t("Antes de cada mensagem sair")}</h3>
+        <h3 className="text-sm font-medium">{t("Before each message goes out")}</h3>
         <p className="text-xs text-muted-foreground">
-          {t("O assistente escreve, e o sistema confere. São")} {CONFERENCIAS_DE_SAIDA.length}{" "}
+          {t("The assistant writes, and the system checks. There are")} {CONFERENCIAS_DE_SAIDA.length}{" "}
           {t(
-            "verificações, nesta ordem — a primeira que barra interrompe as seguintes, e o assistente recebe de volta o motivo para reescrever.",
+            "checks, in this order — the first one that blocks stops the rest, and the assistant gets the reason back to rewrite it.",
           )}
         </p>
         <ul className="divide-y">
@@ -178,9 +178,9 @@ export function PainelDeSeguranca() {
       </Card>
 
       <Card className="space-y-2 p-4">
-        <h3 className="text-sm font-medium">{t("Antes de o assistente ler")}</h3>
+        <h3 className="text-sm font-medium">{t("Before the assistant reads")}</h3>
         <p className="text-xs text-muted-foreground">
-          {t("Esta roda sobre a mensagem que chega, antes das outras — por isso aparece separada.")}
+          {t("This one runs on the incoming message, before the others — that's why it appears separately.")}
         </p>
         <ul className="divide-y">
           <Conferencia c={CONFERENCIA_DE_ENTRADA} ordem={null} {...props(CONFERENCIA_DE_ENTRADA.camada)} />

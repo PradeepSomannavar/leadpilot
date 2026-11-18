@@ -10,10 +10,10 @@ export default async function AdminInboxIndexPage() {
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center text-muted-foreground">
       <ChatCircle size={40} weight="duotone" className="opacity-40" aria-hidden />
-      <p className="text-sm font-medium">{traduzir("Selecione uma conversa para visualizar", idioma)}</p>
+      <p className="text-sm font-medium">{traduzir("Select a conversation to view", idioma)}</p>
       <p className="max-w-xs text-xs opacity-70">
         {traduzir(
-          "Modo somente-leitura. Use “Impersonate” para responder como atendente do tenant.",
+          "Read-only mode. Use “Impersonate” to reply as the tenant's agent.",
           idioma,
         )}
       </p>

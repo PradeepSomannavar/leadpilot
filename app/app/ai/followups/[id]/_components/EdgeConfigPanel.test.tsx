@@ -9,7 +9,7 @@ import { EdgeConfigPanel } from "./EdgeConfigPanel";
 const origem: FlowNode = {
   id: "t1",
   type: "trigger",
-  label: "Início",
+  label: "Start",
   position: { x: 0, y: 0 },
   config: {},
 };
@@ -17,7 +17,7 @@ const origem: FlowNode = {
 const destino: FlowNode = {
   id: "e1",
   type: "end",
-  label: "Fim",
+  label: "End",
   position: { x: 200, y: 0 },
   config: { outcome: "exhausted" },
 };
@@ -36,7 +36,7 @@ describe("EdgeConfigPanel — excluir aresta", () => {
     );
 
     const botao = screen.getByTestId("delete-edge");
-    expect(botao).toHaveTextContent("Excluir aresta");
+    expect(botao).toHaveTextContent("Delete edge");
     await userEvent.setup({ delay: null }).click(botao);
     expect(onDelete).toHaveBeenCalledOnce();
   });

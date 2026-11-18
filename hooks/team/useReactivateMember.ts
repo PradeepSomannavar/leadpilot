@@ -59,7 +59,7 @@ export function useReactivateMember() {
       // Revogar avisa; devolver nao avisava. Achado pela tela: quem clicava
       // ficava sem confirmacao de que o clique valeu — e a acao e justamente
       // a que a pessoa faz com receio de ter errado.
-      toast.success(t("Acesso devolvido."));
+      toast.success(t("Access restored."));
     },
     onSettled: () => {
       qc.invalidateQueries({ queryKey: ["team"] });

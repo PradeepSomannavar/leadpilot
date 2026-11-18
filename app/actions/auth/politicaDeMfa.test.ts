@@ -60,7 +60,7 @@ describe("definirExigenciaDeMfa", () => {
     preparar({ temFator: true, aal: "aal1" });
     expect(await definirExigenciaDeMfa(exigir)).toEqual({
       ok: false,
-      erro: "Confirme a verificação em duas etapas nesta sessão.",
+      erro: "Confirm two-step verification in this session.",
     });
     expect(deps.update).not.toHaveBeenCalled();
     expect(deps.audit).not.toHaveBeenCalled();

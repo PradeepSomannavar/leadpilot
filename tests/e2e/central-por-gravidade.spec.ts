@@ -37,7 +37,7 @@ async function login(page: Page) {
   await page.goto("/login");
   await page.getByLabel(/e-?mail/i).fill(usuario.email);
   await page.getByLabel(/senha/i).fill(password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app(?:\/|$)/, { timeout: 60_000 });
 }
 
@@ -102,7 +102,7 @@ test("o crítico antigo abre a lista; entre iguais, o mais recente vem antes", a
   ]);
 
   // A frase que explica a ordem: visível, legível e só na fila aberta.
-  const frase = page.getByText("Os mais graves primeiro; entre iguais, os mais recentes.");
+  const frase = page.getByText("Most severe first; ties broken by most recent.");
   await expect(frase).toBeVisible();
   const medida = await frase.evaluate((el) => {
     const r = el.getBoundingClientRect();
@@ -115,7 +115,7 @@ test("o crítico antigo abre a lista; entre iguais, o mais recente vem antes", a
   mkdirSync(pasta, { recursive: true });
   await page.screenshot({ path: `${pasta}/central.png`, fullPage: true });
 
-  await page.getByRole("tab", { name: "Resolvidos" }).click();
-  await expect(page.getByText("Nenhum aviso resolvido")).toBeVisible();
+  await page.getByRole("tab", { name: "Resolved" }).click();
+  await expect(page.getByText("No resolved notifications")).toBeVisible();
   await expect(frase).toHaveCount(0);
 });

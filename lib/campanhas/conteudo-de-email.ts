@@ -65,7 +65,7 @@ export function conferirConteudoDeEmail(pedido: {
     return {
       ok: false,
       codigo: "campanha_email_assunto_vazio",
-      mensagem: "Escreva o assunto do e-mail: é ele que o cliente vê antes de abrir.",
+      mensagem: "Write the email subject: it's what the customer sees before opening.",
       status: 422,
     };
   }
@@ -85,7 +85,7 @@ export function conferirConteudoDeEmail(pedido: {
     return {
       ok: false,
       codigo: "campanha_email_corpo_vazio",
-      mensagem: "Escreva o corpo do e-mail.",
+      mensagem: "Write the email body.",
       status: 422,
     };
   }

@@ -78,7 +78,7 @@ async function contactNotifyBits(contactId: string): Promise<{
 }> {
   const row = await contatoDaRota(contactId);
   const pessoal = (row as { is_personal?: boolean } | null)?.is_personal === true;
-  const title = nomeDoContato(row as { display_name?: string | null; name?: string | null } | null) ?? "Nova mensagem";
+  const title = nomeDoContato(row as { display_name?: string | null; name?: string | null } | null) ?? "New message";
   let icon: string | undefined;
   try {
     const r = await fetch(`/api/v1/contacts/${contactId}/avatar`, {
@@ -189,7 +189,7 @@ export function useInboundMessageAlerts(): void {
       const contactId = await contactIdFromRow(row, conversationId);
       const bits = contactId
         ? await contactNotifyBits(contactId)
-        : { title: "Nova mensagem" as const, icon: undefined, pessoal: false };
+        : { title: "New message" as const, icon: undefined, pessoal: false };
       // Pessoal não avisa (spec 21, caminho 1): nem toast, nem push de tela —
       // o choke é aqui, antes do `entregarAviso`; `emit`/`sounds` não mudam.
       if (bits.pessoal) return;

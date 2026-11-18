@@ -95,10 +95,10 @@ describe("gatilho de silêncio · os dois controles novos aparecem", () => {
     await abrirPainel(user);
 
     expect(
-      screen.getByLabelText("Quantas vezes no máximo, por contato (opcional)"),
+      screen.getByLabelText("Maximum number of times per contact (optional)"),
     ).toBeInTheDocument();
     expect(
-      screen.getByLabelText("Só começar se a equipe já respondeu a última mensagem do cliente"),
+      screen.getByLabelText("Only start if the team has already replied to the customer's last message"),
     ).toBeInTheDocument();
   });
 

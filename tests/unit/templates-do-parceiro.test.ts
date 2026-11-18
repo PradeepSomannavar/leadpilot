@@ -153,12 +153,12 @@ describe("o conteúdo da definição, e o campo que causava as recusas", () => {
     const c = lerConteudo([
       { type: "HEADER", format: "TEXT", text: "Olá" },
       { type: "BODY", text: "Seu pedido {{1}} chega dia {{2}}." },
-      { type: "FOOTER", text: "Equipe" },
+      { type: "FOOTER", text: "Team" },
       { type: "BUTTONS", buttons: [{ type: "URL", text: "Rastrear" }] },
     ]);
     expect(c.body).toContain("Seu pedido");
     expect(c.header).toMatchObject({ formato: "TEXT", texto: "Olá" });
-    expect(c.footer).toBe("Equipe");
+    expect(c.footer).toBe("Team");
     expect(c.botoes).toEqual([{ tipo: "URL", texto: "Rastrear" }]);
   });
 
@@ -208,7 +208,7 @@ describe("o conteúdo da definição, e o campo que causava as recusas", () => {
   });
 
   it("sem variável NÃO manda example — campo vazio à toa também é recusa", () => {
-    const comps = montarComponents({ body: "Texto fixo", exemplos: [] }) as {
+    const comps = montarComponents({ body: "Fixed text", exemplos: [] }) as {
       example?: unknown;
     }[];
     expect(comps[0]?.example).toBeUndefined();
@@ -281,7 +281,7 @@ describe("o formulário completo — idioma, cabeçalho e botões", () => {
     const c = montarComponents({
       body: "corpo",
       exemplos: [],
-      cabecalho: { texto: "Título" },
+      cabecalho: { texto: "Title" },
     }) as { type: string }[];
     expect(c.map((x) => x.type)).toEqual(["HEADER", "BODY"]);
   });
@@ -291,8 +291,8 @@ describe("o formulário completo — idioma, cabeçalho e botões", () => {
       body: "corpo",
       exemplos: [],
       botoes: [
-        { tipo: "quick_reply", texto: "Sim" },
-        { tipo: "url", texto: "Ver", url: "https://x.com" },
+        { tipo: "quick_reply", texto: "Yes" },
+        { tipo: "url", texto: "View", url: "https://x.com" },
       ],
     }) as { type: string; buttons?: unknown[] }[];
     const bts = c.find((x) => x.type === "BUTTONS");
@@ -306,8 +306,8 @@ describe("o formulário completo — idioma, cabeçalho e botões", () => {
       body: "corpo",
       exemplos: [],
       botoes: [
-        { tipo: "url", texto: "Ver", url: "" },
-        { tipo: "phone_number", texto: "Ligar", telefone: "" },
+        { tipo: "url", texto: "View", url: "" },
+        { tipo: "phone_number", texto: "Turn on", telefone: "" },
         { tipo: "quick_reply", texto: "Ok" },
       ],
     }) as { type: string; buttons?: { type: string }[] }[];

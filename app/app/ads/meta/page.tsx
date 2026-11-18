@@ -64,7 +64,7 @@ export default async function MetaAdsPage() {
         <h1 className="text-2xl font-semibold tracking-tight">{t("Meta Ads")}</h1>
         <p className="max-w-3xl text-sm text-muted-foreground">
           {t(
-            "O desempenho das campanhas que estão trazendo gente para cá. Os números vêm da plataforma no momento em que você clica em Atualizar — nada fica guardado aqui.",
+            "The performance of the campaigns bringing people here. The numbers come straight from the platform the moment you click Refresh — nothing is stored here.",
           )}
         </p>
       </header>
@@ -73,14 +73,14 @@ export default async function MetaAdsPage() {
         <MetaAdsClient contaPadrao={conexao.contaPadrao} idioma={idioma} />
       ) : (
         <div className="rounded-md border p-6 text-sm">
-          <p className="font-medium">{t("Nenhuma conta de anúncios conectada.")}</p>
+          <p className="font-medium">{t("No ad account connected.")}</p>
           <p className="mt-1 text-muted-foreground">
             {podeConectar
               ? t(
-                  "Conecte um token de acesso com permissão de leitura de anúncios para ver as campanhas aqui.",
+                  "Connect an access token with ad read permission to see campaigns here.",
                 )
               : t(
-                  "Peça a quem administra a organização para conectar a conta de anúncios em Configurações.",
+                  "Ask your organization's admin to connect the ad account in Settings.",
                 )}
           </p>
           {podeConectar && (
@@ -88,7 +88,7 @@ export default async function MetaAdsPage() {
               className="mt-4 inline-block rounded-md border px-4 py-2 font-medium underline-offset-2 hover:bg-muted"
               href="/app/settings/meta-ads"
             >
-              {t("Conectar conta de anúncios")}
+              {t("Connect ad account")}
             </a>
           )}
         </div>

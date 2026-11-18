@@ -86,13 +86,13 @@ describe("o submit recusa o valor fora do padrão", () => {
     pintar();
 
     await user.type(screen.getByLabelText("Idades das crianças"), "dois");
-    await user.click(screen.getByRole("button", { name: "Salvar" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
 
     expect(mutateAsync, "o payload torto saiu da tela mesmo com a régua").not.toHaveBeenCalled();
     const avisos = screen.getAllByRole("alert").map((n) => n.textContent);
     expect(avisos.join(" ")).toContain("Use só números separados por vírgula, ex.: 2,9");
     // A mensagem genérica não entra no lugar da do campo.
-    expect(avisos.join(" ")).not.toContain("Valor fora do formato esperado para este campo.");
+    expect(avisos.join(" ")).not.toContain("Value does not match the expected format for this field.");
   });
 
   it("valor dentro do padrão segue e o PATCH acontece", async () => {
@@ -100,7 +100,7 @@ describe("o submit recusa o valor fora do padrão", () => {
     pintar();
 
     await user.type(screen.getByLabelText("Idades das crianças"), "2,9");
-    await user.click(screen.getByRole("button", { name: "Salvar" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
 
     expect(mutateAsync).toHaveBeenCalledTimes(1);
     expect(mutateAsync.mock.calls[0]?.[0]).toMatchObject({
@@ -110,10 +110,10 @@ describe("o submit recusa o valor fora do padrão", () => {
 
   it("campo SEM `padrao` grava o que a pessoa escreveu — o de sempre", async () => {
     const user = userEvent.setup();
-    pintar([{ key: "observacao", label: "Observação", type: "text" }]);
+    pintar([{ key: "observacao", label: "Note", type: "text" }]);
 
-    await user.type(screen.getByLabelText("Observação"), "dois e meio, com espaço");
-    await user.click(screen.getByRole("button", { name: "Salvar" }));
+    await user.type(screen.getByLabelText("Note"), "dois e meio, com espaço");
+    await user.click(screen.getByRole("button", { name: "Save" }));
 
     expect(mutateAsync).toHaveBeenCalledTimes(1);
     expect(mutateAsync.mock.calls[0]?.[0]).toMatchObject({
@@ -128,7 +128,7 @@ describe("o submit recusa o valor fora do padrão", () => {
     ).not.toThrow();
 
     await user.type(screen.getByLabelText("Idades"), "2,9");
-    await user.click(screen.getByRole("button", { name: "Salvar" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
 
     expect(mutateAsync).not.toHaveBeenCalled();
     const avisos = screen
@@ -166,8 +166,8 @@ describe("o portão do cliente julga só o que mudou (#2814)", () => {
     // O campo está escondido: a pessoa não tem como corrigi-lo.
     expect(screen.queryByLabelText("Idades das crianças"), "o campo devia estar escondido").toBeNull();
 
-    await user.type(screen.getByLabelText("Nome"), " Ana Maria");
-    await user.click(screen.getByRole("button", { name: "Salvar" }));
+    await user.type(screen.getByLabelText("Name"), " Ana Maria");
+    await user.click(screen.getByRole("button", { name: "Save" }));
 
     expect(mutateAsync, "a troca do nome tinha de sair").toHaveBeenCalledTimes(1);
     // O mapa inteiro segue no payload: o PATCH SUBSTITUI, e é assim que apagar
@@ -184,7 +184,7 @@ describe("o portão do cliente julga só o que mudou (#2814)", () => {
     const campo = screen.getByLabelText("Idades das crianças");
     await user.clear(campo);
     await user.type(campo, "dois");
-    await user.click(screen.getByRole("button", { name: "Salvar" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
 
     expect(mutateAsync, "o valor torto saiu da tela").not.toHaveBeenCalled();
     const avisos = screen.getAllByRole("alert").map((n) => n.textContent).join(" ");
@@ -196,8 +196,8 @@ describe("o portão do cliente julga só o que mudou (#2814)", () => {
     pintar([], comCampos({ idades: "dois" }));
 
     expect(screen.queryByLabelText("Idades das crianças")).toBeNull();
-    await user.type(screen.getByLabelText("Nome"), " Ana Maria");
-    await user.click(screen.getByRole("button", { name: "Salvar" }));
+    await user.type(screen.getByLabelText("Name"), " Ana Maria");
+    await user.click(screen.getByRole("button", { name: "Save" }));
 
     expect(mutateAsync).toHaveBeenCalledTimes(1);
     expect(mutateAsync.mock.calls[0]?.[0]).toMatchObject({

@@ -74,13 +74,13 @@ export function EncaminharDialog({
     >
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{t("Encaminhar mensagem")}</DialogTitle>
-          <DialogDescription>{t("Escolha a conversa que vai receber esta mensagem.")}</DialogDescription>
+          <DialogTitle>{t("Forward message")}</DialogTitle>
+          <DialogDescription>{t("Choose the conversation that will receive this message.")}</DialogDescription>
         </DialogHeader>
 
         <Input
-          aria-label={t("Buscar conversa")}
-          placeholder={t("Buscar conversa")}
+          aria-label={t("Search conversation")}
+          placeholder={t("Search conversation")}
           value={busca}
           onChange={(evento) => setBusca(evento.target.value)}
         />
@@ -88,7 +88,7 @@ export function EncaminharDialog({
         <div className="max-h-72 space-y-1 overflow-y-auto py-1">
           {destinos.length === 0 ? (
             <p className="px-1 py-6 text-center text-sm text-muted-foreground">
-              {t("Nenhuma conversa encontrada.")}
+              {t("No conversation found.")}
             </p>
           ) : (
             destinos.map((destino) => (
@@ -108,7 +108,7 @@ export function EncaminharDialog({
 
         <DialogFooter>
           <Button type="button" variant="ghost" disabled={enviando} onClick={() => onOpenChange(false)}>
-            {t("Cancelar")}
+            {t("Cancel")}
           </Button>
         </DialogFooter>
       </DialogContent>

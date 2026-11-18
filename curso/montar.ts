@@ -148,7 +148,7 @@ const menu: Array<{ grupo: string; itens: ItemDoMenu[] }> = NAV_GROUPS.map((g) =
 // O Admin da plataforma: só quem administra a instalação vê; no curso, um grupo próprio no fim.
 if (modulos.some((m) => m.tela.startsWith("/admin/"))) {
   menu.push({
-    grupo: "Admin da plataforma",
+    grupo: "Platform admin",
     itens: ADMIN.map((i) => {
       const modulo = modulos.find((m) => m.tela === i.href);
       return {

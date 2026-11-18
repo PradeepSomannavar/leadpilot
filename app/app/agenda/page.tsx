@@ -363,7 +363,7 @@ export default async function AgendaPage() {
         (linhas ?? []).map((a) => ({
           id: a.id,
           revision: a.revision,
-          titulo: a.title ?? "Agendamento",
+          titulo: a.title ?? "Appointment",
           responsavelId: a.owner_user_id ?? "",
           convidadosDaEquipe: a.team_guest_user_ids,
           tipoId: a.event_type_id,
@@ -401,7 +401,7 @@ export default async function AgendaPage() {
         externos.map((e) => {
           return {
             id: e.id,
-            titulo: "Ocupado",
+            titulo: "Busy",
             responsavelId: e.donoId ?? "",
             comeca: e.iniciaEm,
             termina: e.terminaEm,

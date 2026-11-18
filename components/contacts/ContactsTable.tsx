@@ -195,7 +195,7 @@ export function ContactsTable({
     if (!alvo) return;
     try {
       await del.mutateAsync(alvo.id);
-      toast.success(t("Contato excluído."));
+      toast.success(t("Contact deleted."));
       setAlvo(null);
     } catch {
       // hook handles toast
@@ -225,8 +225,8 @@ export function ContactsTable({
                 aria-checked={
                   selecionados ? contacts.every((c) => selecionados.has(c.id)) : false
                 }
-                aria-label={t("Selecionar todos os contatos visíveis")}
-                title={t("Selecionar todas")}
+                aria-label={t("Select all visible contacts")}
+                title={t("Select all")}
                 data-testid="selecionar-todos-contatos"
                 onClick={onSelecionarTodosVisiveis}
                 className="flex h-4 w-4 shrink-0 items-center justify-center rounded-sm border border-muted-foreground bg-background transition-colors hover:bg-surface-elevated focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-accent"
@@ -238,7 +238,7 @@ export function ContactsTable({
             </TableHead>
           )}
           <SortableHead
-            label={t("Nome")}
+            label={t("Name")}
             column="display_name"
             orderBy={orderBy}
             orderDir={orderDir}
@@ -252,7 +252,7 @@ export function ContactsTable({
             onSort={onSort}
           />
           <SortableHead
-            label={t("Telefone")}
+            label={t("Phone")}
             column="phone_number"
             orderBy={orderBy}
             orderDir={orderDir}
@@ -260,7 +260,7 @@ export function ContactsTable({
           />
           <TableHead>{t("Tags")}</TableHead>
           <SortableHead
-            label={t("Última atividade")}
+            label={t("Last activity")}
             column="last_activity_at"
             orderBy={orderBy}
             orderDir={orderDir}
@@ -268,7 +268,7 @@ export function ContactsTable({
           />
           <TableHead>{t("Status")}</TableHead>
           <TableHead className="w-[88px]">
-            <span className="sr-only">{t("Ações")}</span>
+            <span className="sr-only">{t("Actions")}</span>
           </TableHead>
         </TableRow>
       </TableHeader>
@@ -284,7 +284,7 @@ export function ContactsTable({
                   type="button"
                   role="checkbox"
                   aria-checked={selecionados?.has(c.id) ?? false}
-                  aria-label={`${t("Selecionar contato")} ${displayName(c, t)}`}
+                  aria-label={`${t("Select contact")} ${displayName(c, t)}`}
                   data-testid={`selecionar-contato-${c.id}`}
                   onClick={() => onAlternarSelecao(c.id)}
                   className="relative flex h-4 w-4 shrink-0 items-center justify-center rounded-sm border border-muted-foreground bg-background transition-colors hover:bg-surface-elevated focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-accent pointer-coarse:before:absolute pointer-coarse:before:-inset-3.5"
@@ -327,15 +327,15 @@ export function ContactsTable({
             </TableCell>
             <TableCell className="max-md:min-w-0 max-md:flex-1 max-md:p-0">
               <div className="flex flex-wrap gap-1">
-                {c.is_anonymized && <Badge variant="destructive">{t("Anonimizado")}</Badge>}
-                {c.is_blocked && <Badge variant="warning">{t("Bloqueado")}</Badge>}
+                {c.is_anonymized && <Badge variant="destructive">{t("Anonymized")}</Badge>}
+                {c.is_blocked && <Badge variant="warning">{t("Blocked")}</Badge>}
                 {/*
                   Selo "Pessoal" lido da COLUNA, nunca da etiqueta (critério 5):
                   mesma regra do aviso acima — etiqueta se edita, coluna não.
                   "Ativo" some junto: pessoal está fora da operação, então
                   chamar de ativo mentiria na mesma linha em que o selo conta.
                 */}
-                {c.is_personal && <Badge variant="secondary">{t("Pessoal")}</Badge>}
+                {c.is_personal && <Badge variant="secondary">{t("Personal")}</Badge>}
                 {/*
                   Lê a COLUNA, nunca a tag, e só com a regra ligada: a tag
                   `cliente` é removível à mão e pelo PATCH (que substitui `tags`
@@ -344,10 +344,10 @@ export function ContactsTable({
                   congelada e o selo mentiria do outro lado.
                 */}
                 {clientesLigado && c.first_service_at && (
-                  <Badge variant="secondary">{t("Cliente")}</Badge>
+                  <Badge variant="secondary">{t("Client")}</Badge>
                 )}
                 {!c.is_anonymized && !c.is_blocked && !c.is_personal && (
-                  <Badge variant="success">{t("Ativo")}</Badge>
+                  <Badge variant="success">{t("Active")}</Badge>
                 )}
               </div>
             </TableCell>
@@ -357,12 +357,12 @@ export function ContactsTable({
                   <Button variant="ghost" size="icon" className="md:h-8 md:w-8" asChild>
                     <Link
                       href={`/app/inbox?id=${c.conversa.id}`}
-                      title={t("Abrir conversa no Inbox")}
-                      aria-label={`${t("Abrir conversa com")} ${displayName(c, t)} ${t("no Inbox")}`}
+                      title={t("Open conversation in Inbox")}
+                      aria-label={`${t("Open conversation with")} ${displayName(c, t)} ${t("in the Inbox")}`}
                     >
                       <ChatCircle size={16} weight="regular" aria-hidden />
                       {c.conversa.unread > 0 && (
-                        <span className="sr-only">{c.conversa.unread} {t("sem ler")}</span>
+                        <span className="sr-only">{c.conversa.unread} {t("unread")}</span>
                       )}
                     </Link>
                   </Button>
@@ -371,8 +371,8 @@ export function ContactsTable({
                     variant="ghost"
                     size="icon"
                     className="md:h-8 md:w-8"
-                    title={t("Iniciar conversa no Inbox")}
-                    aria-label={`${t("Iniciar conversa com")} ${displayName(c, t)} ${t("no Inbox")}`}
+                    title={t("Start conversation in the Inbox")}
+                    aria-label={`${t("Start conversation with")} ${displayName(c, t)} ${t("in the Inbox")}`}
                     disabled={abrindo}
                     onClick={() => void iniciarConversa(c)}
                   >
@@ -386,8 +386,8 @@ export function ContactsTable({
                     variant="ghost"
                     size="icon"
                     className="md:h-8 md:w-8"
-                    title={t("Editar contato")}
-                    aria-label={`${t("Editar contato")} ${displayName(c, t)}`}
+                    title={t("Edit contact")}
+                    aria-label={`${t("Edit contact")} ${displayName(c, t)}`}
                     onClick={() => setContatoEmEdicao(c)}
                   >
                     <PencilSimple size={16} weight="regular" aria-hidden />
@@ -397,8 +397,8 @@ export function ContactsTable({
                   variant="ghost"
                   size="icon"
                   className="text-muted-foreground hover:text-error-fg md:h-8 md:w-8"
-                  title={t("Excluir contato")}
-                  aria-label={`${t("Excluir contato")} ${displayName(c, t)}`}
+                  title={t("Delete contact")}
+                  aria-label={`${t("Delete contact")} ${displayName(c, t)}`}
                   onClick={() => setAlvo(c)}
                 >
                   <Trash size={16} weight="regular" aria-hidden />
@@ -413,10 +413,10 @@ export function ContactsTable({
     <AlertDialog open={alvo !== null} onOpenChange={(open) => { if (!open) setAlvo(null); }}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{t("Excluir contato?")}</AlertDialogTitle>
+          <AlertDialogTitle>{t("Delete contact?")}</AlertDialogTitle>
           <AlertDialogDescription>
             {alvo
-              ? `${t("Isso remove")} ${displayName(alvo, t)} ${t("e a conversa associada, se houver. Esta ação não pode ser desfeita.")}`
+              ? `${t("This removes")} ${displayName(alvo, t)} ${t("and the associated conversation, if any. This action can't be undone.")}`
               : null}
             {/*
               O aviso ANTES do clique (issue #1925): a recusa já nomeava o
@@ -428,20 +428,20 @@ export function ContactsTable({
               <span className="mt-2 block text-sm font-medium text-warning-fg">
                 {avisoDeVinculo}{" "}
                 <Link href="/app/agenda" className="underline">
-                  {t("Abrir Agenda")}
+                  {t("Open Calendar")}
                 </Link>
               </span>
             ) : null}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={del.isPending}>{t("Cancelar")}</AlertDialogCancel>
+          <AlertDialogCancel disabled={del.isPending}>{t("Cancel")}</AlertDialogCancel>
           <Button
             variant="destructive"
             onClick={() => void confirmarExclusao()}
             disabled={del.isPending}
           >
-            {del.isPending ? t("Excluindo…") : t("Excluir")}
+            {del.isPending ? t("Deleting…") : t("Delete")}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

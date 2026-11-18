@@ -53,7 +53,7 @@ import { TemplatesParceiroClient } from "./TemplatesParceiroClient";
 /** Abre o formulário de criar e devolve o elemento, já montado. */
 async function abrirFormulario(): Promise<HTMLElement> {
   const { container } = render(<TemplatesParceiroClient />);
-  await userEvent.click(screen.getByRole("button", { name: "Criar modelo" }));
+  await userEvent.click(screen.getByRole("button", { name: "Create template" }));
   const form = container.querySelector<HTMLElement>("[data-formulario-do-modelo]");
   if (!form) throw new Error("o formulário de criar não abriu");
   return form;
@@ -130,7 +130,7 @@ describe("formulário de modelo — a largura cabe em 375px", () => {
 describe("aba do canal oficial — o formulário é o mesmo, e com o mesmo conserto", () => {
   it("monta o formulário compartilhado com as classes que seguram os 375px", async () => {
     const { container } = render(<TemplatesClient />);
-    await userEvent.click(screen.getByRole("button", { name: "Criar modelo" }));
+    await userEvent.click(screen.getByRole("button", { name: "Create template" }));
 
     const form = container.querySelector<HTMLElement>('[data-formulario-do-modelo="criar"]');
     if (!form) throw new Error("a aba do canal oficial não abriu o formulário de criar");

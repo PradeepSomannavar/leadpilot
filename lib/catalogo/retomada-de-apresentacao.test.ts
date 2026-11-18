@@ -521,7 +521,7 @@ describe("mídia do produto trocada ou apagada com a apresentação adiada (mate
       TEXTO: {
         product_id: PRODUTO_TEXTO, product_code: "TEXTO", product_name: "Produto texto",
         price_cents: 1000, currency: "BRL", photo_storage_paths: [],
-        presentation: { enabled: true, kind: "text" as const, title: null, text_content: "Descrição",
+        presentation: { enabled: true, kind: "text" as const, title: null, text_content: "Description",
           use_catalog_photos: false, show_price: false, audio_storage_path: null, audio_mime: null },
       },
       AUDIO: {

@@ -75,7 +75,7 @@ export function desfechoDoEnvio(
         reason: motivo,
         explicacao:
           fraseDaFalhaDeCanal(motivo) ??
-          "A mensagem está na fila e sai assim que o canal aceitar.",
+          "The message is queued and will go out as soon as the channel accepts it.",
       },
     };
   }

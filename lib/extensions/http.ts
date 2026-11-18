@@ -29,7 +29,7 @@ type PlatformCheck = { ok: true; user: AuthUser } | { ok: false; response: Respo
 export async function requireExtensionPlatform(): Promise<PlatformCheck> {
   const user = await loadAuthUser();
   if (!user) {
-    return { ok: false, response: fail("unauthenticated", "Faça login para continuar.", 401) };
+    return { ok: false, response: fail("unauthenticated", "Log in to continue.", 401) };
   }
   return requireExtensionPlatformFor(user);
 }
@@ -76,7 +76,7 @@ export async function requireExtensionPlatformFor(user: AuthUser): Promise<Platf
   if (regra.codigo === "upstream_unavailable") {
     return {
       ok: false,
-      response: fail("upstream_unavailable", t("Não foi possível confirmar a permissão de acesso."), 503),
+      response: fail("upstream_unavailable", t("We couldn't confirm the access permission."), 503),
     };
   }
   if (regra.codigo === "mfa_required") {
@@ -84,14 +84,14 @@ export async function requireExtensionPlatformFor(user: AuthUser): Promise<Platf
       ok: false,
       response: fail(
         "mfa_required",
-        t("Confirme o código do aplicativo de verificação para continuar."),
+        t("Confirm the code from your authenticator app to continue."),
         403,
       ),
     };
   }
   return {
     ok: false,
-    response: fail("forbidden", t("Só o administrador da instalação pode gerenciar os pacotes disponíveis."), 403),
+    response: fail("forbidden", t("Only the installation administrator can manage the available packages."), 403),
   };
 }
 
@@ -100,7 +100,7 @@ export function operationKey(request: Request): string {
   if (!key.success) {
     throw new ExtensionServiceError(
       "validation_failed",
-      "Falta a identificação do pedido. Recarregue a página e tente novamente.",
+      "The request ID is missing. Reload the page and try again.",
       422,
     );
   }
@@ -117,14 +117,14 @@ export function requireExtensionOrganization(request: Request, organizationId: s
   if (!expected.success) {
     throw new ExtensionServiceError(
       "validation_failed",
-      "Falta o contexto da organização. Recarregue a página e tente novamente.",
+      "The organization context is missing. Reload the page and try again.",
       400,
     );
   }
   if (expected.data.toLowerCase() !== organizationId.toLowerCase()) {
     throw new ExtensionServiceError(
       "extension_context_changed",
-      "A organização ativa mudou em outra aba. Recarregue a página antes de continuar.",
+      "The active organization changed in another tab. Reload the page before continuing.",
     );
   }
 }
@@ -132,7 +132,7 @@ export function requireExtensionOrganization(request: Request, organizationId: s
 export function extensionId(value: string): string {
   const result = z.string().uuid().safeParse(value);
   if (!result.success)
-    throw new ExtensionServiceError("not_found", "Extensão não encontrada.", 404);
+    throw new ExtensionServiceError("not_found", "Extension not found.", 404);
   return result.data;
 }
 
@@ -140,13 +140,13 @@ export function extensionId(value: string): string {
 export async function readExtensionBody(request: Request, maxBytes: number): Promise<Uint8Array> {
   const contentType = request.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase();
   if (contentType !== "application/json") {
-    throw new ExtensionServiceError("validation_failed", "Envie um documento JSON.", 415);
+    throw new ExtensionServiceError("validation_failed", "Send a JSON document.", 415);
   }
   if (
     request.headers.get("content-encoding") &&
     request.headers.get("content-encoding")?.toLowerCase() !== "identity"
   ) {
-    throw new ExtensionServiceError("validation_failed", "Envie o documento sem compressão.", 415);
+    throw new ExtensionServiceError("validation_failed", "Send the document without compression.", 415);
   }
   const declared = request.headers.get("content-length");
   if (declared && (!/^\d+$/.test(declared) || Number(declared) > maxBytes)) {
@@ -154,7 +154,7 @@ export async function readExtensionBody(request: Request, maxBytes: number): Pro
     throw new ExtensionError("extension_payload_too_large");
   }
   if (!request.body)
-    throw new ExtensionServiceError("validation_failed", "O documento está vazio.", 422);
+    throw new ExtensionServiceError("validation_failed", "The document is empty.", 422);
 
   const reader = request.body.getReader();
   const chunks: Uint8Array[] = [];
@@ -165,7 +165,7 @@ export async function readExtensionBody(request: Request, maxBytes: number): Pro
       reject(
         new ExtensionServiceError(
           "request_timeout",
-          "O envio foi interrompido. Tente novamente.",
+          "The upload was interrupted. Try again.",
           408,
         ),
       );
@@ -194,7 +194,7 @@ export async function readExtensionBody(request: Request, maxBytes: number): Pro
   }
 }
 
-export function extensionFailure(error: unknown, locale: Idioma = "pt-BR"): Response {
+export function extensionFailure(error: unknown, locale: Idioma = "en"): Response {
   const requestId = randomUUID();
   const t = (text: string) => traduzir(text, locale);
   if (error instanceof ExtensionServiceError) {
@@ -210,7 +210,7 @@ export function extensionFailure(error: unknown, locale: Idioma = "pt-BR"): Resp
     return fail(error.code, t(error.message), status, { requestId });
   }
   if (error instanceof z.ZodError) {
-    return fail("validation_failed", t("Confira os dados do pedido e tente novamente."), 422, {
+    return fail("validation_failed", t("Check the request details and try again."), 422, {
       requestId,
     });
   }
@@ -218,7 +218,7 @@ export function extensionFailure(error: unknown, locale: Idioma = "pt-BR"): Resp
   logger.error("[extensions] operação sem resultado confirmado", { requestId });
   return fail(
     "upstream_unavailable",
-    t("Não foi possível confirmar o resultado. Consulte o histórico antes de repetir o pedido."),
+    t("We couldn't confirm the result. Check the history before repeating the request."),
     503,
     { requestId },
   );

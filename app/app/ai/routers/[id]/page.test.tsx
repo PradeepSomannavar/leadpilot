@@ -76,7 +76,7 @@ function dados(tabela: string, colunas: string): { data: unknown; error: null } 
     return {
       data: {
         id: ROUTER_ID,
-        name: "Roteador",
+        name: "Router",
         channel_session_id: "s1",
         is_active: true,
         config: {},

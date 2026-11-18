@@ -38,7 +38,7 @@ const SUPORTE: SupportContext = {
   auth_session_id: "f3300000-0000-4000-8000-000000000004",
   previous_organization_id: null,
   expires_at: "2099-01-01T00:00:00Z",
-  name: "Empresa",
+  name: "Business",
   locale: null,
   access_mode: "full",
   status: "active",
@@ -67,11 +67,11 @@ vi.mock("@/lib/auth/server", () => ({
   loadAuthUser: async () => ({
     id: SUPORTE.actor_user_id,
     email: "dono@exemplo.invalid",
-    full_name: "Dono",
+    full_name: "Owner",
     organizations: [],
     support: estado.support,
   }),
-  resolveActiveOrg: async () => ({ orgId: ORG, name: "Empresa", role: "admin" }),
+  resolveActiveOrg: async () => ({ orgId: ORG, name: "Business", role: "admin" }),
 }));
 vi.mock("@/lib/team/convites", () => ({
   emitirConvite: async () => {

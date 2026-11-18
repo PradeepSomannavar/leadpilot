@@ -223,7 +223,7 @@ export async function horariosLivresDaOrg(
     return {
       ok: false,
       codigo: "tipo_desconhecido",
-      motivoParaOperador: "Tipo de agendamento não encontrado.",
+      motivoParaOperador: "Appointment type not found.",
       // Devolve o que foi pedido: sem isso o modelo não sabe QUAL nome errou, e
       // a recusa que não ensina faz ele tentar de novo igual.
       motivoParaCliente:
@@ -249,7 +249,7 @@ export async function horariosLivresDaOrg(
       // ignorar em silêncio viraria um compromisso com duração diferente da
       // anunciada.
       const service = await lerServico(supabase, organizationId, tipo.id);
-      if (!service) throw new Error("Serviço não encontrado.");
+      if (!service) throw new Error("Service not found.");
       const result = await consultarServico(supabase, organizationId, service, { de: params.de, ate: params.ate, agora: params.agora, ownerUserId: params.ownerUserId });
       const unverified = result.availability.some((row) => row.reason === "availability_unverified" || row.reason === "publication_unavailable");
       return { ok: true, slots: result.availability.filter((row) => row.available && row.ends_at)
@@ -833,7 +833,7 @@ export async function listaAgendamentos(
       ok: false,
       codigo: "sem_alvo",
       motivoParaOperador:
-        "listagem sem recorte: informe contato, lead, dia, período (de+ate) ou responsável.",
+        "listing without a filter: provide contact, lead, day, period (de+ate), or assignee.",
       motivoParaCliente:
         "Preciso saber de quem ou de que dia. Pergunte de qual cliente ou de qual data você quer ver os compromissos.",
     };

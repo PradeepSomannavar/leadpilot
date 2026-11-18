@@ -41,18 +41,18 @@ export async function updateCustomBrandingCss(
       ok: false,
       error:
         escrita.error === "mfa_required"
-          ? "Confirme a verificação em duas etapas."
-          : "Esta ação exige acesso completo à instalação.",
+          ? "Confirm two-step verification."
+          : "This action requires full access to the installation.",
     };
   }
   const { user } = escrita.ctx;
   const usuarioAtual = await loadAuthUser();
   if (usuarioAtual?.support) {
-    return { ok: false, error: "Saia do acompanhamento administrativo antes de mudar a marca." };
+    return { ok: false, error: "Leave administrative monitoring before changing the brand." };
   }
 
   const parsed = EntradaCss.safeParse(input);
-  if (!parsed.success) return { ok: false, error: "Informe CSS como texto de até 16 KB." };
+  if (!parsed.success) return { ok: false, error: "Enter CSS as text of up to 16 KB." };
 
   const entrada = parsed.data;
   const claroSemEspacos = entrada.claro.trim();
@@ -67,7 +67,7 @@ export async function updateCustomBrandingCss(
     ator: user.id,
   });
   if (!gravacaoClara.ok) {
-    return { ok: false, error: "Não foi possível gravar o CSS no banco da instalação." };
+    return { ok: false, error: "We couldn't save the CSS to the installation database." };
   }
   const gravacaoEscura = await gravarPelaTela(CHAVE_CSS_PERSONALIZADO_ESCURO, escuroSemEspacos, {
     ehSegredo: false,
@@ -77,7 +77,7 @@ export async function updateCustomBrandingCss(
   // folha antiga ficaria 30 s no memo enquanto o escuro novo entrava.
   invalidarCssPersonalizadoDaInstalacao();
   if (!gravacaoEscura.ok) {
-    return { ok: false, error: "Não foi possível gravar o CSS no banco da instalação." };
+    return { ok: false, error: "We couldn't save the CSS to the installation database." };
   }
 
   const hdrs = await headers();

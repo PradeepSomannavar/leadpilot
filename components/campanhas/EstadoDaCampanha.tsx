@@ -19,15 +19,15 @@ const APARENCIA: Record<
   StatusDaCampanha,
   { rotulo: string; variante: Variante; Icone: typeof Clock }
 > = {
-  draft: { rotulo: "Rascunho", variante: "neutral", Icone: Clock },
+  draft: { rotulo: "Draft", variante: "neutral", Icone: Clock },
   preparing: { rotulo: "Montando a lista", variante: "info", Icone: Clock },
   ready: { rotulo: "Pronta para iniciar", variante: "info", Icone: CheckCircle },
-  scheduled: { rotulo: "Agendada", variante: "info", Icone: Clock },
-  running: { rotulo: "Enviando", variante: "success", Icone: PaperPlaneTilt },
-  paused: { rotulo: "Pausada", variante: "warning", Icone: Pause },
-  completed: { rotulo: "Concluída", variante: "success", Icone: CheckCircle },
-  cancelled: { rotulo: "Cancelada", variante: "neutral", Icone: X },
-  failed: { rotulo: "Falhou", variante: "error", Icone: Warning },
+  scheduled: { rotulo: "Scheduled", variante: "info", Icone: Clock },
+  running: { rotulo: "Sending", variante: "success", Icone: PaperPlaneTilt },
+  paused: { rotulo: "Paused", variante: "warning", Icone: Pause },
+  completed: { rotulo: "Completed", variante: "success", Icone: CheckCircle },
+  cancelled: { rotulo: "Canceled", variante: "neutral", Icone: X },
+  failed: { rotulo: "Failed", variante: "error", Icone: Warning },
 };
 
 export function EstadoDaCampanha({ status }: { status: StatusDaCampanha }) {

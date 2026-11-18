@@ -142,18 +142,18 @@ export async function GET(req: NextRequest): Promise<Response> {
   const sp = req.nextUrl.searchParams;
   const status = sp.get("status");
   if (status !== null && !ENROLLMENT_STATUSES.includes(status as (typeof ENROLLMENT_STATUSES)[number])) {
-    return fail("invalid_request", t("status inválido."), 400, { requestId });
+    return fail("invalid_request", t("Invalid status."), 400, { requestId });
   }
   const pointerId = sp.get("pointer_id");
   const UUID_RX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   if (pointerId !== null && !UUID_RX.test(pointerId)) {
-    return fail("invalid_request", t("pointer_id inválido."), 400, { requestId });
+    return fail("invalid_request", t("invalid pointer_id."), 400, { requestId });
   }
   const q = sp.get("q")?.trim() || null;
   const cursorRaw = sp.get("cursor");
   const cursor = cursorRaw ? decodeCursor(cursorRaw) : null;
   if (cursorRaw && !cursor) {
-    return fail("invalid_request", t("cursor inválido."), 400, { requestId });
+    return fail("invalid_request", t("invalid cursor."), 400, { requestId });
   }
   const limitParam = Number(sp.get("limit") ?? "20");
   const limit = Number.isFinite(limitParam) ? Math.min(100, Math.max(1, Math.trunc(limitParam))) : 20;

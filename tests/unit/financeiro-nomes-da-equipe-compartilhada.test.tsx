@@ -80,7 +80,7 @@ describe("nomes financeiros no contrato compartilhado com o atendimento", () => 
   it("Comissão mostra full_name nas opções e regras, com a régua única para quem não tem nome (#3023)", async () => {
     const view = await atendimentoNoMesmoCache();
     view.rerender(<CatalogoFinanceiro podeEditar comissaoDisponivel />);
-    const pessoas = await screen.findByRole("combobox", { name: "Pessoa" });
+    const pessoas = await screen.findByRole("combobox", { name: "Person" });
     expect(await within(pessoas).findByRole("option", { name: "Técnica Azul" })).toHaveValue(
       "pessoa-azul",
     );
@@ -89,7 +89,7 @@ describe("nomes financeiros no contrato compartilhado com o atendimento", () => 
     expect(within(pessoas).getByRole("option", { name: "Atendente CIHS" })).toHaveValue(
       "pessoa-sem-nome",
     );
-    const titulo = screen.getByRole("heading", { name: "Comissão", level: 2 });
+    const titulo = screen.getByRole("heading", { name: "Commission", level: 2 });
     const secao = titulo.closest("section")!;
     expect(
       await within(secao).findByText("Técnica Azul · 10%", { selector: "span" }),

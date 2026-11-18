@@ -64,9 +64,9 @@ interface Props {
 /** Mensagem por código de recusa da server action. */
 const ERRO_EM_PORTUGUES: Record<string, string> = {
   ...MENSAGEM_DA_RECUSA_DE_ESCRITA,
-  validation_failed: "Algum campo não está no formato esperado.",
-  unauthenticated: "Sua sessão expirou. Entre de novo para salvar.",
-  forbidden_role: "Só quem administra a instalação pode mudar a marca.",
+  validation_failed: "Some field is not in the expected format.",
+  unauthenticated: "Your session expired. Sign in again to save.",
+  forbidden_role: "Only whoever administers the installation can change the brand.",
 };
 
 /** Cinza médio para o seletor visual quando o campo ainda não tem cor válida. */
@@ -179,14 +179,14 @@ export function FormularioDaMarca({
     if (!derivada || !derivadaEscura || !degraus) return [];
     return [
       {
-        rotulo: t("Sua cor"),
+        rotulo: t("Your color"),
         hex: derivada.marca,
         indice: degraus.suaCor,
-        nota: degraus.suaCor === null ? t("fora da escala — fica só no logo") : undefined,
+        nota: degraus.suaCor === null ? t("outside the scale — only used in the logo") : undefined,
       },
-      { rotulo: t("Botões no modo claro"), hex: derivada.claro.accent, indice: degraus.claro },
+      { rotulo: t("Buttons in light mode"), hex: derivada.claro.accent, indice: degraus.claro },
       {
-        rotulo: t("Botões no modo escuro"),
+        rotulo: t("Buttons in dark mode"),
         // #2482: o escuro deriva da SEGUNDA semente quando ela existe.
         // #2687: e o `indice` abaixo é o degrau DELA — sem dizer a escala, a
         // tira marcava o degrau do escuro sobre a escada da cor principal.
@@ -227,20 +227,20 @@ export function FormularioDaMarca({
 
     const lido = platformBrandingSchema.safeParse(candidato);
     if (!lido.success) {
-      toast.error(t("Confira os campos: algum valor não está no formato esperado."));
+      toast.error(t("Check the fields: some value is not in the expected format."));
       return;
     }
 
     startTransition(async () => {
       const resultado = await updateBranding(lido.data);
       if (resultado.ok) {
-        toast.success(t("Marca salva."));
+        toast.success(t("Brand saved."));
         // A origem e o alarme deste bloco vêm do servidor: sem o refresh eles
         // continuariam descrevendo o estado de antes de salvar.
         router.refresh();
         return;
       }
-      toast.error(t(ERRO_EM_PORTUGUES[resultado.error] ?? "Não consegui salvar a marca agora."));
+      toast.error(t(ERRO_EM_PORTUGUES[resultado.error] ?? "Couldn't save the brand right now."));
       // Recusa que esta tela não sabe nomear não pode virar só um toast genérico:
       // o texto cru é o que torna o problema diagnosticável para quem tem acesso
       // ao servidor. Falhar fechado na ação, aberto na informação.
@@ -251,7 +251,7 @@ export function FormularioDaMarca({
   return (
     <form onSubmit={handleSubmit} className="max-w-3xl space-y-6">
       <Card className="space-y-2 p-6">
-        <Label htmlFor="app_name">{t("Nome do sistema")}</Label>
+        <Label htmlFor="app_name">{t("System name")}</Label>
         <Input
           id="app_name"
           value={nome}
@@ -291,14 +291,14 @@ export function FormularioDaMarca({
         */}
         <p className="text-xs text-text-muted">
           {t(
-            "Deixe em branco para voltar ao nome padrão. Este nome já aparece no título da aba do navegador, na tela de login, nos menus laterais, nos e-mails que o sistema envia (para as empresas que não definiram um nome próprio), no aplicativo de verificação em duas etapas e no arquivo de códigos de recuperação que o usuário baixa. Ainda NÃO chega às telas de cadastro nem às da configuração inicial: essas continuam com o nome gravado no arquivo de instalação do servidor até a próxima atualização da stack.",
+            "Leave blank to go back to the default name. This name already appears in the browser tab title, on the login screen, in the side menus, in the emails the system sends (for companies that haven't set their own name), in the two-factor authentication app, and in the recovery codes file the user downloads. It does NOT yet reach the signup screens or the initial setup screens: those still use the name recorded in the server's install file until the next stack update.",
           )}
         </p>
       </Card>
 
       <Card className="space-y-4 p-6">
         <div className="space-y-2">
-          <Label htmlFor="accent_hex">{t("Cor da marca")}</Label>
+          <Label htmlFor="accent_hex">{t("Brand color")}</Label>
           <div className="flex items-center gap-3">
             {/* Atalho, nunca o controle principal: o seletor do navegador escolhe
                 UM pixel e não mostra o que o sistema faz com ele. Quem ensina é a
@@ -311,7 +311,7 @@ export function FormularioDaMarca({
                   : COR_NEUTRA_DO_SELETOR,
               }}
             >
-              <span className="sr-only">{t("Escolher a cor visualmente")}</span>
+              <span className="sr-only">{t("Choose the color visually")}</span>
               <input
                 type="color"
                 value={ehHexValido(hexLimpo) ? normalizarHex(hexLimpo) : COR_NEUTRA_DO_SELETOR}
@@ -332,12 +332,12 @@ export function FormularioDaMarca({
             />
             {hexLimpo.length > 0 && !hexValido ? (
               <span className="text-sm text-error-fg">
-                {t("Use um código de cor como #7a5cd6.")}
+                {t("Use a color code like #7a5cd6.")}
               </span>
             ) : null}
           </div>
           <p id="ajuda-da-cor" className="text-xs text-text-muted">
-            {t("Deixe em branco para voltar à cor padrão do sistema.")}
+            {t("Leave blank to go back to the system's default color.")}
           </p>
         </div>
 
@@ -348,7 +348,7 @@ export function FormularioDaMarca({
         */}
         <div className="space-y-2">
           <Label htmlFor="accent_dark_hex">
-            {t("Cor da marca no tema escuro (opcional)")}
+            {t("Brand color in dark theme (optional)")}
           </Label>
           <div className="flex items-center gap-3">
             <label
@@ -359,7 +359,7 @@ export function FormularioDaMarca({
                   : COR_NEUTRA_DO_SELETOR,
               }}
             >
-              <span className="sr-only">{t("Escolher a cor visualmente")}</span>
+              <span className="sr-only">{t("Choose the color visually")}</span>
               <input
                 type="color"
                 value={
@@ -384,12 +384,12 @@ export function FormularioDaMarca({
             />
             {hexEscuroLimpo.length > 0 && !hexEscuroValido ? (
               <span className="text-sm text-error-fg">
-                {t("Use um código de cor como #7a5cd6.")}
+                {t("Use a color code like #7a5cd6.")}
               </span>
             ) : null}
           </div>
           <p id="ajuda-da-cor-escura" className="text-xs text-text-muted">
-            {t("Deixe em branco para os dois modos usarem a cor acima.")}
+            {t("Leave blank so both modes use the color above.")}
           </p>
         </div>
 
@@ -397,7 +397,7 @@ export function FormularioDaMarca({
           <div className="space-y-2">
             <p className="text-sm text-text-muted">
               {t(
-                "A partir da sua cor o sistema monta esta escala e escolhe, dentro dela, o tom que vai nos botões:",
+                "From your color, the system builds this scale and picks, from it, the shade that goes on the buttons:",
               )}
             </p>
             <TiraDeTons tons={derivada.rampa} legenda={legenda} />
@@ -407,13 +407,13 @@ export function FormularioDaMarca({
                 incoerência do sistema. */}
             <p className="text-xs text-text-muted">
               {t(
-                "No modo escuro o sistema usa naturalmente um tom mais claro da escala, para a cor não se perder no fundo escuro.",
+                "In dark mode the system naturally uses a lighter shade from the scale, so the color doesn't get lost on the dark background.",
               )}
             </p>
           </div>
         ) : (
           <p className="text-sm text-text-muted">
-            {t("Sem cor definida, o sistema usa a cor padrão dele.")}
+            {t("With no color set, the system uses its default color.")}
           </p>
         )}
       </Card>
@@ -433,7 +433,7 @@ export function FormularioDaMarca({
             escuraUrl: logoEscuroEmVigor,
           }}
           logoHerdado={logoDoAmbiente}
-          origemDoHerdado="do arquivo de instalação do servidor"
+          origemDoHerdado="from the server's install file"
           nomeEmVigor={nomeEmVigor}
         />
         {/* Mesmo cartão do logo: também sobe na hora, sem passar pelo Salvar.
@@ -457,7 +457,7 @@ export function FormularioDaMarca({
           <span className="font-mono text-xs text-text-muted">{erroTecnico}</span>
         ) : null}
         <Button type="submit" disabled={isPending || !hexValido || !hexEscuroValido}>
-          {isPending ? t("Salvando…") : t("Salvar")}
+          {isPending ? t("Saving…") : t("Save")}
         </Button>
       </div>
     </form>

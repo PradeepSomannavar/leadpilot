@@ -15,7 +15,7 @@
  */
 export function mensagemDoDiaSemJanela(publicouHorarios: boolean): string {
   return publicouHorarios
-    ? "Este dia está fora da jornada publicada (folga ou dia sem expediente)."
+    ? "This day is outside the published schedule (day off or no office hours)."
     : "Nenhuma jornada publicada ainda — nenhum dia abre.";
 }
 
@@ -24,4 +24,4 @@ export function mensagemDoDiaSemJanela(publicouHorarios: boolean): string {
  * poder afirmar que ela não voltou a ser dita — não use em tela nenhuma.
  */
 export const MENSAGEM_UNICA_QUE_NAO_DISTINGUIA =
-  "Nenhum horário publicado neste dia.";
+  "No published time slots on this day.";

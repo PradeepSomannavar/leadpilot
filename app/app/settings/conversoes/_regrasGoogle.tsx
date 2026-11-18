@@ -48,25 +48,25 @@ interface Rascunho {
 }
 
 const ERRO_EM_PORTUGUES: Record<string, string> = {
-  validation_failed: "Toda etapa ligada precisa de um nome e do ID da ação de conversão.",
-  unauthenticated: "Sua sessão expirou. Entre de novo.",
-  forbidden_tenant: "Você não está em nenhuma organização ativa.",
-  forbidden_role: "Só um administrador da organização pode mudar estas regras.",
-  mfa_required: "Confirme o segundo fator para salvar esta mudança.",
-  etapa_invalida: "Uma das etapas não existe mais ou foi fechada. Atualize a página.",
-  erro_ao_gravar: "Não consegui gravar agora. Tente de novo em instantes.",
+  validation_failed: "Every stage turned on needs a name and the conversion action ID.",
+  unauthenticated: "Your session expired. Sign in again.",
+  forbidden_tenant: "You're not in any active organization.",
+  forbidden_role: "Only an organization admin can change these rules.",
+  mfa_required: "Confirm your second factor to save this change.",
+  etapa_invalida: "One of the stages no longer exists or was closed. Refresh the page.",
+  erro_ao_gravar: "Couldn't save right now. Try again in a moment.",
 };
 
 /** A sugestão para uma etapa, pelo lugar e pelo nome. Só preenche; não liga ação nenhuma. */
 function recomendado(etapa: EtapaAberta): Pick<Rascunho, "label" | "category"> | null {
   const nome = etapa.nome.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-  if (etapa.primeira) return { label: "Novo lead", category: "CONTACT" };
+  if (etapa.primeira) return { label: "New lead", category: "CONTACT" };
   if (/qualific|problema|interess|diagnost/.test(nome))
-    return { label: "Lead qualificado", category: "QUALIFIED_LEAD" };
+    return { label: "Qualified lead", category: "QUALIFIED_LEAD" };
   if (/orcament|proposta|cotac/.test(nome))
     return { label: "Orçamento enviado", category: "REQUEST_QUOTE" };
   if (/agend|consulta|visita|reuniao/.test(nome))
-    return { label: "Agendamento", category: "BOOK_APPOINTMENT" };
+    return { label: "Appointment", category: "BOOK_APPOINTMENT" };
   return null;
 }
 
@@ -137,7 +137,7 @@ export function RegrasDeConversaoGoogle({
       return novo;
     });
     toast.message(
-      t("Etapas recomendadas ligadas. Informe ou crie a ação de conversão de cada uma e salve."),
+      t("Recommended stages turned on. Enter or create the conversion action for each one and save."),
     );
   }
 
@@ -158,18 +158,18 @@ export function RegrasDeConversaoGoogle({
         }),
       );
       if (resultado.ok) {
-        toast.success(t("Regras salvas."));
+        toast.success(t("Rules saved."));
         router.refresh();
         return;
       }
-      toast.error(t(ERRO_EM_PORTUGUES[resultado.error] ?? "Não consegui salvar agora."));
+      toast.error(t(ERRO_EM_PORTUGUES[resultado.error] ?? "I couldn't save right now."));
     });
   }
 
   if (etapas.length === 0) {
     return (
       <Card className="p-6 text-sm text-muted-foreground">
-        {t("Crie um funil com etapas para escolher o que cada etapa informa ao Google Ads.")}
+        {t("Create a pipeline with stages to choose what each stage reports to Google Ads.")}
       </Card>
     );
   }
@@ -178,19 +178,19 @@ export function RegrasDeConversaoGoogle({
     <Card className="flex flex-col gap-4 p-6" data-testid="regras-google-por-etapa">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="max-w-2xl">
-          <h3 className="font-medium">{t("O que cada etapa do funil informa ao Google Ads")}</h3>
+          <h3 className="font-medium">{t("What each pipeline stage reports to Google Ads")}</h3>
           <p className="mt-1 text-sm text-muted-foreground">
             {t(
-              "Quanto mais cedo você avisa, mais dados a campanha tem para aprender — mas só a venda ensina o Google a buscar quem compra. Cada etapa ligada envia a sua ação de conversão uma vez por negócio, quando ele entra ali.",
+              "The earlier you signal, the more data the campaign has to learn from — but only the sale teaches Google to find who buys. Each stage turned on sends its conversion action once per deal, when the deal enters that stage.",
             )}
           </p>
         </div>
         <div className="flex items-center gap-3">
           <span className="text-sm text-muted-foreground" data-testid="etapas-enviando">
-            {ligadas} {t("de")} {etapas.length} {t("etapas enviando")}
+            {ligadas} {t("of")} {etapas.length} {t("stages sending")}
           </span>
           <Button type="button" variant="outline" onClick={usarRecomendado}>
-            {t("Usar o recomendado")}
+            {t("Use the recommended setup")}
           </Button>
         </div>
       </div>
@@ -207,15 +207,15 @@ export function RegrasDeConversaoGoogle({
                     {e.funil}
                     {" · "}
                     {r.enabled
-                      ? `${r.label || t("sem nome")} · ${
+                      ? `${r.label || t("no name")} · ${
                           CATEGORIAS_DE_CONVERSAO.find((c) => c.valor === r.category)?.rotulo ??
                           r.category
                         }`
-                      : t("não envia conversão")}
+                      : t("doesn't send a conversion")}
                   </p>
                 </div>
                 <Switch
-                  aria-label={t("Enviar conversão nesta etapa")}
+                  aria-label={t("Send conversion at this stage")}
                   checked={r.enabled}
                   onCheckedChange={(v) => mudar(e.id, { enabled: v })}
                 />
@@ -224,17 +224,17 @@ export function RegrasDeConversaoGoogle({
               {r.enabled && (
                 <div className="mt-4 grid gap-4 md:grid-cols-2">
                   <div className="flex flex-col gap-2">
-                    <Label htmlFor={`nome-${e.id}`}>{t("Nome da conversão")}</Label>
+                    <Label htmlFor={`nome-${e.id}`}>{t("Conversion name")}</Label>
                     <Input
                       id={`nome-${e.id}`}
                       value={r.label}
                       maxLength={100}
                       onChange={(ev) => mudar(e.id, { label: ev.target.value })}
-                      placeholder={t("ex.: Lead qualificado")}
+                      placeholder={t("e.g., Qualified lead")}
                     />
                   </div>
                   <div className="flex flex-col gap-2">
-                    <Label htmlFor={`acao-${e.id}`}>{t("Ação de conversão (ID)")}</Label>
+                    <Label htmlFor={`acao-${e.id}`}>{t("Conversion action (ID)")}</Label>
                     <div className="flex gap-2">
                       <Input
                         id={`acao-${e.id}`}
@@ -258,7 +258,7 @@ export function RegrasDeConversaoGoogle({
                     </div>
                   </div>
                   <div className="flex flex-col gap-2">
-                    <Label htmlFor={`categoria-${e.id}`}>{t("Categoria da conversão")}</Label>
+                    <Label htmlFor={`categoria-${e.id}`}>{t("Conversion category")}</Label>
                     <select
                       id={`categoria-${e.id}`}
                       className="rounded-md border bg-background p-2 text-sm"
@@ -274,11 +274,11 @@ export function RegrasDeConversaoGoogle({
                       ))}
                     </select>
                     <p className="text-xs text-muted-foreground">
-                      {t("É como o Google agrupa a conversão nos relatórios e nos lances.")}
+                      {t("This is how Google groups the conversion in reports and bidding.")}
                     </p>
                   </div>
                   <div className="flex flex-col gap-2">
-                    <Label htmlFor={`canal-${e.id}`}>{t("Canal de entrada")}</Label>
+                    <Label htmlFor={`canal-${e.id}`}>{t("Inbound channel")}</Label>
                     <select
                       id={`canal-${e.id}`}
                       className="rounded-md border bg-background p-2 text-sm"
@@ -299,7 +299,7 @@ export function RegrasDeConversaoGoogle({
                       onCheckedChange={(v) => mudar(e.id, { includedInConversions: v })}
                     />
                     <Label htmlFor={`incluida-${e.id}`}>
-                      {t('Incluir na coluna "Conversões" (os lances otimizam por ela)')}
+                      {t('Include in the "Conversions" column (bidding optimizes for it)')}
                     </Label>
                   </div>
                 </div>
@@ -311,12 +311,12 @@ export function RegrasDeConversaoGoogle({
 
       <p className="text-xs text-muted-foreground">
         {t(
-          "As conversões só saem quando o negócio muda de etapa — pela equipe, pela IA ou por automação — e só para quem veio de anúncio do Google. Movimentos anteriores a ligar a regra não são enviados.",
+          "Conversions only go out when the deal changes stage — by the team, by AI, or by automation — and only for deals that came from a Google ad. Moves made before the rule was turned on aren't sent.",
         )}
       </p>
       <div>
         <Button type="button" onClick={salvar} disabled={isPending}>
-          {isPending ? t("Salvando...") : t("Salvar regras")}
+          {isPending ? t("Saving...") : t("Save rules")}
         </Button>
       </div>
     </Card>

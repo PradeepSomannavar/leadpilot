@@ -118,15 +118,15 @@ export const criarCampanhaSchema = z
   .object({ ...baseDaCampanha })
   .merge(ritmoSchema)
   .refine((c) => ehCampanhaDeEmail(c) || c.channel_session_id !== undefined, {
-    message: "Escolha o número que envia a campanha de WhatsApp.",
+    message: "Choose the number that sends the WhatsApp campaign.",
     path: ["channel_session_id"],
   })
   .refine((c) => !ehCampanhaDeEmail(c) || c.channel_session_id === undefined, {
-    message: "Campanha de e-mail não usa número: a conta de envio é a Resend da organização.",
+    message: "An email campaign doesn't use a number: the sending account is the organization's Resend.",
     path: ["channel_session_id"],
   })
   .refine((c) => !ehCampanhaDeEmail(c) || (c.channel_session_ids ?? []).length === 0, {
-    message: "Campanha de e-mail não usa rodízio de números.",
+    message: "An email campaign doesn't use number rotation.",
     path: ["channel_session_ids"],
   })
   .refine(corpoDoWhatsappCabe, {

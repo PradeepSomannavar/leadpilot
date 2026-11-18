@@ -62,7 +62,7 @@ async function entrar(page: Page): Promise<void> {
   await page.goto("/login");
   await page.getByLabel(/e-?mail/i).fill(email);
   await page.getByLabel(/senha/i).fill(SENHA);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app(?:\/|$)/, { timeout: ESPERA });
 }
 
@@ -106,11 +106,11 @@ test.beforeAll(async () => {
   if (erroDoVinculo) throw erroDoVinculo;
 
   funilId = await inserir("crm_pipelines", { organization_id: orgId, name: `Pedidos ${SUFIXO}`, slug: `pedidos-${SUFIXO}` });
-  etapaNovo = await inserir("crm_stages", { organization_id: orgId, pipeline_id: funilId, name: "Novo", slug: "novo", position: 1 });
+  etapaNovo = await inserir("crm_stages", { organization_id: orgId, pipeline_id: funilId, name: "New", slug: "novo", position: 1 });
   etapaConfirmado = await inserir("crm_stages", {
     organization_id: orgId, pipeline_id: funilId, name: "Pedido confirmado", slug: "pedido-confirmado", position: 2,
   });
-  etapaEnviado = await inserir("crm_stages", { organization_id: orgId, pipeline_id: funilId, name: "Enviado", slug: "enviado", position: 3 });
+  etapaEnviado = await inserir("crm_stages", { organization_id: orgId, pipeline_id: funilId, name: "Sent", slug: "enviado", position: 3 });
   const contato = await inserir("contacts", {
     organization_id: orgId, display_name: CLIENTE, phone_number: `+55119${String(Date.now()).slice(-8)}`,
   });
@@ -151,7 +151,7 @@ test("a etapa marcada avisa a equipe na Central; a vizinha, sem a marca, não", 
   await expect(chave, "vem desligada").toHaveAttribute("aria-checked", "false");
   await expect(page.getByTestId(`avisar-${etapaEnviado}`)).toHaveAttribute("aria-checked", "false");
   await expect(page.getByTestId(`etapa-${etapaConfirmado}`)).toContainText(
-    "Avisar a equipe na Central quando um negócio entrar aqui",
+    "Notify the team in the Notification center when a deal enters here",
   );
   await chave.click();
   await expect(chave).toHaveAttribute("aria-checked", "true", { timeout: ESPERA });
@@ -178,10 +178,10 @@ test("a etapa marcada avisa a equipe na Central; a vizinha, sem a marca, não", 
   await mover(page, etapaEnviado);
   await drenar(page);
   await page.reload();
-  await expect(page.getByTestId("inbox-item").filter({ hasText: "Negócio entrou em" })).toHaveCount(1);
+  await expect(page.getByTestId("inbox-item").filter({ hasText: "Deal entered" })).toHaveCount(1);
   await expect(page.getByTestId("inbox-item").filter({ hasText: "«Enviado»" })).toHaveCount(0);
 
-  await aviso.getByRole("link", { name: "Abrir negócio" }).click();
+  await aviso.getByRole("link", { name: "Open deal" }).click();
   await expect(page).toHaveURL(new RegExp(`/app/pipelines/${funilId}\\?lead=${negocioId}`), { timeout: ESPERA });
   await expect(page.getByRole("dialog").getByText(CLIENTE, { exact: true }).first()).toBeVisible({ timeout: ESPERA });
   await page.screenshot({ path: path.join(EVIDENCIA, "03-abrir-negocio.png"), fullPage: true });

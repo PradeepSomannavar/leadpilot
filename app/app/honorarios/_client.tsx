@@ -33,15 +33,15 @@ export type Contrato = {
 };
 
 function rotuloDoModelo(modelo: Modelo, t: (s: string) => string): string {
-  if (modelo === "fixo") return t("Fixo");
-  if (modelo === "exito") return t("Êxito");
-  return t("Misto");
+  if (modelo === "fixo") return t("Flat");
+  if (modelo === "exito") return t("Contingency");
+  return t("Mixed");
 }
 
 function resumoDoValor(c: Contrato, t: (s: string) => string): string {
   const partes: string[] = [];
   if (c.valor_fixo_cents != null) partes.push(formatCents(c.valor_fixo_cents, "BRL"));
-  if (c.percentual_exito != null) partes.push(`${c.percentual_exito}% ${t("de êxito")}`);
+  if (c.percentual_exito != null) partes.push(`${c.percentual_exito}% ${t("contingency")}`);
   return partes.join(" + ") || "—";
 }
 
@@ -80,7 +80,7 @@ export function Honorarios({ podeGerenciar }: { podeGerenciar: boolean }) {
 
   if (contratos.isError) {
     return (
-      <p className="text-sm text-danger">{t("Não foi possível carregar os contratos.")}</p>
+      <p className="text-sm text-danger">{t("Could not load the contracts.")}</p>
     );
   }
 
@@ -94,9 +94,9 @@ export function Honorarios({ podeGerenciar }: { podeGerenciar: boolean }) {
       ) : null}
 
       <section className="rounded-md border border-border p-3">
-        <h2 className="mb-2 text-sm font-semibold">{t("Contratos")}</h2>
+        <h2 className="mb-2 text-sm font-semibold">{t("Contracts")}</h2>
         {(contratos.data ?? []).length === 0 ? (
-          <p className="text-sm text-text-muted">{t("Nenhum contrato ainda.")}</p>
+          <p className="text-sm text-text-muted">{t("No contracts yet.")}</p>
         ) : (
           <table className="w-full text-sm">
             <tbody>
@@ -170,22 +170,22 @@ function FormularioDeContrato({
       }}
     >
       <label className="flex flex-col gap-1 text-xs text-text-muted">
-        {t("Modelo")}
+        {t("Model")}
         <select
           value={modelo}
           data-testid="contrato-modelo"
           onChange={(e) => setModelo(e.target.value as Modelo)}
           className="rounded-md border border-border bg-surface-elevated p-2 text-sm text-text"
         >
-          <option value="fixo">{t("Fixo")}</option>
-          <option value="exito">{t("Êxito")}</option>
-          <option value="misto">{t("Misto")}</option>
+          <option value="fixo">{t("Flat")}</option>
+          <option value="exito">{t("Contingency")}</option>
+          <option value="misto">{t("Mixed")}</option>
         </select>
       </label>
 
       {precisaFixo ? (
         <label className="flex flex-col gap-1 text-xs text-text-muted">
-          {t("Valor fixo")}
+          {t("Flat amount")}
           <input
             value={valorFixo}
             inputMode="decimal"
@@ -199,7 +199,7 @@ function FormularioDeContrato({
 
       {precisaExito ? (
         <label className="flex flex-col gap-1 text-xs text-text-muted">
-          {t("% de êxito")}
+          {t("% contingency")}
           <input
             value={percentual}
             inputMode="decimal"
@@ -212,11 +212,11 @@ function FormularioDeContrato({
       ) : null}
 
       <label className="flex flex-col gap-1 text-xs text-text-muted">
-        {t("Repasse ao advogado (%)")}
+        {t("Payout to the lawyer (%)")}
         <input
           value={repasse}
           inputMode="decimal"
-          placeholder={t("opcional")}
+          placeholder={t("optional")}
           data-testid="contrato-repasse"
           onChange={(e) => setRepasse(e.target.value)}
           className="w-24 rounded-md border border-border bg-surface-elevated p-2 text-sm text-text"
@@ -224,10 +224,10 @@ function FormularioDeContrato({
       </label>
 
       <label className="flex flex-col gap-1 text-xs text-text-muted">
-        {t("ID do lead (opcional)")}
+        {t("Lead ID (optional)")}
         <input
           value={leadId}
-          placeholder={t("cole o ID do lead")}
+          placeholder={t("paste the lead ID")}
           data-testid="contrato-lead-id"
           onChange={(e) => setLeadId(e.target.value)}
           className="w-48 rounded-md border border-border bg-surface-elevated p-2 text-sm text-text"
@@ -235,7 +235,7 @@ function FormularioDeContrato({
       </label>
 
       <Button type="submit" disabled={!pode} data-testid="criar-contrato">
-        {t("Criar contrato")}
+        {t("Create contract")}
       </Button>
     </form>
   );

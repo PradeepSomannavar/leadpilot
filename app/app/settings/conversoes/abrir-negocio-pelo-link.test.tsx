@@ -56,19 +56,19 @@ const fonte = (arquivo: string) => readFileSync(new URL(arquivo, import.meta.url
 describe("#3062 — 'Abrir negócio' (aba Histórico de envios)", () => {
   it("aponta para a URL ESTÁVEL do negócio, com o id certo", () => {
     const { container } = render(
-      <HistoricoDeEnvios linhas={[LINHA]} total={1} filtros={FILTROS} regras={[]} idioma="pt-BR" />,
+      <HistoricoDeEnvios linhas={[LINHA]} total={1} filtros={FILTROS} regras={[]} idioma="en" />,
     );
 
-    const link = screen.getByRole("link", { name: "Abrir negócio" });
+    const link = screen.getByRole("link", { name: "Open deal" });
     expect(link).toHaveAttribute("href", "/app/leads/negocio-h1");
     // E o rótulo continua sendo o que a pessoa lê na tela.
-    expect(link).toHaveTextContent("Abrir negócio");
+    expect(link).toHaveTextContent("Open deal");
     expect(container.querySelectorAll('a[href^="/app/kanban"]')).toHaveLength(0);
   });
 
   it("não deixa nenhum href para a lista de funis com `?lead=` na linha", () => {
     const { container } = render(
-      <HistoricoDeEnvios linhas={[LINHA]} total={1} filtros={FILTROS} regras={[]} idioma="pt-BR" />,
+      <HistoricoDeEnvios linhas={[LINHA]} total={1} filtros={FILTROS} regras={[]} idioma="en" />,
     );
 
     const hrefs = [...container.querySelectorAll("a")].map((a) => a.getAttribute("href") ?? "");

@@ -328,7 +328,7 @@ describe("os quatro gatilhos de agenda levam o tipo de atendimento real", () => 
 
     await cancelarAgendamentoHandler(cliente(), ctx, { id: AGENDAMENTO, reason: "cliente pediu" });
 
-    expect(oGatilho().payload.event_type_name).toBe("Agendamento");
+    expect(oGatilho().payload.event_type_name).toBe("Appointment");
     expect(
       banco.emitidos,
       "o cancelamento caiu junto com a leitura do tipo: um compromisso fica sem desmarcar porque uma linha de catálogo sumiu",

@@ -50,13 +50,13 @@ const TAMANHO_DA_PAGINA = 20;
 function rotuloDoDesfecho(d: Desfecho, t: (texto: string) => string): string {
   switch (d) {
     case "enviada":
-      return t("Enviada");
+      return t("Sent");
     case "falhou":
-      return t("Falhou");
+      return t("Failed");
     case "cancelada":
-      return t("Cancelada");
+      return t("Canceled");
     case "na_fila":
-      return t("Na fila de envio");
+      return t("In the send queue");
   }
 }
 
@@ -64,19 +64,19 @@ function rotuloDoDesfecho(d: Desfecho, t: (texto: string) => string): string {
 function rotuloDoContato(contato: Agendamento["contato"], t: (texto: string) => string): string {
   const nome = contato?.name?.trim();
   if (nome) return nome;
-  return contato?.phone_number || t("Contato sem nome");
+  return contato?.phone_number || t("Unnamed contact");
 }
 
 function rotuloDoMotivo(motivo: string | null, t: (texto: string) => string): string | null {
   switch (motivo) {
     case "cancelada_pelo_atendente":
-      return t("cancelada na conversa");
+      return t("canceled in the conversation");
     case "numero_desconectado":
-      return t("o número estava desconectado");
+      return t("the number was disconnected");
     case "sem_acesso":
-      return t("quem agendou não tem mais acesso");
+      return t("whoever scheduled it no longer has access");
     case "contato_anonimizado":
-      return t("contato anonimizado");
+      return t("anonymized contact");
     default:
       return motivo;
   }
@@ -156,8 +156,8 @@ export function MensagensAgendadasBotao({
         size="icon"
         className="relative hidden shrink-0 @min-[28rem]:inline-flex"
         onClick={() => onAbertoChange(true)}
-        aria-label={t("Mensagens agendadas")}
-        title={t("Mensagens agendadas")}
+        aria-label={t("Scheduled messages")}
+        title={t("Scheduled messages")}
         data-testid="botao-mensagens-agendadas"
       >
         <CalendarClock className="size-5" aria-hidden />
@@ -203,22 +203,22 @@ function MensagensAgendadasDialog({
   async function cancelar(id: string) {
     try {
       await apiClient.delete(`/api/v1/mensagens-agendadas/${id}`);
-      toast.success(t("Mensagem agendada cancelada."));
+      toast.success(t("Scheduled message canceled."));
       await atualizar();
     } catch {
-      toast.error(t("Não consegui cancelar o agendamento."));
+      toast.error(t("I couldn't cancel the schedule."));
     }
   }
 
   const titulo = editando
     ? editando === "novo"
-      ? t("Criar agendamento")
-      : t("Editar agendamento")
+      ? t("Create schedule")
+      : t("Edit schedule")
     : verTodos
-      ? t("Envios de todos os clientes")
+      ? t("Sends for all customers")
       : relatorio
-        ? t("Relatório")
-        : t("Mensagens agendadas");
+        ? t("Report")
+        : t("Scheduled messages");
 
   return (
     <Dialog open onOpenChange={onOpenChange}>
@@ -255,7 +255,7 @@ function MensagensAgendadasDialog({
                 data-testid="agendadas-exibir-todos"
               >
                 <Users className="mr-1 size-4" aria-hidden />
-                {verTodos ? t("Só desta conversa") : t("Exibir todos")}
+                {verTodos ? t("This conversation only") : t("Show all")}
               </Button>
               <Button
                 type="button"
@@ -268,19 +268,19 @@ function MensagensAgendadasDialog({
                 }}
               >
                 <History className="mr-1 size-4" aria-hidden />
-                {relatorio ? t("Ocultar") : t("Relatório")}
+                {relatorio ? t("Hide") : t("Report")}
               </Button>
             </div>
 
             {verTodos ? (
               <>
                 {empresa.isPending ? (
-                  <p className="text-sm text-muted-foreground">{t("Carregando…")}</p>
+                  <p className="text-sm text-muted-foreground">{t("Loading…")}</p>
                 ) : empresa.isError ? (
-                  <p className="text-sm text-muted-foreground">{t("Não consegui carregar os envios.")}</p>
+                  <p className="text-sm text-muted-foreground">{t("I couldn't load the sends.")}</p>
                 ) : listaDaEmpresa.length === 0 ? (
                   <p className="text-sm text-muted-foreground">
-                    {t("Nenhum envio agendado nas conversas que você enxerga.")}
+                    {t("No scheduled sends in the conversations you can see.")}
                   </p>
                 ) : (
                   <ul className="divide-y rounded-md border">
@@ -298,7 +298,7 @@ function MensagensAgendadasDialog({
                             </p>
                           </div>
                           <Badge variant={a.status === "agendada" ? "info" : d.tom}>
-                            {a.status === "agendada" ? t("Agendada") : rotuloDoDesfecho(d.desfecho, t)}
+                            {a.status === "agendada" ? t("Scheduled") : rotuloDoDesfecho(d.desfecho, t)}
                           </Badge>
                         </li>
                       );
@@ -307,7 +307,7 @@ function MensagensAgendadasDialog({
                 )}
                 <div className="flex items-center justify-between">
                   <span className="text-xs text-muted-foreground">
-                    {t("Página")} {pagina + 1}
+                    {t("Page")} {pagina + 1}
                   </span>
                   <div className="flex gap-2">
                     <Button
@@ -317,7 +317,7 @@ function MensagensAgendadasDialog({
                       disabled={pagina === 0}
                       onClick={() => setPagina((p) => Math.max(0, p - 1))}
                     >
-                      {t("Anterior")}
+                      {t("Previous")}
                     </Button>
                     <Button
                       type="button"
@@ -326,16 +326,16 @@ function MensagensAgendadasDialog({
                       disabled={!empresa.data?.meta?.has_more}
                       onClick={() => setPagina((p) => p + 1)}
                     >
-                      {t("Próxima")}
+                      {t("Next")}
                     </Button>
                   </div>
                 </div>
               </>
             ) : consulta.isPending ? (
-              <p className="text-sm text-muted-foreground">{t("Carregando…")}</p>
+              <p className="text-sm text-muted-foreground">{t("Loading…")}</p>
             ) : relatorio ? (
               historico.length === 0 ? (
-                <p className="text-sm text-muted-foreground">{t("Nenhum envio agendado saiu desta conversa ainda.")}</p>
+                <p className="text-sm text-muted-foreground">{t("No scheduled send has gone out from this conversation yet.")}</p>
               ) : (
                 <ul className="divide-y rounded-md border">
                   {historico.map((a) => {
@@ -357,7 +357,7 @@ function MensagensAgendadasDialog({
                 </ul>
               )
             ) : pendentes.length === 0 ? (
-              <p className="text-sm text-muted-foreground">{t("Nenhuma mensagem agendada nesta conversa.")}</p>
+              <p className="text-sm text-muted-foreground">{t("No scheduled messages in this conversation.")}</p>
             ) : (
               <ul className="divide-y rounded-md border">
                 {pendentes.map((a) => (
@@ -366,15 +366,15 @@ function MensagensAgendadasDialog({
                       <p className="truncate font-medium">{a.title || a.body}</p>
                       <p className="text-xs text-muted-foreground">
                         {quando(a.scheduled_at)}
-                        {a.se_desconectado === "cancelar" ? ` · ${t("cancela se o número estiver desconectado")}` : ""}
+                        {a.se_desconectado === "cancelar" ? ` · ${t("cancels if the number is disconnected")}` : ""}
                       </p>
                     </div>
                     <Button
                       type="button"
                       size="icon"
                       variant="ghost"
-                      aria-label={t("Editar agendamento")}
-                      title={t("Editar agendamento")}
+                      aria-label={t("Edit schedule")}
+                      title={t("Edit schedule")}
                       onClick={() => setEditando(a)}
                     >
                       <PencilSimple size={16} weight="regular" aria-hidden />
@@ -383,8 +383,8 @@ function MensagensAgendadasDialog({
                       type="button"
                       size="icon"
                       variant="ghost"
-                      aria-label={t("Cancelar mensagem agendada")}
-                      title={t("Cancelar mensagem agendada")}
+                      aria-label={t("Cancel scheduled message")}
+                      title={t("Cancel scheduled message")}
                       onClick={() => void cancelar(a.id)}
                     >
                       <Trash size={16} weight="regular" aria-hidden />
@@ -397,7 +397,7 @@ function MensagensAgendadasDialog({
             {!relatorio && !verTodos && (
               <div className="flex justify-end">
                 <Button type="button" onClick={() => setEditando("novo")}>
-                  <Plus className="mr-1 size-4" aria-hidden /> {t("Adicionar")}
+                  <Plus className="mr-1 size-4" aria-hidden /> {t("Add")}
                 </Button>
               </div>
             )}
@@ -439,11 +439,11 @@ function FormularioDeAgendamento({
   const [salvando, setSalvando] = useState(false);
 
   async function salvar() {
-    if (!texto.trim()) return toast.error(t("Escreva a mensagem."));
-    if (!data || !hora) return toast.error(t("Escolha a data e a hora."));
+    if (!texto.trim()) return toast.error(t("Write the message."));
+    if (!data || !hora) return toast.error(t("Choose the date and time."));
     // `new Date("AAAA-MM-DDTHH:mm")` lê no fuso do navegador: é a hora que a pessoa viu na tela.
     const quando = new Date(`${data}T${hora}`);
-    if (quando.getTime() <= Date.now()) return toast.error(t("Escolha um horário no futuro."));
+    if (quando.getTime() <= Date.now()) return toast.error(t("Choose a time in the future."));
 
     setSalvando(true);
     const corpo = {
@@ -455,14 +455,14 @@ function FormularioDeAgendamento({
     try {
       if (inicial) {
         await apiClient.patch(`/api/v1/mensagens-agendadas/${inicial.id}`, corpo);
-        toast.success(t("Agendamento atualizado."));
+        toast.success(t("Schedule updated."));
       } else {
         await apiClient.post("/api/v1/mensagens-agendadas", { ...corpo, conversation_id: conversationId });
-        toast.success(t("Mensagem agendada."));
+        toast.success(t("Message scheduled."));
       }
       await onSalvo();
     } catch {
-      toast.error(inicial ? t("Não consegui salvar a edição. Confira os campos.") : t("Não consegui criar o agendamento. Confira os campos."));
+      toast.error(inicial ? t("I couldn't save the edit. Check the fields.") : t("I couldn't create the schedule. Check the fields."));
     } finally {
       setSalvando(false);
     }
@@ -471,41 +471,41 @@ function FormularioDeAgendamento({
   return (
     <div className="space-y-4">
       <div className="space-y-1">
-        <Label htmlFor="ag-titulo">{t("Título (opcional)")}</Label>
-        <Input id="ag-titulo" value={titulo} onChange={(e) => setTitulo(e.target.value)} placeholder={t("Insira aqui o título")} />
+        <Label htmlFor="ag-titulo">{t("Title (optional)")}</Label>
+        <Input id="ag-titulo" value={titulo} onChange={(e) => setTitulo(e.target.value)} placeholder={t("Enter the title here")} />
       </div>
       <div className="space-y-1">
-        <Label htmlFor="ag-texto">{t("Mensagem")}</Label>
-        <Textarea id="ag-texto" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder={t("Insira sua mensagem")} rows={4} />
+        <Label htmlFor="ag-texto">{t("Message")}</Label>
+        <Textarea id="ag-texto" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder={t("Enter your message")} rows={4} />
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-1">
-          <Label htmlFor="ag-data">{t("Data")}</Label>
+          <Label htmlFor="ag-data">{t("Date")}</Label>
           <Input id="ag-data" type="date" value={data} onChange={(e) => setData(e.target.value)} />
         </div>
         <div className="space-y-1">
-          <Label htmlFor="ag-hora">{t("Hora")}</Label>
+          <Label htmlFor="ag-hora">{t("Time")}</Label>
           <Input id="ag-hora" type="time" value={hora} onChange={(e) => setHora(e.target.value)} />
         </div>
       </div>
       <div className="space-y-1">
-        <Label htmlFor="ag-desconectado">{t("Se o WhatsApp estiver desconectado na hora")}</Label>
+        <Label htmlFor="ag-desconectado">{t("If WhatsApp is disconnected at that time")}</Label>
         <select
           id="ag-desconectado"
           className="h-9 w-full rounded-md border bg-background px-2 text-sm"
           value={seDesconectado}
           onChange={(e) => setSeDesconectado(e.target.value === "cancelar" ? "cancelar" : "esperar")}
         >
-          <option value="esperar">{t("Esperar reconectar e enviar")}</option>
-          <option value="cancelar">{t("Cancelar este envio")}</option>
+          <option value="esperar">{t("Wait for reconnection and send")}</option>
+          <option value="cancelar">{t("Cancel this send")}</option>
         </select>
       </div>
       <div className="flex justify-end gap-2">
         <Button type="button" variant="outline" onClick={onCancelar}>
-          <X className="mr-1 size-4" aria-hidden /> {t("Cancelar")}
+          <X className="mr-1 size-4" aria-hidden /> {t("Cancel")}
         </Button>
         <Button type="button" onClick={() => void salvar()} disabled={salvando}>
-          {salvando ? t("Salvando…") : inicial ? t("Salvar") : t("Criar")}
+          {salvando ? t("Saving…") : inicial ? t("Save") : t("Create")}
         </Button>
       </div>
     </div>

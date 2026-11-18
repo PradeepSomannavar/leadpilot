@@ -132,7 +132,7 @@ describe("ler o material na tela (#3059)", () => {
     const db = supabaseFalso({
       fonte: {
         id: FONTE,
-        name: "Política de troca",
+        name: "Exchange policy",
         source_type: "documento",
         source_metadata: { blob_path: `${ORG_DA_SESSAO}/abc.md`, ext: "md" },
         active_kb_version_id: VERSAO,
@@ -148,7 +148,7 @@ describe("ler o material na tela (#3059)", () => {
     };
 
     expect(res.status).toBe(200);
-    expect(corpo.data.conteudo).toContain("7 dias");
+    expect(corpo.data.conteudo).toContain("7 days");
     expect(corpo.data.origem).toBe("arquivo");
     expect(corpo.data.motivo).toBeNull();
     // O caminho do blob vem de `source_metadata`, com a extensão declarada.
@@ -233,7 +233,7 @@ describe("ler o material na tela (#3059)", () => {
     });
     vi.mocked(createClient).mockResolvedValue(db as never);
     extrairMock.mockRejectedValue(
-      new ErroDeExtracaoFalsa("O arquivo não está mais guardado. Envie de novo."),
+      new ErroDeExtracaoFalsa("The file is no longer stored. Send it again."),
     );
 
     const res = await ler();
@@ -301,7 +301,7 @@ describe("ler o material na tela (#3059)", () => {
       supabaseFalso({
         fonte: {
           id: FONTE,
-          name: "Catálogo",
+          name: "Catalog",
           source_type: "catalogo",
           source_metadata: {},
           active_kb_version_id: VERSAO,

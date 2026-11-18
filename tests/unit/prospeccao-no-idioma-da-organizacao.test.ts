@@ -60,12 +60,6 @@ describe("startSearch", () => {
     await startSearch("k", BUSCA);
     expect(corpo()).toMatchObject({ language: "pt-BR", countryCode: "br" });
   });
-  it("em espanhol: pede espanhol e não prende a busca no Brasil", async () => {
-    await startSearch("k", BUSCA, { idioma: "es" });
-    expect(corpo().language).toBe("es");
-    expect(corpo()).not.toHaveProperty("countryCode");
-    expect(corpo().locationQuery).toBe("Montevideo, Uruguay");
-  });
 });
 
 describe("createSearch leva o idioma da organização até a busca", () => {

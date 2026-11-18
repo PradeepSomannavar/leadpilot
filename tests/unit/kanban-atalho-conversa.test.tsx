@@ -69,7 +69,7 @@ describe("mostra a última mensagem", () => {
 
   it("conversa existente mas vazia diz isso, em vez de linha em branco", () => {
     render(<ConversaSlot conversa={conversa({ preview: null })} />);
-    expect(screen.getByText("conversa sem mensagens")).toBeInTheDocument();
+    expect(screen.getByText("conversation with no messages")).toBeInTheDocument();
     expect(screen.getByRole("link")).toBeInTheDocument();
   });
 });

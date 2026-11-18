@@ -55,7 +55,7 @@ async function entrar(page: import("@playwright/test").Page, creds: Creds) {
   await page.goto("/login");
   await page.getByLabel(/e-?mail/i).fill(usuario.email);
   await page.getByLabel(/senha/i).fill(creds.password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app(\/|$)/, { timeout: 20_000 });
 }
 
@@ -172,14 +172,14 @@ test("o selo de plantão distingue de plantão, fora do horário e desligado", a
   // A decisão de gente vence tudo: com a chave desligada não importa jornada.
   const chave = linha.getByRole("switch");
   if (await chave.isChecked()) await chave.click();
-  await expect(linha.getByText("Desligado", { exact: true })).toBeVisible({ timeout: 15_000 });
+  await expect(linha.getByText("Off", { exact: true })).toBeVisible({ timeout: 15_000 });
 
   // ── 2. DE PLANTÃO, com jornada que contém AGORA ──────────────────────────
   // A janela cobre o dia inteiro de hoje: contém este instante a qualquer hora.
   await publicaJornada([{ dow, start: "00:00", end: "23:59" }]);
   await chave.click();
   await expect(
-    linha.getByText("De plantão", { exact: true }),
+    linha.getByText("On duty", { exact: true }),
     "chave ligada e dentro da jornada, e o selo não diz que está de plantão",
   ).toBeVisible({ timeout: 15_000 });
 
@@ -193,7 +193,7 @@ test("o selo de plantão distingue de plantão, fora do horário e desligado", a
   await page.reload();
   await expect(page.getByTestId("atendentes-e-horarios")).toBeVisible({ timeout: 20_000 });
   await expect(
-    linha.getByText("Fora do horário", { exact: true }),
+    linha.getByText("Outside hours", { exact: true }),
     "fora da jornada o selo tem de dizer isso, e não se confundir com desligado",
   ).toBeVisible({ timeout: 15_000 });
   await expect(
@@ -207,7 +207,7 @@ test("o selo de plantão distingue de plantão, fora do horário e desligado", a
   await page.reload();
   await expect(page.getByTestId("atendentes-e-horarios")).toBeVisible({ timeout: 20_000 });
   await expect(
-    linha.getByText("De plantão", { exact: true }),
+    linha.getByText("On duty", { exact: true }),
     "sem jornada publicada o plantão é 24/7 — e ninguém tocou na chave entre um passo e outro",
   ).toBeVisible({ timeout: 15_000 });
 

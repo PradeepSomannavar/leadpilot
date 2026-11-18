@@ -161,7 +161,7 @@ describe("anexo da nota interna — fila de purga (0435)", () => {
     // três arquivos no MESMO caminho de pasta, em DOIS buckets: um órfão de
     // nota, um anexo ainda referenciado e um órfão de mensagem.
     sql(`
-      ${nota(NOTA_EM_USO, ANEXO_EM_USO, "em uso")}
+      ${nota(NOTA_EM_USO, ANEXO_EM_USO, "in use")}
       ${objeto("internal-media", ANEXO_EM_USO, 5)}
       ${objeto("internal-media", ANEXO_ORFAO, 5)}
       ${objeto("whatsapp-media", MSG_ORFAO, 5)}

@@ -46,7 +46,7 @@ function fatos(patch: Partial<FatosDaTelaDeAviso> = {}): FatosDaTelaDeAviso {
     config: {
       channelSessionId: CANAL_QR,
       telefone: "+5531998966398",
-      rotulo: "Plantão da Ana",
+      rotulo: "Ana's on-call shift",
       ligado: true,
       respostaWhatsappHabilitada: false,
     },

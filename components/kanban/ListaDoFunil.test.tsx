@@ -27,9 +27,9 @@ vi.mock("@/hooks/inbox/useAssignableMembers", () => ({
 vi.mock("./LeadDossier", () => ({ LeadDossier: () => null }));
 
 const ANA = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-const FUNIL = { id: "p-1", name: "Vendas", vocabulary: null, settings: {} } as unknown as Pipeline;
+const FUNIL = { id: "p-1", name: "Sales", vocabulary: null, settings: {} } as unknown as Pipeline;
 const ETAPAS = [
-  { id: "e-1", name: "Prospecção", position: 0, is_won: false, is_lost: false },
+  { id: "e-1", name: "Prospecting", position: 0, is_won: false, is_lost: false },
 ] as unknown as Stage[];
 
 const PAGINA = {
@@ -63,7 +63,7 @@ describe("a Lista e a barra de filtros", () => {
 
   it("filtro NOVO volta para a página 1 — a página 2 de antes não é a 2 de agora", async () => {
     const { rerender } = montar({});
-    await userEvent.click(screen.getByRole("button", { name: "Próxima" }));
+    await userEvent.click(screen.getByRole("button", { name: "Next" }));
     expect(useLeadsPaginados).toHaveBeenLastCalledWith("p-1", 2, {});
 
     rerender(
@@ -79,7 +79,7 @@ describe("a Lista e a barra de filtros", () => {
     const aviso = screen.getByTestId("lista-filtros-fora");
     expect(aviso.textContent).toContain("Busca, Tag, Apenas atrasados");
     // O que ela aplica não entra no aviso — senão o aviso mentiria ao contrário.
-    expect(aviso.textContent).not.toContain("Responsável");
+    expect(aviso.textContent).not.toContain("Owner");
   });
 
   it("só com o que a Lista aplica, nenhum aviso", () => {
@@ -96,6 +96,6 @@ describe("a Lista e a barra de filtros", () => {
     });
     montar({ owner: ANA });
 
-    expect(screen.getByText("Nenhum negócio com este filtro.")).toBeTruthy();
+    expect(screen.getByText("No deals match this filter.")).toBeTruthy();
   });
 });

@@ -49,7 +49,7 @@ describe("régua da cobrança", () => {
   });
 
   it("acesso só de leitura: 403", async () => {
-    h.escrita.mockRejectedValueOnce(new EscritaDePlatformAdminNegada("forbidden_scope", "somente leitura"));
+    h.escrita.mockRejectedValueOnce(new EscritaDePlatformAdminNegada("forbidden_scope", "read-only"));
     expect((await salvar({ tolerancia_dias: 10 })).status).toBe(403);
     expect(h.gravar).not.toHaveBeenCalled();
   });

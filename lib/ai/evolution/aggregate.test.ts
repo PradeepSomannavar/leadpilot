@@ -150,7 +150,7 @@ describe('aggregateEvolution', () => {
     const p = aggregateEvolution({
       ...base(),
       pipelines: [
-        { name: 'Vendas', hints: ['new', 'contacted', 'won', 'lost'] },
+        { name: 'Sales', hints: ['new', 'contacted', 'won', 'lost'] },
         { name: 'Pós-venda', hints: ['new', 'contacted', 'qualifying', 'qualified', 'negotiating', 'won', 'lost'] },
       ],
     });
@@ -158,7 +158,7 @@ describe('aggregateEvolution', () => {
     // Vendas não recebe qualifying/qualified/negotiating — o agente vai querer
     // avançar e o card vai ficar parado sem ninguém saber por quê.
     expect(p.gaps.unmapped_agent_steps).toEqual([
-      { pipeline_name: 'Vendas', steps: ['qualifying', 'qualified', 'negotiating'] },
+      { pipeline_name: 'Sales', steps: ['qualifying', 'qualified', 'negotiating'] },
     ]);
   });
 

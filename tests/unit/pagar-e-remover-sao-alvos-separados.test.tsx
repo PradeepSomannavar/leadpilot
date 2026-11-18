@@ -48,7 +48,7 @@ describe("pagar e remover no celular", () => {
     );
 
     const pagar = screen.getByTestId("pagar-l-pendente");
-    const remover = screen.getByRole("button", { name: "Remover lançamento" });
+    const remover = screen.getByRole("button", { name: "Remove entry" });
     for (const botao of [pagar, remover]) {
       for (const classe of ALVO_DE_DEDO) {
         expect(botao.classList.contains(classe), `${botao.textContent} sem ${classe}`).toBe(true);

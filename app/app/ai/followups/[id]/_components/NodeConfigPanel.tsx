@@ -72,7 +72,7 @@ export function NodeConfigPanel({
   const commitLabel = (value: string) => {
     setLabel(value);
     if (value.trim().length < 1 || value.length > 60) {
-      setLabelError(t("Rótulo precisa ter 1 a 60 caracteres."));
+      setLabelError(t("Label must be 1 to 60 characters long."));
       return;
     }
     setLabelError(null);
@@ -89,12 +89,12 @@ export function NodeConfigPanel({
           {t(visual.paletteLabel)}
         </h2>
         <p className="text-sm text-text-muted">
-          {t("Alterações aplicam no rascunho ao digitar — salve na barra de publicação.")}
+          {t("Changes apply to the draft as you type — save from the publish bar.")}
         </p>
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="node-label">{t("Rótulo")}</Label>
+        <Label htmlFor="node-label">{t("Label")}</Label>
         <Input
           id="node-label"
           value={label}
@@ -109,7 +109,7 @@ export function NodeConfigPanel({
           <div className="space-y-4">
             <p className="text-sm text-text-muted">
               {t(
-                "Início do fluxo — sem configuração adicional. O disparo (manual, mudança de etapa, silêncio ou fim de conversa) é definido nas configurações do fluxo.",
+                "Flow start — no additional configuration. The trigger (manual, stage change, silence, or conversation end) is defined in the flow's settings.",
               )}
             </p>
             <MarcadorDeSomenteInterno settings={settings} onSettingsChange={onSettingsChange} />
@@ -191,7 +191,7 @@ export function NodeConfigPanel({
           onClick={onDelete}
         >
           <Trash size={14} aria-hidden className="mr-1" />
-          {t("Excluir nó")}
+          {t("Delete node")}
         </Button>
       </div>
     </div>
@@ -244,11 +244,11 @@ function MarcadorDeSomenteInterno({
             onSettingsChange?.(resto);
           }}
         />
-        <span className="text-sm font-medium text-text">{t("Somente interno")}</span>
+        <span className="text-sm font-medium text-text">{t("Internal only")}</span>
       </label>
       <p className="text-xs text-text-muted">
         {t(
-          "O fluxo inteiro não fala com o cliente: a publicação recusa qualquer nó que envie mensagem.",
+          "The entire flow doesn't talk to the client: publishing rejects any node that sends a message.",
         )}
       </p>
     </div>
@@ -296,11 +296,11 @@ function ConfiguracoesDoRoteiro({
     <div className="space-y-4" data-testid="configuracoes-do-roteiro">
       <p className="text-sm text-text-muted">
         {t(
-          "O roteiro começa quando a mensagem do cliente tem uma palavra-gatilho, quando um roteador de intenção o aponta ou quando o card do cliente entra numa etapa escolhida abaixo — uma vez por entrada na etapa, e não enquanto ele fica lá.",
+          "The script starts when the customer's message has a trigger word, when an intent router points to it, or when the customer's card enters a stage chosen below — once per entry into the stage, not while it stays there.",
         )}
       </p>
       <div className="space-y-2">
-        <Label htmlFor="roteiro-gatilhos">{t("Palavras-gatilho (separe por vírgula)")}</Label>
+        <Label htmlFor="roteiro-gatilhos">{t("Trigger words (separate with a comma)")}</Label>
         <Input
           id="roteiro-gatilhos"
           value={gatilhos}
@@ -317,21 +317,21 @@ function ConfiguracoesDoRoteiro({
         />
       </div>
       <div className="space-y-2 border-t border-border pt-4" data-testid="roteiro-etapas-do-funil">
-        <p className="text-sm font-medium text-text">{t("Começar quando o card entrar na etapa")}</p>
+        <p className="text-sm font-medium text-text">{t("Start when the card enters the stage")}</p>
         <p className="text-xs text-text-muted">
           {t(
-            "Marque as etapas do funil em que este roteiro deve começar sozinho. Vale do próximo turno da conversa daquele cliente em diante — não é instantâneo. Os cards que já estão na etapa quando você a marca também começam, na próxima mensagem do cliente.",
+            "Check the pipeline stages where this script should start on its own. It applies from the next turn of that customer's conversation onward — it isn't instant. Cards already in the stage when you check it also start, on the customer's next message.",
           )}
         </p>
-        {etapasCarregando && <p className="text-xs text-text-muted">{t("Carregando etapas…")}</p>}
+        {etapasCarregando && <p className="text-xs text-text-muted">{t("Loading stages…")}</p>}
         {!etapasCarregando && etapasFalhou && (
           <p role="alert" className="text-xs text-error-fg">
-            {t("Não foi possível carregar as etapas do funil. Recarregue a página para escolher uma etapa.")}
+            {t("We couldn't load the pipeline stages. Reload the page to choose a stage.")}
           </p>
         )}
         {!etapasCarregando && !etapasFalhou && etapas.length === 0 && (
           <p className="text-xs text-text-muted">
-            {t("Nenhuma etapa ativa encontrada — crie o funil antes de escolher uma etapa aqui.")}
+            {t("No active stage found — create the pipeline before choosing a stage here.")}
           </p>
         )}
         <div className="max-h-56 space-y-3 overflow-y-auto">
@@ -353,7 +353,7 @@ function ConfiguracoesDoRoteiro({
         </div>
       </div>
       <div className="space-y-2">
-        <Label htmlFor="roteiro-tentativas">{t("Máximo de tentativas por pergunta")}</Label>
+        <Label htmlFor="roteiro-tentativas">{t("Maximum attempts per question")}</Label>
         <Input
           id="roteiro-tentativas"
           type="number"
@@ -366,11 +366,11 @@ function ConfiguracoesDoRoteiro({
           }}
         />
         <p className="text-xs text-text-muted">
-          {t("Depois de tantas vezes sem resposta, a pergunta é encerrada como não respondida e deixa de ser feita.")}
+          {t("After that many times with no answer, the question is closed as unanswered and stops being asked.")}
         </p>
       </div>
       <div className="space-y-2">
-        <Label htmlFor="roteiro-prazo">{t("Encerrar o roteiro depois de quantas horas sem resposta")}</Label>
+        <Label htmlFor="roteiro-prazo">{t("Close the script after how many hours with no reply")}</Label>
         <Input
           id="roteiro-prazo"
           type="number"
@@ -388,7 +388,7 @@ function ConfiguracoesDoRoteiro({
             if (n !== null) gravar({ expira_em_horas: n });
           }}
         />
-        <p className="text-xs text-text-muted">{t("Em branco, o roteiro encerra depois de 72 horas sem resposta.")}</p>
+        <p className="text-xs text-text-muted">{t("Blank closes the script after 72 hours with no reply.")}</p>
       </div>
       {/* #1130 (@vgamkt): o padrão é NÃO recomeçar para quem já concluiu. */}
       <div className="space-y-1" data-testid="roteiro-pode-recomecar">
@@ -406,12 +406,12 @@ function ConfiguracoesDoRoteiro({
             }}
           />
           <span className="text-sm font-medium text-text">
-            {t("Pode recomeçar para quem já concluiu")}
+            {t("Can restart for those who already finished it")}
           </span>
         </label>
         <p className="text-xs text-text-muted">
           {t(
-            "Desligado, o cliente que já respondeu tudo não recebe as mesmas perguntas de novo, mesmo repetindo a palavra-gatilho. Ligue para roteiros que se repetem, como agendamento.",
+            "Off, a client who already answered everything doesn't get the same questions again, even if they repeat the trigger word. Turn it on for scripts that repeat, like scheduling.",
           )}
         </p>
       </div>

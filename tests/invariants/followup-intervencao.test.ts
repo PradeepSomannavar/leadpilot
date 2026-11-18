@@ -54,7 +54,7 @@ const GRAFO: FlowGraph = {
       position: { x: 0, y: 0 },
       config: { mode: "ai_message", prompt_hint: "lembre do orçamento" },
     },
-    { id: "fim", type: "end", label: "Fim", position: { x: 0, y: 0 }, config: { outcome: "converted" } },
+    { id: "fim", type: "end", label: "End", position: { x: 0, y: 0 }, config: { outcome: "converted" } },
   ],
   edges: [{ id: "acao-fim", source: "acao", target: "fim", priority: 0, condition: { type: "always" } }],
 };

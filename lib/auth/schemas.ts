@@ -1,8 +1,8 @@
 import { z } from "zod";
 
 export const loginSchema = z.object({
-  email: z.string().email("Email inválido"),
-  password: z.string().min(8, "Senha deve ter pelo menos 8 caracteres"),
+  email: z.string().email("Invalid email"),
+  password: z.string().min(8, "Password must have at least 8 characters"),
 });
 
 export type LoginInput = z.infer<typeof loginSchema>;
@@ -24,13 +24,13 @@ export const signupSchema = z
     org_name: organizationNameSchema,
     cobranca_plan_id: z.string().uuid().optional(),
     continuar_pagamento: z.boolean().optional(),
-    email: z.string().email("Email inválido"),
-    password: z.string().min(8, "Senha deve ter pelo menos 8 caracteres"),
+    email: z.string().email("Invalid email"),
+    password: z.string().min(8, "Password must have at least 8 characters"),
     password_confirm: z.string(),
   })
   .refine((v) => v.password === v.password_confirm, {
     path: ["password_confirm"],
-    message: "As senhas não coincidem",
+    message: "Passwords don't match",
   });
 
 export type SignupInput = z.infer<typeof signupSchema>;
@@ -57,20 +57,20 @@ export const signupComConviteSchema = z
      * É o campo de UMA linha que fecha isso na origem, em vez de cada tela
      * inventar o próprio remendo para a ausência.
      */
-    full_name: z.string().trim().min(2, "Informe seu nome").max(120),
-    email: z.string().email("Email inválido"),
-    password: z.string().min(8, "Senha deve ter pelo menos 8 caracteres"),
+    full_name: z.string().trim().min(2, "Enter your name").max(120),
+    email: z.string().email("Invalid email"),
+    password: z.string().min(8, "Password must have at least 8 characters"),
     password_confirm: z.string(),
   })
   .refine((v) => v.password === v.password_confirm, {
     path: ["password_confirm"],
-    message: "As senhas não coincidem",
+    message: "Passwords don't match",
   });
 
 export type SignupComConviteInput = z.infer<typeof signupComConviteSchema>;
 
 export const forgotPasswordSchema = z.object({
-  email: z.string().email("Email inválido"),
+  email: z.string().email("Invalid email"),
 });
 
 export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
@@ -97,7 +97,7 @@ export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
  * existe no bundle do cliente.
  */
 export const LIMITE_DA_SENHA_EM_BYTES = 72;
-export const SENHA_LONGA_DEMAIS = "Senha longa demais: o limite é de 72 bytes";
+export const SENHA_LONGA_DEMAIS = "Password too long: the limit is 72 bytes";
 
 function bytesDaSenha(valor: string): number {
   return new TextEncoder().encode(valor).byteLength;
@@ -105,10 +105,10 @@ function bytesDaSenha(valor: string): number {
 
 export const senhaForteSchema = z
   .string()
-  .min(8, "Senha deve ter pelo menos 8 caracteres")
-  .regex(/[A-Za-zÀ-ÿ]/, "Senha deve ter pelo menos uma letra")
-  .regex(/[0-9]/, "Senha deve ter pelo menos um número")
-  .regex(/[^A-Za-zÀ-ÿ0-9\s]/, "Senha deve ter pelo menos um símbolo")
+  .min(8, "Password must have at least 8 characters")
+  .regex(/[A-Za-zÀ-ÿ]/, "Password must have at least one letter")
+  .regex(/[0-9]/, "Password must have at least one number")
+  .regex(/[^A-Za-zÀ-ÿ0-9\s]/, "Password must have at least one symbol")
   .superRefine((valor, ctx) => {
     if (bytesDaSenha(valor) > LIMITE_DA_SENHA_EM_BYTES) {
       ctx.addIssue({ code: "custom", message: SENHA_LONGA_DEMAIS });
@@ -126,7 +126,7 @@ export const resetPasswordSchema = z
   })
   .refine((v) => v.password === v.password_confirm, {
     path: ["password_confirm"],
-    message: "As senhas não coincidem",
+    message: "Passwords don't match",
   });
 
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;

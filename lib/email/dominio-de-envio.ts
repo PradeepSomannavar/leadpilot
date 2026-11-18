@@ -168,10 +168,10 @@ function conferirRegistro(consulta: ConsultaDns): RegistroDoDominio {
     return {
       ...base,
       estado: "indisponivel",
-      problema: "Não foi possível consultar este registro. Tente de novo antes de alterar o DNS.",
+      problema: "We couldn't look up this record. Try again before changing DNS.",
     };
   if (consulta.valores.length === 0)
-    return { ...base, estado: "ausente", problema: "Nenhum registro encontrado neste nome." };
+    return { ...base, estado: "ausente", problema: "No record found at this name." };
   const valores = consulta.valores.map((v) => normalizar(v, r.tipoDns));
   // Um null MX não confirma o retorno; não perca o ponto ao formatar a prioridade.
   const nullMx = r.tipoDns === "MX" && consulta.valores.some((v) => /^\s*0\s+\.\s*$/.test(v));
@@ -186,7 +186,7 @@ function conferirRegistro(consulta: ConsultaDns): RegistroDoDominio {
         ...base,
         estado: "conflitante",
         problema:
-          "O valor publicado difere do informado pela Resend. Confira no painel antes de alterar.",
+          "The published value differs from what Resend reports. Check the dashboard before changing it.",
       };
 }
 
@@ -199,7 +199,7 @@ function registroDmarc(dominio: string, respostas: RespostasDns): RegistroDoDomi
     tipo: "dmarc" as const,
     nome,
     tipoDns: "TXT" as const,
-    esperado: "Política DMARC definida por quem administra o domínio",
+    esperado: "DMARC policy set by whoever manages the domain",
     estadoNaResend: null,
     encontrado: registros.join(" | ") || null,
   };
@@ -207,35 +207,35 @@ function registroDmarc(dominio: string, respostas: RespostasDns): RegistroDoDomi
     return {
       ...base,
       estado: "indisponivel",
-      problema: "Não foi possível consultar este registro. Tente de novo antes de alterar o DNS.",
+      problema: "We couldn't look up this record. Try again before changing DNS.",
     };
   if (registros.length === 0)
     return {
       ...base,
       estado: "ausente",
       problema:
-        "Nenhum DMARC encontrado neste nome. Confira também a política do domínio principal.",
+        "No DMARC found at this name. Also check the main domain's policy.",
     };
   if (registros.length > 1)
-    return { ...base, estado: "conflitante", problema: "Há mais de um registro DMARC neste nome." };
+    return { ...base, estado: "conflitante", problema: "There's more than one DMARC record at this name." };
   const politica = lerPoliticaDmarc(registros[0] ?? "");
   if (!politica.politica)
     return {
       ...base,
       estado: "conflitante",
-      problema: "O registro DMARC não tem p=none, p=quarantine ou p=reject válido.",
+      problema: "The DMARC record doesn't have a valid p=none, p=quarantine or p=reject.",
     };
   if (politica.pct !== null && politica.pct < 100)
     return {
       ...base,
       estado: "atencao",
-      problema: "O DMARC consultado declara pct abaixo de 100. Confira o valor publicado.",
+      problema: "The queried DMARC declares pct below 100. Check the published value.",
     };
   return politica.politica === "none"
     ? {
         ...base,
         estado: "atencao",
-        problema: "O DMARC publicado usa p=none: monitora, sem pedir rejeição das mensagens.",
+        problema: "The published DMARC uses p=none: it monitors, without asking for messages to be rejected.",
       }
     : { ...base, estado: "ok", problema: null };
 }
@@ -256,13 +256,13 @@ export function diagnosticarDominioDeEnvio(
   const dmarc = registros.at(-1);
   if (dmarc?.encontrado && !dmarc.encontrado.includes(" | ")) {
     const politica = lerPoliticaDmarc(dmarc.encontrado);
-    if (!politica.temRelatorio) avisos.push("O DMARC consultado não informa rua= para relatórios.");
+    if (!politica.temRelatorio) avisos.push("The queried DMARC doesn't provide rua= for reports.");
     if (politica.alinhamentoEstrito)
-      avisos.push("O DMARC consultado declara alinhamento estrito (adkim=s ou aspf=s).");
+      avisos.push("The queried DMARC declares strict alignment (adkim=s or aspf=s).");
   }
   if (respostas.consultas.length === 0)
     avisos.push(
-      "A Resend não informou registros de envio para este domínio. Confira o painel da conta.",
+      "Resend didn't report sending records for this domain. Check the account dashboard.",
     );
   return {
     dominio,

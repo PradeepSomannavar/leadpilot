@@ -37,7 +37,7 @@ interface Resposta {
 
 const SINAL: Record<SinalDeUso, { rotulo: string; classe: string }> = {
   so_falha: {
-    rotulo: "falhando sempre",
+    rotulo: "always failing",
     classe: "border-destructive/50 bg-destructive/10 text-destructive",
   },
   falhando: {
@@ -45,19 +45,19 @@ const SINAL: Record<SinalDeUso, { rotulo: string; classe: string }> = {
     classe: "border-destructive/40 text-destructive",
   },
   fora_da_configuracao: {
-    rotulo: "usada sem estar ligada",
+    rotulo: "used without being on",
     classe: "border-amber-500/40 text-amber-700 dark:text-amber-400",
   },
   nunca_usada: {
-    rotulo: "nunca usada",
+    rotulo: "never used",
     classe: "border-amber-500/40 text-amber-700 dark:text-amber-400",
   },
   recem_ligada: {
-    rotulo: "ligada agora",
+    rotulo: "on now",
     classe: "border-border/60 text-muted-foreground",
   },
   so_em_teste: {
-    rotulo: "só em teste",
+    rotulo: "test only",
     classe: "border-border/60 text-muted-foreground",
   },
   saudavel: {
@@ -68,8 +68,8 @@ const SINAL: Record<SinalDeUso, { rotulo: string; classe: string }> = {
 
 /** `draft`/`published` são palavras do banco, não do dono da clínica. */
 const NOME_DA_VERSAO: Record<string, string> = {
-  draft: "que você está editando",
-  published: "que está no ar",
+  draft: "that you're editing",
+  published: "that's live",
   superseded: "antiga",
 };
 
@@ -99,12 +99,12 @@ export function UsoDasCapacidades({ agentId, active }: Props) {
   });
 
   if (query.isLoading) {
-    return <p className="text-sm text-muted-foreground">{t("Carregando o uso das capacidades…")}</p>;
+    return <p className="text-sm text-muted-foreground">{t("Loading capability usage…")}</p>;
   }
   if (query.isError || !query.data) {
     return (
       <p className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
-        {t("Não foi possível carregar o uso das capacidades.")}
+        {t("Couldn't load capability usage.")}
       </p>
     );
   }
@@ -117,7 +117,7 @@ export function UsoDasCapacidades({ agentId, active }: Props) {
         <div className="space-y-1">
           <p className="text-sm">
             <strong data-testid="uso-total">{resumo.usos}</strong>{" "}
-            {t(resumo.usos === 1 ? "uso" : "usos")} {t("nos últimos")} {janela_em_dias} {t("dias")}
+            {t(resumo.usos === 1 ? "uso" : "usos")} {t("in the last")} {janela_em_dias} {t("days")}
             {resumo.falhas > 0 ? (
               <>
                 {" · "}
@@ -132,12 +132,12 @@ export function UsoDasCapacidades({ agentId, active }: Props) {
             {resumo.precisam_de_atencao > 0
               ? `${resumo.precisam_de_atencao} ${t(
                   resumo.precisam_de_atencao === 1
-                    ? "capacidade pede uma decisão sua"
-                    : "capacidades pedem uma decisão sua",
+                    ? "capability needs a decision from you"
+                    : "capabilities need a decision from you",
                 )}.`
-              : t("Nada pedindo decisão no momento.")}
+              : t("Nothing needs a decision right now.")}
             {versao_lida
-              ? `${t(" O que está ligado vem da versão")} ${t(
+              ? `${t(" What's on comes from version")} ${t(
                   NOME_DA_VERSAO[versao_lida.status] ?? versao_lida.status,
                 )}.`
               : null}
@@ -149,7 +149,7 @@ export function UsoDasCapacidades({ agentId, active }: Props) {
           onClick={() => query.refetch()}
           disabled={query.isFetching}
         >
-          {query.isFetching ? t("Atualizando…") : t("Atualizar")}
+          {query.isFetching ? t("Refreshing…") : t("Refresh")}
         </Button>
       </div>
 
@@ -159,7 +159,7 @@ export function UsoDasCapacidades({ agentId, active }: Props) {
           className="rounded-md border border-border/60 p-4 text-sm text-muted-foreground"
         >
           {t(
-            "Este agente ainda não tem nenhuma capacidade ligada, e nenhuma foi usada. Ligue o que ele pode fazer na aba Configuração.",
+            "This agent doesn't have any capability turned on yet, and none have been used. Turn on what it can do in the Configuration tab.",
           )}
         </p>
       ) : (
@@ -178,7 +178,7 @@ export function UsoDasCapacidades({ agentId, active }: Props) {
                 </Badge>
                 {!c.ligada ? (
                   <Badge variant="outline" className="text-[11px] text-muted-foreground">
-                    {t("desligada")}
+                    {t("off")}
                   </Badge>
                 ) : null}
                 <span className="text-xs text-muted-foreground">· {t(c.o_que_toca)}</span>
@@ -188,18 +188,18 @@ export function UsoDasCapacidades({ agentId, active }: Props) {
 
               <div className="flex flex-wrap gap-x-4 pt-2 font-mono text-[11px] text-muted-foreground">
                 <span>
-                  {t("usos")} <strong className="text-foreground">{c.total}</strong>
+                  {t("uses")} <strong className="text-foreground">{c.total}</strong>
                 </span>
                 <span>
-                  {t("falhas")}{" "}
+                  {t("failures")}{" "}
                   <strong className={c.falhas > 0 ? "text-destructive" : "text-foreground"}>
                     {c.falhas}
                   </strong>
                 </span>
                 <span>
-                  {t("em teste")} <strong className="text-foreground">{c.em_teste}</strong>
+                  {t("in test")} <strong className="text-foreground">{c.em_teste}</strong>
                 </span>
-                <span>{t("última vez")} {t(formatarData(c.ultima_vez, tagDoIdioma))}</span>
+                <span>{t("last time")} {t(formatarData(c.ultima_vez, tagDoIdioma))}</span>
               </div>
             </li>
           ))}

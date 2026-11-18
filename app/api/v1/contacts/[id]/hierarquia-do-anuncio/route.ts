@@ -47,7 +47,7 @@ export async function GET(
     .eq("id", contactId)
     .maybeSingle();
   if (erroDoContato) return fail("internal_error", erroDoContato.message, 500, { requestId });
-  if (!contato) return fail("not_found", "Contato não encontrado.", 404, { requestId });
+  if (!contato) return fail("not_found", "Contact not found.", 404, { requestId });
 
   // Contato anonimizado não ganha consulta nova à plataforma: a ficha dele
   // existe para provar o apagamento, não para enriquecer o cadastro.

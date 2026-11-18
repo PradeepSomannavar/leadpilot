@@ -48,12 +48,12 @@ export function PreviaDaDefinicao({
 
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-xs font-medium text-muted-foreground">{t("Como o cliente vai ver")}</p>
+      <p className="text-xs font-medium text-muted-foreground">{t("How the client will see it")}</p>
 
       <div className="rounded-lg bg-muted/60 p-3">
         {vazia ? (
           <p className="text-xs italic text-muted-foreground">
-            {t("Preencha o texto para ver a prévia.")}
+            {t("Fill in the text to see the preview.")}
           </p>
         ) : (
           // COMO NO WHATSAPP: balão com a hora, e os botões FORA do balão, cada
@@ -66,7 +66,7 @@ export function PreviaDaDefinicao({
                 // Next a buscaria de novo depois de ela expirar.
                 <Image
                   src={midiaUrl}
-                  alt={t("Cabeçalho")}
+                  alt={t("Header")}
                   width={320}
                   height={180}
                   unoptimized
@@ -105,8 +105,8 @@ export function PreviaDaDefinicao({
 
       {faltando.length > 0 && (
         <p className="text-[11px] text-destructive">
-          {t("Falta")} {faltando.map((n) => `{{${n}}}`).join(", ")} {t("no texto.")}{" "}
-          {t("A numeração é sequencial e a plataforma recusa quando há buraco.")}
+          {t("Missing")} {faltando.map((n) => `{{${n}}}`).join(", ")} {t("in the text.")}{" "}
+          {t("Numbering is sequential and the platform rejects it when there's a gap.")}
         </p>
       )}
     </div>

@@ -50,7 +50,7 @@ import { AcervoSearch } from "@/components/inbox/AcervoSearch";
 const TRECHO = {
   chunk_id: "chunk-1",
   knowledge_source_id: "fonte-1",
-  source_name: "Política de troca",
+  source_name: "Exchange policy",
   content: "Trocas em até 30 dias com a nota fiscal.",
   similarity: 0.87,
 };
@@ -68,7 +68,7 @@ const VAZIO = {
   data: {
     trechos: [],
     melhorSimilaridade: null,
-    motivo: "A base não tem essa informação.",
+    motivo: "The knowledge base doesn't have that information.",
     acervo: { fontes: 3, limiar: 0.4 },
   },
 };
@@ -130,21 +130,21 @@ describe("consulta ao acervo pelo operador", () => {
     perguntar();
 
     expect(await screen.findByTestId("acervo-motivo")).toHaveTextContent(
-      "A base não tem essa informação.",
+      "The knowledge base doesn't have that information.",
     );
     expect(screen.queryByTestId("acervo-erro")).toBeNull();
   });
 
   it("erro de leitura mostra o motivo que a rota deu, não um genérico", async () => {
     h.post.mockRejectedValue(
-      new ApiError(500, "internal_error", undefined, "req-1", "Não foi possível ler o acervo."),
+      new ApiError(500, "internal_error", undefined, "req-1", "Could not read the library."),
     );
 
     render(<AcervoSearch podeAbrirFonte />);
     perguntar();
 
     const erro = await screen.findByTestId("acervo-erro");
-    expect(erro).toHaveTextContent("Não foi possível ler o acervo.");
+    expect(erro).toHaveTextContent("Could not read the library.");
     // E sem resultado ao lado: "vazio" e "falhou" não podem chegar juntos.
     expect(screen.queryByTestId("acervo-motivo")).toBeNull();
   });
@@ -156,7 +156,7 @@ describe("consulta ao acervo pelo operador", () => {
     perguntar();
 
     const erro = await screen.findByTestId("acervo-erro");
-    expect(erro).toHaveTextContent("Não consegui consultar o acervo.");
+    expect(erro).toHaveTextContent("I couldn't query the library.");
     expect(erro).not.toHaveTextContent("unavailable");
   });
 
@@ -171,7 +171,7 @@ describe("consulta ao acervo pelo operador", () => {
     perguntar();
 
     const erro = await screen.findByTestId("acervo-erro");
-    expect(erro).toHaveTextContent("Não consegui consultar o acervo.");
+    expect(erro).toHaveTextContent("I couldn't query the library.");
     expect(erro).not.toHaveTextContent("HTTP 502");
   });
 });

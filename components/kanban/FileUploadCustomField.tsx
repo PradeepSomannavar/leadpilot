@@ -81,7 +81,7 @@ export function FileUploadCustomField({
         const json = await res.json();
         if (!cancelado) setFiles((json.data?.files ?? []) as LeadAttachment[]);
       } catch {
-        if (!cancelado) toast.error(t("Não foi possível carregar os anexos."));
+        if (!cancelado) toast.error(t("We couldn't load the attachments."));
       }
     }
     void carregarAnexos();
@@ -94,7 +94,7 @@ export function FileUploadCustomField({
     if (selectedFiles.length === 0) return;
 
     if (!leadId) {
-      toast.error(t("Salve o negócio antes de anexar arquivos."));
+      toast.error(t("Save the deal before attaching files."));
       return;
     }
 
@@ -114,7 +114,7 @@ export function FileUploadCustomField({
 
         const json = await res.json().catch(() => ({}));
         if (!res.ok) {
-          const msg = json.error?.message || json.message || t("Falha ao subir arquivo.");
+          const msg = json.error?.message || json.message || t("Failed to upload file.");
           throw new Error(msg);
         }
 
@@ -124,11 +124,11 @@ export function FileUploadCustomField({
 
       toast.success(
         selectedFiles.length === 1
-          ? t("Arquivo anexado com sucesso!")
-          : t("{n} arquivos anexados com sucesso!").replace("{n}", String(selectedFiles.length)),
+          ? t("File attached successfully!")
+          : t("{n} files attached successfully!").replace("{n}", String(selectedFiles.length)),
       );
     } catch (err) {
-      const msg = err instanceof Error ? err.message : t("Erro desconhecido");
+      const msg = err instanceof Error ? err.message : t("Unknown error");
       toast.error(msg);
     } finally {
       setIsUploading(false);
@@ -181,13 +181,13 @@ export function FileUploadCustomField({
         });
         const json = await res.json().catch(() => ({}));
         if (!res.ok) {
-          const msg = json.error?.message || json.message || t("Falha ao remover arquivo.");
+          const msg = json.error?.message || json.message || t("Failed to remove file.");
           throw new Error(msg);
         }
         setFiles(json.data?.files || files.filter((f) => f.id !== attachmentId));
-        toast.success(t("Arquivo removido."));
+        toast.success(t("File removed."));
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : t("Erro ao remover."));
+        toast.error(err instanceof Error ? err.message : t("Error removing."));
       }
     }
   }
@@ -210,7 +210,7 @@ export function FileUploadCustomField({
           {required && <span className="ml-1 text-error-fg">*</span>}
         </Label>
         <span className="text-[11px] text-text-muted">
-          {files.length} {files.length === 1 ? t("arquivo") : t("arquivos")}
+          {files.length} {files.length === 1 ? t("file") : t("files")}
         </span>
       </div>
 
@@ -250,7 +250,7 @@ export function FileUploadCustomField({
                       type="button"
                       onClick={() => setPreviewAttachment({ ...file, url: fileUrl })}
                       className="inline-flex items-center gap-1 rounded-md p-1 text-text-muted hover:text-primary hover:bg-muted"
-                      title={t("Visualizar documento")}
+                      title={t("View document")}
                     >
                       <Eye className="h-3.5 w-3.5" />
                     </button>
@@ -263,7 +263,7 @@ export function FileUploadCustomField({
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1 rounded-md p-1 text-text-muted hover:text-text hover:bg-muted"
-                      title={t("Abrir em nova aba / Baixar")}
+                      title={t("Open in new tab / Download")}
                     >
                       <ExternalLink className="h-3.5 w-3.5" />
                     </a>
@@ -274,7 +274,7 @@ export function FileUploadCustomField({
                       type="button"
                       onClick={() => handleRemove(file.id)}
                       className="rounded-md p-1 text-error-fg hover:bg-error-fg/10"
-                      title={t("Remover arquivo")}
+                      title={t("Remove file")}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -310,21 +310,21 @@ export function FileUploadCustomField({
             {isUploading ? (
               <div className="flex items-center gap-2 text-xs font-medium text-primary">
                 <Loader2 className="h-4 w-4 animate-spin" />
-                <span>{t("Enviando arquivo(s)…")}</span>
+                <span>{t("Uploading file(s)…")}</span>
               </div>
             ) : isDragging ? (
               <div className="flex items-center gap-2 text-xs font-semibold text-primary">
                 <Upload className="h-4 w-4 animate-bounce" />
-                <span>{t("Solte os arquivos aqui para enviar")}</span>
+                <span>{t("Drop the files here to upload")}</span>
               </div>
             ) : (
               <div className="flex flex-col items-center gap-1">
                 <div className="flex items-center gap-1.5 text-xs font-medium text-text">
                   <Upload className="h-3.5 w-3.5 text-text-muted" />
-                  <span>{t("Arraste arquivos aqui ou clique para selecionar")}</span>
+                  <span>{t("Drag files here or click to select")}</span>
                 </div>
                 <span className="text-[10px] text-text-muted">
-                  {t("PDF, PNG, JPG ou WebP (até 50 MB)")}
+                  {t("PDF, PNG, JPG or WebP (up to 50 MB)")}
                 </span>
               </div>
             )}
@@ -360,10 +360,10 @@ export function FileUploadCustomField({
                 href={previewAttachment.url}
                 download={previewAttachment.name}
                 className="inline-flex items-center gap-1.5 text-xs font-medium rounded-md px-2.5 py-1.5 bg-muted hover:bg-muted/80 text-text transition-colors mr-6"
-                title={t("Baixar arquivo")}
+                title={t("Download file")}
               >
                 <Download className="h-3.5 w-3.5" />
-                <span>{t("Baixar")}</span>
+                <span>{t("Download")}</span>
               </a>
             )}
           </DialogHeader>
@@ -390,7 +390,7 @@ export function FileUploadCustomField({
               <div className="flex flex-col items-center justify-center gap-3 p-8 text-center text-text-muted">
                 <FileText className="h-12 w-12 text-muted-foreground" />
                 <p className="text-sm">
-                  {t("Pré-visualização indisponível para este formato.")}
+                  {t("Preview unavailable for this format.")}
                 </p>
                 {previewAttachment?.url && (
                   <a
@@ -399,7 +399,7 @@ export function FileUploadCustomField({
                     className="inline-flex items-center gap-1.5 rounded-md px-3 py-2 bg-primary text-primary-foreground text-xs font-medium shadow-sm hover:bg-primary/90"
                   >
                     <Download className="h-4 w-4" />
-                    <span>{t("Baixar arquivo para visualizar")}</span>
+                    <span>{t("Download file to view")}</span>
                   </a>
                 )}
               </div>

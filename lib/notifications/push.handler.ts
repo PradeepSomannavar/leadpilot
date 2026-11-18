@@ -175,7 +175,7 @@ async function handleGroupInbound(row: EventRow): Promise<HandlerResult> {
   const { idioma } = await organizacaoDoPush(createAdminClient(), row.organization_id);
 
   const payload: PushPayload = {
-    title: traduzir("Nova mensagem no grupo", idioma),
+    title: traduzir("New message in the group", idioma),
     body,
     corpoSemPrevia,
     tag: `${NOTIFY_KINDS.message_inbound.tagPrefix}:${conversationId}`,
@@ -296,7 +296,7 @@ export const webPushInboundHandler: EventHandler = {
       if (!conversationId) {
         return { consumer_key: WEB_PUSH_INBOUND_KEY, status: "skipped", detail: "sem_conversa" };
       }
-      const titulo = traduzir("Você foi mencionado", idioma);
+      const titulo = traduzir("You were mentioned", idioma);
       const preview = typeof row.payload.body_preview === "string" ? row.payload.body_preview : titulo;
       // Mencionado que não pode ver a conversa não recebe aviso nenhum — nem sem
       // prévia: tag e link já apontam a conversa. É o que o sino dentro do app
@@ -329,7 +329,7 @@ export const webPushInboundHandler: EventHandler = {
     if (row.event_type === "lead.assigned") {
       const toUserId = typeof row.payload.to_user_id === "string" ? row.payload.to_user_id : lead.ownerUserId;
       return enviarParaUsuario(row.organization_id, toUserId, {
-        title: traduzir("Lead atribuído a você", idioma),
+        title: traduzir("Lead assigned to you", idioma),
         body: truncar(lead.title),
         corpoSemPrevia: truncar(lead.title),
         tag: `${NOTIFY_KINDS.lead_assigned.tagPrefix}:${leadId}`,
@@ -354,13 +354,13 @@ export const webPushInboundHandler: EventHandler = {
       const moeda = lead.valor?.moeda ?? null;
       const admin = createAdminClient();
       const desde = inicioDoDia(new Date(), fuso);
-      const titulo = truncar(tituloComValor(traduzir("Lead ganho", idioma), lead.valor));
+      const titulo = truncar(tituloComValor(traduzir("Lead won", idioma), lead.valor));
       const corpo = (dia: string | null) => truncar(dia ? `${lead.title} · ${dia}` : lead.title);
       const corpoSemPrevia = truncar(lead.title);
       const tag = `${NOTIFY_KINDS.lead_won.tagPrefix}:${leadId}`;
 
       const diaDaGestao = linhaDoDia(
-        traduzir("Ganhos hoje: {quantidade}", idioma),
+        traduzir("Won today: {quantidade}", idioma),
         await ganhosDeHoje(admin, row.organization_id, moeda, desde, null),
         moeda,
       );
@@ -376,7 +376,7 @@ export const webPushInboundHandler: EventHandler = {
         return { consumer_key: WEB_PUSH_INBOUND_KEY, status: "ok", detail: `sent:${daGestao.sent}` };
       }
       const diaDoDono = linhaDoDia(
-        traduzir("Ganhos hoje: {quantidade}", idioma),
+        traduzir("Won today: {quantidade}", idioma),
         await ganhosDeHoje(
           admin,
           row.organization_id,
@@ -401,7 +401,7 @@ export const webPushInboundHandler: EventHandler = {
       };
     }
     return enviarParaUsuario(row.organization_id, lead.ownerUserId, {
-      title: traduzir("Lead perdido", idioma),
+      title: traduzir("Lead lost", idioma),
       body: truncar(lead.title),
       corpoSemPrevia: truncar(lead.title),
       tag: `${NOTIFY_KINDS.lead_lost.tagPrefix}:${leadId}`,

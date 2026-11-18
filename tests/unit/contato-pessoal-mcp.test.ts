@@ -79,7 +79,7 @@ function contato(pessoal: boolean) {
     id: pessoal ? CONTATO_PESSOAL : CONTATO_LIVRE,
     organization_id: ORG,
     name: null,
-    display_name: pessoal ? "Mãe" : "Cliente",
+    display_name: pessoal ? "Mãe" : "Client",
     email: null,
     phone_number: "+5511999999999",
     cpf_hash: null,
@@ -319,7 +319,7 @@ const LEAD_DE_PESSOAL = {
   contact_id: CONTATO_PESSOAL,
   pipeline_id: "p-1",
   status: "open",
-  title: "Negócio",
+  title: "Deal",
   owner_user_id: null,
 };
 

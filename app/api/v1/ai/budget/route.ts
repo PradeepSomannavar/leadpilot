@@ -110,12 +110,12 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   try {
     body = await req.json();
   } catch {
-    return fail("validation_failed", t("JSON inválido."), 422, { requestId });
+    return fail("validation_failed", t("Invalid JSON."), 422, { requestId });
   }
 
   const parsed = patchSchema.safeParse(body);
   if (!parsed.success) {
-    return fail("validation_failed", t("Payload inválido."), 422, {
+    return fail("validation_failed", t("Invalid payload."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });
@@ -134,7 +134,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
       request_id: requestId,
       causa: readErr.message,
     });
-    return fail("internal_error", t("Erro ao ler o orçamento."), 500, { requestId });
+    return fail("internal_error", t("Error reading the budget."), 500, { requestId });
   }
 
   const modoAntes = normalizarModoDeOrcamento(existing?.enforcement_mode ?? null);
@@ -160,8 +160,8 @@ export async function PATCH(req: NextRequest): Promise<Response> {
     // matar. Quem garante o tempo é a CARÊNCIA de 72h, e é dela que a frase fala.
     return fail(
       "invalid_state_transition",
-      t('Antes de fazer a IA parar no limite, salve "Me avisar" — assim o aviso já ') +
-        t("está de pé quando a parada começar a valer, 72 horas depois de você armá-la."),
+      t('Before making the AI stop at the limit, save "Notify me" — that way the alert already ') +
+        t("is in place once the stop takes effect, 72 hours after you set it up."),
       422,
       { requestId, details: { de: modoAntes, para: modoDepois, degrau_faltante: "avisar" } },
     );
@@ -232,7 +232,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
         request_id: requestId,
         causa: updErr.message,
       });
-      return fail("internal_error", t("Erro ao atualizar orçamento."), 500, { requestId });
+      return fail("internal_error", t("Error updating budget."), 500, { requestId });
     }
   } else {
     const { error: insErr } = await admin.from("ai_budgets").insert({
@@ -248,7 +248,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
         request_id: requestId,
         causa: insErr.message,
       });
-      return fail("internal_error", t("Erro ao criar orçamento."), 500, { requestId });
+      return fail("internal_error", t("Error creating budget."), 500, { requestId });
     }
   }
 

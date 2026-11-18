@@ -82,7 +82,7 @@ export function AuditoriaDoCandidato({
   if (!site) {
     return (
       <div className="space-y-2">
-        <p className="text-xs text-muted-foreground">{t("A verificar")}</p>
+        <p className="text-xs text-muted-foreground">{t("To check")}</p>
         <Skeleton className="h-4 w-32" />
       </div>
     );
@@ -135,12 +135,12 @@ export function AuditoriaDoCandidato({
           setAberto(true);
         }}
       >
-        {t("Ver detalhes")}
+        {t("View details")}
       </Button>
       <Dialog open={aberto} onOpenChange={setAberto}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{t("Auditoria do site")}</DialogTitle>
+            <DialogTitle>{t("Website audit")}</DialogTitle>
             <DialogDescription>{data.name}</DialogDescription>
           </DialogHeader>
           <div className="space-y-4 text-sm leading-relaxed">{auditoria}</div>
@@ -152,7 +152,7 @@ export function AuditoriaDoCandidato({
               disabled={disabled}
               onClick={() => void onReanalisar(candidateId)}
             >
-              {t("Reanalisar site")}
+              {t("Reanalyze website")}
             </Button>
             <Button
               type="button"
@@ -170,18 +170,18 @@ export function AuditoriaDoCandidato({
                     // (de qual empresa falhou) e deixava o aviso preso ao trocar
                     // de campanha.
                     setErroDaPrevia(
-                      erro instanceof Error ? erro.message : t("Não foi possível gerar a prévia."),
+                      erro instanceof Error ? erro.message : t("We couldn't generate the preview."),
                     ),
                   )
                   .finally(() => setGerando(false));
               }}
             >
-              {gerando ? t("Gerando prévia…") : t("Prévia da abordagem")}
+              {gerando ? t("Generating preview…") : t("Outreach preview")}
             </Button>
           </div>
           {!temAgente && (
             <p className="text-xs text-muted-foreground">
-              {t("Escolha o agente na etapa 2 para ver a prévia.")}
+              {t("Choose the agent in step 2 to see the preview.")}
             </p>
           )}
           {erroDaPrevia && (

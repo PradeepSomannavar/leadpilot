@@ -30,7 +30,7 @@ function reqDelete(id = OUTRO, qs = "") {
 
 /** Dois funis ativos: o padrão e um comum — o mínimo para arquivar sem cair na regra do último. */
 const doisFunis = () => [
-  funilRow({ id: PIPE, name: "Pedidos", slug: "pedidos", position: 1000, is_default: true }),
+  funilRow({ id: PIPE, name: "Orders", slug: "pedidos", position: 1000, is_default: true }),
   funilRow({ id: OUTRO, name: "Clínica", slug: "clinica", position: 2000 }),
 ];
 
@@ -74,7 +74,7 @@ describe("PATCH /api/v1/pipelines/[id]", () => {
     authOk();
     const db = makeDb({ pipelines: doisFunis() });
     const { PATCH } = await import("./route");
-    const res = await PATCH(reqPatch({ name: "Pedidos" }), ctx());
+    const res = await PATCH(reqPatch({ name: "Orders" }), ctx());
     expect(res.status).toBe(422);
     expect(db.escritas).toEqual([]);
   });
@@ -367,7 +367,7 @@ describe("DELETE /api/v1/pipelines/[id]", () => {
       automationRules: [
         {
           id: "r1",
-          name: "Desligada",
+          name: "Off",
           is_active: false,
           organization_id: ORG_ID,
           actions: [{ type: "create_or_move_lead", config: { pipeline_id: OUTRO, stage_id: "s1" } }],

@@ -106,7 +106,7 @@ function autorizado() {
       full_name: null,
       avatar_url: null,
       is_platform_admin: false,
-      idioma: "pt-BR",
+      idioma: "en",
       organizations: [],
     } as AuthUser,
     org: { orgId: ORG_ID, name: "Org", role: "admin" },

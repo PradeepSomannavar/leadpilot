@@ -142,7 +142,7 @@ export function DialogoDeConvite({ conversationId, aberto, onAbertoChange }: Pro
       setErro(
         err instanceof ApiError
           ? err.message
-          : t("Não foi possível convidar agora. Tente de novo."),
+          : t("Could not invite right now. Try again."),
       );
     }
   }
@@ -157,20 +157,20 @@ export function DialogoDeConvite({ conversationId, aberto, onAbertoChange }: Pro
     >
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{t("Convidar colega")}</DialogTitle>
+          <DialogTitle>{t("Invite a colleague")}</DialogTitle>
           <DialogDescription>
             {t(
-              "O convidado passa a ver esta conversa e as mensagens dela, e pode responder junto. O responsável pela conversa continua o mesmo.",
+              "The invitee starts seeing this conversation and its messages and can reply alongside. The conversation owner stays the same.",
             )}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-1.5">
-          <Label htmlFor="convite-participante">{t("Convidar para atender junto")}</Label>
+          <Label htmlFor="convite-participante">{t("Invite to attend together")}</Label>
           <Select value={alvo} onValueChange={setAlvo}>
             <SelectTrigger id="convite-participante" className="w-full" data-testid="select-colega">
               <SelectValue
-                placeholder={membros.isLoading ? t("Carregando colegas…") : t("Escolha o colega")}
+                placeholder={membros.isLoading ? t("Loading colleagues…") : t("Choose the colleague")}
               />
             </SelectTrigger>
             <SelectContent>
@@ -180,7 +180,7 @@ export function DialogoDeConvite({ conversationId, aberto, onAbertoChange }: Pro
                   <SelectItem key={m.user_id} value={m.user_id} disabled={jaParticipa}>
                     {rotuloDoMembro(m, t)}
                     {jaParticipa && (
-                      <span className="ml-1 text-muted-foreground">· {t("Já participa")}</span>
+                      <span className="ml-1 text-muted-foreground">· {t("Already participating")}</span>
                     )}
                   </SelectItem>
                 );
@@ -189,7 +189,7 @@ export function DialogoDeConvite({ conversationId, aberto, onAbertoChange }: Pro
           </Select>
           {!membros.isLoading && (membros.data ?? []).length === 0 && (
             <p className="text-xs text-muted-foreground">
-              {t("Nenhum outro atendente disponível nesta organização.")}
+              {t("No other agent available in this organization.")}
             </p>
           )}
           {erro !== null && (
@@ -201,14 +201,14 @@ export function DialogoDeConvite({ conversationId, aberto, onAbertoChange }: Pro
 
         <DialogFooter>
           <Button variant="ghost" onClick={() => onAbertoChange(false)}>
-            {t("Cancelar")}
+            {t("Cancel")}
           </Button>
           <Button
             disabled={!alvo || convidar.isPending}
             onClick={confirmarConvite}
             data-testid="confirmar-convite"
           >
-            {convidar.isPending ? t("Convidando…") : t("Convidar")}
+            {convidar.isPending ? t("Inviting…") : t("Invite")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -258,7 +258,7 @@ export function ParticipantesDaConversa({ conversationId, podeConvidar, atendent
     try {
       await remover.mutateAsync(userId);
     } catch (err) {
-      setErroRemocao(err instanceof ApiError ? err.message : t("Não foi possível remover agora. Tente de novo."));
+      setErroRemocao(err instanceof ApiError ? err.message : t("Could not remove now. Try again."));
     }
   }
 
@@ -268,7 +268,7 @@ export function ParticipantesDaConversa({ conversationId, podeConvidar, atendent
         <div
           className="flex items-center"
           data-testid="participantes-do-atendimento"
-          aria-label={t("Quem participa desta conversa")}
+          aria-label={t("Who is participating in this conversation")}
         >
           {lista.map((p) => {
             const nome = nomeDe(p.user_id) ?? rotuloDoMembro({ user_id: p.user_id }, t);
@@ -289,13 +289,13 @@ export function ParticipantesDaConversa({ conversationId, podeConvidar, atendent
             return (
               <DropdownMenu key={p.id}>
                 <DropdownMenuTrigger asChild>
-                  <button type="button" aria-label={`${t("Quem participa desta conversa")}: ${nome}`} disabled={remover.isPending} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
+                  <button type="button" aria-label={`${t("Who is participating in this conversation")}: ${nome}`} disabled={remover.isPending} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
                     {avatar}
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent>
                   <DropdownMenuItem onSelect={() => { void removerColega(p.user_id); }}>
-                    {p.user_id === atendenteId ? t("Sair do atendimento") : t("Remover participante")}
+                    {p.user_id === atendenteId ? t("Leave conversation") : t("Remove participant")}
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -309,11 +309,11 @@ export function ParticipantesDaConversa({ conversationId, podeConvidar, atendent
           size="sm"
           variant="outline"
           data-testid="convidar-participante"
-          title={t("Convida um colega para atender junto — o responsável pela conversa não muda.")}
+          title={t("Invites a colleague to attend together — the conversation owner does not change.")}
           onClick={() => setAberto(true)}
         >
           <UsersThree size={14} aria-hidden className="mr-1" />
-          {t("Convidar")}
+          {t("Invite")}
         </Button>
       )}
       {erroRemocao && <p role="alert" className="text-xs text-destructive">{erroRemocao}</p>}

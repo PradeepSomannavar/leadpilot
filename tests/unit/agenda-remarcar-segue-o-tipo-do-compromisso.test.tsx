@@ -139,7 +139,7 @@ vi.mock("@/lib/agenda/vinculo-da-marcacao", () => ({
 
 const ATENDIMENTO = {
   id: "tipo-atendimento",
-  nome: "Atendimento",
+  nome: "Support",
   duracaoMin: 30,
   donoId: null,
   localKind: null,
@@ -172,7 +172,7 @@ function montar(agendamentos: Array<Record<string, unknown>>) {
 const compromisso = (tipoId: string, termina: string) => ({
   id: "a1",
   revision: 3,
-  titulo: "Compromisso",
+  titulo: "Appointment",
   responsavelId: "",
   tipoId,
   comeca: "2026-09-16T13:00:00.000Z",

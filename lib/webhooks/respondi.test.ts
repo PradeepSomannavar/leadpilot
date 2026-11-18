@@ -175,7 +175,7 @@ describe("mapRespondiPayload — consentimento recusado (decisão 10: nunca vira
       respondent: {
         answers: {
           "Qual é o seu nome?": "Aceitou Sem Raw",
-          "Autorização de contato": "Aceito",
+          "Autorização de contato": "Accepted",
         },
       },
     };

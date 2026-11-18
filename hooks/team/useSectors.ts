@@ -77,7 +77,7 @@ export function useCreateSector() {
       apiClient.post<{ data: Sector }>("/api/v1/attendants/sectors", input),
     onError: (err) => showApiError(err),
     onSuccess: () => {
-      toast.success(t("Setor criado."));
+      toast.success(t("Sector created."));
       invalidar();
     },
   });
@@ -103,7 +103,7 @@ export function useUpdateSector() {
       apiClient.patch<{ data: Sector }>(`/api/v1/attendants/sectors/${id}`, patch),
     onError: (err) => showApiError(err),
     onSuccess: () => {
-      toast.success(t("Setor atualizado."));
+      toast.success(t("Sector updated."));
       invalidar();
     },
   });
@@ -117,7 +117,7 @@ export function useDeleteSector() {
       apiClient.delete<{ data: { id: string; deleted: boolean } }>(`/api/v1/attendants/sectors/${id}`),
     onError: (err) => showApiError(err),
     onSuccess: () => {
-      toast.success(t("Setor apagado."));
+      toast.success(t("Sector deleted."));
       invalidar();
     },
   });
@@ -139,7 +139,7 @@ export function useAssignSector() {
       ),
     onError: (err) => showApiError(err),
     onSuccess: (res) => {
-      toast.success(t("Setor do atendente atualizado."));
+      toast.success(t("Attendant's sector updated."));
       // Grava já o conjunto que o PUT devolveu. A próxima ação sobre a mesma
       // pessoa monta a lista a partir do roster em cache; esperar o refetch da
       // invalidação deixaria uma janela em que ela parte da lista ANTIGA e

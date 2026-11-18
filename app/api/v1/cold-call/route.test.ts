@@ -95,7 +95,7 @@ function fila(quantos: number, contato: (i: number) => Linha = () => ({})) {
     crm_pipelines: [
       { id: "funil", organization_id: ORG, is_archived: false, name: "Cold Call", settings: { cold_call: { ativo: true, roteiro: "" } } },
     ],
-    crm_stages: [{ id: "etapa-fila", organization_id: ORG, pipeline_id: "funil", slug: "na-fila", name: "Na fila" }],
+    crm_stages: [{ id: "etapa-fila", organization_id: ORG, pipeline_id: "funil", slug: "na-fila", name: "In queue" }],
     crm_leads: leads,
     contacts,
     crm_lead_activities: [

@@ -56,7 +56,7 @@ const ORG_ID = "22222222-2222-4222-8222-222222222222";
 const FONTE = "66666666-6666-4666-8666-666666666666";
 
 const MATERIAL_BASE = {
-  nome: "Política de troca",
+  nome: "Exchange policy",
   tipo: "documento",
   origem: "arquivo",
   itens: null,
@@ -97,7 +97,7 @@ describe("ler o material na tela (#3059)", () => {
     expect(redirectMock).not.toHaveBeenCalled();
     expect(lerMock).toHaveBeenCalledWith(expect.anything(), { orgId: ORG_ID, sourceId: FONTE });
     expect(html).toContain("Troca em até 7 dias.");
-    expect(html).toContain("Política de troca");
+    expect(html).toContain("Exchange policy");
     // A porta de volta para o acervo: sem ela, a página é um beco sem saída.
     expect(html).toContain('href="/app/ai/knowledge/sources"');
   });
@@ -119,8 +119,8 @@ describe("ler o material na tela (#3059)", () => {
 
     expect(html).toContain("Qual o prazo?");
     expect(html).toContain("7 dias.");
-    const pergunta = html.indexOf("Pergunta");
-    const resposta = html.indexOf("Resposta");
+    const pergunta = html.indexOf("Question");
+    const resposta = html.indexOf("Reply");
     expect(pergunta).toBeGreaterThan(-1);
     expect(resposta).toBeGreaterThan(pergunta);
   });

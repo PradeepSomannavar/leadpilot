@@ -134,7 +134,7 @@ describe("o schema aceita valor único E recorrente, sem somar", () => {
   });
 
   it("recusa periodicidade que a v1 não conhece e duração zero", () => {
-    const base = { pipeline_id: PIPELINE, stage_id: ETAPA, title: "Negócio" };
+    const base = { pipeline_id: PIPELINE, stage_id: ETAPA, title: "Deal" };
     expect(createLeadSchema.safeParse({ ...base, recurring_period: "yearly" }).success).toBe(false);
     expect(createLeadSchema.safeParse({ ...base, recurring_months: 0 }).success).toBe(false);
   });
@@ -284,7 +284,7 @@ const ctx: HandlerCtx = {
   organization_id: ORG,
   actor: { type: "user", id: "11111111-1111-4111-8111-111111111111" },
   requestId: "req-3602",
-  idioma: "pt-BR",
+  idioma: "en",
 };
 
 const EXISTENTE = {
@@ -650,7 +650,7 @@ describe("o agente pelo MCP", () => {
       organizationId: ORG,
       actor: { type: "agent", id: "agente-1" },
       requestId: "req-mcp-3602",
-      idioma: "pt-BR",
+      idioma: "en",
     } as never;
 
     const resposta = (await crmUpdateLead.handler(
@@ -670,7 +670,7 @@ describe("o agente pelo MCP", () => {
       organizationId: ORG,
       actor: { type: "agent", id: "agente-1" },
       requestId: "req-mcp-3602b",
-      idioma: "pt-BR",
+      idioma: "en",
     } as never;
 
     const resposta = (await crmUpdateLead.handler(

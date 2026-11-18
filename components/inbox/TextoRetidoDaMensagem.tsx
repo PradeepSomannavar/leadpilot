@@ -72,7 +72,7 @@ export function TextoRetidoDaMensagem({ mensagemId }: { mensagemId: string }) {
   if (estado === "verificando") {
     return (
       <p role="status" className="text-[11px] italic leading-snug opacity-80">
-        {t("Verificando permissão…")}
+        {t("Checking permission…")}
       </p>
     );
   }
@@ -80,7 +80,7 @@ export function TextoRetidoDaMensagem({ mensagemId }: { mensagemId: string }) {
   if (estado === "negado") {
     return (
       <p role="status" className="text-[11px] italic leading-snug opacity-80">
-        {t("Você não tem permissão para ver este texto")}
+        {t("You don't have permission to see this text")}
       </p>
     );
   }
@@ -88,7 +88,7 @@ export function TextoRetidoDaMensagem({ mensagemId }: { mensagemId: string }) {
   if (estado === "indisponivel") {
     return (
       <p role="status" className="text-[11px] italic leading-snug opacity-80">
-        {t("Texto não disponível")}
+        {t("Text not available")}
       </p>
     );
   }
@@ -101,7 +101,7 @@ export function TextoRetidoDaMensagem({ mensagemId }: { mensagemId: string }) {
       className="h-6 px-2 text-[11px]"
       onClick={() => void revelar()}
     >
-      {t("Ver texto retido")}
+      {t("View withheld text")}
     </Button>
   );
 }

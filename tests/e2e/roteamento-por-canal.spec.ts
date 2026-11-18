@@ -26,7 +26,7 @@ async function login(page: Page, email: string, password: string): Promise<void>
   await page.goto("/login");
   await page.getByLabel(/e-?mail/i).fill(email);
   await page.getByLabel(/senha/i).fill(password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app(?:\/|$)/);
 }
 
@@ -185,22 +185,22 @@ test("configura responsáveis por canal e o cron distribui sem misturar números
     const page = await context.newPage();
     await login(page, manager.email, password);
     await page.goto("/app/settings/atendimento");
-    await expect(page.getByRole("heading", { name: "Distribuição de atendimento" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Conversation distribution" })).toBeVisible();
 
     const northGroup = page.getByRole("group", { name: "Canal Norte" });
     const southGroup = page.getByRole("group", { name: "Canal Sul" });
     await expect(northGroup.getByTestId("channel-routing-state")).toHaveText(
-      "Usa todos os atendentes elegíveis da organização.",
+      "Uses all eligible agents in the organization.",
     );
     await northGroup.getByLabel("Ana Canal Norte", { exact: true }).check();
-    await northGroup.getByRole("button", { name: "Salvar responsáveis" }).click();
+    await northGroup.getByRole("button", { name: "Save owners" }).click();
     await expect(northGroup.getByTestId("channel-routing-state")).toHaveText(
-      "Somente as pessoas selecionadas recebem este número.",
+      "Only the selected people receive this number.",
     );
 
-    await southGroup.getByRole("button", { name: "Salvar responsáveis" }).click();
+    await southGroup.getByRole("button", { name: "Save owners" }).click();
     await expect(southGroup.getByTestId("channel-routing-state")).toHaveText(
-      "Ninguém configurado — as conversas ficarão na fila.",
+      "Nobody configured — conversations will stay in the queue.",
     );
 
     mkdirSync(evidence, { recursive: true });
@@ -306,13 +306,13 @@ test("configura responsáveis por canal e o cron distribui sem misturar números
     await page.goto("/app/ai/inbox");
     const notice = page
       .getByTestId("inbox-item")
-      .filter({ hasText: "Conversa aguardando responsável" });
+      .filter({ hasText: "Conversation waiting for an owner" });
     await expect(notice).toContainText("Confira os responsáveis do canal");
     await page.screenshot({
       path: `${evidence}/task10-routing-notice-desktop.png`,
       fullPage: true,
     });
-    await notice.getByRole("link", { name: "Abrir conversa" }).click();
+    await notice.getByRole("link", { name: "Open conversation" }).click();
     // O link aponta para `/app/inbox/<id>`, e essa rota REDIRECIONA para
     // `/app/inbox?id=<id>` (app/app/inbox/[id]/page.tsx). Conferir o endereço
     // do meio casava só quando a leitura vinha antes de o redirect terminar —
@@ -325,9 +325,9 @@ test("configura responsáveis por canal e o cron distribui sem misturar números
 
     await page.goto("/app/settings/atendimento");
     const resetSouth = page.getByRole("group", { name: "Canal Sul" });
-    await resetSouth.getByRole("button", { name: "Voltar ao padrão da organização" }).click();
+    await resetSouth.getByRole("button", { name: "Revert to the organization's default" }).click();
     await expect(resetSouth.getByTestId("channel-routing-state")).toHaveText(
-      "Usa todos os atendentes elegíveis da organização.",
+      "Uses all eligible agents in the organization.",
     );
     await expect.poll(() => routingEventCount(org, "pending")).toBe(1);
     await deferForeignRoutingDue(org);
@@ -347,7 +347,7 @@ test("configura responsáveis por canal e o cron distribui sem misturar números
 
     await page.goto("/app/ai/inbox");
     await expect(notice).toHaveCount(0);
-    await page.getByRole("tab", { name: "Resolvidos", exact: true }).click();
+    await page.getByRole("tab", { name: "Resolved", exact: true }).click();
     await expect(notice).toBeVisible();
     await page.screenshot({
       path: `${evidence}/task10-routing-reset-resolved.png`,

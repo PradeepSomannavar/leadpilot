@@ -84,7 +84,7 @@ beforeEach(() => {
   vi.mocked(requireSupportWrite).mockResolvedValue(null);
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
-    user: { id: ATENDENTE, idioma: "pt-BR" },
+    user: { id: ATENDENTE, idioma: "en" },
     org: { orgId: ORG, role: "agent" },
   } as Awaited<ReturnType<typeof requireRole>>);
   vi.mocked(createClient).mockResolvedValue({
@@ -210,7 +210,7 @@ describe("close — devolver ao fechar segue a regra de dono do botão", () => {
   function conversaDoColega(papel: "agent" | "manager") {
     vi.mocked(requireRole).mockResolvedValue({
       ok: true,
-      user: { id: ATENDENTE, idioma: "pt-BR" },
+      user: { id: ATENDENTE, idioma: "en" },
       org: { orgId: ORG, role: papel },
     } as Awaited<ReturnType<typeof requireRole>>);
     vi.mocked(createClient).mockResolvedValue({

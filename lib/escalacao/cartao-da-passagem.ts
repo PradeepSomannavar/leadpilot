@@ -187,8 +187,8 @@ function acaoDe(input: {
   return { tipo: "avisa_quem_atende", donoNome: quem.donoNome };
 }
 
-const TITULO_PADRAO = "Por que a IA passou para você";
-const TITULO_OPT_OUT = "O cliente pode ter pedido para parar de receber mensagens";
+const TITULO_PADRAO = "Why the AI handed this to you";
+const TITULO_OPT_OUT = "The client may have asked to stop receiving messages";
 
 /**
  * Monta os cartões de UMA conversa, em ordem cronológica.

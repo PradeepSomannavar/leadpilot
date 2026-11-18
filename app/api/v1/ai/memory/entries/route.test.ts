@@ -52,7 +52,7 @@ function mockAuthzOk() {
     full_name: null,
     avatar_url: null,
     is_platform_admin: false,
-    idioma: "pt-BR" as const,
+    idioma: "en" as const,
     organizations: [{ organization_id: ORG_ID, organization_name: "Org", role: "manager" }],
   };
   vi.mocked(requireRole).mockResolvedValue({
@@ -81,7 +81,7 @@ describe("POST /api/v1/ai/memory/entries", () => {
 
     const { POST } = await import("./route");
     const res = await POST(
-      postReq({ title: "Lição", body: "Conteúdo", organization_id: OTHER_ORG_ID }),
+      postReq({ title: "Lição", body: "Content", organization_id: OTHER_ORG_ID }),
     );
 
     expect(res.status).toBe(200);
@@ -90,7 +90,7 @@ describe("POST /api/v1/ai/memory/entries", () => {
     expect(state.payload?.organization_id).not.toBe(OTHER_ORG_ID);
     expect(state.payload).toMatchObject({
       title: "Lição",
-      body: "Conteúdo",
+      body: "Content",
       source: "manual",
       status: "active",
       created_by: USER_ID,
@@ -123,7 +123,7 @@ describe("POST /api/v1/ai/memory/entries", () => {
     vi.mocked(createAdminClient).mockReturnValue(makeAdminStub({ id: "entry-1" }, state) as never);
 
     const { POST } = await import("./route");
-    const res = await POST(postReq({ title: "Lição", body: "Conteúdo" }));
+    const res = await POST(postReq({ title: "Lição", body: "Content" }));
 
     expect(res.status).toBe(200);
     expect(state.payload).toHaveProperty("valid_until", null);
@@ -133,7 +133,7 @@ describe("POST /api/v1/ai/memory/entries", () => {
     mockAuthzOk();
     const { POST } = await import("./route");
     const res = await POST(
-      postReq({ title: "Programação", body: "Sexta: Fulano, sábado: Beltrano.", valid_until: "01/11/2026" }),
+      postReq({ title: "Schedule", body: "Sexta: Fulano, sábado: Beltrano.", valid_until: "01/11/2026" }),
     );
     expect(res.status).toBe(422);
   });
@@ -141,7 +141,7 @@ describe("POST /api/v1/ai/memory/entries", () => {
   it("body inválido (title vazio) → 422 validation_failed", async () => {
     mockAuthzOk();
     const { POST } = await import("./route");
-    const res = await POST(postReq({ title: "", body: "Conteúdo" }));
+    const res = await POST(postReq({ title: "", body: "Content" }));
     expect(res.status).toBe(422);
     const body = (await res.json()) as { error: { code: string } };
     expect(body.error.code).toBe("validation_failed");

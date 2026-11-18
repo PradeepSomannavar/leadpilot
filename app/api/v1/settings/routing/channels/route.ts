@@ -13,7 +13,7 @@ export async function GET(): Promise<Response> {
   const requestId = randomUUID();
   const auth = await requireRole("manager", { requestId, resource: "settings_routing", allowPlatformAdmin: "leitura" });
   if (!auth.ok) return auth.response;
-  if (await mfaEmDivida()) return fail("mfa_required", "Confirme a verificação em duas etapas.", 403, { requestId });
+  if (await mfaEmDivida()) return fail("mfa_required", "Confirm two-step verification.", 403, { requestId });
   try {
     return ok(await loadChannelRoutingSettings(await createClient(), auth.org.orgId), { requestId });
   } catch { return fail("internal_error", "Não foi possível carregar os responsáveis. Tente novamente.", 500, { requestId }); }
@@ -24,7 +24,7 @@ export async function PATCH(req: Request): Promise<Response> {
   const requestId = randomUUID();
   const auth = await requireRole("manager", { requestId, resource: "settings_routing", allowPlatformAdmin: true });
   if (!auth.ok) return auth.response;
-  if (await mfaEmDivida()) return fail("mfa_required", "Confirme a verificação em duas etapas.", 403, { requestId });
+  if (await mfaEmDivida()) return fail("mfa_required", "Confirm two-step verification.", 403, { requestId });
   const parsed = channelRoutingPatchSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return fail("validation_failed", "Confira o canal e os responsáveis selecionados.", 422, { requestId });
   const db = await createClient();
@@ -39,10 +39,10 @@ export async function PATCH(req: Request): Promise<Response> {
     p_mode: distribution_mode, p_default_assignee: default_assignee_user_id,
   });
   if (error) {
-    if (error.code === "P0002") return fail("not_found", "Canal não encontrado.", 404, { requestId });
+    if (error.code === "P0002") return fail("not_found", "Channel not found.", 404, { requestId });
     if (error.code === "22023") return fail("validation_failed", "A equipe mudou. Atualize a página e selecione novamente.", 422, { requestId });
     if (error.code === "42501") return fail("forbidden", "Esta sessão não pode alterar os responsáveis.", 403, { requestId });
-    return fail("internal_error", "Não foi possível salvar. Tente novamente.", 500, { requestId });
+    return fail("internal_error", "Couldn't save. Try again.", 500, { requestId });
   }
   // "Esperar a IA qualificar antes de distribuir" (#3966, doc 311): opção do
   // NÚMERO, desligada de fábrica. Gravada por RPC própria, DEPOIS da regra do
@@ -56,8 +56,8 @@ export async function PATCH(req: Request): Promise<Response> {
     });
     if (esperaErr) {
       if (esperaErr.code === "42501") return fail("forbidden", "Esta sessão não pode alterar os responsáveis.", 403, { requestId });
-      if (esperaErr.code === "22023") return fail("validation_failed", "Confira o prazo de espera pela IA deste número.", 422, { requestId });
-      return fail("internal_error", "Os responsáveis foram salvos, mas o prazo de espera pela IA não. Tente novamente.", 500, { requestId });
+      if (esperaErr.code === "22023") return fail("validation_failed", "Check this number's AI wait time.", 422, { requestId });
+      return fail("internal_error", "The owners were saved, but the AI wait time wasn't. Try again.", 500, { requestId });
     }
   }
   void audit({ action: "routing.config_changed", actorUserId: auth.user.id, organizationId: auth.org.orgId,

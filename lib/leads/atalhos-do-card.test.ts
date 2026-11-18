@@ -50,7 +50,7 @@ const DADOS: DadosDoAtalho = {
 };
 
 function atalho(parcial: Partial<AtalhoDoCard>): AtalhoDoCard {
-  return { rotulo: "Abrir", icone: "link", url: "https://exemplo.com/", ...parcial };
+  return { rotulo: "Open", icone: "link", url: "https://exemplo.com/", ...parcial };
 }
 
 describe("allowlist de esquema — a recusa na GRAVAÇÃO", () => {
@@ -67,7 +67,7 @@ describe("allowlist de esquema — a recusa na GRAVAÇÃO", () => {
 
   it.each(PROIBIDOS)("o patch do funil recusa %j", (url) => {
     const r = pipelineConfigPatchSchema.safeParse({
-      atalhos: [{ rotulo: "Ligar", icone: "telefone", url }],
+      atalhos: [{ rotulo: "Turn on", icone: "telefone", url }],
     });
     expect(r.success).toBe(false);
   });
@@ -76,7 +76,7 @@ describe("allowlist de esquema — a recusa na GRAVAÇÃO", () => {
     const aceitos = ["tel:{{telefone}}", "http://pedidos.exemplo.com/", "https://exemplo.com/?c={{erp_id}}"];
     for (const url of aceitos) {
       const r = pipelineConfigPatchSchema.safeParse({
-        atalhos: [{ rotulo: "Abrir", icone: "link", url }],
+        atalhos: [{ rotulo: "Open", icone: "link", url }],
       });
       expect(r.success, `${url} deveria passar`).toBe(true);
     }
@@ -170,7 +170,7 @@ describe("allowlist de esquema — a recusa na GRAVAÇÃO", () => {
     ).toBe(false);
     expect(
       pipelineConfigPatchSchema.safeParse({
-        atalhos: [{ rotulo: "Abrir", icone: "foguete", url: "https://exemplo.com/" }],
+        atalhos: [{ rotulo: "Open", icone: "foguete", url: "https://exemplo.com/" }],
       }).success,
     ).toBe(false);
   });
@@ -180,7 +180,7 @@ describe("allowlist de esquema — a recusa na RENDERIZAÇÃO", () => {
   it("atalho `javascript:` gravado POR FORA do formulário não vira link", () => {
     // É o cenário que dá sentido à segunda porta: o jsonb foi escrito por
     // script/seed/restauração e nunca passou pelo schema.
-    const doBanco = [{ rotulo: "Ligar", icone: "telefone", url: "javascript:alert(document.cookie)" }];
+    const doBanco = [{ rotulo: "Turn on", icone: "telefone", url: "javascript:alert(document.cookie)" }];
     expect(atalhosParaExibir(doBanco, DADOS)).toEqual([]);
   });
 
@@ -319,14 +319,14 @@ describe("marcadores: sem dado o botão NÃO aparece", () => {
 
 describe("os três botões de exemplo da issue", () => {
   const CONFIGURADOS: AtalhoDoCard[] = [
-    { rotulo: "Ligar", icone: "telefone", url: "tel:{{telefone}}" },
+    { rotulo: "Turn on", icone: "telefone", url: "tel:{{telefone}}" },
     { rotulo: "Tirar pedido", icone: "carrinho", url: "https://pedidos.exemplo.com/?cliente={{erp_id}}" },
     { rotulo: "Segunda via", icone: "boleto", url: "https://financeiro.exemplo.com/boleto?doc={{documento}}&email={{email}}" },
   ];
 
   it("desenha os três, com o href montado dado a dado", () => {
     const visiveis = atalhosParaExibir(CONFIGURADOS, DADOS);
-    expect(visiveis.map((a) => a.rotulo)).toEqual(["Ligar", "Tirar pedido", "Segunda via"]);
+    expect(visiveis.map((a) => a.rotulo)).toEqual(["Turn on", "Tirar pedido", "Segunda via"]);
     expect(visiveis.map((a) => a.href)).toEqual([
       "tel:+5511999999999",
       "https://pedidos.exemplo.com/?cliente=ERP-4471",
@@ -342,7 +342,7 @@ describe("os três botões de exemplo da issue", () => {
       email: "maria@exemplo.com",
       lead: { campos: { erp_id: "ERP-4471" } },
     });
-    expect(semDocumento.map((a) => a.rotulo)).toEqual(["Ligar", "Tirar pedido"]);
+    expect(semDocumento.map((a) => a.rotulo)).toEqual(["Turn on", "Tirar pedido"]);
   });
 
   it("sem nenhum dos três dados, a faixa inteira desaparece", () => {
@@ -354,7 +354,7 @@ describe("leitura do jsonb — cadastro sujo não derruba o resto", () => {
   it("`atalhosDoFunil` devolve o que tem forma de atalho e descarta o resto", () => {
     const settings = {
       atalhos: [
-        { rotulo: "Ligar", icone: "telefone", url: "tel:{{telefone}}" },
+        { rotulo: "Turn on", icone: "telefone", url: "tel:{{telefone}}" },
         null,
         "texto solto",
         { rotulo: "", icone: "telefone", url: "tel:1" },
@@ -362,7 +362,7 @@ describe("leitura do jsonb — cadastro sujo não derruba o resto", () => {
       ],
     };
     expect(atalhosDoFunil(settings)).toEqual([
-      { rotulo: "Ligar", icone: "telefone", url: "tel:{{telefone}}" },
+      { rotulo: "Turn on", icone: "telefone", url: "tel:{{telefone}}" },
     ]);
   });
 
@@ -407,7 +407,7 @@ describe("leitura do jsonb — cadastro sujo não derruba o resto", () => {
  */
 describe("discagem sem o código do país (#3487, 2ª fatia)", () => {
   const BR = { telefone: "+55 11 98888-7777" };
-  const LIGAR = { rotulo: "Ligar", icone: "telefone" as const, url: "tel:{{telefone}}" };
+  const LIGAR = { rotulo: "Turn on", icone: "telefone" as const, url: "tel:{{telefone}}" };
 
   it("`sem_pais` tira o 55 e o `+`: é a forma que o PABX disca", () => {
     expect(montarHref("tel:{{telefone}}", BR, { discagem: "sem_pais" })).toBe("tel:11988887777");

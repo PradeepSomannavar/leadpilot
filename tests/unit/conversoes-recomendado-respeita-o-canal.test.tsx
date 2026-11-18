@@ -63,7 +63,7 @@ function abrir(conexaoDireta: boolean) {
     <RegrasDeConversaoMeta
       etapas={[QUALIFICACAO, ORCAMENTO]}
       regras={[]}
-      idioma="pt-BR"
+      idioma="en"
       conexaoDireta={conexaoDireta}
     />,
   );
@@ -73,16 +73,16 @@ const switchDaEtapa = (id: string) =>
   within(screen.getByTestId(`regra-meta-${id}`)).getByRole("switch");
 
 const eventoDaEtapa = (id: string) =>
-  within(screen.getByTestId(`regra-meta-${id}`)).getByLabelText("Evento enviado à Meta");
+  within(screen.getByTestId(`regra-meta-${id}`)).getByLabelText("Event sent to Meta");
 
 const usarRecomendado = () =>
-  fireEvent.click(screen.getByRole("button", { name: "Usar o recomendado" }));
+  fireEvent.click(screen.getByRole("button", { name: "Use the recommended setup" }));
 
 describe("a sugestão não recomenda evento sem saída (#2890)", () => {
   it.each([
-    ["Lead qualificado", "QualifiedLead"],
+    ["Qualified lead", "QualifiedLead"],
     ["Interessado", "QualifiedLead"],
-    ["Diagnóstico", "QualifiedLead"],
+    ["Diagnostics", "QualifiedLead"],
     ["Cliente qualificado", "QualifiedLead"],
   ])(
     "⭐ sem conexão direta, etapa de nome %s sugere QualifiedLead — o canal o repassa",
@@ -93,7 +93,7 @@ describe("a sugestão não recomenda evento sem saída (#2890)", () => {
 
   it.each([
     ["ORÇAMENTO ENVIADO", "InitiateCheckout"],
-    ["Proposta", "InitiateCheckout"],
+    ["Proposal", "InitiateCheckout"],
     ["VISITA AGENDADA", "LeadSubmitted"],
   ])(
     "sem conexão direta, etapa de nome %s continua sugerindo o evento do canal",
@@ -103,7 +103,7 @@ describe("a sugestão não recomenda evento sem saída (#2890)", () => {
   );
 
   it.each([
-    ["Lead qualificado", "QualifiedLead"],
+    ["Qualified lead", "QualifiedLead"],
     ["ORÇAMENTO ENVIADO", "InitiateCheckout"],
     ["VISITA AGENDADA", "LeadSubmitted"],
   ])(
@@ -114,7 +114,7 @@ describe("a sugestão não recomenda evento sem saída (#2890)", () => {
   );
 
   it("etapa sem nome reconhecível fica sem sugestão", () => {
-    expect(eventoRecomendadoParaMeta("Novo", false)).toBeNull();
+    expect(eventoRecomendadoParaMeta("New", false)).toBeNull();
   });
 
   it("sem conexão direta, nenhuma sugestão está fora da lista do canal", () => {
@@ -123,11 +123,11 @@ describe("a sugestão não recomenda evento sem saída (#2890)", () => {
     expect(eventoRecomendadoParaMeta("Qualificação", false)).toBe("QualifiedLead");
     for (const nome of [
       "Qualificação",
-      "Lead qualificado",
+      "Qualified lead",
       "Interessado",
-      "Diagnóstico",
+      "Diagnostics",
       "Orçamento enviado",
-      "Proposta",
+      "Proposal",
       "Visita agendada",
     ]) {
       const sugestao = eventoRecomendadoParaMeta(nome, false);

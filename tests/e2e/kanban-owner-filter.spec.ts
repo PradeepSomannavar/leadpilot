@@ -48,7 +48,7 @@ async function login(page: Page, email: string): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(creds.password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app\//);
 }
 
@@ -61,11 +61,11 @@ test("filtro por responsável reflete na URL e esconde leads com dono", async ({
   await expect(owned).toBeVisible();
   await expect(unowned).toBeVisible();
   // A badge de ausência de dono está presente em ao menos um card.
-  await expect(page.getByText("Sem responsável").first()).toBeVisible();
+  await expect(page.getByText("No owner").first()).toBeVisible();
 
   // Abre o filtro de responsável e escolhe "Sem responsável".
   await page.getByRole("button", { name: /^Responsável:/ }).click();
-  await page.getByRole("menuitem", { name: "Sem responsável" }).click();
+  await page.getByRole("menuitem", { name: "No owner" }).click();
 
   await expect(page).toHaveURL(/owner=unassigned/);
   await expect(unowned).toBeVisible();
@@ -133,9 +133,9 @@ test.describe("arrastar o mesmo card duas vezes seguidas (#916)", () => {
     if (error) throw new Error(`funil: ${error.message}`);
     funilId = (funil as { id: string }).id;
     for (const [nome, posicao] of [
-      ["Entrada", 1000],
-      ["Conversa", 2000],
-      ["Proposta", 3000],
+      ["Income", 1000],
+      ["Conversation", 2000],
+      ["Proposal", 3000],
     ] as [string, number][]) {
       const { data, error: erroEtapa } = await admin
         .from("crm_stages")
@@ -265,12 +265,12 @@ test.describe("Atendente cria negócio no modo 'Só os seus' (#2547)", () => {
     await login(page, creds.users.agent!.email);
     await page.goto(`/app/pipelines/${creds.kanban!.pipeline_id}`);
 
-    await page.getByRole("button", { name: "Novo negócio", exact: true }).click();
+    await page.getByRole("button", { name: "New deal", exact: true }).click();
     await page.locator("#title").fill(TITULO);
     const resposta = page.waitForResponse(
       (r) => r.url().endsWith("/api/v1/leads") && r.request().method() === "POST",
     );
-    await page.getByRole("button", { name: "Criar negócio" }).click();
+    await page.getByRole("button", { name: "Create deal" }).click();
     expect((await resposta).status(), "a criação não pode ser recusada").toBe(201);
 
     await expect(page.getByRole("heading", { name: TITULO })).toBeVisible({ timeout: 30_000 });

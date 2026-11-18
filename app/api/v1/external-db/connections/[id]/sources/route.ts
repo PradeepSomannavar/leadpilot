@@ -51,7 +51,7 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
     .maybeSingle();
 
   if (error) return fail("internal_error", "Erro ao ler as fontes.", 500, { requestId });
-  if (!data) return fail("not_found", t("Conexão não encontrada."), 404, { requestId });
+  if (!data) return fail("not_found", t("Connection not found."), 404, { requestId });
 
   // Lista corrompida volta VAZIA: o que o assistente enxerga nesse caso é nada,
   // e a tela deve mostrar o mesmo (falha fechada).
@@ -78,7 +78,7 @@ export async function PUT(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const limite = await checkRateLimit(`external-db:write:${activeOrg.orgId}`, 30, 60);
   if (!limite.allowed) {
-    return fail("rate_limited", t("Muitas alterações em pouco tempo. Tente de novo em instantes."), 429, {
+    return fail("rate_limited", t("Too many changes in a short time. Try again in a moment."), 429, {
       requestId,
     });
   }
@@ -87,12 +87,12 @@ export async function PUT(req: NextRequest, ctx: Ctx): Promise<Response> {
   try {
     rawBody = await req.json();
   } catch {
-    return fail("invalid_request", t("Body JSON inválido."), 400, { requestId });
+    return fail("invalid_request", t("Invalid JSON body."), 400, { requestId });
   }
 
   const parsed = atualizarFontesSchema.safeParse(rawBody);
   if (!parsed.success) {
-    return fail("validation_failed", t("Campos inválidos."), 422, {
+    return fail("validation_failed", t("Invalid fields."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });
@@ -108,7 +108,7 @@ export async function PUT(req: NextRequest, ctx: Ctx): Promise<Response> {
     .maybeSingle();
 
   if (error) return fail("internal_error", "Erro ao salvar as fontes.", 500, { requestId });
-  if (!atualizado) return fail("not_found", t("Conexão não encontrada."), 404, { requestId });
+  if (!atualizado) return fail("not_found", t("Connection not found."), 404, { requestId });
 
   await audit({
     action: "external_db_sources.updated",

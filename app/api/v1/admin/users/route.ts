@@ -194,7 +194,7 @@ export async function GET(req: NextRequest) {
       // indisponibilidade em "Nenhum usuário encontrado" — indistinguível de
       // banco vazio, e uma regressão silenciosa em cima do 500 explícito que a
       // rota dava antes.
-      return fail("upstream_unavailable", "Auth indisponível", 503, {
+      return fail("upstream_unavailable", "Auth unavailable", 503, {
         requestId,
         details: res.error.message,
       });

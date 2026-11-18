@@ -70,7 +70,7 @@ describe("assumirConversaAoAbrir", () => {
 
   it("409 com a conversa já sendo sua: assume em silêncio", async () => {
     post.mockRejectedValueOnce(recusa(409));
-    get.mockResolvedValueOnce({ data: { assigned_to_user_id: EU, assigned_to_user_name: "Eu" } });
+    get.mockResolvedValueOnce({ data: { assigned_to_user_id: EU, assigned_to_user_name: "Me" } });
 
     await expect(assumirConversaAoAbrir("conv-1", { userId: EU, t })).resolves.toBe(true);
     expect(toast.info).not.toHaveBeenCalled();

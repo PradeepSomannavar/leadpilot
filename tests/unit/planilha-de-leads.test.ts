@@ -66,7 +66,7 @@ describe("leitura da planilha de leads", () => {
   it("linha sem nenhum nome é recusada, não vira card genérico", () => {
     const r = ok("nome,valor\n,100\nBruno,200");
     expect(r.leads.map((l) => l.title)).toEqual(["Bruno"]);
-    expect(r.erros[0]!.motivo).toContain("sem nome");
+    expect(r.erros[0]!.motivo).toContain("no name");
   });
 
   it("telefone com máscara vira E.164; o ilegível NÃO derruba o negócio", () => {

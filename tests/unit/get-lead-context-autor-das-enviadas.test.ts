@@ -161,9 +161,9 @@ describe("#4580 — o histórico diz quem escreveu cada mensagem enviada", () =>
     ]);
     expect(ctx.messages.map((m) => m.sender)).toEqual([
       undefined, // sem a coluna do autor: não há o que afirmar
-      { name: "IA", phone: null }, // IA anterior ao nome gravado (#3649)
-      { name: "Atendente", phone: null }, // crm sem id: o default da coluna
-      { name: "Atendente", phone: null },
+      { name: "AI", phone: null }, // IA anterior ao nome gravado (#3649)
+      { name: "Agent", phone: null }, // crm sem id: o default da coluna
+      { name: "Agent", phone: null },
     ]);
   });
 

@@ -87,7 +87,7 @@ describe("Testar agente — o veto da trava tem nome na tela (#4592)", () => {
     // O código da trava é o que permite procurar a regra no código/API.
     expect(bloco.textContent).toContain("case_promise_without_case");
     // A explicação que separa o veto do erro do agente.
-    expect(bloco.textContent).toContain("Vetado pela trava antes de enviar");
+    expect(bloco.textContent).toContain("Blocked by the safeguard before sending");
     expect(bloco.textContent).toContain("o texto não chegaria ao cliente");
     // A frase de ensino continua visível: é ela que diz o que fazer.
     expect(bloco.textContent).toContain("open_human_case");

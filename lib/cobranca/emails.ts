@@ -109,9 +109,9 @@ export async function enviarAvisoAosAdmins(
       marca,
       idioma: org.idioma,
       botao: linkDePagamento
-        ? { rotulo: t("Pagar agora"), href: linkDePagamento }
-        : { rotulo: t("Abrir plano e cobrança"), href: `${base()}/app/settings/billing` },
-      rodape: t("Você recebe este aviso porque administra esta empresa."),
+        ? { rotulo: t("Pay now"), href: linkDePagamento }
+        : { rotulo: t("Open plan and billing"), href: `${base()}/app/settings/billing` },
+      rodape: t("You receive this alert because you manage this company."),
     });
     await enviarParaCada(para, email, marca.nome, { organization_id: org.id });
   } catch (e) {
@@ -134,7 +134,7 @@ export async function avisarTrocaDeChave(admin: SupabaseClient, o: { antigo: str
       titulo,
       corpo: "Se não foi você, entre em Admin › Cobrança › Conexão e conecte a chave certa agora.",
       marca,
-      idioma: "pt-BR",
+      idioma: "en",
       botao: { rotulo: "Abrir Cobrança", href: `${base()}/admin/cobranca` },
       rodape: "Você recebe este aviso porque administra esta instalação.",
     });

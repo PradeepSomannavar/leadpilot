@@ -67,8 +67,8 @@ export function AgentCard({ agent, canWrite }: Props) {
             className="truncate text-xs text-muted-foreground"
             title={
               origemDoModelo(agent) === "versao_publicada"
-                ? t("Modelo da versão publicada — é o que atende o cliente.")
-                : t("Modelo do cadastro; nenhuma versão publicada ainda.")
+                ? t("Model of the published version — this is what serves the client.")
+                : t("Model of the record; no published version yet.")
             }
           >
             {modeloEmVigor(agent)}
@@ -89,18 +89,18 @@ export function AgentCard({ agent, canWrite }: Props) {
       )}
       <dl className="grid grid-cols-2 gap-2 pt-1 text-xs">
         <div>
-          <dt className="text-muted-foreground">{t("Tipo")}</dt>
+          <dt className="text-muted-foreground">{t("Type")}</dt>
           <dd className="font-mono">{agent.kind ?? "rag_bot"}</dd>
         </div>
         <div>
-          <dt className="text-muted-foreground">{t("Prioridade")}</dt>
+          <dt className="text-muted-foreground">{t("Priority")}</dt>
           <dd className="font-mono">{agent.priority ?? "—"}</dd>
         </div>
       </dl>
       <div className="mt-auto pt-2">
         <Link href={`/app/ai/agents/${agent.id}`}>
           <Button variant="outline" size="sm" className="w-full">
-            {canWrite ? t("Editar") : t("Visualizar")}
+            {canWrite ? t("Edit") : t("View")}
           </Button>
         </Link>
       </div>

@@ -101,10 +101,10 @@ const FIXOS_CCT = {
   coluna_id: "_ID",
   coluna_titulo: "titulo",
   campos: [
-    { chave: "preco", rotulo: "Preço", coluna: "preco", tipo: "preco", filtro: "maximo" },
-    { chave: "quartos", rotulo: "Quartos", coluna: "quartos", tipo: "numero", filtro: "minimo" },
-    { chave: "bairro", rotulo: "Bairro", coluna: "bairro", tipo: "texto", filtro: "contem" },
-    { chave: "cidade", rotulo: "Cidade", coluna: "cidade", tipo: "texto", filtro: "contem" },
+    { chave: "preco", rotulo: "Price", coluna: "preco", tipo: "preco", filtro: "maximo" },
+    { chave: "quartos", rotulo: "Bedrooms", coluna: "quartos", tipo: "numero", filtro: "minimo" },
+    { chave: "bairro", rotulo: "Neighborhood", coluna: "bairro", tipo: "texto", filtro: "contem" },
+    { chave: "cidade", rotulo: "City", coluna: "cidade", tipo: "texto", filtro: "contem" },
   ],
   so_mostrar_quando: { coluna: "cct_status", valor: "publish" },
   esconder_quando: { coluna: "situacao", valores: ["vendido", "alugado"] },
@@ -116,7 +116,7 @@ const FIXOS_CARROS = {
   coluna_titulo: "modelo",
   campos: [
     { chave: "ano", rotulo: "Ano", coluna: "ano", tipo: "numero", filtro: "minimo" },
-    { chave: "preco", rotulo: "Preço", coluna: "preco", tipo: "preco", filtro: "maximo" },
+    { chave: "preco", rotulo: "Price", coluna: "preco", tipo: "preco", filtro: "maximo" },
     { chave: "cambio", rotulo: "Câmbio", coluna: "cambio", tipo: "texto", filtro: "contem" },
   ],
   esconder_quando: { coluna: "situacao", valores: ["vendido"] },
@@ -256,7 +256,7 @@ describe("receita tabela-direta contra MySQL 8 de verdade", () => {
       coluna_id: "_ID",
       coluna_titulo: "titulo",
       campos: [
-        { chave: "bairro", rotulo: "Bairro", coluna: "bairro", tipo: "texto", filtro: "nenhum" },
+        { chave: "bairro", rotulo: "Neighborhood", coluna: "bairro", tipo: "texto", filtro: "nenhum" },
       ],
     };
     const linhas = await consultar(fixosSemRegras, {}, 20);
@@ -269,7 +269,7 @@ describe("receita tabela-direta contra MySQL 8 de verdade", () => {
     const fixosComIgual = {
       ...FIXOS_CCT,
       campos: [
-        { chave: "bairro", rotulo: "Bairro", coluna: "bairro", tipo: "texto", filtro: "igual" },
+        { chave: "bairro", rotulo: "Neighborhood", coluna: "bairro", tipo: "texto", filtro: "igual" },
       ],
       so_mostrar_quando: undefined,
       esconder_quando: undefined,
@@ -284,7 +284,7 @@ describe("receita tabela-direta contra MySQL 8 de verdade", () => {
     const fixosComContem = {
       ...FIXOS_CCT,
       campos: [
-        { chave: "bairro", rotulo: "Bairro", coluna: "bairro", tipo: "texto", filtro: "contem" },
+        { chave: "bairro", rotulo: "Neighborhood", coluna: "bairro", tipo: "texto", filtro: "contem" },
       ],
       so_mostrar_quando: undefined,
       esconder_quando: undefined,

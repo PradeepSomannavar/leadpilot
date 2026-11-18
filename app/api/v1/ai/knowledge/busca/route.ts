@@ -86,11 +86,11 @@ export async function POST(req: NextRequest): Promise<Response> {
   try {
     bruto = await req.json();
   } catch {
-    return fail("unprocessable", t("Corpo inválido."), 422, { requestId });
+    return fail("unprocessable", t("Invalid body."), 422, { requestId });
   }
   const parsed = corpoDaBusca.safeParse(bruto);
   if (!parsed.success) {
-    return fail("unprocessable", t("Corpo inválido."), 422, {
+    return fail("unprocessable", t("Invalid body."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });
@@ -109,7 +109,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     JANELA_SEGUNDOS,
   );
   if (!porUsuario.allowed || !porOrganizacao.allowed) {
-    return fail("rate_limited", t("Muitas perguntas seguidas. Tente em um minuto."), 429, {
+    return fail("rate_limited", t("Too many questions in a row. Try again in a minute."), 429, {
       requestId,
       headers: {
         "Retry-After": String(JANELA_SEGUNDOS),
@@ -151,7 +151,7 @@ export async function POST(req: NextRequest): Promise<Response> {
         .eq("organization_id", organizationId)
         .eq("is_active", true);
       if (error) {
-        return fail("internal_error", t("Não foi possível ler o acervo."), 500, { requestId });
+        return fail("internal_error", t("Could not read the library."), 500, { requestId });
       }
       knowledgeSourceIds = (fontes ?? []).map((f) => f.id as string);
     }
@@ -163,7 +163,7 @@ export async function POST(req: NextRequest): Promise<Response> {
         {
           trechos: [],
           melhorSimilaridade: null,
-          motivo: t("Este acervo ainda não tem material publicado."),
+          motivo: t("This library doesn't have published material yet."),
           acervo: { fontes: 0, limiar },
         },
         { requestId },
@@ -184,8 +184,8 @@ export async function POST(req: NextRequest): Promise<Response> {
     // Três coisas diferentes chegam como "vazio" e pedem respostas opostas.
     const motivo = vazio
       ? melhor === null
-        ? t("A base não tem essa informação.")
-        : t("Há algo parecido no acervo, mas ainda abaixo do limiar — tente outras palavras.")
+        ? t("The knowledge base doesn't have that information.")
+        : t("There's something similar in the library, but still below the threshold — try other words.")
       : null;
 
     // (função logo abaixo, fora do handler — ela nunca pode derrubar a busca)
@@ -214,7 +214,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       return fail(
         e.code,
         t(
-          "Esta organização ainda não tem chave de embedding. Cadastre uma chave OpenAI ou OpenRouter em Credenciais para consultar o acervo.",
+          "This organization doesn't have an embedding key yet. Register an OpenAI or OpenRouter key in Credentials to query the library.",
         ),
         409,
         { requestId },
@@ -222,7 +222,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     }
     const msg = e instanceof Error ? e.message : String(e);
     console.error("[ai-knowledge-busca] falhou:", msg);
-    return fail("internal_error", t("Não foi possível consultar o acervo."), 500, { requestId });
+    return fail("internal_error", t("Could not query the library."), 500, { requestId });
   }
 }
 

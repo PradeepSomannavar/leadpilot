@@ -80,7 +80,7 @@ export async function semear(c: Contexto) {
     await db.from("crm_stages").select("id, is_lost").eq("pipeline_id", funil.id).order("position"),
     "etapas por posição",
   ) as Array<{ id: string; is_lost: boolean }>;
-  for (const [i, nome] of ["Reavaliação", "Alta", "Pós-tratamento"].entries()) {
+  for (const [i, nome] of ["Reavaliação", "High", "Pós-tratamento"].entries()) {
     const e = todas[4 + i];
     if (e && !e.is_lost) semErro(await db.from("crm_stages").update({ name: nome }).eq("id", e.id), `etapa ${nome}`);
   }
@@ -103,21 +103,21 @@ export async function semear(c: Contexto) {
   // ---------- contatos sem conversa (pacientes que chegaram por telefone) ----------
   semErro(
     await db.from("contacts").insert(CONTATOS_NOVOS.map(({ n, ...x }) => ({ id: contatoNovoId(n), organization_id: org, ...x }))),
-    "contatos novos",
+    "new contacts",
   );
 
   const NEGOCIOS: Negocio[] = [
     {
-      n: 1, titulo: "Avaliação de fisioterapia — Roberto Almeida", etapa: "Primeiro contato", contato: contatoId(2),
+      n: 1, titulo: "Avaliação de fisioterapia — Roberto Almeida", etapa: "First contact", contato: contatoId(2),
       reais: 180, dono: "ana", horasNaEtapa: 3, tags: ["fisioterapia"],
       descricao: "Dor no joelho direito depois da corrida. Prefere horário cedo.",
     },
     {
-      n: 2, titulo: "Pacote de pilates — Camila Rocha", etapa: "Primeiro contato", contato: contatoId(7),
+      n: 2, titulo: "Pacote de pilates — Camila Rocha", etapa: "First contact", contato: contatoId(7),
       reais: 960, dono: "bia", horasNaEtapa: 5, tags: ["pilates"],
     },
     {
-      n: 3, titulo: "Consulta nutricional — Pedro Henrique Lima", etapa: "Primeiro contato", contato: contatoId(4),
+      n: 3, titulo: "Consulta nutricional — Pedro Henrique Lima", etapa: "First contact", contato: contatoId(4),
       reais: 280, dono: null, horasNaEtapa: 2,
     },
     {
@@ -138,7 +138,7 @@ export async function semear(c: Contexto) {
       reais: 840, dono: "helena", horasNaEtapa: 6 * 24,
     },
     {
-      n: 8, titulo: "Retorno de nutrição — Patrícia Lemos", etapa: "Retorno", contato: contatoNovoId(2),
+      n: 8, titulo: "Retorno de nutrição — Patrícia Lemos", etapa: "Follow-up", contato: contatoNovoId(2),
       reais: 200, dono: "ana", horasNaEtapa: 2 * 24,
     },
     {

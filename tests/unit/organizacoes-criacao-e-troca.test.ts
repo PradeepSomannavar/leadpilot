@@ -39,7 +39,7 @@ describe("criação administrativa", () => {
   it("não cria nem convida quando a escrita de platform admin é recusada (sem auth, readonly, dívida MFA)", async () => {
     h.escrita.mockRejectedValueOnce(new Error("NEXT_REDIRECT"));
     expect((await POST(request())).status).toBe(403);
-    h.escrita.mockRejectedValueOnce(new EscritaDePlatformAdminNegada("forbidden_scope", "somente leitura"));
+    h.escrita.mockRejectedValueOnce(new EscritaDePlatformAdminNegada("forbidden_scope", "read-only"));
     const readonly = await POST(request());
     expect(readonly.status).toBe(403);
     expect((await readonly.json()).error.code).toBe("forbidden_scope");

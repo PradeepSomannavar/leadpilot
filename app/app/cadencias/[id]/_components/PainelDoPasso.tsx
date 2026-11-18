@@ -62,7 +62,7 @@ export function PainelDoPasso(props: Props) {
         <button
           type="button"
           onClick={onFechar}
-          aria-label={t("Fechar")}
+          aria-label={t("Close")}
           className="rounded-sm p-1 hover:bg-black/5"
         >
           <X size={16} aria-hidden />
@@ -84,7 +84,7 @@ export function PainelDoPasso(props: Props) {
           {passo.tipo === "email" && <FormEmail {...props} passo={passo} />}
           {passo.tipo === "espera" && (
             <div className="space-y-2">
-              <Label htmlFor="dias-uteis">{t("Aguardar quantos dias úteis?")}</Label>
+              <Label htmlFor="dias-uteis">{t("Wait how many business days?")}</Label>
               <Input
                 id="dias-uteis"
                 type="number"
@@ -95,7 +95,7 @@ export function PainelDoPasso(props: Props) {
                 className="w-32"
               />
               <p className="text-xs text-text-muted">
-                {t("Sábados, domingos e feriados não contam. O próximo passo sai dentro da janela de horário da cadência.")}
+                {t("Saturdays, Sundays and holidays don't count. The next step goes out within the sequence's time window.")}
               </p>
             </div>
           )}
@@ -104,11 +104,11 @@ export function PainelDoPasso(props: Props) {
           {passo.tipo === "tarefa" && (
             <>
               <div className="space-y-2">
-                <Label htmlFor="titulo-tarefa">{t("Título da tarefa")}</Label>
+                <Label htmlFor="titulo-tarefa">{t("Task title")}</Label>
                 <Input
                   id="titulo-tarefa"
                   value={passo.titulo}
-                  placeholder={t("Ex.: Ligar para o lead")}
+                  placeholder={t("E.g.: Call the lead")}
                   onChange={(e) => props.onMudar({ ...passo, titulo: e.target.value })}
                 />
                 <ChipsDeVariavel
@@ -116,7 +116,7 @@ export function PainelDoPasso(props: Props) {
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="prazo-tarefa">{t("Prazo (dias úteis)")}</Label>
+                <Label htmlFor="prazo-tarefa">{t("Deadline (business days)")}</Label>
                 <Input
                   id="prazo-tarefa"
                   type="number"
@@ -127,7 +127,7 @@ export function PainelDoPasso(props: Props) {
                   className="w-32"
                 />
                 <p className="text-xs text-text-muted">
-                  {t("A tarefa vai para o dono do negócio. Sem dono, vai para quem fez a inscrição.")}
+                  {t("The task goes to the deal owner. Without an owner, it goes to whoever made the enrollment.")}
                 </p>
               </div>
             </>
@@ -138,9 +138,9 @@ export function PainelDoPasso(props: Props) {
       {!somenteLeitura && (
         <footer className="flex justify-between border-t border-border px-4 py-3">
           <Button variant="ghost" className="text-error-fg" onClick={onExcluir}>
-            <Trash size={14} aria-hidden className="mr-2" /> {t("Excluir passo")}
+            <Trash size={14} aria-hidden className="mr-2" /> {t("Delete step")}
           </Button>
-          <Button onClick={onFechar}>{t("Concluir")}</Button>
+          <Button onClick={onFechar}>{t("Finish")}</Button>
         </footer>
       )}
     </aside>
@@ -151,7 +151,7 @@ function ChipsDeVariavel({ onEscolher }: { onEscolher: (chave: string) => void }
   const t = useT();
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      <span className="text-xs text-text-muted">{t("Inserir:")}</span>
+      <span className="text-xs text-text-muted">{t("Insert:")}</span>
       {VARIAVEIS_DO_EMAIL.map((v) => (
         <button
           key={v.chave}
@@ -211,17 +211,17 @@ function FormEmail({
       <div className="flex gap-2 rounded-md bg-info-bg p-3 text-xs text-info-fg">
         <Info size={14} aria-hidden className="mt-0.5 shrink-0" />
         <span>
-          {t("Sai pelo transporte de e-mail da instalação.")}
+          {t("Sent through the installation's email transport.")}
         </span>
       </div>
 
       <div className="flex items-start justify-between gap-3">
         <div>
-          <Label htmlFor="mesma-conversa">{t("Responder na mesma conversa")}</Label>
+          <Label htmlFor="mesma-conversa">{t("Reply in the same thread")}</Label>
           <p className="text-xs text-text-muted">
             {podeResponderNaMesmaConversa
-              ? t("Usa o prefixo Re: no assunto anterior. O agrupamento depende do leitor de e-mail.")
-              : t("Disponível a partir do segundo e-mail do caminho.")}
+              ? t("Adds the Re: prefix to the previous subject. Threading depends on the email client.")
+              : t("Available from the second email in the path.")}
           </p>
         </div>
         <Switch
@@ -233,26 +233,26 @@ function FormEmail({
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="assunto">{t("Assunto")}</Label>
+        <Label htmlFor="assunto">{t("Subject")}</Label>
         <Input
           id="assunto"
           ref={assuntoRef}
           value={passo.mesmaConversa ? "" : passo.assunto}
           disabled={passo.mesmaConversa}
-          placeholder={passo.mesmaConversa ? t("Re: assunto do e-mail anterior") : t("Ex.: {{primeiro_nome}}, uma ideia para você")}
+          placeholder={passo.mesmaConversa ? t("Re: previous email subject") : t("E.g.: {{primeiro_nome}}, an idea for you")}
           onFocus={() => (ultimoFoco.current = "assunto")}
           onChange={(e) => onMudar({ ...passo, assunto: e.target.value })}
         />
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="corpo">{t("Mensagem")}</Label>
+        <Label htmlFor="corpo">{t("Message")}</Label>
         <Textarea
           id="corpo"
           ref={corpoRef}
           rows={10}
           value={passo.corpo}
-          placeholder={t("Oi {{primeiro_nome}}, ...")}
+          placeholder={t("Hi {{primeiro_nome}}, ...")}
           onFocus={() => (ultimoFoco.current = "corpo")}
           onChange={(e) => onMudar({ ...passo, corpo: e.target.value })}
           className="font-[inherit] leading-relaxed"
@@ -261,28 +261,28 @@ function FormEmail({
         {desconhecidas.length > 0 && (
           <p className="flex items-center gap-1 text-xs text-warning-fg">
             <Warning size={12} aria-hidden />
-            {t("Variável que não existe:")} {desconhecidas.map((d) => `{{${d}}}`).join(", ")}
+            {t("Variable that doesn't exist:")} {desconhecidas.map((d) => `{{${d}}}`).join(", ")}
           </p>
         )}
       </div>
 
       <div className="space-y-2">
         <p className="text-xs font-medium uppercase tracking-wide text-text-muted">
-          {t("Prévia com um lead de exemplo")}
+          {t("Preview with a sample lead")}
         </p>
         <div className="rounded-md border border-border bg-bg p-3 text-sm" data-testid="previa-email">
           <p className="border-b border-border pb-2 font-medium">
-            {passo.mesmaConversa ? t("Re: assunto do e-mail anterior") : renderizarExemplo(passo.assunto) || t("Sem assunto")}
+            {passo.mesmaConversa ? t("Re: previous email subject") : renderizarExemplo(passo.assunto) || t("No subject")}
           </p>
           <p className="whitespace-pre-wrap pt-2 text-text">
-            {renderizarExemplo(passo.corpo) || <span className="text-text-muted">{t("Mensagem vazia")}</span>}
+            {renderizarExemplo(passo.corpo) || <span className="text-text-muted">{t("Empty message")}</span>}
           </p>
           <p className="mt-3 border-t border-dashed border-border pt-2 text-xs text-text-muted">
-            {t("Não quer mais receber estes e-mails? Descadastrar")}
+            {t("Don't want to receive these emails anymore? Unsubscribe")}
           </p>
         </div>
         <p className="text-xs text-text-muted">
-          {t("O link de descadastro entra automaticamente no fim de todo e-mail.")}
+          {t("The unsubscribe link is added automatically at the end of every email.")}
         </p>
       </div>
     </>
@@ -296,7 +296,7 @@ function FormRamo({ passo, onMudar }: Props & { passo: PassoRamo }) {
   return (
     <>
       <div className="space-y-2">
-        <Label>{t("Verificar se o lead...")}</Label>
+        <Label>{t("Check whether the lead...")}</Label>
         <Select
           value={c.tipo}
           onValueChange={(tipo) => {
@@ -308,15 +308,15 @@ function FormRamo({ passo, onMudar }: Props & { passo: PassoRamo }) {
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="abriu">{t("Abriu o e-mail anterior")}</SelectItem>
-            <SelectItem disabled value="clicou">{t("Clicou em um link do e-mail anterior")}</SelectItem>
-            <SelectItem disabled value="respondeu">{t("Respondeu o e-mail")}</SelectItem>
+            <SelectItem value="abriu">{t("Opened the previous email")}</SelectItem>
+            <SelectItem disabled value="clicou">{t("Clicked a link in the previous email")}</SelectItem>
+            <SelectItem disabled value="respondeu">{t("Replied to the email")}</SelectItem>
           </SelectContent>
         </Select>
       </div>
       {c.tipo === "abriu" && (
         <div className="space-y-2">
-          <Label htmlFor="vezes">{t("Pelo menos quantas vezes?")}</Label>
+          <Label htmlFor="vezes">{t("At least how many times?")}</Label>
           <Input
             id="vezes"
             type="number"
@@ -327,12 +327,12 @@ function FormRamo({ passo, onMudar }: Props & { passo: PassoRamo }) {
             className="w-32"
           />
           <p className="text-xs text-text-muted">
-            {t("A contagem depende de autorização do destinatário e pode incluir abertura automática do provedor de e-mail.")}
+            {t("The count depends on the recipient's permission and may include automatic opens by the email provider.")}
           </p>
         </div>
       )}
       <div className="space-y-2">
-        <Label htmlFor="dentro-de">{t("Esperar o sinal por até (dias)")}</Label>
+        <Label htmlFor="dentro-de">{t("Wait for the signal for up to (days)")}</Label>
         <Input
           id="dentro-de"
           type="number"
@@ -343,7 +343,7 @@ function FormRamo({ passo, onMudar }: Props & { passo: PassoRamo }) {
           className="w-32"
         />
         <p className="text-xs text-text-muted">
-          {t("Assim que a condição acontecer, o lead segue pelo “Sim”. Se o prazo acabar antes, segue pelo “Não”.")}
+          {t("As soon as the condition happens, the lead follows the “Yes” path. If the deadline passes first, it follows the “No” path.")}
         </p>
       </div>
     </>
@@ -358,11 +358,11 @@ function FormWhatsapp({ passo, onMudar }: Props & { passo: PassoWhatsapp }) {
       <div className="flex gap-2 rounded-md border border-warning/30 bg-warning-bg p-3 text-xs text-warning-fg">
         <Warning size={14} aria-hidden className="mt-0.5 shrink-0" />
         <span>
-          {t("Mensagem para quem nunca falou com o número é o cenário de maior risco de banimento. Sai pelo WhatsApp conectado, respeitando o ritmo, o horário e a lista de quem pediu para sair. Prefira um número secundário.")}
+          {t("Messaging someone who has never talked to the number is the highest-risk scenario for a ban. It goes out through the connected WhatsApp, respecting the pace, the hours and the list of people who opted out. Prefer a secondary number.")}
         </span>
       </div>
       <div className="space-y-2">
-        <Label htmlFor="mensagem-wpp">{t("Mensagem")}</Label>
+        <Label htmlFor="mensagem-wpp">{t("Message")}</Label>
         <Textarea
           id="mensagem-wpp"
           ref={ref}
@@ -378,7 +378,7 @@ function FormWhatsapp({ passo, onMudar }: Props & { passo: PassoWhatsapp }) {
           }
         />
         <p className="text-xs text-text-muted">
-          {t("Só roda se o lead tiver telefone. Sem telefone, o passo é pulado e o lead segue o caminho.")}
+          {t("Only runs if the lead has a phone number. Without a phone number, the step is skipped and the lead continues down the path.")}
         </p>
       </div>
       {passo.mensagem.trim() && (

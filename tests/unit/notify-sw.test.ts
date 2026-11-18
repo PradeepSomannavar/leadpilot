@@ -136,7 +136,7 @@ describe("push: todo push vira notificação", () => {
     const sw = carregar();
     await disparar(sw.handlers.push, pushDe("texto solto"));
     expect(sw.showNotification).toHaveBeenCalledTimes(1);
-    expect(sw.showNotification.mock.calls[0]?.[0]).toBe("Nova mensagem");
+    expect(sw.showNotification.mock.calls[0]?.[0]).toBe("New message");
   });
 
   it("tag vazia não derruba o aviso (renotify sem tag lança no navegador)", async () => {
@@ -166,7 +166,7 @@ describe("fetch: só a navegação sem rede ganha resposta do SW", () => {
     expect(r.headers.get("cache-control")).toBe("no-store");
     const html = await r.text();
     expect(html).toContain("Sem conexão");
-    expect(html).toContain("Tentar de novo");
+    expect(html).toContain("Try again");
   });
 
   it("o texto da página offline segue o idioma do aparelho", async () => {

@@ -157,8 +157,8 @@ const camposDoTipo = {
   reminder_minutes_before: z
     .number()
     .int()
-    .min(15, { message: "O lembrete precisa sair pelo menos 15 minutos antes do compromisso." })
-    .max(10_080, { message: "O lembrete não pode sair mais de 7 dias (10080 minutos) antes." })
+    .min(15, { message: "The reminder needs to go out at least 15 minutes before the appointment." })
+    .max(10_080, { message: "The reminder can't go out more than 7 days (10080 minutes) in advance." })
     .optional(),
   /**
    * Os degraus ADICIONAIS — o "e de novo três horas antes" que faltava.
@@ -176,8 +176,8 @@ const camposDoTipo = {
       z
         .number()
         .int()
-        .min(15, { message: "O lembrete precisa sair pelo menos 15 minutos antes do compromisso." })
-        .max(10_080, { message: "O lembrete não pode sair mais de 7 dias (10080 minutos) antes." }),
+        .min(15, { message: "The reminder needs to go out at least 15 minutes before the appointment." })
+        .max(10_080, { message: "The reminder can't go out more than 7 days (10080 minutes) in advance." }),
     )
     .max(TETO_DE_LEMBRETES_EXTRAS, {
       message: `No máximo ${TETO_DE_LEMBRETES_EXTRAS} lembretes adicionais por tipo.`,
@@ -212,7 +212,7 @@ const alterarSchema = criarSchema.partial().extend({
    */
   reminder_body: z
     .string()
-    .max(1000, { message: "A mensagem do lembrete cabe em 1000 caracteres." })
+    .max(1000, { message: "The reminder message fits in 1000 characters." })
     .nullish()
     .transform((v) => (v == null ? v : v.trim() === "" ? null : v.trim())),
   /**
@@ -223,7 +223,7 @@ const alterarSchema = criarSchema.partial().extend({
   reminder_bodies: z
     .record(
       z.string().regex(/^\d+$/),
-      z.string().max(1000, { message: "A mensagem do lembrete cabe em 1000 caracteres." }),
+      z.string().max(1000, { message: "The reminder message fits in 1000 characters." }),
     )
     .optional()
     .transform((v) => {
@@ -266,18 +266,18 @@ async function recusaDoModeloDoLembrete(
     .eq("id", campos.reminder_meta_template_id)
     .maybeSingle();
   if (error)
-    return fail("internal_error", t("Não foi possível consultar o modelo do lembrete."), 500, {
+    return fail("internal_error", t("We couldn't check the reminder template."), 500, {
       requestId,
     });
   if (!modelo)
-    return fail("validation_failed", t("Escolha um modelo aprovado desta organização."), 422, {
+    return fail("validation_failed", t("Choose an approved template from this organization."), 422, {
       requestId,
     });
   if (variaveisQueOLembretePreenche(modelo) === null)
     return fail(
       "validation_failed",
       t(
-        "Este modelo não serve para o lembrete: ele só pode ter variáveis de texto no corpo, de {{1}} a {{4}}, sem pular número.",
+        "This template doesn't work for the reminder: it can only have text variables in the body, from {{1}} to {{4}}, without skipping a number.",
       ),
       422,
       { requestId },
@@ -288,7 +288,7 @@ async function recusaDoModeloDoLembrete(
   )
     return fail(
       "validation_failed",
-      t("O modelo escolhido é de outro número. Escolha um modelo do número que envia os lembretes."),
+      t("The chosen template belongs to another number. Choose a template from the number that sends the reminders."),
       422,
       { requestId },
     );
@@ -386,7 +386,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     scope: "mcp:write",
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.idioma ?? "pt-BR");
+  const t = (texto: string) => traduzir(texto, authz.idioma ?? "en");
 
   const teto = await tetoDeEscritaDoToken(authz, "agenda_tipos", requestId ?? "");
   if (teto) return teto;
@@ -397,7 +397,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     // as recusas de `reminder_minutes_before` são escritas em português nesta
     // rota, e quem opera em espanhol as receberia cruas. Texto sem entrada
     // degrada para ele mesmo — que é o contrato de `traduzir`.
-    return fail("validation_failed", t(lido.error.issues[0]?.message ?? "corpo inválido"), 422, {
+    return fail("validation_failed", t(lido.error.issues[0]?.message ?? "invalid body"), 422, {
       requestId,
     });
   }
@@ -411,13 +411,13 @@ export async function POST(req: NextRequest): Promise<Response> {
       .eq("id", lido.data.reminder_channel_session_id)
       .maybeSingle();
     if (erroCanal)
-      return fail("internal_error", t("Não foi possível consultar o canal do lembrete."), 500, {
+      return fail("internal_error", t("We couldn't check the reminder channel."), 500, {
         requestId,
       });
     if (!canal || canal.archived_at || !transportaMensagem(canal.provider)) {
       return fail(
         "validation_failed",
-        t("Escolha um canal de mensagem não arquivado desta organização."),
+        t("Choose a non-archived messaging channel from this organization."),
         422,
         { requestId },
       );
@@ -470,7 +470,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
     scope: "mcp:write",
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.idioma ?? "pt-BR");
+  const t = (texto: string) => traduzir(texto, authz.idioma ?? "en");
 
   const teto = await tetoDeEscritaDoToken(authz, "agenda_tipos", requestId ?? "");
   if (teto) return teto;
@@ -479,7 +479,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   if (!lido.success) {
     // Idem ao POST: o dicionário na borda, para a recusa do lembrete chegar
     // legível a quem opera em espanhol.
-    return fail("validation_failed", t(lido.error.issues[0]?.message ?? "corpo inválido"), 422, {
+    return fail("validation_failed", t(lido.error.issues[0]?.message ?? "invalid body"), 422, {
       requestId,
     });
   }
@@ -488,7 +488,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   if (Object.keys(campos).length === 0) {
     // Recusa em vez de UPDATE vazio: "alterei" sobre nada é a mesma família de
     // mentira que o "Marcado ✓" sem linha no banco.
-    return fail("validation_failed", t("Nenhum campo para alterar."), 422, { requestId });
+    return fail("validation_failed", t("No field to change."), 422, { requestId });
   }
 
   const admin = createAdminClient();
@@ -500,13 +500,13 @@ export async function PATCH(req: NextRequest): Promise<Response> {
       .eq("id", lido.data.reminder_channel_session_id)
       .maybeSingle();
     if (erroCanal)
-      return fail("internal_error", t("Não foi possível consultar o canal do lembrete."), 500, {
+      return fail("internal_error", t("We couldn't check the reminder channel."), 500, {
         requestId,
       });
     if (!canal || canal.archived_at || !transportaMensagem(canal.provider)) {
       return fail(
         "validation_failed",
-        t("Escolha um canal de mensagem não arquivado desta organização."),
+        t("Choose a non-archived messaging channel from this organization."),
         422,
         { requestId },
       );
@@ -523,7 +523,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
     .maybeSingle();
 
   if (error) return fail("internal_error", error.message, 500, { requestId });
-  if (!data) return fail("not_found", t("Tipo de agendamento não encontrado."), 404, { requestId });
+  if (!data) return fail("not_found", t("Appointment type not found."), 404, { requestId });
 
   await audit({
     actorUserId: authz.actor.type === "user" ? authz.actor.id : null,
@@ -549,13 +549,13 @@ export async function DELETE(req: NextRequest): Promise<Response> {
     scope: "mcp:write",
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.idioma ?? "pt-BR");
+  const t = (texto: string) => traduzir(texto, authz.idioma ?? "en");
 
   const teto = await tetoDeEscritaDoToken(authz, "agenda_tipos", requestId ?? "");
   if (teto) return teto;
 
   const lido = desativarSchema.safeParse(await req.json().catch(() => ({})));
-  if (!lido.success) return fail("validation_failed", t("corpo inválido"), 422, { requestId });
+  if (!lido.success) return fail("validation_failed", t("invalid body"), 422, { requestId });
 
   const admin = createAdminClient();
   const { data, error } = await admin
@@ -567,7 +567,7 @@ export async function DELETE(req: NextRequest): Promise<Response> {
     .maybeSingle();
 
   if (error) return fail("internal_error", error.message, 500, { requestId });
-  if (!data) return fail("not_found", t("Tipo de agendamento não encontrado."), 404, { requestId });
+  if (!data) return fail("not_found", t("Appointment type not found."), 404, { requestId });
 
   await audit({
     actorUserId: authz.actor.type === "user" ? authz.actor.id : null,

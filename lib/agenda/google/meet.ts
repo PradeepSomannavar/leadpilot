@@ -9,10 +9,10 @@ export const meetingStateSchema = z.enum([
   "cancelled",
 ]);
 export const meetingErrors = {
-  google_failure: "O Google não conseguiu criar o link. Tente criar novamente.",
-  unsupported: "Esta agenda não permite Google Meet. Confira as configurações da conta.",
-  unknown: "O link ainda não foi confirmado. Tente verificar novamente.",
-  invalid: "O Google não devolveu um link de vídeo válido. Verifique novamente.",
+  google_failure: "Google couldn't create the link. Try creating it again.",
+  unsupported: "This calendar doesn't allow Google Meet. Check the account settings.",
+  unknown: "The link hasn't been confirmed yet. Try checking again.",
+  invalid: "Google didn't return a valid video link. Check again.",
 } as const;
 export const conferenceSchema = z
   .object({
@@ -103,16 +103,16 @@ export function meetingAuthorizationCurrent(expected: ServiceBoundary | null, cu
   try { assertCurrentServiceBoundary(expected, current); return true; } catch { return false; }
 }
 export const meetingDeliveryErrors: Record<string, string> = {
-  opt_out: "O contato bloqueou mensagens. O envio permanece impedido; respeite essa escolha.",
-  lgpd: "Os dados do contato não permitem o envio. Confira a situação e a base legal no cadastro.",
-  channel: "O canal foi arquivado ou mudou. Escolha um atendimento em um canal disponível.",
-  access_or_stale: "O acesso do solicitante ou o atendimento mudou. Confira o responsável e escolha um atendimento disponível.",
-  force_human: "O contato está em atendimento humano. O responsável pode autorizar este link pelo botão de envio, sem ativar a IA.",
-  conversa_silenciada: "A IA está silenciada neste atendimento. O responsável pode autorizar somente este link pelo botão de envio.",
-  conversa_de_humano: "Este atendimento está atribuído a uma pessoa. O responsável pode autorizar somente este link pelo botão de envio.",
-  sem_autorizacao: "O contato não está autorizado para atendimento automático. O responsável pode autorizar somente este link pelo botão de envio.",
-  autorizacao_expirada: "A autorização de atendimento automático expirou. O responsável pode autorizar somente este link pelo botão de envio.",
-  ai_opt_out: "O contato está marcado como sempre atendimento humano. O responsável pode enviar este link pelo botão de envio, sem ativar a IA.",
-  limits: "O envio atingiu uma janela ou limite do canal. Aguarde a liberação antes de tentar novamente.",
-  guardrail: "Uma regra de envio impediu a mensagem. Confira o aviso na Central antes de tentar novamente.",
+  opt_out: "The contact blocked messages. Sending remains blocked; respect that choice.",
+  lgpd: "The contact's data doesn't allow sending. Check their status and legal basis in the record.",
+  channel: "The channel was archived or changed. Choose a conversation in an available channel.",
+  access_or_stale: "The requester's access or the conversation changed. Check who's responsible and choose an available conversation.",
+  force_human: "The contact is in human support. The person in charge can authorize this link with the send button, without turning on AI.",
+  conversa_silenciada: "AI is muted in this conversation. The person in charge can authorize only this link with the send button.",
+  conversa_de_humano: "This conversation is assigned to a person. The person in charge can authorize only this link with the send button.",
+  sem_autorizacao: "The contact isn't authorized for automatic support. The person in charge can authorize only this link with the send button.",
+  autorizacao_expirada: "The automatic support authorization expired. The person in charge can authorize only this link with the send button.",
+  ai_opt_out: "The contact is marked as always human support. The person in charge can send this link with the send button, without turning on the AI.",
+  limits: "Sending hit a channel window or limit. Wait for it to clear before trying again.",
+  guardrail: "A sending rule blocked the message. Check the notice in the Notification center before trying again.",
 };

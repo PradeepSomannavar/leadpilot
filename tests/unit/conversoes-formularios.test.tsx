@@ -38,15 +38,15 @@ describe("formulários de conversão", () => {
       <FormularioDeCapturaDeUtm
         plataforma="google"
         estado={null}
-        idioma="pt-BR"
+        idioma="en"
         slug="loja"
         numerosConectados={[]}
       />,
     );
-    fireEvent.change(screen.getByLabelText("Para qual WhatsApp mandar"), {
+    fireEvent.change(screen.getByLabelText("Which WhatsApp to send to"), {
       target: { value: "+5511999999999" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Salvar endereço de captura" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save capture address" }));
     await waitFor(() =>
       expect(mock.salvarCaptura).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -71,16 +71,16 @@ describe("formulários de conversão", () => {
           categoriaDaVenda: "PURCHASE",
           enviarTelefone: false,
         }}
-        idioma="pt-BR"
+        idioma="en"
         configurado
         falta={[]}
       />,
     );
-    fireEvent.change(screen.getByLabelText("Valor do negócio"), {
+    fireEvent.change(screen.getByLabelText("Deal value"), {
       target: { value: "quando_houver" },
     });
-    fireEvent.click(screen.getByLabelText("Enviar o telefone do contato criptografado"));
-    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    fireEvent.click(screen.getByLabelText("Send the contact's phone number encrypted"));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() =>
       expect(mock.salvarGoogle).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -93,7 +93,7 @@ describe("formulários de conversão", () => {
     );
     // Sem developer token, "Criar no Google" aparece mas desligado — o ID segue colável.
     expect(
-      (screen.getByRole("button", { name: "Criar no Google" }) as HTMLButtonElement).disabled,
+      (screen.getByRole("button", { name: "Create in Google" }) as HTMLButtonElement).disabled,
     ).toBe(true);
   });
   it("as regras por etapa ligam o recomendado, criam a ação no Google e salvam a lista inteira", async () => {
@@ -102,49 +102,49 @@ describe("formulários de conversão", () => {
         etapas={[
           {
             id: "11111111-1111-4111-8111-111111111111",
-            nome: "Novo",
-            funil: "Vendas",
+            nome: "New",
+            funil: "Sales",
             primeira: true,
           },
           {
             id: "22222222-2222-4222-8222-222222222222",
-            nome: "Qualificado",
-            funil: "Vendas",
+            nome: "Qualified",
+            funil: "Sales",
             primeira: false,
           },
           {
             id: "33333333-3333-4333-8333-333333333333",
             nome: "Negociação",
-            funil: "Vendas",
+            funil: "Sales",
             primeira: false,
           },
         ]}
         regras={[]}
-        idioma="pt-BR"
+        idioma="en"
         podeCriarAcao
       />,
     );
     expect(screen.getByTestId("etapas-enviando").textContent).toContain("0 de 3");
-    fireEvent.click(screen.getByRole("button", { name: "Usar o recomendado" }));
+    fireEvent.click(screen.getByRole("button", { name: "Use the recommended setup" }));
     expect(screen.getByTestId("etapas-enviando").textContent).toContain("2 de 3");
-    const criar = screen.getAllByRole("button", { name: "Criar no Google" });
+    const criar = screen.getAllByRole("button", { name: "Create in Google" });
     fireEvent.click(criar[0]!);
     await waitFor(() =>
       expect(mock.criarAcao).toHaveBeenCalledWith({
-        nome: "Novo lead",
+        nome: "New lead",
         categoria: "CONTACT",
         incluir_em_conversoes: true,
       }),
     );
     fireEvent.change(
-      screen.getByLabelText("Ação de conversão (ID)", {
+      screen.getByLabelText("Conversion action (ID)", {
         selector: "#acao-22222222-2222-4222-8222-222222222222",
       }),
       {
         target: { value: "42" },
       },
     );
-    fireEvent.click(screen.getByRole("button", { name: "Salvar regras" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save rules" }));
     await waitFor(() => expect(mock.salvarRegras).toHaveBeenCalledOnce());
     const enviadas = mock.salvarRegras.mock.calls[0]![0] as Array<Record<string, unknown>>;
     expect(enviadas).toHaveLength(3);
@@ -157,7 +157,7 @@ describe("formulários de conversão", () => {
       enabled: true,
       google_action_id: "42",
       category: "QUALIFIED_LEAD",
-      label: "Lead qualificado",
+      label: "Qualified lead",
     });
     expect(enviadas[2]).toMatchObject({ enabled: false });
   });
@@ -165,9 +165,9 @@ describe("formulários de conversão", () => {
 
 it("só gera o script com captura ativa salva, sem credenciais", () => {
   const { rerender } = render(
-    <ScriptDoSite slug="loja" google={null} meta={null} idioma="pt-BR" />,
+    <ScriptDoSite slug="loja" google={null} meta={null} idioma="en" />,
   );
-  expect(screen.queryByRole("button", { name: "Copiar script do site" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Copy site script" })).toBeNull();
   rerender(
     <ScriptDoSite
       slug="loja"
@@ -177,12 +177,12 @@ it("só gera o script com captura ativa salva, sem credenciais", () => {
         habilitada: true,
       }}
       meta={null}
-      idioma="pt-BR"
+      idioma="en"
     />,
   );
   const code = screen.getByTestId("script-do-site").querySelector("code")!.textContent!;
   expect(code).toContain(window.location.origin + "/rastreio/v1.js");
   expect(code).toContain('data-google-whatsapp="5511999999999"');
   expect(code).not.toContain("data-meta-whatsapp");
-  expect(screen.getByRole("button", { name: "Copiar script do site" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Copy site script" })).toBeTruthy();
 });

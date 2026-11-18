@@ -63,7 +63,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const t = (texto: string) => traduzir(texto, autorizado.user.idioma);
 
   const lido = corpo.safeParse(await req.json().catch(() => ({})));
-  if (!lido.success) return fail("validation_failed", t("corpo inválido"), 422, { requestId });
+  if (!lido.success) return fail("validation_failed", t("invalid body"), 422, { requestId });
 
   const admin = createAdminClient();
   const { data, error } = await admin
@@ -77,7 +77,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     .maybeSingle();
 
   if (error) return fail("internal_error", error.message, 500, { requestId });
-  if (!data) return fail("not_found", t("Tipo de agendamento não encontrado."), 404, { requestId });
+  if (!data) return fail("not_found", t("Appointment type not found."), 404, { requestId });
 
   await audit({
     actorUserId: autorizado.user.id,

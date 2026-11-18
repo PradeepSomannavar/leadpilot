@@ -108,7 +108,7 @@ describe("nome parecido: o nome que a varredura lê", () => {
       contato("b", { name: "Mercado Central Norte Filial" }),
     ]);
     expect(pares).toHaveLength(1);
-    expect(nomeDoContatoParaComparar({ name: "  ", display_name: null, address_book_name: "Agenda" })).toBe("Agenda");
+    expect(nomeDoContatoParaComparar({ name: "  ", display_name: null, address_book_name: "Calendar" })).toBe("Calendar");
   });
 });
 

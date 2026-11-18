@@ -53,7 +53,7 @@ function sessao(papel: Role = "agent") {
     full_name: "Ana",
     avatar_url: null,
     is_platform_admin: false,
-    idioma: "pt-BR" as const,
+    idioma: "en" as const,
     organizations: [{ organization_id: ORG, organization_name: "Org", role: papel }],
   };
   vi.mocked(requireRole).mockImplementation(async (min: Role) =>
@@ -66,7 +66,7 @@ function sessao(papel: Role = "agent") {
 const LINHA = {
   id: TAREFA,
   organization_id: ORG,
-  title: "Ligar de volta",
+  title: "Call back",
   description: null,
   due_date: null,
   priority: "medium",
@@ -160,7 +160,7 @@ describe("POST /api/v1/tasks — responsável", () => {
     const m = montar({ linha: null }, [{ data: LINHA }]);
     const { POST } = await import("@/app/api/v1/tasks/route");
 
-    const res = await POST(post({ title: "Ligar de volta", assigned_to: DE_FORA }));
+    const res = await POST(post({ title: "Call back", assigned_to: DE_FORA }));
 
     expect(res.status).toBe(422);
     expect(m.tarefas.tabelas).toEqual([]);
@@ -170,7 +170,7 @@ describe("POST /api/v1/tasks — responsável", () => {
     const m = montar({ linha: { user_id: ANA } }, [{ data: LINHA }]);
     const { POST } = await import("@/app/api/v1/tasks/route");
 
-    const res = await POST(post({ title: "Ligar de volta", assigned_to: ANA }));
+    const res = await POST(post({ title: "Call back", assigned_to: ANA }));
 
     expect(res.status).toBe(201);
     expect(m.equipe.consultas).toHaveLength(1);
@@ -185,7 +185,7 @@ describe("POST /api/v1/tasks — responsável", () => {
     const m = montar({ erro: new Error("timeout") }, [{ data: LINHA }]);
     const { POST } = await import("@/app/api/v1/tasks/route");
 
-    const res = await POST(post({ title: "Ligar de volta", assigned_to: ANA }));
+    const res = await POST(post({ title: "Call back", assigned_to: ANA }));
 
     expect(res.status).toBe(500);
     expect(m.tarefas.tabelas).toEqual([]);
@@ -195,7 +195,7 @@ describe("POST /api/v1/tasks — responsável", () => {
     const m = montar({ linha: null }, [{ data: { ...LINHA, assigned_to: null } }]);
     const { POST } = await import("@/app/api/v1/tasks/route");
 
-    const res = await POST(post({ title: "Ligar de volta" }));
+    const res = await POST(post({ title: "Call back" }));
 
     expect(res.status).toBe(201);
     expect(m.equipe.consultas).toEqual([]);

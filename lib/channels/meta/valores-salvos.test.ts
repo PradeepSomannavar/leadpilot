@@ -48,7 +48,7 @@ describe("mesclarValoresSalvos", () => {
     const soTexto = deriveTemplateContract({
       name: "aviso_debriefing_adv",
       language: "pt_BR",
-      components: [{ type: "HEADER", format: "TEXT", text: "Aviso" }],
+      components: [{ type: "HEADER", format: "TEXT", text: "Alert" }],
     });
     expect(
       mesclarValoresSalvos(soTexto, { "header:1": "https://exemplo.com/capa.jpg" }, {}),

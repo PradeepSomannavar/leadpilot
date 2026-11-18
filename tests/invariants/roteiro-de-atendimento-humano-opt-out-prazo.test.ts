@@ -54,15 +54,15 @@ const CONVERSA_CELULAR = "03970000-6666-4000-8000-000000000003";
 function grafo(settings: Record<string, unknown>): string {
   return JSON.stringify({
     nodes: [
-      { id: "t", type: "trigger", label: "Início", position: { x: 0, y: 0 }, config: {} },
+      { id: "t", type: "trigger", label: "Start", position: { x: 0, y: 0 }, config: {} },
       {
         id: "c1",
         type: "collect",
-        label: "Nome",
+        label: "Name",
         position: { x: 0, y: 0 },
-        config: { key: "nome_completo", label: "Nome completo", type: "text", required: true, permite_correcao: true },
+        config: { key: "nome_completo", label: "Full name", type: "text", required: true, permite_correcao: true },
       },
-      { id: "e", type: "end", label: "Fim", position: { x: 0, y: 0 }, config: { outcome: "converted" } },
+      { id: "e", type: "end", label: "End", position: { x: 0, y: 0 }, config: { outcome: "converted" } },
     ],
     edges: [
       { id: "a", source: "t", target: "c1", priority: 0, condition: { type: "always" } },

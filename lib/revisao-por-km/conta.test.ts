@@ -23,7 +23,7 @@ const CAMPOS_DO_FUNIL = [
   { key: "proxima_revisao", label: "Próxima revisão", type: "date" },
   { key: "km_da_ultima_revisao", label: "Km da última revisão", type: "number" },
   { key: "data_da_ultima_revisao", label: "Data da última revisão", type: "date" },
-  { key: "cor_do_veiculo", label: "Cor", type: "text" },
+  { key: "cor_do_veiculo", label: "Color", type: "text" },
 ] as const;
 
 function settingsCom(extra: Record<string, unknown> = {}): Record<string, unknown> {

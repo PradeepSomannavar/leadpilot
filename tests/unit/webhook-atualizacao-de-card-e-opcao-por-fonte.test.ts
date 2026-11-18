@@ -88,7 +88,7 @@ const CARD_DA_FONTE_1 = {
 };
 
 const ETAPAS = [
-  { id: "stage-1", name: "Cadastro", position: 1 },
+  { id: "stage-1", name: "Sign-up", position: 1 },
   { id: "stage-2", name: "Pagou", position: 2 },
 ];
 
@@ -291,7 +291,7 @@ describe("card de titular ANONIMIZADO não recebe dado de volta pelo reenvio (#2
 
     await enviar({
       external_id: "ext-1",
-      form: { form_name: "Diagnóstico" },
+      form: { form_name: "Diagnostics" },
       respondent: {
         answers: {
           "Qual é o seu nome?": "Joana",

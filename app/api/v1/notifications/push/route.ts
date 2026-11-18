@@ -49,18 +49,18 @@ export async function PUT(req: NextRequest): Promise<Response> {
   if (!authz.ok) return authz.response;
   const t = (texto: string) => traduzir(texto, authz.user.idioma);
   if (!vapidPronto()) {
-    return fail("unavailable", t("Web Push não configurado nesta instalação."), 503, { requestId });
+    return fail("unavailable", t("Web Push isn't configured in this installation."), 503, { requestId });
   }
 
   let raw: unknown;
   try {
     raw = await req.json();
   } catch {
-    return fail("invalid_request", t("Body JSON inválido."), 400, { requestId });
+    return fail("invalid_request", t("Invalid JSON body."), 400, { requestId });
   }
   const parsed = subSchema.safeParse(raw);
   if (!parsed.success) {
-    return fail("validation_failed", t("Campos inválidos."), 422, {
+    return fail("validation_failed", t("Invalid fields."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });
@@ -83,7 +83,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
 
   if (error) {
     if (error.code === "PGRST205") {
-      return fail("unavailable", t("Web Push ainda não está no banco desta instalação."), 503, { requestId });
+      return fail("unavailable", t("Web Push isn't in this installation's database yet."), 503, { requestId });
     }
     return fail("internal_error", error.message, 500, { requestId });
   }
@@ -113,11 +113,11 @@ export async function DELETE(req: NextRequest): Promise<Response> {
   try {
     raw = await req.json();
   } catch {
-    return fail("invalid_request", t("Body JSON inválido."), 400, { requestId });
+    return fail("invalid_request", t("Invalid JSON body."), 400, { requestId });
   }
   const parsed = z.object({ endpoint: z.string().url() }).safeParse(raw);
   if (!parsed.success) {
-    return fail("validation_failed", t("Campos inválidos."), 422, { requestId });
+    return fail("validation_failed", t("Invalid fields."), 422, { requestId });
   }
 
   const supabase = await createClient();

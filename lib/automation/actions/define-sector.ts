@@ -140,8 +140,8 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
       mudou: resultado.mudou,
       redistribuiu: resultado.redistribuiu,
       explicacao: resultado.mudou
-        ? "A conversa foi classificada no setor da regra."
-        : "A conversa já estava neste setor — nada mudou.",
+        ? "The conversation was classified into the rule's department."
+        : "The conversation was already in this department — nothing changed.",
     },
   };
 }

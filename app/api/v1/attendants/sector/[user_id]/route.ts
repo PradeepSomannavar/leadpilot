@@ -82,7 +82,7 @@ export async function PUT(
     .is("revoked_at", null)
     .maybeSingle();
   if (memberErr) return fail("internal_error", memberErr.message, 500, { requestId });
-  if (!member) return fail("not_found", t("Atendente não encontrado na organização."), 404, { requestId });
+  if (!member) return fail("not_found", t("Agent not found in the organization."), 404, { requestId });
 
   // Todas as filas pedidas têm de ser DESTA organização. Uma consulta só, e a
   // contagem fecha a checagem — a FK composta recusaria de qualquer forma, mas
@@ -95,7 +95,7 @@ export async function PUT(
       .in("id", desejadas);
     if (setoresErr) return fail("internal_error", setoresErr.message, 500, { requestId });
     if ((setores ?? []).length !== desejadas.length) {
-      return fail("not_found", t("Setor não encontrado."), 404, { requestId });
+      return fail("not_found", t("Sector not found."), 404, { requestId });
     }
   }
 

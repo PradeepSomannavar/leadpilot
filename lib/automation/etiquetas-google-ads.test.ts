@@ -28,7 +28,7 @@ describe("etiquetas automáticas do Google Ads", () => {
   it("não faz nada sem opção ou sem origem Google Ads real, mesmo com UTM Google", () => {
     expect(etiquetasGoogleAds(contexto(), undefined)).toEqual([]);
     expect(etiquetasGoogleAds(contexto({ ...metadata, ad_platform: "meta_ads", utm_source: "google" }, "meta_ads"), ["campaign"])).toEqual([]);
-    expect(etiquetasGoogleAds(contexto({ utm_source: "google", utm_campaign: "Campanha" }, "website"), ["campaign"])).toEqual([]);
+    expect(etiquetasGoogleAds(contexto({ utm_source: "google", utm_campaign: "Campaign" }, "website"), ["campaign"])).toEqual([]);
     expect(etiquetasGoogleAds({ contact: { source: "google_ads", source_metadata: metadata } }, ["campaign"])).toEqual([]);
     expect(etiquetasGoogleAds(contexto(null), ["campaign"])).toEqual([]);
   });
@@ -41,7 +41,7 @@ describe("etiquetas automáticas do Google Ads", () => {
   it("o anúncio usa utm_content como reserva, preservando o ID sem inferi-lo do rótulo", () => {
     expect(etiquetasGoogleAds(contexto({ ad_platform: "google_ads", utm_content: "Oferta local", google_ad_id: "789" }), ["ad"])).toEqual(["Google Ads · anúncio: Oferta local [789]"]);
     expect(etiquetasGoogleAds(contexto({ ad_platform: "google_ads", utm_content: "789" }), ["ad"])).toEqual(["Google Ads · anúncio: 789"]);
-    expect(etiquetasGoogleAds(contexto({ ad_platform: "google_ads", utm_ad: "Principal", utm_content: "Reserva" }), ["ad"])).toEqual(["Google Ads · anúncio: Principal"]);
+    expect(etiquetasGoogleAds(contexto({ ad_platform: "google_ads", utm_ad: "Primary", utm_content: "Reserva" }), ["ad"])).toEqual(["Google Ads · anúncio: Principal"]);
   });
 
   it("a conta usa o ID de cliente normalizado sem confundir clique com conta", () => {

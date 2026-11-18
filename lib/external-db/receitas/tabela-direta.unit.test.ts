@@ -11,9 +11,9 @@ const FIXOS_CCT = {
   coluna_id: "_ID",
   coluna_titulo: "titulo",
   campos: [
-    { chave: "preco", rotulo: "Preço de venda", coluna: "preco", tipo: "preco", filtro: "maximo" },
-    { chave: "quartos", rotulo: "Quartos", coluna: "quartos", tipo: "numero", filtro: "minimo" },
-    { chave: "bairro", rotulo: "Bairro", coluna: "bairro", tipo: "texto", filtro: "contem" },
+    { chave: "preco", rotulo: "Selling price", coluna: "preco", tipo: "preco", filtro: "maximo" },
+    { chave: "quartos", rotulo: "Bedrooms", coluna: "quartos", tipo: "numero", filtro: "minimo" },
+    { chave: "bairro", rotulo: "Neighborhood", coluna: "bairro", tipo: "texto", filtro: "contem" },
   ],
   so_mostrar_quando: { coluna: "cct_status", valor: "publish" },
   esconder_quando: { coluna: "situacao", valores: ["vendido", "alugado"] },
@@ -38,7 +38,7 @@ describe("receita tabela-direta (unit, sem MySQL)", () => {
     const fixosComReservada = {
       ...FIXOS_CCT,
       campos: [
-        { chave: "key", rotulo: "Chave", coluna: "codigo", tipo: "texto", filtro: "nenhum" },
+        { chave: "key", rotulo: "Key", coluna: "codigo", tipo: "texto", filtro: "nenhum" },
       ],
       so_mostrar_quando: undefined,
       esconder_quando: undefined,
@@ -126,7 +126,7 @@ describe("receita tabela-direta (unit, sem MySQL)", () => {
       coluna_id: "_ID",
       coluna_titulo: "titulo",
       campos: [
-        { chave: "preco", rotulo: "Preço", coluna: "preco", tipo: "preco", filtro: "maximo" },
+        { chave: "preco", rotulo: "Price", coluna: "preco", tipo: "preco", filtro: "maximo" },
       ],
     };
     const { sql } = RECEITA_TABELA_DIRETA.montar(fixosSemRegras, {}, 5);
@@ -138,7 +138,7 @@ describe("receita tabela-direta (unit, sem MySQL)", () => {
     const fixosComIgual = {
       ...FIXOS_CCT,
       campos: [
-        { chave: "bairro", rotulo: "Bairro", coluna: "bairro", tipo: "texto", filtro: "igual" },
+        { chave: "bairro", rotulo: "Neighborhood", coluna: "bairro", tipo: "texto", filtro: "igual" },
       ],
       so_mostrar_quando: undefined,
       esconder_quando: undefined,
@@ -157,7 +157,7 @@ describe("receita tabela-direta (unit, sem MySQL)", () => {
     const fixosComContem = {
       ...FIXOS_CCT,
       campos: [
-        { chave: "bairro", rotulo: "Bairro", coluna: "bairro", tipo: "texto", filtro: "contem" },
+        { chave: "bairro", rotulo: "Neighborhood", coluna: "bairro", tipo: "texto", filtro: "contem" },
       ],
       so_mostrar_quando: undefined,
       esconder_quando: undefined,

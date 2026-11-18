@@ -177,13 +177,13 @@ test.describe("Auditoria do site na fila de prospecção (#2703)", () => {
     const linhaFria = page.getByRole("row", { name: /Clínica Fria QA/ });
 
     // 1. veredito + motivo do score no candidato certo (40+30+30=100).
-    await expect(linhaQuente.getByText("Sem site próprio", { exact: true })).toBeVisible();
+    await expect(linhaQuente.getByText("No website of their own", { exact: true })).toBeVisible();
     await expect(linhaQuente.getByText("Score 100", { exact: true })).toBeVisible();
     await expect(linhaQuente.getByText("nota alta + volume de avaliações", { exact: true })).toBeVisible();
     await expect(linhaFria.getByText("Score 21", { exact: true })).toBeVisible();
 
     // 2. KPI é a média dos exibidos: (100+21)/2 = 60.5 → 61.
-    await expect(page.getByText("Score médio", { exact: true })).toBeVisible();
+    await expect(page.getByText("Average score", { exact: true })).toBeVisible();
     await expect(page.getByText("61", { exact: true }).first()).toBeVisible();
 
     // 3. ordenação por score põe o quente primeiro (antes: o frio, mais recente).
@@ -192,7 +192,7 @@ test.describe("Auditoria do site na fila de prospecção (#2703)", () => {
       .getByRole("row", { name: /Clínica (Vitta|Fria) QA/ })
       .allTextContents();
     expect(ordemAntes[0]).toContain("Fria");
-    await page.getByLabel("Ordenar").selectOption("score");
+    await page.getByLabel("Sort").selectOption("score");
     // A troca dispara refetch (queryKey muda): espera as linhas voltarem.
     await expect(page.getByRole("row", { name: /Clínica (Vitta|Fria) QA/ }).first()).toBeVisible();
     await page.waitForFunction(() => {
@@ -206,14 +206,14 @@ test.describe("Auditoria do site na fila de prospecção (#2703)", () => {
 
     // 4. detalhe no modal: ações presentes (Reanalisar habilitada; a prévia depende de agente) (o clique faria
     // rede/IA: fora do e2e).
-    await linhaQuente.getByRole("button", { name: "Ver detalhes" }).click();
+    await linhaQuente.getByRole("button", { name: "View details" }).click();
     const dialogo = page.getByRole("dialog");
-    await expect(dialogo.getByRole("button", { name: "Reanalisar site" })).toBeEnabled();
+    await expect(dialogo.getByRole("button", { name: "Reanalyze website" })).toBeEnabled();
     // A campanha semeada não tem agente e a organização de teste não tem agente
     // padrão: o servidor não teria quem escrevesse a prévia, então o botão fica
     // desligado e a janela diz o que fazer (mesma regra do unit A2/A3).
-    await expect(dialogo.getByRole("button", { name: "Prévia da abordagem" })).toBeDisabled();
-    await expect(dialogo.getByText("Escolha o agente na etapa 2 para ver a prévia.")).toBeVisible();
+    await expect(dialogo.getByRole("button", { name: "Outreach preview" })).toBeDisabled();
+    await expect(dialogo.getByText("Choose the agent in step 2 to see the preview.")).toBeVisible();
     await page.screenshot({ path: path.join(EVIDENCIA, "fila-com-auditoria.png"), fullPage: true });
 
     // 5. Configuração completa própria: a campanha antiga e seus controles não mudam.
@@ -238,12 +238,12 @@ test.describe("Auditoria do site na fila de prospecção (#2703)", () => {
       const abrirAuditoriaPropria = async () => {
         await page.reload();
         await page.getByRole("button", { name: new RegExp(fixture!.nome) }).click();
-        await page.getByRole("row", { name: new RegExp(fixture!.nome) }).getByRole("button", { name: "Ver detalhes" }).click();
+        await page.getByRole("row", { name: new RegExp(fixture!.nome) }).getByRole("button", { name: "View details" }).click();
         await expect(dialogo.getByText(fixture!.nome, { exact: true })).toBeVisible();
       };
       await abrirAuditoriaPropria();
       await expect(dialogo.getByText(COMPLEMENTO_TRES, { exact: true })).toBeVisible();
-      await expect(dialogo.getByRole("button", { name: "Prévia da abordagem" })).toBeEnabled();
+      await expect(dialogo.getByRole("button", { name: "Outreach preview" })).toBeEnabled();
       // Não clicar na prévia: primeira abordagem e fornecedor externo não são esta prova.
       await page.screenshot({ path: path.join(evidencias, "ofertas-tres.png"), fullPage: true });
 
@@ -262,7 +262,7 @@ test.describe("Auditoria do site na fila de prospecção (#2703)", () => {
       expect(par).toMatchObject({
         tipo: "encadeamento-controlado", texto_cru: TEXTO_DO_PAR,
         mesma_conversa: true, consulta_direta: true, tool_vista_pelo_provider: true,
-        ofertas: ["Site profissional", "Automação do atendimento (CRM)", "Automações e integrações (N8N)"],
+        ofertas: ["Professional website", "Support automation (CRM)", "Automations and integrations (N8N)"],
         complementar: COMPLEMENTO_TRES, modelo_real: false, semantica_aprovada: false,
       });
 

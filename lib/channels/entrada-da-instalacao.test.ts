@@ -55,7 +55,7 @@ const sessao = (id: string, telefone: string | null = "+5511987650001") => ({
   id,
   organization_id: `org-${id}`,
   provider: "zernio",
-  display_name: "Loja",
+  display_name: "Store",
   phone_number: telefone,
   archived_at: null,
 });

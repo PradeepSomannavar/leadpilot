@@ -77,22 +77,22 @@ export type TomDoStatus = "neutral" | "success" | "warning" | "error" | "info";
  * segurar". Quem lê a fila decide coisas diferentes em cada caso.
  */
 const STATUS: Record<string, { rotulo: string; tom: TomDoStatus }> = {
-  active: { rotulo: "Ativo", tom: "success" },
-  waiting_reply: { rotulo: "Aguardando resposta", tom: "info" },
+  active: { rotulo: "Active", tom: "success" },
+  waiting_reply: { rotulo: "Waiting for reply", tom: "info" },
   dormente: { rotulo: "Aguardando a data do retorno", tom: "info" },
-  paused_handoff: { rotulo: "Pausado (atendimento humano)", tom: "warning" },
-  paused_manual: { rotulo: "Pausado por uma pessoa", tom: "warning" },
-  coletando: { rotulo: "Coletando respostas do roteiro", tom: "info" },
-  completed: { rotulo: "Concluído", tom: "neutral" },
-  cancelled: { rotulo: "Cancelado", tom: "neutral" },
-  dead: { rotulo: "Parou de tentar", tom: "error" },
+  paused_handoff: { rotulo: "Paused (human support)", tom: "warning" },
+  paused_manual: { rotulo: "Paused by a person", tom: "warning" },
+  coletando: { rotulo: "Collecting script responses", tom: "info" },
+  completed: { rotulo: "Completed", tom: "neutral" },
+  cancelled: { rotulo: "Canceled", tom: "neutral" },
+  dead: { rotulo: "Stopped trying", tom: "error" },
   // Os três da PROMESSA (`cron_jobs`), que a fila mostra lado a lado com os
   // enrollments — o vocabulário da tela é um só, mesmo vindo de duas tabelas.
-  agendada: { rotulo: "Agendada", tom: "info" },
-  "concluída": { rotulo: "Concluída", tom: "neutral" },
-  cancelada: { rotulo: "Cancelada", tom: "neutral" },
+  agendada: { rotulo: "Scheduled", tom: "info" },
+  "concluída": { rotulo: "Completed", tom: "neutral" },
+  cancelada: { rotulo: "Canceled", tom: "neutral" },
   // Desligada porque a empresa estava parada (scheduler: last_error=org_nao_operante).
-  "não disparada": { rotulo: "Não disparada", tom: "warning" },
+  "não disparada": { rotulo: "Not triggered", tom: "warning" },
 };
 
 export function rotuloDoStatus(status: string, t: (texto: string) => string = (texto) => texto): string {
@@ -125,42 +125,42 @@ export interface NoDoDossie {
 }
 
 const TIPO_DO_NO: Record<FlowNode["type"], string> = {
-  trigger: "Início",
-  wait: "Espera",
-  condition: "Condição",
-  ai_classify: "Interpretação da resposta",
-  match_reply: "Resposta (texto)",
-  repeat: "Repetição",
-  collect: "Pergunta",
+  trigger: "Start",
+  wait: "Wait",
+  condition: "Condition",
+  ai_classify: "Interpretation of the response",
+  match_reply: "Response (text)",
+  repeat: "Repeat",
+  collect: "Question",
   skill: "Skill",
-  action: "Mensagem",
+  action: "Message",
   // #1540 — não é "Mensagem": é o passo que NÃO fala com o cliente.
-  internal_task: "Lembrete interno",
+  internal_task: "Internal reminder",
   // #2065 — as duas ações que também não falam com o cliente.
   move_lead: "Mover no funil",
   edit_lead_tag: "Editar tag",
-  end: "Fim",
+  end: "End",
 };
 
 const DESFECHO: Record<string, string> = {
   converted: "converteu",
   replied: "respondeu",
-  exhausted: "esgotou as tentativas",
-  opted_out: "pediu para parar",
-  handoff: "passou para uma pessoa",
-  custom: "desfecho próprio",
+  exhausted: "ran out of attempts",
+  opted_out: "asked to stop",
+  handoff: "passed to a person",
+  custom: "own outcome",
 };
 
 /** O rótulo do tipo, para o cabeçalho do passo. */
 export function tipoDoNo(tipo: FlowNode["type"]): string {
-  return TIPO_DO_NO[tipo] ?? "Passo";
+  return TIPO_DO_NO[tipo] ?? "Step";
 }
 
 export function resumoDoNo(node: FlowNode): NoDoDossie {
   const base = { id: node.id, tipo: node.type, rotulo: node.label };
   switch (node.type) {
     case "trigger":
-      return { ...base, resumo: "onde o follow-up começa" };
+      return { ...base, resumo: "where the follow-up begins" };
     case "wait":
       return {
         ...base,
@@ -198,10 +198,10 @@ export function resumoDoNo(node: FlowNode): NoDoDossie {
         ...base,
         resumo:
           node.config.mode === "ai_message"
-            ? "o agente escreve e envia a mensagem"
+            ? "the agent writes and sends the message"
             : node.config.mode === "text"
-              ? "envia um texto fixo"
-              : "envia uma mensagem de modelo pronto",
+              ? "sends a fixed text"
+              : "sends a ready-made template message",
       };
     case "internal_task": {
       const prazo = node.config.vence_em_dias === 0 ? "hoje" : `em ${node.config.vence_em_dias} dia(s)`;
@@ -295,7 +295,7 @@ function fraseDoRamoDeclarado(origem: FlowNode | undefined, branchId: string, no
 
 /** O nó como aparece numa frase; id cru quando ele não está mais no grafo pinado. */
 export function refDoNo(nodeId: string | null, nos: Record<string, NoDoDossie>): string {
-  if (!nodeId) return "sem passo associado";
+  if (!nodeId) return "no associated step";
   const no = nos[nodeId];
   // ⚠️ AQUI o id CRU aparece de propósito, e não contradiz a regra do ramo.
   //
@@ -380,16 +380,16 @@ export function descreveEvento(
       // do classificar venceu sem resposta. "Seguiu em frente" esconderia o porquê.
       if (texto(p.class) === NO_REPLY_BRANCH_ID) {
         return {
-          titulo: "O cliente não respondeu dentro do prazo",
+          titulo: "The client didn't reply within the time limit",
           detalhe: `foi para ${refDoNo(texto(p.next_node_id), nos)}`,
           ...motor,
         };
       }
-      return { titulo: "Seguiu em frente", detalhe: `foi para ${refDoNo(texto(p.next_node_id), nos)}`, ...motor };
+      return { titulo: "Moved forward", detalhe: `foi para ${refDoNo(texto(p.next_node_id), nos)}`, ...motor };
     case "wait_started": {
       const ate = quandoLegivel(p.next_eval_at, idioma);
       const modo = texto(p.mode) === "smart" ? " (tempo escolhido pelo agente)" : "";
-      return { titulo: "Começou a esperar", detalhe: ate ? `volta a olhar em ${ate}${modo}` : null, ...motor };
+      return { titulo: "Started waiting", detalhe: ate ? `volta a olhar em ${ate}${modo}` : null, ...motor };
     }
     case "turn_enqueued":
       // O MESMO event_type serve a dois pedidos diferentes, e o `purpose` no
@@ -397,16 +397,16 @@ export function descreveEvento(
       // aparecia como "escrever a mensagem" — uma linha que descreve o passo
       // errado é pior que uma linha genérica, porque não parece errada.
       return texto(p.purpose) === "plan_timing"
-        ? { titulo: "Pediu ao agente para planejar os tempos de espera", detalhe: null, ...motor }
-        : { titulo: "Pediu ao agente para escrever a mensagem", detalhe: null, ...motor };
+        ? { titulo: "Asked the agent to plan the wait times", detalhe: null, ...motor }
+        : { titulo: "Asked the agent to write the message", detalhe: null, ...motor };
     case "classify_enqueued":
-      return { titulo: "Pediu ao agente para interpretar a resposta", detalhe: null, ...motor };
+      return { titulo: "Asked the agent to interpret the response", detalhe: null, ...motor };
     case "classify_waiting": {
       // Esperar NÃO é travar: o agente olhou, o cliente ainda não respondeu, e o
       // passo segue aberto até o prazo que a pessoa configurou no nó.
       const ate = quandoLegivel(p.until, idioma);
       return {
-        titulo: "Esperando a resposta do cliente",
+        titulo: "Waiting for the client's reply",
         detalhe: ate ? `se ele não responder até ${ate}, o fluxo segue sem a resposta` : null,
         ...motor,
       };
@@ -414,7 +414,7 @@ export function descreveEvento(
     case "action_recheck": {
       const ate = quandoLegivel(p.next_eval_at, idioma);
       return {
-        titulo: "Conferiu se a mensagem já tinha saído",
+        titulo: "Checked whether the message had already gone out",
         detalhe: ate ? `confere de novo em ${ate}` : null,
         ...motor,
       };
@@ -450,8 +450,8 @@ export function descreveEvento(
       // porque não parece errada.
       if (texto(p.motivo) === "inscricao_pausada") {
         return {
-          titulo: "O envio deste passo foi descartado porque a inscrição está pausada",
-          detalhe: "sai num envio novo quando a inscrição for retomada",
+          titulo: "This step's send was discarded because the enrollment is paused",
+          detalhe: "goes out in a new send when the enrollment is resumed",
           ...motor,
         };
       }
@@ -459,8 +459,8 @@ export function descreveEvento(
       // (migration 0501). Sem esta linha o dossiê mostrava um código cru logo
       // antes de um segundo "Pediu ao agente para escrever a mensagem".
       return {
-        titulo: "O envio deste passo foi descartado porque a conta foi suspensa",
-        detalhe: "sai num envio novo quando a conta for reativada",
+        titulo: "This step's send was discarded because the account was suspended",
+        detalhe: "goes out in a new send when the account is reactivated",
         ...motor,
       };
     }
@@ -470,16 +470,16 @@ export function descreveEvento(
       // o retorno que o agente combinou com o cliente.
       const ate = quandoLegivel(p.next_eval_at, idioma);
       return {
-        titulo: "Segurou o fluxo por causa de um retorno agendado",
+        titulo: "Held the flow due to a scheduled follow-up",
         detalhe: ate ? `volta a andar em ${ate}, depois do retorno` : null,
         ...motor,
       };
     }
     case "action_sent":
-      return { titulo: "Mensagem enviada", detalhe: null, ...motor };
+      return { titulo: "Message sent", detalhe: null, ...motor };
     case "ai_classified":
       return {
-        titulo: "O agente interpretou a resposta",
+        titulo: "The agent interpreted the response",
         detalhe: texto(p.class) ? `classificou como “${texto(p.class)}”` : null,
         ...motor,
       };
@@ -487,21 +487,21 @@ export function descreveEvento(
       const desfecho = texto(p.outcome);
       const nota = texto(p.cancel_reason);
       return {
-        titulo: "Fluxo concluído",
+        titulo: "Flow completed",
         detalhe: desfecho ? (DESFECHO[desfecho] ?? desfecho) : nota,
         ...motor,
       };
     }
     case "flow_dead":
-      return { titulo: "O fluxo parou de tentar", detalhe: texto(p.reason), ...motor };
+      return { titulo: "The flow stopped trying", detalhe: texto(p.reason), ...motor };
     case "node_failed":
-      return { titulo: "Falhou neste passo", detalhe: texto(p.error), ...motor };
+      return { titulo: "Failed at this step", detalhe: texto(p.error), ...motor };
     case "move_lead_failed":
       // O card NÃO andou: o motor foi recusado ao mover (ex.: etapa de perda
       // sem motivo) e o fluxo seguiu. Sem esta linha a trilha mostrava só o
       // avanço e quem montou o fluxo lia "concluído" com o negócio aberto.
       return {
-        titulo: "Não conseguiu mover o card para a etapa escolhida",
+        titulo: "Couldn't move the card to the chosen stage",
         detalhe: texto(p.error) ?? texto(p.codigo),
         ...motor,
       };
@@ -511,8 +511,8 @@ export function descreveEvento(
       // mostrava um silêncio sem dizer que a espera era por causa de outro
       // acompanhamento.
       return {
-        titulo: "Esperando o outro acompanhamento deste contato terminar",
-        detalhe: "tenta de novo a cada hora, por até 7 dias",
+        titulo: "Waiting for the other follow-up on this contact to finish",
+        detalhe: "tries again every hour, for up to 7 days",
         ...motor,
       };
     case "gave_up_taken_slot":
@@ -520,30 +520,30 @@ export function descreveEvento(
       // cancelamento saiu na Central com aviso. A trilha repete a mesma
       // história para quem não viu o aviso.
       return {
-        titulo: "Cancelado: outro acompanhamento ocupou o contato por 7 dias",
-        detalhe: "esperou 7 dias pelo outro acompanhamento deste contato terminar",
+        titulo: "Cancelled: another follow-up held the contact for 7 days",
+        detalhe: "waited 7 days for the other follow-up on this contact to finish",
         ...motor,
       };
     case "inbound_woke":
-      return { titulo: "O cliente respondeu — o fluxo acordou na hora", detalhe: null, ...cliente };
+      return { titulo: "The client responded — the flow woke up right away", detalhe: null, ...cliente };
     case "reactivity_replied":
-      return { titulo: "Encerrado porque o cliente respondeu", detalhe: null, ...cliente };
+      return { titulo: "Ended because the client responded", detalhe: null, ...cliente };
     case "reactivity_opted_out":
-      return { titulo: "Encerrado porque o cliente pediu para parar", detalhe: null, ...cliente };
+      return { titulo: "Ended because the client asked to stop", detalhe: null, ...cliente };
     case "cancelled_sem_interesse":
       // `lib/followup/encerrar-pela-recusa.ts`: a retomada da prospecção não fala de
       // novo com quem disse que não tem interesse.
-      return { titulo: "Encerrado porque o cliente disse que não tem interesse", detalhe: null, ...cliente };
+      return { titulo: "Ended because the client said they are not interested", detalhe: null, ...cliente };
     case "reactivity_handoff_cancel":
-      return { titulo: "Encerrado porque uma pessoa assumiu a conversa", detalhe: null, ...pessoa };
+      return { titulo: "Ended because a person took over the conversation", detalhe: null, ...pessoa };
     case "handoff_paused":
-      return { titulo: "Pausado porque uma pessoa assumiu a conversa", detalhe: null, ...pessoa };
+      return { titulo: "Paused because a person took over the conversation", detalhe: null, ...pessoa };
     case "handoff_resumed":
-      return { titulo: "Retomado: o atendimento voltou para o agente", detalhe: null, ...motor };
+      return { titulo: "Resumed: support went back to the agent", detalhe: null, ...motor };
     case "timing_plan_decidido": {
       const quantas = Object.keys((p.esperas as Record<string, unknown> | undefined) ?? {}).length;
       return {
-        titulo: "O agente decidiu quanto esperar em cada passo",
+        titulo: "The agent decided how long to wait at each step",
         detalhe: quantas > 0 ? `${quantas} ${quantas === 1 ? "espera planejada" : "esperas planejadas"}` : null,
         ...motor,
       };
@@ -552,35 +552,35 @@ export function descreveEvento(
       // Seguir sem plano é um FATO, não a ausência de um: cada espera cai no
       // máximo, e quem lê o dossiê precisa saber por que o fluxo ficou lento.
       return {
-        titulo: "Seguiu sem o plano de tempo",
-        detalhe: "o agente não respondeu a tempo; cada espera usa o máximo configurado",
+        titulo: "Continued without the timing plan",
+        detalhe: "the agent didn't respond in time; each wait uses the configured maximum",
         ...motor,
       };
     case "turn_skipped":
-      return {titulo:"Acompanhamento encerrado sem novo envio",detalhe:texto(p.reason),...motor};
+      return {titulo:"Follow-up ended with no new send",detalhe:texto(p.reason),...motor};
     case "cancelled_manual":
-      return { titulo: "Cancelado por uma pessoa da equipe", detalhe: null, ...pessoa };
+      return { titulo: "Canceled by a team member", detalhe: null, ...pessoa };
     case "replaced_by_rule":
       // `start_message_flow` com `replace_live_flow`: outra regra pôs o contato
       // num fluxo diferente. O nome da regra é o que a pessoa procura na tela.
       return {
-        titulo: "Encerrado porque uma automação o colocou em outro fluxo",
+        titulo: "Ended because an automation put it in another flow",
         detalhe: texto(p.rule_name),
         ...motor,
       };
     case "paused_manual":
-      return { titulo: "Pausado por uma pessoa da equipe", detalhe: texto(p.motivo), ...pessoa };
+      return { titulo: "Paused by a team member", detalhe: texto(p.motivo), ...pessoa };
     case "resumed_manual": {
       const volta = quandoLegivel(p.next_eval_at, idioma);
-      return { titulo: "Retomado por uma pessoa da equipe", detalhe: volta ? `volta a andar em ${volta}` : null, ...pessoa };
+      return { titulo: "Resumed by a team member", detalhe: volta ? `volta a andar em ${volta}` : null, ...pessoa };
     }
     case "snoozed_manual": {
       const para = quandoLegivel(p.next_eval_at, idioma);
-      return { titulo: "Adiado por uma pessoa da equipe", detalhe: para ? `adiado para ${para}` : null, ...pessoa };
+      return { titulo: "Postponed by a team member", detalhe: para ? `adiado para ${para}` : null, ...pessoa };
     }
     case "skipped_manual":
       return {
-        titulo: "Passo pulado por uma pessoa da equipe",
+        titulo: "Step skipped by a team member",
         detalhe: `seguiu para ${refDoNo(texto(p.next_node_id), nos)}`,
         ...pessoa,
       };
@@ -591,26 +591,26 @@ export function descreveEvento(
     // existia e a tela mostrava o nome da variável.
     case "enrolled_by_stage_change":
       return {
-        titulo: "Começou porque o negócio entrou numa etapa",
-        detalhe: "a etapa escolhida no gatilho deste fluxo",
+        titulo: "Started because the deal entered a stage",
+        detalhe: "the stage chosen in this flow's trigger",
         ...motor,
       };
     case "enrolled_by_case_opened":
       return {
-        titulo: "Começou porque o agente pediu ajuda de um humano",
+        titulo: "Started because the agent asked a human for help",
         // `source` separa o caso que o agente DECIDIU abrir daquele que uma
         // trava do sistema abriu sozinha. São situações diferentes para quem
         // vai atender, e a distinção não existe em nenhum outro lugar da tela.
         detalhe:
           texto(p.source) === "guardrail_autofallback"
-            ? "o caso foi aberto por uma trava de segurança, não por decisão do agente"
-            : "o agente abriu um caso de atendimento",
+            ? "the case was opened by a safety guardrail, not by the agent's decision"
+            : "the agent opened a support case",
         ...motor,
       };
     case "enrolled_by_lead_created":
       return {
-        titulo: "Começou porque o negócio nasceu",
-        detalhe: "o card acabou de ser criado",
+        titulo: "Started because the deal was created",
+        detalhe: "the card was just created",
         ...motor,
       };
     case "enrolled_by_inbound_after_silence":
@@ -621,8 +621,8 @@ export function descreveEvento(
       };
     case "cancelled_by_case_closed":
       return {
-        titulo: "Cancelado porque o caso foi resolvido",
-        detalhe: "o follow-up existia para esse caso e parou junto com ele",
+        titulo: "Canceled because the case was resolved",
+        detalhe: "the follow-up existed for that case and stopped along with it",
         ...motor,
       };
     // O vínculo do negócio (#3363): a execução do roteiro passou a ter um card
@@ -645,6 +645,6 @@ export function descreveEvento(
         ...motor,
       };
     default:
-      return { titulo: "Passo registrado pelo motor", detalhe: `código: ${evento.event_type}`, ...motor };
+      return { titulo: "Step logged by the engine", detalhe: `código: ${evento.event_type}`, ...motor };
   }
 }

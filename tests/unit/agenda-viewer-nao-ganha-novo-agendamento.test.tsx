@@ -117,7 +117,7 @@ vi.mock("@/lib/agenda/vinculo-da-marcacao", () => ({
 const TIPOS = [
   {
     id: "tipo-1",
-    nome: "Consulta",
+    nome: "Consultation",
     duracaoMin: 30,
     donoId: null,
     localKind: null,

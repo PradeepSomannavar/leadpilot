@@ -71,7 +71,7 @@ export function WaitForm({
           };
     const parsed = waitConfigSchema.safeParse(candidate);
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? t("Configuração inválida."));
+      setError(parsed.error.issues[0]?.message ?? t("Invalid configuration."));
       return;
     }
     setError(null);
@@ -81,7 +81,7 @@ export function WaitForm({
   return (
     <div className="space-y-3">
       <div className="space-y-2">
-        <Label htmlFor="wait-mode">{t("Como calcular a espera")}</Label>
+        <Label htmlFor="wait-mode">{t("How to calculate the wait")}</Label>
         <Select
           value={mode}
           onValueChange={(v) => {
@@ -105,7 +105,7 @@ export function WaitForm({
 
       {mode === "fixed" ? (
         <div className="space-y-2">
-          <Label htmlFor="wait-duration">{t("Duração (minutos)")}</Label>
+          <Label htmlFor="wait-duration">{t("Duration (minutes)")}</Label>
           <Input
             id="wait-duration"
             type="number"
@@ -129,7 +129,7 @@ export function WaitForm({
         <>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2">
-              <Label htmlFor="wait-min">{t("Mínimo (min)")}</Label>
+              <Label htmlFor="wait-min">{t("Minimum (min)")}</Label>
               <Input
                 id="wait-min"
                 type="number"
@@ -143,7 +143,7 @@ export function WaitForm({
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="wait-max">{t("Máximo (min)")}</Label>
+              <Label htmlFor="wait-max">{t("Maximum (min)")}</Label>
               <Input
                 id="wait-max"
                 type="number"
@@ -158,7 +158,7 @@ export function WaitForm({
             </div>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="wait-guidance">{t("Orientação (opcional)")}</Label>
+            <Label htmlFor="wait-guidance">{t("Guidance (optional)")}</Label>
             <Textarea
               id="wait-guidance"
               maxLength={500}

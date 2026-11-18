@@ -28,7 +28,7 @@ describe("busca de negócio da nova proposta", () => {
 
   it("ignora a caixa e o acento dos dois lados", () => {
     expect(filtrarNegocios(NEGOCIOS, "JOÃO").map((n) => n.id)).toEqual(["1"]);
-    expect(filtrarNegocios(NEGOCIOS, "Instalação").map((n) => n.id)).toEqual(["2"]);
+    expect(filtrarNegocios(NEGOCIOS, "Installation").map((n) => n.id)).toEqual(["2"]);
   });
 
   it("continua achando pelo telefone", () => {

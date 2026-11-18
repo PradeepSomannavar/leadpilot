@@ -59,7 +59,7 @@ export function VinculoDaMarcacao({
   const buscou = termo.length > 0 && !contactId;
   const nadaEncontrado = buscou && !lista.isLoading && contatos.length === 0;
   const opcoes = [
-    { id: "", name: t("Compromisso pessoal, sem cliente") },
+    { id: "", name: t("Personal appointment, no client") },
     ...contatos,
   ];
 
@@ -106,7 +106,7 @@ export function VinculoDaMarcacao({
     <div className="space-y-3">
       <div>
         <label className="block">
-          {t("Quem será atendido")}
+          {t("Who will be attended to")}
           <div className="relative">
           <input
             id="quem-sera-atendido"
@@ -119,7 +119,7 @@ export function VinculoDaMarcacao({
             aria-activedescendant={aberto ? `${listaId}-${destacado}` : undefined}
             className="mt-1 w-full rounded-md border bg-surface p-2 outline-hidden"
             value={valor}
-            placeholder={t("Compromisso pessoal, sem cliente")}
+            placeholder={t("Personal appointment, no client")}
             autoComplete="off"
             onFocus={abrir}
             onChange={(e) => aoDigitar(e.target.value)}
@@ -158,7 +158,7 @@ export function VinculoDaMarcacao({
                     className="min-h-11 w-full px-3 text-left text-sm"
                     onClick={() => setCriando(true)}
                   >
-                    {t("Criar")} “{termo}”
+                    {t("Create")} “{termo}”
                   </button>
                 </li>
               ) : null}
@@ -169,23 +169,23 @@ export function VinculoDaMarcacao({
       </div>
       {contactId ? (
         <label className="block">
-          {t("Conversa vinculada (opcional)")}
+          {t("Linked conversation (optional)")}
           <select
             className="mt-1 w-full rounded-md border bg-surface p-2"
             value={conversationId}
             onChange={(e) => onChange(contactId, e.target.value)}
           >
-            <option value="">{t("Sem conversa vinculada")}</option>
+            <option value="">{t("No linked conversation")}</option>
             {ficha.data?.conversations.map((c, i) => (
               <option key={c.id} value={c.id}>
-                {t("Conversa")} {i + 1} · {new Date(c.created_at).toLocaleDateString()}
+                {t("Conversation")} {i + 1} · {new Date(c.created_at).toLocaleDateString()}
               </option>
             ))}
           </select>
         </label>
       ) : null}
       {ficha.isError || lista.isError ? (
-        <p role="alert">{t("Não foi possível carregar os vínculos. Tente novamente.")}</p>
+        <p role="alert">{t("Couldn't load the links. Try again.")}</p>
       ) : null}
       {/* `key` pelo termo: `nomeInicial` é defaultValue do formulário e só vale
           na montagem. Sem remontar, quem fecha e digita outro nome reabriria com

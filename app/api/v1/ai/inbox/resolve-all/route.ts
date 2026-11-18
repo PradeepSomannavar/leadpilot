@@ -68,7 +68,7 @@ export async function POST(): Promise<Response> {
     .eq("status", "open")
     .select("id");
   if (error) {
-    return fail("internal_error", t("Falha ao resolver os avisos."), 500, { requestId });
+    return fail("internal_error", t("Failed to resolve notifications."), 500, { requestId });
   }
 
   const count = data?.length ?? 0;

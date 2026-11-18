@@ -91,7 +91,7 @@ export async function GET(
   if (!authz.ok) return authz.response;
   const t = (text: string) => traduzir(text, authz.user.idioma);
   if (!(await apresentacaoDoCatalogoLigada(createAdminClient(), authz.org.orgId))) {
-    return fail("module_disabled", t("A apresentação do catálogo está desligada nesta empresa."), 422, { requestId });
+    return fail("module_disabled", t("Catalog presentation is turned off for this company."), 422, { requestId });
   }
   const parsedParams = await parseProductId(params);
   if (!parsedParams.success) {
@@ -100,7 +100,7 @@ export async function GET(
   const productId = parsedParams.data.id;
   const organizationId = authz.org.orgId;
   if (!(await readProduct(organizationId, productId))) {
-    return fail("not_found", t("Produto não encontrado."), 404, { requestId });
+    return fail("not_found", t("Product not found."), 404, { requestId });
   }
 
   try {
@@ -126,7 +126,7 @@ export async function PATCH(
   if (!authz.ok) return authz.response;
   const t = (text: string) => traduzir(text, authz.user.idioma);
   if (!(await apresentacaoDoCatalogoLigada(createAdminClient(), authz.org.orgId))) {
-    return fail("module_disabled", t("A apresentação do catálogo está desligada nesta empresa."), 422, { requestId });
+    return fail("module_disabled", t("Catalog presentation is turned off for this company."), 422, { requestId });
   }
   const parsedParams = await parseProductId(params);
   if (!parsedParams.success) {
@@ -138,14 +138,14 @@ export async function PATCH(
     await request.json().catch(() => null),
   );
   if (!parsed.success) {
-    return fail("validation_failed", t("Dados inválidos."), 422, {
+    return fail("validation_failed", t("Invalid data."), 422, {
       requestId,
       details: parsed.error.flatten().fieldErrors as Record<string, unknown>,
     });
   }
   const product = await readProduct(organizationId, productId);
   if (!product) {
-    return fail("not_found", t("Produto não encontrado."), 404, { requestId });
+    return fail("not_found", t("Product not found."), 404, { requestId });
   }
 
   let current: CatalogProductPresentationRow | null;

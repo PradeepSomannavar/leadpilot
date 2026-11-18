@@ -110,7 +110,7 @@ test("credencial real conecta e a tela mostra o que colar na Meta", async ({ pag
   // realmente falou com a plataforma.
   await expect(page.getByTestId("canal-conectado")).toBeVisible({ timeout: 20_000 });
   await expect(page.getByTestId("canal-conectado")).toContainText(/Test Number/i);
-  await expect(page.getByTestId("canal-conectado")).toContainText("credencial guardada");
+  await expect(page.getByTestId("canal-conectado")).toContainText("credential saved");
 
   // Sem o webhook colado no painel da Meta o canal envia e não recebe — a tela
   // precisa entregar a URL pronta, não descrever onde achá-la.

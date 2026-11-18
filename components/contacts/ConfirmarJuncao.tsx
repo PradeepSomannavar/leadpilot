@@ -49,17 +49,17 @@ export function ConfirmarJuncao({
     <AlertDialog open={aberto} onOpenChange={onAbertoChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{t("Juntar estes cadastros?")}</AlertDialogTitle>
+          <AlertDialogTitle>{t("Merge these records?")}</AlertDialogTitle>
           <AlertDialogDescription>
-            {`${nomeDeQuemFica} ${t("fica.")} ${nomesAbsorvidos} ${t(
-              "será absorvido e sai da lista de contatos. Mensagens, negócios e histórico passam para quem fica. Não há como desfazer.",
+            {`${nomeDeQuemFica} ${t("stays.")} ${nomesAbsorvidos} ${t(
+              "will be merged in and removed from the contact list. Messages, deals, and history move to the one that stays. This can't be undone.",
             )}`}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={pendente}>{t("Cancelar")}</AlertDialogCancel>
+          <AlertDialogCancel disabled={pendente}>{t("Cancel")}</AlertDialogCancel>
           <Button variant="destructive" onClick={onConfirmar} disabled={pendente}>
-            {pendente ? t("Juntando…") : t("Juntar contatos")}
+            {pendente ? t("Merging…") : t("Merge contacts")}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>
@@ -79,12 +79,12 @@ export function avisarResultadoDaJuncao(
   const pendentes = Object.values(res.nao_repontado).reduce((a, b) => a + b, 0);
   if (pendentes > 0) {
     toast.warning(
-      t("Contatos juntados. {n} registro(s) continuaram no cadastro antigo — veja a auditoria.").replace(
+      t("Contacts merged. {n} record(s) remained on the old record — check the audit log.").replace(
         "{n}",
         String(pendentes),
       ),
     );
   } else {
-    toast.success(t("Contatos juntados."));
+    toast.success(t("Contacts merged."));
   }
 }

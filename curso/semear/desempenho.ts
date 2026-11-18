@@ -110,14 +110,14 @@ const NEGOCIOS: Negocio[] = [
   { n: 8, titulo: "Clareamento dental — Aline Barbosa", contato: 3, reais: 1200, dono: "carlos", etapa: "ganho", dias: 9 },
   { n: 9, titulo: "Limpeza e avaliação odontológica — Rodrigo Sales", contato: 10, reais: 250, dono: "carlos", etapa: "ganho", dias: 25 },
   { n: 10, titulo: "Implante dentário — Felipe Rezende", contato: 13, reais: 4500, dono: "carlos", etapa: "perdido", dias: 3, motivo: "price", saiuDe: "Consulta agendada" },
-  { n: 11, titulo: "Pacote de pilates — Priscila Antunes", contato: 12, reais: 960, dono: "helena", etapa: "perdido", dias: 11, motivo: "price", saiuDe: "Primeiro contato" },
-  { n: 12, titulo: "Avaliação odontológica — Eduardo Pacheco", contato: 6, reais: 150, dono: "ana", etapa: "perdido", dias: 8, motivo: "no_response", saiuDe: "Primeiro contato" },
+  { n: 11, titulo: "Pacote de pilates — Priscila Antunes", contato: 12, reais: 960, dono: "helena", etapa: "perdido", dias: 11, motivo: "price", saiuDe: "First contact" },
+  { n: 12, titulo: "Avaliação odontológica — Eduardo Pacheco", contato: 6, reais: 150, dono: "ana", etapa: "perdido", dias: 8, motivo: "no_response", saiuDe: "First contact" },
   { n: 13, titulo: "Avaliação de fisioterapia — Daniela Fonseca", contato: 14, reais: 180, dono: "ana", etapa: "perdido", dias: 14, motivo: "cancelled_by_customer", saiuDe: "Consulta agendada" },
-  { n: 14, titulo: "Avaliação de fisioterapia — Marcos Vieira", contato: 4, reais: 180, dono: "helena", etapa: "Primeiro contato", dias: 4 },
-  { n: 15, titulo: "Consulta de nutrição esportiva — Bruno Teixeira", contato: 15, reais: 320, dono: "ana", etapa: "Primeiro contato", dias: 2 },
+  { n: 14, titulo: "Avaliação de fisioterapia — Marcos Vieira", contato: 4, reais: 180, dono: "helena", etapa: "First contact", dias: 4 },
+  { n: 15, titulo: "Consulta de nutrição esportiva — Bruno Teixeira", contato: 15, reais: 320, dono: "ana", etapa: "First contact", dias: 2 },
   { n: 16, titulo: "Clareamento dental — Luciana Campos", contato: 16, reais: 1200, dono: "helena", etapa: "Consulta agendada", dias: 3, fechamento: 12 },
   { n: 17, titulo: "Aparelho ortodôntico — André Moreira", contato: 17, reais: 3600, dono: "carlos", etapa: "Consulta agendada", dias: 5, fechamento: 20 },
-  { n: 18, titulo: "Retorno de fisioterapia — Thiago Carvalho", contato: 8, reais: 150, dono: "ana", etapa: "Retorno", dias: 1 },
+  { n: 18, titulo: "Retorno de fisioterapia — Thiago Carvalho", contato: 8, reais: 150, dono: "ana", etapa: "Follow-up", dias: 1 },
 ];
 
 export async function semear(c: Contexto) {
@@ -187,7 +187,7 @@ export async function semear(c: Contexto) {
     await db.from("crm_stages").select("id, is_lost").eq("pipeline_id", funil.id).order("position"),
     "etapas por posição",
   ) as Array<{ id: string; is_lost: boolean }>;
-  for (const [i, nome] of ["Reavaliação", "Alta", "Pós-tratamento"].entries()) {
+  for (const [i, nome] of ["Reavaliação", "High", "Pós-tratamento"].entries()) {
     const e = porPosicao[4 + i];
     if (e && !e.is_lost) semErro(await db.from("crm_stages").update({ name: nome }).eq("id", e.id), `etapa ${nome}`);
   }

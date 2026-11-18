@@ -76,7 +76,7 @@ export async function PATCH(req: NextRequest, { params }: RouteParams): Promise<
   const raw = await req.json().catch(() => null);
   const parsed = updateTemplateSchema.safeParse(raw);
   if (!parsed.success) {
-    return fail("validation_failed", t("Dados inválidos."), 422, {
+    return fail("validation_failed", t("Invalid data."), 422, {
       requestId,
       details: parsed.error.flatten().fieldErrors as Record<string, unknown>,
     });
@@ -89,9 +89,9 @@ export async function PATCH(req: NextRequest, { params }: RouteParams): Promise<
   if (parsed.data.grupo_id !== undefined) {
     try {
       if (!(await grupoDaOrganizacao(supabase, org.orgId, parsed.data.grupo_id))) {
-        return fail("validation_failed", t("Dados inválidos."), 422, {
+        return fail("validation_failed", t("Invalid data."), 422, {
           requestId,
-          details: { grupo_id: [t("Grupo que não pertence a esta organização.")] },
+          details: { grupo_id: [t("Group that doesn't belong to this organization.")] },
         });
       }
     } catch {
@@ -111,19 +111,19 @@ export async function PATCH(req: NextRequest, { params }: RouteParams): Promise<
     logger.error("[message-templates] falha ao ler midias", { detalhe: erroLeitura.message, requestId });
     return fail("internal_error", "Erro ao atualizar template.", 500, { requestId });
   }
-  if (!linha) return fail("not_found", t("Template não encontrado."), 404, { requestId });
+  if (!linha) return fail("not_found", t("Template not found."), 404, { requestId });
 
   const atuais = (linha as { midias: MidiaDeTemplate[] }).midias;
   const { midias_esperadas: esperadas, ...campos } = parsed.data;
   if (!snapshotDeMidiasSchema.safeParse(atuais).success || (esperadas !== undefined && !isDeepStrictEqual(atuais, esperadas))) {
-    return fail("conflict", t("As mídias mudaram. Recarregue a página."), 409, { requestId });
+    return fail("conflict", t("The media changed. Reload the page."), 409, { requestId });
   }
   const novas = campos.midias;
   let removidas: string[] = [];
   let mantidas: MidiaDeTemplate[] | undefined;
   if (novas !== undefined) {
     if (novas.some((m) => !midiaPertenceAoTemplate(m.storage_path, org.orgId, id))) {
-      return fail("validation_failed", t("Dados inválidos."), 422, {
+      return fail("validation_failed", t("Invalid data."), 422, {
         requestId,
         details: { midias: ["Imagem que não pertence a este template."] },
       });
@@ -131,7 +131,7 @@ export async function PATCH(req: NextRequest, { params }: RouteParams): Promise<
     const conferida = conferirMidias(atuais, novas);
     if (!conferida.ok) {
       // A tela está atrás da linha (outra aba mexeu) ou o corpo foi forjado.
-      return fail("conflict", t("As imagens mudaram. Recarregue a página."), 409, { requestId });
+      return fail("conflict", t("The images changed. Reload the page."), 409, { requestId });
     }
     removidas = conferida.removidas;
     mantidas = conferida.mantidas;
@@ -154,9 +154,9 @@ export async function PATCH(req: NextRequest, { params }: RouteParams): Promise<
     .select(COLS)
     .maybeSingle()).catch(() => ({ data: null, error: { message: "write_failed" }, count: null }));
   if (error || (!data && count !== 0)) {
-    return fail("internal_error", t("Não foi possível confirmar a gravação. Recarregue a página antes de tentar de novo."), 500, { requestId });
+    return fail("internal_error", t("We couldn't confirm the save. Reload the page before trying again."), 500, { requestId });
   }
-  if (!data) return fail("conflict", t("As mídias mudaram. Recarregue a página."), 409, { requestId });
+  if (!data) return fail("conflict", t("The media changed. Reload the page."), 409, { requestId });
 
   // Só depois da linha gravada, e nunca derruba o PATCH: o pedido do operador
   // (remover a imagem) já foi atendido, o log é o que falta para a limpeza.
@@ -200,8 +200,8 @@ export async function DELETE(_req: NextRequest, { params }: RouteParams): Promis
     .eq("organization_id", org.orgId)
     .select("id, midias")
     .maybeSingle();
-  if (error) return fail("internal_error", "Erro ao excluir template.", 500, { requestId });
-  if (!deleted) return fail("not_found", t("Template não encontrado."), 404, { requestId });
+  if (error) return fail("internal_error", "Error deleting template.", 500, { requestId });
+  if (!deleted) return fail("not_found", t("Template not found."), 404, { requestId });
 
   const caminhos = (((deleted as { midias: MidiaDeTemplate[] | null }).midias ?? []) as MidiaDeTemplate[])
     .map((m) => m.storage_path)

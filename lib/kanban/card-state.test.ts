@@ -52,7 +52,7 @@ describe("resolveCardState — precedência estrita", () => {
   });
 
   it("aguardando e normal: o rodapé mantém o relógio", () => {
-    expect(resolveCardState({ ...base, nextAction: { label: "Ligar" } }).showStageAge).toBe(true);
+    expect(resolveCardState({ ...base, nextAction: { label: "Turn on" } }).showStageAge).toBe(true);
     expect(resolveCardState({ ...base, probability: 10, band: "frio" as const }).showStageAge).toBe(true);
     expect(resolveCardState(base).showStageAge).toBe(true);
   });
@@ -60,7 +60,7 @@ describe("resolveCardState — precedência estrita", () => {
   it("esfriando E aguardando: quem manda é o slot de cima, e o relógio volta", () => {
     // "Aguardando você" não conta tempo, então o rodapé volta a mostrá-lo —
     // continua havendo exatamente UM relógio no card.
-    const r = resolveCardState({ ...base, isCooling: true, nextAction: { label: "Ligar" } });
+    const r = resolveCardState({ ...base, isCooling: true, nextAction: { label: "Turn on" } });
     expect(r.kind).toBe("awaiting");
     expect(r.showStageAge).toBe(true);
   });
@@ -92,7 +92,7 @@ describe("resolveCardState — precedência estrita", () => {
       probability: 72,
       band: "quente" as const,
       isCooling: true,
-      nextAction: { label: "Ligar" },
+      nextAction: { label: "Turn on" },
     });
     expect(Object.keys(cheio.slot)).toHaveLength(2); // { type, label }
     expect(cheio.slot.type).toBe("awaiting");
@@ -125,8 +125,8 @@ describe("rótulos de tempo", () => {
   it("coolingLabel: horas viram dias depois de 48h", () => {
     expect(coolingLabel(6)).toBe("Sem resposta há 6h");
     expect(coolingLabel(144)).toBe("Sem resposta há 6 dias");
-    expect(coolingLabel(0.5)).toBe("Sem resposta");
-    expect(coolingLabel(null)).toBe("Sem resposta");
+    expect(coolingLabel(0.5)).toBe("No response");
+    expect(coolingLabel(null)).toBe("No response");
   });
 
   it("stageAgeLabel: compacto, cabe no rodapé", () => {

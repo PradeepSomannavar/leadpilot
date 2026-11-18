@@ -31,7 +31,7 @@ export function PreviaComValores({
   if (!texto.includes("{{")) return null;
   return (
     <div className="space-y-1 rounded-md border border-border bg-surface-elevated/40 p-2">
-      <p className="text-xs font-medium text-muted-foreground">{rotulo ?? t("Prévia")}</p>
+      <p className="text-xs font-medium text-muted-foreground">{rotulo ?? t("Preview")}</p>
       <p className="text-sm whitespace-pre-line text-text-muted">{previaDoTexto(texto, fonte)}</p>
     </div>
   );

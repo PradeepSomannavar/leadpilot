@@ -39,7 +39,7 @@ const GRUPOS: GrupoDeRespostas[] = [
 
 const RECURSOS = [
   { id: "r1", title: "Boas-vindas", body: "Olá! Seja bem-vindo.", grupo_id: "g-abordagem" },
-  { id: "r2", title: "Horário", body: "Atendemos das 8h às 18h.", grupo_id: "g-abordagem" },
+  { id: "r2", title: "Hours", body: "Atendemos das 8h às 18h.", grupo_id: "g-abordagem" },
   { id: "r3", title: "Pós-venda", body: "Qualquer coisa, estamos aqui.", grupo_id: "g-fechamento" },
   // Sem grupo: o caso que precisa continuar a UM clique.
   { id: "r4", title: "Resposta avulsa", body: "Só um instante.", grupo_id: null },
@@ -107,7 +107,7 @@ describe("#3875 — grupo é gatilho de popup, não despejo de botões", () => {
     await user.click(within(elementoDaBarra()).getByRole("button", { name: "Abordagem" }));
     const painel = await screen.findByRole("dialog");
     expect(within(painel).getByRole("button", { name: "Boas-vindas" })).toBeVisible();
-    expect(within(painel).getByRole("button", { name: "Horário" })).toBeVisible();
+    expect(within(painel).getByRole("button", { name: "Hours" })).toBeVisible();
     // E o grupo vizinho não vaza para o painel deste.
     expect(within(painel).queryByRole("button", { name: "Pós-venda" })).toBeNull();
   });
@@ -117,7 +117,7 @@ describe("#3875 — grupo é gatilho de popup, não despejo de botões", () => {
     const { escolher } = barra();
     await user.click(within(elementoDaBarra()).getByRole("button", { name: "Abordagem" }));
     const painel = await screen.findByRole("dialog");
-    await user.click(within(painel).getByRole("button", { name: "Horário" }));
+    await user.click(within(painel).getByRole("button", { name: "Hours" }));
     expect(escolher).toHaveBeenCalledTimes(1);
     expect((escolher.mock.calls[0]![0] as Recurso).id).toBe("r2");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());

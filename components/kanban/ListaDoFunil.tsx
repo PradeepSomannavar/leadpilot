@@ -107,11 +107,11 @@ export function ListaDoFunil({ pipelineId, pipeline: funil, stages, filtros = SE
   /** O nome do filtro como a BARRA o chama — quem leu "Tag" lá reconhece aqui. */
   const nomeDoFiltro = (f: FiltroForaDaLista): string =>
     ({
-      busca: t("Busca"),
+      busca: t("Search"),
       etiqueta: t("Tag"),
-      atrasados: t("Apenas atrasados"),
-      motivo: t("Motivo"),
-      categoria: t("Categoria"),
+      atrasados: t("Overdue only"),
+      motivo: t("Reason"),
+      categoria: t("Category"),
     })[f];
 
   const leads = data?.leads ?? [];
@@ -151,7 +151,7 @@ export function ListaDoFunil({ pipelineId, pipeline: funil, stages, filtros = SE
   const recorrente = (l: Lead): string | null =>
     rotuloDaRecorrencia(l.recurring_value_cents, l.recurring_period, l.currency ?? "BRL", {
       semCentavos: true,
-      sufixo: t("/mês"),
+      sufixo: t("/month"),
     });
 
   return (
@@ -162,7 +162,7 @@ export function ListaDoFunil({ pipelineId, pipeline: funil, stages, filtros = SE
           data-testid="lista-filtros-fora"
           className="rounded-md border border-warning-fg/30 bg-warning-bg px-3 py-2 text-sm text-warning-fg"
         >
-          {t("Na Lista, estes filtros ainda não valem: {filtros}. No Quadro eles funcionam.").replace(
+          {t("In List view, these filters don't apply yet: {filtros}. They work in Board view.").replace(
             "{filtros}",
             fora.map(nomeDoFiltro).join(", "),
           )}
@@ -172,15 +172,15 @@ export function ListaDoFunil({ pipelineId, pipeline: funil, stages, filtros = SE
         // Erro do banco NÃO vira "nenhum negócio": dizer que o funil está vazio
         // quando não se sabe ler é a resposta que o operador acredita.
         <div className="rounded-md border border-destructive/30 bg-destructive/10 p-4 text-sm">
-          {t("Não consegui carregar os negócios desta lista.")}
+          {t("I couldn't load the deals in this list.")}
         </div>
       ) : isLoading && leads.length === 0 ? (
         <div className="flex flex-1 animate-pulse items-center justify-center text-muted-foreground">
-          {t("Carregando…")}
+          {t("Loading…")}
         </div>
       ) : leads.length === 0 ? (
         <div className="rounded-md border p-6 text-center text-sm text-muted-foreground">
-          {chaveDoFiltro ? t("Nenhum negócio com este filtro.") : t("Nenhum negócio nesta página.")}
+          {chaveDoFiltro ? t("No deals match this filter.") : t("No deals on this page.")}
         </div>
       ) : (
         <div className="overflow-x-auto rounded-md border">
@@ -188,16 +188,16 @@ export function ListaDoFunil({ pipelineId, pipeline: funil, stages, filtros = SE
             <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
               <tr>
                 <th scope="col" className="p-3 font-medium">
-                  {t("Negócio")}
+                  {t("Deal")}
                 </th>
                 <th scope="col" className="p-3 font-medium">
-                  {t("Etapa")}
+                  {t("Stage")}
                 </th>
                 <th scope="col" className="p-3 text-right font-medium">
-                  {t("Valor")}
+                  {t("Value")}
                 </th>
                 <th scope="col" className="p-3 font-medium">
-                  {t("Última atividade")}
+                  {t("Last activity")}
                 </th>
               </tr>
             </thead>
@@ -233,7 +233,7 @@ export function ListaDoFunil({ pipelineId, pipeline: funil, stages, filtros = SE
                   <td className="p-3 text-muted-foreground">
                     {l.last_activity_at
                       ? diaCurto.format(new Date(l.last_activity_at))
-                      : t("Sem atividade")}
+                      : t("No activity")}
                   </td>
                 </tr>
               ))}
@@ -250,7 +250,7 @@ export function ListaDoFunil({ pipelineId, pipeline: funil, stages, filtros = SE
             disabled={pagina <= 1 || isLoading}
             onClick={() => setPagina((p) => Math.max(1, p - 1))}
           >
-            {t("Anterior")}
+            {t("Previous")}
           </Button>
           {/* A página ATUAL, e só ela: o "de {total}" prometia um total exato,
               que a rota parou de contar (a contagem varria o funil inteiro —
@@ -258,7 +258,7 @@ export function ListaDoFunil({ pipelineId, pipeline: funil, stages, filtros = SE
               literal, nunca template: chave montada em runtime não existe em
               dicionário nenhum e sairia em português para quem lê espanhol. */}
           <span className="text-xs text-muted-foreground">
-            {t("página {atual}").replace("{atual}", String(pagina))}
+            {t("page {atual}").replace("{atual}", String(pagina))}
           </span>
           <Button
             variant="outline"
@@ -266,7 +266,7 @@ export function ListaDoFunil({ pipelineId, pipeline: funil, stages, filtros = SE
             disabled={!(data?.hasMore ?? false) || isLoading}
             onClick={() => setPagina((p) => p + 1)}
           >
-            {t("Próxima")}
+            {t("Next")}
           </Button>
         </div>
       )}

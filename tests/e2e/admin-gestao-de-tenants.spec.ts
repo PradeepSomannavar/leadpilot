@@ -65,7 +65,7 @@ async function entrarComo(page: Page, email: string): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(SENHA);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
 }
 
 test.describe.configure({ mode: "serial" });
@@ -119,14 +119,14 @@ test("corrigir o e-mail, ver o aviso na Central, editar, recusar a exclusão por
   await expect(admin.getByRole("heading", { level: 1, name: NOME })).toBeVisible();
   await expect(admin.getByTestId("membro-email")).toHaveText(EMAIL_ERRADO);
   // Excluir não existe para tenant ativo — só a instrução.
-  await expect(admin.getByRole("button", { name: "Excluir tenant" })).toHaveCount(0);
-  await expect(admin.getByText("Para excluir um tenant, suspenda-o primeiro.")).toBeVisible();
+  await expect(admin.getByRole("button", { name: "Delete tenant" })).toHaveCount(0);
+  await expect(admin.getByText("To delete a tenant, suspend it first.")).toBeVisible();
   await foto(admin, "01-ativo");
 
   // ── 1. Corrigir o e-mail de acesso ──────────────────────────────────────
-  await admin.getByRole("button", { name: "Alterar e-mail" }).click();
+  await admin.getByRole("button", { name: "Change email" }).click();
   await admin.locator("#novo-email").fill(EMAIL_CERTO);
-  await admin.getByRole("button", { name: "Salvar e-mail" }).click();
+  await admin.getByRole("button", { name: "Save email" }).click();
   await expect(admin.getByTestId("membro-email")).toHaveText(EMAIL_CERTO);
   await foto(admin, "02-email-corrigido");
 
@@ -149,14 +149,14 @@ test("corrigir o e-mail, ver o aviso na Central, editar, recusar a exclusão por
   await expect(aviso).toHaveCount(1, { timeout: 15_000 });
   await expect(aviso).toContainText(NOME_DA_PESSOA);
   expect(await aviso.innerText()).not.toContain("@");
-  await expect(aviso.getByRole("link", { name: "Abrir a equipe" })).toHaveAttribute("href", "/app/team");
+  await expect(aviso.getByRole("link", { name: "Open the team" })).toHaveAttribute("href", "/app/team");
   await foto(novo, "03-central-avisa");
 
   // ── 3. Editar dados cadastrais ──────────────────────────────────────────
   const nomeNovo = `${NOME} Renomeada`;
-  await admin.getByRole("button", { name: "Editar dados" }).click();
+  await admin.getByRole("button", { name: "Edit details" }).click();
   await admin.locator("#display_name").fill(nomeNovo);
-  await admin.getByRole("button", { name: "Salvar", exact: true }).click();
+  await admin.getByRole("button", { name: "Save", exact: true }).click();
   await expect(admin.getByRole("heading", { level: 1, name: nomeNovo })).toBeVisible({ timeout: 15_000 });
   const { data: gravada } = await db.from("organizations").select("display_name").eq("id", orgId).single();
   expect(gravada?.display_name).toBe(nomeNovo);
@@ -178,11 +178,11 @@ test("corrigir o e-mail, ver o aviso na Central, editar, recusar a exclusão por
   await admin.reload();
   // A main esconde "Reativar tenant" na suspensão por cobrança (a saída é o card
   // Cobrança); o sinal de que a tela recarregou é o tipo da suspensão.
-  await expect(admin.getByTestId("tipo-da-suspensao")).toHaveText("Suspensa por falta de pagamento", { timeout: 15_000 });
-  await expect(admin.getByRole("button", { name: "Reativar tenant" })).toHaveCount(0);
-  await expect(admin.getByRole("button", { name: "Excluir tenant" })).toHaveCount(0);
+  await expect(admin.getByTestId("tipo-da-suspensao")).toHaveText("Suspended for non-payment", { timeout: 15_000 });
+  await expect(admin.getByRole("button", { name: "Reactivate tenant" })).toHaveCount(0);
+  await expect(admin.getByRole("button", { name: "Delete tenant" })).toHaveCount(0);
   await expect(
-    admin.getByText("Suspensa por falta de pagamento: não pode ser excluída enquanto houver cobrança pendente."),
+    admin.getByText("Suspended for non-payment: it can't be deleted while there's a pending charge."),
   ).toBeVisible();
   const recusa = await admin.request.post(`/api/v1/admin/tenants/${orgId}/delete`, {
     data: { confirmacao: SLUG, motivo: "Tentativa de excluir com cobrança pendente" },
@@ -199,12 +199,12 @@ test("corrigir o e-mail, ver o aviso na Central, editar, recusar a exclusão por
     .eq("id", orgId);
   if (devolta.error) throw devolta.error;
   await admin.reload();
-  await admin.getByRole("button", { name: "Suspender tenant" }).click();
+  await admin.getByRole("button", { name: "Suspend tenant" }).click();
   await admin.locator("#suspend-reason").fill("Encerramento do contrato — teste e2e");
-  await admin.getByRole("button", { name: "Confirmar suspensão" }).click();
+  await admin.getByRole("button", { name: "Confirm suspension" }).click();
   await expect(admin.getByRole("dialog")).toHaveCount(0);
-  await admin.getByRole("button", { name: "Excluir tenant" }).click();
-  const excluir = admin.getByRole("button", { name: "Excluir definitivamente" });
+  await admin.getByRole("button", { name: "Delete tenant" }).click();
+  const excluir = admin.getByRole("button", { name: "Delete permanently" });
   await expect(admin.getByText("Esta ação é irreversível.", { exact: false })).toBeVisible();
   await admin.locator("#delete-reason").fill("Contrato encerrado a pedido do cliente");
   await admin.locator("#delete-confirm").fill("slug-errado");

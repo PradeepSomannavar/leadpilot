@@ -220,12 +220,12 @@ export default async function CredentialsPage() {
   return (
     <div className="flex h-full flex-col gap-6 p-6">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">{traduzir("Chaves de acesso à IA", idioma)}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{traduzir("AI access keys", idioma)}</h1>
         <p className="text-sm text-muted-foreground">
           {/* Os provedores saem da lista única: escritos à mão, a frase citava
               três quando já eram cinco. */}
           {traduzir(
-            "A conta de inteligência artificial é sua: você contrata direto com {provedores} e cola a chave aqui. A chave fica guardada criptografada e nunca mais aparece na tela depois de salva — nem para você. O Jev (TypeSafe) não conversa com o cliente: a chave dele serve só para decisões rápidas.",
+            "The AI account is yours: you sign up directly with {provedores} and paste the key here. The key is stored encrypted and never appears on screen again after it's saved — not even for you. Jev (TypeSafe) doesn't talk to the customer: its key is only used for quick decisions.",
             idioma,
           ).replace(
             "{provedores}",
@@ -244,10 +244,10 @@ export default async function CredentialsPage() {
       {!moduloLoginCodex && (
         <Card data-testid="aviso-login-codex-desligado">
           <CardHeader>
-            <CardTitle>{traduzir("Assinatura do ChatGPT", idioma)}</CardTitle>
+            <CardTitle>{traduzir("ChatGPT subscription", idioma)}</CardTitle>
             <CardDescription>
               {traduzir(
-                "Ligada, a assinatura do ChatGPT deixa o agente responder com a conta do ChatGPT da sua empresa, no lugar de uma chave de API da organização. Cada empresa conecta a própria conta nesta tela, assim que o recurso estiver ligado.",
+                "When on, the ChatGPT subscription lets the agent reply using your company's ChatGPT account, instead of an organization API key. Each company connects its own account on this screen once the feature is on.",
                 idioma,
               )}
             </CardDescription>
@@ -255,13 +255,13 @@ export default async function CredentialsPage() {
           <CardContent className="space-y-2 text-sm">
             <p>
               {traduzir(
-                "Este recurso vem desligado de fábrica: quem administra a instalação liga em Administração › Recursos opcionais (/admin/sistema).",
+                "This feature is off by default: whoever manages the installation turns it on in Administration › Optional features (/admin/sistema).",
                 idioma,
               )}
             </p>
             <p>
               {traduzir(
-                "Se você não administra esta instalação, peça a essa pessoa que ligue o recurso. Depois disso, o painel para conectar a conta aparece nesta tela.",
+                "If you don't manage this installation, ask that person to turn the feature on. After that, the panel to connect the account appears on this screen.",
                 idioma,
               )}
             </p>

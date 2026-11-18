@@ -48,9 +48,9 @@ const pos = { x: 0, y: 0 };
 function grafoQueMove(stageId: string): FlowGraph {
   return {
     nodes: [
-      { id: "t1", type: "trigger", label: "Início", position: pos, config: {} },
-      { id: "m1", type: "move_lead", label: "Mover", position: pos, config: { stage_id: stageId } },
-      { id: "e1", type: "end", label: "Fim", position: pos, config: { outcome: "exhausted" } },
+      { id: "t1", type: "trigger", label: "Start", position: pos, config: {} },
+      { id: "m1", type: "move_lead", label: "Move", position: pos, config: { stage_id: stageId } },
+      { id: "e1", type: "end", label: "End", position: pos, config: { outcome: "exhausted" } },
     ],
     edges: [
       { id: "x1", source: "t1", target: "m1", priority: 0, condition: { type: "always" } },
@@ -134,7 +134,7 @@ function session(role: Role, db: ReturnType<typeof makeDb>) {
     full_name: null,
     avatar_url: null,
     is_platform_admin: false,
-    idioma: "pt-BR" as const,
+    idioma: "en" as const,
     organizations: [{ organization_id: ORG_ID, organization_name: "Org", role }],
   };
   vi.mocked(requireRole).mockImplementation(async (min: Role) =>
@@ -181,12 +181,12 @@ describe("GET /api/v1/ai/followup-flows/:id/export", () => {
         {
           id: ETAPA_AQUI,
           organization_id: ORG_ID,
-          name: "Proposta",
+          name: "Proposal",
           pipeline_id: PIPE,
           is_archived: false,
         },
       ],
-      crm_pipelines: [{ id: PIPE, organization_id: ORG_ID, name: "Vendas" }],
+      crm_pipelines: [{ id: PIPE, organization_id: ORG_ID, name: "Sales" }],
     });
     session("viewer", db);
     const { GET } = await import("@/app/api/v1/ai/followup-flows/[id]/export/route");
@@ -268,7 +268,7 @@ describe("POST /api/v1/ai/followup-flows/import", () => {
         {
           id: ETAPA_AQUI,
           organization_id: ORG_ID,
-          name: "Proposta",
+          name: "Proposal",
           pipeline_id: PIPE,
           is_archived: false,
         },
@@ -276,14 +276,14 @@ describe("POST /api/v1/ai/followup-flows/import", () => {
         {
           id: ETAPA_OUTRA,
           organization_id: OUTRA_ORG,
-          name: "Proposta",
+          name: "Proposal",
           pipeline_id: PIPE_OUTRA,
           is_archived: false,
         },
       ],
       crm_pipelines: [
-        { id: PIPE, organization_id: ORG_ID, name: "Vendas" },
-        { id: PIPE_OUTRA, organization_id: OUTRA_ORG, name: "Vendas" },
+        { id: PIPE, organization_id: ORG_ID, name: "Sales" },
+        { id: PIPE_OUTRA, organization_id: OUTRA_ORG, name: "Sales" },
       ],
     });
     session("manager", db);
@@ -395,10 +395,10 @@ describe("POST /api/v1/ai/followup-flows/import", () => {
     (comTarefa.flow.graph.nodes as Row[]).splice(1, 0, {
       id: "it",
       type: "internal_task",
-      label: "Ligar",
+      label: "Turn on",
       position: pos,
       config: {
-        titulo: "Ligar",
+        titulo: "Turn on",
         vence_em_dias: 1,
         atribuir_a: { usuario_id: COLEGA },
         prioridade: "high",
@@ -443,12 +443,12 @@ describe("POST /api/v1/ai/followup-flows/import", () => {
         {
           id: ETAPA_AQUI,
           organization_id: ORG_ID,
-          name: "Proposta",
+          name: "Proposal",
           pipeline_id: PIPE,
           is_archived: false,
         },
       ],
-      crm_pipelines: [{ id: PIPE, organization_id: ORG_ID, name: "Vendas" }],
+      crm_pipelines: [{ id: PIPE, organization_id: ORG_ID, name: "Sales" }],
     });
     session("manager", db);
     const { GET } = await import("@/app/api/v1/ai/followup-flows/[id]/export/route");

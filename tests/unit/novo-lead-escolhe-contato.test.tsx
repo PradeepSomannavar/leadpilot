@@ -53,7 +53,7 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 import { NewLeadDialog } from "@/components/kanban/NewLeadDialog";
 
 const ETAPAS = [
-  { id: "11111111-1111-4111-8111-111111111111", name: "Novo", is_won: false, is_lost: false, is_archived: false },
+  { id: "11111111-1111-4111-8111-111111111111", name: "New", is_won: false, is_lost: false, is_archived: false },
 ] as unknown as Stage[];
 
 const MICHELLE = {
@@ -91,11 +91,11 @@ describe("Novo negócio pelo funil — o lead nasce com contato", () => {
       />,
     );
 
-    await user.type(await screen.findByLabelText("Contato"), "Michelle");
+    await user.type(await screen.findByLabelText("Contact"), "Michelle");
     await user.click(await screen.findByRole("button", { name: /Michelle/ }));
 
-    await user.type(screen.getByLabelText("Título"), "Consulta trabalhista");
-    await user.click(screen.getByRole("button", { name: "Criar negócio" }));
+    await user.type(screen.getByLabelText("Title"), "Consulta trabalhista");
+    await user.click(screen.getByRole("button", { name: "Create deal" }));
 
     await waitFor(() => expect(criarLead).toHaveBeenCalledTimes(1));
     expect(criarLead.mock.calls[0]?.[0]).toMatchObject({ contact_id: MICHELLE.id });
@@ -116,7 +116,7 @@ describe("Novo negócio pelo funil — o lead nasce com contato", () => {
       />,
     );
 
-    await user.type(await screen.findByLabelText("Contato"), "Michelle");
+    await user.type(await screen.findByLabelText("Contact"), "Michelle");
     await user.click(await screen.findByRole("button", { name: /Michelle/ }));
 
     rerender(
@@ -136,8 +136,8 @@ describe("Novo negócio pelo funil — o lead nasce com contato", () => {
       />,
     );
 
-    await user.type(await screen.findByLabelText("Título"), "Outro assunto");
-    await user.click(screen.getByRole("button", { name: "Criar negócio" }));
+    await user.type(await screen.findByLabelText("Title"), "Outro assunto");
+    await user.click(screen.getByRole("button", { name: "Create deal" }));
 
     await waitFor(() => expect(criarLead).toHaveBeenCalledTimes(1));
     expect(criarLead.mock.calls[0]?.[0]).not.toHaveProperty("contact_id");
@@ -156,8 +156,8 @@ describe("Novo negócio pelo funil — o lead nasce com contato", () => {
 
     expect(await screen.findByText(/não recebe WhatsApp/i)).toBeTruthy();
 
-    await user.type(screen.getByLabelText("Título"), "Consulta trabalhista");
-    await user.click(screen.getByRole("button", { name: "Criar negócio" }));
+    await user.type(screen.getByLabelText("Title"), "Consulta trabalhista");
+    await user.click(screen.getByRole("button", { name: "Create deal" }));
 
     await waitFor(() => expect(criarLead).toHaveBeenCalledTimes(1));
     expect(criarLead.mock.calls[0]?.[0]).not.toHaveProperty("contact_id");
@@ -175,8 +175,8 @@ describe("Novo negócio pelo funil — o lead nasce com contato", () => {
       />,
     );
 
-    await user.type(await screen.findByLabelText("Título"), "Consulta trabalhista");
-    expect(screen.queryByLabelText("Contato")).toBeNull();
+    await user.type(await screen.findByLabelText("Title"), "Consulta trabalhista");
+    expect(screen.queryByLabelText("Contact")).toBeNull();
     // O contato veio na prop; avisar que falta contato seria mentira.
     expect(screen.queryByText(/não recebe WhatsApp/i)).toBeNull();
   });

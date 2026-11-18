@@ -74,7 +74,7 @@ function AvisoVisivel() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setNoCliente(true);
   }, []);
-  const corpo = t("A IA preparou uma proposta. Confira antes de enviar.");
+  const corpo = t("The AI prepared a proposal. Check it before sending.");
 
   useEffect(() => {
     // Sem resposta ainda não é "lista vazia": registrar os vistos aqui gravava
@@ -126,11 +126,11 @@ function AvisoVisivel() {
             próxima carga do polling, ainda com a proposta aberta na frente. */}
         <Button asChild size="sm">
           <Link href={destino} onClick={dispensar} {...intencao(destino)}>
-            {t("Abrir proposta")}
+            {t("Open proposal")}
           </Link>
         </Button>
         <Button size="sm" variant="outline" onClick={dispensar} data-testid="aviso-proposta-dispensar">
-          {t("Dispensar")}
+          {t("Dismiss")}
         </Button>
       </div>
     </div>,

@@ -31,7 +31,7 @@ async function loginComTotp(page: import("@playwright/test").Page, email: string
   await page.goto("/login");
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(senha);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click({ timeout: 15_000 });
+  await page.getByRole("button", { name: "Log in", exact: true }).click({ timeout: 15_000 });
   await page.waitForURL(/\/login\/mfa/, { timeout: 90_000 });
 
   const digito1 = page.locator('input[aria-label="Dígito 1"]');
@@ -62,7 +62,7 @@ test.describe("Mapas em Provedores", () => {
     await page.goto("/app/ai/providers");
     const cartao = page.getByTestId("cartao-de-mapas");
     await cartao.scrollIntoViewIfNeeded({ timeout: 60_000 });
-    await expect(cartao.getByTestId("mapas-estado")).toHaveText("Sem chave", { timeout: 30_000 });
+    await expect(cartao.getByTestId("mapas-estado")).toHaveText("No key", { timeout: 30_000 });
     await expect(cartao.getByTestId("mapas-testar")).toBeDisabled();
 
     await cartao.getByTestId("mapas-chave").fill(CHAVE);
@@ -93,7 +93,7 @@ test.describe("Mapas em Provedores", () => {
     await captura(page, "mapas-02-teste-explica-a-recusa");
 
     await cartao.getByTestId("mapas-remover").click();
-    await expect(cartao.getByTestId("mapas-estado")).toHaveText("Sem chave", { timeout: 30_000 });
+    await expect(cartao.getByTestId("mapas-estado")).toHaveText("No key", { timeout: 30_000 });
     const { count } = await admin
       .from("map_provider_credentials")
       .select("id", { count: "exact", head: true })

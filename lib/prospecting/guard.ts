@@ -59,22 +59,22 @@ export function motivoDoVetoDoContato(
   contact: ContatoDaProspeccao,
   etiquetas: EtiquetasQueVetam = SEM_ETIQUETAS,
 ): string | null {
-  if (contact.is_blocked) return "Contato bloqueado.";
-  if (contact.is_anonymized) return "Contato anonimizado (LGPD).";
+  if (contact.is_blocked) return "Contact blocked.";
+  if (contact.is_anonymized) return "Contact anonymized (LGPD).";
   // As duas frases são as que a casa já usa para a mesma marca: a do 403 do
   // handler de mensagens (`_handler.ts`) e a da tela da conversa. Uma marca,
   // um texto, uma tradução no dicionário.
-  if (contact.is_personal) return "Contato marcado como pessoal.";
-  if (contact.ai_opt_out) return "Contato marcado como sempre atendimento humano.";
-  if (contact.force_human) return "Contato passado para atendimento humano.";
+  if (contact.is_personal) return "Contact marked as personal.";
+  if (contact.ai_opt_out) return "Contact marked as always human support.";
+  if (contact.force_human) return "Contact handed to human support.";
   if (ehContatoInterno(contact.tags, etiquetas.internas))
-    return "Contato interno (marcado por etiqueta).";
+    return "Internal contact (marked by tag).";
   if (ehContatoDaEquipe(contact.tags, etiquetas.daEquipe))
-    return "Contato da equipe (marcado por etiqueta).";
+    return "Team contact (marked by tag).";
   // Nos dois formatos, `declined_at` da captação e `granted: false` da ficha.
-  if (recusaRegistrada(contact.consent)) return "O contato recusou mensagens de marketing.";
+  if (recusaRegistrada(contact.consent)) return "The contact opted out of marketing messages.";
   if (!isLegalBasisValid(deriveLgpdFromContact(contact, true).legalBasis))
-    return "Sem base legal (LGPD) registrada para abordar este contato.";
+    return "No legal basis (LGPD) recorded for reaching out to this contact.";
   return null;
 }
 

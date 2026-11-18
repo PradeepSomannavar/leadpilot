@@ -95,9 +95,9 @@ describe("resposta rápida de áudio: o formulário não cria o que a rota vai r
    */
   it("(a) M4A é recusado na escolha: nenhum template é criado", async () => {
     abrir(null);
-    fireEvent.change(screen.getByLabelText("Título"), { target: { value: "Boas-vindas" } });
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Boas-vindas" } });
     escolherAudio(arquivo("gravacao.m4a", "audio/mp4"));
-    fireEvent.submit(screen.getByLabelText("Título").closest("form")!);
+    fireEvent.submit(screen.getByLabelText("Title").closest("form")!);
 
     await new Promise((r) => setTimeout(r, 20));
     expect(h.post).not.toHaveBeenCalled();
@@ -110,9 +110,9 @@ describe("resposta rápida de áudio: o formulário não cria o que a rota vai r
     h.upload.mockRejectedValue(new Error("unsupported_media_type"));
     h.del.mockResolvedValue(undefined);
 
-    fireEvent.change(screen.getByLabelText("Título"), { target: { value: "Boas-vindas" } });
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Boas-vindas" } });
     escolherAudio(arquivo("voz.ogg", "audio/ogg"));
-    fireEvent.submit(screen.getByLabelText("Título").closest("form")!);
+    fireEvent.submit(screen.getByLabelText("Title").closest("form")!);
 
     await waitFor(() => expect(h.ordem).toEqual(["post", "upload:voz.ogg"]));
     expect(h.del).not.toHaveBeenCalled();
@@ -137,9 +137,9 @@ describe("resposta rápida de áudio: o formulário não cria o que a rota vai r
         return <TemplateFormDialog open={open} onOpenChange={setOpen} canShare={false} />;
       }
       render(<QueryClientProvider client={new QueryClient()}><Tela /></QueryClientProvider>);
-      fireEvent.change(screen.getByLabelText("Título"), { target: { value: "Boas-vindas" } });
+      fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Boas-vindas" } });
       escolherAudio(arquivo("voz.ogg", "audio/ogg"));
-      fireEvent.submit(screen.getByLabelText("Título").closest("form")!);
+      fireEvent.submit(screen.getByLabelText("Title").closest("form")!);
 
       await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
       expect(h.del).not.toHaveBeenCalled();
@@ -147,12 +147,12 @@ describe("resposta rápida de áudio: o formulário não cria o que a rota vai r
       expect(objetos.get(audio(2).storage_path)).toBe("bytes persistidos");
       expect(h.post).toHaveBeenCalledTimes(1);
       expect(h.upload).toHaveBeenCalledTimes(1);
-      expect(h.alerta).toHaveBeenCalledWith("A resposta já foi criada. Confira a lista antes de tentar novamente.");
+      expect(h.alerta).toHaveBeenCalledWith("The reply has already been created. Check the list before trying again.");
     },
   );
 
   it("(c) trocar o áudio: a substituição sobe ANTES do PATCH, que usa a resposta fresca", async () => {
-    abrir({ id: TPL, title: "Voz", body: "", shortcut: null, owner_user_id: "u1", midias: [audio(1)] });
+    abrir({ id: TPL, title: "Voice", body: "", shortcut: null, owner_user_id: "u1", midias: [audio(1)] });
     h.upload.mockResolvedValue([audio(2)]);
 
     escolherAudio(arquivo("nova.ogg", "audio/ogg"));
@@ -168,7 +168,7 @@ describe("resposta rápida de áudio: o formulário não cria o que a rota vai r
   });
 
   it("(c') o upload do áudio novo falha: nenhum PATCH, o áudio antigo fica", async () => {
-    abrir({ id: TPL, title: "Voz", body: "", shortcut: null, owner_user_id: "u1", midias: [audio(1)] });
+    abrir({ id: TPL, title: "Voice", body: "", shortcut: null, owner_user_id: "u1", midias: [audio(1)] });
     h.upload.mockRejectedValue(new Error("unsupported_media_type"));
 
     escolherAudio(arquivo("nova.ogg", "audio/ogg"));

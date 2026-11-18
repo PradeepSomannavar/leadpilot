@@ -69,8 +69,8 @@ export function SkillsClient({ initialState }: Props) {
         const deFora = agentesSemASkill(name, agentesComListaPropria);
         toast.success(
           deFora.length === 0
-            ? `Skill "${name}" ${t("instalada — já vale para os agentes desta organização.")}`
-            : `Skill "${name}" ${t("instalada — vale para os agentes que usam todas as skills. Não chega a estes, que têm lista própria (marque na tela de cada um):")} ${deFora.join(", ")}`,
+            ? `Skill "${name}" ${t("installed — it already applies to this organization's agents.")}`
+            : `Skill "${name}" ${t("installed — it applies to the agents that use all skills. It does not reach these, which have their own list (select it on each one's screen):")} ${deFora.join(", ")}`,
         );
         setPendingName(null);
       },
@@ -85,7 +85,7 @@ export function SkillsClient({ initialState }: Props) {
     setPendingName(name);
     uninstall.mutate(name, {
       onSuccess: () => {
-        toast.success(`Skill "${name}" ${t("desinstalada.")}`);
+        toast.success(`Skill "${name}" ${t("uninstalled.")}`);
         setPendingName(null);
       },
       onError: (err) => {
@@ -103,7 +103,7 @@ export function SkillsClient({ initialState }: Props) {
     setPendingName(name);
     install.mutate(name, {
       onSuccess: () => {
-        toast.success(t("Versão nova adotada — a sua cópia agora usa a versão mais recente do catálogo."));
+        toast.success(t("New version adopted — your copy now uses the latest catalog version."));
         setPendingName(null);
       },
       onError: (err) => {
@@ -119,7 +119,7 @@ export function SkillsClient({ initialState }: Props) {
     if (!file) return;
     importSkill.mutate(file, {
       onSuccess: (res) => {
-        toast.success(`Skill "${res.data.name}" ${t("enviada e instalada com sucesso.")}`);
+        toast.success(`Skill "${res.data.name}" ${t("sent and installed successfully.")}`);
       },
       onError: showApiError,
     });
@@ -131,10 +131,10 @@ export function SkillsClient({ initialState }: Props) {
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <CardTitle>{t("Skills instaladas")}</CardTitle>
+              <CardTitle>{t("Installed skills")}</CardTitle>
               <CardDescription>
                 {t(
-                  "O que seus agentes já sabem fazer além da conversa comum — cada skill só entra em ação quando o assunto pede.",
+                  "What your agents already know how to do beyond ordinary conversation — each skill only kicks in when the topic calls for it.",
                 )}
               </CardDescription>
             </div>
@@ -153,7 +153,7 @@ export function SkillsClient({ initialState }: Props) {
                   disabled={importSkill.isPending}
                   onClick={() => fileInputRef.current?.click()}
                 >
-                  <UploadSimple /> {importSkill.isPending ? t("Enviando…") : t("Enviar skill (.zip)")}
+                  <UploadSimple /> {importSkill.isPending ? t("Sending…") : t("Upload skill (.zip)")}
                 </Button>
               </>
             )}
@@ -162,7 +162,7 @@ export function SkillsClient({ initialState }: Props) {
         <CardContent className="flex flex-col gap-4">
           {installed.length === 0 ? (
             <p className="rounded-md border border-dashed border-border p-4 text-sm text-muted-foreground">
-              {t('Nenhuma skill instalada ainda. Instale uma pronta do catálogo abaixo ou envie a sua em "Enviar skill (.zip)".')}
+              {t('No skills installed yet. Install a ready-made one from the catalog below or upload your own in "Upload skill (.zip)".')}
             </p>
           ) : (
             <ul className="flex flex-col gap-2">
@@ -175,10 +175,10 @@ export function SkillsClient({ initialState }: Props) {
                     <PuzzlePiece className="text-accent" aria-hidden />
                     <span className="font-medium">{skill.name}</span>
                     <Badge variant={skill.source === "catalog" ? "info" : "neutral"} className="text-[10px]">
-                      {skill.source === "catalog" ? t("do catálogo") : t("manual")}
+                      {skill.source === "catalog" ? t("from the catalog") : t("manual")}
                     </Badge>
                     <span className="ml-auto text-xs text-muted-foreground">
-                      {t("atualizada em")} {formatDate(skill.updated_at, tagDoIdioma)}
+                      {t("updated on")} {formatDate(skill.updated_at, tagDoIdioma)}
                     </span>
                   </div>
                   {skill.description && <p className="text-text-muted">{skill.description}</p>}
@@ -188,23 +188,23 @@ export function SkillsClient({ initialState }: Props) {
                         <span className="flex items-center gap-1.5">
                           <Info className="shrink-0" aria-hidden />
                           {t(
-                            "Há uma versão nova desta skill no catálogo. Se você editou esta cópia, suas alterações ficam só no Histórico de versões: ao adotar, a versão nova do catálogo passa a ser a ativa. Confira antes de adotar.",
+                            "There is a new version of this skill in the catalog. If you edited this copy, your changes stay only in the Version history: once you adopt it, the new catalog version becomes the active one. Review before adopting.",
                           )}
                         </span>
                         {skill.comparativo && skill.comparativo.mudou_em.length > 0 && (
                           <span className="flex flex-col gap-1 pl-6">
                             <span className="font-medium text-text">
-                              {t("Se você adotar a versão do catálogo, muda:")}
+                              {t("If you adopt the catalog version, this changes:")}
                             </span>
                             <span className="flex flex-wrap gap-x-3 gap-y-0.5 text-text-muted">
                               {skill.comparativo.mudou_em.includes("descricao") && (
-                                <span>• {t("Descrição")}</span>
+                                <span>• {t("Description")}</span>
                               )}
                               {skill.comparativo.mudou_em.includes("matcher") &&
                                 (skill.comparativo.any_adicionadas.length > 0 ||
                                   skill.comparativo.any_removidas.length > 0) && (
                                   <span>
-                                    • {t("Palavras-chave de ativação")}:{" "}
+                                    • {t("Activation keywords")}:{" "}
                                     {skill.comparativo.any_adicionadas.length > 0 && (
                                       <span className="text-accent">+{skill.comparativo.any_adicionadas.join(", ")}</span>
                                     )}
@@ -219,7 +219,7 @@ export function SkillsClient({ initialState }: Props) {
                                 (skill.comparativo.tags_adicionadas.length > 0 ||
                                   skill.comparativo.tags_removidas.length > 0) && (
                                   <span>
-                                    • {t("Etiquetas de ativação")}:{" "}
+                                    • {t("Activation tags")}:{" "}
                                     {skill.comparativo.tags_adicionadas.length > 0 && (
                                       <span className="text-accent">+{skill.comparativo.tags_adicionadas.join(", ")}</span>
                                     )}
@@ -232,7 +232,7 @@ export function SkillsClient({ initialState }: Props) {
                                 )}
                               {skill.comparativo.mudou_em.includes("corpo") && (
                                 <span>
-                                  • {t("Procedimento (corpo)")}: +{skill.comparativo.linhas_adicionadas} −
+                                  • {t("Procedure (body)")}: +{skill.comparativo.linhas_adicionadas} −
                                   {skill.comparativo.linhas_removidas}
                                 </span>
                               )}
@@ -248,7 +248,7 @@ export function SkillsClient({ initialState }: Props) {
                           className="w-full sm:w-auto"
                         >
                           <ArrowsClockwise />
-                          {install.isPending && pendingName === skill.name ? t("Adotando…") : t("Adotar versão nova")}
+                          {install.isPending && pendingName === skill.name ? t("Adopting…") : t("Adopt new version")}
                         </Button>
                       )}
                     </div>
@@ -261,7 +261,7 @@ export function SkillsClient({ initialState }: Props) {
                         onClick={() => setEditando(skill.name)}
                         className="w-full sm:w-auto"
                       >
-                        <PencilSimple /> {t("Editar")}
+                        <PencilSimple /> {t("Edit")}
                       </Button>
                       <Button
                         variant="ghost"
@@ -270,7 +270,7 @@ export function SkillsClient({ initialState }: Props) {
                         onClick={() => handleUninstall(skill.name)}
                         className="w-full sm:w-auto"
                       >
-                        <Trash /> {t("Desinstalar")}
+                        <Trash /> {t("Uninstall")}
                       </Button>
                     </div>
                   )}
@@ -283,7 +283,7 @@ export function SkillsClient({ initialState }: Props) {
             <Info className="mt-0.5 shrink-0" aria-hidden />
             <p>
               {t(
-                "Use Editar para ajustar o texto de uma skill instalada — cada salvamento cria uma versão nova e a anterior fica no histórico. Também dá para reenviar um .zip com o mesmo nome; a sua versão passa a valer no lugar da do catálogo.",
+                "Use Edit to adjust the text of an installed skill — each save creates a new version and the previous one stays in the history. You can also re-upload a .zip with the same name; your version then takes effect in place of the catalog's.",
               )}
             </p>
           </div>
@@ -292,15 +292,15 @@ export function SkillsClient({ initialState }: Props) {
 
       <Card>
         <CardHeader>
-          <CardTitle>{t("Catálogo")}</CardTitle>
+          <CardTitle>{t("Catalog")}</CardTitle>
           <CardDescription>
-            {t("Skills prontas, mantidas pela plataforma, disponíveis para instalar com um clique.")}
+            {t("Ready-made skills, maintained by the platform, available to install with one click.")}
           </CardDescription>
         </CardHeader>
         <CardContent>
           {catalog.length === 0 ? (
             <p className="rounded-md border border-dashed border-border p-4 text-sm text-muted-foreground">
-              {t("Nenhuma skill nova no catálogo — você já instalou tudo que a plataforma oferece hoje.")}
+              {t("No new skills in the catalog — you've already installed everything the platform currently offers.")}
             </p>
           ) : (
             <ul className="flex flex-col gap-2">
@@ -323,7 +323,7 @@ export function SkillsClient({ initialState }: Props) {
                         className="w-full sm:w-auto"
                       >
                         <DownloadSimple />
-                        {install.isPending && pendingName === skill.name ? t("Instalando…") : t("Instalar")}
+                        {install.isPending && pendingName === skill.name ? t("Installing…") : t("Install")}
                       </Button>
                     </div>
                   )}

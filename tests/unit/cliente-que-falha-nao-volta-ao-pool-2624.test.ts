@@ -386,7 +386,7 @@ const AUTORIZACAO: RoleCheck = {
     full_name: null,
     avatar_url: null,
     is_platform_admin: false,
-    idioma: 'pt-BR',
+    idioma: 'en',
     organizations: [{ organization_id: ORG, organization_name: 'Org', role: 'admin' }],
   } as AuthUser,
   org: { orgId: ORG, name: 'Org', role: 'admin' },

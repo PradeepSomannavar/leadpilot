@@ -33,7 +33,7 @@ const abertos = (org: string) =>
   numero(`select count(*) from public.agent_inbox_items where organization_id = '${org}' and kind = 'cobranca' and ref_kind is null and status = 'open';`);
 
 beforeAll(() => {
-  criarPlano({ id: PLANO, nome: "Avisos" });
+  criarPlano({ id: PLANO, nome: "Warnings" });
   criarOrg(ORG, "cob-avisos-1");
   criarOrg(ORG_IA, "cob-avisos-2");
   criarOrg(ISENTA, "cob-avisos-3");

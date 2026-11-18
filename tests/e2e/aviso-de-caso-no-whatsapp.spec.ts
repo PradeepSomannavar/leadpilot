@@ -78,7 +78,7 @@ async function preencheLogin(page: Page, email: string): Promise<void> {
   await expect(page.locator("#email")).toBeVisible({ timeout: ESPERA });
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(creds.password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
 }
 
 async function loginSimples(page: Page, email: string): Promise<void> {
@@ -167,14 +167,14 @@ test.describe("aviso de caso no WhatsApp", () => {
       page,
       "um manager não pode abrir a tela que escolhe o número e manda dado de cliente",
     ).toHaveURL(/\/403/, { timeout: ESPERA });
-    await expect(page.getByRole("heading", { name: "Aviso no WhatsApp" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "WhatsApp alert" })).toHaveCount(0);
     await captura(page, "10-manager-nao-entra");
     await page.context().clearCookies();
 
     // ─── 2. o admin entra, com verificação em duas etapas ─────────────────
     await loginComTotp(page, creds.users.admin!.email, creds.admin_totp!.secret);
     await page.goto("/app/ai/cases/avisos");
-    await expect(page.getByRole("heading", { name: "Aviso no WhatsApp" })).toBeVisible({
+    await expect(page.getByRole("heading", { name: "WhatsApp alert" })).toBeVisible({
       timeout: ESPERA,
     });
     await captura(page, "20-tela-do-aviso");
@@ -190,7 +190,7 @@ test.describe("aviso de caso no WhatsApp", () => {
       alerta,
       "sem endereço público o aviso não pode ser ligado — e a tela tem de dizer isso",
     ).toBeVisible({ timeout: ESPERA });
-    await expect(alerta).toContainText("Este sistema ainda não tem um endereço na internet");
+    await expect(alerta).toContainText("This system doesn't have an internet address yet");
     await expect(alerta).toContainText(/o link do aviso não abriria nada/i);
     // E o alerta vem antes do formulário no fio do DOM — medido, não suposto.
     const ordem = await page.evaluate(() => {
@@ -202,9 +202,9 @@ test.describe("aviso de caso no WhatsApp", () => {
     expect(ordem, "o formulário tem de vir DEPOIS dos alertas").toBe(true);
 
     // ─── 4. o interruptor está travado, e o motivo está escrito ───────────
-    const interruptor = page.getByRole("switch", { name: "Receber avisos no WhatsApp" });
+    const interruptor = page.getByRole("switch", { name: "Receive alerts on WhatsApp" });
     await expect(interruptor).toBeDisabled();
-    const respostaWhatsApp = page.getByRole("switch", { name: "Responder casos por este WhatsApp" });
+    const respostaWhatsApp = page.getByRole("switch", { name: "Reply to cases from this WhatsApp" });
     await expect(respostaWhatsApp).toBeDisabled();
     await expect(
       page.getByText(/Os avisos podem sair fora do horário comercial/),
@@ -221,7 +221,7 @@ test.describe("aviso de caso no WhatsApp", () => {
     // ─── 6. o seletor fala de CAPACIDADE, nunca de provedor ───────────────
     await expect(
       page.getByText(
-        "Aparecem aqui os números que mandam mensagem a qualquer hora e os números oficiais que já têm um modelo aprovado com uma variável.",
+        "Listed here are the numbers that can send a message at any time and the official numbers that already have an approved template with one variable.",
       ),
     ).toBeVisible();
     await page.locator("#conexao").click();
@@ -238,7 +238,7 @@ test.describe("aviso de caso no WhatsApp", () => {
     await expect(page.getByRole("button", { name: /Enviar aviso de teste/ })).toBeDisabled();
 
     await page.getByRole("button", { name: /^Salvar$/ }).click();
-    await expect(page.getByText("Aviso salvo.").first()).toBeVisible({ timeout: ESPERA });
+    await expect(page.getByText("Alert saved.").first()).toBeVisible({ timeout: ESPERA });
     await expect(respostaWhatsApp).toHaveAttribute("aria-checked", "false");
     await captura(page, "30-configurado-mas-recusado");
 
@@ -248,7 +248,7 @@ test.describe("aviso de caso no WhatsApp", () => {
     await respostaWhatsApp.click();
     await expect(respostaWhatsApp).toHaveAttribute("aria-checked", "true");
     await page.getByRole("button", { name: /^Salvar$/ }).click();
-    await expect(page.getByText("Aviso salvo.").first()).toBeVisible({ timeout: ESPERA });
+    await expect(page.getByText("Alert saved.").first()).toBeVisible({ timeout: ESPERA });
     await expect(respostaWhatsApp).toHaveAttribute("aria-checked", "true");
     await captura(page, "35-resposta-pelo-whatsapp-habilitada");
 
@@ -265,7 +265,7 @@ test.describe("aviso de caso no WhatsApp", () => {
     // ─── 9. LAYOUT medido por ferramenta ──────────────────────────────────
     const medida = await page.evaluate(() => {
       const salvar = [...document.querySelectorAll("button")].find(
-        (b) => b.textContent?.trim() === "Salvar",
+        (b) => b.textContent?.trim() === "Save",
       );
       const campo = document.querySelector("#telefone") as HTMLElement | null;
       if (!salvar || !campo) return null;

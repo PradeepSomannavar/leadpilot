@@ -61,7 +61,7 @@ export type { VereditoWhatsapp };
 
 
 /** Motivo de "Não abordado" de quem não tem WhatsApp. */
-export const MOTIVO_SEM_WHATSAPP = "Sem WhatsApp neste número.";
+export const MOTIVO_SEM_WHATSAPP = "No WhatsApp on this number.";
 
 /** Números consultados por organização por rodada do cron (1 por minuto). */
 export const TETO_DE_WHATSAPP_POR_RODADA = 15;

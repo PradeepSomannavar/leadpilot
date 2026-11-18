@@ -43,10 +43,10 @@ export const MODELOS_DE_CLINICA: readonly ModeloDeFollowup[] = [
     id: "clinica-consulta-retomada",
     nicho: "clinica",
     nome: "Consulta · retomar quem sumiu na marcação",
-    jornada: "Consulta",
+    jornada: "Consultation",
     resumo:
-      "O paciente perguntou sobre consulta, a conversa parou antes de marcar e ninguém voltou nela.",
-    oQueDispara: "Um dia inteiro sem o paciente responder, com a marcação em aberto.",
+      "The patient asked about a consultation, the conversation stopped before scheduling, and no one followed up.",
+    oQueDispara: "A full day without the patient replying, with the appointment still open.",
     pedeEtapa: false,
     // `pause`: atendente assumiu a conversa, o follow-up espera. Não cancela —
     // se o atendimento não fechar a marcação, a escada continua de onde parou.
@@ -86,10 +86,10 @@ export const MODELOS_DE_CLINICA: readonly ModeloDeFollowup[] = [
     id: "clinica-exame-marcar",
     nicho: "clinica",
     nome: "Exame · marcar o exame que foi pedido",
-    jornada: "Exame",
+    jornada: "Exam",
     resumo:
-      "Saiu o pedido de exame e o paciente ainda não marcou. O fluxo cobra por duas semanas e sai de cena.",
-    oQueDispara: "O negócio entrar na etapa do funil que você escolher.",
+      "The exam order went out and the patient still hasn't scheduled. The flow follows up for two weeks and then steps back.",
+    oQueDispara: "The deal enters the pipeline stage you choose.",
     pedeEtapa: true,
     handoffPolicy: "pause",
     gatilho: ({ stageId }) => ({
@@ -130,10 +130,10 @@ export const MODELOS_DE_CLINICA: readonly ModeloDeFollowup[] = [
     id: "clinica-cirurgia-decisao",
     nicho: "clinica",
     nome: "Cirurgia · acompanhar a decisão",
-    jornada: "Cirurgia",
+    jornada: "Surgery",
     resumo:
-      "Quem foi avaliado e não marcou não desistiu: está decidindo. O fluxo acompanha por quase três meses, sem pressionar.",
-    oQueDispara: "O negócio entrar na etapa do funil que você escolher.",
+      "Whoever was evaluated and didn't schedule hasn't given up: they're deciding. The flow follows up for nearly three months, without pressuring.",
+    oQueDispara: "The deal enters the pipeline stage you choose.",
     pedeEtapa: true,
     // `pause` também aqui: a decisão de uma cirurgia passa por conversa com
     // médico e família, e essa conversa é sempre humana. O fluxo espera.
@@ -180,10 +180,10 @@ export const MODELOS_DE_CLINICA: readonly ModeloDeFollowup[] = [
     id: "clinica-falta-remarcar",
     nicho: "clinica",
     nome: "Falta · remarcar quem não veio",
-    jornada: "Falta",
+    jornada: "Missing",
     resumo:
-      "A falta foi confirmada na agenda e o horário ficou vago. O fluxo oferece outra data em vez de deixar o paciente sumir.",
-    oQueDispara: "Alguém confirmar na agenda que o paciente não compareceu.",
+      "The no-show was confirmed on the calendar and the slot opened up. The flow offers another date instead of letting the patient disappear.",
+    oQueDispara: "Someone confirms on the calendar that the patient didn't show up.",
     pedeEtapa: false,
     handoffPolicy: "pause",
     gatilho: () => ({ kind: "appointment_no_show", cancel_on_reply: true }),

@@ -19,18 +19,18 @@ export function ModeloDaCampanhaNoDetalhe({ campanha }: { campanha: CampanhaDeta
     doCanal.data?.modelos.find((m) => m.name === nome && m.language === idioma) ?? null;
 
   if (!nome) {
-    return <p className="text-sm text-muted-foreground">{t("Nenhum modelo escolhido ainda.")}</p>;
+    return <p className="text-sm text-muted-foreground">{t("No template chosen yet.")}</p>;
   }
 
   return (
     <div className="space-y-2" data-testid="modelo-no-detalhe">
       <p className="text-sm">
-        {t("Modelo aprovado")}: <strong>{nome}</strong> ({idioma})
+        {t("Approved template")}: <strong>{nome}</strong> ({idioma})
         {modelo?.category ? ` · ${t(ROTULO_DA_CATEGORIA[modelo.category] ?? modelo.category)}` : ""}
       </p>
       {modelo && !modelo.aprovado && (
         <p className="text-sm text-warning-fg">
-          {t("Este modelo não está aprovado na plataforma agora")} ({modelo.status}).
+          {t("This template isn't approved on the platform right now")} ({modelo.status}).
         </p>
       )}
       {modelo && modelo.variaveis.length > 0 && (
@@ -40,7 +40,7 @@ export function ModeloDaCampanhaNoDetalhe({ campanha }: { campanha: CampanhaDeta
             return (
               <li key={v.chave}>
                 <span className="font-mono text-xs">{v.rotulo}</span> —{" "}
-                {f ? t(ROTULO_DA_ORIGEM[f.kind]) : t("sem origem")}
+                {f ? t(ROTULO_DA_ORIGEM[f.kind]) : t("no source")}
                 {f?.kind === "fixed"
                   ? `: ${f.value}`
                   : f?.kind === "lead_custom"

@@ -253,7 +253,7 @@ beforeEach(async () => {
 
 describe("a régua: outro turno já viu e respondeu a última mensagem do cliente?", () => {
   it("o caso medido — o turno anterior leu o 365 e respondeu: o job do 365 cala", async () => {
-    await inbound("Sim", T("02:39"));
+    await inbound("Yes", T("02:39"));
     await inbound("365,00 2x na semana", T("04:04"));
     await turnoTerminado({ vistoAte: T("04:04"), envio: { status: "accepted", em: T("04:26") } });
     expect(await m.regua.ultimaInboundJaRespondida(pool, alvo(crypto.randomUUID()))).toBe(true);
@@ -266,7 +266,7 @@ describe("a régua: outro turno já viu e respondeu a última mensagem do client
   });
 
   it("turno que leu ANTES de a mensagem chegar e enviou depois não cala o turno dela", async () => {
-    await inbound("Sim", T("02:39"));
+    await inbound("Yes", T("02:39"));
     await inbound("365,00 2x na semana", T("04:04"));
     // Viu só até o "Sim"; a resposta saiu depois do 365, mas sem tê-lo lido.
     await turnoTerminado({ vistoAte: T("02:39"), envio: { status: "accepted", em: T("04:26") } });
@@ -328,7 +328,7 @@ describe("a régua: outro turno já viu e respondeu a última mensagem do client
   });
 
   it("a anotação grava a inbound mais nova e não apaga outra chave do payload", async () => {
-    await inbound("Sim", T("02:39"));
+    await inbound("Yes", T("02:39"));
     await inbound("365,00 2x na semana", T("04:04"));
     await inbound("de outra conversa", T("04:30"), OUTRA_CONV);
     const jobId = await turnoTerminado({ vistoAte: null });
@@ -349,7 +349,7 @@ describe("a régua: outro turno já viu e respondeu a última mensagem do client
 
 describe("a porta: o handler real de inbound_turn", () => {
   it("não chama o modelo nem envia quando outro turno já respondeu à última mensagem", async () => {
-    await inbound("Sim", T("02:39"));
+    await inbound("Yes", T("02:39"));
     const msg365 = await inbound("365,00 2x na semana", T("04:04"));
     await turnoTerminado({ vistoAte: T("04:04"), envio: { status: "accepted", em: T("04:26") } });
 
@@ -360,7 +360,7 @@ describe("a porta: o handler real de inbound_turn", () => {
   });
 
   it("controle: sem resposta anterior, o turno roda e anota no próprio job o que viu", async () => {
-    await inbound("Sim", T("02:39"));
+    await inbound("Yes", T("02:39"));
     const msg365 = await inbound("365,00 2x na semana", T("04:04"));
     // Quem respondeu leu só até o "Sim": o 365 continua sem resposta.
     await turnoTerminado({ vistoAte: T("02:39"), envio: { status: "accepted", em: T("04:26") } });

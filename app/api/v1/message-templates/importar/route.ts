@@ -107,16 +107,16 @@ interface ResultadoDaAplicacao {
 function mensagemDoMotivo(motivo: MotivoDeRecusa): string {
   switch (motivo) {
     case "formato":
-      return "Este arquivo não é um blueprint do {marca}.";
+      return "This file isn't a {marca} blueprint.";
     case "versao":
-      return "Este blueprint é de outra versão do formato — esta instalação lê a versão 1.";
+      return "This blueprint is from another version of the format — this installation reads version 1.";
     case "tipo":
-      return "Este blueprint não é de respostas rápidas.";
+      return "This blueprint isn't for quick replies.";
     case "itens":
       // A quantidade entra na frase: o schema recusa lista vazia e lista acima
       // do teto pelo MESMO motivo `itens`, e quem tem 201 respostas precisa ler
       // o limite, não procurar um título longo que não existe.
-      return "O arquivo tem itens inválidos: confira a quantidade (de 1 a 200), o título (até 80), o corpo (até 4096) e o atalho (até 40).";
+      return "The file has invalid items: check the quantity (from 1 to 200), the title (up to 80), the body (up to 4096) and the shortcut (up to 40).";
   }
 }
 
@@ -137,7 +137,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const corpo = await lerCorpoComTeto(req, TAMANHO_MAXIMO, {
     requestId,
     idioma: authz.user.idioma,
-    acimaDoTeto: t("O arquivo passa de 2 MB."),
+    acimaDoTeto: t("The file is over 2 MB."),
   });
   if (!corpo.ok) return corpo.response;
   const texto = await corpo.corpo.text();
@@ -146,7 +146,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   try {
     bruto = JSON.parse(texto);
   } catch {
-    return fail("invalid_request", t("O arquivo não é um JSON válido."), 400, { requestId });
+    return fail("invalid_request", t("The file isn't valid JSON."), 400, { requestId });
   }
 
   const lido = lerBlueprintDeRespostasRapidas(bruto);
@@ -177,7 +177,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     return fail(
       "validation_failed",
       t(
-        "Este arquivo só tem respostas de áudio, e o blueprint não leva o arquivo de mídia. Nada foi aplicado.",
+        "This file only has audio replies, and the blueprint doesn't carry the media file. Nothing was applied.",
       ),
       422,
       { requestId, details: { sem_texto: semTexto } },
@@ -201,7 +201,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   );
 
   if (erroDaAplicacao) {
-    return fail("internal_error", t("Erro ao aplicar o blueprint."), 500, { requestId });
+    return fail("internal_error", t("Error applying the blueprint."), 500, { requestId });
   }
 
   const resultado = data as Partial<ResultadoDaAplicacao> | null;
@@ -209,7 +209,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     return fail(
       "state_conflict",
       t(
-        "Esta organização já tem respostas rápidas compartilhadas. O blueprint só é aplicado onde não há nenhuma — substituir ou mesclar ainda não é uma decisão tomada.",
+        "This organization already has shared quick replies. The blueprint is only applied where there are none — replacing or merging isn't a decision that's been made yet.",
       ),
       409,
       { requestId },

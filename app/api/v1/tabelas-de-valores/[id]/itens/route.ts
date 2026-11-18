@@ -57,7 +57,7 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
     Object.fromEntries(new URL(req.url).searchParams),
   );
   if (!filtro.success)
-    return fail("validation_failed", t("Parâmetros inválidos."), 422, {
+    return fail("validation_failed", t("Invalid parameters."), 422, {
       requestId,
       headers,
       details: filtro.error.flatten().fieldErrors as Record<string, unknown>,
@@ -66,12 +66,12 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
   const pool = getRequestPool();
   const org = authz.org.orgId;
   const tabela = await buscarTabelaDeValores(pool, org, tabelaId);
-  if (!tabela) return fail("not_found", t("Tabela de valores não encontrada."), 404, { requestId, headers });
+  if (!tabela) return fail("not_found", t("Price table not found."), 404, { requestId, headers });
 
   if (filtro.data.codigo) {
     const item = await lerItemPorCodigo(pool, org, tabelaId, filtro.data.codigo);
     if (!item)
-      return fail("not_found", t("Procedimento não encontrado nesta tabela."), 404, {
+      return fail("not_found", t("Procedure not found in this table."), 404, {
         requestId,
         headers,
       });

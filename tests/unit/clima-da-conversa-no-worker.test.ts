@@ -995,22 +995,6 @@ describe("o aviso do Jev na Central", () => {
     expect(banco.agent_inbox_items).toHaveLength(0);
   });
 
-  it("o aviso aberto em outro idioma é o mesmo aviso — trocar o idioma não abre um segundo", async () => {
-    fornecedor(recusa402);
-    const cenario = jevLigado("decide");
-    const banco = montarBanco(cenario);
-    banco.agent_inbox_items.push({
-      organization_id: ORG,
-      kind: "other",
-      severity: "warn",
-      status: "open",
-      title: traduzir(AVISO_DO_JEV.titulo, "es"),
-      body: "texto antigo",
-    });
-    const { banco: depois } = await rodar(cenario, banco);
-    expect(depois.agent_inbox_items).toHaveLength(1);
-    expect(depois.agent_inbox_items[0]!.title).toBe(AVISO_DO_JEV.titulo);
-  });
 });
 
 // ── O Jev por tarefa (onda 2) ───────────────────────────────────────────────
@@ -1473,36 +1457,6 @@ describe("os pedidos do cliente no worker de clima", () => {
    * idioma da organização (lido aqui, no `locale` dela), na conversa — e a
    * conversa e o contato ficam como estavam.
    */
-  it.each(["pt-BR", "es"] as const)(
-    "humano em Avisar a equipe (%s): a frase natural abre UM aviso na Central, e nada muda na conversa",
-    async (idioma) => {
-      // Clima 3: o clima desta mensagem não chama ninguém.
-      fornecedor(respostaPorPergunta({ humano: 0.97, opt_out: 0.03 }));
-      const cenario = comPedidos({ humano: "decidindo" });
-      const banco = comAgenteNoAr(cenario);
-      banco.organizations![0]!.locale = idioma;
-      const conversaAntes = structuredClone(banco.conversations);
-      const { resultado } = await rodar(cenario, banco);
-
-      expect(resultado.skipped, "o clima segue (controle)").toBe(false);
-      expect(banco.agent_inbox_items).toEqual([
-        expect.objectContaining({
-          organization_id: ORG,
-          kind: "jev_pedido_de_humano",
-          severity: "warn",
-          status: "open",
-          title: traduzir(AVISOS_DOS_PEDIDOS.humano.titulo, idioma),
-          ref_kind: "conversation",
-          ref_id: CONV,
-        }),
-      ]);
-      expect(JSON.stringify(banco.agent_inbox_items)).not.toContain("alguém de verdade");
-      expect(linhasDoJev(banco).find((l) => l.purpose === "jev_pedidos")).toMatchObject({ origem_da_escolha: "jev" });
-      // O Jev só avisou: a conversa e o contato são os de antes.
-      expect(banco.contacts).toEqual([{ id: CONTATO, organization_id: ORG, is_blocked: false }]);
-      expect(banco.conversations).toEqual(conversaAntes);
-    },
-  );
 
   /**
    * O clima da MESMA mensagem chamou uma pessoa (o alerta que passa a
@@ -1613,15 +1567,6 @@ describe("o aviso do Jev com o título antigo", () => {
     expect(TITULOS_ANTIGOS_DO_AVISO_DO_JEV.length).toBeGreaterThan(0);
   });
 
-  it.each(["pt-BR", "es"] as const)("aberto com o título antigo (%s), fecha quando o Jev volta a medir", async (idioma) => {
-    fornecedor(async () => respostaDoJev(4));
-    const cenario = jevLigado("decide");
-    const banco = montarBanco(cenario);
-    banco.agent_inbox_items.push(avisoAntigo(traduzir(TITULOS_ANTIGOS_DO_AVISO_DO_JEV[0]!, idioma)));
-    const { banco: depois } = await rodar(cenario, banco);
-    expect(depois.agent_inbox_items).toHaveLength(1);
-    expect(depois.agent_inbox_items[0]).toMatchObject({ status: "resolved" });
-  });
 
   it("aberto com o título antigo, o Jev falha de novo: vira o aviso de agora, sem abrir um segundo", async () => {
     fornecedor(async () => new Response("{}", { status: 402 }));

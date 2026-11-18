@@ -109,7 +109,7 @@ const RECURSOS = [
   {
     id: TEXTO_ID,
     title: "Boas vindas",
-    body: "Oi {{primeiro_nome}}, tudo bem?",
+    body: "Hi {{primeiro_nome}}, how are you?",
     shortcut: null,
     owner_user_id: null,
     midias: [],
@@ -188,13 +188,13 @@ beforeEach(() => {
 
 describe("cadastro (#3009): o caso novo é aceito, o vazio é recusado com motivo", () => {
   const nomear = (titulo: string) =>
-    fireEvent.change(screen.getByLabelText("Título"), { target: { value: titulo } });
-  const submeter = () => fireEvent.submit(screen.getByLabelText("Título").closest("form")!);
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: titulo } });
+  const submeter = () => fireEvent.submit(screen.getByLabelText("Title").closest("form")!);
 
   it("texto + imagem + áudio: aceito, e o POST leva o corpo e os dois arquivos sobem", async () => {
     renderFormulario();
     nomear("Tabela e áudio");
-    fireEvent.change(screen.getByLabelText("Mensagem"), {
+    fireEvent.change(screen.getByLabelText("Message"), {
       target: { value: "Olha a tabela e o áudio" },
     });
     fireEvent.change(document.getElementById("tpl-midias")!, {
@@ -326,18 +326,18 @@ describe("envio (#3009): combinada vai para a fila e sai pelo caminho de sempre"
     // a imagem é a capa (com prévia) e o áudio vem em seguida, como um item da
     // fila (é um botão de remover por anexo, então dois botões = duas mídias).
     expect(within(fila).getByRole("img")).toBeInTheDocument();
-    expect(within(fila).getAllByRole("button", { name: "Remover imagem" })).toHaveLength(2);
+    expect(within(fila).getAllByRole("button", { name: "Remove image" })).toHaveLength(2);
     expect(h.fetch).toHaveBeenCalledWith(`/api/v1/message-templates/${COMBINADA_ID}/midias/0`);
     expect(h.fetch).toHaveBeenCalledWith(`/api/v1/message-templates/${COMBINADA_ID}/midias/1`);
     // O corpo virou LEGENDA (não pode estar nos dois lugares: sairia duplicado).
-    expect(within(fila).getByLabelText("Legenda")).toHaveValue("Olha os dois, Ana");
+    expect(within(fila).getByLabelText("Caption")).toHaveValue("Olha os dois, Ana");
     expect(screen.getByLabelText(/mensagem/i)).toHaveValue("");
     // Escolher não envia — quem decide é o operador.
     expect(h.enviar).not.toHaveBeenCalled();
 
     // O ENVIO de verdade: cada anexo pelo caminho de sempre, e a legenda só no
     // primeiro que a aceita (imagem sim, áudio não — #3151).
-    fireEvent.click(within(fila).getByRole("button", { name: "Enviar" }));
+    fireEvent.click(within(fila).getByRole("button", { name: "Send" }));
     await waitFor(() => expect(h.enviar).toHaveBeenCalledTimes(2));
     expect(h.enviar.mock.calls.map((chamada) => chamada[0])).toEqual([
       expect.objectContaining({

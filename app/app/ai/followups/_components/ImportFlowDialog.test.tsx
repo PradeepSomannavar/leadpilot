@@ -42,10 +42,10 @@ async function colaEImporta(texto: string) {
   const user = userEvent.setup({ delay: null });
   montar();
   // `fireEvent.change` e não `user.type`: o userEvent interpreta `{` como tecla especial.
-  fireEvent.change(screen.getByLabelText("Ou cole o conteúdo do arquivo"), {
+  fireEvent.change(screen.getByLabelText("Or paste the file contents"), {
     target: { value: texto },
   });
-  await user.click(screen.getByRole("button", { name: "Importar" }));
+  await user.click(screen.getByRole("button", { name: "Import" }));
 }
 
 describe("ImportFlowDialog", () => {
@@ -65,7 +65,7 @@ describe("ImportFlowDialog", () => {
           "invalid_flow_file",
           { problemas: ["flow.graph.nodes.1.config.duration_ms: muito pequeno"] },
           "r1",
-          "O arquivo não é um fluxo válido. Confira os itens abaixo e tente de novo.",
+          "The file is not a valid flow. Check the items below and try again.",
         ),
       ),
     );
@@ -83,22 +83,22 @@ describe("ImportFlowDialog", () => {
           {
             codigo: "etapa_nao_encontrada",
             bloqueia: true,
-            no: { id: "m1", label: "Mover" },
+            no: { id: "m1", label: "Move" },
             referencia: "Proposta · Vendas",
           },
-          { codigo: "responsavel_trocado", bloqueia: false, no: { id: "t1", label: "Ligar" } },
+          { codigo: "responsavel_trocado", bloqueia: false, no: { id: "t1", label: "Turn on" } },
         ],
       }),
     );
     await colaEImporta('{"flow":{}}');
     expect(await screen.findByText("Retomada (importado)")).toBeInTheDocument();
-    expect(screen.getByText("Resolva antes de publicar:")).toBeInTheDocument();
+    expect(screen.getByText("Fix before publishing:")).toBeInTheDocument();
     expect(screen.getByText(/«Mover»: a etapa não existe nesta conta/)).toHaveTextContent(
       "(Proposta · Vendas)",
     );
-    expect(screen.getByText("Ajustado automaticamente:")).toBeInTheDocument();
+    expect(screen.getByText("Adjusted automatically:")).toBeInTheDocument();
     expect(screen.getByText(/«Ligar»: a pessoa da tarefa não é desta conta/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Abrir o fluxo" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Open the flow" })).toHaveAttribute(
       "href",
       "/app/ai/followups/f1",
     );
@@ -107,11 +107,11 @@ describe("ImportFlowDialog", () => {
   it("nome digitado vai junto; em branco, não manda o campo", async () => {
     const user = userEvent.setup({ delay: null });
     montar();
-    fireEvent.change(screen.getByLabelText("Ou cole o conteúdo do arquivo"), {
+    fireEvent.change(screen.getByLabelText("Or paste the file contents"), {
       target: { value: '{"a":1}' },
     });
-    await user.type(screen.getByLabelText("Nome (opcional)"), "Clínica B");
-    await user.click(screen.getByRole("button", { name: "Importar" }));
+    await user.type(screen.getByLabelText("Name (optional)"), "Clínica B");
+    await user.click(screen.getByRole("button", { name: "Import" }));
     expect(importar.mock.calls[0]![0]).toEqual({ file: { a: 1 }, name: "Clínica B" });
   });
 });

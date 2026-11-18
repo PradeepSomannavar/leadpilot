@@ -72,12 +72,12 @@ export function DialogoDeNovaEtiqueta({
     >
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{t("Adicionar tag")}</DialogTitle>
+          <DialogTitle>{t("Add tag")}</DialogTitle>
         </DialogHeader>
 
         <div className="flex flex-col gap-3">
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            <span>{t("Prévia:")}</span>
+            <span>{t("Preview:")}</span>
             {/* `null` força a prévia sem cor; `undefined` cairia no tom do vocabulário. */}
             <ChipDeEtiqueta tag={tag} cor={tom} />
           </div>
@@ -111,23 +111,23 @@ export function DialogoDeNovaEtiqueta({
               disabled={disabled}
               onClick={() => setTom(null)}
             >
-              {t("Sem cor")}
+              {t("No color")}
             </Button>
           </div>
         </div>
 
         <DialogFooter className="pt-2">
           <Button type="button" size="sm" variant="outline" onClick={onFechar} disabled={disabled}>
-            {t("Cancelar")}
+            {t("Cancel")}
           </Button>
           <Button
             type="button"
             size="sm"
             onClick={() => onConfirmar(tom)}
             disabled={disabled}
-            aria-label={t("Adicionar tag")}
+            aria-label={t("Add tag")}
           >
-            {t("Adicionar tag")}
+            {t("Add tag")}
           </Button>
         </DialogFooter>
       </DialogContent>

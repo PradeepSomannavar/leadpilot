@@ -62,24 +62,24 @@ export function TrechosDoMaterialDialog({ sourceId, nome, aberto, onFechar }: Pr
       <DialogContent className="flex max-h-[85vh] flex-col sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>
-            {t("O que o agente aprendeu de")} “{nome}”
+            {t("What the agent learned from")} “{nome}”
           </DialogTitle>
           <DialogDescription>
             {t(
-              "São estes os trechos que ele procura antes de responder. Quando ele erra sobre este assunto, é aqui que se vê o porquê.",
+              "These are the passages it looks up before answering. When it gets something wrong about this topic, this is where you can see why.",
             )}
           </DialogDescription>
         </DialogHeader>
 
         <div className="max-h-[60vh] space-y-3 overflow-y-auto" data-testid="material-trechos-lista">
-          {isLoading ? <p className="text-sm text-text-muted">{t("Carregando…")}</p> : null}
+          {isLoading ? <p className="text-sm text-text-muted">{t("Loading…")}</p> : null}
           {isError ? (
-            <p className="text-sm text-error-fg">{t("Não consegui ler os trechos agora.")}</p>
+            <p className="text-sm text-error-fg">{t("Couldn't read the passages right now.")}</p>
           ) : null}
           {data && data.trechos.length === 0 ? (
             <p className="text-sm text-text-muted">
               {t(
-                "Este material ainda não foi preparado — não há trecho nenhum para o agente encontrar.",
+                "This material hasn't been prepared yet — there's no passage for the agent to find.",
               )}
             </p>
           ) : null}
@@ -88,7 +88,7 @@ export function TrechosDoMaterialDialog({ sourceId, nome, aberto, onFechar }: Pr
             <div key={trecho.id} className="rounded-md border border-border bg-surface p-3">
               <div className="mb-1 flex items-center justify-between text-xs text-text-muted">
                 <span>
-                  {t("Trecho")} {trecho.position + 1}
+                  {t("Snippet")} {trecho.position + 1}
                 </span>
                 <span>
                   {trecho.token_count} {t("tokens")}
@@ -99,9 +99,9 @@ export function TrechosDoMaterialDialog({ sourceId, nome, aberto, onFechar }: Pr
           ))}
           {data?.truncado ? (
             <p className="text-xs text-text-muted">
-              {t("Mostrando os primeiros trechos de")} {data.total}.{" "}
+              {t("Showing the first passages of")} {data.total}.{" "}
               {t(
-                "Uma tela não folheia mil pedaços — o restante está no acervo e o agente alcança todos.",
+                "A screen can't page through a thousand snippets — the rest is in the library, and the agent can reach all of them.",
               )}
             </p>
           ) : null}

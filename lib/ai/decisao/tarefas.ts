@@ -138,18 +138,18 @@ export const TAREFA_DO_CLIMA = {
   alcance: "mensagem",
   familia: "substitui",
   // A IA de sempre só é chamada quando o Jev falha (`workers/ai-sentiment-worker.ts`).
-  aoDecidir: "O Jev mede primeiro; a sua IA de sempre só entra se ele não responder.",
-  aoDecidirNoPonto: "O Jev mede primeiro; o modelo abaixo é a reserva.",
+  aoDecidir: "Jev measures first; your usual AI only steps in if it doesn’t respond.",
+  aoDecidirNoPonto: "Jev measures first; the model below is the backup.",
   aoConfirmarDecidir:
-    "A partir de agora é o Jev que percebe o cliente irritado e chama uma pessoa; a sua IA de sempre só entra se ele falhar.",
+    "From now on, it’s Jev that notices the upset client and calls a person; your usual AI only steps in if it fails.",
   // A régua do clima é o corte da passagem para humano (`app/api/v1/ai/jev/route.ts`).
   concordancia: {
-    antes: "dias, o Jev e a sua IA de sempre chegaram à mesma conclusão em",
-    depois: "mensagens — os dois chamariam, ou não, uma pessoa para a conversa.",
+    antes: "days, Jev and your usual AI reached the same conclusion in",
+    depois: "messages — both would call, or not, a person to the conversation.",
   },
-  rotulo: "Medir o clima da conversa",
+  rotulo: "Measure the conversation's mood",
   oQueFaz:
-    "Percebe, geralmente em menos de um segundo, se o cliente está irritado — e avisa para passar a conversa a uma pessoa.",
+    "Detects, usually in under a second, whether the client is upset — and flags it to hand the conversation to a person.",
 } as const satisfies TarefaDoJev;
 
 /**
@@ -168,21 +168,21 @@ export const TAREFA_DA_MANIPULACAO = {
   // Sem "a sua IA segue decidindo" ao lado do selo "Decide": o verbo era o
   // mesmo para os dois, e o leigo não sabia o que tinha ligado.
   aoDecidir:
-    "O alerta do Jev passa a contar junto com o da sua IA de sempre: vale o mais forte dos dois, e o Jev nunca apaga o dela.",
-  aoDecidirNoPonto: "O modelo abaixo decide; o Jev soma o sinal dele, sem nunca apagar o do modelo.",
-  aoConfirmarDecidir: "O alerta do Jev passa a somar ao da sua IA — ele nunca apaga um alerta dela.",
+    "Jev’s alert now counts alongside your usual AI’s: the stronger of the two counts, and Jev never clears its.",
+  aoDecidirNoPonto: "The model below decides; Jev adds its signal, without ever clearing the model’s.",
+  aoConfirmarDecidir: "Jev’s alert now adds to your AI’s — it never clears an alert from it.",
   // A régua é o nível exato (nenhum, leve, forte) — e o cartão mostra junto
   // quantas vezes só o Jev daria o forte, que é o que decidir muda.
   concordancia: {
-    antes: "dias, o Jev e a sua IA de sempre deram o mesmo alerta (nenhum, leve ou forte) em",
-    depois: "mensagens.",
+    antes: "days, Jev and your usual AI gave the same alert (none, mild, or strong) in",
+    depois: "messages.",
   },
   camada: "jailbreak",
   // O nome do ponto ("Barrar…") é o do classificador; o Jev não barra nada —
   // percebe e soma o sinal. Dizer "barrar" ao leigo prometeria um bloqueio.
-  rotulo: "Perceber tentativa de manipulação",
+  rotulo: "Detect manipulation attempts",
   oQueFaz:
-    "Percebe, na mensagem do cliente, quem tenta enganar o agente para ele fugir das suas regras — e soma esse sinal ao da sua IA de sempre, sem nunca apagá-lo.",
+    "Detects, in the client's message, who's trying to trick the agent into breaking its rules — and adds that signal to your regular AI's, without ever overriding it.",
 } as const satisfies TarefaDoJev;
 
 /**
@@ -193,13 +193,13 @@ export const TAREFA_DA_MANIPULACAO = {
  * nunca o Jev (R2). Só roda onde há um roteador ativo: sem ele o turno não
  * classifica nada (`tarefaSemRoteador`).
  */
-export const ROTEADOR_SOB_DEMANDA = "O Jev escolhe primeiro. A IA de sempre só entra em caso de falha, baixa confiança ou intenção inválida.";
+export const ROTEADOR_SOB_DEMANDA = "Jev chooses first. The usual AI only steps in on failure, low confidence or an invalid intent.";
 /**
  * Por que o Jev não roteia sozinho nesta empresa (decisão B do doc 89, R2 do
  * DEC-012): a mesma frase na recusa do PATCH e no cartão.
  */
 export const ROTEADOR_SOB_DEMANDA_SEM_IA =
-  "Sem a sua IA de sempre, o Jev não escolhe o agente sozinho: é ela que cobre quando ele falha ou fica em dúvida. Cadastre uma chave de IA em Agentes IA › Credenciais para usar este modo. Até lá, vale a comparação.";
+  "Without your usual AI, Jev doesn't choose the agent on its own: the usual AI covers when Jev fails or is unsure. Add an AI key in AI Agents › Credentials to use this mode. Until then, comparison applies.";
 
 export const TAREFA_DO_ROTEADOR = {
   id: "roteador",
@@ -213,19 +213,19 @@ export const TAREFA_DO_ROTEADOR = {
   // "Agente de fallback" é o nome do campo na tela do roteador: "o de reserva
   // do roteador" não levava o leigo ao campo que ele precisa conferir.
   aoDecidir:
-    "A sua IA de sempre continua sendo perguntada a cada mensagem, ao mesmo tempo que o Jev, e continua custando: vale a escolha do Jev, e a dela entra quando ele não responde. Sem a resposta da sua IA de sempre, vale o agente de antes ou o “Agente de fallback” do roteador — nunca só o Jev.",
+    "Your usual AI keeps being asked on every message, at the same time as Jev, and keeps costing: Jev’s choice counts, and its choice steps in when Jev doesn’t respond. Without your usual AI’s response, the previous agent or the router’s “Fallback agent” counts — never Jev alone.",
   aoDecidirNoPonto:
-    "Vale a escolha do Jev, mas o modelo abaixo continua sendo chamado a cada mensagem: é a reserva quando o Jev não responde, e sem ele o Jev não escolhe sozinho.",
+    "Jev’s choice counts, but the model below keeps being called on every message: it’s the backup when Jev doesn’t respond, and without it Jev doesn’t choose alone.",
   aoConfirmarDecidir:
-    "É o Jev que escolhe o agente de cada mensagem; a sua IA de sempre continua sendo perguntada ao mesmo tempo e assume se ele falhar.",
+    "It’s Jev that chooses the agent for each message; your usual AI keeps being asked at the same time and takes over if it fails.",
   // A régua é o MESMO AGENTE FINAL (`./roteador.ts`), não a mesma intenção.
   concordancia: {
-    antes: "dias, o Jev e a sua IA de sempre levariam o cliente ao mesmo agente em",
-    depois: "mensagens.",
+    antes: "days, Jev and your usual AI would have taken the client to the same agent in",
+    depois: "messages.",
   },
-  rotulo: "Escolher qual agente atende",
+  rotulo: "Choose which agent handles it",
   oQueFaz:
-    "Lê a última mensagem do cliente, sozinha, e escolhe entre as intenções do seu roteador qual agente deve atender.",
+    "Reads the client's last message on its own, and chooses which agent should handle it among your router's intents.",
 } as const satisfies TarefaDoJev;
 
 /**
@@ -240,19 +240,19 @@ export const TAREFA_DO_PEDIDO_DE_HUMANO = {
   alcance: "mensagem",
   familia: "cascata",
   aoDecidir:
-    "Quando o Jev percebe um pedido para falar com uma pessoa que a regra não pegou, ele abre um aviso na Central para alguém da equipe decidir. Ele nunca passa a conversa sozinho.",
+    "When Jev detects a request to talk to a person that the rule missed, it opens a notice in the Notification center for someone on the team to decide. It never hands off the conversation by itself.",
   aoConfirmarDecidir:
-    "Quando o Jev perceber um pedido para falar com uma pessoa que a regra não pegou, ele abre um aviso na Central para alguém da equipe decidir. Ele nunca passa a conversa sozinho.",
+    "When Jev detects a request to talk to a person that the rule missed, it will open a notice in the Notification center for someone on the team to decide. It never hands off the conversation by itself.",
   percebidos: {
     nenhuma:
-      "Nos últimos {dias} dias, o Jev ainda não percebeu nenhuma mensagem pedindo para falar com uma pessoa em que a regra de hoje não reconheceu o pedido.",
-    uma: "Nos últimos {dias} dias, o Jev percebeu {n} mensagem pedindo para falar com uma pessoa em que a regra de hoje não reconheceu o pedido.",
+      "In the last {dias} days, Jev hasn't yet detected any message asking to talk to a person in which today's rule didn't recognize the request.",
+    uma: "In the last {dias} days, Jev detected {n} message asking to talk to a person in which today's rule didn't recognize the request.",
     varias:
-      "Nos últimos {dias} dias, o Jev percebeu {n} mensagens pedindo para falar com uma pessoa em que a regra de hoje não reconheceu o pedido.",
+      "In the last {dias} days, Jev detected {n} messages asking to talk to a person in which today's rule didn't recognize the request.",
   },
-  rotulo: "Perceber pedido para falar com uma pessoa",
+  rotulo: "Detect requests to talk to a person",
   oQueFaz:
-    "Lê a mensagem do cliente, sozinha, quando a regra de hoje não viu nela um pedido para falar com uma pessoa — e conta as mensagens com esse pedido que ela não reconheceu. Ele nunca passa a conversa sozinho.",
+    "Reads the client's message, on its own, when today's rule didn't see a request to talk to a person in it — and counts the messages with that request that the rule didn't recognize. It never hands off the conversation by itself.",
 } as const satisfies TarefaDoJev;
 
 /**
@@ -267,19 +267,19 @@ export const TAREFA_DO_PEDIDO_PARA_PARAR = {
   alcance: "mensagem",
   familia: "cascata",
   aoDecidir:
-    "Quando o Jev percebe um pedido para parar de receber mensagens que a regra não pegou, ele abre um aviso na Central para alguém da equipe conferir. Quem bloqueia o contato é só a regra de hoje, quando o próprio cliente manda PARAR: o Jev nunca bloqueia ninguém.",
+    "When Jev detects a request to stop receiving messages that the rule missed, it opens a notice in the Notification center for someone on the team to check. Only today's rule blocks the contact, when the client themselves sends STOP: Jev never blocks anyone.",
   aoConfirmarDecidir:
-    "Quando o Jev perceber um pedido para parar de receber mensagens que a regra não pegou, ele abre um aviso na Central para alguém da equipe conferir. Quem bloqueia o contato é só a regra de hoje, quando o próprio cliente manda PARAR: o Jev nunca bloqueia ninguém.",
+    "When Jev detects a request to stop receiving messages that the rule missed, it will open a notice in the Notification center for someone on the team to check. Only today's rule blocks the contact, when the client themselves sends STOP: Jev never blocks anyone.",
   percebidos: {
     nenhuma:
-      "Nos últimos {dias} dias, o Jev ainda não percebeu nenhuma mensagem pedindo para parar de receber mensagens em que a regra de hoje não reconheceu o pedido.",
-    uma: "Nos últimos {dias} dias, o Jev percebeu {n} mensagem pedindo para parar de receber mensagens em que a regra de hoje não reconheceu o pedido.",
+      "In the last {dias} days, Jev hasn't yet detected any message asking to stop receiving messages in which today's rule didn't recognize the request.",
+    uma: "In the last {dias} days, Jev detected {n} message asking to stop receiving messages in which today's rule didn't recognize the request.",
     varias:
-      "Nos últimos {dias} dias, o Jev percebeu {n} mensagens pedindo para parar de receber mensagens em que a regra de hoje não reconheceu o pedido.",
+      "In the last {dias} days, Jev detected {n} messages asking to stop receiving messages in which today's rule didn't recognize the request.",
   },
-  rotulo: "Perceber pedido para parar de receber mensagens",
+  rotulo: "Detect requests to stop receiving messages",
   oQueFaz:
-    "Lê a mensagem do cliente, sozinha, quando a regra de hoje não viu nela um pedido para parar de receber mensagens — e conta as mensagens com esse pedido que ela não reconheceu. Quem bloqueia o contato é só a regra de hoje, quando o próprio cliente manda PARAR.",
+    "Reads the client's message, on its own, when today's rule didn't see a request to stop receiving messages in it — and counts the messages with that request that the rule didn't recognize. Only today's rule blocks the contact, when the client themselves sends STOP.",
 } as const satisfies TarefaDoJev;
 
 /**
@@ -302,17 +302,17 @@ export const TAREFA_DO_FOLLOWUP = {
   alcance: "mensagem",
   familia: "substitui",
   soObserva:
-    "Nesta versão, o Jev só observa esta tarefa: quem escolhe a saída do fluxo é sempre a sua IA de sempre, e não há como deixar o Jev decidir. A saída escolhida muda o caminho do cliente no fluxo, então primeiro se mede, com respostas de verdade, o quanto os dois concordam.",
+    "In this version, Jev only observes this task: the flow output is always chosen by your usual AI, and there is no way to let Jev decide. The chosen output changes the client's path through the flow, so first we measure, with real replies, how often the two agree.",
   // A régua é a MESMA SAÍDA: a classe dele contra a da IA de sempre, ao pé da letra.
   concordancia: {
-    antes: "dias, o Jev e a sua IA de sempre puseram a resposta do cliente na mesma saída do fluxo em",
+    antes: "days, Jev and your usual AI put the client's reply in the same flow output in",
     // "mensagens", como no "Ainda não há mensagens medidas" do mesmo lugar: a
     // unidade não muda entre o cartão vazio e o com número.
-    depois: "mensagens.",
+    depois: "messages.",
   },
-  rotulo: "Ler a resposta ao follow-up",
+  rotulo: "Read the follow-up reply",
   oQueFaz:
-    "Lê a resposta do cliente à mensagem do follow-up, sozinha, e diz em qual das saídas que você criou no fluxo ela se encaixa.",
+    "Reads the client's reply to the follow-up message, on its own, and says which of the outputs you created in the flow it fits.",
 } as const satisfies TarefaDoJev;
 
 /**
@@ -338,16 +338,16 @@ export const TAREFA_DA_CONFERENCIA_DE_CAMPO = {
   alcance: "conversa",
   familia: "novo",
   aoDecidir:
-    "O Jev confere, nas mensagens que o cliente deixou sem resposta neste turno, se foi ele quem disse o valor do campo. O valor que ele não disse deixa de ser gravado e o assistente é mandado perguntar para ele; os outros campos da mesma chamada seguem gravando.",
+    "Jev checks, in the messages the client left unanswered in this turn, whether the client gave the field's value. A value the client didn't give is not saved and the assistant is told to ask for it; the other fields in the same call keep being saved.",
   aoConfirmarDecidir:
-    "Antes de a IA gravar um campo personalizado do negócio, o Jev vai conferir nas mensagens do cliente se foi ele quem informou aquele valor. Ele não disse: o campo não é gravado e a IA pergunta ao cliente.",
+    "Before the AI saves a deal custom field, Jev will check the client's messages to see whether the client gave that value. If not, the field is not saved and the AI asks the client.",
   concordancia: {
-    antes: "dias, o Jev e o jeito de hoje deram o mesmo destino a",
-    depois: "campos do negócio.",
+    antes: "days, Jev and the current behavior gave the same outcome to",
+    depois: "deal fields.",
   },
-  rotulo: "Conferir o campo antes de a IA gravar",
+  rotulo: "Check the field before the AI saves it",
   oQueFaz:
-    "Lê o que o cliente disse nas mensagens ainda sem resposta do turno e confere se o valor que a IA quer gravar no campo personalizado do negócio foi ele quem informou.",
+    "Reads what the client said in the turn's still-unanswered messages and checks whether the value the AI wants to save in the deal's custom field was given by the client.",
 } as const satisfies TarefaDoJev;
 
 /**
@@ -364,19 +364,19 @@ export const TAREFA_DA_URGENCIA = {
   alcance: "mensagem",
   familia: "cascata",
   aoDecidir:
-    "Quando o Jev percebe, numa mensagem represada pelo teto de envio, um risco à segurança ou à saúde que a regra de urgência não reconheceu, ele abre um aviso na Central, com o alerta crítico que a regra abriria, para alguém da equipe responder na hora. Ele nunca passa a conversa nem responde ao cliente.",
+    "When Jev detects, in a message held by the sending cap, a safety or health risk that the urgency rule didn't recognize, it opens an alert in the Center, with the critical alert the rule would have opened, so someone on the team can reply right away. It never hands off the conversation or replies to the customer.",
   aoConfirmarDecidir:
-    "Quando o Jev perceber, numa mensagem represada pelo teto de envio, um risco à segurança ou à saúde que a regra de urgência não reconheceu, ele abre um aviso na Central, com o alerta crítico que a regra abriria, para alguém da equipe responder na hora. Ele nunca passa a conversa nem responde ao cliente.",
+    "When Jev detects, in a message held by the sending cap, a safety or health risk that the urgency rule didn't recognize, it opens an alert in the Center, with the critical alert the rule would have opened, so someone on the team can reply right away. It never hands off the conversation or replies to the customer.",
   percebidos: {
     nenhuma:
-      "Nos últimos {dias} dias, o Jev ainda não percebeu nenhuma mensagem represada pelo teto de envio com um risco que a regra de urgência de hoje não reconheceu.",
-    uma: "Nos últimos {dias} dias, o Jev percebeu {n} mensagem represada pelo teto de envio com um risco que a regra de urgência de hoje não reconheceu.",
+      "In the last {dias} days, Jev hasn't detected any message held by the sending cap with a risk that today's urgency rule didn't recognize.",
+    uma: "In the last {dias} days, Jev detected {n} message held by the sending cap with a risk that today's urgency rule didn't recognize.",
     varias:
-      "Nos últimos {dias} dias, o Jev percebeu {n} mensagens represadas pelo teto de envio com um risco que a regra de urgência de hoje não reconheceu.",
+      "In the last {dias} days, Jev detected {n} messages held by the sending cap with a risk that today's urgency rule didn't recognize.",
   },
-  rotulo: "Perceber risco de segurança numa mensagem represada",
+  rotulo: "Detect a safety risk in a held message",
   oQueFaz:
-    "Lê a última mensagem do cliente quando o teto de envio adiou a resposta, só se a regra de urgência de hoje não viu nela um risco à segurança ou à saúde — e conta as mensagens com esse risco que ela não reconheceu. Ele nunca passa a conversa nem responde.",
+    "Reads the customer's last message when the sending cap delayed the reply, only if today's urgency rule didn't see a safety or health risk in it — and counts the messages with that risk it didn't recognize. It never hands off the conversation or replies.",
 } as const satisfies TarefaDoJev;
 
 /**
@@ -391,9 +391,9 @@ export const TAREFA_DA_URGENCIA = {
  */
 export const AFIRMACAO_DE_FATO = {
   purpose: "afirmacao_de_fato",
-  rotulo: "Conferir afirmações de fato na resposta",
-  porQue: "O Jev foi perguntado se o que a resposta afirma sobre o negócio está escrito nas evidências consultadas neste turno.",
-  porQueNaFalha: "O Jev não respondeu: a mensagem foi como estava, sem a conferência de fato.",
+  rotulo: "Check factual claims in the reply",
+  porQue: "Jev was asked whether what the reply says about the business is written in the evidence consulted in this turn.",
+  porQueNaFalha: "Jev didn't respond: the message went out as it was, without the fact check.",
 } as const;
 
 export const TAREFA_DA_AFIRMACAO_DE_FATO = {
@@ -403,14 +403,14 @@ export const TAREFA_DA_AFIRMACAO_DE_FATO = {
   alcance: "mensagem",
   familia: "novo",
   soObserva:
-    "Nesta versão a conferência de fato só observa: ela grava o que teria sido corrigido, mas nenhum envio é barrado. Deixar o Jev decidir sozinho só depois que você vir no cartão quantas mensagens teriam sido corrigidas.",
+    "In this version the fact check only observes: it records what would have been corrected, but no send is blocked. Let Jev decide on its own only after you see on the card how many messages would have been corrected.",
   concordancia: {
-    antes: "dias, a conferência de fato e o envio de hoje concordaram em",
-    depois: "respostas — as duas deixaram passar a mesma afirmação.",
+    antes: "days, the fact check and today's sending agreed on",
+    depois: "replies — both let the same claim through.",
   },
-  rotulo: "Conferir afirmações de fato na resposta",
+  rotulo: "Check factual claims in the reply",
   oQueFaz:
-    "Lê a resposta que o assistente vai enviar e confere, nas evidências consultadas neste turno, se o que ele afirma sobre o negócio está escrito ali — ou se o material diz o contrário.",
+    "Reads the reply the assistant is about to send and checks, against the evidence consulted in this turn, whether what it says about the business is written there — or whether the material says the opposite.",
 } as const satisfies TarefaDoJev;
 
 export const TAREFAS_DO_JEV: readonly TarefaDoJev[] = [
@@ -442,10 +442,10 @@ export function tarefaPodeDecidir(tarefa: Pick<TarefaDoJev, "soObserva">): boole
  */
 export const CONFERENCIA_DE_CAMPO = {
   purpose: "jev_campo_do_negocio",
-  rotulo: "Conferir o campo antes de a IA gravar",
+  rotulo: "Check the field before the AI saves it",
   porQue:
-    "O Jev foi perguntado se o cliente disse, nas mensagens ainda sem resposta deste turno, o valor do campo personalizado do negócio que a IA ia gravar.",
-  porQueNaFalha: "O Jev não respondeu: o campo foi gravado como antes, sem a conferência.",
+    "Jev was asked whether the client said, in this turn's still-unanswered messages, the value of the deal custom field the AI was about to save.",
+  porQueNaFalha: "Jev didn't reply: the field was saved as before, without the check.",
 } as const;
 
 /**
@@ -467,9 +467,9 @@ export const CONFERENCIA_DE_CAMPO = {
  */
 export const PEDIDOS_DO_CLIENTE = {
   purpose: "jev_pedidos",
-  rotulo: "Perceber pedidos do cliente",
-  porQue: "O Jev foi perguntado se esta mensagem traz um pedido que a regra de hoje não viu. Ele não bloqueia nem passa a conversa.",
-  porQueNaFalha: "O Jev não respondeu: valeu só a regra de hoje.",
+  rotulo: "Detect client requests",
+  porQue: "Jev was asked whether this message carries a request that today's rule didn't see. It doesn't block or hand off the conversation.",
+  porQueNaFalha: "Jev didn't reply: only today's rule applied.",
 } as const;
 
 /**
@@ -480,10 +480,10 @@ export const PEDIDOS_DO_CLIENTE = {
  */
 export const SINAL_DE_URGENCIA = {
   purpose: "jev_sinal_de_urgencia",
-  rotulo: "Perceber risco de segurança na mensagem represada",
+  rotulo: "Detect a safety risk in the held message",
   porQue:
-    "O Jev foi perguntado, numa mensagem represada pelo teto de envio, se ela relata um risco à segurança ou à saúde que a regra de urgência de hoje não reconheceu. Ele não responde nem passa a conversa.",
-  porQueNaFalha: "O Jev não respondeu: valeu só a regra de urgência de hoje.",
+    "Jev was asked, about a message held by the sending cap, whether it reports a safety or health risk that today's urgency rule didn't recognize. It doesn't reply or hand off the conversation.",
+  porQueNaFalha: "Jev didn't respond: only today's urgency rule applied.",
 } as const;
 
 /**

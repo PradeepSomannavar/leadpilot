@@ -155,7 +155,7 @@ const ANEXO_INVISIVEL = "88888888-8888-4888-8888-000000000004";
 
 const CAMPOS = [
   { key: "comprovante", label: "Comprovante", type: "file", obrigatorio_em: { etapas: [ETAPA] } },
-  { key: "obs", label: "Observação", type: "text" },
+  { key: "obs", label: "Note", type: "text" },
 ];
 
 function anexo(id: string, org: string, lead: string, caminho: string): Linha {

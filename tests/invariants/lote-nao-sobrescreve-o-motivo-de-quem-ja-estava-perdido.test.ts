@@ -113,9 +113,9 @@ beforeAll(async () => {
     );
     return rows[0]!.id;
   };
-  etapaAberta = await etapa("Entrada", "entrada-2887", 1, false);
+  etapaAberta = await etapa("Income", "entrada-2887", 1, false);
   etapaComum = await etapa("Negociando", "negociando-2887", 2, false);
-  etapaDePerda = await etapa("Perdido", "perdido-2887", 3, true);
+  etapaDePerda = await etapa("Lost", "perdido-2887", 3, true);
 });
 
 afterAll(async () => {

@@ -54,7 +54,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return fail("invalid_body", t("decision e proposal_id são obrigatórios."), 400, { requestId });
+    return fail("invalid_body", t("decision and proposal_id are required."), 400, { requestId });
   }
   const { decision, proposal_id } = parsed.data;
 
@@ -90,14 +90,14 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     if (existe) {
       return fail(
         "reactivation_not_pending",
-        `${t("Esta sugestão já foi")} ${
-          (existe as { status: string }).status === "expired" ? t("encerrada pelo prazo") : t("decidida")
+        `${t("This suggestion has already been")} ${
+          (existe as { status: string }).status === "expired" ? t("closed due to deadline") : t("decided")
         }.`,
         409,
         { requestId },
       );
     }
-    return fail("not_found", t("Sugestão não encontrada."), 404, { requestId });
+    return fail("not_found", t("Suggestion not found."), 404, { requestId });
   }
 
   const { data: lead } = await supabase
@@ -166,8 +166,8 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     // bloco "vocabulario de dominio persistido" em `lib/i18n/dicionario.ts`.
     reason:
       decision === "accept"
-        ? "Retomada de contato aprovada"
-        : "Retomada de contato descartada — decisão registrada",
+        ? "Re-engagement approved"
+        : "Contact follow-up discarded — decision recorded",
     payload: { proposal_id },
   });
   if (!atividade.ok) {
@@ -184,7 +184,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     });
     return fail(
       "activity_write_failed",
-      t("A decisão não pôde ser registrada. Nada foi enviado ao cliente."),
+      t("The decision couldn't be recorded. Nothing was sent to the client."),
       500,
       { requestId },
     );

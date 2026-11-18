@@ -68,11 +68,11 @@ export default async function PipelinesSettingsPage() {
 
   return (
     <div className="flex h-full flex-col gap-6 p-6">
-      <CabecalhoDaSubTela titulo={traduzir("Etapas do funil", idioma)} idioma={idioma}>
+      <CabecalhoDaSubTela titulo={traduzir("Pipeline stages", idioma)} idioma={idioma}>
         <p className="text-sm text-muted-foreground">
-          {traduzir("Para onde o agente leva o card em cada passo do atendimento", idioma)}
+          {traduzir("Where the agent takes the card at each step of the conversation", idioma)}
           {podeEditarConfig
-            ? traduzir(", vocabulário, custom fields e motivos de perda", idioma)
+            ? traduzir(", vocabulary, custom fields, and loss reasons", idioma)
             : ""}
           .
         </p>

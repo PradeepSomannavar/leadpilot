@@ -669,7 +669,7 @@ async function garantirFonteDeCatalogo(organizationId: string): Promise<FonteRow
       organization_id: organizationId,
       agent_id: null,
       source_type: "catalogo",
-      name: "Catálogo de produtos",
+      name: "Product catalog",
       status: "ready",
       is_active: true,
       ingested_at: new Date().toISOString(),

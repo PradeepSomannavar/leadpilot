@@ -76,7 +76,7 @@ describe("updatePlatformTheme", () => {
     for (const entrada of [INSTALACAO, null, 42]) {
       expect(await updatePlatformTheme(entrada)).toEqual({
         ok: false,
-        error: "Esta ação exige acesso completo à instalação.",
+        error: "This action requires full access to the installation.",
       });
     }
     expect(mocks.gravarPelaTela).not.toHaveBeenCalled();
@@ -88,7 +88,7 @@ describe("updatePlatformTheme", () => {
 
     expect(await updatePlatformTheme(INSTALACAO)).toEqual({
       ok: false,
-      error: "Confirme a verificação em duas etapas.",
+      error: "Confirm two-step verification.",
     });
   });
 
@@ -114,7 +114,7 @@ describe("updatePlatformTheme", () => {
 
     expect(await updatePlatformTheme(INSTALACAO)).toEqual({
       ok: false,
-      error: "Essa extensão não está mais instalada nesta instalação.",
+      error: "That extension is no longer installed in this installation.",
     });
     expect(mocks.gravarPelaTela).not.toHaveBeenCalled();
     expect(mocks.audit).not.toHaveBeenCalled();
@@ -125,7 +125,7 @@ describe("updatePlatformTheme", () => {
 
     expect(await updatePlatformTheme(INSTALACAO)).toEqual({
       ok: false,
-      error: "A extensão escolhida não oferece um tema válido.",
+      error: "The chosen extension doesn't offer a valid theme.",
     });
     expect(mocks.gravarPelaTela).not.toHaveBeenCalled();
   });
@@ -138,7 +138,7 @@ describe("updatePlatformTheme", () => {
 
     expect(await updatePlatformTheme(INSTALACAO)).toEqual({
       ok: false,
-      error: "Não foi possível conferir a extensão agora. Tente de novo.",
+      error: "We couldn't check the extension right now. Try again.",
     });
     expect(mocks.gravarPelaTela).not.toHaveBeenCalled();
   });
@@ -182,7 +182,7 @@ describe("updatePlatformTheme", () => {
 
     expect(await updatePlatformTheme(INSTALACAO)).toEqual({
       ok: false,
-      error: "Não foi possível gravar o tema no banco da instalação.",
+      error: "We couldn't save the theme to the installation database.",
     });
     expect(mocks.invalidarTemaDaPlataforma).not.toHaveBeenCalled();
     expect(mocks.audit).not.toHaveBeenCalled();

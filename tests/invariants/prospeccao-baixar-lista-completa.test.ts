@@ -199,11 +199,11 @@ describe("a lista da campanha num banco de verdade", () => {
     expect(saem.map((c) => [c.data.name, situacaoDaEmpresa(c)])).toEqual([
       ["Respondeu Sim", "respondeu"],
       ["Sem Resposta", "abordada"],
-      ["Vizinha Principal", "não abordada"],
-      ["Vizinha Extra", "não abordada"],
-      ["Pulada Triagem", "fora da fila"],
-      ["Falhou Sem Envio", "envio não confirmado"],
-      ["Na Fila", "não abordada"],
+      ["Vizinha Principal", "not contacted"],
+      ["Vizinha Extra", "not contacted"],
+      ["Pulada Triagem", "out of the queue"],
+      ["Falhou Sem Envio", "send not confirmed"],
+      ["Na Fila", "not contacted"],
     ]);
     const csv = csvDaLista(saem, { comSituacao: true });
     expect(csv).not.toContain("Bloqueada Extra");

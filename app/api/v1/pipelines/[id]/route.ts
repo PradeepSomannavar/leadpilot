@@ -77,7 +77,7 @@ const bodySchema = z
     depois_de: z.string().min(1).nullable().optional(),
   })
   .strict()
-  .refine((b) => Object.keys(b).length > 0, { message: "Nada para alterar." });
+  .refine((b) => Object.keys(b).length > 0, { message: "Nothing to change." });
 
 type PatchDoFunil = {
   name?: string;
@@ -104,12 +104,12 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   try {
     json = await req.json();
   } catch {
-    return fail("invalid_request", t("Corpo não é JSON válido."), 400, { requestId });
+    return fail("invalid_request", t("Body is not valid JSON."), 400, { requestId });
   }
 
   const parsed = bodySchema.safeParse(json);
   if (!parsed.success) {
-    return fail("unprocessable_entity", t("Não entendi o que mudar neste funil."), 422, {
+    return fail("unprocessable_entity", t("I didn't understand what to change in this pipeline."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });
@@ -130,7 +130,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   // resposta é a mesma de um funil inexistente (dizer "existe, mas não é seu" já
   // vaza a existência).
   const alvo = funis.find((f) => f.id === pipelineId);
-  if (!alvo) return fail("not_found", t("Funil não encontrado."), 404, { requestId });
+  if (!alvo) return fail("not_found", t("Pipeline not found."), 404, { requestId });
 
   // ⚠️ ARQUIVAR É DO `DELETE`, NÃO DAQUI — ele conta as dependências antes
   // (`validarArquivamento`), e este handler não conta nenhuma.
@@ -215,7 +215,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
     if (ocupado) {
       return fail(
         "state_conflict",
-        t("Já existe um funil ativo chamado «{nome}». Renomeie um dos dois antes de tirar este funil do arquivo.").replace(
+        t("A pipeline named «{nome}» already exists. Rename one of the two before you unarchive this pipeline.").replace(
           "{nome}",
           ocupado,
         ),
@@ -232,7 +232,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
     if (pedido.depois_de !== null && i < 0) {
       return fail(
         "unprocessable_entity",
-        t("O funil que você escolheu como vizinho não está mais na lista. Recarregue a página."),
+        t("The pipeline you chose as a neighbor is no longer in the list. Reload the page."),
         422,
         { requestId },
       );
@@ -245,7 +245,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
     if (!Number.isFinite(posicao)) {
       return fail(
         "state_conflict",
-        t("Os funis desta lista estão empatados na ordenação. Recarregue a página e mova o funil para outro lugar."),
+        t("The pipelines in this list are tied in sort order. Reload the page and move the pipeline somewhere else."),
         409,
         { requestId },
       );
@@ -336,7 +336,7 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
     return fail("internal_error", (err as Error).message, 500, { requestId });
   }
   const alvo = funis.find((f) => f.id === pipelineId);
-  if (!alvo) return fail("not_found", t("Funil não encontrado."), 404, { requestId });
+  if (!alvo) return fail("not_found", t("Pipeline not found."), 404, { requestId });
 
   let deps;
   try {

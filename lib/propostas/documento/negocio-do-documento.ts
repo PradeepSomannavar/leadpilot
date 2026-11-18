@@ -136,11 +136,11 @@ function textoDoCampo(
       return diaMesAno(valor) ?? textoComConteudo(valor);
     }
     case "boolean": {
-      if (typeof valor === "boolean") return valor ? "Sim" : "Não";
+      if (typeof valor === "boolean") return valor ? "Yes" : "No";
       // jsonb de importação pode trazer o booleano como texto.
       const texto = textoComConteudo(valor);
-      if (texto === "true") return "Sim";
-      if (texto === "false") return "Não";
+      if (texto === "true") return "Yes";
+      if (texto === "false") return "No";
       return texto;
     }
     case "select":

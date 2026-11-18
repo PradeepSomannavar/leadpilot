@@ -104,10 +104,10 @@ export function MoveToOtherPipelineDialog({
     >
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t("Levar para outro funil")}</DialogTitle>
+          <DialogTitle>{t("Move to another pipeline")}</DialogTitle>
           <DialogDescription>
             {t(
-              'O negócio é recriado no funil escolhido e este encerra como perdido, com o motivo "Levado para outro funil" — o histórico dos dois lados fica registrado na linha do tempo.',
+              'The deal is recreated in the chosen pipeline and this one closes as lost, with the reason "Moved to another pipeline" — the history on both sides is recorded in the timeline.',
             )}
           </DialogDescription>
         </DialogHeader>
@@ -118,7 +118,7 @@ export function MoveToOtherPipelineDialog({
         */}
         {destinos.data?.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            {t("Este é o único funil. Crie outro funil para poder levar o negócio até ele.")}
+            {t("This is the only pipeline. Create another pipeline to be able to move the deal to it.")}
           </p>
         ) : (
           <Select
@@ -130,8 +130,8 @@ export function MoveToOtherPipelineDialog({
               setTargetStageId("");
             }}
           >
-            <SelectTrigger aria-label={t("Funil de destino")}>
-              <SelectValue placeholder={t("Escolha o funil de destino")} />
+            <SelectTrigger aria-label={t("Destination pipeline")}>
+              <SelectValue placeholder={t("Choose the destination pipeline")} />
             </SelectTrigger>
             <SelectContent>
               {(destinos.data ?? []).map((pipeline) => (
@@ -146,14 +146,14 @@ export function MoveToOtherPipelineDialog({
         {funilSemEtapaAberta ? (
           <p className="text-sm text-destructive" role="alert">
             {t(
-              "Este funil não tem etapa aberta para receber o negócio. Escolha outro funil.",
+              "This pipeline has no open stage to receive the deal. Choose another pipeline.",
             )}
           </p>
         ) : destino ? (
           <div className="space-y-1">
             <Select value={targetStageId} onValueChange={setTargetStageId}>
-              <SelectTrigger aria-label={t("Etapa de entrada")}>
-                <SelectValue placeholder={t("Primeira etapa aberta (padrão)")} />
+              <SelectTrigger aria-label={t("Entry stage")}>
+                <SelectValue placeholder={t("First open stage (default)")} />
               </SelectTrigger>
               <SelectContent>
                 {etapas.map((etapa) => (
@@ -164,7 +164,7 @@ export function MoveToOtherPipelineDialog({
               </SelectContent>
             </Select>
             <p className="text-xs text-muted-foreground">
-              {t("Sem escolha, o negócio entra na primeira etapa aberta do funil.")}
+              {t("With no choice, the deal enters the pipeline's first open stage.")}
             </p>
           </div>
         ) : null}
@@ -175,10 +175,10 @@ export function MoveToOtherPipelineDialog({
             onClick={() => onOpenChange(false)}
             disabled={mutation.isPending}
           >
-            {t("Cancelar")}
+            {t("Cancel")}
           </Button>
           <Button onClick={handleSubmit} disabled={disabled}>
-            {mutation.isPending ? t("Salvando...") : t("Confirmar")}
+            {mutation.isPending ? t("Saving...") : t("Confirm")}
           </Button>
         </DialogFooter>
       </DialogContent>

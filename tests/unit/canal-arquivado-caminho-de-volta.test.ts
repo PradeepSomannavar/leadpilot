@@ -116,7 +116,7 @@ function canalQr(over: Linha = {}): Linha {
     organization_id: ORG,
     provider: CHANNEL_PROVIDER_WAHA,
     waha_session_name: NOME_SESSAO,
-    display_name: "Vendas",
+    display_name: "Sales",
     phone_number: "+5531999998888",
     status: "WORKING",
     archived_at: null,
@@ -283,7 +283,7 @@ function authOk(): void {
     full_name: null,
     avatar_url: null,
     is_platform_admin: false,
-    idioma: "pt-BR" as const,
+    idioma: "en" as const,
     organizations: [{ organization_id: ORG, organization_name: "Org", role: "admin" }],
   };
   const org = { orgId: ORG, name: "Org", role: "admin" as const, org_status: "active" };
@@ -314,7 +314,7 @@ beforeEach(() => {
   vi.mocked(validateMetaCredentials).mockResolvedValue({
     ok: true,
     displayPhoneNumber: "55 31 99999-8888",
-    verifiedName: "Loja",
+    verifiedName: "Store",
   } as never);
 });
 

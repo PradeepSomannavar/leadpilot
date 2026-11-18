@@ -380,7 +380,7 @@ describe("sem contato do turno, nada muda", () => {
 // o mesmo de "é de outra organização") recebe a MESMA recusa da conversa de
 // outro cliente. Sem turno, o 404 segue como antes.
 describe("crm_get_conversation: o 404 não abre um estado distinto no turno", () => {
-  const NAO_EXISTE = () => new ApiError(404, "not_found", undefined, "req-1", "Conversa não encontrada.");
+  const NAO_EXISTE = () => new ApiError(404, "not_found", undefined, "req-1", "Conversation not found.");
 
   it("⭐ uuid inexistente recebe a mesma recusa da conversa de outro cliente", async () => {
     const deOutro = await executar(["crm_get_conversation"], { conversation_id: CONVERSA_DE_B }, DA_CONVERSA);

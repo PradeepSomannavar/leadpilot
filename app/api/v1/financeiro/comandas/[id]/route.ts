@@ -82,7 +82,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const lido = alterarComandaSchema.safeParse(await req.json().catch(() => ({})));
   if (!lido.success) {
-    return fail("validation_failed", lido.error.issues[0]?.message ?? "corpo inválido", 422, {
+    return fail("validation_failed", lido.error.issues[0]?.message ?? "invalid body", 422, {
       requestId,
     });
   }

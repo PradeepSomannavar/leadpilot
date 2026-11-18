@@ -97,7 +97,7 @@ class ReadQuery {
 beforeEach(() => {
   rows = {
     organizations: [
-      { id: ORG, legal_name: "Clínica Teste", display_name: "Teste", dpo_email: null },
+      { id: ORG, legal_name: "Clínica Teste", display_name: "Test", dpo_email: null },
     ],
     contacts: [
       {

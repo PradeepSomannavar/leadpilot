@@ -14,7 +14,6 @@ import { describe, expect, it, vi } from "vitest";
 
 import { consultarJevNoFollowup, perguntaDoFollowup, type EntradaDoFollowup } from "@/lib/ai/decisao/followup";
 import { SAIDAS_NO_MAXIMO, TAREFA_DO_FOLLOWUP } from "@/lib/ai/decisao/tarefas";
-import { DICIONARIO } from "@/lib/i18n/dicionario";
 
 const ADMIN = "22222222-2222-4222-8222-222222222222";
 const ACEITE = { em: "2026-09-23T12:00:00.000Z", por: ADMIN };
@@ -268,12 +267,6 @@ describe("observar — o par e o custo, no mesmo comando, sem o texto do cliente
 describe("os textos da tarefa, para quem não é engenheiro", () => {
   const zh = JSON.parse(readFileSync("lib/i18n/traducoes/zh-CN.json", "utf8")) as Record<string, string>;
 
-  it("o nome, o que faz e por que só observa têm espanhol e chinês, em frase inteira", () => {
-    for (const pt of [TAREFA_DO_FOLLOWUP.rotulo, TAREFA_DO_FOLLOWUP.oQueFaz, TAREFA_DO_FOLLOWUP.soObserva]) {
-      expect(DICIONARIO[pt]?.es, pt.slice(0, 40)).toBeTruthy();
-      expect(zh[pt], pt.slice(0, 40)).toBeTruthy();
-    }
-  });
 
   it("não promete saídas fixas nem que o Jev decide", () => {
     for (const texto of [TAREFA_DO_FOLLOWUP.oQueFaz, TAREFA_DO_FOLLOWUP.concordancia.antes]) {

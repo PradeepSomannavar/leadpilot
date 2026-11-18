@@ -37,8 +37,8 @@ describe("soChavesAlteradas — só o que a pessoa alterou", () => {
   it("a chave intocada fica FORA do payload", () => {
     // Hoje (sem o conserto) o payload é o objeto inteiro: `orcamento` viaja
     // sem ninguém tê-lo mexido e devolve ao valor velho quem mudou por fora.
-    const payload = soChavesAlteradas(CARREGADO, { ...CARREGADO, prazo: "30 dias" });
-    expect(payload).toEqual({ prazo: "30 dias" });
+    const payload = soChavesAlteradas(CARREGADO, { ...CARREGADO, prazo: "30 days" });
+    expect(payload).toEqual({ prazo: "30 days" });
   });
 
   it("limpar um valor preenchido é transmitido: chave presente com string vazia", () => {
@@ -61,9 +61,9 @@ describe("soChavesAlteradas — só o que a pessoa alterou", () => {
     // do outro lado, mexe no prazo. Cada uma manda só o que mudou; o servidor
     // soma cada payload no que já está gravado.
     const payloadA = soChavesAlteradas(CARREGADO, { ...CARREGADO, orcamento: "5000" });
-    const payloadB = soChavesAlteradas(CARREGADO, { ...CARREGADO, prazo: "30 dias" });
+    const payloadB = soChavesAlteradas(CARREGADO, { ...CARREGADO, prazo: "30 days" });
     const gravado = { ...CARREGADO, ...payloadA, ...payloadB };
-    expect(gravado).toEqual({ orcamento: "5000", prazo: "30 dias" });
+    expect(gravado).toEqual({ orcamento: "5000", prazo: "30 days" });
   });
 });
 

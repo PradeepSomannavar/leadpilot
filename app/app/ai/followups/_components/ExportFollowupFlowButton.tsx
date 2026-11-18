@@ -31,7 +31,7 @@ export function ExportFollowupFlowButton({ flowId, variant = "outline", size = "
       }}
     >
       <DownloadSimple size={14} aria-hidden className="mr-1" />
-      {exportar.isPending ? t("Exportando…") : t("Exportar")}
+      {exportar.isPending ? t("Exporting…") : t("Export")}
     </Button>
   );
 }

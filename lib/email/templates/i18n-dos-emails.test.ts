@@ -32,7 +32,6 @@ import { describe, expect, it } from "vitest";
 
 import type { MarcaDeSaida } from "@/lib/branding/saida";
 import { idiomaDoEmail } from "@/lib/email/idioma-do-email";
-import { DICIONARIO } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
 import { MODELOS_DE_ACESSO, assuntoDoModelo, montarTemplateDeAcesso } from "./acesso-gotrue";
@@ -93,7 +92,7 @@ describe("(a) acesso: assunto e corpo no mesmo idioma", () => {
 
     // O defeito do #4302 era este: o assunto mudava e o corpo ficava em PT (ou
     // o contrário). Nenhuma frase portuguesa pode sobrar neste e-mail.
-    expect(html).not.toContain("Confirme seu e-mail");
+    expect(html).not.toContain("Confirm your email");
     expect(html).not.toContain("Sua conta no Acme");
     expect(html).not.toContain("Se você não criou esta conta");
   });
@@ -112,7 +111,7 @@ describe("(a) acesso: assunto e corpo no mesmo idioma", () => {
       "Si no fuiste tú quien lo pidió, ignora este correo — tu contraseña sigue siendo la misma.",
     );
 
-    expect(html).not.toContain("Redefinir sua senha");
+    expect(html).not.toContain("Reset your password");
     expect(html).not.toContain("Recebemos um pedido");
   });
 
@@ -125,9 +124,9 @@ describe("(a) acesso: assunto e corpo no mesmo idioma", () => {
     expect(assuntoDoModelo("recovery", MARCA, idioma)).toBe("Redefinir sua senha · Acme");
     expect(confirmacao).toContain('<html lang="pt-BR">');
     expect(confirmacao).toContain("Sua conta no Acme está quase pronta.");
-    expect(confirmacao).toContain("Confirmar e-mail");
+    expect(confirmacao).toContain("Confirm email");
     expect(recuperacao).toContain("Recebemos um pedido para redefinir a senha da sua conta no Acme.");
-    expect(recuperacao).toContain("Definir nova senha");
+    expect(recuperacao).toContain("Set new password");
     // `sem idioma` continua sendo o português: nenhum chamador antigo quebrou.
     expect(montarTemplateDeAcesso("confirmation", MARCA)).toBe(confirmacao);
   });
@@ -154,7 +153,7 @@ describe("(a) convite de time: assunto e corpo no mesmo idioma", () => {
     expect(text).toContain("Caduca el");
 
     expect(html).not.toContain("convidou você");
-    expect(html).not.toContain("Aceitar convite");
+    expect(html).not.toContain("Accept invitation");
     expect(subject).not.toContain("convidou");
   });
 
@@ -166,7 +165,7 @@ describe("(a) convite de time: assunto e corpo no mesmo idioma", () => {
     expect(html).toContain('<html lang="pt-BR">');
     expect(html).toContain("Você foi convidado para a Equipe Sintética");
     expect(html).toContain("<strong>Atendente</strong>");
-    expect(html).toContain("Aceitar convite");
+    expect(html).toContain("Accept invitation");
     expect(text.split("\n")[0]).toBe(
       "Você foi convidado para a Equipe Sintética como Atendente no Acme.",
     );
@@ -199,7 +198,7 @@ describe("(a) alerta de orçamento de IA: assunto e corpo no mesmo idioma", () =
     expect(text).toContain("Panel: https://crm.exemplo.test/app/ai");
 
     expect(html).not.toContain("Orçamento mensal de IA atingiu");
-    expect(html).not.toContain("Ver dashboard de uso");
+    expect(html).not.toContain("View usage dashboard");
   });
 
   it("pt-BR não muda um byte: é o texto que já saía", () => {
@@ -210,7 +209,7 @@ describe("(a) alerta de orçamento de IA: assunto e corpo no mesmo idioma", () =
     expect(subject).not.toContain("presupuesto");
     expect(html).toContain('<html lang="pt-BR">');
     expect(html).toContain("Orçamento mensal de IA atingiu 80.00%");
-    expect(html).toContain("Ver dashboard de uso");
+    expect(html).toContain("View usage dashboard");
     expect(text).toContain("Orçamento mensal de IA atingiu 80.00%.");
     expect(buildBudgetAlarmEmail(ALARME)).toEqual({ subject, html, text });
   });
@@ -295,40 +294,7 @@ describe("(d) nenhum molde guarda texto fixo fora do dicionário", () => {
     expect(soltos, `prosa em português fora de t()/traduzir() em ${arquivo}`).toEqual([]);
   });
 
-  it.each(MOLDES)("%s: toda chave usada tem espanhol no dicionário", (arquivo) => {
-    const fonte = readFileSync(join(__dirname, arquivo), "utf8");
-    const ast = ts.createSourceFile(
-      arquivo,
-      fonte,
-      ts.ScriptTarget.Latest,
-      true,
-      arquivo.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
-    );
 
-    const semEspanhol: string[] = [];
-    const visitar = (no: ts.Node): void => {
-      if (ts.isCallExpression(no) && ts.isIdentifier(no.expression)) {
-        const nome = no.expression.text;
-        if (nome === "t" || nome === "traduzir") {
-          const [primeiro] = no.arguments;
-          const texto = primeiro ? textoDoNo(primeiro) : null;
-          if (texto !== null && texto.trim() !== "" && DICIONARIO[texto]?.es === undefined) {
-            semEspanhol.push(texto);
-          }
-        }
-      }
-      ts.forEachChild(no, visitar);
-    };
-    visitar(ast);
-
-    expect(semEspanhol, `chave sem espanhol usada em ${arquivo}`).toEqual([]);
-  });
-
-  it("os rótulos de papel que o convite usa têm espanhol (vêm de ROTULO_DO_PAPEL)", () => {
-    for (const papel of ["Atendente", "Gerente", "Administrador", "Somente leitura"]) {
-      expect(DICIONARIO[papel]?.es, `${papel} sem espanhol`).toBeTruthy();
-    }
-  });
 
   it("os três moldes cobrem os dois modelos de acesso do GoTrue", () => {
     expect([...MODELOS_DE_ACESSO].sort()).toEqual(["confirmation", "recovery"]);

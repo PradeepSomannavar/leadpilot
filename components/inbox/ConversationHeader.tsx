@@ -90,13 +90,13 @@ interface Props {
  * no rosto do atendente. Vigiado pelo invariante de espelho.
  */
 const STATUS_LABEL: Record<string, string> = {
-  open: "Aberta",
-  pending: "Aberta",
-  claimed: "Aberta",
-  ai_handling: "Aberta",
-  resolved: "Resolvida",
-  closed: "Fechada",
-  archived: "Arquivada",
+  open: "Open",
+  pending: "Open",
+  claimed: "Open",
+  ai_handling: "Open",
+  resolved: "Resolved",
+  closed: "Closed",
+  archived: "Archived",
 };
 
 export function ConversationHeader({
@@ -406,7 +406,7 @@ export function ConversationHeader({
             <Badge
               variant="outline"
               className="h-4 min-w-0 max-w-[9rem] truncate px-1.5 text-[10px]"
-              title={`${t("Entrou por")} ${rotuloCanal}`}
+              title={`${t("Came in through")} ${rotuloCanal}`}
               data-testid="canal-da-conversa"
             >
               <span className="truncate">{rotuloCanal}</span>
@@ -421,9 +421,9 @@ export function ConversationHeader({
             mesma tela. Cor não sobrevive ao daltonismo nem ao teste do metro. */}
         <div className="mt-1 flex items-center gap-2" data-testid="comando-da-conversa">
           {comando.quem === "humano" ? (
-            <OwnerBadge ownerKind="user" ownerName={comando.nome ?? t("Atendente")} />
+            <OwnerBadge ownerKind="user" ownerName={comando.nome ?? t("Agent")} />
           ) : comando.quem === "automatico" ? (
-            <OwnerBadge ownerKind="ai" ownerName={t("Automático")} />
+            <OwnerBadge ownerKind="ai" ownerName={t("Automatic")} />
           ) : (
             // `ninguem`, `aguardando` e `encerrada` sem dono caem aqui: o disco
             // TRACEJADO do OwnerBadge, que é como o funil já desenha "ninguém".
@@ -449,9 +449,9 @@ export function ConversationHeader({
           <p
             className="mt-0.5 min-w-0 truncate text-xs text-muted-foreground max-md:hidden"
             data-testid="resposta-sai-por"
-            title={`${t("A resposta sai por:")} ${phoneForDisplay(endereco.phone_number)}`}
+            title={`${t("The reply goes out through:")} ${phoneForDisplay(endereco.phone_number)}`}
           >
-            {t("A resposta sai por:")} {phoneForDisplay(endereco.phone_number)}
+            {t("The reply goes out through:")} {phoneForDisplay(endereco.phone_number)}
           </p>
         )}
       </div>
@@ -481,8 +481,8 @@ export function ConversationHeader({
             variant="ghost"
             className="w-11 px-0 lg:w-8"
             onClick={onBuscar}
-            aria-label={t("Buscar nesta conversa")}
-            title={t("Buscar nesta conversa")}
+            aria-label={t("Search this conversation")}
+            title={t("Search this conversation")}
             data-testid="buscar-na-conversa"
             aria-expanded={buscaAberta}
           >
@@ -513,7 +513,7 @@ export function ConversationHeader({
             // dicionário de espanhol o citam). O que faltava era a consequência
             // dita: desde a 0173 assumir também para o atendimento automático, e
             // um botão que muda duas coisas precisa anunciar as duas.
-            title={t("Você passa a responder esta conversa e o atendimento automático para aqui.")}
+            title={t("You now reply to this conversation and automatic support stops here.")}
             onClick={() =>
               claim.mutate({
                 conversation_id: conversation.id,
@@ -521,7 +521,7 @@ export function ConversationHeader({
               })
             }
           >
-            {t("Assumir")}
+            {t("Take over")}
           </Button>
         )}
         {isMineAssigned && (
@@ -543,12 +543,12 @@ export function ConversationHeader({
             // automático" e "Pausar o automático" neste arquivo.
             title={
               liberarDevolveAoAutomatico
-                ? t("Solta esta conversa: ela fica sem dono e o atendimento automático volta a responder.")
-                : t("Solta esta conversa: ela fica sem dono e volta para a fila, esperando um atendente.")
+                ? t("Releases this conversation: it's left without an owner and automatic support replies again.")
+                : t("Releases this conversation: it's left without an owner and goes back to the queue, waiting for an agent.")
             }
             onClick={() => release.mutate({ conversation_id: conversation.id })}
           >
-            {t("Liberar")}
+            {t("Release")}
           </Button>
         )}
         {/* O INTERRUPTOR. Um botão, dois rótulos, um slot.
@@ -577,12 +577,12 @@ export function ConversationHeader({
             // que às vezes faz mais do que o nome promete precisa dizer quando.
             title={
               motivo === "contato_travado"
-                ? t("Religa o atendimento automático para este cliente — vale para todas as conversas dele.")
-                : t("Devolve esta conversa ao atendimento automático.")
+                ? t("Turns automatic support back on for this client — it applies to all of their conversations.")
+                : t("Returns this conversation to automatic support.")
             }
             onClick={() => retomar.mutate({ conversation_id: conversation.id })}
           >
-            {retomar.isPending ? t("Devolvendo...") : t("Devolver ao automático")}
+            {retomar.isPending ? t("Returning...") : t("Return to automatic")}
           </Button>
         )}
         {!encerrada && (
@@ -595,10 +595,10 @@ export function ConversationHeader({
             // tem outro número com telefone, inclusive fora do ar (com a opção
             // desabilitada; `outrosNumerosDoContato`), e ela não move esta
             // conversa: continua o atendimento do contato por lá.
-            title={t("Passa esta conversa para outro atendente. Se houver outro número conectado, dá para continuar o atendimento por ele.")}
+            title={t("Hands this conversation to another agent. If another number is connected, support can continue through it.")}
             onClick={() => setReassignOpen(true)}
           >
-            {t("Transferir")}
+            {t("Transfer")}
           </Button>
         )}
         {!encerrada && (
@@ -610,22 +610,22 @@ export function ConversationHeader({
             // GUIA CURTA (#3003): "Fechar" sozinho não distingue encerrar de
             // arquivar — que é o clique errado relatado na issue. A guia diz o que
             // muda e o que continua disponível depois (reabrir).
-            title={t("Encerra o atendimento. Depois você pode reabrir a conversa.")}
+            title={t("Ends support. You can reopen the conversation later.")}
             onClick={() => {
               // Padrão marcado a cada abertura: a escolha é DESTA conversa.
               setDevolverAoFechar(true);
               setConfirmFecharOpen(true);
             }}
           >
-            {t("Fechar")}
+            {t("Close")}
           </Button>
         )}
         {encerrada && <Button size="sm" variant="outline" data-testid="acao-reabrir" disabled={reopen.isPending}
           // GUIA CURTA (#3003): o par de "Fechar" precisa da mesma clareza — o
           // rótulo não diz que a conversa volta a ser atendida.
-          title={t("Reabre o atendimento desta conversa, que estava encerrada.")}
+          title={t("Reopens support for this conversation, which was closed.")}
           onClick={() => reopen.mutate({ conversation_id: conversation.id, expected_revision: conversation.service_revision })}>
-          {t("Reabrir")}
+          {t("Reopen")}
         </Button>}
         {/* ─── O MENU ⋯ (#3003): o que NÃO é do dia a dia ──────────────────────
             A issue relata a confusão de quem está começando: a barra oferecia
@@ -653,8 +653,8 @@ export function ConversationHeader({
               size="sm"
               variant="ghost"
               className="w-11 px-0 lg:w-8"
-              aria-label={t("Mais ações")}
-              title={t("Mais ações desta conversa")}
+              aria-label={t("More actions")}
+              title={t("More actions for this conversation")}
               data-testid="menu-de-acoes"
             >
               <DotsThree size={16} weight="bold" aria-hidden />
@@ -673,10 +673,10 @@ export function ConversationHeader({
                   data-testid="acao-ver-contato"
                   // GUIA CURTA (#3003): o rótulo promete "contato" e entrega uma
                   // página inteira; a guia diz qual.
-                  title={t("Abre a ficha completa deste contato.")}
+                  title={t("Opens this contact's full record.")}
                 >
                   <UserCircle size={16} aria-hidden />
-                  {t("Ver contato")}
+                  {t("View contact")}
                 </Link>
               </DropdownMenuItem>
             )}
@@ -688,11 +688,11 @@ export function ConversationHeader({
             {c?.id && podeCriarTarefa && (
               <DropdownMenuItem
                 data-testid="acao-criar-tarefa"
-                title={t("Cria uma tarefa para este atendimento com prazo e responsável")}
+                title={t("Creates a task for this support case with a due date and owner")}
                 onSelect={() => setTarefaAberta(true)}
               >
                 <CalendarCheck size={16} aria-hidden className="mr-2" />
-                {t("Criar tarefa")}
+                {t("Create task")}
               </DropdownMenuItem>
             )}
             {podeReservar && <ItemReservarServico onSelect={() => setReservaAberta(true)} />}
@@ -713,11 +713,11 @@ export function ConversationHeader({
             {podeConvidar && (
               <DropdownMenuItem
                 data-testid="convidar-participante"
-                title={t("Convida um colega para atender junto — o responsável pela conversa não muda.")}
+                title={t("Invites a colleague to attend together — the conversation owner does not change.")}
                 onSelect={() => setConviteAberto(true)}
               >
                 <UsersThree size={16} aria-hidden className="mr-2" />
-                {t("Convidar")}
+                {t("Invite")}
               </DropdownMenuItem>
             )}
             {/* ─── A FILA (#3876) ──────────────────────────────────────────
@@ -740,11 +740,11 @@ export function ConversationHeader({
                 // `podePausar` já exige dono != null, então este botão NUNCA aparece
                 // sem dono — prometer "você assume" aqui seria prometer o que a rota
                 // não faz: com dono, ela só cala, nunca rouba a conversa de quem a tem.
-                title={t("O atendimento automático para nesta conversa. O dono não muda.")}
+                title={t("Automatic support stops in this conversation. The owner doesn't change.")}
                 onSelect={() => pausar.mutate({ conversation_id: conversation.id })}
               >
                 <Pause size={16} aria-hidden className="mr-2" />
-                {pausar.isPending ? t("Pausando...") : t("Pausar o automático")}
+                {pausar.isPending ? t("Pausing...") : t("Pause automatic")}
               </DropdownMenuItem>
             )}
             {/* #3967 — "IA com o dono": um interruptor, um rótulo, dois estados.
@@ -762,15 +762,15 @@ export function ConversationHeader({
                 data-testid="ia-com-o-dono"
                 title={
                   modoLigado
-                    ? t("Desliga a IA nesta conversa. Ela volta a ficar calada e continua sua.")
-                    : t("A IA responde esta conversa sem tirar o dono de você. Se ela passar para uma pessoa, a conversa continua com o mesmo atendente.")
+                    ? t("Turns the AI off in this conversation. It goes quiet again and the conversation stays yours.")
+                    : t("The AI answers this conversation without taking ownership from you. If it hands over to a person, the conversation stays with the same agent.")
                 }
                 onSelect={() =>
                   iaComDono.mutate({ conversation_id: conversation.id, ligado: !modoLigado })
                 }
               >
                 <Robot size={16} aria-hidden className="mr-2" />
-                {iaComDono.isPending ? t("Salvando...") : t("IA com o dono")}
+                {iaComDono.isPending ? t("Saving...") : t("AI with the owner")}
                 {modoLigado && <Check size={16} aria-hidden className="ml-auto" />}
               </DropdownMenuItem>
             )}
@@ -800,11 +800,11 @@ export function ConversationHeader({
                 // confirmação diz isso com todas as letras, e a guia diz antes dele).
                 // Ela NÃO some do inbox: sai da Fila e de Minhas, e segue em Todas e
                 // em Arquivadas (`tabToFilter` em InboxLayout).
-                title={t("Guarda a conversa na aba Arquivadas. Se ainda estiver aberta, o atendimento é encerrado.")}
+                title={t("Stores the conversation in the Archived tab. If it's still open, support is ended.")}
                 onSelect={() => setConfirmArquivarOpen(true)}
               >
                 <Archive size={16} aria-hidden className="mr-2" />
-                {arquivar.isPending ? t("Arquivando...") : t("Arquivar")}
+                {arquivar.isPending ? t("Archiving...") : t("Archive")}
               </DropdownMenuItem>
             )}
             {/* PESSOAL (spec 21, etapa 15): marcar tira a conversa do inbox na
@@ -814,22 +814,22 @@ export function ConversationHeader({
               <DropdownMenuItem
                 data-testid="marcar-pessoal"
                 disabled={marcarPessoal.isPending}
-                title={t("Tira este contato da operação: a conversa sai do inbox.")}
+                title={t("Takes this contact out of operations: the conversation leaves the inbox.")}
                 onSelect={() => setConfirmPessoalOpen(true)}
               >
                 <EyeSlash size={16} aria-hidden className="mr-2" />
-                {t("Marcar como pessoal")}
+                {t("Mark as personal")}
               </DropdownMenuItem>
             )}
             {podeMarcarPessoal && c?.id && ehPessoal && (
               <DropdownMenuItem
                 data-testid="desmarcar-pessoal"
                 disabled={desmarcarPessoal.isPending}
-                title={t("Devolve este contato à operação: a conversa volta ao inbox.")}
+                title={t("Returns this contact to operations: the conversation comes back to the inbox.")}
                 onSelect={() => desmarcarPessoal.mutate()}
               >
                 <EyeSlash size={16} aria-hidden className="mr-2" />
-                {desmarcarPessoal.isPending ? t("Desmarcando...") : t("Desmarcar pessoal")}
+                {desmarcarPessoal.isPending ? t("Unmarking...") : t("Unmark personal")}
               </DropdownMenuItem>
             )}
             {/* EXPORTAR CONVERSA (#1982, F1) — o PDF do histórico desta conversa.
@@ -854,10 +854,10 @@ export function ConversationHeader({
                     download
                     data-testid="exportar-conversa"
                     className="flex w-full items-center gap-2"
-                    title={t("Baixa o histórico desta conversa em PDF, datado e em ordem, para arquivar. Notas internas não entram.")}
+                    title={t("Downloads this conversation's history as a PDF, dated and in order, for archiving. Internal notes aren't included.")}
                   >
                     <DownloadSimple size={16} aria-hidden />
-                    {t("Exportar conversa")}
+                    {t("Export conversation")}
                   </a>
                 </DropdownMenuItem>
               </>
@@ -883,7 +883,7 @@ export function ConversationHeader({
         {podeModoIaComDono && modoLigado && motivo === null && (
           <Badge variant="outline" className="h-4 w-fit max-w-full truncate px-1.5 text-[10px]"
             data-testid="badge-ia-com-o-dono">
-            {t("IA com o dono")}
+            {t("AI with the owner")}
           </Badge>
         )}
       </div>
@@ -935,9 +935,9 @@ export function ConversationHeader({
       <AlertDialog open={confirmFecharOpen} onOpenChange={setConfirmFecharOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t("Fechar esta conversa?")}</AlertDialogTitle>
+            <AlertDialogTitle>{t("Close this conversation?")}</AlertDialogTitle>
             <AlertDialogDescription>
-              {t("O atendimento é encerrado. Se o cliente escrever de novo, você pode reabrir.")}
+              {t("Support is closed. If the client writes again, you can reopen it.")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           {/* A PERGUNTA QUE FALTAVA (#3313, item 1). A trava de humano fica no
@@ -952,7 +952,7 @@ export function ConversationHeader({
           {contatoTravadoComEquipe ? (
             <div className="space-y-2" data-testid="escolha-ao-fechar">
               <p className="text-sm font-medium">
-                {t("Este contato está com a equipe. Ao fechar, o que acontece?")}
+                {t("This contact is with the team. When closing, what happens?")}
               </p>
               <label className="flex cursor-pointer items-start gap-3">
                 <input
@@ -965,11 +965,11 @@ export function ConversationHeader({
                 />
                 <span className="space-y-1">
                   <span className="block text-sm font-medium">
-                    {t("Devolver ao automático ao fechar")}
+                    {t("Return to automatic when closing")}
                   </span>
                   <span className="block text-xs text-muted-foreground">
                     {t(
-                      "A IA volta a atender este cliente na próxima mensagem dele. Se o contato estiver marcado como sempre atendimento humano, ele continua com a equipe.",
+                      "The AI serves this customer again on their next message. If the contact is marked as always human support, they stay with the team.",
                     )}
                   </span>
                 </span>
@@ -984,10 +984,10 @@ export function ConversationHeader({
                   className="mt-1 h-4 w-4 shrink-0 accent-primary"
                 />
                 <span className="space-y-1">
-                  <span className="block text-sm font-medium">{t("Manter com a equipe")}</span>
+                  <span className="block text-sm font-medium">{t("Keep with the team")}</span>
                   <span className="block text-xs text-muted-foreground">
                     {t(
-                      "A conversa fecha e a IA continua calada para este cliente: a próxima mensagem dele espera uma pessoa.",
+                      "The conversation closes and the AI stays silent for this customer: their next message waits for a person.",
                     )}
                   </span>
                 </span>
@@ -995,7 +995,7 @@ export function ConversationHeader({
             </div>
           ) : null}
           <AlertDialogFooter>
-            <AlertDialogCancel>{t("Cancelar")}</AlertDialogCancel>
+            <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
                 // A chave só entra no corpo quando a escolha existe: sem contato
@@ -1014,7 +1014,7 @@ export function ConversationHeader({
                 close.mutate(escolha);
               }}
             >
-              {t("Fechar")}
+              {t("Close")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -1031,17 +1031,17 @@ export function ConversationHeader({
       <AlertDialog open={confirmArquivarOpen} onOpenChange={setConfirmArquivarOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t("Arquivar esta conversa?")}</AlertDialogTitle>
+            <AlertDialogTitle>{t("Archive this conversation?")}</AlertDialogTitle>
             {!encerrada && (
               <AlertDialogDescription>
                 {t(
-                  "Arquivar encerra este atendimento e guarda a conversa no histórico. Se o cliente escrever de novo, ela volta.",
+                  "Archiving closes this support session and stores the conversation in the history. If the client writes again, it comes back.",
                 )}
               </AlertDialogDescription>
             )}
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{t("Cancelar")}</AlertDialogCancel>
+            <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
             <AlertDialogAction
               onClick={() =>
                 arquivar.mutate({
@@ -1050,7 +1050,7 @@ export function ConversationHeader({
                 })
               }
             >
-              {t("Arquivar")}
+              {t("Archive")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -1061,17 +1061,17 @@ export function ConversationHeader({
       <AlertDialog open={confirmPessoalOpen} onOpenChange={setConfirmPessoalOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t("Marcar este contato como pessoal?")}</AlertDialogTitle>
+            <AlertDialogTitle>{t("Mark this contact as personal?")}</AlertDialogTitle>
             <AlertDialogDescription>
               {t(
-                "A conversa sai do inbox e o contato fica fora da operação: sem IA, sem follow-up, sem campanha e sem envio. O histórico continua no banco e volta à vista ao desmarcar; follow-ups e campanhas cancelados não voltam.",
+                "The conversation leaves the inbox and the contact is taken out of operations: no AI, no follow-up, no campaign and no sending. The history stays in the database and becomes visible again when unmarked; canceled follow-ups and campaigns don't come back.",
               )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{t("Cancelar")}</AlertDialogCancel>
+            <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
             <AlertDialogAction onClick={() => marcarPessoal.mutate()}>
-              {t("Marcar como pessoal")}
+              {t("Mark as personal")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

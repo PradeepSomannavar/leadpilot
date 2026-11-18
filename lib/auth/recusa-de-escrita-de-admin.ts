@@ -6,8 +6,8 @@
  * mesma tabela, então as duas pontas não divergem.
  */
 export const MENSAGEM_DA_RECUSA_DE_ESCRITA = {
-  forbidden_scope: "Seu acesso à administração da plataforma é somente leitura.",
-  mfa_required: "Confirme a verificação em duas etapas nesta sessão.",
+  forbidden_scope: "Your access to platform administration is read-only.",
+  mfa_required: "Confirm two-step verification in this session.",
 } as const;
 
 /** Código de `lib/api/errors.ts`. */

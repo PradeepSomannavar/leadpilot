@@ -91,8 +91,7 @@ export async function extrairTextoDoArquivo(
     // `lib/contacts/csv.ts`, nunca carregar SheetJS/exceljs pra ler o binário).
     if (extBruta === "xlsx" || extBruta === "xls") {
       throw new ErroDeExtracao(
-        "não leio Excel diretamente — no Excel use \"Salvar como\" → \"CSV UTF-8 " +
-          '(delimitado por vírgulas)" e envie o CSV.',
+        "I don't read Excel directly — in Excel, use \"Save as\" → \"CSV UTF-8 (comma delimited)\" and send the CSV.",
       );
     }
     throw new ErroDeExtracao(
@@ -100,7 +99,7 @@ export async function extrairTextoDoArquivo(
       // ponto do #1049 e da issue #1046) e o texto é o da main, que passou a
       // aceitar CSV. A extensão recusada sai da frase e vai para o `detalhe`,
       // que é quem leva a causa ao log e à linha da fonte.
-      "Não sei ler esse tipo de arquivo. Envie PDF, Markdown (.md), CSV (.csv) ou texto (.txt).",
+      "I can't read this type of file. Send a PDF, Markdown (.md), CSV (.csv), or text (.txt) file.",
       extBruta || extensaoDeclarada || blobPath.split(".").pop() || "extensão desconhecida",
     );
   }
@@ -110,7 +109,7 @@ export async function extrairTextoDoArquivo(
 
   if (error || !blob) {
     throw new ErroDeExtracao(
-      "O arquivo não está mais guardado. Envie de novo.",
+      "The file is no longer stored. Send it again.",
       error?.message ?? "arquivo não encontrado no Storage",
     );
   }
@@ -137,12 +136,11 @@ export async function extrairTextoDoArquivo(
           console.error("[extracao-pdf] falha de infraestrutura, não de conteúdo:", err.message);
         }
         throw new ErroDeExtracao(
-          "não consegui extrair texto deste PDF. Se ele for só imagens escaneadas, " +
-            "não há letra nenhuma para ler — envie uma versão com texto selecionável.",
+          "I couldn't extract text from this PDF. If it's only scanned images, there's no text to read at all — send a version with selectable text.",
         );
       }
       throw new ErroDeExtracao(
-        "Falha ao processar o envio do arquivo.",
+        "Failed to process the file upload.",
         err instanceof Error ? err.message : String(err),
       );
     }
@@ -154,10 +152,10 @@ export async function extrairTextoDoArquivo(
       // upload, que a passa por `t()`. Texto montado em tempo de execução nunca
       // casa no dicionário e sai em português para quem usa em espanhol.
       if (err instanceof CsvExtractError) {
-        throw new ErroDeExtracao("Falha ao processar o envio do arquivo.", err.message);
+        throw new ErroDeExtracao("Failed to process the file upload.", err.message);
       }
       throw new ErroDeExtracao(
-        "Falha ao processar o envio do arquivo.",
+        "Failed to process the file upload.",
         err instanceof Error ? err.message : String(err),
       );
     }
@@ -170,8 +168,7 @@ export async function extrairTextoDoArquivo(
     } catch (err) {
       if (err instanceof ArquivoBinarioError) {
         throw new ErroDeExtracao(
-          "não consegui ler este arquivo como texto: os bytes não formam Markdown nem texto puro. " +
-            "Salve o material em UTF-8 (ou ANSI) e envie de novo — se o arquivo não for de texto, envie PDF.",
+          "I couldn't read this file as text: the bytes don't form Markdown or plain text. Save the material as UTF-8 (or ANSI) and send it again — if the file isn't a text file, send a PDF.",
         );
       }
       throw err;
@@ -179,7 +176,7 @@ export async function extrairTextoDoArquivo(
   }
 
   if (texto.trim().length === 0) {
-    throw new ErroDeExtracao("o arquivo não tem texto nenhum para indexar");
+    throw new ErroDeExtracao("the file has no text at all to index");
   }
 
   return { texto, extensao };

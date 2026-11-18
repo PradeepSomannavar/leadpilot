@@ -86,13 +86,13 @@ describe("estado inicial", () => {
   it("diz que não está conectado quando não está", async () => {
     getMock.mockResolvedValue(desconectado);
     render(<CanalParceiroClient />);
-    expect(await screen.findByText("Não conectado")).toBeInTheDocument();
+    expect(await screen.findByText("Not connected")).toBeInTheDocument();
   });
 
   it("mostra o número quando já está conectado", async () => {
     getMock.mockResolvedValue(conectado);
     render(<CanalParceiroClient />);
-    expect(await screen.findByText("Conectado")).toBeInTheDocument();
+    expect(await screen.findByText("Connected")).toBeInTheDocument();
     expect(screen.getByText(/\+19392301037/)).toBeInTheDocument();
   });
 
@@ -121,7 +121,7 @@ describe("estado inicial", () => {
 
 describe("conectar", () => {
   const preencher = async () => {
-    fireEvent.change(await screen.findByLabelText("Conta"), { target: { value: "acc_1" } });
+    fireEvent.change(await screen.findByLabelText("Account"), { target: { value: "acc_1" } });
     fireEvent.change(screen.getByLabelText(/Chave de API/), { target: { value: "sk_live_x" } });
   };
 
@@ -130,7 +130,7 @@ describe("conectar", () => {
     render(<CanalParceiroClient />);
     const botao = await screen.findByRole("button", { name: /conectar/i });
     expect(botao).toBeDisabled();
-    fireEvent.change(screen.getByLabelText("Conta"), { target: { value: "acc_1" } });
+    fireEvent.change(screen.getByLabelText("Account"), { target: { value: "acc_1" } });
     expect(botao).toBeDisabled();
   });
 
@@ -228,7 +228,7 @@ describe("um clique, pela conta do provedor da instalação", () => {
     getMock.mockResolvedValue(comUmClique);
     render(<CanalParceiroClient />);
     expect(
-      await screen.findByRole("button", { name: "Conectar meu WhatsApp" }),
+      await screen.findByRole("button", { name: "Connect my WhatsApp" }),
     ).toBeInTheDocument();
     expect(screen.getByLabelText(/O número já usa o app WhatsApp Business/)).toBeChecked();
     expect(screen.queryByLabelText(/Chave de API/)).not.toBeInTheDocument();
@@ -241,7 +241,7 @@ describe("um clique, pela conta do provedor da instalação", () => {
     postMock.mockResolvedValue({ data: { url: "https://provedor.test/cadastro?x=1" } });
     render(<CanalParceiroClient />);
     fireEvent.click(await screen.findByLabelText(/Número novo, ou que já está na API oficial/));
-    fireEvent.click(screen.getByRole("button", { name: "Conectar meu WhatsApp" }));
+    fireEvent.click(screen.getByRole("button", { name: "Connect my WhatsApp" }));
     await waitFor(() =>
       expect(postMock).toHaveBeenCalledWith("/api/v1/channels/partner/um-clique", {
         acao: "iniciar",
@@ -282,10 +282,10 @@ describe("um clique, pela conta do provedor da instalação", () => {
       parceiro_erro: "connection_cancelled",
     });
     getMock.mockResolvedValue(comUmClique);
-    postMock.mockRejectedValue(new Error("A conexão foi cancelada na janela da Meta."));
+    postMock.mockRejectedValue(new Error("The connection was canceled in the Meta window."));
     render(<CanalParceiroClient />);
     await waitFor(() =>
-      expect(toastErro).toHaveBeenCalledWith("A conexão foi cancelada na janela da Meta."),
+      expect(toastErro).toHaveBeenCalledWith("The connection was canceled in the Meta window."),
     );
     expect(postMock.mock.calls[0]?.[1]).toMatchObject({
       acao: "concluir",
@@ -305,7 +305,7 @@ describe("um clique, pela conta do provedor da instalação", () => {
     });
     render(<CanalParceiroClient />);
     expect(
-      await screen.findByRole("button", { name: "Reconectar meu WhatsApp" }),
+      await screen.findByRole("button", { name: "Reconnect my WhatsApp" }),
     ).toBeInTheDocument();
     expect(screen.queryByLabelText(/Chave de API/)).not.toBeInTheDocument();
     expect(screen.getByText(/Configurado automaticamente no provedor/)).toBeInTheDocument();
@@ -329,10 +329,10 @@ describe("chave própria com webhook registrado pela rota", () => {
       },
     });
     render(<CanalParceiroClient />);
-    fireEvent.change(await screen.findByLabelText("Conta"), { target: { value: "acc_1" } });
+    fireEvent.change(await screen.findByLabelText("Account"), { target: { value: "acc_1" } });
     fireEvent.change(screen.getByLabelText(/Chave de API/), { target: { value: "sk_live_x" } });
     fireEvent.click(screen.getByRole("button", { name: /conectar/i }));
-    expect(await screen.findByText("Webhook configurado")).toBeInTheDocument();
+    expect(await screen.findByText("Webhook configured")).toBeInTheDocument();
     expect(screen.queryByText(/Falta ligar a volta/)).not.toBeInTheDocument();
   });
 });

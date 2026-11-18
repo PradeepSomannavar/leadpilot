@@ -203,8 +203,8 @@ export function StageColumn({
                 onChange={alternarEtapa}
                 aria-label={
                   todosSelecionados
-                    ? `${t("Desmarcar todos em")} ${stage.name}`
-                    : `${t("Selecionar todos em")} ${stage.name}`
+                    ? `${t("Deselect all in")} ${stage.name}`
+                    : `${t("Select all in")} ${stage.name}`
                 }
                 className={cn(
                   "h-4 w-4 shrink-0 cursor-pointer accent-accent transition-opacity",
@@ -248,7 +248,7 @@ export function StageColumn({
               {formatSomaPorMoeda(totais, formatValorDoNegocio, { primeira })}
               {ponderados !== null && (
                 <span className="ml-2">
-                  · {t("ponderado")}{" "}
+                  · {t("weighted")}{" "}
                   {formatSomaPorMoeda(ponderados, formatValorDoNegocio, { primeira })}
                 </span>
               )}
@@ -294,7 +294,7 @@ export function StageColumn({
             {provided.placeholder}
             {leads.length === 0 && !snapshot.isDraggingOver && (
               <div className="flex h-20 items-center justify-center text-[11px] text-text-muted">
-                {t("vazio")}
+                {t("empty")}
               </div>
             )}
           </div>
@@ -343,7 +343,7 @@ function NomeDaEtapaNoQuadro({
     <input
       value={rascunho}
       maxLength={80}
-      aria-label={`${t("Nome da etapa")} «${nome}»`}
+      aria-label={`${t("Stage name")} «${nome}»`}
       data-testid="nome-etapa-quadro"
       onChange={(e) => setRascunho(e.target.value)}
       onBlur={confirmar}

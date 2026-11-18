@@ -85,7 +85,7 @@ async function loginManager(page: Page): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(creds.users.manager!.email);
   await page.locator("#password").fill(creds.password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app\//, { timeout: 30_000 });
 }
 
@@ -122,16 +122,16 @@ test.describe("jornada WAHA — baseline do seam de canais", () => {
     const conversa = page.getByText(/Cliente Radar E2E/i).first();
     await expect(conversa).toBeVisible({ timeout: 30_000 });
     await conversa.click();
-    await expect(page.getByLabel("Mensagem")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByLabel("Message")).toBeVisible({ timeout: 30_000 });
     await shot(page, "03-inbox.png");
 
     const texto = `baseline canais ${new Date().toISOString().slice(11, 19)}`;
-    await page.getByLabel("Mensagem").fill(texto);
+    await page.getByLabel("Message").fill(texto);
     // `exact: true` não é zelo: sem ele, `name` casa por SUBSTRING e o card da
     // lista de conversas — cujo preview mostra o texto da última mensagem —
     // entra no match quando essa mensagem por acaso contém "enviar". O seletor
     // frouxo funcionava só enquanto nenhum dado tinha casado por acaso.
-    await page.getByRole("button", { name: "Enviar", exact: true }).click();
+    await page.getByRole("button", { name: "Send", exact: true }).click();
     // O que se mede é a mensagem APARECER na timeline com o estado que o
     // sistema lhe deu (enviada, falha, pendente) — não que ela chegue ao celular.
     await expect(page.getByText(texto)).toBeVisible({ timeout: 30_000 });
@@ -139,9 +139,9 @@ test.describe("jornada WAHA — baseline do seam de canais", () => {
     await shot(page, "04-texto-enviado.png");
 
     // Áudio: mic falso do Chromium (flags no config). Grava ~2s e envia.
-    await page.getByRole("button", { name: "Gravar áudio" }).click();
+    await page.getByRole("button", { name: "Record audio" }).click();
     await page.waitForTimeout(2_500);
-    await page.getByRole("button", { name: "Enviar áudio" }).click();
+    await page.getByRole("button", { name: "Send audio" }).click();
     await page.waitForTimeout(6_000);
     await shot(page, "05-audio-enviado.png");
   });
@@ -151,7 +151,7 @@ test.describe("jornada WAHA — baseline do seam de canais", () => {
     await page.goto("/app/inbox");
     await page.getByRole("tab", { name: /Todas/ }).click();
     await page.getByText(/Cliente Radar E2E/i).first().click();
-    await expect(page.getByLabel("Mensagem")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByLabel("Message")).toBeVisible({ timeout: 30_000 });
 
     const lembrar = page.getByRole("button", { name: /Lembrar|Lembrete ativo/ });
     await expect(lembrar).toBeVisible({ timeout: 30_000 });

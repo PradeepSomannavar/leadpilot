@@ -1,7 +1,7 @@
 /** Configuração da fotografia: idioma real da conta, controles nativos e saída separados. */
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { DICIONARIO, traduzir } from "../lib/i18n/dicionario";
+import { traduzir } from "../lib/i18n/dicionario";
 import type { Alvo } from "./licao";
 
 import { idiomaDaCaptura } from "./configuracao";
@@ -20,7 +20,7 @@ const dadosEs = catalogo("espanhol-demonstracao.json");
 /** Dados semeados só mudam se têm entrada explícita. Nomes, códigos e ids continuam intactos. */
 export function textoDaInterface(texto: string): string {
   if (idiomaDaCaptura() === "pt-BR") return texto;
-  const daTela = traduzir(texto, "es");
+  const daTela = traduzir(texto);
   return daTela === texto ? (dadosEs[texto] ?? texto) : daTela;
 }
 
@@ -46,7 +46,6 @@ function trechoDaDemonstracao(texto: string): string {
     direto !== texto ||
     idiomaDaCaptura() === "pt-BR" ||
     Object.hasOwn(dadosEs, texto) ||
-    Object.hasOwn(DICIONARIO, texto) ||
     texto.length < 8
   )
     return direto;

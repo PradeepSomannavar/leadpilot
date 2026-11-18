@@ -65,7 +65,7 @@ export function PairingOptions({
       setError(
         err instanceof ApiError
           ? err.message
-          : t("Não foi possível gerar o código. Tente novamente."),
+          : t("Couldn't generate the code. Try again."),
       );
       setCooldown(30);
     } finally {
@@ -74,7 +74,7 @@ export function PairingOptions({
   }
   return (
     <div className="w-full space-y-4">
-      <div className="flex justify-center gap-2" role="group" aria-label={t("Forma de conectar")}>
+      <div className="flex justify-center gap-2" role="group" aria-label={t("Way to connect")}>
         <Button
           type="button"
           variant={mode === "qr" ? "default" : "outline"}
@@ -95,7 +95,7 @@ export function PairingOptions({
           disabled={busy}
           onClick={() => setMode("code")}
         >
-          {t("Conectar por código")}
+          {t("Connect by code")}
         </Button>
       </div>
       {mode === "qr" ? (
@@ -109,7 +109,7 @@ export function PairingOptions({
           }}
         >
           <label htmlFor={id} className="block text-sm font-medium">
-            {t("Telefone com código do país e DDD")}
+            {t("Phone number with country code and area code")}
           </label>
           <Input
             id={id}
@@ -131,12 +131,12 @@ export function PairingOptions({
             disabled={busy || cooldown > 0 || phone.replace(/\D/g, "").length < 8}
           >
             {busy
-              ? t("Gerando código…")
+              ? t("Generating code…")
               : cooldown > 0
-                ? `${t("Aguarde")} ${cooldown}s`
+                ? `${t("Please wait")} ${cooldown}s`
                 : code
-                  ? t("Gerar outro código")
-                  : t("Gerar código")}
+                  ? t("Generate another code")
+                  : t("Generate code")}
           </Button>
           {error && (
             <p role="alert" className="text-sm text-error-fg">
@@ -147,22 +147,22 @@ export function PairingOptions({
             <div role="status" className="space-y-2 rounded-md border bg-muted/40 p-4 text-center">
               <p
                 className="font-mono text-2xl font-semibold tracking-widest"
-                aria-label={t("Código de pareamento")}
+                aria-label={t("Pairing code")}
               >
                 {code}
               </p>
               <p className="text-xs text-muted-foreground">
-                {t("Aguardando a confirmação no celular. Se o código expirar, gere outro.")}
+                {t("Waiting for confirmation on your phone. If the code expires, generate another one.")}
               </p>
             </div>
           )}
           <p className="text-sm text-muted-foreground">
             {t(
-              "No celular: WhatsApp → Aparelhos conectados → Conectar um aparelho → Conectar com número de telefone. Digite o código mostrado aqui.",
+              "On your phone: WhatsApp → Linked devices → Link a device → Link with phone number. Enter the code shown here.",
             )}
           </p>
           <p className="text-xs text-muted-foreground">
-            {t("Se essa opção não aparecer no celular, use o QR Code.")}
+            {t("If this option doesn't appear on your phone, use the QR Code.")}
           </p>
         </form>
       )}

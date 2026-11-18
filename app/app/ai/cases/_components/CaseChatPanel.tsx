@@ -59,9 +59,9 @@ const MINIMO_DA_PERGUNTA = 3;
  * pergunta antes.
  */
 const SUGESTOES = [
-  "Por que a IA não resolveu sozinha?",
-  "O que o cliente já tentou?",
-  "O que muda se eu concluir agora?",
+  "Why didn't the AI resolve this on its own?",
+  "What has the client already tried?",
+  "What changes if I close this now?",
 ];
 
 /**
@@ -72,10 +72,10 @@ const SUGESTOES = [
  * cobrar tradução de cada motivo.
  */
 const MOTIVO_DA_PERSONA = {
-  sem_agente: "o agente foi removido",
-  arquivado: "o agente foi arquivado",
-  pausado: "o agente está pausado",
-  despublicado: "o agente não tem versão publicada",
+  sem_agente: "the agent was removed",
+  arquivado: "the agent was archived",
+  pausado: "the agent is paused",
+  despublicado: "the agent has no published version",
 } as const;
 
 type MotivoConhecido = keyof typeof MOTIVO_DA_PERSONA;
@@ -104,7 +104,7 @@ export function CaseChatPanel({ caseId }: { caseId: string }) {
       <Moldura t={t}>
         <p className="text-sm text-muted-foreground">
           {t(
-            "Este atendimento é de outra pessoa. Peça para ela, ou para quem administra, se precisar acompanhar.",
+            "This conversation belongs to someone else. Ask them, or an admin, if you need to follow up.",
           )}
         </p>
       </Moldura>
@@ -117,7 +117,7 @@ export function CaseChatPanel({ caseId }: { caseId: string }) {
     return (
       <Moldura t={t}>
         <p className="text-sm text-muted-foreground">
-          {t("Não deu para abrir a conversa do caso agora.")}
+          {t("Couldn't open the case conversation right now.")}
         </p>
       </Moldura>
     );
@@ -148,18 +148,18 @@ export function CaseChatPanel({ caseId }: { caseId: string }) {
   const nomeDaIa =
     persona?.fonte === "agente_do_caso" && persona.nome
       ? persona.nome
-      : t("Assistente da organização");
+      : t("Organization assistant");
 
   return (
     <Moldura t={t}>
       {persona !== null && persona.fonte !== "agente_do_caso" ? (
         <Faixa tom="neutro">
-          {t("A IA que abriu este caso não está mais no ar.")}{" "}
+          {t("The AI that opened this case is no longer active.")}{" "}
           {ehMotivoConhecido(persona.motivo) ? (
             <>({t(MOTIVO_DA_PERSONA[persona.motivo])}){" "}</>
           ) : null}
           {t(
-            "Quem responde aqui é o assistente padrão da organização — ele não tem as instruções daquele agente.",
+            "Whoever responds here is the organization's default assistant — it doesn't have that agent's instructions.",
           )}
         </Faixa>
       ) : null}
@@ -167,7 +167,7 @@ export function CaseChatPanel({ caseId }: { caseId: string }) {
       {estado.caso_obsoleto === true ? (
         <Faixa tom="aviso">
           {t(
-            "O atendimento que originou este caso já foi encerrado e reaberto. A conversa abaixo pode não ser a que gerou o caso.",
+            "The conversation that originated this case has already been closed and reopened. The conversation below may not be the one that generated the case.",
           )}
         </Faixa>
       ) : null}
@@ -176,14 +176,14 @@ export function CaseChatPanel({ caseId }: { caseId: string }) {
           banco não responde, e afirmar "está tudo certo" seria inventar. */}
       {estado.caso_obsoleto === null ? (
         <p className="text-xs text-muted-foreground">
-          {t("Não deu para conferir se o atendimento mudou.")}
+          {t("Couldn't check whether the conversation changed.")}
         </p>
       ) : null}
 
       {estado.contato_bloqueado === true ? (
         <Faixa tom="neutro">
           {t(
-            "Este contato pediu para não receber mensagens. Dá para entender o caso aqui, mas nada pode ser enviado a ele.",
+            "This contact asked not to receive messages. You can review the case here, but nothing can be sent to them.",
           )}
         </Faixa>
       ) : null}
@@ -199,7 +199,7 @@ export function CaseChatPanel({ caseId }: { caseId: string }) {
       >
         {mensagens.length === 0 && !ask.isPending ? (
           <div className="flex flex-col gap-2 py-2">
-            <p className="text-sm font-medium">{t("Pergunte antes de decidir.")}</p>
+            <p className="text-sm font-medium">{t("Ask before deciding.")}</p>
             {podePerguntar ? (
               <div className="flex flex-wrap gap-2">
                 {SUGESTOES.map((s) => (
@@ -237,7 +237,7 @@ export function CaseChatPanel({ caseId }: { caseId: string }) {
         <div className="flex items-center gap-2">
           <CitationButton citations={ask.data.citacoes ?? []} messageId={ask.data.turn_id} />
           <span className="text-xs text-muted-foreground">
-            {t("Trechos do acervo ligados à pergunta.")}
+            {t("Library excerpts related to the question.")}
           </span>
         </div>
       ) : null}
@@ -247,7 +247,7 @@ export function CaseChatPanel({ caseId }: { caseId: string }) {
       {anonimizado ? (
         <p className="text-sm text-muted-foreground">
           {t(
-            "Este contato foi anonimizado a pedido dele. A IA não responde sobre casos de contato anonimizado.",
+            "This contact was anonymized at their request. The AI doesn't answer about cases with an anonymized contact.",
           )}
         </p>
       ) : null}
@@ -259,11 +259,11 @@ export function CaseChatPanel({ caseId }: { caseId: string }) {
         <div className="flex flex-col items-start gap-2">
           <p className="text-sm text-muted-foreground">
             {t(
-              "Nenhum provedor de IA está configurado. Peça a quem administra para configurar em IA › Provedores.",
+              "No AI provider is configured. Ask an admin to configure it in AI › Providers.",
             )}
           </p>
           <a className="text-sm text-accent underline underline-offset-2" href="/app/ai/providers">
-            {t("Abrir IA › Provedores")}
+            {t("Open AI › Providers")}
           </a>
         </div>
       ) : null}
@@ -271,7 +271,7 @@ export function CaseChatPanel({ caseId }: { caseId: string }) {
       {podePerguntar ? (
         <div className="flex flex-col gap-2">
           <label htmlFor={campoId} className="text-xs font-medium text-muted-foreground">
-            {t("Sua pergunta para a IA")}
+            {t("Your question for the AI")}
           </label>
           <Textarea
             id={campoId}
@@ -288,16 +288,16 @@ export function CaseChatPanel({ caseId }: { caseId: string }) {
                 enviar();
               }
             }}
-            placeholder={t("Pergunte à IA sobre este caso…")}
+            placeholder={t("Ask the AI about this case…")}
             rows={2}
           />
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs text-muted-foreground">
-              {t("Ctrl + Enter envia. Enter quebra linha.")}
+              {t("Ctrl + Enter sends. Enter adds a line break.")}
             </p>
             <Button data-testid="case-chat-enviar" disabled={!podeEnviar} onClick={enviar}>
               <PaperPlaneTilt aria-hidden />
-              {ask.isPending ? t("Perguntando…") : t("Perguntar")}
+              {ask.isPending ? t("Asking…") : t("Ask")}
             </Button>
           </div>
         </div>
@@ -306,7 +306,7 @@ export function CaseChatPanel({ caseId }: { caseId: string }) {
       {/* A thread atualiza por consulta periódica, não por push. Sem esta
           linha, dois atendentes no mesmo caso acham que o outro não perguntou. */}
       <p id={avisoId} className="text-xs text-muted-foreground">
-        {t("As perguntas dos colegas aparecem aqui em alguns segundos.")}
+        {t("Your colleagues' questions appear here within a few seconds.")}
       </p>
     </Moldura>
   );
@@ -321,13 +321,13 @@ function Moldura({ t, children }: { t: (s: string) => string; children: ReactNod
     >
       <div className="flex items-center gap-2">
         <ChatCircle weight="duotone" aria-hidden className="size-4 text-accent" />
-        <h3 className="text-sm font-semibold">{t("Conversar sobre o caso")}</h3>
+        <h3 className="text-sm font-semibold">{t("Discuss the case")}</h3>
       </div>
       {/* O antídoto do modo de falha "a IA já avisou o cliente". Permanente de
           propósito: um aviso que some é um aviso que ninguém lê. */}
       <p className="text-xs text-muted-foreground">
         {t(
-          "Conversa interna. O cliente não vê nada disto, e a IA aqui não envia mensagem nem muda o caso.",
+          "Internal conversation. The client doesn't see any of this, and the AI here doesn't send messages or change the case.",
         )}
       </p>
       {children}
@@ -360,7 +360,7 @@ function Pensando({ t }: { t: (s: string) => string }) {
           />
         ))}
       </span>
-      <span className="text-xs text-muted-foreground">{t("A IA está lendo o caso…")}</span>
+      <span className="text-xs text-muted-foreground">{t("The AI is reading the case…")}</span>
     </div>
   );
 }
@@ -407,7 +407,7 @@ function Bolha({
         {falhou ? <Warning aria-hidden className="size-3 text-destructive" /> : null}
         {/* O nome do agente vem do banco e NÃO passa por t(): traduzir o nome
             que o operador cadastrou seria reescrever o dado dele. */}
-        <span>{daIa ? nomeDaIa : t("Pergunta da equipe")}</span>
+        <span>{daIa ? nomeDaIa : t("Team question")}</span>
         <time dateTime={mensagem.created_at} className="font-mono">
           {format(new Date(mensagem.created_at), "HH:mm", { locale })}
         </time>
@@ -430,7 +430,7 @@ function Corpo({ mensagem, t }: { mensagem: CaseChatMessage; t: (s: string) => s
   if (mensagem.redacted_at !== null) {
     // A cascata de LGPD zerou o corpo. Bolha vazia pareceria defeito.
     return (
-      <p className="text-sm text-muted-foreground">{t("Mensagem apagada a pedido do contato.")}</p>
+      <p className="text-sm text-muted-foreground">{t("Message deleted at the contact's request.")}</p>
     );
   }
   return null;
@@ -444,7 +444,7 @@ function ErroDaPergunta({ erro, t }: { erro: unknown; t: (s: string) => string }
     daApi === null
       ? t(fraseDaFalha(null))
       : daApi.code === "rate_limited"
-        ? t("Você fez muitas perguntas seguidas. Tente de novo em um minuto.")
+        ? t("You've asked too many questions in a row. Try again in a minute.")
         : // A rota já traduziu para o idioma da organização, e ela tem contexto
           // que nenhuma frase genérica daqui teria.
           daApi.message;

@@ -21,7 +21,7 @@ import { IDIOMAS } from "@/lib/i18n/idiomas";
 
 const FORM = readFileSync(join(process.cwd(), "app/onboarding/setup-ai/_form.tsx"), "utf8");
 const PREFIXO = /\{t\("([^"]+)"\)\}\s*\{provedorLegivel\(/.exec(FORM)?.[1];
-const INICIOS_DO_PROVEDOR = ["da", "da inteligência escolhida na instalação"];
+const INICIOS_DO_PROVEDOR = ["da", "from the AI chosen for the installation"];
 
 describe("aviso de onboarding sem chave de IA", () => {
   it("o formulário ainda monta a frase com um prefixo + provedorLegivel()", () => {

@@ -40,7 +40,7 @@ vi.mock("@/lib/auth/server", () => ({
 vi.mock("@/lib/impersonate/support", () => ({ supportWriteError: () => null }));
 vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: async () => true }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => banco.cliente }));
-vi.mock("@/lib/branding/saida", () => ({ marcaDaSaida: async () => ({ nome: "Marca" }) }));
+vi.mock("@/lib/branding/saida", () => ({ marcaDaSaida: async () => ({ nome: "Branding" }) }));
 vi.mock("@/lib/audit", () => ({ audit: async () => undefined }));
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
 vi.mock("@/lib/mcp/servidor-externo/do-agente/revogacao", () => ({
@@ -136,7 +136,7 @@ describe("editar a origem dos tokens revoga os acessos com a configuração anti
 
 describe("servidor novo: o DCR registra o endereço de retorno DESTE servidor", () => {
   it("com o id reservado pela tela, que vira o id do servidor", async () => {
-    const r = await salvarServidorMcpDoAgente(AGENTE, null, entrada({ nome: "Outro", endpoint: "https://mcp-novo.example.com/mcp" }), ID_NOVO);
+    const r = await salvarServidorMcpDoAgente(AGENTE, null, entrada({ nome: "Other", endpoint: "https://mcp-novo.example.com/mcp" }), ID_NOVO);
     expect(r.ok && r.data.id).toBe(ID_NOVO);
     expect(registros).toEqual([
       {

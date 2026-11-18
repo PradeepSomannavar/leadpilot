@@ -51,14 +51,14 @@ vi.mock("@/hooks/webhooks/useAutomationRules", () => ({
 }));
 vi.mock("@/hooks/webhooks/useWebhookSources", () => ({
   useWebhookSources: () => ({ data: { data: [] } }),
-  usePipelines: () => ({ data: { data: [{ id: "funil-1", name: "Funil de vendas", is_default: true, settings: null }] } }),
+  usePipelines: () => ({ data: { data: [{ id: "funil-1", name: "Sales pipeline", is_default: true, settings: null }] } }),
   usePipelineStages: () => ({ data: undefined }),
 }));
 // O número do WhatsApp: um só, conectado — a lista é dado de tela, não o
 // assunto deste teste.
 vi.mock("@/hooks/channels/useChannelSessions", () => ({
   channelLabel: (c: { display_name?: string | null; waha_session_name?: string | null }) =>
-    c.display_name || c.waha_session_name || "Número sem nome",
+    c.display_name || c.waha_session_name || "Unnamed number",
   useChannelSessions: () => ({
     data: [
       {
@@ -85,10 +85,10 @@ import { RuleEditor } from "@/app/app/webhooks/_components/RuleEditor";
 import type { AutomationRuleRow } from "@/hooks/webhooks/useAutomationRules";
 
 /** O rótulo do grupo, como a tela o escreve. É por ele que o operador acha a escolha. */
-const ROTULO_DO_GRUPO = "Quando o contato tiver horário marcado";
-const AVISO = "Adiar";
-const ENVIAR = "Enviar mesmo assim";
-const NAO_ENVIAR = "Não enviar";
+const ROTULO_DO_GRUPO = "When the contact has an appointment booked";
+const AVISO = "Postpone";
+const ENVIAR = "Send anyway";
+const NAO_ENVIAR = "Don't send";
 
 /**
  * Paciente saiu do procedimento e o retorno já está marcado para 14 dias
@@ -132,7 +132,7 @@ type Payload = {
 };
 
 async function salvar(): Promise<Payload> {
-  fireEvent.click(await screen.findByRole("button", { name: "Salvar alterações" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Save changes" }));
   await waitFor(() => expect(h.atualizar).toHaveBeenCalledTimes(1));
   return h.atualizar.mock.calls[0]![0] as Payload;
 }

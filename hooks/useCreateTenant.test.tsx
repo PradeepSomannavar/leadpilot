@@ -12,7 +12,7 @@ describe("criação conserva intenção entre tentativas humanas", () => {
     const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
     const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
     const { result } = renderHook(() => useCreateTenant(), { wrapper });
-    const payload = { display_name: "Empresa", slug: "empresa", owner_email: "OWNER@invariant.test" };
+    const payload = { display_name: "Business", slug: "empresa", owner_email: "OWNER@invariant.test" };
     await act(async () => { await expect(result.current.mutateAsync(payload)).rejects.toThrow("response lost"); });
     await act(async () => { await result.current.mutateAsync({ ...payload, display_name: " Empresa ", owner_email: "owner@invariant.test" }); });
     expect(post.mock.calls[1]?.[2]).toEqual(post.mock.calls[0]?.[2]);

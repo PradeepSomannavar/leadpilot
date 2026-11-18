@@ -153,7 +153,7 @@ describe("#1982 — exportar conversa em PDF pelo menu ⋯", () => {
 
     const item = within(menu).getByTestId("exportar-conversa");
     // Nome acessível é o rótulo visível — a guia vai no `title`, não no nome.
-    expect(item.textContent?.trim()).toContain("Exportar conversa");
+    expect(item.textContent?.trim()).toContain("Export conversation");
     expect(item.getAttribute("title")?.trim()).not.toBe("");
 
     // Âncora de download, não `fetch`: o browser faz o GET com o cookie da

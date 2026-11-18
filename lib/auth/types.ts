@@ -70,11 +70,11 @@ export const PAPEIS_HUMANOS: ReadonlyArray<Role> = ["viewer", "agent", "manager"
 
 /** Rótulo pt-BR para quem configura. `ai_operator` nunca aparece em seletor de time. */
 export const ROTULO_DO_PAPEL: Record<Role, string> = {
-  viewer: "Somente leitura",
-  agent: "Atendente",
-  ai_operator: "Assistente com autonomia de operação",
-  manager: "Gerente",
-  admin: "Administrador",
+  viewer: "Read only",
+  agent: "Agent",
+  ai_operator: "Assistant with operating autonomy",
+  manager: "Manager",
+  admin: "Administrator",
 };
 
 /**

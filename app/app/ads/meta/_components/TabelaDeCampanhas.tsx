@@ -48,18 +48,18 @@ import type { LinhaDeCampanha } from "@/lib/plataformas-de-anuncio/types";
  * alguém a esta tela.
  */
 const ESTADO_LEGIVEL: Record<string, string> = {
-  ACTIVE: "Ativa",
-  PAUSED: "Pausada",
-  DELETED: "Excluída",
-  ARCHIVED: "Arquivada",
-  IN_PROCESS: "Em processamento",
-  WITH_ISSUES: "Com problemas",
-  CAMPAIGN_PAUSED: "Campanha pausada",
-  ADSET_PAUSED: "Conjunto pausado",
-  DISAPPROVED: "Reprovada",
-  PENDING_REVIEW: "Em análise",
-  PREAPPROVED: "Pré-aprovada",
-  PENDING_BILLING_INFO: "Aguardando dados de cobrança",
+  ACTIVE: "Active",
+  PAUSED: "Paused",
+  DELETED: "Deleted",
+  ARCHIVED: "Archived",
+  IN_PROCESS: "Processing",
+  WITH_ISSUES: "Has issues",
+  CAMPAIGN_PAUSED: "Campaign paused",
+  ADSET_PAUSED: "Ad set paused",
+  DISAPPROVED: "Rejected",
+  PENDING_REVIEW: "Under review",
+  PREAPPROVED: "Pre-approved",
+  PENDING_BILLING_INFO: "Awaiting billing details",
 };
 
 /** Verde só para quem está realmente entregando; âmbar para o que pede atenção. */
@@ -245,7 +245,7 @@ export function TabelaDeCampanhas({ linhas, moeda, avisos }: Props) {
           e quem não souber disso vai concluir que a integração está quebrada.
         */}
         {t(
-          "Nenhuma campanha neste período. Ou a conta ainda não tem campanhas, ou elas foram criadas depois da data escolhida.",
+          "No campaigns in this period. Either the account doesn't have campaigns yet, or they were created after the chosen date.",
         )}
       </p>
     );
@@ -266,10 +266,10 @@ export function TabelaDeCampanhas({ linhas, moeda, avisos }: Props) {
             onChange={(evento) => setSoAtivas(evento.target.checked)}
             className="size-4 accent-[var(--color-accent)]"
           />
-          {t("Só ativas")}
+          {t("Active only")}
         </label>
         <label htmlFor="ordem-das-campanhas" className="text-sm text-muted-foreground">
-          {t("Ordenar por")}
+          {t("Sort by")}
         </label>
         <select
           id="ordem-das-campanhas"
@@ -282,9 +282,9 @@ export function TabelaDeCampanhas({ linhas, moeda, avisos }: Props) {
             campo: "mais recentes" é `created_time` desc, e ninguém abre a aba
             pensando em `created_time`.
           */}
-          <option value="mais_recentes">{t("Mais recentes")}</option>
-          <option value="mais_antigas">{t("Mais antigas")}</option>
-          <option value="status">{t("Ativas primeiro")}</option>
+          <option value="mais_recentes">{t("Newest")}</option>
+          <option value="mais_antigas">{t("Oldest")}</option>
+          <option value="status">{t("Active first")}</option>
         </select>
       </div>
       {/*
@@ -299,22 +299,22 @@ export function TabelaDeCampanhas({ linhas, moeda, avisos }: Props) {
           seguem acima, para desmarcar a caixa ali mesmo.
         */
         <p className="rounded-md border p-4 text-sm text-muted-foreground">
-          {t("Nenhuma campanha ativa neste período.")}
+          {t("No active campaign in this period.")}
         </p>
       ) : (
         <div className="overflow-x-auto rounded-md border">
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="sticky left-0 z-10 bg-bg">{t("Campanha")}</TableHead>
+                <TableHead className="sticky left-0 z-10 bg-bg">{t("Campaign")}</TableHead>
                 <TableHead>{t("Status")}</TableHead>
-                <TableHead>{t("Veiculação")}</TableHead>
-                <TableHead>{t("Início")}</TableHead>
-                <TableHead className="text-right">{t("Resultado")}</TableHead>
-                <TableHead className="text-right">{t("Custo por Resultado")}</TableHead>
-                <TableHead className="text-right">{t("Valor Gasto")}</TableHead>
-                <TableHead className="text-right">{t("Impressões")}</TableHead>
-                <TableHead className="text-right">{t("Alcance")}</TableHead>
+                <TableHead>{t("Delivery")}</TableHead>
+                <TableHead>{t("Start")}</TableHead>
+                <TableHead className="text-right">{t("Result")}</TableHead>
+                <TableHead className="text-right">{t("Cost per Result")}</TableHead>
+                <TableHead className="text-right">{t("Amount Spent")}</TableHead>
+                <TableHead className="text-right">{t("Impressions")}</TableHead>
+                <TableHead className="text-right">{t("Reach")}</TableHead>
                 <TableHead className="text-right">{t("CPM")}</TableHead>
                 <TableHead className="text-right">{t("CTR")}</TableHead>
                 {/*
@@ -332,11 +332,11 @@ export function TabelaDeCampanhas({ linhas, moeda, avisos }: Props) {
               */}
                 <TableHead
                   className="text-right"
-                  title={t("Visualizações da página ÷ cliques no link")}
+                  title={t("Page views ÷ link clicks")}
                 >
                   {t("Connect rate")}
                 </TableHead>
-                <TableHead className="text-right">{t("Frequência")}</TableHead>
+                <TableHead className="text-right">{t("Frequency")}</TableHead>
                 <TableHead className="text-right">{t("CPC")}</TableHead>
                 {/*
                 O rótulo diz o numerador de propósito. O Hook Rate de mercado usa
@@ -345,10 +345,10 @@ export function TabelaDeCampanhas({ linhas, moeda, avisos }: Props) {
                 "Hook Rate" pelada não bateria com o Gerenciador e não explicaria
                 por quê; com o numerador escrito, bate a conta na hora.
               */}
-                <TableHead className="text-right" title={t("Reproduções de vídeo ÷ impressões")}>
+                <TableHead className="text-right" title={t("Video plays ÷ impressions")}>
                   {t("Hook Rate")}
                   <span className="ml-1 font-normal text-muted-foreground">
-                    {t("(reproduções)")}
+                    {t("(plays)")}
                   </span>
                 </TableHead>
                 <TableHead className="text-right">{t("ThruPlays")}</TableHead>

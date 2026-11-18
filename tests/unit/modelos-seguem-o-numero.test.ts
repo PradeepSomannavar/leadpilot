@@ -97,7 +97,7 @@ const BASE = {
   webhookPathToken: "tok",
   webhookSecretEncrypted: "\\xsegredo",
   phoneNumber: "+5511900000000",
-  displayName: "Atendimento",
+  displayName: "Support",
 };
 
 beforeEach(() => {

@@ -68,28 +68,28 @@ export type PapelDeIa =
 
 export const PAPEIS: Record<PapelDeIa, { rotulo: string; explicacao: string }> = {
   atender: {
-    rotulo: "Atender o cliente",
-    explicacao: "Escrever o que o cliente lê e agir no funil durante a conversa.",
+    rotulo: "Serve the client",
+    explicacao: "Write what the client reads and act in the pipeline during the conversation.",
   },
   entender: {
-    rotulo: "Entender a conversa",
-    explicacao: "Ler o que chegou e decidir o que aquilo significa para o negócio.",
+    rotulo: "Understand the conversation",
+    explicacao: "Read what comes in and decide what it means for the business.",
   },
   proteger: {
-    rotulo: "Proteger a operação",
-    explicacao: "Barrar manipulação e promessa que a empresa não pode cumprir.",
+    rotulo: "Protect the operation",
+    explicacao: "Block manipulation and promises the company can't keep.",
   },
   lembrar: {
-    rotulo: "Lembrar e buscar",
-    explicacao: "Guardar o essencial da conversa e achar o material certo do seu negócio.",
+    rotulo: "Remember and search",
+    explicacao: "Save what's essential from the conversation and find the right material from your business.",
   },
   perceber: {
-    rotulo: "Ver e ouvir",
-    explicacao: "Transformar áudio, imagem e vídeo do cliente em texto que o agente entende.",
+    rotulo: "See and hear",
+    explicacao: "Turn the client's audio, image, and video into text the agent understands.",
   },
   melhorar: {
-    rotulo: "Melhorar e testar",
-    explicacao: "Avaliar o próprio desempenho e conferir se a configuração está de pé.",
+    rotulo: "Improve and test",
+    explicacao: "Evaluate its own performance and check that the configuration is working.",
   },
 };
 
@@ -200,25 +200,25 @@ export const PONTO_VISAO_DE_IMAGEM = "visao_de_imagem";
 export const PONTOS_DE_IA: readonly PontoDeIa[] = [
   {
     id: "agent_preview",
-    rotulo: "Testar ou revisar resposta",
-    oQueFaz: "Prepara uma resposta com a versão e o conhecimento do agente, sem aplicar alterações ao cliente.",
+    rotulo: "Test or review reply",
+    oQueFaz: "Prepares a response using the agent's version and knowledge, without applying any changes to the client.",
     papel: "atender",
     exige: {tools:true,imagem:true},
     emissor: "lib/agent-engine/agent/inbound-turn.ts",
-    sintomaDeFalha: "O teste ou a sugestão não consegue preparar a resposta para revisão.",
+    sintomaDeFalha: "The test or suggestion can't prepare the response for review.",
     registraEm: "llm_calls",
   },
   // ─────────────────────────── Atender o cliente ───────────────────────────
   {
     id: "agent_turn",
-    rotulo: "Responder o cliente",
+    rotulo: "Respond to the client",
     oQueFaz:
-      "Escreve a resposta que o cliente lê no WhatsApp, consultando o material do seu negócio e usando as ferramentas do CRM.",
+      "Writes the response the client reads on WhatsApp, consulting your business material and using the CRM's tools.",
     papel: "atender",
     exige: { tools: true, imagem: true },
     emissor: "lib/agent-engine/agent/inbound-turn.ts",
     sintomaDeFalha:
-      "O cliente manda mensagem e ninguém responde. A conversa fica parada na Caixa de entrada sem aviso.",
+      "The client sends a message and no one responds. The conversation sits stalled in the Inbox with no alert.",
     registraEm: "llm_calls",
   },
   {
@@ -247,149 +247,148 @@ export const PONTOS_DE_IA: readonly PontoDeIa[] = [
     // do CRM continuam na mão do modelo — a catraca recusa o modelo que não as
     // sabe usar.
     id: "followup_turn",
-    rotulo: "Escrever o follow-up",
+    rotulo: "Write the follow-up",
     oQueFaz:
-      "Escreve as mensagens que o agente manda sozinho quando o cliente para de responder: os passos de IA dos fluxos de follow-up e os retornos que ele mesmo combinou. Sem escolha aqui, usa o modelo da versão publicada do agente.",
+      "Writes the messages the agent sends on its own when the client stops replying: the AI steps of follow-up flows and the check-ins it agreed to. With nothing chosen here, it uses the model of the agent's published version.",
     papel: "atender",
     exige: { tools: true, imagem: true },
     emissor: "lib/agent-engine/agent/inbound-turn.ts",
     sintomaDeFalha:
-      "O follow-up não sai: o cliente que parou de responder não recebe a retomada, e o fluxo fica parado no passo da mensagem.",
+      "The follow-up does not go out: the client who stopped replying never hears back, and the flow stays stuck on the message step.",
     registraEm: "llm_calls",
   },
   {
     id: "operator_turn",
-    rotulo: "Trabalhar o funil",
+    rotulo: "Work the pipeline",
     oQueFaz:
-      "Cria o lead, move de etapa e registra o que ficou combinado, enquanto a conversa acontece.",
+      "Creates the lead, moves it between stages, and records what was agreed, as the conversation happens.",
     papel: "atender",
     exige: { tools: true },
     emissor: "lib/agent-engine/agent/operator-turn.ts",
     sintomaDeFalha:
-      "O cliente é atendido normalmente, mas nada aparece no funil — nenhum lead criado, nenhuma etapa movida.",
+      "The client is served normally, but nothing appears in the pipeline — no lead created, no stage moved.",
     registraEm: "llm_calls",
   },
   {
     id: "automation_ai_message",
-    rotulo: "Abordar quem preencheu o formulário",
+    rotulo: "Reach out to whoever filled out the form",
     oQueFaz:
-      "Escreve a primeira mensagem para quem acabou de preencher um formulário, usando os campos que a pessoa respondeu e a orientação que você deu na automação.",
+      "Writes the first message to whoever just filled out a form, using the fields the person answered and the guidance you gave in the automation.",
     papel: "atender",
     // Sem tools: o texto vem e quem envia é a automação, com janela de horário
     // e opt-out. Dar `send_message` ao modelo faria dele o remetente.
     exige: {},
     emissor: "lib/agent-engine/agent/abordagem-de-formulario.ts",
     sintomaDeFalha:
-      "O lead entra pelo formulário, a automação roda, e a mensagem de abordagem nunca é escrita — o contato fica no funil sem ninguém falar com ele.",
+      "The lead comes in through the form, the automation runs, and the outreach message is never written — the contact stays in the pipeline with no one talking to them.",
     registraEm: "llm_calls",
   },
   {
     id: "prospecting_agent_setup_chat",
-    rotulo: "Montar agente por conversa",
-    oQueFaz: "Conversa com o administrador e prepara uma proposta de agente para uma campanha. A criação depende da confirmação no resumo.",
+    rotulo: "Build an agent by chatting",
+    oQueFaz: "Chats with the administrator and prepares an agent proposal for a campaign. Creation depends on confirmation in the summary.",
     papel: "melhorar",
     exige: {},
     emissor: "lib/prospecting/agent-chat.ts",
-    sintomaDeFalha: "A conversa de configuração mostra um erro e preserva o que foi escrito; nenhum agente é criado.",
+    sintomaDeFalha: "The setup conversation shows an error and preserves what was written; no agent is created.",
     registraEm: "llm_calls",
   },
   {
     id: "draft_suggestion",
-    rotulo: "Sugerir resposta ao atendente",
+    rotulo: "Suggest a reply to the human agent",
     oQueFaz:
-      "Escreve um rascunho de resposta para o atendente humano revisar antes de enviar.",
+      "Writes a draft reply for the human agent to review before sending.",
     papel: "atender",
     exige: {},
     emissor: "lib/agent-engine/agent/draft-reply.ts",
     sintomaDeFalha:
-      "O botão de sugerir resposta não traz nada, e o atendente escreve do zero sem saber por quê.",
+      "The suggest-reply button doesn't return anything, and the agent writes from scratch without knowing why.",
     registraEm: "llm_calls",
   },
   {
     id: "proposal_assistant",
-    rotulo: "Ajustar proposta por instrução",
+    rotulo: "Adjust proposal by instruction",
     oQueFaz:
-      "Interpreta um pedido curto ('baixa 10% e tira a hospedagem') e monta as mudanças na proposta comercial, para uma pessoa revisar antes de aplicar.",
+      "Interprets a short request ('lower it 10% and remove hosting') and builds the changes to the commercial proposal, for a person to review before applying.",
     papel: "atender",
     exige: { tools: true },
     emissor: "lib/propostas/assistente.ts",
     sintomaDeFalha:
-      "O botão de ajustar a proposta por instrução não devolve nenhuma mudança, e quem está editando precisa mexer campo por campo à mão.",
+      "The button to adjust the proposal by instruction returns no changes, and whoever is editing has to change field by field by hand.",
     registraEm: "llm_calls",
   },
   {
     id: "proposal_fill_from_conversation",
-    rotulo: "Preencher proposta com a conversa",
+    rotulo: "Fill in proposal from the conversation",
     oQueFaz:
-      "Lê a conversa com o cliente e sugere valores para os campos que faltam preencher no documento da proposta, para uma pessoa revisar e confirmar campo por campo.",
+      "Reads the conversation with the client and suggests values for the fields still missing in the proposal document, for a person to review and confirm field by field.",
     papel: "atender",
     exige: { tools: true },
     emissor: "lib/propostas/preencher-com-conversa.ts",
     sintomaDeFalha:
-      "O botão 'Preencher com a conversa' não sugere nada, e quem revisa preenche cada campo lendo a conversa manualmente.",
+      "The 'Fill in from the conversation' button suggests nothing, and whoever reviews it fills in each field by reading the conversation manually.",
     registraEm: "llm_calls",
   },
   {
     id: "proposal_template_import",
-    rotulo: "Transformar proposta da empresa em modelo",
+    rotulo: "Turn the company's proposal into a template",
     oQueFaz:
-      "Lê a proposta que a empresa já usa (PDF ou texto) e a divide em seções de modelo, trocando os dados de um cliente específico por campos preenchíveis, para uma pessoa revisar antes de salvar.",
+      "Reads the proposal the company already uses (PDF or text) and splits it into template sections, swapping a specific client's data for fillable fields, for a person to review before saving.",
     papel: "atender",
     exige: { tools: true },
     emissor: "lib/propostas/modelos/importar.ts",
     sintomaDeFalha:
-      "O botão de criar modelo a partir de um arquivo não devolve nada, e a pessoa monta o modelo seção por seção à mão.",
+      "The button to create a template from a file returns nothing, and the person builds the template section by section by hand.",
     registraEm: "llm_calls",
   },
   {
     id: "bot_respond",
-    rotulo: "Responder (motor antigo)",
+    rotulo: "Reply (legacy engine)",
     oQueFaz:
-      "Caminho de resposta anterior ao motor de agentes atual, mantido para instalações que ainda o usam.",
+      "Response path that predates the current agent engine, kept for installations that still use it.",
     papel: "atender",
     exige: {},
     emissor: "workers/ai-response-worker.ts",
     sintomaDeFalha:
-      "Nas instalações que ainda dependem dele, o cliente fica sem resposta e a conversa não avança.",
+      "In installations that still depend on it, the client gets no response and the conversation doesn't move forward.",
     registraEm: "llm_calls",
   },
 
   // ────────────────────────── Entender a conversa ──────────────────────────
   {
     id: "intent_router",
-    rotulo: "Escolher qual agente atende",
+    rotulo: "Choose which agent handles it",
     oQueFaz:
-      "Lê a mensagem que chegou e decide qual dos seus agentes deve pegar aquela conversa.",
+      "Reads the incoming message and decides which of your agents should take that conversation.",
     papel: "entender",
     exige: {},
     emissor: "lib/agent-engine/agent/intent-classifier.ts",
     sintomaDeFalha:
-      "A conversa cai sempre no mesmo agente, ou em nenhum — como se os roteadores que você configurou não existissem.",
+      "The conversation always lands on the same agent, or on none — as if the routers you configured didn't exist.",
     registraEm: "llm_calls",
     decisaoRapida: {
       primitiva: "choice",
       oQueOJevFaz:
-        "Lê a última mensagem do cliente, sozinha, e escolhe entre as intenções do seu roteador qual agente deve atender.",
+        "Reads the client's last message on its own, and chooses which agent should handle it among your router's intents.",
     },
   },
   {
     id: "stage_classifier",
-    rotulo: "Identificar a etapa do lead",
+    rotulo: "Identify the lead's stage",
     oQueFaz:
-      "Lê a conversa e sugere em que etapa do funil aquele cliente está de verdade.",
+      "Reads the conversation and suggests which pipeline stage that client is really in.",
     papel: "entender",
     exige: {},
     emissor: "lib/agent-engine/agent/stage-classifier.ts",
     sintomaDeFalha:
-      "Os leads param de andar sozinhos pelo funil e ficam todos na etapa em que entraram.",
+      "Leads stop moving through the pipeline on their own and all stay in the stage they entered in.",
     registraEm: "llm_calls",
   },
   {
     id: "case_chat",
-    rotulo: "Conversar sobre o caso com a equipe",
+    rotulo: "Discuss the case with the team",
     oQueFaz:
-      "Responde às perguntas de quem vai decidir um caso: lê o caso, o que a equipe já decidiu e a " +
-      "conversa com o cliente, e explica em português. Nunca fala com o cliente nem mexe no caso.",
+      "Answers the questions of whoever will decide a case: reads the case, what the team has already decided, and the conversation with the client, and explains in English. It never talks to the client or touches the case.",
     papel: "entender",
     // `exige: {}` porque o ponto roda SEM FERRAMENTA NENHUMA: o servidor monta o
     // contexto inteiro antes de chamar o modelo. Ferramenta de leitura
@@ -399,111 +398,111 @@ export const PONTOS_DE_IA: readonly PontoDeIa[] = [
     exige: {},
     emissor: "lib/agent-engine/agent/conversa-do-caso.ts",
     sintomaDeFalha:
-      "Quem vai decidir o caso pergunta e não recebe resposta — decide sem o contexto, ou larga o caso na fila.",
+      "Whoever will decide the case asks and gets no answer — they decide without context, or leave the case in the queue.",
     registraEm: "llm_calls",
   },
   {
     id: "sentiment_classify",
-    rotulo: "Medir o clima da conversa",
+    rotulo: "Measure the conversation's mood",
     oQueFaz:
-      "Avalia se o cliente está satisfeito ou irritado, para escalar ao humano antes de perder a venda.",
+      "Assesses whether the client is satisfied or upset, to escalate to a human before losing the sale.",
     papel: "entender",
     exige: {},
     emissor: "workers/ai-sentiment-worker.ts",
     sintomaDeFalha:
-      "Cliente irritado não é mais escalado para um humano, e a insatisfação só aparece quando ele já sumiu.",
+      "An upset client no longer gets escalated to a human, and the dissatisfaction only shows up once they've already disappeared.",
     registraEm: "llm_calls",
     decisaoRapida: {
       primitiva: "score",
       oQueOJevFaz:
-        "Percebe, geralmente em menos de um segundo, se o cliente está irritado — e avisa para passar a conversa a uma pessoa.",
+        "Detects, usually in under a second, whether the client is upset — and flags it to hand the conversation to a person.",
     },
   },
   {
     id: "followup_classify",
-    rotulo: "Ler a resposta ao follow-up",
+    rotulo: "Read the follow-up reply",
     // As saídas são as que a empresa criou no passo "Classificar (IA)", não uma
     // lista fixa: "aceitou, recusou ou pediu para falar depois" prometia classes
     // que o fluxo pode nem ter.
     oQueFaz:
-      "Lê a resposta do cliente à mensagem do follow-up e diz em qual das saídas que você criou no fluxo ela se encaixa — o fluxo segue por essa saída.",
+      "Reads the client's reply to the follow-up message and says which of the outputs you created in the flow it fits — the flow continues through that output.",
     papel: "entender",
     exige: {},
     emissor: "lib/agent-engine/agent/followup-flow-classify.ts",
     sintomaDeFalha:
-      "O follow-up trava no mesmo passo: o cliente respondeu, mas o fluxo não segue para lugar nenhum.",
+      "The follow-up gets stuck at the same step: the client responded, but the flow doesn't move anywhere.",
     registraEm: "llm_calls",
     decisaoRapida: {
       primitiva: "choice",
       oQueOJevFaz:
-        "Lê a resposta do cliente à mensagem do follow-up, sozinha, e diz em qual das saídas que você criou no fluxo ela se encaixa.",
+        "Reads the client's reply to the follow-up message, on its own, and says which of the outputs you created in the flow it fits.",
     },
   },
   {
     id: "followup_decide_timing",
-    rotulo: "Escolher a hora do follow-up",
-    oQueFaz: "Decide o melhor momento para retomar uma conversa que esfriou.",
+    rotulo: "Choose the follow-up time",
+    oQueFaz: "Decides the best time to pick a cooled-off conversation back up.",
     papel: "entender",
     exige: {},
     emissor: "lib/agent-engine/agent/followup-flow-classify.ts",
     sintomaDeFalha:
-      "As retomadas saem todas no mesmo horário fixo, sem respeitar o ritmo de cada cliente.",
+      "Follow-ups all go out at the same fixed time, without respecting each client's pace.",
     registraEm: "llm_calls",
   },
 
   {
     id: "flow_validate",
-    rotulo: "Validar a resposta do fluxo",
+    rotulo: "Validate the flow's response",
     oQueFaz:
-      "Quando o fluxo está esperando uma resposta, lê a mensagem do cliente com o contexto da conversa e devolve SÓ o dado que deve ser salvo — ou diz que ele não respondeu.",
+      "When the flow is waiting for a response, reads the client's message with the conversation's context and returns ONLY the data that should be saved — or says they didn't respond.",
     papel: "entender",
     exige: {},
     emissor: "lib/agent-engine/agent/flow-validate.ts",
     sintomaDeFalha:
-      "Dado errado entra no cadastro do cliente (ex.: o modelo grava a resposta na pergunta errada) ou o cliente fica sem a pergunta seguinte.",
+      "Wrong data enters the client's record (e.g., the model saves the answer under the wrong question) or the client is left without the next question.",
     registraEm: "llm_calls",
   },
   {
     id: "conversion_value_from_conversation",
-    rotulo: "Ler o valor da venda na conversa",
+    rotulo: "Read the sale value from the conversation",
     oQueFaz:
-      "Quando um negócio vindo de anúncio da Meta é ganho sem valor preenchido, lê a conversa e acha o valor e o produto vendidos, para a compra ser reportada à Meta. Só aceita valor que aparece escrito na conversa.",
+      "When a deal that came from a Meta ad is won with no value filled in, reads the conversation and finds the value and the product sold, so the purchase can be reported to Meta. Only accepts a value that appears written in the conversation.",
     papel: "entender",
     exige: { tools: true },
     emissor: "lib/conversoes/valor-da-conversa.ts",
     sintomaDeFalha:
-      "A venda vinda de anúncio fica como pendência 'sem valor' em Configurações › Conversões, e a Meta não recebe a compra até alguém preencher o valor do negócio.",
+      "The sale that came from an ad stays pending as 'no value' in Settings › Conversions, and Meta does not receive the purchase until someone fills in the deal value.",
     registraEm: "llm_calls",
   },
 
   // ────────────────────────── Proteger a operação ──────────────────────────
   {
     id: "jailbreak_detect",
-    rotulo: "Barrar tentativa de manipulação",
+    rotulo: "Block manipulation attempts",
     oQueFaz:
-      "Percebe quando alguém tenta enganar o agente para ele fugir das suas regras.",
+      "Detects when someone tries to trick the agent into breaking its rules.",
     papel: "proteger",
     exige: {},
     emissor: "lib/agent-engine/guardrails/jailbreak/classifier.ts",
     sintomaDeFalha:
-      "O agente passa a aceitar instruções de estranhos e pode falar em nome da empresa coisas que você nunca autorizou.",
+      "The agent starts accepting instructions from strangers and may say things on the company's behalf that you never authorized.",
     registraEm: "llm_calls",
     decisaoRapida: {
       primitiva: "choice",
       oQueOJevFaz:
-        "Percebe, na mensagem do cliente, quem tenta enganar o agente para ele fugir das suas regras — e soma esse sinal ao da sua IA de sempre, sem nunca apagá-lo.",
+        "Detects, in the client's message, who's trying to trick the agent into breaking its rules — and adds that signal to your regular AI's, without ever overriding it.",
     },
   },
   {
     id: "promise_semantic",
-    rotulo: "Impedir promessa que não se cumpre",
+    rotulo: "Prevent promises that don't get kept",
     oQueFaz:
-      "Confere se a resposta promete prazo, desconto ou condição que a empresa não pode honrar.",
+      "Checks whether the response promises a deadline, discount, or condition the company can't honor.",
     papel: "proteger",
     exige: {},
     emissor: "lib/agent-engine/guardrails/promise/semantic.ts",
     sintomaDeFalha:
-      "O agente promete ao cliente coisas que a operação não entrega, e a cobrança chega depois.",
+      "The agent promises the client things the operation doesn't deliver, and the complaint comes later.",
     registraEm: "llm_calls",
   },
 
@@ -512,73 +511,73 @@ export const PONTOS_DE_IA: readonly PontoDeIa[] = [
     // a credencial é a que resolve), não uma IA de sempre reservada — quem
     // decide é só o Jev, e sem resposta a frase segue como está (fail-open).
     id: "afirmacao_de_fato",
-    rotulo: "Conferir afirmações de fato na resposta",
+    rotulo: "Check factual claims in the reply",
     oQueFaz:
-      "Lê a resposta que o assistente vai enviar e confere, nas evidências consultadas neste turno, se o que ele afirma sobre o negócio está escrito ali — ou se o material diz o contrário.",
+      "Reads the reply the assistant is about to send and checks, against the evidence consulted in this turn, whether what it says about the business is written there — or whether the material says the opposite.",
     papel: "proteger",
     exige: {},
     emissor: "lib/ai/decisao/afirmacao-de-fato.ts",
     sintomaDeFalha:
-      "O agente diz ao cliente um horário, um preço ou um endereço que não está em nenhum material, e a pessoa vai até a loja ou à recepção por algo que não é verdade.",
+      "The agent tells the customer a time, a price or an address that isn't in any material, and the person goes to the store or the front desk for something that isn't true.",
     registraEm: "llm_calls",
     decisaoRapida: {
       primitiva: "noul",
       oQueOJevFaz:
-        "Lê a resposta que o assistente vai enviar e confere, nas evidências consultadas neste turno, se o que ele afirma sobre o negócio está escrito ali — ou se o material diz o contrário.",
+        "Reads the reply the assistant is about to send and checks, against the evidence consulted in this turn, whether what it says about the business is written there — or whether the material says the opposite.",
     },
   },
 
   // ─────────────────────────── Lembrar e buscar ────────────────────────────
   {
     id: "compaction",
-    rotulo: "Resumir a conversa longa",
+    rotulo: "Summarize the long conversation",
     oQueFaz:
-      "Condensa uma conversa comprida no essencial, para o agente não perder o fio nem encarecer cada resposta.",
+      "Condenses a long conversation down to the essentials, so the agent doesn't lose the thread or make every response more expensive.",
     papel: "lembrar",
     exige: {},
     emissor: "lib/agent-engine/agent/compaction.ts",
     sintomaDeFalha:
-      "Em conversas longas o agente esquece o que já foi combinado e começa a repetir perguntas.",
+      "In long conversations the agent forgets what was already agreed and starts repeating questions.",
     registraEm: "llm_calls",
   },
   {
     id: "flush",
-    rotulo: "Guardar o combinado",
+    rotulo: "Save what was agreed",
     oQueFaz:
-      "Extrai da conversa os compromissos, objeções e dados do cliente antes de fechar o atendimento.",
+      "Extracts commitments, objections, and client data from the conversation before closing the conversation.",
     papel: "lembrar",
     exige: {},
     emissor: "lib/agent-engine/agent/compaction.ts",
     sintomaDeFalha:
-      "O que foi combinado com o cliente não fica registrado, e o próximo atendimento começa do zero.",
+      "What was agreed with the client doesn't get recorded, and the next conversation starts from zero.",
     registraEm: "llm_calls",
   },
   {
     id: "checkpoint",
-    rotulo: "Fechar o atendimento",
+    rotulo: "Close the conversation",
     oQueFaz:
-      "Escreve o resumo de encerramento do turno, que o próximo atendimento lê ao abrir.",
+      "Writes the closing summary of the shift, which the next conversation reads when it opens.",
     papel: "lembrar",
     exige: {},
     emissor: "lib/agent-engine/agent/inbound-turn.ts",
     sintomaDeFalha:
-      "Cada retomada de conversa parece a primeira: o agente não sabe o que aconteceu antes.",
+      "Every time a conversation resumes it feels like the first: the agent doesn't know what happened before.",
     registraEm: "llm_calls",
   },
   {
     id: "embedding_indexar",
-    rotulo: "Indexar o seu material",
+    rotulo: "Index your material",
     oQueFaz:
-      "Prepara os documentos do seu negócio para que o agente consiga encontrá-los na hora de responder.",
+      "Prepares your business documents so the agent can find them when it's time to respond.",
     papel: "lembrar",
     exige: { embeddingDims: 1536 },
     emissor: "lib/ai/embed.ts",
     fixo: {
       razao:
-        "O material indexado e a busca precisam usar exatamente o mesmo modelo — são coordenadas de um mesmo mapa. Trocar só um dos lados não dá erro: o agente simplesmente para de achar o seu conteúdo, sem avisar. Para mudar de modelo aqui é preciso reindexar tudo de uma vez.",
+        "The indexed material and the search need to use exactly the same model — they're coordinates on the same map. Changing only one side doesn't throw an error: the agent simply stops finding your content, without warning. To change the model here, you need to reindex everything at once.",
     },
     sintomaDeFalha:
-      "Você sobe um documento e ele nunca fica pronto para uso; o agente responde sem conhecer o seu material.",
+      "You upload a document and it never becomes ready to use; the agent responds without knowing your material.",
     // `nenhum`, e não `llm_calls`: `lib/ai/embed.ts` não chama `logInvocation`
     // nem passa pelo seam — não há uma linha de telemetria para este ponto em
     // lugar nenhum. Declarar a tabela certa seria mentir sobre uma cobertura
@@ -587,32 +586,32 @@ export const PONTOS_DE_IA: readonly PontoDeIa[] = [
   },
   {
     id: "embedding_consultar",
-    rotulo: "Buscar no seu material",
+    rotulo: "Search your material",
     oQueFaz:
-      "Encontra, entre os seus documentos, os trechos que respondem à pergunta do cliente.",
+      "Finds, among your documents, the passages that answer the client's question.",
     papel: "lembrar",
     exige: { embeddingDims: 1536 },
     emissor: "lib/agent-engine/edge/llm/embed.ts",
     fixo: {
       razao:
-        "Precisa usar o mesmo modelo com que o material foi indexado. Se divergir, a busca continua funcionando e devolve resultados errados — falha silenciosa, e por isso a troca é feita junto com a reindexação, não aqui.",
+        "Needs to use the same model the material was indexed with. If it doesn't match, the search keeps working but returns wrong results — a silent failure, which is why the switch is made together with reindexing, not here.",
     },
     sintomaDeFalha:
-      "O agente responde de forma genérica, ignorando o que está escrito nos seus documentos.",
+      "The agent responds generically, ignoring what's written in your documents.",
     registraEm: "nenhum",
   },
 
   // ───────────────────────────── Ver e ouvir ───────────────────────────────
   {
     id: "transcricao_de_audio",
-    rotulo: "Ouvir o áudio do cliente",
-    oQueFaz: "Transforma o áudio que o cliente mandou em texto que o agente lê.",
+    rotulo: "Listen to the client's audio",
+    oQueFaz: "Turns the audio the client sent into text the agent reads.",
     papel: "perceber",
     exige: { audio: true },
     emissor: "lib/messaging/media/transcription.ts",
     fixo: {
       razao:
-        "Este ponto não tem modelo escolhido no painel: quem ouve o áudio é a escada de transcrição, e ela decide a cada nota de voz. Primeiro o serviço desta instalação (TRANSCRIPTION_API_KEY); na falta dele, a chave OpenAI com o modelo de transcrição de sempre (whisper-1, ou o que TRANSCRIPTION_MODEL trouxer); se a conversa da organização for OpenRouter, a própria OpenRouter transcreve com a mesma chave; e quando não há chave OpenAI nenhuma, o modelo de conversa da organização — desde que ele declare a capacidade de áudio, que é como uma organização só com Gemini transcreve. Sem nenhum dos quatro, o áudio não vira texto, e o motivo aparece aqui. Por isso fixar um provedor aqui apagaria os degraus seguintes. A única escolha é usar o ElevenLabs (Scribe) antes de todos eles, com a chave do ElevenLabs da organização; sem essa chave, vale a ordem acima.",
+        "This point has no model chosen in the panel: whoever listens to the audio is the transcription ladder, and it decides on each voice note. First this installation's service (TRANSCRIPTION_API_KEY); without it, the OpenAI key with the usual transcription model (whisper-1, or whatever TRANSCRIPTION_MODEL sets); if the organization's conversation provider is OpenRouter, OpenRouter itself transcribes with the same key; and when there's no OpenAI key at all, the organization's conversation model — as long as it declares audio capability, which is how an organization with only Gemini transcribes. Without any of the four, the audio doesn't become text, and the reason appears here. That's why pinning a provider here would erase the next steps. The only choice is to use ElevenLabs (Scribe) before all of them, with the organization's ElevenLabs key; without that key, the order above applies.",
       // ⚠️ POR QUE NÃO HÁ MAIS um par fixo (provider "openai" + "whisper-1")
       // neste ponto (#2190): o objeto `fixo` vive sem o campo que declarava
       // esse par.
@@ -640,113 +639,111 @@ export const PONTOS_DE_IA: readonly PontoDeIa[] = [
       // pela tela. Nenhum dos dois é OpenAI-compatível com o outro: o Scribe
       // mora em `transcription-elevenlabs.ts` (`/v1/speech-to-text`, `xi-api-key`).
       opcoes: [
-        { provider: "openai", modelId: "whisper-1", rotulo: "Automático" },
+        { provider: "openai", modelId: "whisper-1", rotulo: "Automatic" },
         { provider: "elevenlabs", modelId: "scribe_v1", rotulo: "ElevenLabs (Scribe)" },
       ],
     },
     sintomaDeFalha:
-      "O cliente manda áudio e o agente responde como se não tivesse recebido nada.",
+      "The client sends audio and the agent responds as if it had received nothing.",
     registraEm: "llm_calls",
   },
   {
     id: "visao_de_imagem",
-    rotulo: "Ver a imagem do cliente",
+    rotulo: "See the client's image",
     oQueFaz:
-      "Descreve a foto, o print ou o comprovante que o cliente enviou, para o agente saber do que se trata.",
+      "Describes the photo, screenshot, or receipt the client sent, so the agent knows what it's about.",
     papel: "perceber",
     exige: { imagem: true },
     emissor: "workers/media-derive-worker.ts",
     sintomaDeFalha:
-      "O cliente manda uma foto do produto ou um comprovante e o agente age como se a imagem não existisse.",
+      "The client sends a photo of the product or a receipt and the agent acts as if the image didn't exist.",
     registraEm: "llm_calls",
   },
   {
     id: "sintese_de_voz",
-    rotulo: "Responder o cliente falando",
+    rotulo: "Reply to the customer by speaking",
     oQueFaz:
-      "Transforma a resposta do agente em nota de voz, nas organizações e versões que ligaram essa opção.",
+      "Turns the agent's reply into a voice note, in the organizations and versions that turned on this option.",
     papel: "atender",
     exige: {},
     emissor: "lib/agent-engine/edge/crm/send-message.ts",
     fixo: {
       razao:
-        "Usa o ElevenLabs — não é um modelo de conversa, e hoje não há um segundo serviço de síntese para escolher entre.",
+        "Uses ElevenLabs — it isn't a conversation model, and today there's no second synthesis service to choose between.",
       usa: { provider: "elevenlabs", modelId: "eleven_multilingual_v2" },
     },
     sintomaDeFalha:
-      "A organização ligou a resposta em voz e o agente continua respondendo só em texto.",
+      "The organization turned on voice replies and the agent keeps replying only in text.",
     registraEm: "llm_calls",
   },
 
   // ────────────────────────── Melhorar e testar ────────────────────────────
   {
     id: "flywheel_judge",
-    rotulo: "Avaliar o próprio atendimento",
+    rotulo: "Evaluate its own conversations",
     oQueFaz:
-      "Revisa atendimentos já concluídos e julga quais foram bons, para o agente aprender com eles.",
+      "Reviews conversations already completed and judges which ones were good, so the agent can learn from them.",
     papel: "melhorar",
     exige: {},
     emissor: "lib/agent-engine/flywheel/live.ts",
     sintomaDeFalha:
-      "A tela de Propostas para de sugerir melhorias, e o agente estaciona no desempenho atual.",
+      "The Proposals screen stops suggesting improvements, and the agent's performance plateaus.",
     registraEm: "llm_calls",
   },
   {
     id: "flywheel_distiller",
-    rotulo: "Extrair a lição",
+    rotulo: "Extract the lesson",
     oQueFaz:
-      "Transforma os bons atendimentos em orientação prática para o agente aplicar nos próximos.",
+      "Turns good conversations into practical guidance for the agent to apply in the next ones.",
     papel: "melhorar",
     exige: {},
     emissor: "lib/agent-engine/flywheel/live.ts",
     sintomaDeFalha:
-      "As melhorias identificadas não viram instrução, e o mesmo acerto precisa ser redescoberto toda vez.",
+      "Identified improvements never become instructions, and the same win has to be rediscovered every time.",
     registraEm: "llm_calls",
   },
   {
     id: "connection_test",
-    rotulo: "Testar a conexão com o provedor",
+    rotulo: "Test the connection with the provider",
     oQueFaz:
-      "Faz uma chamada de verdade ao provedor para confirmar que a chave e o modelo escolhidos funcionam.",
+      "Makes a real call to the provider to confirm that the chosen key and model work.",
     papel: "melhorar",
     exige: {},
     emissor: "lib/agent-engine/edge/llm/test-model.ts",
     sintomaDeFalha:
-      "O botão de testar não conclui, e você fica sem saber se a configuração está de pé antes de colocar no ar.",
+      "The test button never finishes, and you're left not knowing whether the configuration works before going live.",
     registraEm: "llm_calls",
   },
   {
     id: "teste_de_agente",
-    rotulo: "Ensaiar o agente antes de publicar",
+    rotulo: "Rehearse the agent before publishing",
     oQueFaz:
-      "Roda o agente contra uma conversa de mentira, para você ver como ele responderia sem falar com cliente de verdade.",
+      "Runs the agent against a mock conversation, so you can see how it would respond without talking to a real client.",
     papel: "melhorar",
     exige: { tools: true },
     emissor: "lib/ai/runtime/agent.ts",
     fixo: {
       razao:
-        "Usa o modelo da versão do agente que você está ensaiando — e é exatamente isso que faz o ensaio valer. " +
-        "Se este ponto tivesse modelo próprio, você testaria uma configuração diferente da que vai publicar, e o " +
-        "ensaio deixaria de prever o comportamento real. Para trocar o modelo, troque na versão do agente.",
+        "Uses the model from the agent version you're rehearsing — and that's exactly what makes the rehearsal worthwhile. If this point had its own model, you'd be testing a different configuration from the one you're about to publish, and the rehearsal would stop predicting real behavior. To change the model, change it in the agent version.",
     },
     sintomaDeFalha:
-      "O ensaio do agente não devolve resposta, e você precisa publicar às cegas para descobrir se ficou bom.",
+      "The agent rehearsal doesn't return a response, and you have to publish blind to find out if it turned out well.",
     registraEm: "ai_agent_runs",
   },
   {
     id: "contagem_de_tokens",
-    rotulo: "Medir o tamanho do contexto",
+    rotulo: "Measure the context size",
     oQueFaz:
-      "Calcula quanto do limite do modelo a conversa já ocupa, para decidir a hora de resumir.",
+      "Calculates how much of the model's limit the conversation is already using, to decide when to summarize.",
     papel: "melhorar",
     exige: {},
     emissor: "lib/agent-engine/edge/llm/count-tokens.ts",
     fixo: {
       razao:
-        "Cada família de modelo conta o tamanho do texto de um jeito próprio, então a medida precisa vir do mesmo provedor do modelo em uso — não é uma escolha à parte.",
+        "Each model family counts text size its own way, so the measurement needs to come from the same provider as the model in use — it isn't a separate choice.",
     },
     sintomaDeFalha:
-      "O sistema erra a hora de resumir a conversa: resume cedo demais e perde contexto, ou tarde demais e a resposta é recusada.",
+      "The system gets the timing wrong for summarizing the conversation: it summarizes too early and loses context, or too late and the response gets rejected.",
     registraEm: "nenhum",
   },
 ] as const;

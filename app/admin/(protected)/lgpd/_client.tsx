@@ -76,8 +76,8 @@ export function LgpdAdminClient() {
         <h1 className="text-2xl font-semibold tracking-tight">{t("LGPD — Cross-tenant")}</h1>
         <p className="text-sm text-muted-foreground mt-1">
           {isLoading
-            ? t("Carregando...")
-            : `${total} ${total !== 1 ? t("solicitações") : t("solicitação")}${hasNextPage ? "+" : ""}`}
+            ? t("Loading...")
+            : `${total} ${total !== 1 ? t("requests") : t("request")}${hasNextPage ? "+" : ""}`}
         </p>
       </div>
 
@@ -88,36 +88,36 @@ export function LgpdAdminClient() {
             <SelectValue placeholder={t("Status")} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={NONE}>{t("Todos os status")}</SelectItem>
-            <SelectItem value="received">{t("Recebido")}</SelectItem>
-            <SelectItem value="processing">{t("Processando")}</SelectItem>
-            <SelectItem value="pending_review">{t("Revisão")}</SelectItem>
-            <SelectItem value="completed">{t("Concluído")}</SelectItem>
-            <SelectItem value="failed">{t("Falhou")}</SelectItem>
+            <SelectItem value={NONE}>{t("All statuses")}</SelectItem>
+            <SelectItem value="received">{t("Received")}</SelectItem>
+            <SelectItem value="processing">{t("Processing")}</SelectItem>
+            <SelectItem value="pending_review">{t("Review")}</SelectItem>
+            <SelectItem value="completed">{t("Completed")}</SelectItem>
+            <SelectItem value="failed">{t("Failed")}</SelectItem>
           </SelectContent>
         </Select>
 
         <Select onValueChange={setType} value={filters.request_type ?? NONE}>
           <SelectTrigger className="h-8 w-[200px] text-xs">
-            <SelectValue placeholder={t("Tipo")} />
+            <SelectValue placeholder={t("Type")} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={NONE}>{t("Todos os tipos")}</SelectItem>
-            <SelectItem value="redact">{t("Anonimização cliente")}</SelectItem>
-            <SelectItem value="data_request">{t("Solicitação de dados")}</SelectItem>
-            <SelectItem value="store_redact">{t("Anonimização tenant")}</SelectItem>
+            <SelectItem value={NONE}>{t("All types")}</SelectItem>
+            <SelectItem value="redact">{t("Client anonymization")}</SelectItem>
+            <SelectItem value="data_request">{t("Data request")}</SelectItem>
+            <SelectItem value="store_redact">{t("Tenant anonymization")}</SelectItem>
           </SelectContent>
         </Select>
 
         <Select onValueChange={setRisk} value={filters.risk_level ?? NONE}>
           <SelectTrigger className="h-8 w-[160px] text-xs">
-            <SelectValue placeholder={t("Risco")} />
+            <SelectValue placeholder={t("Risk")} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={NONE}>{t("Todos os riscos")}</SelectItem>
-            <SelectItem value="expired">{t("Vencido")}</SelectItem>
-            <SelectItem value="at_risk">{t("Crítico (<24h)")}</SelectItem>
-            <SelectItem value="warning">{t("Alerta (>50%)")}</SelectItem>
+            <SelectItem value={NONE}>{t("All risks")}</SelectItem>
+            <SelectItem value="expired">{t("Overdue")}</SelectItem>
+            <SelectItem value="at_risk">{t("Critical (<24h)")}</SelectItem>
+            <SelectItem value="warning">{t("Alert (>50%)")}</SelectItem>
             <SelectItem value="ok">OK</SelectItem>
           </SelectContent>
         </Select>
@@ -128,7 +128,7 @@ export function LgpdAdminClient() {
             className="cursor-pointer text-xs"
             onClick={clearFilters}
           >
-            {t("Limpar filtros")} ×
+            {t("Clear filters")} ×
           </Badge>
         )}
       </div>

@@ -46,7 +46,7 @@ async function mostrar(
     await page.goto(`${base}/app/inbox?filter=all&id=${estado.conversa}`);
     await esperarCarregar(page);
     await page
-      .getByRole("textbox", { name: textoDaInterface("Buscar conversas"), exact: true })
+      .getByRole("textbox", { name: textoDaInterface("Search conversations"), exact: true })
       .fill(receita.pessoa);
     await page.locator(`[data-conversation-id="${estado.conversa}"]`).waitFor({ state: "visible" });
     await page
@@ -106,11 +106,11 @@ async function mostrar(
       await expect(detalhe.getByTestId("compromisso-horario")).toContainText(hora);
       const situacao = (
         {
-          pending: "Aguardando confirmação",
+          pending: "Awaiting confirmation",
           confirmed: "Agendado",
-          completed: "Compareceu",
-          no_show: "Faltou",
-          cancelled: "Cancelado",
+          completed: "Attended",
+          no_show: "No-show",
+          cancelled: "Canceled",
         } as Record<string, string>
       )[estado.statusCompromisso];
       if (!situacao)
@@ -130,33 +130,33 @@ async function mostrar(
     if (estado.tarefaStatus === "done") {
       await page
         .getByRole("combobox")
-        .filter({ hasText: textoDaInterface("Em aberto") })
+        .filter({ hasText: textoDaInterface("Open") })
         .click();
-      await page.getByRole("option", { name: textoDaInterface("Concluída"), exact: true }).click();
+      await page.getByRole("option", { name: textoDaInterface("Completed"), exact: true }).click();
     }
     const linha = page.locator("div.group.rounded-lg").filter({ hasText: estado.titulo });
     if (estado.tarefaStatus === "done")
       await linha
-        .getByRole("checkbox", { name: textoDaInterface("Reabrir a tarefa"), exact: true })
+        .getByRole("checkbox", { name: textoDaInterface("Reopen the task"), exact: true })
         .waitFor({ state: "visible" });
     await linha.scrollIntoViewIfNeeded();
     if (indice === 2) {
       await linha.hover();
       await linha
-        .getByRole("button", { name: textoDaInterface("Editar a tarefa"), exact: true })
+        .getByRole("button", { name: textoDaInterface("Edit the task"), exact: true })
         .click();
       const formulario = page.getByRole("dialog", {
-        name: textoDaInterface("Editar tarefa"),
+        name: textoDaInterface("Edit task"),
         exact: true,
       });
       await expect(
         formulario.getByRole("textbox", {
-          name: textoDaInterface("O que precisa ser feito"),
+          name: textoDaInterface("What needs to be done"),
           exact: true,
         }),
       ).toHaveValue(estado.titulo);
       await expect(
-        formulario.getByRole("textbox", { name: textoDaInterface("Detalhes"), exact: true }),
+        formulario.getByRole("textbox", { name: textoDaInterface("Details"), exact: true }),
       ).toHaveValue(textoDaDemonstracao(historia.cenas[indice]!.operacao));
       return { role: "dialog" };
     }
@@ -170,7 +170,7 @@ async function mostrar(
       .filter({ hasText: `${estado.empresa} · ${textoDaDemonstracao("oportunidades")}` })
       .click();
     const cartao = page.getByRole("group", {
-      name: `${textoDaInterface("Negócio")}: ${estado.titulo}`,
+      name: `${textoDaInterface("Deal")}: ${estado.titulo}`,
       exact: true,
     });
     await cartao.waitFor({ state: "visible" });
@@ -186,7 +186,7 @@ async function mostrar(
         .waitFor({ state: "visible", timeout: 15_000 });
       return { role: "dialog" };
     }
-    return { role: "group", nome: `${textoDaInterface("Negócio")}: ${estado.titulo}`, exato: true };
+    return { role: "group", nome: `${textoDaInterface("Deal")}: ${estado.titulo}`, exato: true };
   }
   if (superficie === "caso") {
     await page.goto(`${base}/app/ai/cases`);
@@ -198,13 +198,13 @@ async function mostrar(
       .getByRole("heading", { name: receita.pessoa, exact: true })
       .waitFor({ state: "visible", timeout: 15_000 });
     await expect(
-      detalhe.getByRole("link", { name: textoDaInterface("Ver conversa"), exact: true }),
+      detalhe.getByRole("link", { name: textoDaInterface("View conversation"), exact: true }),
     ).toHaveAttribute("href", `/app/inbox/${estado.conversa}`);
     await detalhe
       .getByText(textoDaDemonstracao(historia.contexto), { exact: true })
       .waitFor({ state: "visible" });
     await detalhe
-      .getByRole("radiogroup", { name: textoDaInterface("O que você quer fazer?"), exact: true })
+      .getByRole("radiogroup", { name: textoDaInterface("What do you want to do?"), exact: true })
       .waitFor({ state: "visible" });
     const acao = receita.cenas[indice]!.acao_humana;
     if (acao) {
@@ -214,7 +214,7 @@ async function mostrar(
           has: page.getByText(textoDaInterface(ROTULO_ACAO_HUMANA[acao]), { exact: true }),
         })
         .click();
-      return { role: "radiogroup", nome: "O que você quer fazer?" };
+      return { role: "radiogroup", nome: "What do you want to do?" };
     }
     return { testid: "case-detail" };
   }
@@ -228,7 +228,7 @@ async function mostrar(
   // Preparação explícita, sem executar Testar ou fingir leitura de uma origem inoperante.
   await page.goto(`${base}/app/integracao-dados`);
   await esperarCarregar(page);
-  await page.getByRole("button", { name: textoDaInterface("Nova conexão"), exact: true }).click();
+  await page.getByRole("button", { name: textoDaInterface("New connection"), exact: true }).click();
   await page
     .locator("#ext-label")
     .fill(`${estado.empresa} · ${textoDaDemonstracao("fonte autorizada")}`);
@@ -282,7 +282,7 @@ async function main() {
             // As esperas de identidade acima evitam aceitar o vazio anterior à consulta.
             // A bolinha da sidebar pode pulsar por canal parado: é saúde da conexão,
             // não carregamento. A exceção só vale para esse span no link de Conexões.
-            const queda = JSON.stringify(textoDaInterface("Uma conexão caiu"));
+            const queda = JSON.stringify(textoDaInterface("A connection dropped"));
             const pulsoDeConexao = `a[href='/app/connections'] > span[aria-label=${queda}][title=${queda}]`;
             await expect(
               pagina.locator(

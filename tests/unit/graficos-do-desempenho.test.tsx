@@ -20,11 +20,7 @@ import type { SerieTemporal } from "@/hooks/metrics/useSerieTemporal";
 
 // O idioma é trocável por caso: os casos do cartão no celular conferem que o
 // rótulo de cada célula sai de `t()` também em espanhol.
-let idioma: "pt-BR" | "es" = "pt-BR";
-vi.mock("@/hooks/i18n/useT", async () => {
-  const { traduzir } = await import("@/lib/i18n/dicionario");
-  return { useT: () => (s: string) => (idioma === "es" ? traduzir(s, "es") : s) };
-});
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 vi.mock("@/lib/api/client", () => ({
   apiClient: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() },
 }));
@@ -80,7 +76,7 @@ describe("a evolução dos ganhos no Desempenho", () => {
     expect(cartaoDoGrafico).not.toBeNull();
     expect(cartaoDaTabela).toBe(cartaoDoGrafico);
     // …e o Cartão é o da série, com o título e o total — não outro qualquer.
-    expect(cartaoDoGrafico?.textContent).toContain("Ganhos por período");
+    expect(cartaoDoGrafico?.textContent).toContain("Wins by period");
     expect(cartaoDoGrafico?.textContent).toContain("3");
   });
 
@@ -101,12 +97,12 @@ describe("a evolução dos ganhos no Desempenho", () => {
   it("série cortada no teto de leitura avisa, e a inteira não", () => {
     serie = serieDeExemplo();
     const { unmount } = render(<SeriePanel />);
-    expect(screen.queryByText("Série cortada no teto de leitura.")).toBeNull();
+    expect(screen.queryByText("Series cut off at the read cap.")).toBeNull();
     unmount();
 
     serie = { ...serieDeExemplo(), truncado: true };
     render(<SeriePanel />);
-    expect(screen.getByText("Série cortada no teto de leitura.")).toBeTruthy();
+    expect(screen.getByText("Series cut off at the read cap.")).toBeTruthy();
   });
 });
 
@@ -193,42 +189,6 @@ function rotulosEColunas(nomeDaLinha: string) {
 }
 
 describe("o ranking e Por canal no celular", () => {
-  it.each(["pt-BR", "es"] as const)(
-    "cada célula numérica leva o nome da coluna no data-rotulo (%s)",
-    async (lingua) => {
-      idioma = lingua;
-      try {
-        montarPainel();
-        await screen.findByText("Ana Ranking");
-        await screen.findByText("Loja Centro");
-
-        const ranking = rotulosEColunas("Ana Ranking");
-        const canais = rotulosEColunas("Loja Centro");
-
-        // O rótulo é o cabeçalho da coluna, palavra por palavra — e existe.
-        expect(ranking.rotulos).toEqual(ranking.colunas);
-        expect(ranking.rotulos).toHaveLength(4);
-        expect(canais.rotulos).toEqual(canais.colunas);
-        expect(canais.rotulos).toHaveLength(3);
-
-        // E sai de `t()`: em espanhol é o texto do dicionário, não o português.
-        const esperado =
-          lingua === "es"
-            ? {
-                ranking: ["Ganados", "Perdidos", "Conversaciones", "1ª respuesta (promedio / mediana)"],
-                canais: ["Conversaciones", "1ª respuesta (promedio)", "Sin respuesta"],
-              }
-            : {
-                ranking: ["Ganhos", "Perdidos", "Conversas", "1ª resposta (média / mediana)"],
-                canais: ["Conversas", "1ª resposta (média)", "Sem resposta"],
-              };
-        expect(ranking.rotulos).toEqual(esperado.ranking);
-        expect(canais.rotulos).toEqual(esperado.canais);
-      } finally {
-        idioma = "pt-BR";
-      }
-    },
-  );
 
   it("o cabeçalho some e a linha vira cartão SÓ abaixo de md (o computador fica igual)", async () => {
     montarPainel();
@@ -253,6 +213,6 @@ describe("o ranking e Por canal no celular", () => {
         .filter((c) => /^(block|hidden|grid|grid-cols-2|col-span-2)$/.test(c));
       expect(doCartao, nome).toEqual([]);
     }
-    expect(within(document.body).queryByText("Erro ao carregar os canais.")).toBeNull();
+    expect(within(document.body).queryByText("Failed to load channels.")).toBeNull();
   });
 });

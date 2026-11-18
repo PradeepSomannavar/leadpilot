@@ -94,9 +94,9 @@ describe("TarefasDoNegocio — a seção Tarefas do dossiê", () => {
   it("⭐ 'Nova tarefa' cria a tarefa presa ao negócio e ao contato, com quem criou como responsável", async () => {
     render(<TarefasDoNegocio leadId="l-1" contactId="c-1" podeEditar aberto />);
 
-    await userEvent.click(screen.getByRole("button", { name: "Nova tarefa" }));
-    await userEvent.type(screen.getByLabelText("O que precisa ser feito"), "Enviar a proposta revisada");
-    await userEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    await userEvent.click(screen.getByRole("button", { name: "New task" }));
+    await userEvent.type(screen.getByLabelText("What needs to be done"), "Enviar a proposta revisada");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
 
     expect(tarefasHook.criarTarefa).toHaveBeenCalledTimes(1);
     expect(tarefasHook.criarTarefa).toHaveBeenCalledWith(
@@ -137,18 +137,18 @@ describe("TarefasDoNegocio — a seção Tarefas do dossiê", () => {
     render(<TarefasDoNegocio leadId="l-1" contactId="c-1" podeEditar={false} aberto />);
 
     expect(screen.getByText("Ligar para confirmar a entrega")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Nova tarefa" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "New task" })).toBeNull();
   });
 
   it("editar o título NÃO reenvia um responsável em que ninguém mexeu (ele pode ter saído da equipe)", async () => {
     tarefasHook.tarefas = [tarefa({ assigned_to: "u-que-saiu" })];
     render(<TarefasDoNegocio leadId="l-1" contactId="c-1" podeEditar aberto />);
 
-    await userEvent.click(screen.getByRole("button", { name: "Editar a tarefa" }));
-    const titulo = screen.getByLabelText("O que precisa ser feito");
+    await userEvent.click(screen.getByRole("button", { name: "Edit the task" }));
+    const titulo = screen.getByLabelText("What needs to be done");
     await userEvent.clear(titulo);
     await userEvent.type(titulo, "Ligar amanhã");
-    await userEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
 
     expect(tarefasHook.editarTarefa).toHaveBeenCalledTimes(1);
     const [, entrada] = tarefasHook.editarTarefa.mock.calls[0] as unknown as [string, object];

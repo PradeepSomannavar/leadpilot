@@ -89,7 +89,7 @@ beforeEach(async () => {
 describe("fila de atendimento: o destino e o horário (9062)", () => {
   it("a mesma pessoa atende DUAS filas (o vínculo deixou de ser único por pessoa)", async () => {
     const comercial = await criarFila(org, "Comercial");
-    const financeiro = await criarFila(org, "Financeiro");
+    const financeiro = await criarFila(org, "Finance");
 
     await query(
       "insert into attendant_sector_members (organization_id,user_id,sector_id) values ($1,$2,$3),($1,$2,$4)",
@@ -139,7 +139,7 @@ describe("fila de atendimento: o destino e o horário (9062)", () => {
   });
 
   it("a distribuição automática RECUSA quem não é da fila da conversa", async () => {
-    const fila = await criarFila(org, "Financeiro");
+    const fila = await criarFila(org, "Finance");
     // Só o bruno atende esta fila.
     await query("insert into attendant_sector_members (organization_id,user_id,sector_id) values ($1,$2,$3)", [
       org,
@@ -160,7 +160,7 @@ describe("fila de atendimento: o destino e o horário (9062)", () => {
   it("módulo desligado: a fila que ficou gravada na conversa NÃO restringe a distribuição", async () => {
     // Quem liga Setores, usa e desliga fica com `sector_id` nas conversas e
     // nenhuma tela que o mostre. Desligado, o claim volta a ser o de sempre.
-    const fila = await criarFila(org, "Financeiro");
+    const fila = await criarFila(org, "Finance");
     await query("insert into attendant_sector_members (organization_id,user_id,sector_id) values ($1,$2,$3)", [
       org,
       bruno,

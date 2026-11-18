@@ -19,7 +19,7 @@ export function LocationCard({ localizacao }: { localizacao: Localizacao }) {
   const aproximado = localizacao.aproximado ? textoDoEnderecoAproximado(localizacao.aproximado) : "";
   const detalhe =
     [localizacao.nome, localizacao.endereco].filter(Boolean).join(" — ") ||
-    (aproximado ? `${aproximado} (${t("aprox.")})` : "");
+    (aproximado ? `${aproximado} (${t("approx.")})` : "");
   return (
     <a
       href={linkDoMapa(localizacao)}
@@ -32,9 +32,9 @@ export function LocationCard({ localizacao }: { localizacao: Localizacao }) {
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate font-medium" title={detalhe || undefined} data-testid="pino-detalhe">
-          {detalhe || t("Localização compartilhada")}
+          {detalhe || t("Shared location")}
         </span>
-        <span className="block truncate text-xs underline opacity-80">{t("Abrir no mapa")}</span>
+        <span className="block truncate text-xs underline opacity-80">{t("Open in map")}</span>
       </span>
     </a>
   );

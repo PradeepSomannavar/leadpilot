@@ -64,7 +64,7 @@ async function login(page: Page, email: string): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(creds.password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app\//);
 }
 
@@ -78,7 +78,7 @@ async function loginWithTotp(page: Page, email: string, secret: string): Promise
   await page.goto("/login");
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(creds.password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/login\/mfa/);
 
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -109,22 +109,22 @@ test.describe("followup flows — lista + criação (Task 6.1)", () => {
 
     const flowName = `E2E Follow-up ${Date.now()}`;
 
-    await page.getByRole("button", { name: "Novo fluxo" }).click();
+    await page.getByRole("button", { name: "New flow" }).click();
     const dialog = page.getByRole("dialog");
-    await expect(dialog.getByText("Novo fluxo de follow-up")).toBeVisible();
+    await expect(dialog.getByText("New follow-up flow")).toBeVisible();
     await page.screenshot({ path: "test-results/followup-6.1-02-dialog-open.png", fullPage: true });
 
-    const nameInput = dialog.getByLabel("Nome");
+    const nameInput = dialog.getByLabel("Name");
     await expect(nameInput).toBeFocused();
     await nameInput.fill(flowName);
     await page.screenshot({ path: "test-results/followup-6.1-03-name-typed.png", fullPage: true });
 
-    await dialog.getByRole("button", { name: "Criar fluxo" }).click();
+    await dialog.getByRole("button", { name: "Create flow" }).click();
     await expect(dialog).not.toBeVisible();
 
     const card = page.locator("li", { hasText: flowName });
     await expect(card).toBeVisible();
-    await expect(card.getByText("Rascunho", { exact: true })).toBeVisible();
+    await expect(card.getByText("Draft", { exact: true })).toBeVisible();
     await page.screenshot({
       path: "test-results/followup-6.1-04-flow-in-list.png",
       fullPage: true,
@@ -136,10 +136,10 @@ test.describe("followup flows — lista + criação (Task 6.1)", () => {
     await page.goto("/app/ai/followups");
 
     const flowName = `E2E Cópia ${Date.now()}`;
-    await page.getByRole("button", { name: "Novo fluxo" }).click();
+    await page.getByRole("button", { name: "New flow" }).click();
     const criar = page.getByRole("dialog");
-    await criar.getByLabel("Nome").fill(flowName);
-    await criar.getByRole("button", { name: "Criar fluxo" }).click();
+    await criar.getByLabel("Name").fill(flowName);
+    await criar.getByRole("button", { name: "Create flow" }).click();
     await expect(criar).not.toBeVisible();
 
     const original = page.locator("li", { hasText: flowName });
@@ -147,14 +147,14 @@ test.describe("followup flows — lista + criação (Task 6.1)", () => {
 
     const copia = page.locator("li", { hasText: `${flowName} (cópia)` });
     await expect(copia).toBeVisible();
-    await expect(copia.getByText("Rascunho", { exact: true })).toBeVisible();
+    await expect(copia.getByText("Draft", { exact: true })).toBeVisible();
 
     await copia.getByTestId("rename-followup-flow").click();
-    const rename = page.getByRole("dialog", { name: "Renomear fluxo" });
-    await expect(rename.getByText("Renomear fluxo")).toBeVisible();
-    const campo = rename.getByLabel("Nome");
+    const rename = page.getByRole("dialog", { name: "Rename flow" });
+    await expect(rename.getByText("Rename flow")).toBeVisible();
+    const campo = rename.getByLabel("Name");
     await campo.fill(`${flowName} renomeado`);
-    await rename.getByRole("button", { name: "Salvar" }).click();
+    await rename.getByRole("button", { name: "Save" }).click();
     await expect(rename).not.toBeVisible();
     await expect(page.locator("li", { hasText: `${flowName} renomeado` })).toBeVisible();
   });
@@ -171,7 +171,7 @@ test.describe("followup flows — lista + criação (Task 6.1)", () => {
     await login(page, creds.users.viewer!.email);
     await page.goto("/app/ai/followups");
     await expect(page.getByRole("heading", { name: "Follow-ups" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Novo fluxo" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "New flow" })).toHaveCount(0);
   });
 });
 
@@ -239,10 +239,10 @@ test.describe("followup flow builder — canvas visual (Task 6.2)", () => {
 
     await page.goto("/app/ai/followups");
     const flowName = `E2E Builder ${Date.now()}`;
-    await page.getByRole("button", { name: "Novo fluxo" }).click();
+    await page.getByRole("button", { name: "New flow" }).click();
     const dialog = page.getByRole("dialog");
-    await dialog.getByLabel("Nome").fill(flowName);
-    await dialog.getByRole("button", { name: "Criar fluxo" }).click();
+    await dialog.getByLabel("Name").fill(flowName);
+    await dialog.getByRole("button", { name: "Create flow" }).click();
     await expect(dialog).not.toBeVisible();
 
     const card = page.locator("li", { hasText: flowName });
@@ -266,10 +266,10 @@ test.describe("followup flow builder — canvas visual (Task 6.2)", () => {
 
     await page.goto("/app/ai/followups");
     const flowName = `E2E Connect ${Date.now()}`;
-    await page.getByRole("button", { name: "Novo fluxo" }).click();
+    await page.getByRole("button", { name: "New flow" }).click();
     const dialog = page.getByRole("dialog");
-    await dialog.getByLabel("Nome").fill(flowName);
-    await dialog.getByRole("button", { name: "Criar fluxo" }).click();
+    await dialog.getByLabel("Name").fill(flowName);
+    await dialog.getByRole("button", { name: "Create flow" }).click();
     await expect(dialog).not.toBeVisible();
     await page.locator("li", { hasText: flowName }).getByRole("link").click();
     await page.waitForURL(/\/app\/ai\/followups\/[0-9a-f-]+$/);
@@ -320,10 +320,10 @@ test.describe("followup flow builder — canvas visual (Task 6.2)", () => {
 
     await page.goto("/app/ai/followups");
     const flowName = `E2E Organizar ${Date.now()}`;
-    await page.getByRole("button", { name: "Novo fluxo" }).click();
+    await page.getByRole("button", { name: "New flow" }).click();
     const dialog = page.getByRole("dialog");
-    await dialog.getByLabel("Nome").fill(flowName);
-    await dialog.getByRole("button", { name: "Criar fluxo" }).click();
+    await dialog.getByLabel("Name").fill(flowName);
+    await dialog.getByRole("button", { name: "Create flow" }).click();
     await expect(dialog).not.toBeVisible();
     await page.locator("li", { hasText: flowName }).getByRole("link").click();
     await page.waitForURL(/\/app\/ai\/followups\/[0-9a-f-]+$/);
@@ -392,10 +392,10 @@ test.describe("followup flow builder — canvas visual (Task 6.2)", () => {
 
     await page.goto("/app/ai/followups");
     const flowName = `E2E Config ${Date.now()}`;
-    await page.getByRole("button", { name: "Novo fluxo" }).click();
+    await page.getByRole("button", { name: "New flow" }).click();
     const dialog = page.getByRole("dialog");
-    await dialog.getByLabel("Nome").fill(flowName);
-    await dialog.getByRole("button", { name: "Criar fluxo" }).click();
+    await dialog.getByLabel("Name").fill(flowName);
+    await dialog.getByRole("button", { name: "Create flow" }).click();
     await expect(dialog).not.toBeVisible();
     await page.locator("li", { hasText: flowName }).getByRole("link").click();
     await page.waitForURL(/\/app\/ai\/followups\/[0-9a-f-]+$/);
@@ -408,7 +408,7 @@ test.describe("followup flow builder — canvas visual (Task 6.2)", () => {
     await page.locator('[data-testid^="node-card-wait-"]').click();
     const panel = page.getByTestId("node-config-panel");
     await expect(panel).toBeVisible();
-    const durationInput = panel.getByLabel("Duração (minutos)");
+    const durationInput = panel.getByLabel("Duration (minutes)");
     await durationInput.fill("10");
     await durationInput.blur();
     // Subtitle on the card derives straight from committed config — proves the
@@ -421,7 +421,7 @@ test.describe("followup flow builder — canvas visual (Task 6.2)", () => {
 
     // Action node → prompt_hint.
     await page.locator('[data-testid^="node-card-action-"]').click();
-    const promptHint = panel.getByLabel("Instrução para a IA");
+    const promptHint = panel.getByLabel("Instruction for the AI");
     await promptHint.fill("Reforce o benefício e pergunte se ainda tem interesse.");
     await promptHint.blur();
     await expect(page.locator('[data-testid^="node-card-action-"]')).toContainText(
@@ -446,10 +446,10 @@ test.describe("followup flow builder — canvas visual (Task 6.2)", () => {
 
     await page.goto("/app/ai/followups");
     const flowName = `E2E Acceptance ${Date.now()}`;
-    await page.getByRole("button", { name: "Novo fluxo" }).click();
+    await page.getByRole("button", { name: "New flow" }).click();
     const dialog = page.getByRole("dialog");
-    await dialog.getByLabel("Nome").fill(flowName);
-    await dialog.getByRole("button", { name: "Criar fluxo" }).click();
+    await dialog.getByLabel("Name").fill(flowName);
+    await dialog.getByRole("button", { name: "Create flow" }).click();
     await expect(dialog).not.toBeVisible();
     await page.locator("li", { hasText: flowName }).getByRole("link").click();
     await page.waitForURL(/\/app\/ai\/followups\/([0-9a-f-]+)$/);
@@ -484,15 +484,15 @@ test.describe("followup flow builder — canvas visual (Task 6.2)", () => {
     // 3. Configure wait=10min + action prompt_hint.
     await page.locator(`[data-testid="node-card-${waitId}"]`).click();
     const panel = page.getByTestId("node-config-panel");
-    await panel.getByLabel("Duração (minutos)").fill("10");
-    await panel.getByLabel("Duração (minutos)").blur();
+    await panel.getByLabel("Duration (minutes)").fill("10");
+    await panel.getByLabel("Duration (minutes)").blur();
     await expect(page.locator(`[data-testid="node-card-${waitId}"]`)).toContainText("10 min");
 
     await page.locator(`[data-testid="node-card-${actionId}"]`).click();
     await panel
-      .getByLabel("Instrução para a IA")
+      .getByLabel("Instruction for the AI")
       .fill("Reforce o benefício e pergunte se ainda tem interesse.");
-    await panel.getByLabel("Instrução para a IA").blur();
+    await panel.getByLabel("Instruction for the AI").blur();
     await expect(page.locator(`[data-testid="node-card-${actionId}"]`)).toContainText(
       "Reforce o benefício",
     );
@@ -522,7 +522,7 @@ test.describe("followup flow builder — canvas visual (Task 6.2)", () => {
 
     // 6. Publish for real — expect success + "Ativo" badge + toast.
     await page.getByTestId("publish-button").click();
-    await expect(page.getByText("Fluxo publicado.")).toBeVisible();
+    await expect(page.getByText("Flow published.")).toBeVisible();
     await expect(page.locator('[aria-label="status: Ativo"]')).toBeVisible();
     await expect(page.locator(`[data-testid="node-error-${waitId}"]`)).toHaveCount(0);
     await page.screenshot({ path: "test-results/followup-6.2-07-published.png", fullPage: true });
@@ -581,10 +581,10 @@ test.describe("followup flow builder — canvas visual (Task 6.2)", () => {
 
     await page.goto("/app/ai/followups");
     const flowName = `E2E Excluir ${Date.now()}`;
-    await page.getByRole("button", { name: "Novo fluxo" }).click();
+    await page.getByRole("button", { name: "New flow" }).click();
     const dialog = page.getByRole("dialog");
-    await dialog.getByLabel("Nome").fill(flowName);
-    await dialog.getByRole("button", { name: "Criar fluxo" }).click();
+    await dialog.getByLabel("Name").fill(flowName);
+    await dialog.getByRole("button", { name: "Create flow" }).click();
     await expect(dialog).not.toBeVisible();
     await page.locator("li", { hasText: flowName }).getByRole("link").click();
     await page.waitForURL(/\/app\/ai\/followups\/[0-9a-f-]+$/);
@@ -597,23 +597,23 @@ test.describe("followup flow builder — canvas visual (Task 6.2)", () => {
 
     await page.locator('[data-testid^="node-card-wait-"]').click();
     await expect(page.getByTestId("node-config-panel")).toBeVisible();
-    await expect(page.getByTestId("delete-selection")).toHaveText("Excluir nó");
+    await expect(page.getByTestId("delete-selection")).toHaveText("Delete node");
     await page.getByTestId("delete-node").click();
     await expect(page.locator('[data-testid^="node-card-wait-"]')).toHaveCount(0);
     await expect(page.getByTestId("node-config-sheet")).toHaveCount(0);
 
     await page.locator('[data-testid^="node-card-end-"]').click();
-    await expect(page.getByTestId("delete-selection")).toHaveText("Excluir nó");
+    await expect(page.getByTestId("delete-selection")).toHaveText("Delete node");
     await page.getByTestId("delete-selection").click();
     // O #749 pôs uma confirmação entre o clique e o apagamento, e ela é o
     // comportamento certo: apagar nó é destrutivo e não dá para desfazer. A
     // spec passa a fazer o que a pessoa faz — confirma.
     await expect(page.getByRole("alertdialog")).toBeVisible();
-    await expect(page.getByRole("alertdialog")).toContainText("Excluir este nó?");
+    await expect(page.getByRole("alertdialog")).toContainText("Delete this node?");
     // O nó SEGUE na tela enquanto a pergunta está aberta: é isto que separa
     // "pediu confirmação" de "apagou e mostrou um aviso depois".
     await expect(page.locator('[data-testid^="node-card-end-"]')).toHaveCount(1);
-    await page.getByRole("button", { name: "Excluir", exact: true }).click();
+    await page.getByRole("button", { name: "Delete", exact: true }).click();
     await expect(page.locator('[data-testid^="node-card-end-"]')).toHaveCount(0);
 
     await page.getByTestId("palette-add-trigger").click();
@@ -640,7 +640,7 @@ test.describe("followup flow builder — canvas visual (Task 6.2)", () => {
     if (!edgeId) throw new Error("aresta sem id");
     await page.locator(`[data-testid="rf__edge-${edgeId}"] .react-flow__edge-textbg`).click();
     await expect(page.getByTestId("edge-config-panel")).toBeVisible();
-    await expect(page.getByTestId("delete-selection")).toHaveText("Excluir aresta");
+    await expect(page.getByTestId("delete-selection")).toHaveText("Delete edge");
     await page.getByTestId("delete-edge").click();
     await expect(page.locator(".react-flow__edge")).toHaveCount(0);
     await expect(page.getByTestId("edge-config-sheet")).toHaveCount(0);
@@ -715,10 +715,10 @@ test.describe("followup flow builder — editor de condição de aresta / ai_cla
 
     await page.goto("/app/ai/followups");
     const flowName = `E2E Classify ${Date.now()}`;
-    await page.getByRole("button", { name: "Novo fluxo" }).click();
+    await page.getByRole("button", { name: "New flow" }).click();
     const dialog = page.getByRole("dialog");
-    await dialog.getByLabel("Nome").fill(flowName);
-    await dialog.getByRole("button", { name: "Criar fluxo" }).click();
+    await dialog.getByLabel("Name").fill(flowName);
+    await dialog.getByRole("button", { name: "Create flow" }).click();
     await expect(dialog).not.toBeVisible();
     await page.locator("li", { hasText: flowName }).getByRole("link").click();
     await page.waitForURL(/\/app\/ai\/followups\/[0-9a-f-]+$/);
@@ -770,8 +770,8 @@ test.describe("followup flow builder — editor de condição de aresta / ai_cla
     // 2. Configure ai_classify classes = positivo, objecao (no lugar do padrão Interessado/Sem interesse).
     await page.locator(`[data-testid="node-card-${classifyId}"]`).click();
     const panel = page.getByTestId("node-config-panel");
-    await panel.getByLabel("Classes (separadas por vírgula)").fill("positivo, objecao");
-    await panel.getByLabel("Classes (separadas por vírgula)").blur();
+    await panel.getByLabel("Classes (comma-separated)").fill("positivo, objecao");
+    await panel.getByLabel("Classes (comma-separated)").blur();
     await expect(page.locator(`[data-testid="node-card-${classifyId}"]`)).toContainText(
       "2 classes",
     );
@@ -779,14 +779,14 @@ test.describe("followup flow builder — editor de condição de aresta / ai_cla
     // 3. Configure the 2 action nodes' prompt_hint.
     await page.locator(`[data-testid="node-card-${action1Id}"]`).click();
     await panel
-      .getByLabel("Instrução para a IA")
+      .getByLabel("Instruction for the AI")
       .fill("Envie uma oferta especial reforçando o interesse.");
-    await panel.getByLabel("Instrução para a IA").blur();
+    await panel.getByLabel("Instruction for the AI").blur();
     await page.locator(`[data-testid="node-card-${action2Id}"]`).click();
     await panel
-      .getByLabel("Instrução para a IA")
+      .getByLabel("Instruction for the AI")
       .fill("Pergunte com empatia qual é a objeção específica.");
-    await panel.getByLabel("Instrução para a IA").blur();
+    await panel.getByLabel("Instruction for the AI").blur();
 
     // Close the config panel — docked aside narrows the canvas, would break the drags below.
     await page.locator(".react-flow__pane").click({ position: { x: 20, y: 20 } });
@@ -829,14 +829,14 @@ test.describe("followup flow builder — editor de condição de aresta / ai_cla
     // 6. Fix it: use the new EdgeConfigPanel to set each classify-outgoing edge's condition.
     await setEdgeCondition(page, "edge-2", "positivo");
     await setEdgeCondition(page, "edge-3", "objecao");
-    await setEdgeCondition(page, "edge-4", "Sem resposta");
+    await setEdgeCondition(page, "edge-4", "No response");
     // edge-5 is already the "always" fallback by default — open it and confirm rather
     // than change it, proving the option is genuinely selected, not just left untouched.
     await clickEdge(page, "edge-5");
     // "Outros casos", não "Sempre": a origem é o classificador, que já tem saída
     // por classe — o motor só usa esta aresta quando nenhuma das outras serve.
     await expect(page.getByTestId("edge-config-panel").getByRole("combobox")).toContainText(
-      "Outros casos",
+      "Other cases",
     );
 
     await page.locator(".react-flow__pane").click({ position: { x: 20, y: 20 } });
@@ -849,15 +849,15 @@ test.describe("followup flow builder — editor de condição de aresta / ai_cla
     // 7. Publish for real — expect SUCCESS this time, where the identical graph shape
     // with all-`always` edges failed above.
     await page.getByTestId("publish-button").click();
-    await expect(page.getByText("Fluxo publicado.")).toBeVisible();
+    await expect(page.getByText("Flow published.")).toBeVisible();
     await expect(page.locator('[aria-label="status: Ativo"]')).toBeVisible();
     await expect(page.locator(`[data-testid="node-error-${classifyId}"]`)).toHaveCount(0);
 
     // 8. Prove the wire labels reflect each condition — the acceptance screenshot.
     await expect(page.getByTestId("rf__edge-edge-2")).toContainText("positivo");
     await expect(page.getByTestId("rf__edge-edge-3")).toContainText("objecao");
-    await expect(page.getByTestId("rf__edge-edge-4")).toContainText("Sem resposta");
-    await expect(page.getByTestId("rf__edge-edge-5")).toContainText("Outros casos");
+    await expect(page.getByTestId("rf__edge-edge-4")).toContainText("No response");
+    await expect(page.getByTestId("rf__edge-edge-5")).toContainText("Other cases");
     await page.locator(".react-flow__controls-fitview").click();
     await page.waitForTimeout(400);
     await page.screenshot({
@@ -911,11 +911,11 @@ test.describe("followup flow selector no editor do agente (Task 7.2)", () => {
 
     const graph = {
       nodes: [
-        { id: "trigger-1", type: "trigger", label: "Início", position: { x: 0, y: 0 }, config: {} },
+        { id: "trigger-1", type: "trigger", label: "Start", position: { x: 0, y: 0 }, config: {} },
         {
           id: "end-1",
           type: "end",
-          label: "Fim",
+          label: "End",
           position: { x: 0, y: 200 },
           config: { outcome: "exhausted" },
         },
@@ -987,7 +987,7 @@ test.describe("followup flow selector no editor do agente (Task 7.2)", () => {
     await followupHeading.scrollIntoViewIfNeeded();
     await expect(followupHeading).toBeVisible();
 
-    const followupToggle = page.getByLabel("Habilitar gatilhos automáticos de follow-up");
+    const followupToggle = page.getByLabel("Enable automatic follow-up triggers");
     await expect(followupToggle).not.toBeChecked();
     await followupToggle.click();
     await expect(followupToggle).toBeChecked();
@@ -1002,7 +1002,7 @@ test.describe("followup flow selector no editor do agente (Task 7.2)", () => {
     });
 
     // --- 4. salva o rascunho ---
-    await page.getByRole("button", { name: "Salvar rascunho" }).click();
+    await page.getByRole("button", { name: "Save draft" }).click();
     await expect(page.getByText(/Rascunho v\d+ salvo\./)).toBeVisible();
     await page.screenshot({
       path: path.join(ARTIFACTS_DIR, "followup-7.2-02-saved.png"),
@@ -1078,13 +1078,13 @@ test.describe("followup flow builder — controle de gatilho na PublishBar (Task
       // que insere em `followup_enrollments`. O publish já o aceita em `KINDS_COM_MOTOR`.
       const OFERECIDOS = [
         "Manual",
-        "Silêncio",
-        "Etapa do funil",
-        "Falta confirmada pela equipe",
-        "Agente pediu ajuda",
-        "Cliente voltou",
-        "Lead criado",
-        "Automação (Webhooks)",
+        "Silence",
+        "Pipeline stage",
+        "No-show confirmed by the team",
+        "Agent asked for help",
+        "Client came back",
+        "Lead created",
+        "Automation (Webhooks)",
       ];
       for (const nome of OFERECIDOS) {
         await expect(page.getByRole("option", { name: nome, exact: true })).toBeVisible();
@@ -1094,10 +1094,10 @@ test.describe("followup flow builder — controle de gatilho na PublishBar (Task
         page.getByRole("option", { name: /conversation_end|fim do atendimento/i }),
       ).toHaveCount(0);
 
-      await page.getByRole("option", { name: "Silêncio", exact: true }).click();
-      await expect(panel.getByLabel("Minutos de silêncio")).toBeVisible();
+      await page.getByRole("option", { name: "Silence", exact: true }).click();
+      await expect(panel.getByLabel("Minutes of silence")).toBeVisible();
 
-      const thresholdInput = panel.getByLabel("Minutos de silêncio");
+      const thresholdInput = panel.getByLabel("Minutes of silence");
       await thresholdInput.fill("45");
 
       const saveButton = panel.getByTestId("trigger-config-save");
@@ -1108,7 +1108,7 @@ test.describe("followup flow builder — controle de gatilho na PublishBar (Task
       });
       await saveButton.click();
 
-      await expect(page.getByText("Gatilho atualizado.")).toBeVisible();
+      await expect(page.getByText("Trigger updated.")).toBeVisible();
       await expect(triggerButton).toHaveText("Gatilho: Silêncio (45 min)");
       await page.screenshot({
         path: "e2e-artifacts/followup-8.5-03-trigger-saved.png",
@@ -1169,29 +1169,29 @@ test.describe("followup flow builder — espera só termina em horário comercia
       await card.click();
       const panel = page.getByTestId("node-config-panel");
       await expect(panel).toBeVisible();
-      const duracao = panel.getByLabel("Duração (minutos)");
+      const duracao = panel.getByLabel("Duration (minutes)");
       await duracao.fill("1440");
       await duracao.blur();
 
-      const chave = panel.getByRole("switch", { name: "Só terminar a espera em horário comercial" });
+      const chave = panel.getByRole("switch", { name: "Only end the wait during business hours" });
       await expect(chave).not.toBeChecked();
       await chave.click();
       await expect(chave).toBeChecked();
-      await panel.getByLabel("Início").fill("10:00");
-      await panel.getByLabel("Fim").fill("16:00");
+      await panel.getByLabel("Start").fill("10:00");
+      await panel.getByLabel("End").fill("16:00");
       // O padrão é segunda a sexta; o sábado entra com um clique.
-      const sabado = panel.getByRole("button", { name: "Sáb", exact: true });
+      const sabado = panel.getByRole("button", { name: "Sat", exact: true });
       await expect(sabado).toHaveAttribute("aria-pressed", "false");
       await sabado.click();
       await expect(sabado).toHaveAttribute("aria-pressed", "true");
-      await expect(panel.getByRole("button", { name: "Dom", exact: true })).toHaveAttribute("aria-pressed", "false");
+      await expect(panel.getByRole("button", { name: "Sun", exact: true })).toHaveAttribute("aria-pressed", "false");
 
       // O card diz o que o motor vai fazer — sem isto, "1440 min" prometia o toque à mesma hora.
       await expect(card).toContainText("1440 min");
-      await expect(card).toContainText("só em horário comercial");
+      await expect(card).toContainText("business hours only");
       await page.screenshot({ path: path.join(evidencia, "01-horario-ligado.png"), fullPage: true });
 
-      const salvar = page.getByRole("button", { name: "Salvar", exact: true });
+      const salvar = page.getByRole("button", { name: "Save", exact: true });
       await salvar.click();
       await expect(salvar).toBeDisabled();
 
@@ -1200,18 +1200,18 @@ test.describe("followup flow builder — espera só termina em horário comercia
       await expect(page.locator(".react-flow")).toBeVisible();
       await page.locator('[data-testid^="node-card-wait-"]').click();
       const painel2 = page.getByTestId("node-config-panel");
-      await expect(painel2.getByRole("switch", { name: "Só terminar a espera em horário comercial" })).toBeChecked();
-      await expect(painel2.getByLabel("Início")).toHaveValue("10:00");
-      await expect(painel2.getByLabel("Fim")).toHaveValue("16:00");
-      await expect(painel2.getByRole("button", { name: "Sáb", exact: true })).toHaveAttribute("aria-pressed", "true");
+      await expect(painel2.getByRole("switch", { name: "Only end the wait during business hours" })).toBeChecked();
+      await expect(painel2.getByLabel("Start")).toHaveValue("10:00");
+      await expect(painel2.getByLabel("End")).toHaveValue("16:00");
+      await expect(painel2.getByRole("button", { name: "Sat", exact: true })).toHaveAttribute("aria-pressed", "true");
       await page.screenshot({ path: path.join(evidencia, "02-recarregado.png"), fullPage: true });
 
       // O clique que apagava: mudar a duração com o horário ligado.
-      const duracao2 = painel2.getByLabel("Duração (minutos)");
+      const duracao2 = painel2.getByLabel("Duration (minutes)");
       await duracao2.fill("2880");
       await duracao2.blur();
-      await page.getByRole("button", { name: "Salvar", exact: true }).click();
-      await expect(page.getByRole("button", { name: "Salvar", exact: true })).toBeDisabled();
+      await page.getByRole("button", { name: "Save", exact: true }).click();
+      await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
 
       const getRes = await page.request.get(`/api/v1/ai/followup-flows/${flow.id}`);
       expect(getRes.status()).toBe(200);

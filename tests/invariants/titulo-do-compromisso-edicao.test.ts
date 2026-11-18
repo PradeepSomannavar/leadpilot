@@ -131,7 +131,7 @@ describe("o título do compromisso é editável pela RPC de transição (#3776)"
       manager,
       async (db) => (await db.query("select fn_appointment_change($1,$2,1,$3) r", [org, id, { title: "   Retorno   " }])).rows[0].r,
     );
-    expect(r.title).toBe("Retorno");
+    expect(r.title).toBe("Follow-up");
   });
 
   it("patch SEM `title` preserva o título — ausente não é vazio", async () => {

@@ -18,7 +18,7 @@ export function credencial(extra: Partial<CredentialRow> = {}): CredentialRow {
     id: "c1",
     organization_id: "o1",
     provider: "anthropic",
-    label: "Produção",
+    label: "Production",
     api_key_last4: "abcd",
     validated_at: "2026-09-02T00:00:00Z",
     validation_error: null,
@@ -54,24 +54,24 @@ describe("CredentialCard — chave do Jev", () => {
 
   it("diz onde a chave trabalha e avisa, antes de excluir, que o Jev será desligado", () => {
     montar(credencial({ provider: "typesafe", label: "Jev" }), {
-      usadaEm: ["Medir o clima da conversa"],
+      usadaEm: ["Measure the conversation's mood"],
       avisoAoExcluir: [AO_EXCLUIR_A_CHAVE_DO_JEV.usada, AO_EXCLUIR_A_CHAVE_DO_JEV.climaComIa],
     });
     expect(screen.getByTestId("credencial-usada-em")).toHaveTextContent(
       "Usada em: Medir o clima da conversa",
     );
     // Não trava como versão de agente: o botão de excluir segue disponível.
-    fireEvent.click(screen.getByRole("button", { name: "Excluir credencial" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete credential" }));
     expect(screen.getByText(AVISO)).toBeInTheDocument();
   });
 
   it("editar a chave do Jev fala do Jev, não de agentes ligados nela", () => {
     montar(credencial({ provider: "typesafe", label: "Jev" }));
-    fireEvent.click(screen.getByRole("button", { name: "Editar credencial" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit credential" }));
     const dialogo = screen.getByRole("dialog");
     expect(dialogo).toHaveTextContent(/mantém o Jev ligado: na próxima mensagem ele já usa a chave nova/);
     expect(dialogo).not.toHaveTextContent(/agentes ligados/);
-    expect(screen.getByRole("link", { name: "Onde pegar a chave" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Where to get the key" })).toHaveAttribute(
       "href",
       "https://console.typesafe.ai/keys",
     );
@@ -85,7 +85,7 @@ describe("CredentialCard — chave do Jev", () => {
   it("controle: chave que o Jev não usa não tem a linha nem o aviso", () => {
     montar(credencial({ provider: "typesafe", label: "Jev reserva" }));
     expect(screen.queryByTestId("credencial-usada-em")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Excluir credencial" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete credential" }));
     expect(screen.queryByText(AVISO)).toBeNull();
   });
 });
@@ -107,7 +107,7 @@ describe("CredentialCard — erro de validação", () => {
   it("401 vira frase e link para pegar chave nova", () => {
     montar(credencial({ validated_at: null, validation_error: "auth_failed_401" }));
     expect(screen.getByText(/recusou a chave/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Onde pegar a chave" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Where to get the key" })).toHaveAttribute(
       "href",
       "https://console.anthropic.com/settings/keys",
     );
@@ -116,7 +116,7 @@ describe("CredentialCard — erro de validação", () => {
 
   it("erro de rede não oferece link: a chave não é o problema", () => {
     montar(credencial({ validated_at: null, validation_error: "network_error" }));
-    expect(screen.queryByRole("link", { name: "Onde pegar a chave" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Where to get the key" })).toBeNull();
   });
 });
 
@@ -135,7 +135,7 @@ describe("CredentialCard — onde o texto é processado", () => {
     expect(linha).toHaveAttribute("data-situacao", "declarado");
     expect(linha).toHaveTextContent("China");
     expect(linha).toHaveTextContent("consultada em 12/11/2026");
-    expect(screen.getByRole("link", { name: "fonte: política do provedor" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "source: provider policy" })).toHaveAttribute(
       "href",
       "https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html",
     );
@@ -147,7 +147,7 @@ describe("CredentialCard — onde o texto é processado", () => {
     montar(credencial({ provider: "requesty" }));
     const linha = screen.getByTestId("onde-o-texto-e-processado");
     expect(linha).toHaveAttribute("data-situacao", "desconhecido");
-    expect(linha).toHaveTextContent("O provedor não declara o país; consulte a política dele");
+    expect(linha).toHaveTextContent("The provider doesn't declare the country; check its policy");
   });
 
   it("país declarado pelo catálogo, sem fonte por provedor, mostra o NOME (não o código)", () => {
@@ -159,7 +159,7 @@ describe("CredentialCard — onde o texto é processado", () => {
   });
 
   it("provedor de voz também responde: a linha não some para quem não conversa", () => {
-    montar(credencial({ provider: "elevenlabs", label: "Voz" }));
+    montar(credencial({ provider: "elevenlabs", label: "Voice" }));
     expect(screen.getByTestId("onde-o-texto-e-processado")).toHaveAttribute(
       "data-situacao",
       "desconhecido",

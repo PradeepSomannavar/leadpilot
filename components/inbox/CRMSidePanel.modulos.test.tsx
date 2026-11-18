@@ -214,7 +214,7 @@ const modulosNaTela = () =>
 
 const abrirDialogo = async () => {
   const u = userEvent.setup();
-  await u.click(screen.getByRole("button", { name: "Personalizar lateral" }));
+  await u.click(screen.getByRole("button", { name: "Customize sidebar" }));
   const dialogo = await screen.findByRole("dialog");
   return { u, dialogo };
 };
@@ -242,8 +242,8 @@ describe("#3008 — CONTROLE: usuário novo vê a lateral de hoje", () => {
     expect(screen.getByTestId("inbox-atividade")).toBeInTheDocument();
     expect(screen.getByTestId("inbox-bloco-acervo")).toBeInTheDocument();
     // Os títulos que o operador conhece continuam os mesmos.
-    expect(screen.getByText("Demandas abertas")).toBeInTheDocument();
-    expect(screen.getByText("Memória do contato")).toBeInTheDocument();
+    expect(screen.getByText("Open cases")).toBeInTheDocument();
+    expect(screen.getByText("Contact memory")).toBeInTheDocument();
   });
 });
 
@@ -269,7 +269,7 @@ describe("#3008 — desligar um módulo o tira da lateral, e a escolha sobrevive
     const { u, dialogo } = await abrirDialogo();
 
     await u.click(interruptor(dialogo, "acervo"));
-    await u.click(within(dialogo).getByRole("button", { name: "Salvar" }));
+    await u.click(within(dialogo).getByRole("button", { name: "Save" }));
 
     await waitFor(() => expect(h.salvar).toHaveBeenCalledTimes(1));
     const enviado = h.salvar.mock.calls[0]![0] as ModuloDaLateral[];
@@ -297,8 +297,8 @@ describe("#3008 — desligar um módulo o tira da lateral, e a escolha sobrevive
     expect(modulosNaTela()).not.toEqual(LATERAL_DE_HOJE);
 
     const { u, dialogo } = await abrirDialogo();
-    await u.click(within(dialogo).getByRole("button", { name: "Restaurar padrão" }));
-    await u.click(within(dialogo).getByRole("button", { name: "Salvar" }));
+    await u.click(within(dialogo).getByRole("button", { name: "Restore default" }));
+    await u.click(within(dialogo).getByRole("button", { name: "Save" }));
 
     await waitFor(() => expect(h.salvar).toHaveBeenCalledTimes(1));
     expect(h.salvar.mock.calls[0]![0]).toEqual(
@@ -343,7 +343,7 @@ describe("#3008 — reordenar persiste", () => {
       });
     });
 
-    await u.click(within(dialogo).getByRole("button", { name: "Salvar" }));
+    await u.click(within(dialogo).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(h.salvar).toHaveBeenCalledTimes(1));
 
     const enviado = h.salvar.mock.calls[0]![0] as ModuloDaLateral[];
@@ -370,7 +370,7 @@ describe("#3008 — reordenar persiste", () => {
     }
     expect(subir).toBeInTheDocument();
 
-    await u.click(within(dialogo).getByRole("button", { name: "Salvar" }));
+    await u.click(within(dialogo).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(h.salvar).toHaveBeenCalledTimes(1));
     expect((h.salvar.mock.calls[0]![0] as ModuloDaLateral[])[0]).toEqual({
       id: "acervo",
@@ -384,7 +384,7 @@ describe("#3008 — reordenar persiste", () => {
 
     const { u, dialogo } = await abrirDialogo();
     await u.click(interruptor(dialogo, "acervo"));
-    await u.click(within(dialogo).getByRole("button", { name: "Cancelar" }));
+    await u.click(within(dialogo).getByRole("button", { name: "Cancel" }));
 
     expect(h.salvar).not.toHaveBeenCalled();
     expect(modulosNaTela()).toEqual(LATERAL_DE_HOJE);
@@ -400,7 +400,7 @@ describe("#3008 — falha de gravação não mente para quem configurou", () => 
 
     const { u, dialogo } = await abrirDialogo();
     await u.click(interruptor(dialogo, "acervo"));
-    await u.click(within(dialogo).getByRole("button", { name: "Salvar" }));
+    await u.click(within(dialogo).getByRole("button", { name: "Save" }));
 
     await waitFor(() => expect(h.salvar).toHaveBeenCalledTimes(1));
     // Nada de otimismo: o módulo continua na lateral, porque o servidor não
@@ -438,7 +438,7 @@ describe("#3008 — no celular, a faixa da engrenagem não cobre o X do Sheet", 
     );
 
     const faixa = await screen.findByTestId("inbox-cabecalho-do-painel");
-    const fechar = screen.getByRole("button", { name: "Fechar" });
+    const fechar = screen.getByRole("button", { name: "Close" });
 
     expect(zIndex(faixa)).toBeGreaterThan(0);
     expect(zIndex(fechar)).toBeGreaterThan(zIndex(faixa));

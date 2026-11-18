@@ -36,7 +36,7 @@ export default async function LegalLayout({ children }: { children: React.ReactN
           <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-4 px-6 py-4">
             <p className="text-xs uppercase tracking-wider text-muted-foreground">{marca.nome}</p>
             <Link href="/login" className="text-sm underline underline-offset-2">
-              {traduzir("Voltar", idioma)}
+              {traduzir("Back", idioma)}
             </Link>
           </div>
         </header>

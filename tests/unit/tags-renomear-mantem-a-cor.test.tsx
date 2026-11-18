@@ -109,16 +109,16 @@ function montar(tags: LinhaDeVocabulario[] = [OBRA]) {
         {/* O chip da LISTA, com o nome que o contato vai ter depois do rename.
             Ele é quem lê o mapa — é ele que fica cinza sem a invalidação. */}
         <ChipDeEtiqueta tag="obra-nova" />
-        <PainelDeTags tags={tags} idioma="pt-BR" />
+        <PainelDeTags tags={tags} idioma="en" />
       </ProvedorDeCoresDasEtiquetas>
     </QueryClientProvider>,
   );
 }
 
 function renomearPara(novoNome: string) {
-  fireEvent.click(screen.getByRole("button", { name: "Renomear" }));
-  fireEvent.change(screen.getByLabelText("Novo nome"), { target: { value: novoNome } });
-  fireEvent.click(screen.getByRole("button", { name: "Confirmar" }));
+  fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+  fireEvent.change(screen.getByLabelText("New name"), { target: { value: novoNome } });
+  fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
 }
 
 describe("renomear uma etiqueta colorida (#2771)", () => {
@@ -146,8 +146,8 @@ describe("renomear uma etiqueta colorida (#2771)", () => {
     montar();
     await waitFor(() => expect(leiturasDeCores()).toBe(1));
 
-    fireEvent.click(screen.getByRole("button", { name: "Excluir" }));
-    fireEvent.click(screen.getByRole("button", { name: "Confirmar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
     await waitFor(() => expect(toast.success).toHaveBeenCalled());
 
     await waitFor(() => expect(leiturasDeCores()).toBeGreaterThan(1), { timeout: 4000 });
@@ -163,17 +163,17 @@ describe("renomear/juntar/excluir relê todo cache que guarda o nome da etiqueta
   const chavesInvalidadas = () =>
     invalidadas.mock.calls.map(([filtro]) => JSON.stringify(filtro?.queryKey));
 
-  it.each(["Renomear", "Juntar", "Excluir"])("%s invalida conversas, contatos, vocabulários e funil", async (botao) => {
+  it.each(["Rename", "Merge", "Delete"])("%s invalida conversas, contatos, vocabulários e funil", async (botao) => {
     // `juntar` precisa de um destino existente na lista.
     montar([OBRA, { ...OBRA, tag: "casa", cor: null }]);
     fireEvent.click(screen.getAllByRole("button", { name: botao })[0]!);
-    if (botao === "Renomear") {
-      fireEvent.change(screen.getByLabelText("Novo nome"), { target: { value: "obra-nova" } });
+    if (botao === "Rename") {
+      fireEvent.change(screen.getByLabelText("New name"), { target: { value: "obra-nova" } });
     }
-    if (botao === "Juntar") {
-      fireEvent.change(screen.getByLabelText("Etiqueta de destino"), { target: { value: "casa" } });
+    if (botao === "Merge") {
+      fireEvent.change(screen.getByLabelText("Target tag"), { target: { value: "casa" } });
     }
-    fireEvent.click(screen.getByRole("button", { name: "Confirmar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
     await waitFor(() => expect(toast.success).toHaveBeenCalled());
 
     for (const chave of [
@@ -194,7 +194,7 @@ describe("renomear/juntar/excluir relê todo cache que guarda o nome da etiqueta
 describe("gatilho da cor no editor", () => {
   it("é 28x28 no desktop (o `lg:h-8` do size=sm não sobrevive) e 44x44 abaixo de `lg`, como o toque pede", () => {
     render(<SeletorDeCorDaEtiqueta cor={null} onChange={() => {}} />);
-    const classes = screen.getByRole("button", { name: "Cor da etiqueta" }).className.split(/\s+/);
+    const classes = screen.getByRole("button", { name: "Tag color" }).className.split(/\s+/);
     expect(classes).toContain("lg:h-7");
     expect(classes).toContain("lg:w-7");
     expect(classes).not.toContain("lg:h-8");
@@ -205,13 +205,13 @@ describe("gatilho da cor no editor", () => {
 
 describe("o aviso de junção antes do clique (#2801)", () => {
   const AVISO =
-    "Este nome já existe no vocabulário — confirmar vai juntar as duas etiquetas numa só.";
+    "This name already exists in the vocabulary — confirming will merge the two tags into one.";
   const VIP: LinhaDeVocabulario = { ...OBRA, tag: "vip", cor: null };
 
   it("mudar só a caixa da própria etiqueta NÃO avisa junção; o nome de OUTRA avisa", () => {
     montar([OBRA, VIP]);
-    fireEvent.click(screen.getAllByRole("button", { name: "Renomear" })[0]!);
-    const campo = screen.getByLabelText("Novo nome");
+    fireEvent.click(screen.getAllByRole("button", { name: "Rename" })[0]!);
+    const campo = screen.getByLabelText("New name");
 
     // "obra" → "OBRA" é renome: a lista de comparação não inclui a própria etiqueta.
     fireEvent.change(campo, { target: { value: "OBRA" } });

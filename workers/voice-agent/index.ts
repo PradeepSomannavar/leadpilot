@@ -222,7 +222,7 @@ export async function handleStasisStart(event: AriEvent) {
         contactId: callerContactId,
         conversationId: callRow.id,
         nomeDoContato: channel.caller?.name ?? null,
-        origem: { rotulo: "telefone", source: "voip", motivo: "primeira ligação recebida" },
+        origem: { rotulo: "telefone", source: "voip", motivo: "first call received" },
       });
       if (!nascimento.criado) {
         console.info(`[voice-agent] lead não criado para ${callerNumber}: ${nascimento.motivo}`);
@@ -584,7 +584,7 @@ export async function handleChannelDestroyed(event: AriEvent) {
   if (!data) return;
 
   console.info(
-    `[voice-agent] chamada ${data.id} marcada sem resposta (${event.cause_txt ?? "motivo desconhecido"})`,
+    `[voice-agent] chamada ${data.id} marcada sem resposta (${event.cause_txt ?? "unknown reason"})`,
   );
 
   // SÓ A RECEBIDA É "PERDIDA" (#4365): quem ligou e não foi atendido é quem

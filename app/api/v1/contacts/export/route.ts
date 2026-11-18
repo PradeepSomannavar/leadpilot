@@ -127,7 +127,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     limit: String(TAMANHO_DA_PAGINA),
   });
   if (!filtros.success) {
-    return fail("validation_failed", t("Query inválida."), 422, {
+    return fail("validation_failed", t("Invalid query."), 422, {
       details: filtros.error.flatten().fieldErrors as Record<string, unknown>,
       requestId,
     });

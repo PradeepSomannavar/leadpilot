@@ -113,10 +113,10 @@ export function ItemMoverParaFila({ onAbrir, encerrada }: ItemProps) {
       <DropdownMenuSeparator data-testid="separador-mover-para-fila" />
       <DropdownMenuItem
         data-testid="acao-mover-para-fila"
-        title={t("Classifica esta conversa em outra fila de atendimento.")}
+        title={t("Classifies this conversation into another support queue.")}
         onSelect={() => onAbrir()}
       >
-        <span className="inline-flex items-center gap-2">{t("Mover para fila")}</span>
+        <span className="inline-flex items-center gap-2">{t("Move to queue")}</span>
       </DropdownMenuItem>
     </>
   );
@@ -169,7 +169,7 @@ export function DialogoMoverParaFila({
     } catch (err) {
       // A mensagem da rota já vem traduzida no idioma de quem clicou; o
       // fallback cobre o que não é `ApiError` (rede, proxy).
-      setErro(err instanceof ApiError ? err.message : t("Não foi possível mover a conversa de fila."));
+      setErro(err instanceof ApiError ? err.message : t("We couldn't move the conversation to another queue."));
     }
   }
 
@@ -177,9 +177,9 @@ export function DialogoMoverParaFila({
     <Dialog open={aberto} onOpenChange={onAbertoChange}>
       <DialogContent data-testid="dialogo-mover-para-fila">
         <DialogHeader>
-          <DialogTitle>{t("Mover para fila")}</DialogTitle>
+          <DialogTitle>{t("Move to queue")}</DialogTitle>
           <DialogDescription>
-            {t("Escolha a fila para onde esta conversa vai. Se ela estiver sem dono, volta para a distribuição.")}
+            {t("Choose the queue this conversation goes to. If it has no owner, it goes back to distribution.")}
           </DialogDescription>
         </DialogHeader>
 
@@ -202,12 +202,12 @@ export function DialogoMoverParaFila({
               <PontoDaFila cor={fila.color} id={fila.id} />
               <span className="min-w-0 flex-1 truncate">{fila.name}</span>
               {fila.id === filaAtual && (
-                <span className="shrink-0 text-[10px] text-text-subtle">{t("Fila atual")}</span>
+                <span className="shrink-0 text-[10px] text-text-subtle">{t("Current queue")}</span>
               )}
             </button>
           ))}
           {filas.length === 0 && (
-            <p className="px-1 py-2 text-xs text-text-subtle">{t("Nenhuma fila cadastrada.")}</p>
+            <p className="px-1 py-2 text-xs text-text-subtle">{t("No queues registered.")}</p>
           )}
         </div>
 
@@ -219,10 +219,10 @@ export function DialogoMoverParaFila({
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onAbertoChange(false)}>
-            {t("Cancelar")}
+            {t("Cancel")}
           </Button>
           <Button disabled={escolhida === null || mover.isPending} onClick={() => void confirmar()}>
-            {mover.isPending ? t("Movendo…") : t("Mover")}
+            {mover.isPending ? t("Moving…") : t("Move")}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -230,18 +230,18 @@ describe("#3723 · a estratégia não cita o que não foi medido", () => {
       status: "new",
       followUpsEnviados: 0,
     });
-    expect(e.cenario).toBe("Site não medido");
+    expect(e.cenario).toBe("Website not measured");
     expect(e.ganchos).toEqual([]);
-    expect(montarDadosDeAbordagem(DADOS, site)["Auditoria"]).toBeUndefined();
+    expect(montarDadosDeAbordagem(DADOS, site)["Audit"]).toBeUndefined();
   });
 
   it("o score trata não medido como neutro, não como 'site fora do ar'", () => {
     const naoMedido = pontuarCandidato(4.9, 120, "nao-medido", "site");
     const foraDoAr = pontuarCandidato(4.9, 120, "fora-do-ar", "site");
     expect(naoMedido.valor).toBeLessThan(foraDoAr.valor);
-    expect(naoMedido.motivo).not.toContain("site com problemas");
+    expect(naoMedido.motivo).not.toContain("website with problems");
     // Sem nota nem volume, o motivo é a própria situação do site.
-    expect(pontuarCandidato(null, null, "nao-medido").motivo).toBe("site não medido");
+    expect(pontuarCandidato(null, null, "nao-medido").motivo).toBe("website not measured");
   });
 });
 
@@ -253,7 +253,7 @@ describe("#3723 · vereditos JÁ GRAVADOS deixam de mentir na leitura (sem migra
     expect(lido.problemas).toEqual([]);
     expect(lido.checklist.falta).toEqual([]);
     expect(lido.checklist.tem).toContain("tel");
-    expect(montarDadosDeAbordagem(DADOS, lido)["Auditoria"]).toBe(
+    expect(montarDadosDeAbordagem(DADOS, lido)["Audit"]).toBe(
       "Site em ordem (verificado em 30/10/2026)",
     );
   });
@@ -264,7 +264,7 @@ describe("#3723 · vereditos JÁ GRAVADOS deixam de mentir na leitura (sem migra
     expect(lido.classe).toBe("nao-medido");
     expect(lido.problemas).toEqual(["medicao-instavel"]);
     expect(citavelNoArgumento(lido)).toBe(false);
-    expect(montarDadosDeAbordagem(DADOS, lido)["Auditoria"]).toBeUndefined();
+    expect(montarDadosDeAbordagem(DADOS, lido)["Audit"]).toBeUndefined();
   });
 
   it("não medido definitivo ganha prévia como os outros vereditos (o texto só não cita o site)", () => {

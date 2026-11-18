@@ -23,7 +23,7 @@ const LEAD_AGENTE = "Rogério Paiva — avaliação inicial";
  * nem agentes. Então o alvo é "Eu", que é o próprio manager logado. Isso ainda
  * exercita o caminho que quebrava: humano sobre lead de dono AGENTE.
  */
-const ITEM_MENU = "Eu";
+const ITEM_MENU = "Me";
 const HUMANO = "E2E Manager";
 
 async function main(): Promise<void> {

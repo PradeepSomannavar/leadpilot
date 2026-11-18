@@ -70,7 +70,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { FUSO_PADRAO, fusoValido } from "@/lib/tempo/fusos";
 
 const bodySchema = z.object({
-  email: z.string().trim().toLowerCase().email("E-mail inválido").max(254),
+  email: z.string().trim().toLowerCase().email("Invalid email").max(254),
 });
 
 type AvisoAoEnderecoAntigo = "enviado" | "sem_envio_configurado" | "sem_endereco_anterior" | "falhou";
@@ -162,7 +162,7 @@ export async function PATCH(
   }
   const anterior = (atual.user.email ?? "").toLowerCase();
   if (anterior === email) {
-    return fail("state_conflict", "Este já é o e-mail desta pessoa.", 409, { requestId });
+    return fail("state_conflict", "This is already this person's email.", 409, { requestId });
   }
 
   // O fuso de cada empresa a avisar (a data do aviso é a do relógio dela).

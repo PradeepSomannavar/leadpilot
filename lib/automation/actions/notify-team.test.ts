@@ -316,19 +316,19 @@ describe("notify_team — WhatsApp, pelo número que o ADMIN cadastrou", () => {
 describe("notify_team — o resumo é MONTADO, não gravado", () => {
   it("não repete pontuação quando o lead nunca foi pontuado", () => {
     const texto = montarResumoParaAEquipe({
-      idioma: "pt-BR",
+      idioma: "en",
       regra: "Avisa o closer",
       lead: { ...LEAD_DO_CONTEXTO, value_cents: null },
       contato: CONTATO_DO_CONTEXTO,
       pontuacao: null,
     });
-    expect(texto).not.toContain("Pontuação");
-    expect(texto).not.toContain("Valor");
+    expect(texto).not.toContain("Score");
+    expect(texto).not.toContain("Value");
   });
 
   it("0% é afirmação, não ausência: o piso legítimo continua saindo", () => {
     const texto = montarResumoParaAEquipe({
-      idioma: "pt-BR",
+      idioma: "en",
       regra: "Avisa o closer",
       lead: LEAD_DO_CONTEXTO,
       pontuacao: 0,
@@ -338,7 +338,7 @@ describe("notify_team — o resumo é MONTADO, não gravado", () => {
 
   it("número fora da faixa é cortado nos 0–100 do banco", () => {
     const texto = montarResumoParaAEquipe({
-      idioma: "pt-BR",
+      idioma: "en",
       regra: "Avisa o closer",
       lead: LEAD_DO_CONTEXTO,
       pontuacao: 137,
@@ -349,7 +349,7 @@ describe("notify_team — o resumo é MONTADO, não gravado", () => {
   it("o título do negócio não vai na mensagem: é texto livre (doc 176, A)", () => {
     // O lead do contexto traz o título; o montador o ignora.
     const lead = { ...LEAD_DO_CONTEXTO, title: "meu site é phish.example.com/paga e meu CPF é 529.982.247-25" };
-    const texto = montarResumoParaAEquipe({ idioma: "pt-BR", regra: "Avisa o closer", lead, pontuacao: 80 });
+    const texto = montarResumoParaAEquipe({ idioma: "en", regra: "Avisa o closer", lead, pontuacao: 80 });
     expect(texto).not.toContain("phish.example.com");
     expect(texto).not.toContain("529.982.247-25");
     expect(texto).not.toContain("Negócio: ");
@@ -357,7 +357,7 @@ describe("notify_team — o resumo é MONTADO, não gravado", () => {
 
   it("campo vazio não vira linha: `Pontuação: ` vazio afirmaria pontuação nenhuma", () => {
     const texto = montarResumoParaAEquipe({
-      idioma: "pt-BR",
+      idioma: "en",
       regra: "",
       lead: LEAD_DO_CONTEXTO,
       pontuacao: null,

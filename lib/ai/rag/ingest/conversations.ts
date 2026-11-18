@@ -93,7 +93,7 @@ async function ensureConversationsSource(
       // Histórico: de qual assistente partiu o primeiro lote. Não é dono.
       agent_id: agentId,
       source_type: "conversas",
-      name: "Conversas anteriores",
+      name: "Previous conversations",
       status: "ready",
       source_metadata: { criada_automaticamente: true, origem: "conversas_anonimizadas" },
       is_active: true,
@@ -129,7 +129,7 @@ function buildTranscript(messages: MsgRow[]): string {
   for (const m of messages) {
     const body = (m.body ?? "").trim();
     if (!body) continue;
-    const speaker = m.direction === "inbound" ? "Cliente" : "Atendente";
+    const speaker = m.direction === "inbound" ? "Client" : "Agent";
     lines.push(`${speaker}: ${body}`);
   }
   return lines.join("\n");

@@ -49,9 +49,9 @@ export function Construtor({ id }: { id: string }) {
   if (!cadencia) {
     return (
       <Card className="m-6 p-8 text-center">
-        <p className="text-sm text-text-muted">{t("Cadência não encontrada.")}</p>
+        <p className="text-sm text-text-muted">{t("Sequence not found.")}</p>
         <Button asChild variant="outline" className="mt-3">
-          <Link href="/app/cadencias">{t("Voltar às cadências")}</Link>
+          <Link href="/app/cadencias">{t("Back to sequences")}</Link>
         </Button>
       </Card>
     );
@@ -67,7 +67,7 @@ export function Construtor({ id }: { id: string }) {
   const ativar = async () => {
     const gerais = problemasParaAtivar(cadencia, t);
     if (gerais.length > 0 || erros.size > 0) {
-      const primeiro = gerais[0] ?? t("Há passos com problema — eles estão marcados em vermelho.");
+      const primeiro = gerais[0] ?? t("Some steps have problems — they are marked in red.");
       toast.error(primeiro);
       if (gerais.length === 0) setAba("fluxo");
       return;
@@ -75,13 +75,13 @@ export function Construtor({ id }: { id: string }) {
     const salvo = await mudar({ status: "ativa" });
     if (!salvo) return;
     setSelecionado(null);
-    toast.success(t("Cadência ativada."));
+    toast.success(t("Sequence activated."));
   };
 
   const abas: { id: Aba; rotulo: string }[] = [
-    { id: "fluxo", rotulo: t("Fluxo") },
-    { id: "configuracoes", rotulo: t("Configurações") },
-    { id: "atividade", rotulo: t("Inscrições e atividade") },
+    { id: "fluxo", rotulo: t("Flow") },
+    { id: "configuracoes", rotulo: t("Settings") },
+    { id: "atividade", rotulo: t("Enrollments and activity") },
   ];
 
   return (
@@ -96,13 +96,13 @@ export function Construtor({ id }: { id: string }) {
           href="/app/cadencias"
           className="flex items-center gap-1.5 text-sm font-medium text-text-muted hover:text-text"
         >
-          <ArrowLeft size={16} aria-hidden /> {t("Cadências")}
+          <ArrowLeft size={16} aria-hidden /> {t("Sequences")}
         </Link>
         <span className="text-border" aria-hidden>
           /
         </span>
         <input
-          aria-label={t("Nome da cadência")}
+          aria-label={t("Sequence name")}
           value={cadencia.nome}
           disabled={somenteLeitura}
           onChange={(e) => mudar({ nome: e.target.value })}
@@ -110,9 +110,9 @@ export function Construtor({ id }: { id: string }) {
           data-testid="nome-cadencia"
         />
         <span className="text-xs text-text-muted">
-          {t("A cadência está")}{" "}
+          {t("The sequence is")}{" "}
           <strong className={cn(ativa ? "text-success" : "text-text")}>
-            {ativa ? t("ATIVA") : cadencia.status === "pausada" ? t("PAUSADA") : t("DESATIVADA")}
+            {ativa ? t("ACTIVE") : cadencia.status === "pausada" ? t("PAUSED") : t("INACTIVE")}
           </strong>
         </span>
         {ativa ? (
@@ -122,14 +122,14 @@ export function Construtor({ id }: { id: string }) {
             disabled={mudandoStatus}
             onClick={async () => {
               if (!(await mudar({ status: "pausada" }))) return;
-              toast(t("Cadência pausada. Nenhum e-mail novo sai até você ativar de novo."));
+              toast(t("Sequence paused. No new email goes out until you activate it again."));
             }}
           >
-            <Pause size={14} aria-hidden className="mr-1.5" /> {t("Pausar")}
+            <Pause size={14} aria-hidden className="mr-1.5" /> {t("Pause")}
           </Button>
         ) : (
           <Button size="sm" disabled={mudandoStatus} onClick={ativar} data-testid="ativar-cadencia">
-            <Play size={14} aria-hidden className="mr-1.5" /> {t("Revisar e ativar")}
+            <Play size={14} aria-hidden className="mr-1.5" /> {t("Review and activate")}
           </Button>
         )}
       </header>
@@ -156,7 +156,7 @@ export function Construtor({ id }: { id: string }) {
 
       {ativa && aba !== "atividade" && (
         <div className="border-b border-warning/30 bg-warning-bg px-4 py-2 text-center text-xs text-warning-fg">
-          {t("A cadência está no ar. Para editar os passos ou as configurações, pause primeiro.")}
+          {t("The sequence is live. To edit the steps or settings, pause it first.")}
         </div>
       )}
 

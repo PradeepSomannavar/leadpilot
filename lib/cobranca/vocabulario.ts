@@ -63,9 +63,9 @@ export interface DeclaracaoDeRecurso {
 }
 
 export const RECURSOS = {
-  assentos: { coluna: "max_assentos", minimo: 1, rotulo: "Pessoas" },
-  canais: { coluna: "max_canais", minimo: 1, rotulo: "Números conectados" },
-  ia_usd_cents: { coluna: "teto_ia_usd_cents", minimo: 100, rotulo: "IA" },
+  assentos: { coluna: "max_assentos", minimo: 1, rotulo: "People" },
+  canais: { coluna: "max_canais", minimo: 1, rotulo: "Connected numbers" },
+  ia_usd_cents: { coluna: "teto_ia_usd_cents", minimo: 100, rotulo: "AI" },
 } as const satisfies Record<string, DeclaracaoDeRecurso>;
 
 /**

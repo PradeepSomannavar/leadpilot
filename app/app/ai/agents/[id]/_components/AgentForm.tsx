@@ -340,7 +340,7 @@ export function buildState(args: {
     // a responder em espanhol, não em pt-BR.
     system_prompt:
       version?.system_prompt ??
-      t("Você é um atendente. Responda de forma educada e clara, em pt-BR."),
+      t("You are a support agent. Respond politely and clearly, in English."),
     tool_ids: version?.tool_ids ?? [],
     trigger_config: (version?.trigger_config as unknown as TriggerValue) ?? DEFAULT_TRIGGER,
     max_steps: version?.max_steps ?? 10,
@@ -650,26 +650,26 @@ export function AgentForm(props: Props) {
     // salvar, então são escritas como INSTRUÇÃO ("dê um nome") e não como
     // acusação ("nome obrigatório") — um formulário recém-aberto acusando o
     // usuário de errar é a primeira coisa que ele vê nesta tela.
-    if (form.name.trim().length === 0) errors.name = t("Dê um nome para este agente.");
-    if (form.name.length > 120) errors.name = t("O nome pode ter até 120 caracteres.");
+    if (form.name.trim().length === 0) errors.name = t("Give this agent a name.");
+    if (form.name.length > 120) errors.name = t("The name can have up to 120 characters.");
     // A rota REST já cobra `0..1000` (`app/api/v1/ai/agents/[id]/route.ts:90`).
     // Sem a mesma régua aqui, o número inválido só reprovaria no servidor e o
     // aviso chegaria como erro genérico, depois de a versão já ter sido gravada.
     if (!Number.isInteger(form.priority) || form.priority < 0 || form.priority > 1000)
-      errors.priority = t("A ordem de preferência vai de 0 a 1000.");
+      errors.priority = t("The preference order ranges from 0 to 1000.");
     if (form.system_prompt.trim().length < 10)
-      errors.system_prompt = t("Escreva as instruções do agente (pelo menos uma frase).");
+      errors.system_prompt = t("Write the agent's instructions (at least one sentence).");
     // `.trim()` porque é o que o servidor mede: `z.string().trim().max(20000)`
     // em lib/ai/agents/validation.ts — o trim roda ANTES do max. Duas réguas
     // diferentes barrariam aqui um texto que o servidor aceitaria.
     const tamanhoDoPrompt = form.system_prompt.trim().length;
     if (tamanhoDoPrompt > 20000)
       errors.system_prompt =
-        `${t("As instruções têm")} ${tamanhoDoPrompt.toLocaleString("pt-BR")} ${t("caracteres, e o máximo é 20.000. Corte")} ` +
-        `${(tamanhoDoPrompt - 20000).toLocaleString("pt-BR")} ${t("para conseguir salvar.")}`;
-    if (!form.model) errors.model = t("Escolha o modelo de inteligência artificial.");
+        `${t("The instructions have")} ${tamanhoDoPrompt.toLocaleString("pt-BR")} ${t("characters, and the maximum is 20,000. Cut")} ` +
+        `${(tamanhoDoPrompt - 20000).toLocaleString("pt-BR")} ${t("to be able to save.")}`;
+    if (!form.model) errors.model = t("Choose the AI model.");
     if (!form.credential_id)
-      errors.credential_id = t("Escolha a chave de acesso da empresa de inteligência artificial.");
+      errors.credential_id = t("Choose the access key for the AI company.");
     // Escolher "a chave desta instalação" para um provedor que a instalação NÃO
     // tem seria publicar um agente que morre em toda mensagem. A mesma recusa
     // existe no servidor (rota de versões); aqui ela chega antes do clique.
@@ -677,7 +677,7 @@ export function AgentForm(props: Props) {
       form.credential_id === CHAVE_DA_INSTALACAO &&
       !(props.provedoresDaInstalacao ?? []).includes(form.provider)
     )
-      errors.credential_id = `${t("Esta instalação não tem chave de")} ${form.provider}. ${t("Escolha outra empresa de IA ou cadastre uma chave.")}`;
+      errors.credential_id = `${t("This installation doesn't have a key for")} ${form.provider}. ${t("Choose another AI company or add a key.")}`;
     // ⚠️ O NÚMERO NÃO ENTRA AQUI — de propósito, e não por esquecimento.
     //
     // Esta lista é o que impede de SALVAR. Exigir o número aqui travava o
@@ -690,7 +690,7 @@ export function AgentForm(props: Props) {
     // Quem cobra o número é `bloqueioDePublicacao` (logo abaixo): sem ele o
     // agente não vai ao ar, e o botão "Publicar" explica o que falta.
     if (form.tool_ids.length > TETO_TOOLS_POR_AGENTE)
-      errors.tool_ids = `${t("Máximo de")} ${TETO_TOOLS_POR_AGENTE} ${t("capacidades por agente.")}`;
+      errors.tool_ids = `${t("Maximum of")} ${TETO_TOOLS_POR_AGENTE} ${t("capabilities per agent.")}`;
 
     // Tenta o schema completo:
     if (Object.keys(errors).length === 0) {
@@ -698,7 +698,7 @@ export function AgentForm(props: Props) {
       if (!parsed.success) {
         const flat = parsed.error.flatten();
         const first = Object.entries(flat.fieldErrors)[0];
-        if (first) errors[first[0]] = first[1]?.[0] ?? t("Campo inválido.");
+        if (first) errors[first[0]] = first[1]?.[0] ?? t("Invalid field.");
       }
     }
     return errors;
@@ -717,7 +717,7 @@ export function AgentForm(props: Props) {
    * chave que tinha acabado de escolher.
    */
   const publishBlockReason = React.useMemo(() => {
-    if (!isEdit) return t("Salve o agente antes de publicar.");
+    if (!isEdit) return t("Save the agent before publishing.");
     const motivo = bloqueioDePublicacao({
       temRascunhoVigente: !!rascunhoParaPublicar,
       formularioValido: isValid,
@@ -738,23 +738,23 @@ export function AgentForm(props: Props) {
     if (!motivo) return null;
     switch (motivo.codigo) {
       case "sem_rascunho":
-        return t("Sem rascunho para publicar.");
+        return t("No draft to publish.");
       case "formulario_invalido":
-        return t("Resolva os erros do formulário.");
+        return t("Fix the form errors.");
       case "alteracoes_nao_salvas":
-        return t("Salve o rascunho antes de publicar.");
+        return t("Save the draft before publishing.");
       case "instalacao_sem_chave_do_provedor":
-        return `${t("Esta instalação não tem chave de")} ${motivo.provedor}. ${t("Escolha outra empresa de IA ou cadastre uma chave.")}`;
+        return `${t("This installation doesn't have a key for")} ${motivo.provedor}. ${t("Choose another AI company or add a key.")}`;
       case "sem_chave":
-        return t("Escolha a chave de acesso da empresa de inteligência artificial.");
+        return t("Choose the access key for the AI company.");
       case "chave_nao_utilizavel":
-        return `${t("Credencial")} ${motivo.provedor} ${motivo.estado === "invalid" ? t("inválida") : t("ainda não validada")}.`;
+        return `${t("Credential")} ${motivo.provedor} ${motivo.estado === "invalid" ? t("invalid") : t("not validated yet")}.`;
       case "sem_numero":
         return t(
-          "Escolha por qual número de WhatsApp ele atende. O rascunho está salvo; conecte um número em Conexões e volte aqui para publicar.",
+          "Choose which WhatsApp number it handles. The draft is saved; connect a number in Connections and come back here to publish.",
         );
       case "numero_desconectado":
-        return `${t("Número WhatsApp não está conectado (status:")} ${motivo.estado}).`;
+        return `${t("WhatsApp number isn't connected (status:")} ${motivo.estado}).`;
     }
   }, [isEdit, props, isValid, dirty, credSt, form.provider, form.credential_id, channelSession, rascunhoParaPublicar, t]);
 
@@ -765,7 +765,7 @@ export function AgentForm(props: Props) {
   async function handleSave() {
     if (!isValid) {
       const first = Object.values(validation)[0];
-      toast.error(first ?? t("Formulário inválido."));
+      toast.error(first ?? t("Invalid form."));
       return;
     }
     setSaving(true);
@@ -778,7 +778,7 @@ export function AgentForm(props: Props) {
         // sido gravada.
         const cadastro = agentMcpPatchSchema.safeParse(toCadastroPayload(form));
         if (!cadastro.success) {
-          toast.error(t("Validação falhou."));
+          toast.error(t("Validation failed."));
           return;
         }
         const res = await saveAgentDraftAction(
@@ -796,7 +796,7 @@ export function AgentForm(props: Props) {
             setErroDoServidorNoNome(`${t(NOME_DE_AGENTE_EM_USO)} ${t(RASCUNHO_SALVO_NOME_NAO_MUDOU)}`);
             return;
           }
-          toast.error(res.message ?? `${t("Erro")}: ${res.error}`);
+          toast.error(res.message ?? `${t("Error")}: ${res.error}`);
           return;
         }
         // A tela passa a saber, sem esperar o refresh, que o rascunho está
@@ -809,7 +809,7 @@ export function AgentForm(props: Props) {
           formulario: form,
           payload: payloadQueSeraGravado(form),
         });
-        toast.success(`${t("Rascunho")} v${res.data!.version_number} ${t("salvo.")}`);
+        toast.success(`${t("Draft")} v${res.data!.version_number} ${t("saved.")}`);
         router.refresh();
       } else {
         const payload = {
@@ -820,7 +820,7 @@ export function AgentForm(props: Props) {
         };
         const validated = agentMcpCreateSchema.safeParse(payload);
         if (!validated.success) {
-          toast.error(t("Validação falhou."));
+          toast.error(t("Validation failed."));
           return;
         }
         const res = await createMcpAgentAction(validated.data);
@@ -830,10 +830,10 @@ export function AgentForm(props: Props) {
             setErroDoServidorNoNome(t(NOME_DE_AGENTE_EM_USO));
             return;
           }
-          toast.error(res.message ?? `${t("Erro")}: ${res.error}`);
+          toast.error(res.message ?? `${t("Error")}: ${res.error}`);
           return;
         }
-        toast.success(t("Agente criado."));
+        toast.success(t("Agent created."));
         router.push(`/app/ai/agents/${res.data!.agent_id}`);
       }
     } finally {
@@ -848,10 +848,10 @@ export function AgentForm(props: Props) {
     try {
       const res = await publishAgentAction(props.agent.id, alvo.id);
       if (!res.ok) {
-        toast.error(`${t("Falha ao publicar:")} ${res.error}`);
+        toast.error(`${t("Failed to publish:")} ${res.error}`);
         return;
       }
-      toast.success(`v${alvo.version_number} ${t("publicada e ativa.")}`);
+      toast.success(`v${alvo.version_number} ${t("published and active.")}`);
       setConfirmOpen(false);
       router.refresh();
     } finally {
@@ -870,13 +870,13 @@ export function AgentForm(props: Props) {
 
   // Status badge
   const statusBadge = (() => {
-    if (!isEdit) return <Badge variant="secondary">{t("Novo")}</Badge>;
+    if (!isEdit) return <Badge variant="secondary">{t("New")}</Badge>;
     const pubN = props.published?.version_number;
     const draftN = props.draft?.version_number;
     if (pubN && draftN) {
       return (
         <Badge variant="secondary">
-          {t("Publicado")} v{pubN} + {t("Rascunho")} v{draftN}
+          {t("Published")} v{pubN} + {t("Draft")} v{draftN}
         </Badge>
       );
     }
@@ -890,27 +890,27 @@ export function AgentForm(props: Props) {
           variant="default"
           title={
             obsoleta
-              ? `${t("O rascunho v")}${obsoleta}${t(" é anterior a esta versão e foi superado por ela — ele continua no Histórico.")}`
+              ? `${t("Draft v")}${obsoleta}${t(" is older than this version and was superseded by it — it stays in History.")}`
               : undefined
           }
         >
-          {t("Publicado")} v{pubN}
-          {obsoleta ? ` ${t("(rascunho v")}${obsoleta}${t(" superado)")}` : ""}
+          {t("Published")} v{pubN}
+          {obsoleta ? ` ${t("(draft v")}${obsoleta}${t(" superseded)")}` : ""}
         </Badge>
       );
     }
-    if (draftN) return <Badge variant="outline">{t("Rascunho")} v{draftN}</Badge>;
+    if (draftN) return <Badge variant="outline">{t("Draft")} v{draftN}</Badge>;
     // Sem rascunho e sem publicada: o formulário abriu da última versão que
     // existiu (props.base), e não do texto padrão. Dizer isso é o que impede o
     // autor de achar que o prompt sumiu — e de salvar por cima achando que não.
     if (props.base) {
       return (
         <Badge variant="outline">
-          {t("Pausado")} {t("· editando a v")}{props.base.version_number}
+          {t("Paused")} {t("· editing v")}{props.base.version_number}
         </Badge>
       );
     }
-    return <Badge variant="outline">{t("Sem versão")}</Badge>;
+    return <Badge variant="outline">{t("No version")}</Badge>;
   })();
 
   return (
@@ -920,7 +920,7 @@ export function AgentForm(props: Props) {
         <div>
           <div className="flex items-center gap-2">
             <h2 className="text-xl font-semibold tracking-tight">
-              {isEdit ? props.agent.name : t("Novo agente")}
+              {isEdit ? props.agent.name : t("New agent")}
             </h2>
             {statusBadge}
           </div>
@@ -936,11 +936,11 @@ export function AgentForm(props: Props) {
               onClick={handleReset}
               disabled={!dirty || disabled}
             >
-              {t("Descartar alterações")}
+              {t("Discard changes")}
             </Button>
           ) : null}
           <Button onClick={handleSave} disabled={(!dirty && isEdit) || disabled || !isValid}>
-            {saving ? t("Salvando…") : isEdit ? t("Salvar rascunho") : t("Criar agente")}
+            {saving ? t("Saving…") : isEdit ? t("Save draft") : t("Create agent")}
           </Button>
           {isEdit ? (
             <span title={publishBlockReason ?? undefined}>
@@ -951,10 +951,10 @@ export function AgentForm(props: Props) {
                 aria-describedby={publishBlockReason ? ID_DO_MOTIVO_DO_PUBLICAR : undefined}
               >
                 {publishing
-                  ? t("Publicando…")
+                  ? t("Publishing…")
                   : rascunhoParaPublicar
-                    ? `${t("Publicar v")}${rascunhoParaPublicar.version_number}`
-                    : t("Publicar")}
+                    ? `${t("Publish v")}${rascunhoParaPublicar.version_number}`
+                    : t("Publish")}
               </Button>
             </span>
           ) : null}
@@ -992,15 +992,15 @@ export function AgentForm(props: Props) {
         vocabulário interno; quem configura pensa em "quem fala com meu cliente" e
         "quem organiza minha casa".
       */}
-      <div className="flex flex-wrap gap-1 border-b" role="tablist" aria-label={t("Papéis do agente")}>
+      <div className="flex flex-wrap gap-1 border-b" role="tablist" aria-label={t("Agent roles")}>
         {(
           [
-            ["conversa", t("Conversa com o cliente")],
-            ["operacao", t("Organiza o sistema")],
+            ["conversa", t("Talks with the client")],
+            ["operacao", t("Organizes the system")],
             // O TERCEIRO PAPEL. O rótulo diz o que ele FAZ, como os outros dois:
             // "Segurança" é o nosso nome; quem configura quer saber o que é
             // conferido antes de a mensagem chegar ao cliente dele.
-            ["seguranca", t("Confere antes de enviar")],
+            ["seguranca", t("Checks before sending")],
           ] as const
         ).map(([id, rotulo]) => (
           <button
@@ -1066,7 +1066,7 @@ export function AgentForm(props: Props) {
               className="rounded-md border border-dashed border-amber-500/40 p-3 text-xs text-amber-700 dark:text-amber-400"
             >
               {t(
-                'O pacote "Vender e mover o funil" está ligado, mas nenhum funil está marcado logo abaixo: o agente não vai poder mover negócio de funil nenhum, e uma campanha de Prospecção não inicia com ele assim. Não é bloqueio — dá para salvar e publicar agora e marcar o funil depois.',
+                'The "Sell and move the pipeline" bundle is on, but no pipeline is checked just below: the agent won\'t be able to move deals in any pipeline, and a Prospecting campaign won\'t start with it like this. It\'s not a block — you can save and publish now and check the pipeline later.',
               )}
             </p>
           ) : null}
@@ -1086,9 +1086,9 @@ export function AgentForm(props: Props) {
         <div className="space-y-4">
           {/* Identification */}
           <Card className="space-y-3 p-4">
-            <h3 className="text-sm font-medium">{t("Quem é este agente")}</h3>
+            <h3 className="text-sm font-medium">{t("Who this agent is")}</h3>
             <div className="space-y-1">
-              <Label htmlFor="name">{t("Nome")}</Label>
+              <Label htmlFor="name">{t("Name")}</Label>
               <Input
                 id="name"
                 value={form.name}
@@ -1124,7 +1124,7 @@ export function AgentForm(props: Props) {
               ) : null}
             </div>
             <div className="space-y-1">
-              <Label htmlFor="description">{t("Descrição")}</Label>
+              <Label htmlFor="description">{t("Description")}</Label>
               <Textarea
                 id="description"
                 value={form.description}
@@ -1135,7 +1135,7 @@ export function AgentForm(props: Props) {
               />
             </div>
             <div className="space-y-1">
-              <Label htmlFor="priority">{t("Ordem de preferência (0 a 1000)")}</Label>
+              <Label htmlFor="priority">{t("Preference order (0 to 1000)")}</Label>
               <Input
                 id="priority"
                 type="number"
@@ -1152,7 +1152,7 @@ export function AgentForm(props: Props) {
               ) : null}
               <p className="text-xs text-muted-foreground">
                 {t(
-                  "Quando mais de um agente puder atender a mesma conversa, o de número maior tenta primeiro. Se você só tem um agente, pode deixar como está.",
+                  "When more than one agent can handle the same conversation, the one with the higher number tries first. If you only have one agent, you can leave it as is.",
                 )}
               </p>
             </div>
@@ -1160,9 +1160,9 @@ export function AgentForm(props: Props) {
 
           {/* Provider + credential + model */}
           <Card className="space-y-3 p-4">
-            <h3 className="text-sm font-medium">{t("A inteligência que ele usa")}</h3>
+            <h3 className="text-sm font-medium">{t("The intelligence it uses")}</h3>
             <div className="space-y-1">
-              <Label htmlFor="provider">{t("Empresa de inteligência artificial")}</Label>
+              <Label htmlFor="provider">{t("AI company")}</Label>
               <Select
                 value={form.provider}
                 onValueChange={(v) => changeProvider(v as Provider)}
@@ -1223,39 +1223,39 @@ export function AgentForm(props: Props) {
             ) : null}
             {cred && credSt && credSt !== "validated" ? (
               <p className="text-xs text-amber-600 dark:text-amber-400">
-                {t("Credencial selecionada está com status")} {t(STATUS_LABEL[credSt])}
-                {t(". Publish bloqueado até validar.")}
+                {t("Selected credential has status")} {t(STATUS_LABEL[credSt])}
+                {t(". Publish blocked until validated.")}
               </p>
             ) : null}
           </Card>
 
           {/* WhatsApp session */}
           <Card className="space-y-3 p-4">
-            <h3 className="text-sm font-medium">{t("Por qual número ele atende")}</h3>
+            <h3 className="text-sm font-medium">{t("Which number it handles")}</h3>
             {props.routerMembership && (
               <div className="flex items-start gap-2 rounded-md bg-accent-soft p-3 text-xs text-text-muted">
                 <Info className="mt-0.5 shrink-0" aria-hidden />
                 <p>
-                  {t("Este agente é acionado pelo roteador")}{" "}
+                  {t("This agent is triggered by the router")}{" "}
                   <Link
                     href={`/app/ai/routers/${props.routerMembership.routerId}`}
                     className="font-medium underline underline-offset-2"
                   >
                     «{props.routerMembership.routerName}»
                   </Link>{" "}
-                  {t("— a publicação usa o canal do roteador, sem número próprio neste especialista.")}
+                  {t("— publishing uses the router's channel; this specialist has no number of its own.")}
                 </p>
               </div>
             )}
             <div className="space-y-1">
-              <Label htmlFor="channel_session_id">{t("Número conectado")}</Label>
+              <Label htmlFor="channel_session_id">{t("Connected number")}</Label>
               <Select
                 value={form.channel_session_id || undefined}
                 onValueChange={(v) => patch({ channel_session_id: v })}
                 disabled={disabled}
               >
                 <SelectTrigger id="channel_session_id">
-                  <SelectValue placeholder={t("Selecione um número")} />
+                  <SelectValue placeholder={t("Select a number")} />
                 </SelectTrigger>
                 <SelectContent>
                   {props.channelSessions.map((s) => (
@@ -1274,7 +1274,7 @@ export function AgentForm(props: Props) {
                   ))}
                   {props.channelSessions.length === 0 ? (
                     <SelectItem value="__none__" disabled>
-                      {t("Nenhum número conectado")}
+                      {t("No number connected")}
                     </SelectItem>
                   ) : null}
                 </SelectContent>
@@ -1290,17 +1290,17 @@ export function AgentForm(props: Props) {
                 <p className="text-xs text-muted-foreground">
                   {props.channelSessions.length === 0 ? (
                     <>
-                      {t("Nenhum número conectado ainda — o rascunho salva sem ele.")}{" "}
+                      {t("No number connected yet — the draft saves without it.")}{" "}
                       <Link
                         href="/app/connections"
                         className="font-medium text-foreground underline underline-offset-4"
                       >
-                        {t("Conectar WhatsApp")}
+                        {t("Connect WhatsApp")}
                       </Link>{" "}
-                      {t("para poder publicar.")}
+                      {t("to be able to publish.")}
                     </>
                   ) : (
-                    t("Escolha o número para poder publicar. Sem ele, o rascunho salva mas não atende.")
+                    t("Choose the number to be able to publish. Without it, the draft saves but doesn't handle conversations.")
                   )}
                 </p>
               ) : null}
@@ -1309,10 +1309,10 @@ export function AgentForm(props: Props) {
 
           {/* Limits */}
           <Card className="space-y-3 p-4">
-            <h3 className="text-sm font-medium">{t("Freios de segurança")}</h3>
+            <h3 className="text-sm font-medium">{t("Safety limits")}</h3>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <Label htmlFor="max_steps">{t("Ações por atendimento (1 a 25)")}</Label>
+                <Label htmlFor="max_steps">{t("Actions per conversation (1 to 25)")}</Label>
                 <Input
                   id="max_steps"
                   type="number"
@@ -1324,7 +1324,7 @@ export function AgentForm(props: Props) {
                 />
               </div>
               <div className="space-y-1">
-                <Label htmlFor="token_budget">{t("Volume de texto por atendimento")}</Label>
+                <Label htmlFor="token_budget">{t("Text volume per conversation")}</Label>
                 <Input
                   id="token_budget"
                   type="number"
@@ -1337,7 +1337,7 @@ export function AgentForm(props: Props) {
                 />
               </div>
               <div className="space-y-1">
-                <Label htmlFor="cost_budget_cents">{t("Custo máximo por atendimento (centavos)")}</Label>
+                <Label htmlFor="cost_budget_cents">{t("Maximum cost per conversation (cents)")}</Label>
                 <Input
                   id="cost_budget_cents"
                   type="number"
@@ -1349,7 +1349,7 @@ export function AgentForm(props: Props) {
                 />
               </div>
               <div className="space-y-1">
-                <Label htmlFor="history_message_window">{t("Mensagens anteriores que ele lê")}</Label>
+                <Label htmlFor="history_message_window">{t("Previous messages it reads")}</Label>
                 <Input
                   id="history_message_window"
                   type="number"
@@ -1363,7 +1363,7 @@ export function AgentForm(props: Props) {
                 />
               </div>
               <div className="col-span-2 space-y-1">
-                <Label htmlFor="history_token_window">{t("Tamanho máximo desse histórico")}</Label>
+                <Label htmlFor="history_token_window">{t("Maximum size of that history")}</Label>
                 <Input
                   id="history_token_window"
                   type="number"
@@ -1379,7 +1379,7 @@ export function AgentForm(props: Props) {
               </div>
               <div className="col-span-2 space-y-1">
                 <Label htmlFor="inbound_debounce_ms">
-                  {t("Esperar antes de responder (segundos)")}
+                  {t("Wait before replying (seconds)")}
                 </Label>
                 <Input
                   id="inbound_debounce_ms"
@@ -1387,7 +1387,7 @@ export function AgentForm(props: Props) {
                   min={0}
                   max={60}
                   step={1}
-                  placeholder={t("Vazio = padrão da instalação")}
+                  placeholder={t("Empty = installation default")}
                   value={
                     form.inbound_debounce_ms === null
                       ? ""
@@ -1409,13 +1409,13 @@ export function AgentForm(props: Props) {
                 />
                 <p className="text-xs text-muted-foreground">
                   {t(
-                    "Mensagens do mesmo contato dentro desse tempo viram uma resposta só. Vazio usa a janela padrão da instalação (máximo 60 segundos).",
+                    "Messages from the same contact within this time become a single reply. Empty uses the installation's default window (maximum 60 seconds).",
                   )}
                 </p>
               </div>
               <div className="col-span-2 space-y-1">
                 <Label htmlFor="reply_min_interval_ms">
-                  {t("Pausa entre uma resposta e a próxima (segundos)")}
+                  {t("Pause between one reply and the next (seconds)")}
                 </Label>
                 <Input
                   id="reply_min_interval_ms"
@@ -1423,7 +1423,7 @@ export function AgentForm(props: Props) {
                   min={0}
                   max={600}
                   step={1}
-                  placeholder={t("Vazio = sem pausa")}
+                  placeholder={t("Empty = no pause")}
                   value={
                     form.reply_min_interval_ms === null
                       ? ""
@@ -1445,7 +1445,7 @@ export function AgentForm(props: Props) {
                 />
                 <p className="text-xs text-muted-foreground">
                   {t(
-                    "Depois que a IA responde uma conversa, ela só responde de novo depois desse tempo. O que o cliente escrever nesse meio-tempo é respondido junto. Vazio ou 0 = sem pausa (máximo 600 segundos).",
+                    "After the AI replies to a conversation, it only replies again after this time. Whatever the customer writes in the meantime is answered together. Empty or 0 = no pause (maximum 600 seconds).",
                   )}
                 </p>
               </div>
@@ -1458,7 +1458,7 @@ export function AgentForm(props: Props) {
           {/* Prompt */}
           <Card className="space-y-2 p-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-medium">{t("As instruções dele")}</h3>
+              <h3 className="text-sm font-medium">{t("Its instructions")}</h3>
               <div className="flex items-center gap-2">
                 {/* O contador é o aviso que chega ANTES do erro: quem cola um
                     texto grande vê na hora que ele não vai caber, em vez de
@@ -1510,7 +1510,7 @@ export function AgentForm(props: Props) {
 
           {/* Estilo de resposta (split de mensagens — Onda 4) */}
           <Card className="space-y-3 p-4">
-            <h3 className="text-sm font-medium">{t("Estilo de resposta")}</h3>
+            <h3 className="text-sm font-medium">{t("Response style")}</h3>
             <div className="flex items-center gap-2">
               <Switch
                 id="split_messages"
@@ -1519,17 +1519,17 @@ export function AgentForm(props: Props) {
                 disabled={disabled}
               />
               <Label htmlFor="split_messages">
-                {t("Responder em várias mensagens curtas (como uma pessoa digita)")}
+                {t("Reply in several short messages (like a person typing)")}
               </Label>
             </div>
             <p className="text-xs text-muted-foreground">
               {t(
-                "Em vez de um bloco único, a resposta sai em bolhas separadas, espaçadas pelo mesmo ritmo anti-banimento do envio. O agente também é instruído a escrever em parágrafos curtos.",
+                "Instead of a single block, the reply goes out in separate bubbles, spaced with the same anti-ban rhythm as sending. The agent is also instructed to write in short paragraphs.",
               )}
             </p>
             {form.split_messages ? (
               <div className="space-y-1">
-                <Label htmlFor="split_max_chars">{t("Tamanho máximo por bolha (80–4000)")}</Label>
+                <Label htmlFor="split_max_chars">{t("Maximum size per bubble (80–4000)")}</Label>
                 <Input
                   id="split_max_chars"
                   type="number"
@@ -1550,7 +1550,7 @@ export function AgentForm(props: Props) {
 
           {/* Voz (plano de voz, Fase 7) */}
           <Card className="space-y-3 p-4">
-            <h3 className="text-sm font-medium">{t("Responder falando")}</h3>
+            <h3 className="text-sm font-medium">{t("Reply by speaking")}</h3>
             <div className="flex items-center gap-2">
               <Switch
                 id="voz_enabled"
@@ -1558,23 +1558,23 @@ export function AgentForm(props: Props) {
                 onCheckedChange={(v) => patch({ voz_enabled: v })}
                 disabled={disabled}
               />
-              <Label htmlFor="voz_enabled">{t("Enviar nota de voz, não só texto")}</Label>
+              <Label htmlFor="voz_enabled">{t("Send a voice note, not just text")}</Label>
             </div>
             <p className="text-xs text-muted-foreground">
               {t(
-                "Precisa de uma credencial do ElevenLabs cadastrada e de uma voz escolhida em Agente de IA → Provedores. Sem os dois, o agente continua respondendo em texto — ligar aqui não quebra nada.",
+                "Needs an ElevenLabs credential on file and a voice chosen in AI Agent → Providers. Without both, the agent keeps replying in text — turning this on doesn't break anything.",
               )}
             </p>
             {form.voz_enabled && channelSession?.enviaNotaDeVoz === false ? (
               <p className="text-xs text-amber-700 dark:text-amber-400" data-testid="voz-canal-sem-nota">
                 {t(
-                  "O canal escolhido não recebe nota de voz da IA (redes sociais como Instagram e Facebook). Nele, o agente responde em texto.",
+                  "The chosen channel doesn't receive voice notes from the AI (social networks like Instagram and Facebook). There, the agent replies in text.",
                 )}
               </p>
             ) : null}
             {form.voz_enabled ? (
               <div className="space-y-1">
-                <Label htmlFor="voz_quando">{t("Quando falar")}</Label>
+                <Label htmlFor="voz_quando">{t("When to speak")}</Label>
                 <Select
                   value={form.voz_quando}
                   onValueChange={(v) => patch({ voz_quando: v as FormState["voz_quando"] })}
@@ -1585,21 +1585,21 @@ export function AgentForm(props: Props) {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="espelhar">
-                      {t("Só quando o cliente mandar áudio")}
+                      {t("Only when the customer sends audio")}
                     </SelectItem>
                     <SelectItem value="quando_pede">
-                      {t("Quando o cliente mandar ou pedir áudio")}
+                      {t("When the customer sends or asks for audio")}
                     </SelectItem>
-                    <SelectItem value="sempre">{t("Sempre")}</SelectItem>
+                    <SelectItem value="sempre">{t("Always")}</SelectItem>
                     <SelectItem value="nunca">
-                      {t("Nunca (desligado, sem apagar a configuração)")}
+                      {t("Never (off, without deleting the settings)")}
                     </SelectItem>
                   </SelectContent>
                 </Select>
                 {form.voz_quando === "quando_pede" ? (
                   <p className="text-xs text-muted-foreground">
                     {t(
-                      "Responde em áudio quando o cliente manda áudio, pede áudio por escrito ou avisa que não consegue ler. Quem pede para continuar no texto segue recebendo texto.",
+                      "Replies in audio when the customer sends audio, asks for audio in writing or says they can't read. Anyone who asks to continue in text keeps receiving text.",
                     )}
                   </p>
                 ) : null}
@@ -1619,10 +1619,10 @@ export function AgentForm(props: Props) {
 
           {/* Capacidades */}
           <Card className="space-y-2 p-4">
-            <h3 className="text-sm font-medium">{t("O que o agente pode fazer")}</h3>
+            <h3 className="text-sm font-medium">{t("What the agent can do")}</h3>
             <p className="text-xs text-muted-foreground">
               {t(
-                "Ligue por jornada de trabalho. O agente só consegue fazer o que estiver ligado aqui — e o que estiver ligado, ele fará sozinho durante o atendimento.",
+                "Turn on by work journey. The agent can only do what's turned on here — and whatever's turned on, it will do on its own during the conversation.",
               )}
             </p>
             <ToolPicker
@@ -1660,7 +1660,7 @@ export function AgentForm(props: Props) {
 
           {/* Triggers */}
           <Card className="space-y-2 p-4">
-            <h3 className="text-sm font-medium">{t("Quando ele entra em ação")}</h3>
+            <h3 className="text-sm font-medium">{t("When it kicks in")}</h3>
             <TriggerEditor
               value={form.trigger_config}
               onChange={(v) => patch({ trigger_config: v })}
@@ -1673,7 +1673,7 @@ export function AgentForm(props: Props) {
           {/* Ver as fotos que o cliente envia (9108). O custo vai escrito ao lado
               porque é ele que decide: cada foto descrita é uma chamada paga. */}
           <Card className="space-y-2 p-4">
-            <h3 className="text-sm font-medium">{t("Fotos que o cliente envia")}</h3>
+            <h3 className="text-sm font-medium">{t("Photos the client sends")}</h3>
             <div className="flex items-center gap-2">
               <Switch
                 id="image_vision_enabled"
@@ -1681,18 +1681,18 @@ export function AgentForm(props: Props) {
                 onCheckedChange={(v) => patch({ image_vision_enabled: v })}
                 disabled={disabled}
               />
-              <Label htmlFor="image_vision_enabled">{t("Ver as fotos que o cliente envia")}</Label>
+              <Label htmlFor="image_vision_enabled">{t("See the photos the client sends")}</Label>
             </div>
             <p className="text-xs text-muted-foreground" data-testid="visao-de-foto-ajuda">
               {t(
-                "Ligado, o agente entende o que a foto mostra: cada foto descrita é uma chamada paga a um modelo de IA com visão. Desligado, ele sabe que chegou uma foto, mas não vê o que ela mostra, e pode pedir ao cliente que conte. PDF não muda com esta opção: o texto do PDF é tirado no próprio servidor, sem chamada a modelo.",
+                "On, the agent understands what the photo shows: each described photo is a paid call to an AI model with vision. Off, it knows a photo arrived but doesn't see what it shows, and can ask the client to describe it. PDFs don't change with this option: the PDF text is extracted on the server itself, without calling a model.",
               )}
             </p>
           </Card>
 
           {/* Handoff */}
           <Card className="space-y-3 p-4">
-            <h3 className="text-sm font-medium">{t("Passar para uma pessoa")}</h3>
+            <h3 className="text-sm font-medium">{t("Hand off to a person")}</h3>
             <div className="flex items-center gap-2">
               <Switch
                 id="handoff_tool_enabled"
@@ -1701,7 +1701,7 @@ export function AgentForm(props: Props) {
                 disabled={disabled}
               />
               <Label htmlFor="handoff_tool_enabled">
-                {t("Deixar o agente chamar uma pessoa quando perceber que não é caso dele")}
+                {t("Let the agent call a person when it notices the case isn't its to handle")}
               </Label>
             </div>
             {/* A chave por ASSUNTO JURÍDICO (#2097, #2156): irmã da de cima,
@@ -1723,13 +1723,13 @@ export function AgentForm(props: Props) {
                 className={form.handoff_tool_enabled ? undefined : "text-muted-foreground"}
               >
                 {t(
-                  "Passar para uma pessoa quando o cliente falar de assunto jurídico (Procon, advogado, processo)",
+                  "Pass to a person when the customer brings up a legal matter (Procon, lawyer, lawsuit)",
                 )}
               </Label>
             </div>
             <p className="text-xs text-muted-foreground">
               {t(
-                "Desligue se assunto jurídico é o trabalho normal deste agente. Quem pede para falar com uma pessoa continua sendo passado.",
+                "Turn this off if legal matters are this agent's normal work. Anyone who asks for a person is still passed on.",
               )}
             </p>
             <HandoffKeywordsInput
@@ -1767,7 +1767,7 @@ export function AgentForm(props: Props) {
 
           {/* Casos humanos */}
           <Card className="space-y-3 p-4">
-            <h3 className="text-sm font-medium">{t("Pedir ajuda sem sair da conversa")}</h3>
+            <h3 className="text-sm font-medium">{t("Ask for help without leaving the conversation")}</h3>
             <div className="flex items-center gap-2">
               <Switch
                 id="cases_enabled"
@@ -1777,19 +1777,19 @@ export function AgentForm(props: Props) {
                 disabled={disabled}
               />
               <Label htmlFor="cases_enabled">
-                {t("Deixar o agente pedir uma tarefa a alguém e seguir conversando")}
+                {t("Let the agent ask someone for a task and keep talking")}
               </Label>
             </div>
             <p className="text-xs text-muted-foreground">
               {t(
-                "Diferente de passar a conversa: aqui o agente continua atendendo. Quando esbarra em algo que só uma pessoa resolve — aprovar um desconto, por exemplo — ele abre um pedido interno e retoma assim que for respondido.",
+                "Different from handing off the conversation: here the agent keeps handling it. When it runs into something only a person can resolve — approving a discount, for example — it opens an internal request and picks back up as soon as it's answered.",
               )}
             </p>
           </Card>
 
           {/* Propostas comerciais */}
           <Card className="space-y-3 p-4">
-            <h3 className="text-sm font-medium">{t("Propostas comerciais")}</h3>
+            <h3 className="text-sm font-medium">{t("Commercial proposals")}</h3>
             <div className="flex items-center gap-2">
               <Switch
                 id="proposal_ai_draft_enabled"
@@ -1798,7 +1798,7 @@ export function AgentForm(props: Props) {
                 disabled={disabled}
               />
               <Label htmlFor="proposal_ai_draft_enabled">
-                {t("Deixar o agente rascunhar uma proposta quando o cliente pedir orçamento")}
+                {t("Let the agent draft a proposal when the client asks for a quote")}
               </Label>
             </div>
           </Card>
@@ -1808,7 +1808,7 @@ export function AgentForm(props: Props) {
             <h3 className="text-sm font-medium">{t("Follow-up")}</h3>
             <p className="text-xs text-muted-foreground">
               {t(
-                "Retomar sozinho quem parou de responder, para o interessado não sumir sem ninguém perceber.",
+                "Automatically follow up with whoever stopped responding, so no prospect disappears without anyone noticing.",
               )}
             </p>
             <div className="flex items-center gap-2">
@@ -1821,12 +1821,12 @@ export function AgentForm(props: Props) {
                 disabled={disabled}
               />
               <Label htmlFor="callback_enabled">
-                {t("Permitir que o agente marque novos retornos por conta própria")}
+                {t("Allow the agent to schedule new follow-ups on its own")}
               </Label>
             </div>
             <p className="text-xs text-muted-foreground">
               {t(
-                "Desligar impede novos retornos prometidos pelo agente. Os fluxos configurados abaixo e a consulta ou o cancelamento de retornos existentes continuam disponíveis.",
+                "Turning it off stops new follow-ups promised by the agent. The flows configured below, and checking or canceling existing follow-ups, remain available.",
               )}
             </p>
             <div className="flex items-center gap-2">
@@ -1839,12 +1839,12 @@ export function AgentForm(props: Props) {
                 disabled={disabled}
               />
               <Label htmlFor="followup_enabled">
-                {t("Habilitar gatilhos automáticos de follow-up")}
+                {t("Enable automatic follow-up triggers")}
               </Label>
             </div>
             <p className="text-xs text-muted-foreground">
               {t(
-                "Os fluxos abaixo só entram em ação para um cliente se este agente estiver publicado com follow-up habilitado.",
+                "The flows below only kick in for a client if this agent is published with follow-up enabled.",
               )}
             </p>
             <FollowupWindowEditor
@@ -1876,7 +1876,7 @@ export function AgentForm(props: Props) {
             />
             <p className="text-xs text-muted-foreground">
               {t(
-                "Vale para todos os fluxos de follow-up deste agente. Cada passo de automação tem a escolha própria.",
+                "Applies to all of this agent's follow-up flows. Each automation step has its own choice.",
               )}
             </p>
             <FollowupFlowPicker

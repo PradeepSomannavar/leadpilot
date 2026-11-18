@@ -74,10 +74,10 @@ describe("UsageFilters — Tipo de uso", () => {
 
     const opcoes = await opcoesDoTipo(user);
     expect(opcoes).toEqual([
-      "Todas",
-      "Identificar a etapa do lead",
+      "All",
+      "Identify the lead's stage",
       "purpose_sem_registro",
-      "Responder o cliente",
+      "Respond to the client",
     ]);
     for (const legado of LEGADOS) expect(opcoes).not.toContain(legado);
   });
@@ -87,7 +87,7 @@ describe("UsageFilters — Tipo de uso", () => {
     render(<UsageFilters agents={[]} kinds={["stage_classifier", "agent_turn"]} initial={{}} />);
 
     await opcoesDoTipo(user);
-    await user.click(screen.getByRole("option", { name: "Identificar a etapa do lead" }));
+    await user.click(screen.getByRole("option", { name: "Identify the lead's stage" }));
 
     await vi.waitFor(() => expect(substituir).toHaveBeenCalled(), { timeout: 2_000 });
     expect(substituir.mock.calls.at(-1)?.[0]).toBe("?invocation_kind=stage_classifier");
@@ -101,14 +101,14 @@ describe("UsageFilters — Tipo de uso", () => {
       </IdiomaProvider>,
     );
 
-    expect(await opcoesDoTipo(user)).toEqual(["Todas", "Responder al cliente"]);
+    expect(await opcoesDoTipo(user)).toEqual(["All", "Responder al cliente"]);
   });
 
   it("um purpose escolhido que não está no período continua visível, cru", { timeout: TETO_MS }, async () => {
     const user = usuario();
     render(<UsageFilters agents={[]} kinds={["agent_turn"]} initial={{ invocation_kind: "sentiment_check" }} />);
 
-    expect(await opcoesDoTipo(user)).toEqual(["Todas", "Responder o cliente", "sentiment_check"]);
+    expect(await opcoesDoTipo(user)).toEqual(["All", "Respond to the client", "sentiment_check"]);
   });
 });
 
@@ -119,9 +119,9 @@ describe("UsageDashboardClient — as opções não encolhem ao filtrar", () => 
     render(<UsageDashboardClient agents={[]} initial={{ invocation_kind: "stage_classifier" }} />);
 
     expect(await opcoesDoTipo(user)).toEqual([
-      "Todas",
-      "Identificar a etapa do lead",
-      "Responder o cliente",
+      "All",
+      "Identify the lead's stage",
+      "Respond to the client",
     ]);
   });
 });

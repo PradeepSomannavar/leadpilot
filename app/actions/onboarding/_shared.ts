@@ -42,7 +42,7 @@ export interface OnboardingCtx {
 export async function requireOnboardingCtx(orgIdDaAba?: string): Promise<OnboardingCtx> {
   const user = await loadAuthUser();
   if (!user) throw new OnboardingError("auth_required", "Auth required.");
-  if (supportWriteError(user.support)) throw new OnboardingError("forbidden", "Acompanhamento somente leitura ou encerrado.");
+  if (supportWriteError(user.support)) throw new OnboardingError("forbidden", "Read-only or closed follow-up.");
   // `sendOnboardingInvites` emite convite pelo client de serviço, e o bloqueio de
   // acesso permanente não pode depender de caminho de rota, que Server Action
   // não tem. O layout do onboarding já expulsa toda sessão de acompanhamento,
@@ -79,7 +79,7 @@ export async function requireOnboardingCtx(orgIdDaAba?: string): Promise<Onboard
   }
 
   const activeOrg = await resolveActiveOrg(user);
-  if (!activeOrg) throw new OnboardingError("no_active_org", "Sem organização ativa.");
+  if (!activeOrg) throw new OnboardingError("no_active_org", "No active organization.");
   return {
     userId: user.id,
     orgId: activeOrg.orgId,
@@ -101,7 +101,7 @@ export async function loadOnboardingState(orgId: string): Promise<{
     .eq("id", orgId)
     .maybeSingle();
   if (error) throw new OnboardingError("db_error", error.message);
-  if (!data) throw new OnboardingError("not_found", "Organização não encontrada.");
+  if (!data) throw new OnboardingError("not_found", "Organization not found.");
   return {
     state: (data.onboarding_state as OnboardingState | null) ?? {},
     onboardedAt: (data.onboarded_at as string | null) ?? null,

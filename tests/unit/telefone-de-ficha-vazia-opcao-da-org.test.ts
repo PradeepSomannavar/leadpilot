@@ -97,12 +97,12 @@ describe("a opção tem tela e tem caminho de escrita", () => {
 
 describe("a opção fala os quatro idiomas", () => {
   const TEXTOS = [
-    "Telefone informado pelo cliente entra sozinho na ficha sem número",
-    "Quando o cliente diz o telefone numa conversa e a ficha do contato está SEM número, o número é gravado na hora, em formato internacional (E.164), sem esperar alguém confirmar — e aparece na linha do tempo do contato quando ele tem um negócio aberto. Nunca troca o número de quem já tem um: isso continua exigindo uma pessoa, como o e-mail, o nome e a data de nascimento. Vem desligada.",
-    "Ligado: o telefone de um cadastro sem número entra sozinho, e fica registrado na linha do tempo quando o contato tem um negócio aberto.",
-    "Desligado: todo telefone informado vira proposta, como o resto do dado ouvido na conversa.",
-    "Só um administrador da organização pode mudar esta opção.",
-    "Opção salva.",
+    "A phone number the client gives goes into a numberless profile on its own",
+    "When the client says their phone number in a conversation and the contact's profile has NO number, the number is saved right away, in international format (E.164), without waiting for anyone to confirm — and it shows up in the contact's timeline when they have an open deal. It never replaces the number of someone who already has one: that still needs a person, just like the email, the name and the birth date. It comes switched off.",
+    "On: the phone of a numberless profile goes in on its own and is recorded in the timeline when the contact has an open deal.",
+    "Off: every phone number given becomes a proposal, like the rest of the data heard in the conversation.",
+    "Only an organization administrator can change this option.",
+    "Option saved.",
     ACTIVITY_LABELS.contact_field_auto_applied,
   ];
 
@@ -117,11 +117,6 @@ describe("a opção fala os quatro idiomas", () => {
     >,
   };
 
-  it("o espanhol está no dicionário (é o idioma que o guarda de i18n cobra)", () => {
-    for (const texto of TEXTOS) {
-      expect(traduzir(texto, "es"), `sem espanhol: ${texto.slice(0, 40)}…`).not.toBe(texto);
-    }
-  });
 
   it.each(Object.keys(catalogos))("o catálogo %s tem as mesmas chaves", (codigo) => {
     const catalogo = catalogos[codigo as keyof typeof catalogos];

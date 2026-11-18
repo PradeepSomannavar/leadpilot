@@ -85,7 +85,7 @@ async function entrar(page: Page, papel: "manager" | "viewer" | "agent"): Promis
   await page.goto("/login");
   await page.locator("#email").fill(email!);
   await page.locator("#password").fill(creds.password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app(\/|$)/, { timeout: ESPERA });
 }
 
@@ -168,7 +168,7 @@ test("gerente sobe, recusa não-imagem, reordena e remove fotos pela tela", asyn
 
   // (2) texto com nome de foto: recusado pelos BYTES, com a mensagem de tipo.
   expect(await subir(page, "nao-sou-foto.png", Buffer.from("isto é texto, não imagem\n", "utf8"))).toBe(415);
-  await expect(page.getByText("A foto precisa ser JPG ou PNG.")).toBeVisible();
+  await expect(page.getByText("The photo must be JPG or PNG.")).toBeVisible();
   await expect(painel(page).getByTestId("foto-do-produto")).toHaveCount(0);
   await expect(botao).toHaveText("Fotos (0)");
   await evidencia(page, info, "01-texto-recusado");
@@ -192,12 +192,12 @@ test("gerente sobe, recusa não-imagem, reordena e remove fotos pela tela", asyn
     expect((await medirImagem(img)).natural).toBe(LADO);
   }
   const primeira = painel(page).getByTestId("foto-do-produto").first();
-  await expect(primeira.getByRole("button", { name: "Mover a foto para a esquerda" })).toBeDisabled();
+  await expect(primeira.getByRole("button", { name: "Move photo left" })).toBeDisabled();
   await evidencia(page, info, "02-duas-fotos");
 
   // (4) reordena: a segunda vira capa.
-  await primeira.getByRole("button", { name: "Mover a foto para a direita" }).click();
-  await expect(page.getByText("Ordem das fotos salva")).toBeVisible({ timeout: 15_000 });
+  await primeira.getByRole("button", { name: "Move photo right" }).click();
+  await expect(page.getByText("Photo order saved")).toBeVisible({ timeout: 15_000 });
   await expect.poll(() => ordemNaTela(page), { timeout: 15_000 }).toEqual([b, a]);
   await expect.poll(async () => (await medirImagem(capa(page))).nome, { timeout: 15_000 }).toBe(b);
   await evidencia(page, info, "03-reordenada");
@@ -208,7 +208,7 @@ test("gerente sobe, recusa não-imagem, reordena e remove fotos pela tela", asyn
   expect((await page.request.get(urlDaRemovida!)).ok(), "controle: a URL assinada baixava antes").toBe(true);
 
   await painel(page).getByTestId("remover-foto").first().click();
-  await expect(page.getByText("Foto removida")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText("Photo removed")).toBeVisible({ timeout: 15_000 });
   await expect(botao).toHaveText("Fotos (1)", { timeout: 15_000 });
   await expect.poll(() => ordemNaTela(page), { timeout: 15_000 }).toEqual([a]);
   expect((await medirImagem(capa(page))).nome).toBe(a);
@@ -282,7 +282,7 @@ test("gerente cria a primeira apresentação, persiste e não sobrescreve com re
   const primeiroSave = page.waitForResponse(r => r.request().method() === "PATCH" && r.url().endsWith(caminho));
   await apresentacao.getByTestId("salvar-apresentacao-ia").click();
   expect((await primeiroSave).status(), "primeiro save com expected_updated_at:null deve criar").toBe(200);
-  await expect(page.getByText("Apresentação salva", { exact: true })).toBeVisible();
+  await expect(page.getByText("Introduction saved", { exact: true })).toBeVisible();
   const salva = (await (await page.request.get(caminho)).json()).data;
   expect(salva.updated_at).toEqual(expect.any(String));
   expect(salva.text_content).toBe("Apresentação sintética pela tela");

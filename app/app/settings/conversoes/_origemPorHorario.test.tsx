@@ -16,7 +16,7 @@ vi.mock("sonner", () => ({ toast: { success: deps.success, error: deps.error } }
 
 import { OrigemPorHorario } from "./_origemPorHorario";
 
-const ROTULO = "Deduzir a origem do site pelo horário do clique";
+const ROTULO = "Infer the website origin from the click time";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -25,17 +25,9 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("a chave da origem pelo horário na tela de Conversões (doc 259)", () => {
-  it("diz que é palpite, em português e em espanhol", () => {
-    const tela = render(<OrigemPorHorario ligada={false} idioma="pt-BR" />);
-    expect(screen.getByText(/É um palpite, não uma prova/)).toBeTruthy();
-
-    tela.rerender(<OrigemPorHorario ligada={false} idioma="es" />);
-    expect(screen.getByText("Deducir el origen del sitio por la hora del clic")).toBeTruthy();
-    expect(screen.getByText(/Es una suposición, no una prueba/)).toBeTruthy();
-  });
 
   it("começa desligada e envia a decisão do administrador", async () => {
-    render(<OrigemPorHorario ligada={false} idioma="pt-BR" />);
+    render(<OrigemPorHorario ligada={false} idioma="en" />);
     const chave = screen.getByRole("switch", { name: ROTULO });
     expect(chave.getAttribute("aria-checked")).toBe("false");
     fireEvent.click(chave);
@@ -46,7 +38,7 @@ describe("a chave da origem pelo horário na tela de Conversões (doc 259)", () 
 
   it("reverte a chave se a gravação falhar", async () => {
     deps.definir.mockResolvedValue({ ok: false, error: "erro_ao_gravar" });
-    render(<OrigemPorHorario ligada={false} idioma="pt-BR" />);
+    render(<OrigemPorHorario ligada={false} idioma="en" />);
     const chave = screen.getByRole("switch", { name: ROTULO });
     fireEvent.click(chave);
     await waitFor(() => expect(deps.error).toHaveBeenCalledOnce());

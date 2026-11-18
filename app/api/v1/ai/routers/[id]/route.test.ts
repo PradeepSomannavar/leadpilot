@@ -38,7 +38,7 @@ function autenticado(role: "agent" | "admin" = "admin") {
       full_name: null,
       avatar_url: null,
       is_platform_admin: false,
-      idioma: "pt-BR" as const,
+      idioma: "en" as const,
       organizations: [{ organization_id: ORG_ID, organization_name: "Org", role }],
     },
     org: { orgId: ORG_ID, name: "Org", role },
@@ -90,7 +90,7 @@ function adminFalso(cenario: Cenario = {}) {
             return {
               data: {
                 id: ROUTER_ID,
-                name: "Roteador",
+                name: "Router",
                 channel_session_id: NUMERO_ANTIGO,
               },
               error: null,

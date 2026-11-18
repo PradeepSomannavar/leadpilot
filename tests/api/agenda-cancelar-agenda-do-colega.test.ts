@@ -73,7 +73,7 @@ function sbDeTeste(linha: Record<string, unknown>, opcaoLigada: boolean | null, 
         order: () => q,
         limit: () => q,
         maybeSingle: async () => ({
-          data: tabela === "calendar_appointments" ? linha : { name: "Consulta" },
+          data: tabela === "calendar_appointments" ? linha : { name: "Consultation" },
           error: null,
         }),
         single: async () => ({ data: linha, error: null }),

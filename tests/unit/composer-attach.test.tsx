@@ -49,7 +49,7 @@ describe("Composer + anexos", () => {
     await user.hover(screen.getByRole("button", { name: /anexar/i }));
 
     const dica = await screen.findByRole("tooltip", {}, { timeout: 2000 });
-    expect(dica).toHaveTextContent("Anexar");
+    expect(dica).toHaveTextContent("Attach");
     // Rótulo DAQUELE ícone: a dica do emoji não vaza para cá.
     expect(dica).not.toHaveTextContent("Emoji");
   });
@@ -75,8 +75,8 @@ describe("Composer + anexos", () => {
   it("botão Anexar abre o menu com as duas opções", () => {
     renderComposer();
     fireEvent.click(screen.getByRole("button", { name: /anexar/i }));
-    expect(screen.getByText("Fotos e vídeos")).toBeInTheDocument();
-    expect(screen.getByText("Documento")).toBeInTheDocument();
+    expect(screen.getByText("Photos and videos")).toBeInTheDocument();
+    expect(screen.getByText("Document")).toBeInTheDocument();
   });
 
   it("selecionar arquivo abre preview e enviar dispara upload + send com caption", async () => {

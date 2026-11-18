@@ -51,17 +51,17 @@ function rotuloDaOrigem(source: string, t: (texto: string) => string): string {
     case "whatsapp":
       return "WhatsApp";
     case "site":
-      return t("Site (landing page)");
+      return t("Website (landing page)");
     case "nuvemshop":
       return "Nuvemshop";
     case "import_csv":
-      return t("Importado (CSV)");
+      return t("Imported (CSV)");
     case ORIGEM_AGENDA_DO_CELULAR:
-      return t("Agenda do celular");
+      return t("Phone contacts");
     case "meta_ads":
-      return t("Anúncio da Meta");
+      return t("Meta ad");
     case "google_ads":
-      return t("Anúncio do Google");
+      return t("Google ad");
     default:
       return source;
   }
@@ -71,11 +71,11 @@ function rotuloDaOrigem(source: string, t: (texto: string) => string): string {
 function rotuloDoLink(tipo: string, t: (texto: string) => string): string {
   switch (tipo) {
     case "site":
-      return t("Site");
+      return t("Website");
     case "google_meu_negocio":
-      return t("Google Meu Negócio");
+      return t("Google Business Profile");
     case "outro":
-      return t("Outro");
+      return t("Other");
     default:
       // Instagram, Facebook, LinkedIn, TikTok, YouTube: nome de marca, igual em todo idioma.
       return TIPOS_DE_LINK.find((x) => x.id === tipo)?.rotulo ?? tipo;
@@ -130,20 +130,20 @@ function linhasDaComparacao(
   const da = porFicha(a);
   const db = porFicha(b);
   const definicoes: { chave: string; rotulo: string; sempreMostra: boolean }[] = [
-    { chave: "nome", rotulo: t("Nome"), sempreMostra: true },
-    { chave: "agenda", rotulo: t("Nome na agenda do celular"), sempreMostra: false },
-    { chave: "telefone", rotulo: t("Telefone"), sempreMostra: true },
-    { chave: "email", rotulo: t("E-mail"), sempreMostra: true },
-    { chave: "categoria", rotulo: t("Categoria"), sempreMostra: true },
-    { chave: "endereco", rotulo: t("Endereço"), sempreMostra: true },
-    { chave: "site", rotulo: t("Site"), sempreMostra: true },
-    { chave: "redes", rotulo: t("Redes sociais"), sempreMostra: true },
-    { chave: "maps", rotulo: t("Link do Maps"), sempreMostra: true },
-    { chave: "origem", rotulo: t("Origem da ficha"), sempreMostra: true },
-    { chave: "criada", rotulo: t("Criada em"), sempreMostra: true },
-    { chave: "conversas", rotulo: t("Conversas"), sempreMostra: true },
-    { chave: "negocios", rotulo: t("Negócios"), sempreMostra: true },
-    { chave: "links", rotulo: t("Links da ficha"), sempreMostra: true },
+    { chave: "nome", rotulo: t("Name"), sempreMostra: true },
+    { chave: "agenda", rotulo: t("Name in the phone's contacts"), sempreMostra: false },
+    { chave: "telefone", rotulo: t("Phone"), sempreMostra: true },
+    { chave: "email", rotulo: t("Email"), sempreMostra: true },
+    { chave: "categoria", rotulo: t("Category"), sempreMostra: true },
+    { chave: "endereco", rotulo: t("Address"), sempreMostra: true },
+    { chave: "site", rotulo: t("Website"), sempreMostra: true },
+    { chave: "redes", rotulo: t("Social media"), sempreMostra: true },
+    { chave: "maps", rotulo: t("Maps link"), sempreMostra: true },
+    { chave: "origem", rotulo: t("Record source"), sempreMostra: true },
+    { chave: "criada", rotulo: t("Created on"), sempreMostra: true },
+    { chave: "conversas", rotulo: t("Conversations"), sempreMostra: true },
+    { chave: "negocios", rotulo: t("Deals"), sempreMostra: true },
+    { chave: "links", rotulo: t("Record links"), sempreMostra: true },
   ];
 
   const linhas: Linha[] = [];
@@ -206,9 +206,9 @@ export function ComparacaoDeFichas({ ids, principalId, onEscolherPrincipal }: Pr
   if (q.isError || !q.data) {
     return (
       <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-error-fg">
-        <span>{t("Não foi possível carregar as fichas.")}</span>
+        <span>{t("We couldn't load the records.")}</span>
         <Button size="sm" variant="outline" onClick={() => void q.refetch()}>
-          {t("Tentar de novo")}
+          {t("Try again")}
         </Button>
       </div>
     );
@@ -240,12 +240,12 @@ export function ComparacaoDeFichas({ ids, principalId, onEscolherPrincipal }: Pr
                   className="mt-1"
                   checked={escolhida}
                   onChange={() => onEscolherPrincipal?.(f.id)}
-                  aria-label={t("Manter este cadastro")}
+                  aria-label={t("Keep this record")}
                 />
                 <span className="min-w-0">
                   <span className="block truncate font-medium">{nomes[i]}</span>
                   <span className="block text-xs font-medium text-primary">
-                    {escolhida ? t("Este fica") : ""}
+                    {escolhida ? t("This one stays") : ""}
                   </span>
                 </span>
               </label>
@@ -262,7 +262,7 @@ export function ComparacaoDeFichas({ ids, principalId, onEscolherPrincipal }: Pr
           <div key={linha.rotulo} className="contents">
             <div className="pt-2 text-xs uppercase text-muted-foreground">
               {linha.rotulo}
-              {igual ? <span className="block normal-case">{t("igual nas duas")}</span> : null}
+              {igual ? <span className="block normal-case">{t("same in both")}</span> : null}
             </div>
             {linha.celulas.map((celula, i) => (
               <div

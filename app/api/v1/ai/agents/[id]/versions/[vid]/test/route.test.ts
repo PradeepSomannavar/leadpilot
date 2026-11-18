@@ -38,7 +38,7 @@ vi.mock("@/lib/api/auth-dual", () => ({
     organizationId: "22222222-2222-4222-8222-222222222222",
     actor: { type: "user", id: "11111111-1111-4111-8111-111111111111" },
     supabase: {},
-    idioma: "pt-BR",
+    idioma: "en",
     via: "session",
   })),
   tetoDeEscritaDoToken: vi.fn(async () => null),
@@ -125,7 +125,7 @@ describe("POST .../versions/:vid/test — core compartilhado", () => {
       full_name: null,
       avatar_url: null,
       is_platform_admin: false,
-      idioma: "pt-BR" as const,
+      idioma: "en" as const,
       organizations: [{ organization_id: ORG, organization_name: "Org", role: "admin" }],
     };
     vi.mocked(requireRole).mockImplementation(async (min: Role) =>
@@ -263,7 +263,7 @@ describe("POST .../versions/:vid/test — core compartilhado", () => {
     expect(res.status).toBe(422);
     expect(body.error).toMatchObject({
       code: "preview_failed",
-      message: "Não foi possível executar o teste. Confira modelo, credencial e materiais do agente.",
+      message: "We couldn't run the test. Check the agent's model, credential and materials.",
     });
     expect(body.error?.message).not.toContain("AI_GATEWAY_API_KEY");
     // ⚠️ `failed`, não `"error"`. Este teste cobrava `"error"` — e passava,
@@ -286,7 +286,7 @@ describe("POST .../versions/:vid/test — core compartilhado", () => {
   // precisarem adivinhar qual das duas causas aconteceu.
 
   const FRASE_GENERICA =
-    "Não foi possível executar o teste. Confira modelo, credencial e materiais do agente.";
+    "We couldn't run the test. Check the agent's model, credential and materials.";
 
   async function chamarTeste(): Promise<{
     status: number;

@@ -315,27 +315,27 @@ function fraseObservando(d: DadosDoJev, t: (texto: string) => string): string {
   const r = oQueRoda(d);
   if (r.comparam === 0) {
     return r.avisando
-      ? t("Observando — o Jev conta as mensagens em que o cliente faz um pedido que a regra de hoje não reconheceu, e avisa a equipe na Central. Ele não decide nada no atendimento.")
-      : t("Observando — o Jev só conta as mensagens em que o cliente faz um pedido que a regra de hoje não reconheceu. Nada muda no atendimento.");
+      ? t("Observing — Jev counts the messages in which the client makes a request that today's rule didn't recognize, and notifies the team in the Notification center. It decides nothing in the conversation.")
+      : t("Observing — Jev only counts the messages in which the client makes a request that today's rule didn't recognize. Nothing changes in the conversation.");
   }
   if (!r.daParaDeixarDecidir) {
-    if (r.cascata === 0) return t("Observando — a sua IA de sempre decide, e o Jev só é comparado com ela.");
+    if (r.cascata === 0) return t("Observing — your usual AI decides, and Jev is only compared with it.");
     return r.avisando
-      ? t("Observando — onde o Jev compara, a sua IA de sempre decide, e ele só é comparado com ela. Nos pedidos do cliente, ele conta as mensagens em que a regra de hoje não reconheceu o pedido, e avisa a equipe.")
-      : t("Observando — onde o Jev compara, a sua IA de sempre decide, e ele só é comparado com ela. Nos pedidos do cliente, ele só conta as mensagens em que a regra de hoje não reconheceu o pedido.");
+      ? t("Observing — where Jev compares, your usual AI decides, and Jev is only compared with it. For client requests, it counts the messages in which today's rule didn't recognize the request, and notifies the team.")
+      : t("Observing — where Jev compares, your usual AI decides, and Jev is only compared with it. For client requests, it only counts the messages in which today's rule didn't recognize the request.");
   }
-  if (r.cascata === 0) return t("Observando — a sua IA de sempre ainda decide. Compare os dois antes de deixar o Jev decidir.");
+  if (r.cascata === 0) return t("Observing — your usual AI still decides. Compare the two before letting Jev decide.");
   return r.avisando
-    ? t("Observando — onde o Jev compara, a sua IA de sempre ainda decide: compare os dois antes de deixar o Jev decidir. Nos pedidos do cliente, ele conta as mensagens em que a regra de hoje não reconheceu o pedido, e avisa a equipe.")
-    : t("Observando — onde o Jev compara, a sua IA de sempre ainda decide: compare os dois antes de deixar o Jev decidir. Nos pedidos do cliente, ele só conta as mensagens em que a regra de hoje não reconheceu o pedido.");
+    ? t("Observing — where Jev compares, your usual AI still decides: compare the two before letting Jev decide. For client requests, it counts the messages in which today's rule didn't recognize the request, and notifies the team.")
+    : t("Observing — where Jev compares, your usual AI still decides: compare the two before letting Jev decide. For client requests, it only counts the messages in which today's rule didn't recognize the request.");
 }
 
 /** A frase do cartão decidindo: "em parte" nomeia também quem só avisa a equipe. */
 function fraseDecidindo(d: DadosDoJev, t: (texto: string) => string): string {
-  if (!decideEmParte(d)) return t("Decidindo — cada tarefa abaixo diz o que o Jev decide nela.");
+  if (!decideEmParte(d)) return t("Deciding — each task below says what Jev decides in it.");
   return oQueRoda(d).avisando
-    ? t("Decidindo em parte — cada tarefa abaixo diz se o Jev decide, só observa ou avisa a equipe nela.")
-    : t("Decidindo em parte — cada tarefa abaixo diz se o Jev decide ou só observa nela.");
+    ? t("Partly deciding — each task below says whether Jev decides, only observes, or notifies the team in it.")
+    : t("Deciding in part — each task below says whether Jev decides or only observes in it.");
 }
 
 /**
@@ -392,9 +392,9 @@ async function buscarDadosDoJev(
     const res = await fetch("/api/v1/ai/jev");
     const json = (await res.json().catch(() => null)) as Resposta | null;
     if (res.ok && json?.data) return { dados: json.data };
-    return { erro: json?.error?.message ? t(json.error.message) : t("Não consegui carregar o cartão agora.") };
+    return { erro: json?.error?.message ? t(json.error.message) : t("Couldn't load the card right now.") };
   } catch {
-    return { erro: t("Não consegui falar com o servidor. Confira a internet e tente de novo.") };
+    return { erro: t("Couldn't reach the server. Check your internet connection and try again.") };
   }
 }
 
@@ -444,10 +444,10 @@ export function CartaoDoJev({
   if (erro) {
     return (
       <Card className="mb-6 border-destructive/40 p-4" data-testid="cartao-do-jev">
-        <h2 className="text-base font-semibold">{t("Não consegui carregar o cartão do Jev")}</h2>
+        <h2 className="text-base font-semibold">{t("Couldn't load Jev's card")}</h2>
         <p className="mt-1 text-sm text-muted-foreground">{erro}</p>
         <Button className="mt-3" size="sm" variant="outline" onClick={() => void recarregar()}>
-          {t("Tentar de novo")}
+          {t("Try again")}
         </Button>
       </Card>
     );
@@ -464,7 +464,7 @@ export function CartaoDoJev({
           largura toda: lado a lado, o selo espremia o texto numa coluna
           estreita (medido a 375 px). Do `sm` para cima, selo à direita. */}
       <div className="grid gap-x-3 gap-y-1 sm:grid-cols-[minmax(0,1fr)_auto]">
-        <h2 className="text-base font-semibold">{t("Jev — decisões rápidas")}</h2>
+        <h2 className="text-base font-semibold">{t("Jev — quick decisions")}</h2>
         <div className="sm:col-start-2 sm:row-start-1">
           <SeloDoEstado estado={estado} emParte={estado === "decidindo" && decideEmParte(dados)} />
         </div>
@@ -477,7 +477,7 @@ export function CartaoDoJev({
           A ida para os EUA já está no consentimento, mais abaixo. */}
       <p className="mt-3 rounded-md bg-warning-bg p-3 text-sm text-warning-fg" data-testid="jev-aviso-area-saude">
         {t(
-          "Se a sua empresa é da área da saúde: as mensagens que o Jev lê podem conter dado de saúde, que a LGPD trata como sensível. Antes de ligar, confira com quem cuida da LGPD da empresa se o contrato da TypeSafe cobre esse tipo de dado.",
+          "If your company is in healthcare: the messages Jev reads may contain health data, which the LGPD treats as sensitive. Before turning it on, check with whoever handles the company's LGPD whether the TypeSafe contract covers that kind of data.",
         )}
       </p>
 
@@ -489,8 +489,8 @@ export function CartaoDoJev({
         <p className="mt-3 flex items-center gap-1.5 text-xs text-success-fg" data-testid="jev-chave-conferida">
           <span aria-hidden>✓</span>
           {origemDoCartao(dados) === "openrouter"
-            ? t("Chave conferida na OpenRouter")
-            : t("Chave conferida com a TypeSafe")}
+            ? t("Key verified at OpenRouter")
+            : t("Key verified with TypeSafe")}
         </p>
       )}
 
@@ -514,7 +514,7 @@ export function CartaoDoJev({
       {ligado && <Ligado dados={dados} estado={estado} recarregar={recarregar} />}
 
       {!dados.pode_editar && estado !== "sem_chave" && (
-        <p className="mt-3 text-xs text-muted-foreground">{t("Só quem administra a empresa pode mudar o Jev.")}</p>
+        <p className="mt-3 text-xs text-muted-foreground">{t("Only those who administer the company can change Jev.")}</p>
       )}
     </Card>
   );
@@ -522,12 +522,12 @@ export function CartaoDoJev({
 
 function SeloDoEstado({ estado, emParte }: { estado: Estado; emParte: boolean }) {
   const t = useT();
-  if (estado === "observando") return <Badge variant="info">{t("Observando")}</Badge>;
-  if (estado === "decidindo") return <Badge variant="success">{emParte ? t("Decide em parte") : t("Decidindo")}</Badge>;
-  if (estado === "sozinho") return <Badge variant="warning">{t("Decidindo sozinho")}</Badge>;
-  if (estado === "parado") return <Badge variant="warning">{t("Parado")}</Badge>;
-  if (estado === "em_pausa") return <Badge variant="neutral">{t("Em pausa")}</Badge>;
-  return <Badge variant="neutral">{t("Desligado")}</Badge>;
+  if (estado === "observando") return <Badge variant="info">{t("Observing")}</Badge>;
+  if (estado === "decidindo") return <Badge variant="success">{emParte ? t("Decides partly") : t("Deciding")}</Badge>;
+  if (estado === "sozinho") return <Badge variant="warning">{t("Deciding on its own")}</Badge>;
+  if (estado === "parado") return <Badge variant="warning">{t("Stopped")}</Badge>;
+  if (estado === "em_pausa") return <Badge variant="neutral">{t("Paused")}</Badge>;
+  return <Badge variant="neutral">{t("Off")}</Badge>;
 }
 
 /**
@@ -559,13 +559,13 @@ function DeOndeResponde({ dados, recarregar }: { dados: DadosDoJev; recarregar: 
       return;
     }
     setConfirmandoOpenRouter(false);
-    void mudar({ origem: nova }, t("Origem do Jev salva."));
+    void mudar({ origem: nova }, t("Jev source saved."));
   };
 
   return (
     <div className="mt-4 space-y-1" data-testid="jev-origem">
       <label htmlFor="jev-origem-escolha" className="block text-xs font-medium">
-        {t("De onde o Jev responde")}
+        {t("Where Jev answers from")}
       </label>
       <select
         id="jev-origem-escolha"
@@ -574,8 +574,8 @@ function DeOndeResponde({ dados, recarregar }: { dados: DadosDoJev; recarregar: 
         disabled={!dados.pode_editar || enviando}
         onChange={(e) => escolher(e.target.value)}
       >
-        <option value="typesafe">{t("TypeSafe AI (chave própria)")}</option>
-        <option value="openrouter">{t("OpenRouter (reaproveita a credencial OpenRouter)")}</option>
+        <option value="typesafe">{t("TypeSafe AI (own key)")}</option>
+        <option value="openrouter">{t("OpenRouter (reuses the OpenRouter credential)")}</option>
       </select>
       {confirmandoOpenRouter && (
         <div className="max-w-2xl rounded-md border border-border p-3 text-sm" data-testid="jev-origem-aceite">
@@ -589,7 +589,7 @@ function DeOndeResponde({ dados, recarregar }: { dados: DadosDoJev; recarregar: 
             />
             <label htmlFor="jev-origem-aceite" className="text-sm">
               {t(
-                "Concordo com o envio de cada mensagem dos clientes, uma de cada vez e sem o resto da conversa, para a TypeSafe AI, pela OpenRouter, nos Estados Unidos.",
+                "I agree to sending each customer message, one at a time and without the rest of the conversation, to TypeSafe AI, through OpenRouter, in the United States.",
               )}
             </label>
           </div>
@@ -599,13 +599,13 @@ function DeOndeResponde({ dados, recarregar }: { dados: DadosDoJev; recarregar: 
               disabled={!concordo || enviando}
               onClick={() => {
                 setConfirmandoOpenRouter(false);
-                void mudar({ origem: "openrouter", aceite_lgpd: true }, t("Origem do Jev salva."));
+                void mudar({ origem: "openrouter", aceite_lgpd: true }, t("Jev source saved."));
               }}
             >
-              {t("Trocar para a OpenRouter")}
+              {t("Switch to OpenRouter")}
             </Button>
             <Button size="sm" variant="outline" onClick={() => setConfirmandoOpenRouter(false)}>
-              {t("Cancelar")}
+              {t("Cancel")}
             </Button>
           </div>
         </div>
@@ -614,20 +614,20 @@ function DeOndeResponde({ dados, recarregar }: { dados: DadosDoJev; recarregar: 
         <p className="max-w-2xl text-xs text-muted-foreground" data-testid="jev-origem-openrouter">
           {podeReaproveitar
             ? t(
-                "O Jev responde pela OpenRouter usando a credencial OpenRouter desta empresa — a mesma chave da conversa, sem segunda conta e sem segunda chave.",
+                "Jev answers through OpenRouter using this company's OpenRouter credential — the same key as the conversation, with no second account and no second key.",
               )
             : t(
-                "Para o Jev responder pela OpenRouter, cadastre a chave da OpenRouter em Credenciais. É a mesma chave que a sua IA de conversa usa.",
+                "For Jev to answer through OpenRouter, add the OpenRouter key in Credentials. It's the same key your conversation AI uses.",
               )}
         </p>
       ) : (
         <p className="max-w-2xl text-xs text-muted-foreground" data-testid="jev-origem-typesafe">
-          {t("O Jev responde direto na TypeSafe AI, com a chave dele cadastrada em Credenciais.")}
+          {t("Jev answers directly on TypeSafe AI, with its key added in Credentials.")}
         </p>
       )}
       {podeReaproveitar && origem === "typesafe" && (
         <p className="max-w-2xl text-xs text-muted-foreground" data-testid="jev-origem-pode-reaproveitar">
-          {t("Esta empresa já tem uma credencial OpenRouter conferida: dá para o Jev usá-la sem cadastrar chave nova.")}
+          {t("This company already has a verified OpenRouter credential: Jev can use it without adding a new key.")}
         </p>
       )}
     </div>
@@ -643,13 +643,13 @@ function SemChave({ dados, recarregar }: { dados: DadosDoJev; recarregar: () => 
     <div className="mt-4 flex flex-wrap items-center gap-3">
       <Button asChild size="sm" variant="outline">
         <a href={dados.provedor.ondePegarAChave} target="_blank" rel="noreferrer">
-          {pelaOpenRouter ? t("Pegar a chave na OpenRouter") : t("Pegar a chave na TypeSafe")}
+          {pelaOpenRouter ? t("Get the key at OpenRouter") : t("Get the key from TypeSafe")}
         </a>
       </Button>
       {dados.pode_editar ? (
         <>
           <Button size="sm" onClick={() => setColando(true)}>
-            {t("Colar a chave")}
+            {t("Paste the key")}
           </Button>
           <AddCredentialDialog
             open={colando}
@@ -667,7 +667,7 @@ function SemChave({ dados, recarregar }: { dados: DadosDoJev; recarregar: () => 
         </>
       ) : (
         <p className="text-xs text-muted-foreground">
-          {t("Só quem administra a empresa pode colar a chave e ligar o Jev.")}
+          {t("Only those who administer the company can paste the key and turn on Jev.")}
         </p>
       )}
       {/* O Jev é pago à parte, numa conta da TypeSafe: sem esta frase a pessoa
@@ -676,11 +676,11 @@ function SemChave({ dados, recarregar }: { dados: DadosDoJev; recarregar: () => 
       <p className="w-full text-xs text-muted-foreground" data-testid="jev-como-pegar-a-chave">
         {pelaOpenRouter ? (
           t(
-            "Não precisa de uma segunda conta: o Jev via OpenRouter usa a credencial OpenRouter desta empresa, e quem cobra o uso é a própria OpenRouter. A chave começa com",
+            "You don't need a second account: Jev via OpenRouter uses this company's OpenRouter credential, and OpenRouter itself bills the usage. The key starts with",
           )
         ) : (
           t(
-            "Para pegar a chave, você cria uma conta na TypeSafe AI e põe crédito: cada mensagem medida custa uma fração de centavo de dólar, cobrada lá. A chave começa com",
+            "To get the key, you create an account on TypeSafe AI and add credit: each message measured costs a fraction of a cent, charged there. The key starts with",
           )
         )}{" "}
         <span className="font-mono">{dados.provedor.prefixoDaChave}</span>
@@ -698,13 +698,13 @@ function ProblemaDaChave({ dados, recarregar }: { dados: DadosDoJev; recarregar:
   const pelaOpenRouter = origemDoCartao(dados) === "openrouter";
   const erro = descreverErroDeValidacao(dados.chave.erro_de_validacao, provedorDaCredencialDoCartao(dados));
   const motivo = !dados.chave.existe
-    ? t("O Jev está ligado, mas sem chave ativa: enquanto isso, ele não mede nada.")
+    ? t("Jev is turned on, but without an active key: in the meantime, it doesn’t measure anything.")
     : !dados.chave.erro_de_validacao
       ? dados.pode_editar
-        ? t("A chave está sendo testada. Se esta mensagem não sumir em alguns segundos, clique em “Testar de novo”.")
-        : t("A chave está sendo testada. Se esta mensagem não sumir em alguns segundos, recarregue a página.")
+        ? t("The key is being tested. If this message doesn’t disappear in a few seconds, click “Test again”.")
+        : t("The key is being tested. If this message doesn't go away in a few seconds, reload the page.")
       : erro.generico
-        ? t("Não consegui testar a chave. Tente de novo em instantes.")
+        ? t("Couldn't test the key. Try again in a moment.")
         : t(erro.frase);
 
   async function testar() {
@@ -723,14 +723,14 @@ function ProblemaDaChave({ dados, recarregar }: { dados: DadosDoJev; recarregar:
         toast.error(
           json?.error?.message
             ? t(json.error.message)
-            : t("Não consegui testar a chave agora. Tente de novo em instantes."),
+            : t("Couldn't test the key right now. Try again in a moment."),
         );
       }
-      else if (json?.data?.validated_at) toast.success(t("A chave passou no teste."));
-      else toast.error(t("A chave não passou no teste."));
+      else if (json?.data?.validated_at) toast.success(t("The key passed the test."));
+      else toast.error(t("The key did not pass the test."));
       await recarregar();
     } catch {
-      toast.error(t("não consegui falar com o servidor"));
+      toast.error(t("couldn't reach the server"));
     } finally {
       setTestando(false);
     }
@@ -743,7 +743,7 @@ function ProblemaDaChave({ dados, recarregar }: { dados: DadosDoJev; recarregar:
       <div className="mt-2 flex flex-wrap items-center gap-3">
         {dados.pode_editar && dados.chave.credencial_id && (
           <Button size="sm" variant="outline" disabled={testando} onClick={() => void testar()}>
-            {testando ? t("Testando…") : t("Testar de novo")}
+            {testando ? t("Testing…") : t("Test again")}
           </Button>
         )}
         {/* "Gere uma nova" precisa de caminho: a chave recusada leva ao provedor
@@ -755,11 +755,11 @@ function ProblemaDaChave({ dados, recarregar }: { dados: DadosDoJev; recarregar:
             target="_blank"
             rel="noreferrer"
           >
-            {pelaOpenRouter ? t("Pegar uma chave nova na OpenRouter") : t("Pegar uma chave nova na TypeSafe")}
+            {pelaOpenRouter ? t("Get a new key at OpenRouter") : t("Get a new key on TypeSafe")}
           </a>
         )}
         <Link className="text-xs underline underline-offset-4" href="/app/ai/credentials">
-          {t("Trocar a chave em Credenciais")}
+          {t("Change the key in Credentials")}
         </Link>
       </div>
     </div>
@@ -782,13 +782,13 @@ function useMudarOJev(recarregar: () => Promise<void>) {
       const json = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
       if (!res.ok) {
         // A recusa da rota já vem escrita para leigo e no idioma de quem pediu.
-        toast.error(json?.error?.message ? t(json.error.message) : t("não consegui salvar"));
+        toast.error(json?.error?.message ? t(json.error.message) : t("couldn't save"));
         return;
       }
       toast.success(sucesso);
       await recarregar();
     } catch {
-      toast.error(t("não consegui falar com o servidor"));
+      toast.error(t("couldn't reach the server"));
     } finally {
       setEnviando(false);
     }
@@ -828,7 +828,7 @@ function ProntoParaLigar({ dados, recarregar }: { dados: DadosDoJev; recarregar:
   return (
     <div className="mt-4 space-y-4">
       <div>
-        <p className="text-sm font-medium">{t("O que o Jev vai fazer")}</p>
+        <p className="text-sm font-medium">{t("What Jev will do")}</p>
         <ul className="mt-1 space-y-1 text-sm">
           {tarefas.map(({ tarefa, aoLigar }) => (
             <li key={tarefa.id} data-testid={`jev-ao-ligar-${tarefa.id}`}>
@@ -836,16 +836,16 @@ function ProntoParaLigar({ dados, recarregar }: { dados: DadosDoJev; recarregar:
               <span className="text-xs text-muted-foreground">
                 (
                 {aoLigar === "desligada"
-                  ? t("Pausada")
+                  ? t("Paused")
                   : parada(tarefa)
-                    ? t("Não roda")
+                    ? t("Doesn't run")
                     : tarefa.id === TAREFA_DO_CLIMA.id && climaSozinho
-                      ? t("Decide sozinho")
+                      ? t("Decides on its own")
                       : aoLigar === "decidindo"
                         ? avisaAEquipe(tarefa.id)
-                          ? t("Avisa a equipe")
-                          : t("Decide")
-                        : t("Só observa")}
+                          ? t("Notifies the team")
+                          : t("Decides")
+                        : t("Only observes")}
                 )
               </span>
               <span className="text-muted-foreground"> — {t(tarefa.oQueFaz)}</span>
@@ -855,21 +855,21 @@ function ProntoParaLigar({ dados, recarregar }: { dados: DadosDoJev; recarregar:
               {aoLigar !== "desligada" && tarefa.sem_atendente === "ninguem_no_ar" && (
                 <span className="text-muted-foreground" data-testid={`jev-ao-ligar-sem-atendente-${tarefa.id}`}>
                   {" "}
-                  {t("Não roda agora: nenhum atendente automático está no ar — o Jev só é perguntado onde um atendente responderia. Publique um agente num número, ou tire um agente da pausa, em Agentes.")}
+                  {t("Doesn't run right now: no automated agent is live — Jev is only asked where an agent would reply. Publish an agent on a number, or take an agent off pause, in Agents.")}
                 </span>
               )}
               {aoLigar !== "desligada" && tarefa.sem_atendente === "externo" && (
                 <span className="text-muted-foreground" data-testid={`jev-ao-ligar-sem-atendente-${tarefa.id}`}>
                   {" "}
-                  {t("Não roda agora: quem conduz as conversas desta empresa é um sistema de fora. O Jev só é perguntado onde um atendente automático daqui responderia.")}
+                  {t("Doesn't run right now: this company's conversations are run by an outside system. Jev is only asked where an automated agent from here would reply.")}
                 </span>
               )}
               {aoLigar !== "desligada" && tarefa.sem_fluxo === true && (
                 <span className="text-muted-foreground" data-testid={`jev-ao-ligar-sem-fluxo-${tarefa.id}`}>
                   {" "}
-                  {t("Não roda agora: nenhum follow-up publicado tem o passo “Classificar (IA)” com duas saídas ou mais. O Jev só lê a resposta do cliente onde a sua IA de sempre escolhe entre saídas — publique, em Follow-ups, um fluxo com esse passo.")}{" "}
+                  {t("Doesn't run right now: no published follow-up has the “Classify (AI)” step with two or more outputs. Jev only reads the client's reply where your usual AI chooses between outputs — publish a flow with that step in Follow-ups.")}{" "}
                   <Link className="underline underline-offset-4" href="/app/ai/followups">
-                    {t("Abrir os follow-ups")}
+                    {t("Open follow-ups")}
                   </Link>
                 </span>
               )}
@@ -879,35 +879,35 @@ function ProntoParaLigar({ dados, recarregar }: { dados: DadosDoJev; recarregar:
         <p className="mt-2 text-xs text-muted-foreground" data-testid="jev-ao-ligar">
           {climaSozinho
             ? t(
-                "Sem uma IA principal que meça o clima, o Jev já começa decidindo sozinho nessa tarefa: não há com quem comparar nem quem cubra uma falha dele.",
+                "Without a main AI to measure the mood, Jev starts out deciding on its own for this task: there's no one to compare with and no one to cover for a failure of its own.",
               )
             : comparam.length === 0
               ? null
               : algumaDecide
                 ? observamSemPoderDecidir
                   ? t(
-                      "Onde ele decide, vale a escolha que você fez antes de desligá-lo; onde só observa, a sua IA de sempre continua decidindo.",
+                      "Where it decides, the choice you made before turning it off applies; where it only observes, your usual AI keeps deciding.",
                     )
                   : t(
-                      "Onde ele decide, vale a escolha que você fez antes de desligá-lo; onde só observa, a sua IA de sempre continua decidindo, e você compara os dois antes de deixar o Jev decidir.",
+                      "Where it decides, the choice you made before turning it off counts; where it only observes, your usual AI keeps deciding, and you compare the two before letting Jev decide.",
                     )
                 : observamSemPoderDecidir
-                  ? t("Onde ele só observa, a sua IA de sempre continua decidindo.")
+                  ? t("Where it only observes, your usual AI keeps deciding.")
                   : t(
-                      "Onde ele só observa, a sua IA de sempre continua decidindo, e você compara os dois antes de deixar o Jev decidir.",
+                      "Where it only observes, your usual AI keeps deciding, and you compare the two before letting Jev decide.",
                     )}{" "}
           {pedidos.length > 0 &&
             (pedidos.some(({ aoLigar }) => aoLigar === "decidindo")
               ? t(
-                  "Nos pedidos do cliente, o Jev conta as mensagens em que a regra de hoje não reconheceu o pedido e avisa a equipe na Central — ele não decide nada no atendimento.",
+                  "For client requests, Jev counts the messages in which today's rule didn't recognize the request and notifies the team in the Notification center — it decides nothing in the conversation.",
                 )
               : t(
-                  "Nos pedidos do cliente, o Jev só conta as mensagens em que a regra de hoje não reconheceu o pedido — nada muda no atendimento.",
+                  "For client requests, Jev only counts the messages in which today's rule didn't recognize the request — nothing changes in the conversation.",
                 ))}{" "}
           {algumaPausada &&
-            t("As tarefas pausadas continuam assim: depois de ligar o Jev, religue-as na lista que aparece aqui.")}{" "}
+            t("Paused tasks stay that way: after turning on Jev, turn them back on in the list that appears here.")}{" "}
           {climaPausadoSemIa &&
-            t("Sem uma IA principal, o clima religado volta decidindo sozinho: não há com quem comparar nem quem cubra uma falha do Jev.")}
+            t("Without a main AI, the reactivated mood check goes back to deciding on its own: there's no one to compare with and no one to cover for a Jev failure.")}
         </p>
       </div>
 
@@ -916,10 +916,10 @@ function ProntoParaLigar({ dados, recarregar }: { dados: DadosDoJev; recarregar:
           {/* O aceite nomeia QUEM recebe: via OpenRouter a mensagem passa por ela antes da TypeSafe. */}
           {origemDoCartao(dados) === "openrouter"
             ? t(
-                "Ao ligar, cada mensagem que o cliente manda vai para a TypeSafe AI, pela OpenRouter, nos Estados Unidos, uma de cada vez e sem o resto da conversa, para o Jev avaliar. Antes de sair, o sistema apaga CPF, telefone e e-mail do texto. Com o Jev desligado, nada é enviado.",
+                "When on, each message the customer sends goes to TypeSafe AI, through OpenRouter, in the United States, one at a time and without the rest of the conversation, for Jev to evaluate. Before it leaves, the system removes tax IDs (CPF), phone numbers and emails from the text. With Jev off, nothing is sent.",
               )
             : t(
-                "Ao ligar, cada mensagem que o cliente manda vai para a TypeSafe AI, nos Estados Unidos, uma de cada vez e sem o resto da conversa, para o Jev avaliar. Antes de sair, o sistema apaga CPF, telefone e e-mail do texto. Com o Jev desligado, nada é enviado.",
+                "When turned on, every message the client sends goes to TypeSafe AI, in the United States, one at a time and without the rest of the conversation, for Jev to evaluate. Before leaving, the system deletes the CPF, phone number, and email from the text. With Jev off, nothing is sent.",
               )}
         </p>
         {aceite === null ? (
@@ -935,16 +935,16 @@ function ProntoParaLigar({ dados, recarregar }: { dados: DadosDoJev; recarregar:
             <label htmlFor="jev-aceite" className="text-sm">
               {origemDoCartao(dados) === "openrouter"
                 ? t(
-                    "Concordo com o envio de cada mensagem dos clientes, uma de cada vez e sem o resto da conversa, para a TypeSafe AI, pela OpenRouter, nos Estados Unidos.",
+                    "I agree to sending each customer message, one at a time and without the rest of the conversation, to TypeSafe AI, through OpenRouter, in the United States.",
                   )
                 : t(
-                    "Concordo com o envio de cada mensagem dos clientes, uma de cada vez e sem o resto da conversa, para a TypeSafe AI, nos Estados Unidos.",
+                    "I agree to sending each client message, one at a time and without the rest of the conversation, to TypeSafe AI, in the United States.",
                   )}
             </label>
           </div>
         ) : (
           <p className="mt-2 text-xs text-muted-foreground">
-            {t("Envio aceito pela empresa em")}{" "}
+            {t("Sending accepted by the company on")}{" "}
             {new Date(aceite.em).toLocaleDateString(tagDoIdioma)}.
           </p>
         )}
@@ -955,10 +955,10 @@ function ProntoParaLigar({ dados, recarregar }: { dados: DadosDoJev; recarregar:
           size="sm"
           disabled={enviando || (pedeAceite && !concordo)}
           onClick={() =>
-            void mudar(pedeAceite ? { ligado: true, aceite_lgpd: true } : { ligado: true }, t("O Jev foi ligado."))
+            void mudar(pedeAceite ? { ligado: true, aceite_lgpd: true } : { ligado: true }, t("Jev was turned on."))
           }
         >
-          {enviando ? t("Ligando…") : t("Ligar o Jev")}
+          {enviando ? t("Turning on…") : t("Turn on Jev")}
         </Button>
       )}
     </div>
@@ -1011,15 +1011,15 @@ function Ligado({
         {estado === "decidindo" && fraseDecidindo(dados, t)}
         {estado === "sozinho" &&
           t(
-            "Decidindo sozinho no clima — a empresa ainda não tem uma IA principal que meça o clima, então o Jev mede sem reserva. As outras tarefas dizem abaixo o que fazem.",
+            "Deciding alone on mood — the company doesn’t yet have a main AI that measures mood, so Jev measures without a backup. The other tasks say below what they do.",
           )}
         {estado === "parado" &&
-          t("Ligado, mas parado: o Jev só volta a medir quando a chave passar no teste.")}
+          t("On, but stopped: Jev only goes back to measuring once the key passes the test.")}
         {estado === "em_pausa" &&
           (todasPausadas
-            ? t("Ligado, mas com todas as tarefas pausadas: o Jev não mede nada até você religar uma abaixo.")
+            ? t("On, but with all tasks paused: Jev doesn't measure anything until you turn one back on below.")
             : t(
-                "Ligado, mas nenhuma tarefa está rodando agora: o Jev não mede nada. Veja abaixo o que falta nas que dizem “Não roda”, ou religue uma pausada.",
+                "On, but no task is running right now: Jev doesn't measure anything. See below what's missing on the ones that say “Doesn't run,” or turn a paused one back on.",
               ))}
       </p>
 
@@ -1053,20 +1053,20 @@ function Ligado({
                   {/* "Pausada", o verbo do botão: "Desligada" ao lado de "Pausar
                       esta tarefa" e do "Desligar" do Jev inteiro confundia os dois. */}
                   {tarefa.estado === "desligada"
-                    ? t("Pausada")
+                    ? t("Paused")
                     : parada(tarefa)
-                      ? t("Não roda")
+                      ? t("Doesn't run")
                       : climaSozinho
-                        ? t("Decide sozinho")
+                        ? t("Decides on its own")
                         : tarefa.estado === "observando"
-                          ? t("Só observa")
+                          ? t("Only observes")
                           : avisa
-                            ? t("Avisa a equipe")
-                            : t("Decide")}
+                            ? t("Notifies the team")
+                            : t("Decides")}
                 </Badge>
               )}
               {/* "Nova": a tarefa é feminina. A chave "Novo" é a do agente novo. */}
-              {tarefa.novo && <Badge variant="info">{t("Nova")}</Badge>}
+              {tarefa.novo && <Badge variant="info">{t("New")}</Badge>}
             </div>
 
             {/* O selo sozinho não explicava nada e nunca sumia: diz o que ele
@@ -1075,10 +1075,10 @@ function Ligado({
             {rodando && tarefa.novo && tarefa.estado === "observando" && !parada(tarefa) && (
               <p className="text-sm text-muted-foreground" data-testid={`jev-nova-${tarefa.id}`}>
                 {avisa
-                  ? t("Começou sozinha, só observando: nada muda até você pedir para o Jev avisar a equipe.")
+                  ? t("Started on its own, only observing: nothing changes until you ask Jev to notify the team.")
                   : podeDecidir(tarefa.id)
-                    ? t("Começou sozinha, só observando: nada muda para o cliente até você deixar o Jev decidir.")
-                    : t("Começou sozinha, só observando: nada muda para o cliente.")}
+                    ? t("Started on its own, only observing: nothing changes for the client until you let Jev decide.")
+                    : t("Started on its own, only observing: nothing changes for the client.")}
               </p>
             )}
 
@@ -1089,30 +1089,30 @@ function Ligado({
             {rodando && tarefa.estado !== "desligada" && tarefa.sem_camada && (
               <p className="text-sm text-muted-foreground" data-testid={`jev-sem-camada-${tarefa.id}`}>
                 {t(
-                  "Não roda agora: a verificação “Detectar tentativa de manipular o assistente” está desligada. Ela vale para a empresa toda: ligue-a abrindo qualquer agente, na aba “Confere antes de enviar”, em “Antes de o assistente ler”. O Jev só pergunta onde a sua IA de sempre também pergunta.",
+                  "Doesn't run right now: the “Detect attempt to manipulate the assistant” check is off. It applies to the whole company: turn it on by opening any agent, in the “Checks before sending” tab, under “Before the assistant reads.” Jev only asks where your regular AI also asks.",
                 )}{" "}
                 <Link className="underline underline-offset-4" href="/app/ai/agents">
-                  {t("Abrir os agentes")}
+                  {t("Open the agents")}
                 </Link>
               </p>
             )}
             {rodando && tarefa.estado !== "desligada" && tarefa.sem_roteador && (
               <p className="text-sm text-muted-foreground" data-testid={`jev-sem-roteador-${tarefa.id}`}>
                 {t(
-                  "Não roda agora: nenhum roteador de intenção ativo tem intenções para o Jev escolher. O Jev só escolhe o agente onde um roteador já escolhe — ative um, com as intenções dele, em Roteadores.",
+                  "Doesn't run right now: no active intent router has intents for Jev to choose from. Jev only chooses the agent where a router already chooses — activate one, with its intents, in Routers.",
                 )}{" "}
                 <Link className="underline underline-offset-4" href="/app/ai/routers">
-                  {t("Abrir os roteadores")}
+                  {t("Open the routers")}
                 </Link>
               </p>
             )}
             {rodando && tarefa.estado !== "desligada" && tarefa.sem_fluxo === true && (
               <p className="text-sm text-muted-foreground" data-testid={`jev-sem-fluxo-${tarefa.id}`}>
                 {t(
-                  "Não roda agora: nenhum follow-up publicado tem o passo “Classificar (IA)” com duas saídas ou mais. O Jev só lê a resposta do cliente onde a sua IA de sempre escolhe entre saídas — publique, em Follow-ups, um fluxo com esse passo.",
+                  "Doesn't run right now: no published follow-up has the “Classify (AI)” step with two or more outputs. Jev only reads the client's reply where your usual AI chooses between outputs — publish a flow with that step in Follow-ups.",
                 )}{" "}
                 <Link className="underline underline-offset-4" href="/app/ai/followups">
-                  {t("Abrir os follow-ups")}
+                  {t("Open follow-ups")}
                 </Link>
               </p>
             )}
@@ -1122,17 +1122,17 @@ function Ligado({
             {rodando && tarefa.estado !== "desligada" && tarefa.sem_atendente === "ninguem_no_ar" && (
               <p className="text-sm text-muted-foreground" data-testid={`jev-sem-atendente-${tarefa.id}`}>
                 {t(
-                  "Não roda agora: nenhum atendente automático está no ar — o Jev só é perguntado onde um atendente responderia. Publique um agente num número, ou tire um agente da pausa, em Agentes.",
+                  "Doesn't run right now: no automated agent is live — Jev is only asked where an agent would reply. Publish an agent on a number, or take an agent off pause, in Agents.",
                 )}{" "}
                 <Link className="underline underline-offset-4" href="/app/ai/agents">
-                  {t("Abrir os agentes")}
+                  {t("Open the agents")}
                 </Link>
               </p>
             )}
             {rodando && tarefa.estado !== "desligada" && tarefa.sem_atendente === "externo" && (
               <p className="text-sm text-muted-foreground" data-testid={`jev-sem-atendente-${tarefa.id}`}>
                 {t(
-                  "Não roda agora: quem conduz as conversas desta empresa é um sistema de fora. O Jev só é perguntado onde um atendente automático daqui responderia.",
+                  "Doesn't run right now: this company's conversations are run by an outside system. Jev is only asked where an automated agent from here would reply.",
                 )}
               </p>
             )}
@@ -1182,7 +1182,7 @@ function Ligado({
                     disabled={enviando}
                     onClick={() => setAConfirmar({ tarefa, aberto: true })}
                   >
-                    {avisa ? t("Avisar a equipe") : t("Deixar o Jev decidir")}
+                    {avisa ? t("Notify the team") : t("Let Jev decide")}
                   </Button>
                 )}
                 {/* Sem este caminho, quem deixou o Jev decidir só voltaria a
@@ -1193,10 +1193,10 @@ function Ligado({
                     variant="outline"
                     disabled={enviando}
                     onClick={() =>
-                      void mudar(corpoDaMudanca(tarefa, "observando"), t("O Jev voltou a só observar."))
+                      void mudar(corpoDaMudanca(tarefa, "observando"), t("Jev went back to only observing."))
                     }
                   >
-                    {t("Voltar a só observar")}
+                    {t("Go back to only observing")}
                   </Button>
                 )}
                 {/* Grava o estado que já vale: o selo "Nova" sai, e nada muda.
@@ -1209,11 +1209,11 @@ function Ligado({
                     onClick={() =>
                       void mudar(
                         { tarefa: tarefa.id, estado: "observando" },
-                        t("A tarefa segue só observando."),
+                        t("The task continues only observing."),
                       )
                     }
                   >
-                    {t("Manter só observando")}
+                    {t("Keep only observing")}
                   </Button>
                 )}
                 {/* Uma tarefa só, sem desligar o Jev: a tarefa nova começa
@@ -1224,9 +1224,9 @@ function Ligado({
                     size="sm"
                     variant="ghost"
                     disabled={enviando}
-                    onClick={() => void mudar(corpoDaMudanca(tarefa, "desligada"), t("A tarefa foi pausada."))}
+                    onClick={() => void mudar(corpoDaMudanca(tarefa, "desligada"), t("The task was paused."))}
                   >
-                    {t("Pausar esta tarefa")}
+                    {t("Pause this task")}
                   </Button>
                 )}
                 {/* Pausada, a tarefa volta observando — nunca direto a decidir.
@@ -1238,36 +1238,36 @@ function Ligado({
                     size="sm"
                     variant="outline"
                     disabled={enviando}
-                    onClick={() => void mudar(corpoDaMudanca(tarefa, "observando"), t("A tarefa foi religada."))}
+                    onClick={() => void mudar(corpoDaMudanca(tarefa, "observando"), t("The task was turned back on."))}
                   >
-                    {t("Religar")}
+                    {t("Turn back on")}
                   </Button>
                 )}
               </div>
             )}
             {tarefa.id === "roteador" && tarefa.estado === "decidindo" && rodando && (
               <div className="mt-2 space-y-1 text-xs" data-testid="jev-modo-roteador">
-                <label htmlFor="jev-router-mode" className="block font-medium">{t("Como o roteador consulta as IAs")}</label>
+                <label htmlFor="jev-router-mode" className="block font-medium">{t("How the router queries the AIs")}</label>
                 <select id="jev-router-mode" className="block rounded-md border bg-background p-2 text-sm"
                   value={roteadorSobDemanda(dados) ? "sob_demanda" : "comparacao"} disabled={!dados.pode_editar || enviando}
-                  onChange={(e) => void mudar({ modo_roteador: e.target.value }, t("Modo do roteador salvo."))}>
-                  <option value="comparacao">{t("Comparar o Jev e a IA de sempre")}</option>
-                  <option value="sob_demanda" disabled={dados.roteador_tem_ia_de_sempre !== true}>{t("Jev; IA de sempre só como reserva")}</option>
+                  onChange={(e) => void mudar({ modo_roteador: e.target.value }, t("Router mode saved."))}>
+                  <option value="comparacao">{t("Compare Jev and the usual AI")}</option>
+                  <option value="sob_demanda" disabled={dados.roteador_tem_ia_de_sempre !== true}>{t("Jev; usual AI only as fallback")}</option>
                 </select>
                 {dados.roteador_tem_ia_de_sempre !== true ? (
                   <p className="text-muted-foreground" data-testid="jev-modo-roteador-sem-ia">{t(ROTEADOR_SOB_DEMANDA_SEM_IA)}</p>
                 ) : (
                   <p className="text-muted-foreground">{roteadorSobDemanda(dados)
-                    ? t("A IA de sempre só é chamada se o Jev falhar ou estiver inseguro.")
-                    : t("As duas IAs respondem; a escolha do Jev decide.")}</p>
+                    ? t("The usual AI is only called if Jev fails or is unsure.")
+                    : t("Both AIs respond; Jev's choice decides.")}</p>
                 )}
-                <Link href="/app/ai/runs?tab=roteamento" className="underline underline-offset-4">{t("Ver resultados do roteamento")}</Link>
+                <Link href="/app/ai/runs?tab=roteamento" className="underline underline-offset-4">{t("View routing results")}</Link>
               </div>
             )}
             {dados.pode_editar && rodando && tarefa.estado === "desligada" && climaSemIa && (
               <p className="text-xs text-muted-foreground" data-testid="jev-religar-clima-sozinho">
                 {t(
-                  "Sem uma IA principal, o clima religado volta decidindo sozinho: não há com quem comparar nem quem cubra uma falha do Jev.",
+                  "Without a main AI, the reactivated mood check goes back to deciding on its own: there's no one to compare with and no one to cover for a Jev failure.",
                 )}
               </p>
             )}
@@ -1278,7 +1278,7 @@ function Ligado({
 
       <div>
         <p className="text-xs text-muted-foreground">
-          {t("Nos últimos")} {n.dias} {t("dias")}
+          {t("In the last")} {n.dias} {t("days")}
         </p>
         {/* As colunas seguem a largura do CARTÃO, não a da tela: com a barra
             lateral aberta, um tablet de 800 px dava 3 colunas de 117 px e
@@ -1290,27 +1290,27 @@ function Ligado({
         >
           {/* Respostas, e não mensagens: com mais de uma tarefa, cada mensagem
               do cliente rende uma resposta por tarefa. */}
-          <Numero rotulo={t("Respostas do Jev")} valor={inteiro.format(n.decisoes)} />
-          <Numero rotulo={t("Clientes irritados percebidos")} valor={inteiro.format(n.irritados)} />
+          <Numero rotulo={t("Jev’s responses")} valor={inteiro.format(n.decisoes)} />
+          <Numero rotulo={t("Upset clients detected")} valor={inteiro.format(n.irritados)} />
           <Numero
-            rotulo={t("Custo")}
+            rotulo={t("Cost")}
             valor={n.custo_cents === null ? "—" : usd.format(n.custo_cents / 100)}
           />
           <Numero
-            rotulo={t("Tempo médio")}
+            rotulo={t("Average time")}
             valor={n.latencia_media_ms === null ? "—" : `${segundos.format(n.latencia_media_ms / 1000)} s`}
           />
           {/* Sem IA de sempre para o clima não há quem o cubra: um zero que nunca
               muda só confunde. Mas o roteador tem a IA dele, e a cobertura dele
               conta aqui também. */}
           {(dados.tem_ia_de_sempre || n.reservas > 0) && (
-            <Numero rotulo={t("Vezes que a IA de sempre cobriu o Jev")} valor={inteiro.format(n.reservas)} />
+            <Numero rotulo={t("Times your usual AI covered for Jev")} valor={inteiro.format(n.reservas)} />
           )}
         </dl>
         {n.custo_incompleto && (
           <p className="mt-2 text-xs text-muted-foreground" data-testid="jev-custo-parcial">
             {t(
-              "Parte das medições veio de uma versão do Jev sem preço conhecido: o custo mostrado soma só as outras.",
+              "Part of the measurements came from a version of Jev with no known price: the cost shown only adds up the others.",
             )}
           </p>
         )}
@@ -1319,10 +1319,10 @@ function Ligado({
       {falha && (
         <p className="rounded-md bg-warning-bg p-2 text-xs text-warning-fg" data-testid="jev-ultima-falha">
           <span className="font-medium">
-            {t("Última falha")}
+            {t("Last failure")}
             {falha.tarefa ? <> — {t(falha.tarefa)}</> : null} ({new Date(falha.em).toLocaleString(tagDoIdioma)}):
           </span>{" "}
-          {oQueFazer ? t(oQueFazer) : t("O Jev não conseguiu medir.")}
+          {oQueFazer ? t(oQueFazer) : t("Jev couldn’t measure.")}
         </p>
       )}
 
@@ -1332,16 +1332,16 @@ function Ligado({
           className="inline-block py-1 text-sm underline underline-offset-4"
           href={`/app/ai/runs?provider=${PROVEDOR_DO_JEV}`}
         >
-          {t("Ver as decisões do Jev")}
+          {t("See Jev’s decisions")}
         </Link>
         {dados.pode_editar && (
           <Button
             size="sm"
             variant="ghost"
             disabled={enviando}
-            onClick={() => void mudar({ ligado: false }, t("O Jev foi desligado."))}
+            onClick={() => void mudar({ ligado: false }, t("Jev was turned off."))}
           >
-            {t("Desligar")}
+            {t("Turn off")}
           </Button>
         )}
       </div>
@@ -1353,7 +1353,7 @@ function Ligado({
         aoConfirmar={(tarefa) =>
           void mudar(
             corpoDaMudanca(tarefa, "decidindo"),
-            avisaAEquipe(tarefa.id) ? t("Agora o Jev avisa a equipe.") : t("Agora o Jev decide."),
+            avisaAEquipe(tarefa.id) ? t("Jev now notifies the team.") : t("Now Jev decides."),
           )
         }
       />
@@ -1386,19 +1386,19 @@ function ConfirmarDecidir({
     <AlertDialog open={pedido?.aberto === true} onOpenChange={(aberto) => !aberto && aoFechar()}>
       <AlertDialogContent data-testid="jev-confirmar-decidir" data-tarefa={tarefa?.id}>
         <AlertDialogHeader>
-          <AlertDialogTitle>{avisa ? t("Avisar a equipe?") : t("Deixar o Jev decidir?")}</AlertDialogTitle>
+          <AlertDialogTitle>{avisa ? t("Notify the team?") : t("Let Jev decide?")}</AlertDialogTitle>
           <AlertDialogDescription asChild>
             <div className="space-y-2">
               {tarefa && <p className="font-medium text-foreground">{t(tarefa.rotulo)}</p>}
               {efeito !== undefined && <p>{t(efeito)}</p>}
-              <p>{t("Dá para voltar a só observar quando quiser.")}</p>
+              <p>{t("You can go back to only observing whenever you want.")}</p>
             </div>
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>{t("Cancelar")}</AlertDialogCancel>
+          <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
           <AlertDialogAction onClick={() => tarefa && aoConfirmar(tarefa)}>
-            {avisa ? t("Avisar a equipe") : t("Deixar o Jev decidir")}
+            {avisa ? t("Notify the team") : t("Let Jev decide")}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
@@ -1424,29 +1424,29 @@ function ConcordanciaDaTarefa({
   return (
     <p className="text-sm" data-testid={doClima ? "jev-concordancia" : `jev-concordancia-${tarefa.id}`}>
       {o.comparadas === 0 ? (
-        t("Ainda não há mensagens medidas pelos dois. A comparação aparece aqui assim que houver.")
+        t("There are no messages measured by both yet. The comparison will appear here as soon as there are.")
       ) : (
         <>
-          {t("Nos últimos")} {o.dias} {t(frase.antes)}{" "}
+          {t("In the last")} {o.dias} {t(frase.antes)}{" "}
           {/* A fonte do texto, com algarismos de largura igual: a mono, no meio
               da frase, abria "5  de  7" com espaços largos. */}
           <span className="font-medium tabular-nums" data-testid={`jev-concordancia-numeros-${tarefa.id}`}>
-            {formatar(o.concordaram)} {t("de")} {formatar(o.comparadas)}
+            {formatar(o.concordaram)} {t("of")} {formatar(o.comparadas)}
           </span>{" "}
           {t(frase.depois)}
           {o.teto_da_amostra !== undefined && (
             <>
               {" "}
-              {t("A conta usa só as")} {formatar(o.teto_da_amostra)} {t("mensagens mais recentes do período.")}
+              {t("The calculation uses only the")} {formatar(o.teto_da_amostra)} {t("most recent messages of the period.")}
             </>
           )}
           {/* O que decidir muda na manipulação: o alerta forte que só ele daria. */}
           {o.so_o_jev_alto !== undefined && (
             <>
               {" "}
-              {t("Só o Jev daria o alerta forte em")}{" "}
+              {t("Only Jev would give the strong alert in")}{" "}
               <span className="font-medium tabular-nums">{formatar(o.so_o_jev_alto)}</span>{" "}
-              {t("delas — é o que muda se você deixar o Jev decidir.")}
+              {t("of them — that’s what changes if you let Jev decide.")}
             </>
           )}
         </>
@@ -1500,7 +1500,7 @@ function PercebidosDaTarefa({
       </p>
       {p.mensagens > 0 && p.conversas.length > 0 && (
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1" data-testid={`jev-percebidos-conversas-${tarefa.id}`}>
-          <span className="text-muted-foreground">{t("Ver as conversas:")}</span>
+          <span className="text-muted-foreground">{t("See the conversations:")}</span>
           {p.conversas.map((c) => {
             const em = quando.format(new Date(c.em));
             return (
@@ -1508,7 +1508,7 @@ function PercebidosDaTarefa({
                 key={c.href}
                 className="inline-block py-1 underline underline-offset-4"
                 href={c.href}
-                aria-label={`${t("Abrir a conversa do pedido de")} ${em}`}
+                aria-label={`${t("Open the conversation for the request from")} ${em}`}
               >
                 {em}
               </Link>

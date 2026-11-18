@@ -224,7 +224,7 @@ function vendaHa(dias: number, extra: Partial<VendaNaCena> = {}): VendaNaCena {
   return {
     id: "venda-1",
     pipeline_id: "funil-vendas",
-    pipeline_nome: "Vendas",
+    pipeline_nome: "Sales",
     closed_at: quando,
     value_cents: 120_000,
     currency: "BRL",
@@ -243,7 +243,7 @@ describe("#3644 · a regra pura", () => {
   const venda: VendaAnterior = {
     leadId: "venda-1",
     pipelineId: "funil-vendas",
-    pipelineNome: "Vendas",
+    pipelineNome: "Sales",
     fechadaEm: "2026-10-01T12:00:00.000Z",
     valorCents: 120_000,
     moeda: "BRL",
@@ -416,7 +416,7 @@ describe("#3644 · o caminho real (garantirLeadDaConversa)", () => {
     const r = await garantirLeadDaConversa(adminFake(c), DADOS);
 
     expect(r).toMatchObject({ criado: true, pipelineId: FUNIL_CLIENTES });
-    expect(atividadeDoLead()?.reason).toBe("cliente conhecido voltou a escrever");
+    expect(atividadeDoLead()?.reason).toBe("a known customer wrote again");
   });
 
   it("CONTROLE · agenda DESLIGADA com data preenchida não vira cliente (nada afrouxou)", async () => {

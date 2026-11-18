@@ -13,27 +13,27 @@ import { CONTEUDOS_NA_TELA_BLOQUEADA, type ConteudoNaTelaBloqueada } from "@/lib
 
 const OPCOES: Record<ConteudoNaTelaBloqueada, { titulo: string; explicacao: string }> = {
   oculto: {
-    titulo: "Esconder tudo",
-    explicacao: "O aviso diz só que chegou algo. Nem o nome do cliente nem a mensagem aparecem.",
+    titulo: "Hide everything",
+    explicacao: "The alert only says something arrived. Neither the customer's name nor the message appears.",
   },
   nome: {
-    titulo: "Mostrar quem mandou (recomendado)",
-    explicacao: "Aparecem o nome e a foto do cliente, mas não o que ele escreveu.",
+    titulo: "Show who sent it (recommended)",
+    explicacao: "The customer's name and photo appear, but not what they wrote.",
   },
   nome_e_previa: {
-    titulo: "Mostrar quem mandou e a mensagem",
-    explicacao: "Aparecem o nome, a foto e o começo da mensagem.",
+    titulo: "Show who sent it and the message",
+    explicacao: "The name, photo and the start of the message appear.",
   },
 };
 
 const ERROS: Record<ErroTelaBloqueada, string> = {
-  invalido: "Opção inválida.",
-  sessao: "Sua sessão expirou. Entre de novo.",
-  somente_leitura: "Acompanhamento somente leitura ou encerrado.",
-  sem_empresa: "Nenhuma empresa ativa.",
-  sem_permissao: "Só um administrador pode mudar essa regra.",
-  mfa: "Confirme a verificação em duas etapas nesta sessão.",
-  falha: "Não consegui salvar essa mudança agora.",
+  invalido: "Invalid option.",
+  sessao: "Your session expired. Sign in again.",
+  somente_leitura: "Read-only or closed follow-up.",
+  sem_empresa: "No active company.",
+  sem_permissao: "Only an administrator can change this rule.",
+  mfa: "Confirm two-step verification in this session.",
+  falha: "I couldn't save that change right now.",
 };
 
 export function EscolhaDaTelaBloqueada({
@@ -53,7 +53,7 @@ export function EscolhaDaTelaBloqueada({
     startTransition(async () => {
       const r = await definirConteudoNaTelaBloqueada(novo);
       if (r.ok) {
-        toast.success(t("Salvo"));
+        toast.success(t("Saved"));
       } else {
         setValor(anterior);
         toast.error(t(ERROS[r.erro]));
@@ -63,14 +63,14 @@ export function EscolhaDaTelaBloqueada({
 
   return (
     <Card className="p-4" data-testid="tela-bloqueada">
-      <h2 className="text-base font-semibold">{t("O que os avisos mostram fora do app")}</h2>
+      <h2 className="text-base font-semibold">{t("What alerts show outside the app")}</h2>
       <p className="mb-3 text-sm text-muted-foreground">
         {t(
-          "Vale para o celular bloqueado e para as notificações do computador, para toda a empresa. Só administradores podem mudar.",
+          "Applies to the locked phone screen and computer notifications, for the whole company. Only administrators can change it.",
         )}
       </p>
       <fieldset className="space-y-3" disabled={!podeEditar || salvando}>
-        <legend className="sr-only">{t("O que os avisos mostram fora do app")}</legend>
+        <legend className="sr-only">{t("What alerts show outside the app")}</legend>
         {CONTEUDOS_NA_TELA_BLOQUEADA.map((opcao) => (
           <label key={opcao} className="flex cursor-pointer items-start gap-3 text-sm">
             <input
@@ -90,7 +90,7 @@ export function EscolhaDaTelaBloqueada({
         ))}
       </fieldset>
       {!podeEditar ? (
-        <p className="mt-3 text-xs text-muted-foreground">{t("Quem decide é um administrador.")}</p>
+        <p className="mt-3 text-xs text-muted-foreground">{t("An administrator decides.")}</p>
       ) : null}
     </Card>
   );

@@ -13,21 +13,21 @@ vi.mock("@/lib/supabase/browser", () => ({
 
 const baseUser: AuthUser = {
   id: "actor", email: "actor@example.test", full_name: null, avatar_url: null,
-  organizations: [{ organization_id: "org", organization_name: "Organização", role: "admin" }],
-  idioma: "pt-BR", is_platform_admin: false,
+  organizations: [{ organization_id: "org", organization_name: "Organization", role: "admin" }],
+  idioma: "en", is_platform_admin: false,
 };
 const support: NonNullable<AuthUser["support"]> = {
   id: "support", organization_id: "org", actor_user_id: "actor", auth_session_id: "session",
-  previous_organization_id: null, expires_at: "2030-01-01T00:00:00Z", name: "Organização",
+  previous_organization_id: null, expires_at: "2030-01-01T00:00:00Z", name: "Organization",
   locale: "pt-BR", access_mode: "support_readonly", status: "active",
 };
-function view(role: Role, locale: "pt-BR" | "es", who = baseUser, caidas: ConexaoCaida[] = [{ id: "channel", apelido: "Vendas", status: "SCAN_QR_CODE" }]) {
-  return <AuthProvider user={who} activeOrg={{ orgId: "org", name: "Organização", role }}>
+function view(role: Role, locale: "pt-BR" | "es", who = baseUser, caidas: ConexaoCaida[] = [{ id: "channel", apelido: "Sales", status: "SCAN_QR_CODE" }]) {
+  return <AuthProvider user={who} activeOrg={{ orgId: "org", name: "Organization", role }}>
     <IdiomaProvider locale={locale}><ConexaoCaidaBanner caidas={caidas} /></IdiomaProvider>
   </AuthProvider>;
 }
 const copy = {
-  "pt-BR": { qr: "Escanear o QR", connections: "Ver conexões", help: "Peça a quem administra para revisar a conexão do WhatsApp.", outage: "nenhuma mensagem entra nem sai." },
+  "pt-BR": { qr: "Scan the QR code", connections: "View connections", help: "Ask an administrator to review the WhatsApp connection.", outage: "no messages come in or go out." },
   es: { qr: "Escanear el QR", connections: "Ver conexiones", help: "Pide a quien administra que revise la conexión de WhatsApp.", outage: "ningún mensaje entra ni sale." },
 };
 
@@ -39,10 +39,10 @@ describe.each(["pt-BR", "es"] as const)("alerta de conexão em %s", locale => {
   ] as const)("%s abre Conexões com a ação adequada ao estado", (_name, role, who) => {
     const mounted = render(view(role, locale, who));
     const alert = screen.getByRole("alert");
-    expect(alert).toHaveTextContent("Vendas");
+    expect(alert).toHaveTextContent("Sales");
     expect(within(alert).getByRole("link", { name: copy[locale].qr })).toHaveAttribute("href", "/app/connections");
     expect(within(alert).queryByText(copy[locale].help)).toBeNull();
-    mounted.rerender(view(role, locale, who, [{ id: "channel", apelido: "Vendas", status: "FAILED" }]));
+    mounted.rerender(view(role, locale, who, [{ id: "channel", apelido: "Sales", status: "FAILED" }]));
     expect(within(screen.getByRole("alert")).getByRole("link", { name: copy[locale].connections })).toHaveAttribute("href", "/app/connections");
   });
 
@@ -54,7 +54,7 @@ describe.each(["pt-BR", "es"] as const)("alerta de conexão em %s", locale => {
   ] as const)("%s recebe o alerta e uma orientação, sem CTA proibida", (_name, role, who) => {
     render(view(role, locale, who));
     const alert = screen.getByRole("alert");
-    expect(alert).toHaveTextContent("Vendas");
+    expect(alert).toHaveTextContent("Sales");
     expect(alert).toHaveTextContent(copy[locale].outage);
     expect(within(alert).queryByRole("link")).toBeNull();
     expect(within(alert).getByText(copy[locale].help)).toBeVisible();

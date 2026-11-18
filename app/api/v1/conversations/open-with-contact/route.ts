@@ -142,10 +142,10 @@ export async function POST(req: NextRequest): Promise<Response> {
   } catch (err) {
     const msg = err instanceof Error ? err.message : "open_failed";
     if (msg === "contact_not_found") {
-      return fail("not_found", t("Contato não encontrado."), 404, { requestId });
+      return fail("not_found", t("Contact not found."), 404, { requestId });
     }
     if (msg === "session_not_found") {
-      return fail("not_found", t("Sessão de canal não encontrada."), 404, { requestId });
+      return fail("not_found", t("Channel session not found."), 404, { requestId });
     }
     // #3483: o canal que a tela escolheu existe, mas não serve para abrir —
     // desligado pelo operador ou fora do ar. Recusa ANTES de criar, com o motivo
@@ -154,16 +154,16 @@ export async function POST(req: NextRequest): Promise<Response> {
     if (msg === "session_unavailable") {
       return fail(
         "state_conflict",
-        t("Este canal está desligado ou fora do ar. Reative a conexão ou escolha outro canal."),
+        t("This channel is turned off or down. Reactivate the connection or choose another channel."),
         409,
         { requestId },
       );
     }
     if (msg === "invalid_phone") {
-      return fail("validation_error", t("Telefone inválido."), 422, { requestId });
+      return fail("validation_error", t("Invalid phone number."), 422, { requestId });
     }
     if (msg === "contact_personal") {
-      return fail("forbidden", t("Contato marcado como pessoal."), 403, { requestId });
+      return fail("forbidden", t("Contact marked as personal."), 403, { requestId });
     }
     return fail("internal_error", msg, 500, { requestId });
   }

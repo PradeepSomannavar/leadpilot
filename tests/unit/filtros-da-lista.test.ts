@@ -53,7 +53,7 @@ describe("filtrosForaDaLista", () => {
         search: "  ",
         tag: [],
         overdueOnly: true,
-        lostReason: "Preço",
+        lostReason: "Price",
         lostCategory: "Comercial",
       }),
     ).toEqual(["atrasados", "motivo", "categoria"]);

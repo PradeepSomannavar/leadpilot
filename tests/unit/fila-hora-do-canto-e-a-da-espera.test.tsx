@@ -51,7 +51,7 @@ const base = {
   last_message_preview: "olá",
   unread_count_for_assignee: 0,
   created_at: criacao,
-  contacts: { id: "ct1", display_name: "Cliente", name: null, phone_number: "+595999", tags: [], is_blocked: false, is_anonymized: false },
+  contacts: { id: "ct1", display_name: "Client", name: null, phone_number: "+595999", tags: [], is_blocked: false, is_anonymized: false },
 } as unknown as ConversationWithContact;
 
 /** `queuePosition` dado = a linha está na Fila (é o mesmo sinal que o badge usa). */
@@ -66,7 +66,7 @@ const pintar = (conv: ConversationWithContact, queuePosition?: number) =>
     />,
   );
 
-const cantoDaFila = () => screen.getByTitle("Desde quando o cliente espera resposta");
+const cantoDaFila = () => screen.getByTitle("How long the client has been waiting for a reply");
 
 describe("na Fila, o relógio da linha é o relógio da ordem", () => {
   it("⭐ a hora do canto é a da ESPERA — a mensagem mais antiga sem resposta", () => {
@@ -113,6 +113,6 @@ describe("fora da Fila, nada muda", () => {
 
   it("o rótulo só aparece onde a leitura muda", () => {
     pintar(base);
-    expect(screen.queryByTitle("Última mensagem do cliente")).not.toBeInTheDocument();
+    expect(screen.queryByTitle("Client's last message")).not.toBeInTheDocument();
   });
 });

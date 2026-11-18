@@ -48,7 +48,7 @@ const INSTANCIA_WORDPRESS: InstanciaDeReceita = {
     prefixo: "wp_",
     post_type: "imovel",
     campos: [
-      { chave: "preco", rotulo: "Preço de venda", meta_key: "preco", tipo: "preco", filtro: "maximo" },
+      { chave: "preco", rotulo: "Selling price", meta_key: "preco", tipo: "preco", filtro: "maximo" },
     ],
     categorias: [],
     esconder: { meta_key: "status_imovel", valores: ["vendido"] },
@@ -79,9 +79,9 @@ describe("ReceitasProntas — erro na leitura", () => {
       refetch: vi.fn(),
     });
 
-    expect(screen.getByText("Não foi possível carregar as receitas.")).toBeInTheDocument();
+    expect(screen.getByText("We couldn't load the recipes.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /tentar de novo/i })).toBeInTheDocument();
-    expect(screen.queryByText("Carregando receitas…")).not.toBeInTheDocument();
+    expect(screen.queryByText("Loading recipes…")).not.toBeInTheDocument();
   });
 });
 
@@ -99,12 +99,12 @@ describe("ReceitasProntas — o 422 da gravação", () => {
         {
           fieldErrors: {
             "esconder.meta_key": [
-              "Use apenas letras, números, underscore e hífen no nome do campo.",
+              "Use only letters, numbers, underscores and hyphens in the field name.",
             ],
           },
         },
         "req-1",
-        "Campos inválidos.",
+        "Invalid fields.",
       ),
     );
 
@@ -123,7 +123,7 @@ describe("ReceitasProntas — o 422 da gravação", () => {
 
     expect(vi.mocked(toast.error)).toHaveBeenCalledTimes(1);
     const texto = vi.mocked(toast.error).mock.calls[0]![0] as string;
-    expect(texto).toContain("Campo a esconder");
+    expect(texto).toContain("Field to hide");
     // E o caminho cru NÃO vaza para a tela.
     expect(texto).not.toContain("esconder.meta_key");
   });
@@ -138,9 +138,9 @@ describe("ReceitasProntas — o 422 da gravação", () => {
       new ApiError(
         422,
         "validation_failed",
-        { fieldErrors: { "esconder.valores": ["Escreva pelo menos um valor a esconder."] } },
+        { fieldErrors: { "esconder.valores": ["Write at least one value to hide."] } },
         "req-1",
-        "Campos inválidos.",
+        "Invalid fields.",
       ),
     );
 
@@ -158,7 +158,7 @@ describe("ReceitasProntas — o 422 da gravação", () => {
     });
 
     const texto = vi.mocked(toast.error).mock.calls[0]![0] as string;
-    expect(texto).toContain("Valores a esconder");
+    expect(texto).toContain("Values to hide");
     expect(texto).not.toContain("esconder.valores");
   });
 });

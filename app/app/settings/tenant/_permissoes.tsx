@@ -40,21 +40,21 @@ export function PerfisDoTextoRetidoForm({ inicial }: { inicial: Role[] }) {
     startTransition(async () => {
       const resultado = await definirPerfisDoTextoRetido(perfis);
       if (resultado.ok) {
-        toast.success(t("Permissões salvas."));
+        toast.success(t("Permissions saved."));
         return;
       }
-      toast.error(t("Não foi possível salvar as permissões."));
+      toast.error(t("We couldn't save the permissions."));
     });
   }
 
   return (
     <Card className="space-y-3 p-4">
-      <h2 className="text-sm font-medium">{t("Permissões")}</h2>
+      <h2 className="text-sm font-medium">{t("Permissions")}</h2>
       <div className="space-y-1">
-        <p className="text-sm">{t("Ver o texto de mensagens apagadas pelo contato")}</p>
+        <p className="text-sm">{t("View the text of messages deleted by the contact")}</p>
         <p className="text-xs text-muted-foreground">
           {t(
-            "Quando o contato apaga uma mensagem, o texto fica guardado e escondido. Marque os perfis que podem revelá-lo na conversa. Cada clique é registrado na auditoria, inclusive quando é negado. Sem nenhum perfil marcado, ninguém vê o texto.",
+            "When the contact deletes a message, the text is kept and hidden. Check the roles that can reveal it in the conversation. Every click is recorded in the audit log, even when denied. With no role checked, nobody sees the text.",
           )}
         </p>
       </div>
@@ -73,11 +73,11 @@ export function PerfisDoTextoRetidoForm({ inicial }: { inicial: Role[] }) {
       </div>
       {perfis.length === 0 && (
         <p className="text-xs text-muted-foreground" data-testid="texto-retido-vazio">
-          {t("Nenhum perfil autorizado.")}
+          {t("No authorized role.")}
         </p>
       )}
       <Button type="button" size="sm" disabled={isPending} onClick={salvar} data-testid="texto-retido-salvar">
-        {t("Salvar permissões")}
+        {t("Save permissions")}
       </Button>
     </Card>
   );

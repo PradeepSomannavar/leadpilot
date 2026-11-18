@@ -39,10 +39,10 @@ export function AvisoDoModoDeTeste({
   const motivo =
     aviso.tipo === "lista_vazia"
       ? t(
-          "Nenhum número autorizado neste canal: a IA não responde ninguém. Cadastre o número de quem vai testar para receber as respostas automáticas.",
+          "No number authorized on this channel: the AI doesn't answer anyone. Add the number of whoever will test so it receives the automatic replies.",
         )
       : t(
-          "O número {numero} não está na lista de teste deste canal: a IA não responde a ele. Cadastre-o para receber as respostas automáticas.",
+          "The number {numero} isn't on this channel's test list: the AI doesn't answer it. Add it to receive the automatic replies.",
         ).replace("{numero}", () => aviso.numero);
 
   return (
@@ -54,12 +54,12 @@ export function AvisoDoModoDeTeste({
       <Info className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden />
       <div className="space-y-1">
         <p className="font-medium text-amber-700 dark:text-amber-400">
-          {t("Este número está em modo de teste")}
+          {t("This number is in test mode")}
         </p>
         <p className="text-muted-foreground">{motivo}</p>
         {notaDoSandbox ? (
           <p className="text-muted-foreground">
-            {t("O teste aqui não passa pelo canal: no WhatsApp real, a IA não responderia a este número.")}
+            {t("The test here doesn't go through the channel: on real WhatsApp, the AI wouldn't answer this number.")}
           </p>
         ) : null}
         {podeConfigurar ? (
@@ -68,12 +68,12 @@ export function AvisoDoModoDeTeste({
               href={DESTINO_DO_ACESSO_DA_IA}
               className="font-medium text-foreground underline underline-offset-4"
             >
-              {t("Configurar acesso da IA")}
+              {t("Configure AI access")}
             </Link>
           </p>
         ) : (
           <p className="text-muted-foreground">
-            {t("Peça a um administrador para cadastrar o número de teste no cartão deste canal em Conexões.")}
+            {t("Ask an administrator to add the test number on this channel's card in Connections.")}
           </p>
         )}
       </div>

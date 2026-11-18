@@ -51,7 +51,7 @@ const CRED_2 = "ed0c0000-0000-4000-8000-0000000000e2";
 /** O título REAL do aviso do Jev (a chave do dedupe dele). */
 const JEV = AVISO_DO_JEV.titulo;
 /** O título REAL do aviso de saldo (`espera-de-saldo.ts`). */
-const SALDO = "A IA está sem saldo no provedor";
+const SALDO = "The AI is out of balance with the provider";
 /** Título de grão próprio: o espelho de stage abre um por negócio. */
 const TITULO_DO_LEAD = "Espelho de stage no CRM falhou — funil possivelmente inconsistente";
 
@@ -153,12 +153,12 @@ describe("os avisos `other` de grão título não abrem em dobro", () => {
   });
 
   it("controle: ref `agent_case` também fica fora do grão título", async () => {
-    const primeiro = await tentar(ORG_A, "A IA pediu ajuda à equipe", "agent_case", CASE_1);
-    const segundo = await tentar(ORG_A, "A IA pediu ajuda à equipe", "agent_case", CASE_2);
+    const primeiro = await tentar(ORG_A, "The AI asked the team for help", "agent_case", CASE_1);
+    const segundo = await tentar(ORG_A, "The AI asked the team for help", "agent_case", CASE_2);
     // Um por caso, com o MESMO título: quem separa é o ref do escritor.
     expect(primeiro.code).toBeNull();
     expect(segundo.code).toBeNull();
-    expect(await abertos(ORG_A, "A IA pediu ajuda à equipe")).toBe(2);
+    expect(await abertos(ORG_A, "The AI asked the team for help")).toBe(2);
   });
 
   it("a trava é por ORGANIZAÇÃO — o aviso do Jev de uma não cala a vizinha", async () => {

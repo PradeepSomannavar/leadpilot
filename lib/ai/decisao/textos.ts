@@ -30,22 +30,22 @@ export const CODIGOS_SEM_REDE: ReadonlySet<string> = new Set([
 
 export const O_QUE_FAZER_DO_JEV: Readonly<Record<`jev_${MotivoDaAusencia}`, string>> = {
   jev_credencial_invalida:
-    "A TypeSafe não aceitou a chave do Jev. Confira em Credenciais se ela ainda vale, ou cole uma nova.",
+    "TypeSafe didn't accept Jev's key. Check in Credentials whether it's still valid, or paste a new one.",
   jev_sem_credito:
-    "A TypeSafe recusou o pedido do Jev, em geral por crédito esgotado. Confira o saldo na sua conta da TypeSafe.",
+    "TypeSafe declined Jev's request, usually due to depleted credit. Check the balance on your TypeSafe account.",
   jev_contrato_invalido:
-    "O sistema fez ao Jev uma pergunta que ele não aceitou. É defeito nosso, não da sua configuração: avise o suporte.",
+    "The system asked Jev a question it didn't accept. It's a bug on our end, not your configuration: let support know.",
   jev_limite_de_taxa:
-    "O Jev recebeu pedidos demais de uma vez e pediu uma pausa. Ele volta sozinho em alguns minutos.",
+    "Jev received too many requests at once and asked for a pause. It comes back on its own in a few minutes.",
   jev_provedor_sobrecarregado:
-    "O Jev está sobrecarregado neste momento. Costuma se resolver sozinho em alguns minutos.",
-  jev_provedor_indisponivel: "O Jev não respondeu a tempo ou está fora do ar. Costuma se resolver sozinho.",
+    "Jev is overloaded right now. It usually resolves itself in a few minutes.",
+  jev_provedor_indisponivel: "Jev didn't respond in time or is down. It usually resolves itself.",
   jev_resposta_ilegivel:
-    "O Jev respondeu de um jeito que o sistema não entendeu. Se continuar acontecendo, avise o suporte.",
+    "Jev responded in a way the system didn't understand. If it keeps happening, let support know.",
   jev_sem_credencial:
-    "O Jev está ligado, mas sem uma chave que passou no teste: ele nem foi perguntado. Confira a chave dele em Credenciais.",
+    "Jev is on, but without a key that passed the test: it wasn't even asked. Check its key in Credentials.",
   jev_disjuntor_aberto:
-    "O Jev falhou há pouco e ficou alguns minutos sem ser perguntado, para não atrasar o atendimento. Ele volta sozinho.",
+    "Jev failed recently and went a few minutes without being asked, so as not to delay the conversation. It comes back on its own.",
 };
 
 /**
@@ -63,26 +63,26 @@ export const O_QUE_FAZER_DO_JEV: Readonly<Record<`jev_${MotivoDaAusencia}`, stri
  *    de teste não atende ninguém.
  */
 export const JEV_FALHOU_SEM_RESERVA =
-  "O Jev estava ligado e não respondeu, e não havia outra IA para medir no lugar dele.";
+  "Jev was on and didn't respond, and there was no other AI to measure in its place.";
 export const JEV_FALHOU_AO_LADO =
-  "O Jev não respondeu, e nada dependia só dele: valeu o que a sua IA de sempre decidiu ou, sem ela, a regra de antes.";
+  "Jev didn't respond, and nothing depended solely on it: what counted was what your regular AI decided or, without it, the previous rule.";
 /**
  * A linha de erro do Jev no roteador DECIDINDO, quando a IA de sempre cobriu
  * (origem `reserva_do_jev`, `./roteador.ts`): a falha teve consequência — a
  * escolha do agente foi a dela, e não a dele.
  */
-export const JEV_FALHOU_E_A_IA_COBRIU = "O Jev decide esta tarefa e não respondeu: a sua IA de sempre decidiu no lugar dele.";
+export const JEV_FALHOU_E_A_IA_COBRIU = "Jev decides this task and didn't respond: your regular AI decided in its place.";
 
 /**
  * O que o diálogo de exclusão diz sobre a chave que o Jev usa — frase a frase,
  * cada uma traduzida sozinha (`avisoAoExcluirAChaveDoJev`).
  */
 export const AO_EXCLUIR_A_CHAVE_DO_JEV = {
-  outraChave: "O Jev usa esta chave. Sem ela, ele passa a usar a outra chave dele que já passou no teste.",
-  usada: "O Jev usa esta chave. Sem ela, o Jev é desligado e as tarefas em “Usada em” param.",
-  nenhumaTarefa: "O Jev está ligado, mas nenhuma tarefa dele usa esta chave agora. Sem ela, o Jev é desligado.",
-  climaComIa: "O clima da conversa volta a ser medido só pela sua IA principal.",
-  climaSemIa: "O clima da conversa deixa de ser medido: ninguém da equipe é chamado quando um cliente se irrita.",
+  outraChave: "Jev uses this key. Without it, it switches to its other key that already passed the test.",
+  usada: "Jev uses this key. Without it, Jev turns off and the tasks in “Used in” stop.",
+  nenhumaTarefa: "Jev is on, but none of its tasks use this key right now. Without it, Jev turns off.",
+  climaComIa: "The conversation's mood goes back to being measured only by your main AI.",
+  climaSemIa: "The conversation's mood stops being measured: no one on the team gets called when a client gets upset.",
 } as const;
 
 /**
@@ -112,17 +112,17 @@ export function avisoAoExcluirAChaveDoJev(c: {
  * tarefa dele de uma vez.
  */
 export const AVISO_DO_JEV = {
-  titulo: "O Jev parou de funcionar",
-  comReserva: "Enquanto isso, a IA de sempre mede o clima no lugar dele.",
+  titulo: "Jev stopped working",
+  comReserva: "In the meantime, your regular AI measures the mood in its place.",
   semReserva:
-    "Enquanto isso, o clima não está sendo medido: ninguém da equipe é chamado quando um cliente se irrita.",
+    "In the meantime, the mood isn't being measured: no one on the team gets called when a client gets upset.",
   /**
    * A falha que costuma passar sozinha e não passou, sem IA de linguagem para
    * medir no lugar dele: sem esta frase, o clima ficava parado sem nada na tela.
    */
   quedaSustentada:
-    "Já foram várias falhas seguidas. O sistema segue tentando sozinho; se continuar assim, confira na sua conta da TypeSafe se o serviço do Jev está no ar.",
-  rearme: "Este aviso se fecha sozinho quando o Jev voltar a medir.",
+    "There have already been several failures in a row. The system keeps trying on its own; if it continues like this, check your TypeSafe account to see if Jev's service is up.",
+  rearme: "This alert closes itself once Jev goes back to measuring.",
 } as const;
 
 /**
@@ -130,7 +130,7 @@ export const AVISO_DO_JEV = {
  * aberto com um deles numa instalação que atualizou é o MESMO aviso — é
  * atualizado para o título de agora e se fecha quando o Jev volta. Só cresce.
  */
-export const TITULOS_ANTIGOS_DO_AVISO_DO_JEV: readonly string[] = ["O Jev parou de medir o clima das conversas"];
+export const TITULOS_ANTIGOS_DO_AVISO_DO_JEV: readonly string[] = ["Jev stopped measuring the mood of conversations"];
 
 export function avisoDoJevNaCentral(
   motivo: MotivoComRede,

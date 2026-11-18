@@ -88,7 +88,7 @@ export function AcervoSearch({ podeAbrirFonte = false }: { podeAbrirFonte?: bool
       setErro(
         e instanceof ApiError && !e.semEnvelope && e.message && e.message !== e.code
           ? e.message
-          : t("Não consegui consultar o acervo."),
+          : t("I couldn't query the library."),
       );
       setResultado(null);
     } finally {
@@ -108,8 +108,8 @@ export function AcervoSearch({ podeAbrirFonte = false }: { podeAbrirFonte?: bool
         <Input
           value={pergunta}
           onChange={(e) => setPergunta(e.target.value)}
-          placeholder={t("Pergunte ao acervo…")}
-          aria-label={t("Perguntar ao acervo")}
+          placeholder={t("Ask the library…")}
+          aria-label={t("Ask the library")}
           data-testid="acervo-pergunta"
           className="h-8 text-xs"
         />
@@ -120,7 +120,7 @@ export function AcervoSearch({ podeAbrirFonte = false }: { podeAbrirFonte?: bool
           disabled={!pronta || carregando}
           data-testid="acervo-buscar"
         >
-          {carregando ? t("Buscando…") : t("Buscar")}
+          {carregando ? t("Searching…") : t("Search")}
         </Button>
       </form>
 
@@ -156,7 +156,7 @@ export function AcervoSearch({ podeAbrirFonte = false }: { podeAbrirFonte?: bool
                         <Link
                           href={`/app/ai/knowledge/sources/${tr.knowledge_source_id}`}
                           className="truncate text-[10px] underline underline-offset-2 hover:text-accent"
-                          aria-label={`${t("Abrir o material de origem")}: ${tr.source_name}`}
+                          aria-label={`${t("Open the source material")}: ${tr.source_name}`}
                           data-testid="acervo-fonte-link"
                         >
                           {tr.source_name}
@@ -172,7 +172,7 @@ export function AcervoSearch({ podeAbrirFonte = false }: { podeAbrirFonte?: bool
                       ))}
                     <span
                       className="shrink-0 text-muted-foreground"
-                      title={t("Semelhança com a pergunta")}
+                      title={t("Similarity to the question")}
                     >
                       {percentual(tr.similarity)}
                     </span>
@@ -184,20 +184,20 @@ export function AcervoSearch({ podeAbrirFonte = false }: { podeAbrirFonte?: bool
           ) : (
             // O motivo é obrigatório: ver o item do docblock no topo.
             <p className="text-xs text-muted-foreground" data-testid="acervo-motivo">
-              {resultado.motivo ?? t("A base não tem essa informação.")}
+              {resultado.motivo ?? t("The knowledge base doesn't have that information.")}
             </p>
           )}
 
           <p className="text-[10px] text-muted-foreground" data-testid="acervo-resumo">
-            {t("Materiais consultados")}: {resultado.acervo.fontes} ·{" "}
-            {t("limiar")}: {percentual(resultado.acervo.limiar)}
+            {t("Materials consulted")}: {resultado.acervo.fontes} ·{" "}
+            {t("threshold")}: {percentual(resultado.acervo.limiar)}
           </p>
         </div>
       )}
 
       {!carregando && !resultado && !erro && (
         <p className="text-xs text-muted-foreground" data-testid="acervo-dica">
-          {t("A mesma busca que a IA faz — com a mesma origem de cada trecho.")}
+          {t("The same search the AI runs — with the same source for each excerpt.")}
         </p>
       )}
     </div>

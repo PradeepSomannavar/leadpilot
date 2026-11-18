@@ -77,9 +77,9 @@ export async function GET(
       error: error.message,
       requestId,
     });
-    return fail("internal_error", t("Erro interno. Tente de novo em instantes."), 500, { requestId });
+    return fail("internal_error", t("Internal error. Try again in a moment."), 500, { requestId });
   }
-  if (!data) return fail("resource_not_found", t("Negócio não encontrado."), 404, { requestId });
+  if (!data) return fail("resource_not_found", t("Deal not found."), 404, { requestId });
   // A mesma projeção das rotas irmãs (quadro, mover, clonar, `_handler`).
   return ok(ocultarProvaMetaNaResposta(data as Record<string, unknown>), { requestId });
 }

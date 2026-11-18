@@ -76,10 +76,10 @@ describe("consentSemASemInteresse (desfazer)", () => {
 
 describe("motivoDePerdaSemInteresse", () => {
   it.each([
-    [["Preço", "Não tem interesse"], "Não tem interesse"],
+    [["Price", "Not interested"], "Not interested"],
     [[{ label: "Sem interesse", categoria: "cliente" }], "Sem interesse"],
     [["NÃO TENHO INTERESSE!"], "NÃO TENHO INTERESSE!"],
-    [["Preço", "Concorrente"], "other"],
+    [["Price", "Concorrente"], "other"],
     [[], "other"],
   ])("lost_reasons %j → %s", (lista, esperado) => {
     expect(motivoDePerdaSemInteresse({ lost_reasons: lista })).toBe(esperado);

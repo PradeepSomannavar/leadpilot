@@ -38,10 +38,10 @@ export default async function AtendimentoFlowsPage() {
     <div className="flex h-full flex-col gap-6 p-6">
       <header className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{t("Fluxos de atendimento")}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{t("Support flows")}</h1>
           <p className="text-sm text-text-muted">
             {t(
-              "Perguntas que a IA faz durante a conversa, em ordem, e o que fazer ao concluir — os dados ficam guardados por cliente.",
+              "Questions the AI asks during the conversation, in order, and what to do when it finishes — the data is stored per client.",
             )}
           </p>
         </div>

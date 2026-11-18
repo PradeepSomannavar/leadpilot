@@ -40,7 +40,7 @@ describe("vocabularioDeTagsSchema — o que a rota recusa antes de tocar o banco
 
   it.each([
     ["vip", "VIP"],
-    ["Prospecção", "prospecção"],
+    ["Prospecting", "prospecção"],
   ])("renomear %s para %s preserva a grafia pedida para a operação", (tag, destino) => {
     expect(vocabularioDeTagsSchema.parse({ acao: "renomear", tag, destino })).toEqual({
       acao: "renomear", tag, destino,

@@ -533,8 +533,8 @@ export const crmCreateConversationDraft: McpToolDefinition<typeof rascunhoInputS
         rascunho.motivo === "conversa_nao_encontrada"
           ? "Conversa não encontrada nesta organização."
           : rascunho.motivo === "origem_invalida"
-            ? "Origem do rascunho inválida."
-            : "Texto do rascunho inválido.",
+            ? "Invalid draft source."
+            : "Invalid draft text.",
       );
     }
     await audit({

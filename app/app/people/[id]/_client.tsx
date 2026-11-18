@@ -84,7 +84,7 @@ export function PersonDetailClient({ id }: { id: string }) {
         is_decision_maker: vinculo.is_decision_maker,
       }),
     });
-    const falha = await mensagemDeErro(res, t("Não foi possível salvar."));
+    const falha = await mensagemDeErro(res, t("Couldn't save."));
     if (!falha) {
       setVinculo(VINCULO_VAZIO);
       void load();
@@ -95,7 +95,7 @@ export function PersonDetailClient({ id }: { id: string }) {
   async function desligarEmpresa(vinculoId: string) {
     setErroDaLista(null);
     const res = await fetch(`/api/v1/company-people/${vinculoId}`, { method: "DELETE" });
-    const falha = await mensagemDeErro(res, t("Não foi possível salvar."));
+    const falha = await mensagemDeErro(res, t("Couldn't save."));
     if (falha) setErroDaLista(falha);
     void load();
   }
@@ -106,7 +106,7 @@ export function PersonDetailClient({ id }: { id: string }) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ person_id: id }),
     });
-    const falha = await mensagemDeErro(res, t("Não foi possível salvar."));
+    const falha = await mensagemDeErro(res, t("Couldn't save."));
     if (!falha) void load();
     return falha;
   }
@@ -139,12 +139,12 @@ export function PersonDetailClient({ id }: { id: string }) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ person_id: null }),
     });
-    const falha = await mensagemDeErro(res, t("Não foi possível salvar."));
+    const falha = await mensagemDeErro(res, t("Couldn't save."));
     if (falha) setErroDaLista(falha);
     void load();
   }
 
-  if (!data) return <div className="p-6 text-muted-foreground">{t("Carregando…")}</div>;
+  if (!data) return <div className="p-6 text-muted-foreground">{t("Loading…")}</div>;
 
   // O e-mail da ficha da pessoa, quando nenhum contato dela o tem: aparece no
   // mesmo cartão dos telefones e e-mails, sem link (não é um contato).
@@ -165,7 +165,7 @@ export function PersonDetailClient({ id }: { id: string }) {
     <div className="flex flex-col gap-4 p-4 md:p-6">
       <div>
         <Link href="/app/people" className="text-sm text-muted-foreground hover:underline">
-          ← {t("Pessoas")}
+          ← {t("People")}
         </Link>
         <h1 className="text-xl font-semibold">{(data.person.full_name as string)}</h1>
       </div>
@@ -179,15 +179,15 @@ export function PersonDetailClient({ id }: { id: string }) {
       <div className="grid gap-4 md:grid-cols-2">
         <Card className="space-y-2 p-4">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="font-medium">{t("Empresas")}</h2>
+            <h2 className="font-medium">{t("Companies")}</h2>
             {podeLigarEmpresa ? (
               <Button size="sm" variant="outline" onClick={() => setEmpresaAberto(true)}>
-                {t("Adicionar a uma empresa")}
+                {t("Add to a company")}
               </Button>
             ) : null}
           </div>
           {data.companies.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{t("Sem vínculo empresarial.")}</p>
+            <p className="text-sm text-muted-foreground">{t("No company link.")}</p>
           ) : (
             <ul className="space-y-2 text-sm">
               {data.companies.map((l) => {
@@ -212,7 +212,7 @@ export function PersonDetailClient({ id }: { id: string }) {
                       <div className="flex flex-wrap items-center gap-2 text-muted-foreground">
                         {(l.job_title as string) || ""}
                         {l.is_decision_maker ? (
-                          <Badge variant="secondary">{t("Decisor")}</Badge>
+                          <Badge variant="secondary">{t("Decision maker")}</Badge>
                         ) : null}
                       </div>
                     </div>
@@ -221,7 +221,7 @@ export function PersonDetailClient({ id }: { id: string }) {
                         <Button
                           size="sm"
                           variant="ghost"
-                          aria-label={`${t("Editar vínculo")}: ${co?.trade_name || co?.legal_name || ""}`}
+                          aria-label={`${t("Edit link")}: ${co?.trade_name || co?.legal_name || ""}`}
                           onClick={() =>
                             setEmEdicao({
                               id: l.id as string,
@@ -231,7 +231,7 @@ export function PersonDetailClient({ id }: { id: string }) {
                             })
                           }
                         >
-                          {t("Editar")}
+                          {t("Edit")}
                         </Button>
                       ) : null}
                       {podeDesligarEmpresa ? (
@@ -240,7 +240,7 @@ export function PersonDetailClient({ id }: { id: string }) {
                           variant="ghost"
                           onClick={() => void desligarEmpresa(l.id as string)}
                         >
-                          {t("Remover")}
+                          {t("Remove")}
                         </Button>
                       ) : null}
                     </div>
@@ -253,22 +253,22 @@ export function PersonDetailClient({ id }: { id: string }) {
 
         <Card className="space-y-2 p-4">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="font-medium">{t("Telefones e e-mails")}</h2>
+            <h2 className="font-medium">{t("Phones and emails")}</h2>
             {podeLigarContato ? (
               <Button size="sm" variant="outline" onClick={() => setContatoAberto(true)}>
-                {t("Vincular contato")}
+                {t("Link contact")}
               </Button>
             ) : null}
           </div>
           {data.contacts.length === 0 && !emailDaFicha ? (
-            <p className="text-sm text-muted-foreground">{t("Nenhum contato vinculado.")}</p>
+            <p className="text-sm text-muted-foreground">{t("No linked contacts.")}</p>
           ) : (
             <ul className="space-y-2 text-sm">
               {emailDaFicha ? (
                 <li className="flex items-center justify-between gap-2 border-b pb-2">
                   <div>
                     <span className="font-mono">{emailDaFicha}</span>
-                    <div className="text-xs text-muted-foreground">{t("da ficha da pessoa")}</div>
+                    <div className="text-xs text-muted-foreground">{t("from the person's record")}</div>
                   </div>
                   {podeLigarContato ? (
                     <JuntarEmailAoContato
@@ -310,7 +310,7 @@ export function PersonDetailClient({ id }: { id: string }) {
                       variant="ghost"
                       onClick={() => void desligarContato(ct.id as string)}
                     >
-                      {t("Desvincular")}
+                      {t("Unlink")}
                     </Button>
                   ) : null}
                 </li>
@@ -326,12 +326,12 @@ export function PersonDetailClient({ id }: { id: string }) {
           setEmpresaAberto(a);
           if (!a) setVinculo(VINCULO_VAZIO);
         }}
-        titulo={t("Adicionar a uma empresa")}
+        titulo={t("Add to a company")}
         endpoint="/api/v1/companies"
         mapear={opcaoDeEmpresa}
         ocultar={empresasLigadas}
-        placeholder={t("Buscar empresa por nome ou CNPJ")}
-        rotuloConfirmar={t("Adicionar")}
+        placeholder={t("Search company by name or tax ID")}
+        rotuloConfirmar={t("Add")}
         onConfirmar={ligarEmpresa}
       >
         <CamposDoVinculo valor={vinculo} onChange={setVinculo} />
@@ -340,15 +340,15 @@ export function PersonDetailClient({ id }: { id: string }) {
       <BuscarEEscolher
         aberto={contatoAberto}
         onAbertoChange={setContatoAberto}
-        titulo={t("Vincular contato")}
+        titulo={t("Link contact")}
         endpoint="/api/v1/contacts"
         mapear={opcaoDeContato}
         ocultar={data.contacts.map((c) => c.id as string)}
-        placeholder={t("Buscar contato por nome ou telefone")}
-        rotuloConfirmar={t("Vincular")}
+        placeholder={t("Search contact by name or phone")}
+        rotuloConfirmar={t("Link")}
         onConfirmar={ligarContato}
         criarNovo={{
-          rotulo: t("Criar contato"),
+          rotulo: t("Create contact"),
           acao: abrirNovoContato,
           aceita: (texto) => telefoneOuEmail(texto) !== null,
         }}

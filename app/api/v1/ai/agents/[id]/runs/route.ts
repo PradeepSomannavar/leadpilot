@@ -263,7 +263,7 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
     status: sp.get("status") ?? undefined,
   });
   if (!parsed.success) {
-    return fail("validation_failed", t("Query inválida."), 422, {
+    return fail("validation_failed", t("Invalid query."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });
@@ -288,7 +288,7 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   if (q.cursor) {
     const c = decodeCursor(q.cursor);
-    if (!c) return fail("invalid_request", t("cursor inválido."), 400, { requestId });
+    if (!c) return fail("invalid_request", t("invalid cursor."), 400, { requestId });
     // Tuple-aware seek: created_at < c.started_at OR (=, id < c.id).
     query = query.or(
       `created_at.lt.${c.started_at},and(created_at.eq.${c.started_at},id.lt.${c.id})`,
@@ -296,7 +296,7 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
   }
 
   const { data, error } = await query;
-  if (error) return fail("internal_error", t("Erro ao listar execuções."), 500, { requestId });
+  if (error) return fail("internal_error", t("Error listing runs."), 500, { requestId });
 
   const chamadas = (data ?? []) as unknown as LlmCallRow[];
   // #4426: as linhas de TESTE levam a pergunta e a resposta; as reais ficam sem

@@ -56,7 +56,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const lido = bodySchema.safeParse(await req.json().catch(() => ({})));
   if (!lido.success) {
-    return fail("validation_failed", lido.error.issues[0]?.message ?? "corpo inválido", 422, {
+    return fail("validation_failed", lido.error.issues[0]?.message ?? "invalid body", 422, {
       requestId,
     });
   }
@@ -117,7 +117,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     if (desfecho.tipo === "conflito") {
       return fail(
         "idempotency_conflict",
-        "Esta chave de idempotência já foi usada com outro conteúdo.",
+        "This idempotency key has already been used with different content.",
         409,
         { requestId },
       );

@@ -12,9 +12,9 @@ import {
 import type { InstalledExtensionView, PreviousVersionView } from "./view";
 
 export const MOTIVO_API_INCOMPATIVEL =
-  "Esta extensão não é compatível com a API disponível nesta instalação.";
+  "This extension isn't compatible with the API available in this installation.";
 export const MOTIVO_PACOTE_ILEGIVEL =
-  "O pacote gravado não pôde ser conferido por esta versão do CRM.";
+  "The saved package couldn't be verified by this version of the CRM.";
 
 type ArtefatoGravado = { sha256: string; byte_length: number; document: string };
 type Leitura =

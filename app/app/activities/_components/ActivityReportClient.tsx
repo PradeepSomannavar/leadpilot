@@ -98,13 +98,13 @@ export function ActivityReportClient() {
 
   const seletor = (
     <Select value={String(dias)} onValueChange={(v) => setDias(Number(v))}>
-      <SelectTrigger className="w-44" aria-label={t("Período")}>
+      <SelectTrigger className="w-44" aria-label={t("Period")}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
         {PERIODOS.map((p) => (
           <SelectItem key={p} value={String(p)}>
-            {t("Últimos")} {p} {t("dias")}
+            {t("Latest")} {p} {t("days")}
           </SelectItem>
         ))}
       </SelectContent>
@@ -115,7 +115,7 @@ export function ActivityReportClient() {
     return (
       <div className="flex flex-col gap-6">
         {seletor}
-        <p className="text-sm text-muted-foreground">{t("Carregando…")}</p>
+        <p className="text-sm text-muted-foreground">{t("Loading…")}</p>
       </div>
     );
   }
@@ -124,7 +124,7 @@ export function ActivityReportClient() {
     return (
       <div className="flex flex-col gap-6">
         {seletor}
-        <p className="text-sm text-destructive">{t("Erro ao carregar o relatório.")}</p>
+        <p className="text-sm text-destructive">{t("Error loading the report.")}</p>
       </div>
     );
   }
@@ -136,7 +136,7 @@ export function ActivityReportClient() {
       <div className="flex items-center justify-between gap-3">
         {seletor}
         <p className="text-sm text-muted-foreground" data-testid="total-de-atividades">
-          {total} {total === 1 ? t("acontecimento") : t("acontecimentos")}
+          {total} {total === 1 ? t("event") : t("events")}
         </p>
       </div>
 
@@ -146,11 +146,11 @@ export function ActivityReportClient() {
         // a mesma coisa em silêncio.
         <EmptyState
           icon={ClockCounterClockwise}
-          headline={t("Nada aconteceu neste período")}
+          headline={t("Nothing happened in this period")}
           subcopy={t(
-            "Nenhum acontecimento foi registrado na janela escolhida — nem por pessoas, nem pelos agentes. Aumente o período ou confira se o atendimento está de pé.",
+            "No event was recorded in the selected window — not by people, and not by agents. Extend the period or check that support is up and running.",
           )}
-          primary={{ label: t("Ver conversas"), href: "/app/inbox" }}
+          primary={{ label: t("View conversations"), href: "/app/inbox" }}
         />
       ) : (
         <>
@@ -158,19 +158,19 @@ export function ActivityReportClient() {
               foi agente, quanto não foi nem um nem outro. */}
           <div className="grid gap-3 sm:grid-cols-3">
             <CartaoDeOrigem
-              rotulo={t("A equipe")}
+              rotulo={t("The team")}
               valor={resumo.pessoas}
               total={total}
               forma="filled"
             />
             <CartaoDeOrigem
-              rotulo={t("Os agentes")}
+              rotulo={t("The agents")}
               valor={resumo.agentes}
               total={total}
               forma="ring"
             />
             <CartaoDeOrigem
-              rotulo={t("Automático")}
+              rotulo={t("Automatic")}
               valor={resumo.automatico}
               total={total}
               forma="dashed"
@@ -179,7 +179,7 @@ export function ActivityReportClient() {
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">{t("Quando")}</CardTitle>
+              <CardTitle className="text-base">{t("When")}</CardTitle>
             </CardHeader>
             <CardContent>
               <SerieDiaria dias={relatorio.dias} />
@@ -189,7 +189,7 @@ export function ActivityReportClient() {
           <div className="grid gap-4 lg:grid-cols-2">
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">{t("Quem fez")}</CardTitle>
+                <CardTitle className="text-base">{t("Who did it")}</CardTitle>
               </CardHeader>
               <CardContent className="flex flex-col gap-3" data-testid="ranking-de-atores">
                 {atores.map((a) => (
@@ -206,7 +206,7 @@ export function ActivityReportClient() {
 
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">{t("O que foi feito")}</CardTitle>
+                <CardTitle className="text-base">{t("What was done")}</CardTitle>
               </CardHeader>
               <CardContent className="flex flex-col gap-3" data-testid="ranking-de-tipos">
                 {tipos.map((tp: LinhaDeTipo) => (
@@ -223,7 +223,7 @@ export function ActivityReportClient() {
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">{t("Linha do tempo da operação")}</CardTitle>
+              <CardTitle className="text-base">{t("Operation timeline")}</CardTitle>
             </CardHeader>
             <CardContent>
               <ul className="flex flex-col gap-2" data-testid="lista-de-atividades">
@@ -264,8 +264,8 @@ export function ActivityReportClient() {
                 // pareceria calmo — a lista terminaria e ninguém saberia que
                 // ela terminou antes do período.
                 <p className="mt-3 text-xs text-muted-foreground" data-testid="aviso-de-corte">
-                  {t("A lista mostra só os mais recentes.")} {t("No período houve")} {total}{" "}
-                  {t("acontecimentos.")}
+                  {t("The list shows only the most recent ones.")} {t("In the period there was")} {total}{" "}
+                  {t("events.")}
                 </p>
               )}
             </CardContent>

@@ -57,7 +57,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     ate: url.searchParams.get("ate") ?? undefined,
   });
   if (!parsed.success) {
-    return fail("validation_failed", t("Período inválido."), 422, { requestId });
+    return fail("validation_failed", t("Invalid period."), 422, { requestId });
   }
 
   const admin = createAdminClient();
@@ -72,7 +72,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   } catch (erro) {
     return fail(
       "internal_error",
-      erro instanceof Error ? erro.message : t("Não foi possível calcular a satisfação."),
+      erro instanceof Error ? erro.message : t("We couldn't calculate satisfaction."),
       500,
       { requestId },
     );

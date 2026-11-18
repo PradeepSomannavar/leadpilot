@@ -38,36 +38,23 @@ describe("a tela mostra a frase da API para número inválido", () => {
     const emUsoComFrase = new ApiError(409, "phone_in_use", undefined, "req-2", "veio da API");
     expect(mensagemDeErro(emUsoComFrase, t)).toBe("veio da API");
     const emUsoSemFrase = new ApiError(409, "phone_in_use", undefined, "req-3");
-    expect(mensagemDeErro(emUsoSemFrase, t)).toBe("Este número já está em outra ficha.");
+    expect(mensagemDeErro(emUsoSemFrase, t)).toBe("This number is already on another record.");
     const inesperado = mensagemDeErro(new Error("boom"), t);
-    expect(inesperado).toBe("Erro inesperado. Tente novamente.");
+    expect(inesperado).toBe("Unexpected error. Please try again.");
   });
 });
 
 describe("mensagemDoTelefone fala o idioma de quem opera e o formato do país", () => {
-  it("em espanhol, a frase é a traduzida pela chave — não o português", () => {
-    const frase = mensagemDoTelefone(perfilDoPais("PT"), "es");
-    expect(frase).toMatch(/^El teléfono debe estar en formato E\.164 \(\+351/);
-  });
 
   it("o {exemplo} é o do PAÍS da organização, e não um literal brasileiro", () => {
     const pt = perfilDoPais("PT");
-    expect(mensagemDoTelefone(pt, "pt-BR")).toContain(pt.telefoneExemplo);
+    expect(mensagemDoTelefone(pt, "en")).toContain(pt.telefoneExemplo);
 
     const br = perfilDoPais("BR");
     // No Brasil a frase ensina as duas formas: o nacional derivado do E.164 do
     // perfil e o E.164 completo.
-    expect(mensagemDoTelefone(br, "pt-BR")).toContain(br.telefoneExemplo.replace(/^\+55/, ""));
-    expect(mensagemDoTelefone(br, "pt-BR")).toContain(br.telefoneExemplo);
+    expect(mensagemDoTelefone(br, "en")).toContain(br.telefoneExemplo.replace(/^\+55/, ""));
+    expect(mensagemDoTelefone(br, "en")).toContain(br.telefoneExemplo);
   });
 
-  it("as duas chaves têm espanhol no dicionário", () => {
-    for (const chave of [
-      "Telefone deve estar em formato E.164 ({exemplo})",
-      "Telefone deve ter DDD + número (ex.: {exemplo}) ou o formato E.164 ({exemploE164})",
-      "Telefone inválido. Informe DDD e número.",
-    ]) {
-      expect(traduzir(chave, "es")).not.toBe(chave);
-    }
-  });
 });

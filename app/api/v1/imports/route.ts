@@ -76,13 +76,13 @@ export async function POST(req: NextRequest): Promise<Response> {
     const form = await corpo.corpo.formData();
     const file = form.get("file");
     if (!(file instanceof File)) {
-      return fail("validation_failed", "Envie o arquivo no campo 'file'.", 422, { requestId });
+      return fail("validation_failed", "Send the file in the 'file' field.", 422, { requestId });
     }
     const nome = file.name ?? "import.csv";
     if (!isCsvFilename(nome) && !isXlsxFilename(nome)) {
       return fail(
         "validation_failed",
-        "Formato não suportado — envie .csv ou .xlsx.",
+        "Unsupported format — upload a .csv or .xlsx.",
         422,
         { requestId },
       );

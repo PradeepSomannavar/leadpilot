@@ -31,15 +31,15 @@ beforeEach(() => {
 describe("lista de propostas", () => {
   it("permite ao atendente acessar a criação", async () => {
     render(await ProposalsPage());
-    await screen.findByText("Nenhuma proposta cadastrada ainda.");
-    expect(screen.getByRole("link", { name: "Nova proposta" })).toHaveAttribute("href", "/app/proposals/novo");
+    await screen.findByText("No proposals registered yet.");
+    expect(screen.getByRole("link", { name: "New proposal" })).toHaveAttribute("href", "/app/proposals/novo");
   });
 
   it("mantém leitura sem oferecer criação ao viewer", async () => {
     mocks.resolveActiveOrg.mockResolvedValue({ orgId: "org-a", role: "viewer" });
     render(await ProposalsPage());
-    await screen.findByText("Nenhuma proposta cadastrada ainda.");
-    expect(screen.queryByRole("link", { name: "Nova proposta" })).not.toBeInTheDocument();
+    await screen.findByText("No proposals registered yet.");
+    expect(screen.queryByRole("link", { name: "New proposal" })).not.toBeInTheDocument();
   });
 
   it("não oferece criação no acompanhamento somente leitura", async () => {
@@ -48,8 +48,8 @@ describe("lista de propostas", () => {
       support: { status: "active", access_mode: "read_only" },
     });
     render(await ProposalsPage());
-    await screen.findByText("Nenhuma proposta cadastrada ainda.");
-    expect(screen.queryByRole("link", { name: "Nova proposta" })).not.toBeInTheDocument();
+    await screen.findByText("No proposals registered yet.");
+    expect(screen.queryByRole("link", { name: "New proposal" })).not.toBeInTheDocument();
   });
 
   it("redireciona quando não há organização ativa", async () => {
@@ -65,7 +65,7 @@ describe("lista de propostas", () => {
     }] });
     render(await ProposalsPage());
     expect(await screen.findByText("0007/2026 v2")).toBeInTheDocument();
-    expect(screen.getByText("Enviada")).toBeInTheDocument();
+    expect(screen.getByText("Sent")).toBeInTheDocument();
     expect(screen.getByText("$249.90")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Consultoria" })).toHaveAttribute("href", "/app/proposals/proposta-a");
   });
@@ -73,10 +73,10 @@ describe("lista de propostas", () => {
   it("distingue erro de lista vazia e permite tentar novamente", async () => {
     mocks.get.mockRejectedValueOnce(new Error("indisponível")).mockResolvedValueOnce({ data: [] });
     render(await ProposalsPage());
-    expect(await screen.findByRole("alert")).toHaveTextContent("Falha ao listar propostas.");
-    expect(screen.queryByText("Nenhuma proposta cadastrada ainda.")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Tentar novamente" }));
-    await screen.findByText("Nenhuma proposta cadastrada ainda.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not list proposals.");
+    expect(screen.queryByText("No proposals registered yet.")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await screen.findByText("No proposals registered yet.");
     expect(mocks.get).toHaveBeenCalledTimes(2);
   });
 
@@ -99,6 +99,6 @@ describe("lista de propostas", () => {
     mocks.resolveActiveOrg.mockResolvedValue({ orgId: "org-b", role: "viewer" });
     await act(async () => { rerender(await ProposalsPage()); });
     await waitFor(() => expect(screen.queryByText("Somente A")).not.toBeInTheDocument());
-    expect(await screen.findByText("Nenhuma proposta cadastrada ainda.")).toBeInTheDocument();
+    expect(await screen.findByText("No proposals registered yet.")).toBeInTheDocument();
   });
 });

@@ -44,7 +44,7 @@ function EscolhaDoNegocio({
   if (negocio.vinculo !== null) {
     return (
       <p className="text-xs text-muted-foreground" data-testid="roteiro-negocio-fixado">
-        {t("Respostas no negócio")}: {negocio.vinculo.titulo ?? t("Sem título")}
+        {t("Answers on the deal")}: {negocio.vinculo.titulo ?? t("Untitled")}
       </p>
     );
   }
@@ -53,7 +53,7 @@ function EscolhaDoNegocio({
     return (
       <p className="text-xs text-muted-foreground" data-testid="roteiro-negocio-sem-card">
         {t(
-          "Este contato não tem negócio aberto: as respostas de negócio ficam pendentes até abrir um.",
+          "This contact has no open deal: deal answers stay pending until one is opened.",
         )}
       </p>
     );
@@ -63,20 +63,20 @@ function EscolhaDoNegocio({
     <div className="space-y-1 rounded-md border border-border p-2">
       <p className="text-xs text-muted-foreground">
         {t(
-          "Este contato tem mais de um negócio aberto: até alguém escolher, as respostas de negócio não são gravadas.",
+          "This contact has more than one open deal: until someone chooses, deal answers aren't saved.",
         )}
       </p>
       <select
-        aria-label={t("Negócio desta execução")}
+        aria-label={t("Deal for this run")}
         data-testid="roteiro-escolha-do-negocio"
         className="h-9 rounded-md border border-input bg-background px-2 text-sm"
         value={escolhido}
         onChange={(e) => setEscolhido(e.target.value)}
       >
-        <option value="">{t("Escolha o negócio")}</option>
+        <option value="">{t("Choose the deal")}</option>
         {negocio.candidatos.map((c) => (
           <option key={c.id} value={c.id}>
-            {c.titulo ?? t("Sem título")}
+            {c.titulo ?? t("Untitled")}
           </option>
         ))}
       </select>{" "}
@@ -90,7 +90,7 @@ function EscolhaDoNegocio({
           escolher.mutate({ enrollmentId, leadId: escolhido });
         }}
       >
-        {t("Confirmar negócio")}
+        {t("Confirm deal")}
       </Button>
     </div>
   );
@@ -120,7 +120,7 @@ export function RoteirosDoContato({ contactId, variante = "ficha" }: Props) {
     <div className="space-y-4" data-testid="roteiros-do-contato">
       <h3 className="flex items-center gap-2 text-sm font-semibold">
         <ListChecks size={16} aria-hidden className="text-text-muted" />
-        {t("Respostas dos roteiros de atendimento")}
+        {t("Answers from support scripts")}
       </h3>
       {data.map((roteiro) => (
         <section key={roteiro.enrollment_id} className="space-y-2" data-testid={`roteiro-${roteiro.enrollment_id}`}>
@@ -141,7 +141,7 @@ export function RoteirosDoContato({ contactId, variante = "ficha" }: Props) {
                 <dt className="text-xs uppercase text-muted-foreground">{campo.label}</dt>
                 <dd className={campo.valor === null ? "text-muted-foreground" : ""}>
                   {campo.valor ??
-                    (campo.onde === "negocio" ? t("no card do negócio") : t("não respondido"))}
+                    (campo.onde === "negocio" ? t("on the deal card") : t("not answered"))}
                 </dd>
               </div>
             ))}

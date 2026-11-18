@@ -67,7 +67,7 @@ export function IncomingCallBanner() {
   return (
     <div
       role="alertdialog"
-      aria-label={t("Chamada de voz recebida")}
+      aria-label={t("Incoming voice call")}
       // `data-de="cima"` troca a direção de onde a peça surge: este aviso desce
       // do topo, e o painel de chamada ativa sobe do rodapé.
       data-de="cima"
@@ -99,7 +99,7 @@ export function IncomingCallBanner() {
       </Avatar>
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-semibold">{nome}</p>
-        <p className="text-xs text-muted-foreground">{t("Chamada de voz recebida")}</p>
+        <p className="text-xs text-muted-foreground">{t("Incoming voice call")}</p>
       </div>
       <div className="flex shrink-0 items-center gap-2">
         <Button
@@ -107,7 +107,7 @@ export function IncomingCallBanner() {
           variant="destructive"
           className="rounded-full"
           onClick={() => void rejectCall()}
-          aria-label={t("Recusar chamada")}
+          aria-label={t("Decline call")}
         >
           <PhoneX size={18} weight="bold" aria-hidden />
         </Button>
@@ -115,7 +115,7 @@ export function IncomingCallBanner() {
           size="icon"
           className="rounded-full bg-success text-white hover:brightness-95"
           onClick={() => void acceptCall()}
-          aria-label={t("Atender chamada")}
+          aria-label={t("Answer call")}
         >
           <Phone size={18} weight="bold" aria-hidden />
         </Button>

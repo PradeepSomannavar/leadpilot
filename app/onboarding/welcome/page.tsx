@@ -26,10 +26,10 @@ export default async function WelcomePage() {
     <div className="space-y-6">
       <header>
         <h2 className="text-2xl font-semibold tracking-tight">
-          {traduzir("Boas-vindas ao", idioma)} {marca.nome}
+          {traduzir("Welcome to", idioma)} {marca.nome}
         </h2>
         <p className="text-sm text-muted-foreground">
-          {traduzir("Vamos montar quem vai atender seus clientes — e onde ele vai trabalhar.", idioma)}
+          {traduzir("Let's set up who'll handle your clients — and where they'll work.", idioma)}
         </p>
       </header>
 

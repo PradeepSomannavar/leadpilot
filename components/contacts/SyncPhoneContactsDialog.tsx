@@ -99,14 +99,14 @@ export function SyncPhoneContactsDialog({ open, onOpenChange }: Props) {
       setFalha(null);
       setResumo(r);
       setRetomada(r.proximo_offset ?? 0);
-      if (r.importados > 0) toast.success(`${r.importados} ${t("contato(s) sincronizado(s)")}`);
-      if (r.ja_existentes > 0) toast.info(`${r.ja_existentes} ${t("contato(s) já existente(s) — nada duplicado")}`);
-      if (r.erros > 0) toast.warning(`${r.erros} ${t("contato(s) com erro na gravação")}`);
+      if (r.importados > 0) toast.success(`${r.importados} ${t("contact(s) synced")}`);
+      if (r.ja_existentes > 0) toast.info(`${r.ja_existentes} ${t("contact(s) already existing — nothing duplicated")}`);
+      if (r.erros > 0) toast.warning(`${r.erros} ${t("contact(s) with a save error")}`);
     } catch (err) {
       const msg =
         err instanceof Error && err.message
           ? t(err.message)
-          : t("Não foi possível ler a agenda do celular.");
+          : t("We couldn't read the phone's contacts.");
       // O código é o que diz se há CAMINHO a oferecer: só o acervo desligado se
       // resolve numa tela do próprio sistema (Conexões). Um timeout não.
       setFalha({ mensagem: msg, acervo: err instanceof ApiError && err.code === "channel_acervo_desligado" });
@@ -134,10 +134,10 @@ export function SyncPhoneContactsDialog({ open, onOpenChange }: Props) {
     >
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t("Sincronizar agenda do celular")}</DialogTitle>
+          <DialogTitle>{t("Sync phone contacts")}</DialogTitle>
           <DialogDescription>
             {t(
-              "Importa para o CRM os contatos salvos na agenda do aparelho conectado. Números que já estão no CRM não viram duplicata. Se o aparelho tiver mais contatos que o teto de uma sincronização, clique de novo para continuar de onde parou.",
+              "Imports into the CRM the contacts saved on the connected device. Numbers already in the CRM don't become duplicates. If the device has more contacts than the cap for one sync, click again to continue where it left off.",
             )}
           </DialogDescription>
         </DialogHeader>
@@ -152,7 +152,7 @@ export function SyncPhoneContactsDialog({ open, onOpenChange }: Props) {
               <p>{falha.mensagem}</p>
               {falha.acervo && (
                 <Link href="/app/connections" className="underline">
-                  {t("Abrir Conexões")}
+                  {t("Open Connections")}
                 </Link>
               )}
             </div>
@@ -164,10 +164,10 @@ export function SyncPhoneContactsDialog({ open, onOpenChange }: Props) {
             {canais.isLoading ? (
               <Skeleton className="h-9 w-full" />
             ) : canais.isError ? (
-              <p className="text-sm text-error-fg">{t("Não foi possível carregar seus números conectados.")}</p>
+              <p className="text-sm text-error-fg">{t("We couldn't load your connected numbers.")}</p>
             ) : conectados.length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                {t("Nenhum número conectado. Conecte um número em Conexões para sincronizar a agenda.")}
+                {t("No connected number. Connect a number in Connections to sync contacts.")}
               </p>
             ) : (
               <>
@@ -182,7 +182,7 @@ export function SyncPhoneContactsDialog({ open, onOpenChange }: Props) {
                     }}
                   >
                     <SelectTrigger className="w-full">
-                      <SelectValue placeholder={t("Escolha o número")} />
+                      <SelectValue placeholder={t("Choose the number")} />
                     </SelectTrigger>
                     <SelectContent>
                       {conectados.map((c) => (
@@ -195,7 +195,7 @@ export function SyncPhoneContactsDialog({ open, onOpenChange }: Props) {
                 )}
                 {conectados.length === 1 && (
                   <p className="text-sm text-muted-foreground">
-                    {t("Número")} {channelLabel(conectados[0]!, t)}
+                    {t("Number")} {channelLabel(conectados[0]!, t)}
                   </p>
                 )}
               </>
@@ -211,17 +211,17 @@ export function SyncPhoneContactsDialog({ open, onOpenChange }: Props) {
               <Warning size={18} weight="duotone" aria-hidden className="mt-0.5 shrink-0 text-warning-fg" />
               <p>
                 {t(
-                  "Isto traz todos os contatos salvos no celular, inclusive os pessoais. Só mande campanha a quem autorizou receber.",
+                  "This brings in all contacts saved on the phone, including personal ones. Only send campaigns to people who agreed to receive them.",
                 )}
               </p>
             </div>
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={() => onOpenChange(false)} disabled={sincronizar.isPending}>
-                {t("Cancelar")}
+                {t("Cancel")}
               </Button>
               <Button type="submit" disabled={!numero || sincronizar.isPending || canais.isLoading}>
                 <ArrowsClockwise size={16} weight="bold" aria-hidden />
-                <span>{sincronizar.isPending ? t("Sincronizando…") : t("Sincronizar")}</span>
+                <span>{sincronizar.isPending ? t("Syncing…") : t("Sync")}</span>
               </Button>
             </DialogFooter>
           </form>
@@ -231,29 +231,29 @@ export function SyncPhoneContactsDialog({ open, onOpenChange }: Props) {
           <div className="space-y-3">
             <div className="flex flex-wrap gap-2 text-sm">
               <span className="rounded-md bg-surface px-2 py-1">
-                {resumo.lidos} {t("lido(s) no aparelho")}
+                {resumo.lidos} {t("read from the device")}
               </span>
               <span className="rounded-md px-2 py-1 font-medium">
-                {resumo.importados} {t("importado(s)")}
+                {resumo.importados} {t("imported")}
               </span>
               {resumo.ja_existentes > 0 && (
                 <span className="rounded-md bg-surface px-2 py-1">
-                  {resumo.ja_existentes} {t("já existente(s)")}
+                  {resumo.ja_existentes} {t("already existing")}
                 </span>
               )}
               {resumo.ignorados > 0 && (
                 <span className="rounded-md bg-surface px-2 py-1">
-                  {resumo.ignorados} {t("ignorado(s)")}
+                  {resumo.ignorados} {t("skipped")}
                 </span>
               )}
               {resumo.erros > 0 && (
-                <span className="rounded-md px-2 py-1 font-medium">{resumo.erros} {t("com erro")}</span>
+                <span className="rounded-md px-2 py-1 font-medium">{resumo.erros} {t("with error")}</span>
               )}
             </div>
             {resumo.truncado && (
               <p className="text-sm text-muted-foreground">
                 {t(
-                  "A sincronização bateu no teto de uma passada. Clique em Continuar de onde parou para seguir do próximo contato — o que já entrou não duplica.",
+                  "The sync hit the cap for one pass. Click Continue where it left off to resume from the next contact — what's already in won't be duplicated.",
                 )}
               </p>
             )}
@@ -261,22 +261,22 @@ export function SyncPhoneContactsDialog({ open, onOpenChange }: Props) {
               {continuar ? (
                 <>
                   <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
-                    {t("Concluir")}
+                    {t("Finish")}
                   </Button>
                   <Button type="button" onClick={sincronizarAgora} disabled={sincronizar.isPending}>
                     <ArrowsClockwise size={16} weight="bold" aria-hidden />
                     <span>
-                      {sincronizar.isPending ? t("Sincronizando…") : t("Continuar de onde parou")}
+                      {sincronizar.isPending ? t("Syncing…") : t("Continue where it left off")}
                     </span>
                   </Button>
                 </>
               ) : (
                 <>
                   <Button type="button" variant="ghost" onClick={reset}>
-                    {t("Sincronizar de novo")}
+                    {t("Sync again")}
                   </Button>
                   <Button type="button" onClick={() => onOpenChange(false)}>
-                    {t("Concluir")}
+                    {t("Finish")}
                   </Button>
                 </>
               )}

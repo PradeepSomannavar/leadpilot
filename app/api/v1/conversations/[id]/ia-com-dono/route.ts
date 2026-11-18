@@ -86,7 +86,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   const parse = Corpo.safeParse(await req.json().catch(() => null));
   if (!parse.success) {
-    return fail("validation_failed", t("Corpo inválido."), 400, { requestId });
+    return fail("validation_failed", t("Invalid body."), 400, { requestId });
   }
   const { ligado } = parse.data;
 
@@ -104,7 +104,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .eq("organization_id", org.orgId)
     .maybeSingle();
   if (convErr) return fail("internal_error", convErr.message, 500, { requestId });
-  if (!convData) return fail("not_found", t("Conversa não encontrada."), 404, { requestId });
+  if (!convData) return fail("not_found", t("Conversation not found."), 404, { requestId });
 
   type ContatoEmbed = { force_human: boolean | null; ai_opt_out: boolean | null; is_blocked: boolean | null };
   const conv = convData as unknown as {
@@ -124,7 +124,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   if (conv.status === "closed" || conv.status === "archived") {
     return fail(
       "state_conflict",
-      t("Esta conversa está encerrada — não há atendimento automático a ligar ou desligar."),
+      t("This conversation is closed — there is no automated attendance to turn on or off."),
       409,
       { requestId },
     );
@@ -137,7 +137,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     if (conv.assigned_to_user_id === null) {
       return fail(
         "state_conflict",
-        t("Esta conversa não tem atendente — assuma a conversa antes de ligar a IA com o dono."),
+        t("This conversation has no agent — take the conversation before turning on the AI with the owner."),
         409,
         { requestId },
       );
@@ -151,7 +151,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     ) {
       return fail(
         "forbidden",
-        t("Esta conversa é de outro atendente. Peça a um gerente ou assuma a conversa."),
+        t("This conversation belongs to another agent. Ask a manager or take over the conversation."),
         403,
         { requestId },
       );
@@ -159,17 +159,17 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     // Trava do CONTATO: o modo não fura (ver o cabeçalho). Recusar é mais honesto
     // que aceitar e deixar a IA calada por `force_human`/`ai_opt_out`.
     if (conv.contacts?.force_human === true) {
-      return fail("state_conflict", t("O contato está marcado como humano obrigatório."), 409, {
+      return fail("state_conflict", t("The contact is marked as human-required."), 409, {
         requestId,
       });
     }
     if (conv.contacts?.ai_opt_out === true) {
-      return fail("state_conflict", t("O contato pediu para não falar com a IA."), 409, {
+      return fail("state_conflict", t("The contact asked not to talk to the AI."), 409, {
         requestId,
       });
     }
     if (conv.contacts?.is_blocked === true) {
-      return fail("state_conflict", t("O contato está bloqueado."), 409, { requestId });
+      return fail("state_conflict", t("The contact is blocked."), 409, { requestId });
     }
   }
 
@@ -191,7 +191,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     )
     .maybeSingle();
   if (updErr) return fail("internal_error", updErr.message, 500, { requestId });
-  if (!atualizada) return fail("not_found", t("Conversa não encontrada."), 404, { requestId });
+  if (!atualizada) return fail("not_found", t("Conversation not found."), 404, { requestId });
 
   const final = atualizada as unknown as Conversation;
 

@@ -225,7 +225,7 @@ describe("o interruptor de Push de mensagem liga e desliga a inscrição do apar
     window.localStorage.setItem(CHAVE, JSON.stringify({ message: { in_app: true, push: false } }));
     pushClient.syncPushSubscription.mockResolvedValueOnce({
       situacao: "recusado",
-      motivo: "Campos inválidos.",
+      motivo: "Invalid fields.",
     });
     const container = montar();
 
@@ -233,10 +233,10 @@ describe("o interruptor de Push de mensagem liga e desliga a inscrição do apar
 
     expect(container.querySelector('[data-testid="push-recusado"]')).not.toBeNull();
     expect(container.textContent).toContain(
-      "O servidor recusou a inscrição deste aparelho, então os avisos não vão chegar: o interruptor de Push voltou a ficar desligado.",
+      "The server rejected this device's subscription, so alerts won't arrive: the Push switch went back to off.",
     );
     // A frase do servidor também chega — é o que a rota já devolve.
-    expect(container.textContent).toContain("Campos inválidos.");
+    expect(container.textContent).toContain("Invalid fields.");
     // E o interruptor voltou a desligar: `alerts-enable`, nunca `alerts-toggle`.
     expect(container.innerHTML).toContain('data-testid="alerts-enable"');
     expect(container.innerHTML).not.toContain('data-testid="alerts-toggle"');
@@ -279,7 +279,7 @@ describe("o interruptor de Push de mensagem liga e desliga a inscrição do apar
     expect(aviso, "o interruptor ficou ligado em silêncio — o defeito da #3164").not.toBeNull();
     expect(aviso?.getAttribute("data-motivo")).toBe("sem_service_worker");
     expect(container.textContent).toContain(
-      "Este navegador não registrou o service worker dos avisos: com o site fechado, este aparelho não recebe aviso.",
+      "This browser didn't register the alerts service worker: with the site closed, this device doesn't receive alerts.",
     );
     expect(container.innerHTML).toContain('data-testid="alerts-toggle"');
     expect(container.innerHTML).not.toContain('data-testid="alerts-enable"');
@@ -379,13 +379,13 @@ describe("o interruptor de Push de mensagem liga e desliga a inscrição do apar
     expect(lead.getAttribute("aria-checked")).toBe("true");
     expect(lead.disabled).toBe(false);
     expect(container.textContent).toContain(
-      "Cada aviso liga e desliga sozinho no Push. Desligar todos encerra os avisos deste aparelho fora do app.",
+      "Each alert turns on and off on its own in Push. Turning them all off ends this device's alerts outside the app.",
     );
   });
 
   it("passagem e etapa que avisa têm Push próprio e nenhum interruptor In-app", () => {
     const container = montar();
-    for (const rotulo of ["A IA passou uma conversa para a equipe", "Negócio entrou numa etapa que avisa"]) {
+    for (const rotulo of ["The AI handed a conversation to the team", "Deal entered a stage that alerts"]) {
       expect(container.querySelector(`[aria-label="${rotulo} via push"]`)).not.toBeNull();
       expect(container.querySelector(`[aria-label="${rotulo} via in_app"]`)).toBeNull();
     }

@@ -41,8 +41,8 @@ export function ComandosDoCelular({ agentId, inicial, disabled, aoSalvar }: Prop
       });
       toast.success(
         valor
-          ? t("Comandos pelo celular ligados — já valem no próximo atendimento.")
-          : t("Comandos pelo celular desligados."),
+          ? t("Commands from the phone turned on — effective starting with the next conversation.")
+          : t("Commands from the phone turned off."),
       );
       aoSalvar?.(valor);
     } catch (err) {
@@ -56,10 +56,10 @@ export function ComandosDoCelular({ agentId, inicial, disabled, aoSalvar }: Prop
   return (
     <Card className="space-y-3 p-4">
       <div>
-        <h3 className="text-sm font-medium">{t("Comandos pelo celular")}</h3>
+        <h3 className="text-sm font-medium">{t("Commands from the phone")}</h3>
         <p className="text-xs text-muted-foreground">
           {t(
-            "Ligado, QUALQUER mensagem enviada pelo WhatsApp do celular pausa a IA nesta conversa até alguém mandar #on — a pausa não vence sozinha. #off pausa sem precisar responder o cliente. Desligado, #on e #off são texto comum, e responder pelo celular pausa a IA só por um tempo.",
+            "On, ANY message sent from the phone's WhatsApp pauses the AI in this conversation until someone sends #on — the pause doesn't expire on its own. #off pauses without needing to reply to the client. Off, #on and #off are just plain text, and replying from the phone pauses the AI only for a while.",
           )}
         </p>
       </div>
@@ -71,12 +71,12 @@ export function ComandosDoCelular({ agentId, inicial, disabled, aoSalvar }: Prop
           disabled={disabled || salvando}
         />
         <Label htmlFor="aceita_comandos_celular">
-          {t("Aceitar #on/#off enviados pelo celular")}
+          {t("Accept #on/#off sent from the phone")}
         </Label>
       </div>
       <p className="text-xs text-muted-foreground">
         {t(
-          "Atenção: o comando é digitado no chat do cliente e pode aparecer para ele. Vale por conversa, e a pausa só termina com #on ou pelo botão “devolver ao automático”.",
+          "Note: the command is typed in the client's chat and may show up for them. It applies per conversation, and the pause only ends with #on or the “return to automatic” button.",
         )}
       </p>
     </Card>

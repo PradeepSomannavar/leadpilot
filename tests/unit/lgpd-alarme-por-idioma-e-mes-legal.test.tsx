@@ -122,8 +122,8 @@ async function alarme(opcoes: {
 }
 
 describe("item 1 — o rodapé depois do mês legal vencido", () => {
-  const VENCEU = "O prazo do art. 12.º, n.º 3 do RGPD (um mês) venceu.";
-  const AINDA_HA_FOLGA = "Prazo interno do sistema, mais curto que o prazo legal (RGPD: um mês, art. 12.º, n.º 3).";
+  const VENCEU = "The GDPR Art. 12(3) deadline (one month) has passed.";
+  const AINDA_HA_FOLGA = "System internal deadline, shorter than the legal deadline (GDPR: one month, Art. 12(3)).";
 
   it("passado o mês, o rodapé diz que o prazo do art. 12.º, n.º 3 venceu", async () => {
     const { html, text, subject } = await alarme({
@@ -184,7 +184,7 @@ describe("item 1 — o rodapé depois do mês legal vencido", () => {
     try {
       const { text } = await alarme({ country: "XI", recebido: RECEBIDO_HA_MAIS_DE_UM_MES });
 
-      expect(text).toContain("Prazo interno do sistema, mais curto que o prazo legal.");
+      expect(text).toContain("System internal deadline, shorter than the legal deadline.");
       expect(text).not.toMatch(/RGPD|LGPD|venceu/);
     } finally {
       delete PERFIS_DO_PAIS.XI;
@@ -198,7 +198,7 @@ describe("item 1 — o rodapé depois do mês legal vencido", () => {
       tipo: "store_redact",
     });
 
-    expect(text).toContain("Prazo interno do sistema.");
+    expect(text).toContain("System internal deadline.");
     expect(text).not.toMatch(/RGPD|venceu/);
   });
 });
@@ -210,7 +210,7 @@ describe("item 2 — o alarme é por IDIOMA do destinatário, não por país", (
     expect(html).toContain('<html lang="pt-PT">');
     expect(html).not.toContain('lang="pt-BR"');
     // Português: o "Acesse:" é a frase certa, não um vazamento.
-    expect(text).toContain("Acesse:");
+    expect(text).toContain("Go to:");
   });
 
   it("país que não fala português recebe o lang E o texto na língua dele", async () => {
@@ -218,7 +218,7 @@ describe("item 2 — o alarme é por IDIOMA do destinatário, não por país", (
 
     expect(html).toContain('<html lang="es">');
     expect(html).not.toContain('lang="pt-BR"');
-    expect(html).not.toContain("Acesse:");
+    expect(html).not.toContain("Go to:");
     expect(text).toContain("Acceda:");
     expect(text).toContain("[Solicitud del interesado]");
     expect(subject).toContain("Solicitud 22222222 próxima al vencimiento");
@@ -232,14 +232,14 @@ describe("item 2 — o alarme é por IDIOMA do destinatário, não por país", (
     expect(text).toContain("RGPD");
     // Nada de português sobrando no corpo de quem lê espanhol.
     expect(`${subject}\n${html}\n${text}`).not.toContain("mais curto que o prazo legal");
-    expect(text).not.toContain("Ver solicitação no painel");
+    expect(text).not.toContain("View request in the dashboard");
   });
 
   it("o Brasil fala pt-BR: o lang e o Acesse: continuam os de sempre", async () => {
     const { html, text } = await alarme({ country: "BR" });
 
     expect(html).toContain('<html lang="pt-BR">');
-    expect(text).toContain("Acesse:");
+    expect(text).toContain("Go to:");
     expect(text).toContain("[LGPD]");
   });
 

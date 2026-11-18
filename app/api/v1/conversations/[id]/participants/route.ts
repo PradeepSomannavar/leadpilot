@@ -91,10 +91,10 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   if (!orgId) {
     return fail("no_active_org", t("No active organization."), 403, { requestId });
   }
-  if (!z.uuid().safeParse(id).success) return fail("not_found", t("Conversa não encontrada."), 404, { requestId });
+  if (!z.uuid().safeParse(id).success) return fail("not_found", t("Conversation not found."), 404, { requestId });
 
   if (!isServiceRoleConfigured()) {
-    return fail("internal_error", t("Serviço indisponível no momento."), 503, { requestId });
+    return fail("internal_error", t("Service unavailable right now."), 503, { requestId });
   }
   const admin = createAdminClient();
 
@@ -110,7 +110,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .eq("organization_id", orgId)
     .maybeSingle();
   if (convErr) return fail("internal_error", convErr.message, 500, { requestId });
-  if (!conv || ehConversaPessoal(conv)) return fail("not_found", t("Conversa não encontrada."), 404, { requestId });
+  if (!conv || ehConversaPessoal(conv)) return fail("not_found", t("Conversation not found."), 404, { requestId });
 
   const { data: participantes, error } = await admin
     .from("conversation_participants")
@@ -136,7 +136,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const t = (texto: string) => traduzir(texto, authz.user.idioma);
   const user = authz.user;
   const orgId = authz.org.orgId;
-  if (!z.uuid().safeParse(id).success) return fail("not_found", t("Conversa não encontrada."), 404, { requestId });
+  if (!z.uuid().safeParse(id).success) return fail("not_found", t("Conversation not found."), 404, { requestId });
 
   let input;
   try {
@@ -152,7 +152,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   }
 
   if (!isServiceRoleConfigured()) {
-    return fail("internal_error", t("Serviço indisponível no momento."), 503, { requestId });
+    return fail("internal_error", t("Service unavailable right now."), 503, { requestId });
   }
   const admin = createAdminClient();
 
@@ -163,7 +163,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .eq("organization_id", orgId)
     .maybeSingle();
   if (convErr) return fail("internal_error", convErr.message, 500, { requestId });
-  if (!conv || ehConversaPessoal(conv)) return fail("not_found", t("Conversa não encontrada."), 404, { requestId });
+  if (!conv || ehConversaPessoal(conv)) return fail("not_found", t("Conversation not found."), 404, { requestId });
 
   // Convida o DONO da conversa ou um gestor. A segunda chamada ao `requireRole`
   // é o caminho canônico de "manager ou acima" — nada de comparar rank aqui.
@@ -172,7 +172,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     if (!gestor.ok) {
       return fail(
         "forbidden_role",
-        t("Só o responsável pela conversa ou um gestor pode convidar colegas."),
+        t("Only the conversation owner or a manager can invite colleagues."),
         403,
         { requestId },
       );
@@ -191,7 +191,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .maybeSingle();
   if (membroErr) return fail("internal_error", membroErr.message, 500, { requestId });
   if (!membro || membro.role === "viewer") {
-    return fail("unprocessable_entity", t("Destino não é um atendente desta organização."), 422, {
+    return fail("unprocessable_entity", t("The destination isn't an agent in this organization."), 422, {
       requestId,
     });
   }
@@ -240,7 +240,7 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
   const t = (texto: string) => traduzir(texto, authz.user.idioma);
   const user = authz.user;
   const orgId = authz.org.orgId;
-  if (!z.uuid().safeParse(id).success) return fail("not_found", t("Conversa não encontrada."), 404, { requestId });
+  if (!z.uuid().safeParse(id).success) return fail("not_found", t("Conversation not found."), 404, { requestId });
 
   let input;
   try {
@@ -256,7 +256,7 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
   }
 
   if (!isServiceRoleConfigured()) {
-    return fail("internal_error", t("Serviço indisponível no momento."), 503, { requestId });
+    return fail("internal_error", t("Service unavailable right now."), 503, { requestId });
   }
   const admin = createAdminClient();
 
@@ -267,7 +267,7 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
     .eq("organization_id", orgId)
     .maybeSingle();
   if (convErr) return fail("internal_error", convErr.message, 500, { requestId });
-  if (!conv || ehConversaPessoal(conv)) return fail("not_found", t("Conversa não encontrada."), 404, { requestId });
+  if (!conv || ehConversaPessoal(conv)) return fail("not_found", t("Conversation not found."), 404, { requestId });
 
   // Sair da conversa é de quem participa; REMOVER um colega é do dono ou de um
   // gestor. O `user_id` do corpo decide o caso.
@@ -277,7 +277,7 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
     if (!gestor.ok) {
       return fail(
         "forbidden_role",
-        t("Só o responsável pela conversa ou um gestor pode remover participantes."),
+        t("Only the conversation owner or a manager can remove participants."),
         403,
         { requestId },
       );

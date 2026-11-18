@@ -63,7 +63,7 @@ function clip(text: string, max = 4000): string {
 export function RunTrace({
   toolCalls,
   finalText,
-  emptyMessage = "Sem trace disponível.",
+  emptyMessage = "No trace available.",
 }: Props) {
   const t = useT();
   const steps = asArray(toolCalls);
@@ -90,10 +90,10 @@ export function RunTrace({
                 <Badge variant="outline" className="font-mono text-xs">
                   #{stepNum}
                 </Badge>
-                <span className="font-mono">{s.tool_name ?? s.tool ?? t("(sem nome)")}</span>
+                <span className="font-mono">{s.tool_name ?? s.tool ?? t("(no name)")}</span>
                 {errMsg ? (
                   <Badge variant="destructive" className="text-xs">
-                    {t("erro")}
+                    {t("error")}
                   </Badge>
                 ) : null}
               </span>
@@ -135,7 +135,7 @@ export function RunTrace({
       {finalText ? (
         <div className="rounded-md border border-primary/30 bg-primary/5 p-3 text-sm">
           <p className="mb-1 text-xs font-medium uppercase tracking-wide text-primary">
-            {t("Mensagem que SERIA enviada")}
+            {t("Message that WOULD be sent")}
           </p>
           <p className="whitespace-pre-wrap">{finalText}</p>
         </div>

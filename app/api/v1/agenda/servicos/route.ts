@@ -35,7 +35,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   if (!auth.ok) return auth.response;
   const t = (s: string) => traduzir(s, auth.user.idioma);
   const query = querySchema.safeParse(Object.fromEntries(new URL(req.url).searchParams));
-  if (!query.success) return fail("validation_failed", t("Consulta inválida."), 422, { requestId });
+  if (!query.success) return fail("validation_failed", t("Invalid query."), 422, { requestId });
   const db = await createClient();
   const org = auth.org.orgId;
   try {
@@ -51,7 +51,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     const calendars = await googleRpc(db, "fn_calendar_service_catalog", { p_org: org });
     return ok({ service, resources: resources ?? [], blocks: blocks ?? [], calendars, preview }, { requestId });
   } catch {
-    return fail("internal_error", t("Não foi possível ler a configuração do serviço."), 500, { requestId });
+    return fail("internal_error", t("We couldn't read the service settings."), 500, { requestId });
   }
 }
 
@@ -61,11 +61,11 @@ export async function POST(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const auth = await resolveAuthDual(req, { requestId, resource: "agenda", role: "manager", scope: "mcp:write" });
   if (!auth.ok) return auth.response;
-  const t = (s: string) => traduzir(s, auth.idioma ?? "pt-BR");
+  const t = (s: string) => traduzir(s, auth.idioma ?? "en");
   const ceiling = await tetoDeEscritaDoToken(auth, "agenda_tipos", requestId);
   if (ceiling) return ceiling;
   const command = commandSchema.safeParse(await req.json().catch(() => null));
-  if (!command.success) return fail("validation_failed", t(command.error.issues[0]?.message ?? "corpo inválido"), 422, { requestId });
+  if (!command.success) return fail("validation_failed", t(command.error.issues[0]?.message ?? "invalid body"), 422, { requestId });
   const db = createAdminClient();
   // Doc 283 (A): o lugar (mesa, camarote, quadra) é o módulo `reservas_de_lugar`,
   // desligado de fábrica. Desligado, criar ou converter um recurso em lugar não
@@ -85,6 +85,6 @@ export async function POST(req: NextRequest): Promise<Response> {
     return ok(result, { requestId });
   } catch (error) {
     if (error instanceof ApiError) return fail(error.code, t(error.message), error.status, { requestId });
-    return fail("internal_error", t("Não foi possível salvar a configuração do serviço."), 500, { requestId });
+    return fail("internal_error", t("We couldn't save the service settings."), 500, { requestId });
   }
 }

@@ -54,7 +54,7 @@ const LEITURAS: Array<[string, (sql: string) => boolean]> = [
 ];
 
 const LINHA_DO_CONTATO = {
-  name: "Cliente", display_name: null, email: null, phone_number: "5511999999999", tags: [],
+  name: "Client", display_name: null, email: null, phone_number: "5511999999999", tags: [],
   is_blocked: false, is_personal: false, source: "whatsapp", consent: null, is_anonymized: false,
 };
 

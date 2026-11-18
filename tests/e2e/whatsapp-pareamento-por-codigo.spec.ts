@@ -128,21 +128,21 @@ test("o código aparece; expirar o QR sem parear libera a vaga e permite retomar
     await page.goto("/login");
     await page.getByLabel(/e-?mail/i).fill(email);
     await page.getByLabel(/senha/i).fill(password);
-    await page.getByRole("button", { name: "Entrar", exact: true }).click();
+    await page.getByRole("button", { name: "Log in", exact: true }).click();
     await page.waitForURL(/\/app(?:\/|$)/);
 
     await page.goto("/app/connections");
-    await page.getByRole("button", { name: "Reconectar" }).first().click();
+    await page.getByRole("button", { name: "Reconnect" }).first().click();
 
     const dialogo = page.getByRole("dialog");
-    await expect(dialogo.getByRole("group", { name: "Forma de conectar" })).toBeVisible({
+    await expect(dialogo.getByRole("group", { name: "Way to connect" })).toBeVisible({
       timeout: 30_000,
     });
-    await dialogo.getByRole("button", { name: "Conectar por código" }).click();
-    await dialogo.getByLabel("Telefone com código do país e DDD").fill("+55 (11) 99999-1234");
-    await dialogo.getByRole("button", { name: "Gerar código" }).click();
+    await dialogo.getByRole("button", { name: "Connect by code" }).click();
+    await dialogo.getByLabel("Phone number with country code and area code").fill("+55 (11) 99999-1234");
+    await dialogo.getByRole("button", { name: "Generate code" }).click();
 
-    await expect(dialogo.getByLabel("Código de pareamento")).toHaveText("ABCD-1234", {
+    await expect(dialogo.getByLabel("Pairing code")).toHaveText("ABCD-1234", {
       timeout: 30_000,
     });
     mkdirSync(EVIDENCIA, { recursive: true });
@@ -177,7 +177,7 @@ test("o código aparece; expirar o QR sem parear libera a vaga e permite retomar
     // Ninguém leu o código nem o QR. O evento entra pela rota real, não por
     // UPDATE da spec; arquivamento, contador e reativação passam pelo baseline.
     await dialogo.getByRole("button", { name: "QR Code", exact: true }).click();
-    const imagem = dialogo.getByAltText("QR Code para conectar WhatsApp");
+    const imagem = dialogo.getByAltText("QR code to connect WhatsApp");
     await expect(imagem).toBeVisible();
     await expect.poll(() => imagem.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
     await page.screenshot({ path: `${EVIDENCIA}/qr-aberto-sem-parear.png`, fullPage: true });
@@ -206,8 +206,8 @@ test("o código aparece; expirar o QR sem parear libera a vaga e permite retomar
     const listaAposExpirar = page.waitForResponse(r => new URL(r.url()).pathname === "/api/v1/channel-sessions" && r.request().method() === "GET");
     await page.goto("/app/connections");
     expect((await listaAposExpirar).status()).toBe(200);
-    await expect(page.getByText("Carregando conexões…", { exact: true })).toBeHidden();
-    await expect(page.getByRole("main").getByText("Conecte seu primeiro número de WhatsApp para começar a atender.", { exact: true })).toBeVisible();
+    await expect(page.getByText("Loading connections…", { exact: true })).toBeHidden();
+    await expect(page.getByRole("main").getByText("Connect your first WhatsApp number to start handling conversations.", { exact: true })).toBeVisible();
     await expect(page.getByText("Recepção", { exact: true })).toHaveCount(0);
     await page.screenshot({ path: `${EVIDENCIA}/expiracao-nao-deixa-canal-caido.png`, fullPage: true });
 
@@ -222,7 +222,7 @@ test("o código aparece; expirar o QR sem parear libera a vaga e permite retomar
     const listaAposRetomar = page.waitForResponse(r => new URL(r.url()).pathname === "/api/v1/channel-sessions" && r.request().method() === "GET");
     await page.reload();
     expect((await listaAposRetomar).status()).toBe(200);
-    await expect(page.getByText("Carregando conexões…", { exact: true })).toBeHidden();
+    await expect(page.getByText("Loading connections…", { exact: true })).toBeHidden();
     // O banner também nomeia Recepção; a prova precisa encontrar o card no main.
     await expect(page.getByRole("main").getByText("Recepção", { exact: true })).toBeVisible();
     await page.screenshot({ path: `${EVIDENCIA}/mesmo-canal-retomado.png`, fullPage: true });

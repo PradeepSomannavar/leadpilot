@@ -113,7 +113,7 @@ describe("ContactsTable — atalho de edição na linha (issue #2715)", () => {
     renderTabela();
     await user.click(screen.getByRole("button", { name: "Editar contato Web Speed" }));
     // O mesmo diálogo da ficha: título e campo de nome já com o valor da linha.
-    expect(await screen.findByText("Editar contato")).toBeInTheDocument();
+    expect(await screen.findByText("Edit contact")).toBeInTheDocument();
     expect(screen.getByDisplayValue("Web Speed")).toBeInTheDocument();
   });
 
@@ -122,13 +122,13 @@ describe("ContactsTable — atalho de edição na linha (issue #2715)", () => {
     renderTabela();
     const botaoEditar = () => screen.getByRole("button", { name: "Editar contato Web Speed" });
     await user.click(botaoEditar());
-    await screen.findByText("Editar contato");
+    await screen.findByText("Edit contact");
     await user.keyboard("{Escape}");
     await waitFor(() =>
-      expect(screen.queryByText("Editar contato")).not.toBeInTheDocument(),
+      expect(screen.queryByText("Edit contact")).not.toBeInTheDocument(),
     );
     await user.click(botaoEditar());
-    expect(await screen.findByText("Editar contato")).toBeInTheDocument();
+    expect(await screen.findByText("Edit contact")).toBeInTheDocument();
   });
 
   it("contato anonimizado não ganha o lápis, como na ficha; a linha comum segue tendo", () => {

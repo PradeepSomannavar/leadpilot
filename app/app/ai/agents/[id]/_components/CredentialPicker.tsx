@@ -28,11 +28,11 @@ interface Props {
 }
 
 export const STATUS_LABEL: Record<ReturnType<typeof credentialStatus>, string> = {
-  validated: "validada",
-  validating: "validando",
-  unvalidated: "não validada",
-  invalid: "inválida",
-  inactive: "inativa",
+  validated: "validated",
+  validating: "validating",
+  unvalidated: "not validated",
+  invalid: "invalid",
+  inactive: "inactive",
 };
 
 /**
@@ -61,10 +61,10 @@ export function CredentialPicker({
 
   return (
     <div className="space-y-1">
-      <Label htmlFor={id}>{t("Chave de acesso")}</Label>
+      <Label htmlFor={id}>{t("Access key")}</Label>
       <Select value={value || undefined} onValueChange={onChange} disabled={disabled}>
         <SelectTrigger id={id}>
-          <SelectValue placeholder={t("Escolha uma chave")} />
+          <SelectValue placeholder={t("Choose a key")} />
         </SelectTrigger>
         <SelectContent>
           {/*
@@ -75,7 +75,7 @@ export function CredentialPicker({
           */}
           {instalacaoTemChave ? (
             <SelectItem value={CHAVE_DA_INSTALACAO}>
-              {t("A chave desta instalação")} ({provider})
+              {t("This installation's key")} ({provider})
             </SelectItem>
           ) : null}
           {filtered.map((c) => {
@@ -88,7 +88,7 @@ export function CredentialPicker({
           })}
           {semOpcao ? (
             <SelectItem value="__none__" disabled>
-              {t("Nenhuma credencial")} {provider} {t("cadastrada")}
+              {t("No credential")} {provider} {t("added")}
             </SelectItem>
           ) : null}
         </SelectContent>
@@ -99,9 +99,9 @@ export function CredentialPicker({
             href="/app/ai/credentials"
             className="font-medium text-foreground underline underline-offset-4"
           >
-            {t("Cadastrar credencial")} {provider}
+            {t("Register credential")} {provider}
           </Link>{" "}
-          {t("na aba Credenciais.")}
+          {t("in the Credentials tab.")}
         </p>
       ) : null}
     </div>

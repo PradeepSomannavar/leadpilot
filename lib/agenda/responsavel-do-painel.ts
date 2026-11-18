@@ -51,9 +51,9 @@ export function resolverResponsavelDoPainel(entrada: {
     pessoas.find((p) => p.id === donoId) ??
     pessoas.find((p) => p.id === usuarioId) ??
     // Nunca "Você": sem lista da equipe, o nome de outra pessoa é desconhecido.
-    { id: donoId ?? "", nome: "Sem nome", trilha: 1 };
+    { id: donoId ?? "", nome: "No name", trilha: 1 };
 
-  return { ...pessoa, nome: pessoa.id === usuarioId ? "Você" : pessoa.nome };
+  return { ...pessoa, nome: pessoa.id === usuarioId ? "You" : pessoa.nome };
 }
 
 /**

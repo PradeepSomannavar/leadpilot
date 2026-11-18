@@ -134,7 +134,7 @@ export function decodificarCsv(bytes: ArrayBuffer | Uint8Array): { texto: string
   if ("binario" in decodificado) {
     return {
       erro:
-        "Este arquivo não parece ser um CSV de texto. No Excel use “Salvar como” → “CSV UTF-8 (delimitado por vírgulas)”.",
+        "This file doesn't look like a text CSV. In Excel, use “Save As” → “CSV UTF-8 (Comma delimited)”.",
     };
   }
   return decodificado;
@@ -317,7 +317,7 @@ export function mapHeader(
   const temIdentificador = indices.phone_number !== undefined || indices.email !== undefined;
   return {
     indices,
-    motivo: temIdentificador ? null : _t("cabeçalho sem coluna de telefone nem e-mail"),
+    motivo: temIdentificador ? null : _t("header has no phone or email column"),
   };
 }
 
@@ -415,7 +415,7 @@ export function mapLinha(
   const email = get("email");
   if (email !== "") {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      return { contato: {}, motivo: _t("e-mail inválido: ") + `"${email}"` };
+      return { contato: {}, motivo: _t("invalid email: ") + `"${email}"` };
     }
     contato.email = email;
   }
@@ -427,9 +427,9 @@ export function mapLinha(
       return {
         contato: {},
         motivo:
-          _t("telefone inválido: ") +
+          _t("invalid phone number: ") +
           `"${phoneRaw}"` +
-          _t(" (use o número com o código do país, por exemplo ") +
+          _t(" (use the number with the country code, for example ") +
           `${exemploDeTelefone})`,
       };
     }
@@ -437,7 +437,7 @@ export function mapLinha(
   }
 
   if (contato.phone_number === undefined && contato.email === undefined) {
-    return { contato: {}, motivo: _t("linha sem telefone nem e-mail") };
+    return { contato: {}, motivo: _t("row with no phone or email") };
   }
 
   // O documento é normalizado pelo PERFIL do país, e não por `replace(/\D/g,"")`:

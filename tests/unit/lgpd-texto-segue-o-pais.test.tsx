@@ -289,7 +289,7 @@ describe("alarme ao encarregado", () => {
       expect(subject).toMatch(/^\[Pedido de titular\] /);
       for (const corpo of [html, text])
         expect(corpo).toContain(
-          "Prazo interno do sistema, mais curto que o prazo legal (RGPD: um mês, art. 12.º, n.º 3).",
+          "System internal deadline, shorter than the legal deadline (GDPR: one month, Art. 12(3)).",
         );
     }
   });
@@ -307,7 +307,7 @@ describe("alarme ao encarregado", () => {
       const tudo = `${subject}\n${html}\n${text}`;
       expect(subject).toMatch(/^\[Apagamento da loja\] /);
       expect(tudo).not.toMatch(/Pedido de titular|RGPD|LGPD|13\.709/);
-      expect(text).toContain("Prazo interno do sistema.");
+      expect(text).toContain("System internal deadline.");
     }
   });
 
@@ -315,7 +315,7 @@ describe("alarme ao encarregado", () => {
     for (const { subject, html, text } of await alarmesPara("XI")) {
       const tudo = `${subject}\n${html}\n${text}`;
       expect(tudo).not.toMatch(/LGPD|13\.709|RGPD/);
-      expect(text).toContain("Prazo interno do sistema, mais curto que o prazo legal.");
+      expect(text).toContain("System internal deadline, shorter than the legal deadline.");
     }
   });
 });
@@ -400,7 +400,7 @@ describe("data.json e PDF de acesso", () => {
     const { cheio } = await dataJson("PT", "Europe/Lisbon");
     const tudo = pdfDe(cheio).join(" ").replace(/\s+/g, " ");
     expect(tudo).toContain("Direito exercido: RGPD art. 15.º (Regulamento (UE) 2016/679)");
-    expect(tudo).not.toContain("Base legal");
+    expect(tudo).not.toContain("Legal basis");
     // 12:34:56 UTC de 05/10 é 13:34:56 em Lisboa; em São Paulo seria 09:34:56.
     expect(tudo).toContain("13:34:56");
     expect(tudo).not.toContain("09:34:56");

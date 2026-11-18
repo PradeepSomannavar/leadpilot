@@ -125,7 +125,7 @@ describe("ler_documento — os três caminhos", () => {
     const db = bancoFalso({
       fonte: fonte({
         id: "b2",
-        name: "Política de troca",
+        name: "Exchange policy",
         source_metadata: { blob_path: `${ORG}/pol.md`, ext: "md" },
       }),
     });
@@ -145,7 +145,7 @@ describe("ler_documento — os três caminhos", () => {
     const db = bancoFalso({
       fonte: fonte({
         id: "c3",
-        name: "Conversas anteriores",
+        name: "Previous conversations",
         source_type: "conversations",
         active_kb_version_id: "v1",
         chunks_count: 5,
@@ -240,7 +240,7 @@ describe("#4133 — leitura_direta faz ZERO chamada a embedding", () => {
             rows: [
               {
                 id: "a1",
-                name: "Horários",
+                name: "Times",
                 source_type: "faq",
                 updated_at: "2026-11-01T00:00:00.000Z",
               },

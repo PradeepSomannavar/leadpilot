@@ -81,7 +81,7 @@ const entrada = (extra: Partial<EntradaDoFormulario> = {}): EntradaDoFormulario 
   username: "nao-responda@empresa.com",
   password: "",
   from_email: "nao-responda@empresa.com",
-  from_name: "Empresa",
+  from_name: "Business",
   ...extra,
 });
 

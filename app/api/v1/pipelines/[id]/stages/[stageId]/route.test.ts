@@ -48,11 +48,11 @@ describe("PATCH /api/v1/pipelines/[id]/stages/[stageId]", () => {
   it("sem auth → repassa a resposta do requireRole, sem escrever", async () => {
     vi.mocked(requireRole).mockResolvedValue({
       ok: false,
-      response: fail("forbidden_role", "Permissão insuficiente. Requer role >= manager.", 403, {}),
+      response: fail("forbidden_role", "Insufficient permission. Requires role >= manager.", 403, {}),
     });
     const db = makeDb({ stages: funil() });
     const { PATCH } = await import("./route");
-    const res = await PATCH(reqPatch({ name: "Orçamento" }), ctx());
+    const res = await PATCH(reqPatch({ name: "Budget" }), ctx());
     expect(res.status).toBe(403);
     expect(db.escritas).toEqual([]);
   });
@@ -65,7 +65,7 @@ describe("PATCH /api/v1/pipelines/[id]/stages/[stageId]", () => {
     authOk();
     makeDb({ stages: funil() });
     const { PATCH } = await import("./route");
-    await PATCH(reqPatch({ name: "Orçamento" }), ctx());
+    await PATCH(reqPatch({ name: "Budget" }), ctx());
     expect(vi.mocked(requireRole).mock.calls[0]?.[0]).toBe("manager");
   });
 
@@ -80,7 +80,7 @@ describe("PATCH /api/v1/pipelines/[id]/stages/[stageId]", () => {
       stages: funil().map((e) => ({ ...e, organization_id: OUTRA_ORG })),
     });
     const { PATCH } = await import("./route");
-    const res = await PATCH(reqPatch({ name: "Orçamento", is_won: true }), ctx());
+    const res = await PATCH(reqPatch({ name: "Budget", is_won: true }), ctx());
 
     expect(res.status).toBe(404);
     expect(db.escritas).toEqual([]);
@@ -94,7 +94,7 @@ describe("PATCH /api/v1/pipelines/[id]/stages/[stageId]", () => {
       stages: funil().map((e) => ({ ...e, organization_id: OUTRA_ORG })),
     });
     const { PATCH } = await import("./route");
-    const res = await PATCH(reqPatch({ name: "Orçamento" }), ctx());
+    const res = await PATCH(reqPatch({ name: "Budget" }), ctx());
 
     expect(res.status).toBe(404);
     expect(db.escritas).toEqual([]);
@@ -114,7 +114,7 @@ describe("PATCH /api/v1/pipelines/[id]/stages/[stageId]", () => {
       ],
     });
     const { PATCH } = await import("./route");
-    const res = await PATCH(reqPatch({ name: "Orçamento" }), ctx("x1"));
+    const res = await PATCH(reqPatch({ name: "Budget" }), ctx("x1"));
 
     expect(res.status).toBe(404);
     expect(db.escritas).toEqual([]);
@@ -172,11 +172,11 @@ describe("PATCH /api/v1/pipelines/[id]/stages/[stageId]", () => {
     authOk();
     const db = makeDb({ stages: funil() });
     const { PATCH } = await import("./route");
-    const res = await PATCH(reqPatch({ name: "Orçamento" }), ctx());
+    const res = await PATCH(reqPatch({ name: "Budget" }), ctx());
 
     expect(res.status).toBe(200);
     expect(db.escritas).toHaveLength(1);
-    expect(db.escritas[0]?.patch).toEqual(comAutoria({ name: "Orçamento" }));
+    expect(db.escritas[0]?.patch).toEqual(comAutoria({ name: "Budget" }));
     expect(db.escritas[0]?.filtros).toContainEqual(["id", "e2"]);
     expect(db.escritas[0]?.filtros).toContainEqual(["organization_id", ORG_ID]);
     expect(db.escritas[0]?.filtros).toContainEqual(["pipeline_id", PIPE]);
@@ -185,14 +185,14 @@ describe("PATCH /api/v1/pipelines/[id]/stages/[stageId]", () => {
     expect(db.escritas[0]?.patch).not.toHaveProperty("slug");
 
     const body = (await res.json()) as { data: { etapas: Array<{ id: string; name: string }> } };
-    expect(body.data.etapas.find((e) => e.id === "e2")?.name).toBe("Orçamento");
+    expect(body.data.etapas.find((e) => e.id === "e2")?.name).toBe("Budget");
   });
 
   it("nome já usado por outra etapa → 422 com a mensagem da regra, e nenhuma escrita", async () => {
     authOk();
     const db = makeDb({ stages: funil() });
     const { PATCH } = await import("./route");
-    const res = await PATCH(reqPatch({ name: "Novo" }), ctx());
+    const res = await PATCH(reqPatch({ name: "New" }), ctx());
 
     expect(res.status).toBe(422);
     const body = (await res.json()) as { error: { message: string } };
@@ -330,8 +330,8 @@ describe("PATCH /api/v1/pipelines/[id]/stages/[stageId]", () => {
     // JSON e a coluna é NOT NULL — 23502 cru. Recusa antes de tocar o banco.
     const db = makeDb({
       stages: [
-        etapa({ id: "e1", name: "Novo", slug: "novo", position: 1000 }),
-        etapa({ id: "e2", name: "Proposta", slug: "proposta", position: 2000 }),
+        etapa({ id: "e1", name: "New", slug: "novo", position: 1000 }),
+        etapa({ id: "e2", name: "Proposal", slug: "proposta", position: 2000 }),
         etapa({ id: "e5", name: "Empate", slug: "empate", position: 1000 }),
       ],
     });
@@ -346,18 +346,18 @@ describe("PATCH /api/v1/pipelines/[id]/stages/[stageId]", () => {
     authOk();
     const db = makeDb({ stages: funil() });
     const { PATCH } = await import("./route");
-    const res = await PATCH(reqPatch({ name: "Orçamento", depois_de: "e3" }), ctx());
+    const res = await PATCH(reqPatch({ name: "Budget", depois_de: "e3" }), ctx());
 
     expect(res.status).toBe(200);
     expect(db.escritas).toHaveLength(1);
-    expect(db.escritas[0]?.patch).toEqual(comAutoria({ name: "Orçamento", position: 3500 }));
+    expect(db.escritas[0]?.patch).toEqual(comAutoria({ name: "Budget", position: 3500 }));
   });
 
   it("renomear junto com a marcação → o nome viaja no update do alvo, não num terceiro", async () => {
     authOk();
     const db = makeDb({ stages: funil() });
     const { PATCH } = await import("./route");
-    const res = await PATCH(reqPatch({ name: "Fechado", is_won: true }), ctx());
+    const res = await PATCH(reqPatch({ name: "Closed", is_won: true }), ctx());
 
     expect(res.status).toBe(200);
     // Um terceiro UPDATE no mesmo alvo seria uma segunda ida ao banco sem
@@ -365,7 +365,7 @@ describe("PATCH /api/v1/pipelines/[id]/stages/[stageId]", () => {
     // etapa de ganho gravada.
     expect(db.escritas.map((e) => [e.filtros.find(([c]) => c === "id")?.[1], e.patch])).toEqual([
       ["e3", comAutoria({ is_won: false })],
-      ["e2", comAutoria({ is_won: true, name: "Fechado" })],
+      ["e2", comAutoria({ is_won: true, name: "Closed" })],
     ]);
   });
 
@@ -373,7 +373,7 @@ describe("PATCH /api/v1/pipelines/[id]/stages/[stageId]", () => {
     authOk();
     makeDb({ stages: funil() });
     const { PATCH } = await import("./route");
-    await PATCH(reqPatch({ name: "Orçamento" }), ctx());
+    await PATCH(reqPatch({ name: "Budget" }), ctx());
 
     expect(vi.mocked(audit)).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -418,7 +418,7 @@ describe("PATCH /api/v1/pipelines/[id]/stages/[stageId]", () => {
       writeError: () => ({ code: "08006", message: "connection failure" }),
     });
     const { PATCH } = await import("./route");
-    const res = await PATCH(reqPatch({ name: "Orçamento" }), ctx());
+    const res = await PATCH(reqPatch({ name: "Budget" }), ctx());
     expect(res.status).toBe(500);
   });
 });

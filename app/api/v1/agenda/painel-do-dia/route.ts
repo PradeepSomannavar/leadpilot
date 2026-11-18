@@ -63,7 +63,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     dia: req.nextUrl.searchParams.get("dia") ?? undefined,
   });
   if (!parsed.success) {
-    return fail("validation_failed", t("Consulta inválida."), 422, {
+    return fail("validation_failed", t("Invalid query."), 422, {
       details: parsed.error.flatten().fieldErrors as Record<string, unknown>,
       requestId,
     });

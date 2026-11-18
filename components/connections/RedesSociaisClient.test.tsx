@@ -52,9 +52,9 @@ it("shows connected networks and offers inbox only where implemented", async () 
   h.post.mockResolvedValue({ data: { channel_id: "c" } });
   mount();
   await screen.findByText("brand");
-  expect(screen.getAllByRole("button", { name: "Receber no atendimento" })).toHaveLength(1);
+  expect(screen.getAllByRole("button", { name: "Receive in support" })).toHaveLength(1);
   expect(h.post).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button", { name: "Receber no atendimento" }));
+  fireEvent.click(screen.getByRole("button", { name: "Receive in support" }));
   await screen.findByText("person");
   expect(h.post).toHaveBeenCalledWith("/api/v1/channels/social", {
     action: "inbox",
@@ -86,9 +86,9 @@ it("asks before removing an account from support and keeps it linked", async () 
   });
   h.post.mockResolvedValue({ data: { channel_id: "c", account_removed: false } });
   mount();
-  fireEvent.click(await screen.findByRole("button", { name: "Remover do atendimento" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Remove from support" }));
   expect(h.post).not.toHaveBeenCalled();
-  fireEvent.click(await screen.findByRole("button", { name: "Remover" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
   await vi.waitFor(() =>
     expect(h.post).toHaveBeenCalledWith("/api/v1/channels/social", {
       action: "disconnect",
@@ -111,9 +111,9 @@ it("shows orphaned channels and removes them through the disconnect action, whic
   });
   h.post.mockResolvedValue({ data: { channel_id: "ch-orfa", account_removed: false } });
   mount();
-  await screen.findByText("Canais sem conta no perfil");
-  fireEvent.click(screen.getByRole("button", { name: "Excluir" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Excluir canal" }));
+  await screen.findByText("Channels without an account in the profile");
+  fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Delete channel" }));
   await vi.waitFor(() =>
     expect(h.post).toHaveBeenCalledWith("/api/v1/channels/social", {
       action: "disconnect",
@@ -136,9 +136,9 @@ it("asks before unlinking the profile and posts unlink on confirm", async () => 
   });
   h.post.mockResolvedValue({ data: { desvinculado: true } });
   mount();
-  fireEvent.click(await screen.findByRole("button", { name: "Desvincular perfil" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Unlink profile" }));
   expect(h.post).not.toHaveBeenCalled();
-  await screen.findByText("Desvincular o perfil?");
+  await screen.findByText("Unlink the profile?");
   fireEvent.click(screen.getByRole("button", { name: /^Desvincular$/ }));
   await vi.waitFor(() =>
     expect(h.post).toHaveBeenCalledWith("/api/v1/channels/social", { action: "unlink" }),
@@ -190,7 +190,7 @@ it("ressincroniza o webhook do canal social pela origem atual, sem desconectar",
   });
   h.post.mockResolvedValue({ data: { channel_id: "c", resynced: true } });
   mount();
-  fireEvent.click(await screen.findByRole("button", { name: "Ressincronizar webhook" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Resync webhook" }));
   await vi.waitFor(() =>
     expect(h.post).toHaveBeenCalledWith("/api/v1/channels/social", {
       action: "resync",

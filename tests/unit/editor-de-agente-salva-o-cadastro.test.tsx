@@ -627,7 +627,7 @@ describe("editor de agente — quando falar: o cliente pede (#4345)", () => {
   it("a versão gravada com o modo novo mostra a opção no seletor", () => {
     const container = abrirComVoz("quando_pede");
     expect(container.querySelector("#voz_quando")).toHaveTextContent(
-      "Quando o cliente mandar ou pedir áudio",
+      "When the customer sends or asks for audio",
     );
   });
 

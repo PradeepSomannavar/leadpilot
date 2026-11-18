@@ -144,7 +144,7 @@ async function main(): Promise<void> {
     await cardCtrl.waitFor({ state: "visible", timeout: 10_000 });
     const temBotao = await cardCtrl.getByRole("button", { name: /^(Aprovar|Ignorar):/ }).count();
     const texto = (await cardCtrl.textContent()) ?? "";
-    semSlotVazio = temBotao === 0 && !texto.includes("Propõe:");
+    semSlotVazio = temBotao === 0 && !texto.includes("Proposes:");
     console.info(`14. card sem proposta fica no estado normal: ${semSlotVazio}`);
   }
 

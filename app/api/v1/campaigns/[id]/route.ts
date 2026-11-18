@@ -81,7 +81,7 @@ export async function PATCH(
 
   const parsed = editarCampanhaSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return fail("validation_failed", t("Dados inválidos."), 422, {
+    return fail("validation_failed", t("Invalid data."), 422, {
       requestId,
       details: parsed.error.flatten().fieldErrors as Record<string, unknown>,
     });
@@ -278,7 +278,7 @@ export async function PATCH(
     if (campanha.provider_broadcast_id && velocidade.velocidade !== campanha.velocidade) {
       return fail(
         "campanha_transmissao_entregue",
-        t("A lista já foi entregue ao provedor por broadcast. Para parar o envio, cancele a campanha."),
+        t("The list has already been delivered to the provider by broadcast. To stop sending, cancel the campaign."),
         409,
         { requestId },
       );

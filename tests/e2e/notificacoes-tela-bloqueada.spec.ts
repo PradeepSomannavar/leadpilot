@@ -34,7 +34,7 @@ async function loginComoAtendente(page: Page): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(creds.users.agent!.email);
   await page.locator("#password").fill(creds.password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app/, { timeout: 60_000 });
 }
 
@@ -52,7 +52,7 @@ test.describe("Notificações — o que aparece com o celular bloqueado", () => 
       await expect(page.getByTestId("tela-bloqueada-oculto")).toBeEnabled();
 
       await page.getByTestId("tela-bloqueada-oculto").check();
-      await expect(page.getByText("Salvo", { exact: true })).toBeVisible();
+      await expect(page.getByText("Saved", { exact: true })).toBeVisible();
 
       await page.reload();
       await expect(page.getByTestId("tela-bloqueada-oculto")).toBeChecked();
@@ -62,7 +62,7 @@ test.describe("Notificações — o que aparece com o celular bloqueado", () => 
       const padrao = page.getByTestId("tela-bloqueada-nome");
       if (!(await padrao.isChecked())) {
         await padrao.check();
-        await expect(page.getByText("Salvo", { exact: true }).first()).toBeVisible();
+        await expect(page.getByText("Saved", { exact: true }).first()).toBeVisible();
       }
     }
   });
@@ -75,7 +75,7 @@ test.describe("Notificações — o que aparece com o celular bloqueado", () => 
     for (const opcao of ["oculto", "nome", "nome_e_previa"]) {
       await expect(page.getByTestId(`tela-bloqueada-${opcao}`)).toBeDisabled();
     }
-    await expect(page.getByText("Quem decide é um administrador.")).toBeVisible();
+    await expect(page.getByText("An administrator decides.")).toBeVisible();
     await captura(page, "02-atendente-so-le");
   });
 });

@@ -125,11 +125,11 @@ function payloadComMencoes(lids: string[]): Parameters<typeof mencoesDoGrupo>[0]
     id: "false_5511999990000-1600000000@g.us_ABC",
     from: GRUPO,
     type: "chat",
-    body: "Oi!",
+    body: "Hi!",
     _data: {
       message: {
         extendedTextMessage: {
-          text: "Oi!",
+          text: "Hi!",
           contextInfo: { mentionedJid: lids.map((lid) => `${lid}@lid`) },
         },
       },

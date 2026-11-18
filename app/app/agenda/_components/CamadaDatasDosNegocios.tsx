@@ -316,11 +316,11 @@ export function CamadaDatasDosNegocios({ funis, janela, escolhaInicial, aoEscolh
                 : "text-text-muted hover:bg-surface-elevated hover:text-text",
             )}
           >
-            {t("Datas dos negócios")}
+            {t("Deal dates")}
           </button>
           {ligada ? (
             <span className="text-xs text-text-muted">
-              {t("Só leitura: para mudar a data, abra o negócio.")}
+              {t("Read-only: to change the date, open the deal.")}
             </span>
           ) : null}
         </div>
@@ -340,7 +340,7 @@ export function CamadaDatasDosNegocios({ funis, janela, escolhaInicial, aoEscolh
               }}
             >
               <SelectTrigger
-                aria-label={t("Funil das datas")}
+                aria-label={t("Dates pipeline")}
                 data-testid="camada-datas-funil"
                 className="h-9 w-auto text-xs"
               >
@@ -367,11 +367,11 @@ export function CamadaDatasDosNegocios({ funis, janela, escolhaInicial, aoEscolh
               }}
             >
               <SelectTrigger
-                aria-label={t("Campo de data do negócio")}
+                aria-label={t("Deal date field")}
                 data-testid="camada-datas-campo"
                 className="h-9 w-auto text-xs"
               >
-                <SelectValue placeholder={t("Escolha o campo de data")} />
+                <SelectValue placeholder={t("Choose the date field")} />
               </SelectTrigger>
               <SelectContent>
                 {campos.map((c) => (
@@ -390,14 +390,14 @@ export function CamadaDatasDosNegocios({ funis, janela, escolhaInicial, aoEscolh
                 }
               >
                 <SelectTrigger
-                  aria-label={t("Segundo campo de data")}
+                  aria-label={t("Second date field")}
                   data-testid="camada-datas-campo-fim"
                   className="h-9 w-auto text-xs"
                 >
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={SEM_SEGUNDO_CAMPO}>{t("Sem segundo campo")}</SelectItem>
+                  <SelectItem value={SEM_SEGUNDO_CAMPO}>{t("No second field")}</SelectItem>
                   {campos
                     .filter((c) => c.key !== campo)
                     .map((c) => (
@@ -424,26 +424,26 @@ export function CamadaDatasDosNegocios({ funis, janela, escolhaInicial, aoEscolh
           */}
           {erro === "campo_nao_e_data" ? (
             <p data-testid="camada-datas-erro" className="text-xs text-text-muted">
-              {t("Este campo de data não existe mais neste funil.")}
+              {t("This date field no longer exists in this pipeline.")}
             </p>
           ) : erro === "data_de_calendario_invalida" ? (
             <p data-testid="camada-datas-erro" className="text-xs text-text-muted">
-              {t("A data do período não existe no calendário.")}
+              {t("The period date doesn't exist on the calendar.")}
             </p>
           ) : erro === "geral" ? (
             <p data-testid="camada-datas-erro" className="text-xs text-danger">
-              {t("Não foi possível carregar as datas dos negócios.")}
+              {t("We couldn't load the deal dates.")}
             </p>
           ) : null}
           {!campo ? (
             <p data-testid="camada-datas-aviso" className="text-xs text-text-muted">
-              {t("Escolha o campo de data para ver os negócios na agenda.")}
+              {t("Choose the date field to see the deals on the calendar.")}
             </p>
           ) : erro ? null : carregando && itens === null ? (
-            <p className="text-xs text-text-muted">{t("Carregando…")}</p>
+            <p className="text-xs text-text-muted">{t("Loading…")}</p>
           ) : porDia.size === 0 ? (
             <p data-testid="camada-datas-vazio" className="text-xs text-text-muted">
-              {t("Nenhum negócio com esse campo de data neste período.")}
+              {t("No deals with that date field in this period.")}
             </p>
           ) : (
             <ul className="flex flex-col gap-2">
@@ -484,7 +484,7 @@ export function CamadaDatasDosNegocios({ funis, janela, escolhaInicial, aoEscolh
           )}
           {truncado ? (
             <p data-testid="camada-datas-truncado" className="mt-2 text-xs text-text-muted">
-              {t("Há mais negócios do que cabe aqui. Estreite o período ou o funil.")}
+              {t("There are more deals than fit here. Narrow the period or the pipeline.")}
             </p>
           ) : null}
         </div>

@@ -319,7 +319,7 @@ async function resolverAviso(admin: ReturnType<typeof createAdminClient>, fonte:
 async function handler(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   if (!autorizaCron(req)) {
-    return fail("unauthorized", "cron secret ausente ou inválido", 401, { requestId });
+    return fail("unauthorized", "cron secret missing or invalid", 401, { requestId });
   }
 
   // ─── O PORTÃO, ANTES DE QUALQUER LEITURA ──────────────────────────────────

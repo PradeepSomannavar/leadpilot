@@ -115,9 +115,9 @@ function renderComposer(props: Partial<ComponentProps<typeof Composer>> = {}) {
 }
 
 /** O bloco, pelo rótulo que a própria issue cita. */
-const bloco = () => screen.queryByLabelText("Assistência do agente");
+const bloco = () => screen.queryByLabelText("Agent assistance");
 /** O botão de ícone do compositor (e o de texto do bloco, quando ele existe). */
-const botoesDeSugerir = () => screen.queryAllByRole("button", { name: "Sugerir resposta" });
+const botoesDeSugerir = () => screen.queryAllByRole("button", { name: "Suggest reply" });
 
 beforeEach(() => {
   deps.get.mockReset();
@@ -130,11 +130,11 @@ describe("a faixa da assistência só existe com rascunho (issue #3027)", () => 
     comRascunhos([]);
     renderComposer();
 
-    expect(await screen.findByLabelText("Sugerir resposta")).toBeTruthy();
+    expect(await screen.findByLabelText("Suggest reply")).toBeTruthy();
 
     expect(bloco(), "o bloco 'Assistência do agente' está ocupando faixa sem rascunho").toBeNull();
-    expect(screen.queryByText("Assistência do agente")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Aprovar e enviar" })).toBeNull();
+    expect(screen.queryByText("Agent assistance")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Approve and send" })).toBeNull();
     expect(botoesDeSugerir()).toHaveLength(1);
   });
 
@@ -142,11 +142,11 @@ describe("a faixa da assistência só existe com rascunho (issue #3027)", () => 
     comRascunhos([rascunho({ status: "pending" })]);
     renderComposer();
 
-    expect(await screen.findByText("Sugestão para revisar")).toBeTruthy();
+    expect(await screen.findByText("Suggestion to review")).toBeTruthy();
     expect(bloco()).toBeTruthy();
-    expect(screen.getByLabelText("Resposta sugerida")).toHaveValue("Oi, tudo bem?");
-    expect(screen.getByRole("button", { name: "Aprovar e enviar" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Rejeitar" })).toBeTruthy();
+    expect(screen.getByLabelText("Suggested reply")).toHaveValue("Oi, tudo bem?");
+    expect(screen.getByRole("button", { name: "Approve and send" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Reject" })).toBeTruthy();
     // Um só: o do bloco — o ícone do compositor saiu de cena.
     expect(botoesDeSugerir()).toHaveLength(1);
   });
@@ -155,14 +155,14 @@ describe("a faixa da assistência só existe com rascunho (issue #3027)", () => 
     comRascunhos([rascunho({ status: "generating", original_body: null })]);
     const primeira = renderComposer();
 
-    expect(await screen.findByText("Preparando sugestão…")).toBeTruthy();
+    expect(await screen.findByText("Preparing suggestion…")).toBeTruthy();
     expect(bloco()).toBeTruthy();
     primeira.unmount();
 
     comRascunhos([rascunho({ status: "approved" })]);
     renderComposer();
 
-    expect(await screen.findByText("Resposta aprovada: aguardando envio")).toBeTruthy();
+    expect(await screen.findByText("Reply approved: waiting to send")).toBeTruthy();
     expect(bloco()).toBeTruthy();
     expect(botoesDeSugerir()).toHaveLength(1);
   });
@@ -172,9 +172,9 @@ describe("a faixa da assistência só existe com rascunho (issue #3027)", () => 
       comRascunhos([rascunho({ status })]);
       const { unmount } = renderComposer();
 
-      expect(await screen.findByLabelText("Sugerir resposta")).toBeTruthy();
+      expect(await screen.findByLabelText("Suggest reply")).toBeTruthy();
       expect(bloco(), `com status ${status} o bloco continuou na tela`).toBeNull();
-      expect(screen.queryByText("Assistência do agente")).toBeNull();
+      expect(screen.queryByText("Agent assistance")).toBeNull();
       expect(botoesDeSugerir()).toHaveLength(1);
       unmount();
     }
@@ -190,17 +190,17 @@ describe("a faixa da assistência só existe com rascunho (issue #3027)", () => 
     expect(botoesDeSugerir()).toHaveLength(0);
     expect(deps.get).not.toHaveBeenCalled();
 
-    await userEvent.click(screen.getByText("Responder"));
+    await userEvent.click(screen.getByText("Reply"));
     // Voltando para resposta, com um rascunho no servidor, o bloco aparece.
-    expect(await screen.findByText("Sugestão para revisar")).toBeTruthy();
+    expect(await screen.findByText("Suggestion to review")).toBeTruthy();
     expect(bloco()).toBeTruthy();
   });
 
   it("⭐ compositor bloqueado não consulta rascunho (só leitura recebe 403 no GET)", async () => {
     comRascunhos([rascunho()]);
-    renderComposer({ blockedReason: "Acompanhamento somente leitura" });
+    renderComposer({ blockedReason: "Read-only follow-up" });
 
-    expect(await screen.findByText("Acompanhamento somente leitura")).toBeTruthy();
+    expect(await screen.findByText("Read-only follow-up")).toBeTruthy();
     // Antes do #3027 a consulta morava no painel, que o aviso de bloqueio nem
     // deixava montar. Subindo para o compositor, ela não pode sair por conta
     // própria: o suporte somente leitura recebia 403 a cada 4s
@@ -213,7 +213,7 @@ describe("a faixa da assistência só existe com rascunho (issue #3027)", () => 
     deps.post.mockResolvedValue({ data: { draft: "texto gerado" } });
     renderComposer();
 
-    const icone = await screen.findByLabelText("Sugerir resposta");
+    const icone = await screen.findByLabelText("Suggest reply");
     // O bloco NÃO existe antes do clique: se existisse, este caso passaria sem
     // que a montagem do bloco dependesse do rascunho (foi o que a sabotagem de
     // 21/10/2026 mostrou — com o painel montado sempre, este caso ficava verde).
@@ -225,8 +225,8 @@ describe("a faixa da assistência só existe com rascunho (issue #3027)", () => 
     await waitFor(() =>
       expect(deps.post).toHaveBeenCalledWith("/api/v1/conversations/conv-1/draft-reply", {}),
     );
-    expect(await screen.findByText("Sugestão para revisar")).toBeTruthy();
-    expect(screen.getByLabelText("Resposta sugerida")).toHaveValue("Sugestão do agente");
+    expect(await screen.findByText("Suggestion to review")).toBeTruthy();
+    expect(screen.getByLabelText("Suggested reply")).toHaveValue("Sugestão do agente");
     expect(botoesDeSugerir()).toHaveLength(1);
   });
 
@@ -235,17 +235,17 @@ describe("a faixa da assistência só existe com rascunho (issue #3027)", () => 
     deps.post.mockResolvedValue({ data: {} });
     renderComposer();
 
-    await screen.findByText("Sugestão para revisar");
+    await screen.findByText("Suggestion to review");
     // O servidor passa a responder com a sugestão DESCARTADA, como no fluxo real.
     comRascunhos([rascunho({ status: "dismissed" })]);
-    await userEvent.click(screen.getByRole("button", { name: "Rejeitar" }));
+    await userEvent.click(screen.getByRole("button", { name: "Reject" }));
 
     await waitFor(() =>
       expect(deps.toastSuccess).toHaveBeenCalledWith(
-        "Sugestão rejeitada. O feedback será usado na próxima sugestão.",
+        "Suggestion rejected. Your feedback will be used for the next suggestion.",
       ),
     );
-    expect(await screen.findByLabelText("Sugerir resposta")).toBeTruthy();
+    expect(await screen.findByLabelText("Suggest reply")).toBeTruthy();
     expect(bloco()).toBeNull();
     // A decisão foi o MESMO POST do bloco, com a revisão e o feedback — o
     // caminho não ganhou uma segunda rota ao trocar de superfície.

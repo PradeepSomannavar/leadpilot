@@ -38,15 +38,15 @@ export function AnuncioDoContato({
     return Number.isNaN(d.getTime()) ? null : format(d, "dd/MM/yyyy HH:mm", { locale: localeDaData });
   };
   const nomes = [
-    [t("Campanha"), hierarquia.data?.campaign_name],
-    [t("Conjunto"), hierarquia.data?.adset_name],
-    [t("Anúncio"), hierarquia.data?.ad_name],
+    [t("Campaign"), hierarquia.data?.campaign_name],
+    [t("Ad set"), hierarquia.data?.adset_name],
+    [t("Ad"), hierarquia.data?.ad_name],
   ].filter((par): par is [string, string] => typeof par[1] === "string" && par[1].trim() !== "");
 
   return (
     <section data-testid="inbox-anuncio">
       <h3 className="text-xs font-semibold text-text">
-        {origem ? t("Anúncio de origem") : t("Anúncio")}
+        {origem ? t("Source ad") : t("Ad")}
       </h3>
       {origem && (
         <div className="mt-2 space-y-1.5">
@@ -63,7 +63,7 @@ export function AnuncioDoContato({
           )}
           {quando(origem.capturado_em) && (
             <p className="text-[11px] text-muted-foreground">
-              {t("Clicou em {data}").replace("{data}", quando(origem.capturado_em)!)}
+              {t("Clicked on {data}").replace("{data}", quando(origem.capturado_em)!)}
             </p>
           )}
         </div>
@@ -71,12 +71,12 @@ export function AnuncioDoContato({
       {recente && (
         <div className="mt-3 space-y-1.5">
           {origem && (
-            <div className="text-[11px] font-medium text-muted-foreground">{t("Voltou por outro anúncio")}</div>
+            <div className="text-[11px] font-medium text-muted-foreground">{t("Came back through another ad")}</div>
           )}
           <AnuncioCard anuncio={recente} />
           {quando(recente.recebido_em) && (
             <p className="text-[11px] text-muted-foreground">
-              {t("Clicou em {data}").replace("{data}", quando(recente.recebido_em)!)}
+              {t("Clicked on {data}").replace("{data}", quando(recente.recebido_em)!)}
             </p>
           )}
         </div>

@@ -37,7 +37,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const corpo = await lerCorpoComTeto(req, TAMANHO_MAXIMO + 64 * 1024, {
     requestId,
     idioma: authz.user.idioma,
-    acimaDoTeto: t("O arquivo passa de 5 MB."),
+    acimaDoTeto: t("The file is over 5 MB."),
   });
   if (!corpo.ok) return corpo.response;
 
@@ -45,19 +45,19 @@ export async function POST(req: NextRequest): Promise<Response> {
   try {
     form = await corpo.corpo.formData();
   } catch {
-    return fail("invalid_request", t("Falha ao processar o envio do arquivo."), 400, { requestId });
+    return fail("invalid_request", t("Failed to process the file upload."), 400, { requestId });
   }
   const arquivo = form.get("file");
-  if (!(arquivo instanceof File)) return fail("invalid_request", t("Nenhum arquivo foi enviado."), 400, { requestId });
-  if (arquivo.size > TAMANHO_MAXIMO) return fail("payload_too_large", t("O arquivo passa de 5 MB."), 413, { requestId });
+  if (!(arquivo instanceof File)) return fail("invalid_request", t("No file was sent."), 400, { requestId });
+  if (arquivo.size > TAMANHO_MAXIMO) return fail("payload_too_large", t("The file is over 5 MB."), 413, { requestId });
 
   const extensaoBruta = arquivo.name.split(".").pop()?.toLowerCase() ?? "";
   if (extensaoBruta === "docx" || extensaoBruta === "doc") {
-    return fail("unsupported_media_type", t("Não leio Word diretamente — no Word use \"Salvar como\" → PDF e envie o PDF."), 415, { requestId });
+    return fail("unsupported_media_type", t("I can't read Word files directly — in Word use \"Save as\" → PDF and send the PDF."), 415, { requestId });
   }
   const extensao = resolverExtensao(arquivo.name, arquivo.type);
   if (extensao !== "pdf" && extensao !== "md" && extensao !== "txt") {
-    return fail("unsupported_media_type", t("Envie a proposta em PDF, Markdown (.md) ou texto (.txt)."), 415, { requestId });
+    return fail("unsupported_media_type", t("Send the proposal as PDF, Markdown (.md) or text (.txt)."), 415, { requestId });
   }
 
   const buffer = Buffer.from(await arquivo.arrayBuffer());
@@ -66,12 +66,12 @@ export async function POST(req: NextRequest): Promise<Response> {
     texto = extensao === "pdf" ? await extractPdfText(buffer) : extractMarkdownText(buffer);
   } catch (erro) {
     if (erro instanceof PdfExtractError) {
-      return fail("validation_failed", t("Não encontrei texto neste arquivo. Se for um PDF escaneado, exporte a proposta original como PDF com texto."), 422, { requestId });
+      return fail("validation_failed", t("I couldn't find any text in this file. If it's a scanned PDF, export the original proposal as a PDF with text."), 422, { requestId });
     }
-    return fail("validation_failed", t("Não consegui ler este arquivo."), 422, { requestId });
+    return fail("validation_failed", t("I couldn't read this file."), 422, { requestId });
   }
   if (texto.trim().length < 50) {
-    return fail("validation_failed", t("Não encontrei texto neste arquivo. Se for um PDF escaneado, exporte a proposta original como PDF com texto."), 422, { requestId });
+    return fail("validation_failed", t("I couldn't find any text in this file. If it's a scanned PDF, export the original proposal as a PDF with text."), 422, { requestId });
   }
 
   try {

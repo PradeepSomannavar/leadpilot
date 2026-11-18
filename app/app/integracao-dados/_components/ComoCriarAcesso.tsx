@@ -18,41 +18,41 @@ export function ComoCriarAcesso({ motor }: { motor: "postgres" | "mysql" }) {
     <details className="group rounded-md border border-border bg-surface p-4" data-testid="como-criar-acesso">
       <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-medium">
         <Info size={16} aria-hidden className="text-accent" />
-        {t("Como criar um acesso só de leitura (guia rápido)")}
+        {t("How to create read-only access (quick guide)")}
       </summary>
       <div className="mt-3 space-y-3 text-sm text-text-muted">
         <p>
           {t(
-            "Quem administra o banco de dados do cliente executa estes comandos nele. O CRM só precisa de um acesso que leia o que você quiser mostrar ao assistente, e nada além disso.",
+            "Whoever manages the customer's database runs these commands on it. The CRM only needs access that reads what you want to show the assistant, and nothing more.",
           )}
         </p>
         <ol className="list-decimal space-y-3 pl-5">
           <li>
-            <p>{t("Crie um usuário novo. Troque a senha por uma forte, que você não use em nenhum outro lugar.")}</p>
+            <p>{t("Create a new user. Replace the password with a strong one that you don't use anywhere else.")}</p>
             <pre className="mt-2 overflow-x-auto rounded-md border border-border bg-surface p-3 text-xs text-text select-all">
               {SQL_MYSQL_CRIAR_USUARIO}
             </pre>
             <p className="mt-1 text-xs">
-              {t("Se você souber o endereço (IP) do servidor do CRM, troque o % por ele: assim só esse servidor consegue entrar.")}
+              {t("If you know the CRM server's address (IP), replace the % with it: that way only that server can connect.")}
             </p>
           </li>
           <li>
             <p>
               {t(
-                "Crie uma view (uma tabela virtual) só com as colunas que o assistente pode ver, e libere somente ela. Troque os nomes em MAIÚSCULAS pelos do seu banco.",
+                "Create a view (a virtual table) with only the columns the assistant can see, and allow only that. Replace the names in CAPITALS with the ones in your database.",
               )}
             </p>
             <pre className="mt-2 overflow-x-auto rounded-md border border-border bg-surface p-3 text-xs text-text select-all">
               {SQL_MYSQL_CRIAR_E_LIBERAR_VIEW}
             </pre>
             <p className="mt-1 text-xs">
-              {t("Não libere o banco inteiro: é assim que tabelas como a de senhas ficam de fora.")}
+              {t("Don't allow the whole database: that's how tables like the passwords one stay out.")}
             </p>
           </li>
           <li>
             <p>
               {t(
-                "Volte aqui, conecte com esse usuário, clique em Testar e, na conexão criada, marque a view em «O que o assistente pode ver».",
+                "Come back here, connect with that user, click Test and, on the created connection, check the view in «What the assistant can see».",
               )}
             </p>
           </li>

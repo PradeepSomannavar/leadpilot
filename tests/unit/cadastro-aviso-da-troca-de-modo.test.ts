@@ -65,11 +65,11 @@ import { disableSignupEsperado } from "@/lib/auth/aviso-da-troca-de-modo";
 
 import Page from "@/app/admin/(protected)/cadastro/page";
 
-const TITULO = "A troca de modo ainda não chegou ao servidor.";
+const TITULO = "The mode change hasn't reached the server yet.";
 const FRASE_DA_ISSUE =
   /A troca só vale para o cadastro direto depois da próxima atualização do servidor/;
 const COMANDO = "bash hostgator-setup-kit/update.sh";
-const CHAVE_DO_ROTULO = "Quem pode criar uma conta nesta instalação.";
+const CHAVE_DO_ROTULO = "Who can create an account on this installation.";
 
 /** Abre a tela e mostra que ela ABRIU — sem isto, "sem aviso" seria verde com a página fora. */
 async function abrirTela() {

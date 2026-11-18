@@ -35,7 +35,7 @@ let gravado: Record<string, unknown> | null;
 const linha = {
   id: AGENT,
   organization_id: ORG,
-  name: "Atendente",
+  name: "Agent",
   description: null,
   model: "anthropic/claude-sonnet-4-6",
   system_prompt: "Você é a atendente da loja. Responda com clareza.",

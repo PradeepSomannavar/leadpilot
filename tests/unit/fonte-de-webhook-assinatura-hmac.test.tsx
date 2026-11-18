@@ -108,10 +108,10 @@ describe("fonte de webhook — assinatura (HMAC)", () => {
   it("sem assinatura: badge Desligada e só o botão de gerar", () => {
     renderPainel({ has_secret: false });
 
-    expect(screen.getByText("Desligada")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Gerar segredo" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Trocar segredo" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Remover segredo" })).toBeNull();
+    expect(screen.getByText("Off")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Generate secret" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Change secret" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Remove secret" })).toBeNull();
     // A chave exata, não "algum gate".
     expect(permissao).toHaveBeenCalledWith("webhooks.manage");
   });
@@ -121,7 +121,7 @@ describe("fonte de webhook — assinatura (HMAC)", () => {
     const user = userEvent.setup();
     renderPainel({ has_secret: false });
 
-    await user.click(screen.getByRole("button", { name: "Gerar segredo" }));
+    await user.click(screen.getByRole("button", { name: "Generate secret" }));
     await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
 
     expect(patch.mock.calls[0]?.[0]).toBe("/api/v1/webhook-sources/src-1");
@@ -130,9 +130,9 @@ describe("fonte de webhook — assinatura (HMAC)", () => {
 
     // O valor aparece na tela, com o aviso de que não volta.
     expect(await screen.findByText(segredoEnviado())).toBeTruthy();
-    expect(screen.getByText("Guarde agora. Ele não será mostrado de novo.")).toBeTruthy();
+    expect(screen.getByText("Save it now. It won't be shown again.")).toBeTruthy();
     // E o badge segue a RESPOSTA do servidor, não um palpite otimista.
-    await waitFor(() => expect(screen.getByText("Ligada")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("On")).toBeTruthy());
   });
 
   it("⭐ o valor não vai para o toast — toast sobrevive à troca de tela", async () => {
@@ -140,14 +140,14 @@ describe("fonte de webhook — assinatura (HMAC)", () => {
     const user = userEvent.setup();
     renderPainel({ has_secret: false });
 
-    await user.click(screen.getByRole("button", { name: "Gerar segredo" }));
+    await user.click(screen.getByRole("button", { name: "Generate secret" }));
     await waitFor(() => expect(toastSuccess).toHaveBeenCalled());
 
     const valor = segredoEnviado();
     for (const [texto] of toastSuccess.mock.calls) {
       expect(String(texto)).not.toContain(valor);
     }
-    expect(toastSuccess).toHaveBeenCalledWith("Assinatura ligada.");
+    expect(toastSuccess).toHaveBeenCalledWith("Signature turned on.");
   });
 
   it("copiar leva o valor para a área de transferência, e só ele", async () => {
@@ -155,7 +155,7 @@ describe("fonte de webhook — assinatura (HMAC)", () => {
     const user = userEvent.setup();
     renderPainel({ has_secret: false });
 
-    await user.click(screen.getByRole("button", { name: "Gerar segredo" }));
+    await user.click(screen.getByRole("button", { name: "Generate secret" }));
     // Pelo `screen`, e não pelo `container` do render: o Sheet do Radix vai
     // para um portal no <body>, fora da árvore que o render devolve.
     const codigo = await screen.findByText(segredoEnviado());
@@ -171,21 +171,21 @@ describe("fonte de webhook — assinatura (HMAC)", () => {
     const user = userEvent.setup();
     renderPainel({ has_secret: false });
 
-    expect(screen.getByRole("button", { name: "Copiar endereço" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Copy address" })).toBeTruthy();
 
-    await user.click(screen.getByRole("button", { name: "Gerar segredo" }));
+    await user.click(screen.getByRole("button", { name: "Generate secret" }));
     await screen.findByText(segredoEnviado());
 
-    expect(screen.getByRole("button", { name: "Copiar segredo" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Copy secret" })).toBeTruthy();
   });
 
   it("⭐ com assinatura ligada, a tela abre sem valor nenhum", () => {
     renderPainel({ has_secret: true });
 
-    expect(screen.getByText("Ligada")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Trocar segredo" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Remover segredo" })).toBeTruthy();
-    expect(screen.queryByText("Guarde agora. Ele não será mostrado de novo.")).toBeNull();
+    expect(screen.getByText("On")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Change secret" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Remove secret" })).toBeTruthy();
+    expect(screen.queryByText("Save it now. It won't be shown again.")).toBeNull();
     // Nenhum hex de 64 caracteres em lugar nenhum da tela — a leitura da API
     // devolve `has_secret`, nunca o valor, e a tela não inventa um.
     //
@@ -193,23 +193,23 @@ describe("fonte de webhook — assinatura (HMAC)", () => {
     // é portal, e o `container` volta VAZIO. Um `not.toMatch` contra o vazio
     // passa sempre — foi o que esta asserção media antes de olharem para ela.
     expect(document.body.textContent ?? "").not.toMatch(/[0-9a-f]{64}/);
-    expect(document.body.textContent).toContain("Assinatura (HMAC)");
+    expect(document.body.textContent).toContain("Signature (HMAC)");
   });
 
   it("⭐ com assinatura ligada, o teste sem assinatura não é oferecido", () => {
     renderPainel({ has_secret: true });
 
-    const botao = screen.getByRole("button", { name: "Enviar lead de teste" });
+    const botao = screen.getByRole("button", { name: "Send test lead" });
     expect((botao as HTMLButtonElement).disabled).toBe(true);
     expect(
-      screen.getByText("Com assinatura ativa, teste a partir do sistema que envia os dados."),
+      screen.getByText("With the signature on, test from the system that sends the data."),
     ).toBeTruthy();
   });
 
   it("CONTROLE: sem assinatura, o teste continua clicável", () => {
     renderPainel({ has_secret: false });
 
-    const botao = screen.getByRole("button", { name: "Enviar lead de teste" });
+    const botao = screen.getByRole("button", { name: "Send test lead" });
     expect((botao as HTMLButtonElement).disabled).toBe(false);
   });
 
@@ -218,15 +218,15 @@ describe("fonte de webhook — assinatura (HMAC)", () => {
     const user = userEvent.setup();
     renderPainel({ has_secret: true });
 
-    await user.click(screen.getByRole("button", { name: "Trocar segredo" }));
+    await user.click(screen.getByRole("button", { name: "Change secret" }));
     expect(
       await screen.findByText(
-        "Integrações que usam o segredo atual vão parar de funcionar até serem atualizadas.",
+        "Integrations that use the current secret will stop working until they are updated.",
       ),
     ).toBeTruthy();
     expect(patch).not.toHaveBeenCalled();
 
-    await user.click(screen.getByRole("button", { name: "Trocar" }));
+    await user.click(screen.getByRole("button", { name: "Switch" }));
     await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
     expect(segredoEnviado()).toMatch(/^[0-9a-f]{64}$/);
   });
@@ -236,12 +236,12 @@ describe("fonte de webhook — assinatura (HMAC)", () => {
     const user = userEvent.setup();
     renderPainel({ has_secret: true });
 
-    await user.click(screen.getByRole("button", { name: "Remover segredo" }));
-    await user.click(await screen.findByRole("button", { name: "Remover" }));
+    await user.click(screen.getByRole("button", { name: "Remove secret" }));
+    await user.click(await screen.findByRole("button", { name: "Remove" }));
 
     await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
     expect(patch).toHaveBeenCalledWith("/api/v1/webhook-sources/src-1", { secret: null });
-    await waitFor(() => expect(screen.getByText("Desligada")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Off")).toBeTruthy());
   });
 
   it("⭐ PATCH que falha não mente: a tela continua no estado de antes", async () => {
@@ -255,16 +255,16 @@ describe("fonte de webhook — assinatura (HMAC)", () => {
     const user = userEvent.setup();
     renderPainel({ has_secret: false });
 
-    await user.click(screen.getByRole("button", { name: "Gerar segredo" }));
+    await user.click(screen.getByRole("button", { name: "Generate secret" }));
     await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
 
-    expect(screen.getByText("Desligada")).toBeTruthy();
-    expect(screen.queryByText("Guarde agora. Ele não será mostrado de novo.")).toBeNull();
+    expect(screen.getByText("Off")).toBeTruthy();
+    expect(screen.queryByText("Save it now. It won't be shown again.")).toBeNull();
     expect(document.body.textContent ?? "").not.toMatch(/[0-9a-f]{64}/);
     expect(toastSuccess).not.toHaveBeenCalled();
     // O botão continua oferecido: a falha é do servidor, e tentar de novo é a
     // ação certa depois de ligar a chave de cifra.
-    expect(screen.getByRole("button", { name: "Gerar segredo" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Generate secret" })).toBeTruthy();
   });
 
   it("o snippet de curl ensina a assinatura quando ela está ligada", () => {
@@ -283,10 +283,10 @@ describe("fonte de webhook — assinatura (HMAC)", () => {
     renderPainel({ has_secret: true });
 
     // O estado continua legível — esconder o botão não é esconder o fato.
-    expect(screen.getByText("Ligada")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Trocar segredo" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Remover segredo" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Gerar segredo" })).toBeNull();
+    expect(screen.getByText("On")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Change secret" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Remove secret" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Generate secret" })).toBeNull();
   });
 });
 
@@ -295,7 +295,7 @@ describe("autorização de IA por fonte de formulário", () => {
   it("abre desligada e só confirma a mudança depois da resposta persistida", async () => {
     patch.mockResolvedValue({ data: { ...FONTE, authorize_ai_on_capture: true } });
     renderPainel({ has_secret: true });
-    const control = screen.getByRole("switch", { name: "Autorizar IA para leads deste formulário" });
+    const control = screen.getByRole("switch", { name: "Authorize AI for leads from this form" });
     expect(control.getAttribute("aria-checked")).toBe("false");
     await userEvent.setup().click(control);
     await waitFor(() => expect(patch).toHaveBeenCalledWith("/api/v1/webhook-sources/src-1", { authorize_ai_on_capture: true }));
@@ -304,12 +304,12 @@ describe("autorização de IA por fonte de formulário", () => {
   it("respeita permissão de gestão da fonte", () => {
     permissao.mockReturnValue(false);
     renderPainel({ has_secret: true });
-    expect((screen.getByRole("switch", { name: "Autorizar IA para leads deste formulário" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("switch", { name: "Authorize AI for leads from this form" }) as HTMLButtonElement).disabled).toBe(true);
   });
   it("falha de gravação mantém a opção desligada", async () => {
     patch.mockRejectedValue(new Error("synthetic failure"));
     renderPainel({ has_secret: true });
-    const control = screen.getByRole("switch", { name: "Autorizar IA para leads deste formulário" });
+    const control = screen.getByRole("switch", { name: "Authorize AI for leads from this form" });
     await userEvent.setup().click(control);
     await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
     await waitFor(() => expect((control as HTMLButtonElement).disabled).toBe(false));
@@ -319,5 +319,5 @@ describe("autorização de IA por fonte de formulário", () => {
 
 it("a fonte sem assinatura não permite habilitar autorização de IA", () => {
   renderPainel({ has_secret: false });
-  expect((screen.getByRole("switch", { name: "Autorizar IA para leads deste formulário" }) as HTMLButtonElement).disabled).toBe(true);
+  expect((screen.getByRole("switch", { name: "Authorize AI for leads from this form" }) as HTMLButtonElement).disabled).toBe(true);
 });

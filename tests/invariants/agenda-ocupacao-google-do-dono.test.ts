@@ -179,7 +179,7 @@ describe("fn_agenda_ocupacao_google_do_dono", () => {
   it("devolve ocupação, nunca conteúdo: cinco colunas, e o título não aparece", async () => {
     const r = await como(usuario(GOV_AGENT_B), OCUPACAO, [GOV_ORG, GOV_AGENT_A, ...JANELA]);
     expect(r.fields.map((f) => f.name)).toEqual(["starts_at", "ends_at", "transparency", "status", "connection_status"]);
-    expect(JSON.stringify(r.rows)).not.toContain("Cirurgia");
+    expect(JSON.stringify(r.rows)).not.toContain("Surgery");
   });
 
   it("service_role (a ferramenta MCP, sem JWT) continua lendo", async () => {

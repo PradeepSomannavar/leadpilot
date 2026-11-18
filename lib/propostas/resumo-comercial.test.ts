@@ -24,7 +24,7 @@ describe("gerarResumoComercial", () => {
 
   it("preço 'A definir' quando pricingStatus é missing — NUNCA R$ 0,00 (spec-mãe §5.1)", () => {
     const resumo = gerarResumoComercial({ ...BASE, pricingStatus: "missing", totalCents: 0 });
-    expect(resumo).toContain("A definir");
+    expect(resumo).toContain("To be defined");
     expect(resumo).not.toContain("R$ 0,00");
   });
 

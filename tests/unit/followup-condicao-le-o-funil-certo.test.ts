@@ -122,8 +122,8 @@ function grafo(etapa: string): FlowGraph {
         position: { x: 0, y: 0 },
         config: { combinator: "and", checks: [{ field: "lead_stage", op: "eq", value: etapa }] },
       },
-      { id: "sim", type: "end", label: "Sim", position: { x: 0, y: 0 }, config: { outcome: "converted" } },
-      { id: "nao", type: "end", label: "Não", position: { x: 0, y: 0 }, config: { outcome: "exhausted" } },
+      { id: "sim", type: "end", label: "Yes", position: { x: 0, y: 0 }, config: { outcome: "converted" } },
+      { id: "nao", type: "end", label: "No", position: { x: 0, y: 0 }, config: { outcome: "exhausted" } },
     ],
     edges: [
       { id: "e1", source: "cond-1", target: "sim", priority: 0, condition: { type: "cond_result", value: true } },

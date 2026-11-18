@@ -162,7 +162,7 @@ describe("POST /api/v1/leads/import — a recusa não deixa resto (#2297)", () =
 
   it("contato que JÁ está em `crm_leads` não entra no `delete`", async () => {
     const { status, fake } = await importar({
-      recusa: new ApiError(404, "not_found", undefined, "req-1", "Stage não encontrado."),
+      recusa: new ApiError(404, "not_found", undefined, "req-1", "Stage not found."),
       contatosComNegocio: [CONTATO_NOVO],
     });
 

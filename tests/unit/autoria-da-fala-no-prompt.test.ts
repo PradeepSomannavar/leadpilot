@@ -31,7 +31,7 @@ import { renderSemanticPromiseVeto } from "@/lib/agent-engine/guardrails/promise
 const RAIZ = join(__dirname, "..", "..");
 const INBOUND = join(RAIZ, "lib/agent-engine/agent/inbound-turn.ts");
 
-const CLIENTE = { name: "Cliente", phone: "+5511888880000" };
+const CLIENTE = { name: "Client", phone: "+5511888880000" };
 
 const contexto: LeadContext = {
   lead_id: "contato",

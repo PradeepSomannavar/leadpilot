@@ -124,7 +124,7 @@ describe("métricas da campanha acima de max_rows", () => {
     vi.clearAllMocks();
     vi.mocked(requireRole).mockResolvedValue({
       ok: true,
-      user: { id: "11111111-1111-4111-8111-111111111111", idioma: "pt-BR" } as AuthUser,
+      user: { id: "11111111-1111-4111-8111-111111111111", idioma: "en" } as AuthUser,
       org: { orgId: ORG, name: "Org", role: "manager" },
     } as never);
   });

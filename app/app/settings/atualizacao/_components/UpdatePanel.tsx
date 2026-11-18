@@ -65,16 +65,16 @@ function BotaoVoltar({
     <>
       <div className="flex flex-wrap items-center gap-3">
         <Button onClick={mutate} disabled={isPending}>
-          {isPending ? t("Voltando…") : t("Voltar para a versão anterior")}
+          {isPending ? t("Going back…") : t("Go back to the previous version")}
         </Button>
         <span className="text-sm text-muted-foreground">
-          {t("O sistema sai do ar por cerca de 2 minutos e volta para a versão")}{" "}
+          {t("The system goes offline for about 2 minutes and comes back on version")}{" "}
           <strong>{destino}</strong>.
         </span>
       </div>
       <p className="mt-3 text-sm text-muted-foreground">
         {t(
-          "Os seus dados seguem intactos: a cópia de segurança feita antes da tentativa continua guardada no servidor.",
+          "Your data stays intact: the backup made before the attempt is still stored on the server.",
         )}
       </p>
       {erro && <p className="mt-3 text-sm text-error-fg">{erro}</p>}
@@ -105,10 +105,10 @@ function comandoDeVolta(fromVersion: string | undefined): string {
 }
 
 const PASSOS = [
-  { chave: "backup", texto: "Guardando uma cópia de segurança dos seus dados" },
-  { chave: "codigo", texto: "Baixando a versão nova" },
-  { chave: "banco", texto: "Atualizando o banco de dados" },
-  { chave: "app", texto: "Reiniciando o sistema" },
+  { chave: "backup", texto: "Backing up your data" },
+  { chave: "codigo", texto: "Downloading the new version" },
+  { chave: "banco", texto: "Updating the database" },
+  { chave: "app", texto: "Restarting the system" },
 ] as const;
 
 export function UpdatePanel() {
@@ -133,7 +133,7 @@ export function UpdatePanel() {
       const mensagem =
         err instanceof ApiError && err.status === 409
           ? t(err.message)
-          : t("Não consegui iniciar a atualização. Tente de novo em instantes.");
+          : t("Couldn't start the update. Try again in a moment.");
       setErro(mensagem);
     },
   });
@@ -160,7 +160,7 @@ export function UpdatePanel() {
       const mensagem =
         err instanceof ApiError && err.status === 409
           ? t(err.message)
-          : t("Não consegui pedir a volta para a versão anterior. Tente de novo em instantes.");
+          : t("I couldn't request going back to the previous version. Try again in a moment.");
       setErro(mensagem);
     },
   });
@@ -184,7 +184,7 @@ export function UpdatePanel() {
       const mensagem =
         err instanceof ApiError && err.status === 409
           ? t(err.message)
-          : t("Não consegui iniciar a atualização. Tente de novo em instantes.");
+          : t("Couldn't start the update. Try again in a moment.");
       setErro(mensagem);
     },
   });
@@ -219,7 +219,7 @@ export function UpdatePanel() {
   if (!data) {
     return (
       <Layout semSmtp={semSmtp}>
-        <p className="text-sm text-muted-foreground">{t("Carregando…")}</p>
+        <p className="text-sm text-muted-foreground">{t("Loading…")}</p>
       </Layout>
     );
   }
@@ -267,7 +267,7 @@ export function UpdatePanel() {
     }
 
     return (
-      <Layout semSmtp={semSmtp} titulo={`${t("Atualizando para a versão")} ${destinoDoPedido}`}>
+      <Layout semSmtp={semSmtp} titulo={`${t("Updating to version")} ${destinoDoPedido}`}>
         <ol className="space-y-2 text-sm">
           {PASSOS.map((passo) => {
             const indice = PASSOS.findIndex((p) => p.chave === data.run?.last_step);
@@ -282,7 +282,7 @@ export function UpdatePanel() {
         </ol>
         <p className="mt-4 text-sm text-muted-foreground">
           {t(
-            "O sistema sai do ar por alguns instantes e volta sozinho. Pode deixar esta página aberta.",
+            "The system goes offline for a few moments and comes back on its own. You can leave this page open.",
           )}
         </p>
       </Layout>
@@ -333,17 +333,17 @@ export function UpdatePanel() {
     return (
       <Layout
         semSmtp={semSmtp}
-        titulo={`${t("A atualização para a versão")} ${pedida} ${t("terminou")}`}
+        titulo={`${t("The update to version")} ${pedida} ${t("finished")}`}
       >
         <p className="text-sm">
           {t(
-            "O servidor ainda não me confirmou em que versão ele voltou ao ar — a última versão que ele confirmou é a",
+            "The server hasn't confirmed to me yet which version it came back online on — the last version it confirmed is",
           )}{" "}
           <strong>{versao}</strong>.
         </p>
         <p className="mt-3 text-sm text-muted-foreground">
           {t(
-            "Assim que ele falar comigo, daqui a alguns minutos, esta tela se atualiza sozinha. Não ofereço atualizar de novo: o pedido já foi atendido.",
+            "As soon as it talks to me, in a few minutes, this screen updates itself. I won't offer to update again: the request has already been handled.",
           )}
         </p>
         {contaDoBanco ? (
@@ -357,7 +357,7 @@ export function UpdatePanel() {
         {detalheNoLog ? (
           <p className="mt-3 text-sm text-muted-foreground">
             {t(
-              "O detalhe de cada passada está no arquivo .update.log, na pasta do projeto no servidor.",
+              "The detail of each run is in the .update.log file, in the project folder on the server.",
             )}
           </p>
         ) : null}
@@ -394,11 +394,11 @@ export function UpdatePanel() {
     return (
       <Layout
         semSmtp={semSmtp}
-        titulo={`${t("A atualização para a versão")} ${alvo} ${t("não deu certo")}`}
+        titulo={`${t("The update to version")} ${alvo} ${t("didn't work")}`}
       >
         <p className="text-sm">
           {t(
-            "A última tentativa falhou. O estado instalado aparece na confirmação dos serviços acima.",
+            "The last attempt failed. The installed state appears in the services confirmation above.",
           )}
         </p>
         {data.run?.status === "failed_rolled_back" && data.run.volta_automatica ? (
@@ -414,7 +414,7 @@ export function UpdatePanel() {
           />
         ) : (
           <p className="mt-3 text-sm">
-            {t("Confira a execução e preserve as alterações próprias antes de trocar as imagens.")}
+            {t("Check the execution and keep your own changes before swapping the images.")}
           </p>
         )}
         {podeForcar ? (
@@ -429,7 +429,7 @@ export function UpdatePanel() {
         ) : (
           <p className="mt-3 text-sm text-muted-foreground">
             {t(
-              "O agente do servidor ainda não confirmou suporte para refazer a atualização pela tela.",
+              "The server agent hasn't confirmed support for redoing the update from the screen yet.",
             )}
           </p>
         )}
@@ -441,7 +441,7 @@ export function UpdatePanel() {
     return (
       <Layout
         semSmtp={semSmtp}
-        titulo={`${t("A atualização para a versão")} ${alvo} ${t("não deu certo")}`}
+        titulo={`${t("The update to version")} ${alvo} ${t("didn't work")}`}
       >
         {/* A VOLTA QUE NINGUÉM PEDIU (#2757).
             O agente do host devolve a versão sozinho quando o site não
@@ -457,13 +457,13 @@ export function UpdatePanel() {
           <AvisoVoltaAutomatica anterior={anterior} alvo={alvo} finishedAt={data.run.finished_at} />
         ) : null}
         <p className={data.run.volta_automatica ? "mt-3 text-sm" : "text-sm"}>
-          {t("Voltei o sistema para a versão")} {anterior},{" "}
+          {t("I rolled the system back to version")} {anterior},{" "}
           {t(
-            "que é a que está no ar agora, e os seus dados estão intactos. O banco de dados já tinha sido atualizado e permanece assim — isso é seguro, a versão",
+            "which is the one now live, and your data is intact. The database had already been updated and stays that way — that's safe, version",
           )}{" "}
           {anterior}{" "}
           {t(
-            "funciona com ele. A cópia de segurança feita antes da tentativa continua guardada no servidor, mas ela não volta por cima do banco em uso: só restaura num banco vazio. Se precisar desfazer também o banco, peça ajuda a quem cuida do servidor.",
+            "works with it. The backup made before the attempt is still stored on the server, but it cannot be restored over the database in use: it only restores into an empty database. If you also need to undo the database, ask whoever manages the server for help.",
           )}
         </p>
         {contaDoBanco ? (
@@ -472,7 +472,7 @@ export function UpdatePanel() {
         {detalheNoLog ? (
           <p className="mt-3 text-sm text-muted-foreground">
             {t(
-              "O detalhe de cada passada está no arquivo .update.log, na pasta do projeto no servidor.",
+              "The detail of each run is in the .update.log file, in the project folder on the server.",
             )}
           </p>
         ) : null}
@@ -482,7 +482,7 @@ export function UpdatePanel() {
           mutate={() => atualizar.mutate()}
           isPending={atualizar.isPending}
           erro={erro}
-          texto={`${t("Para deixar o servidor inteiro de volta na versão")} ${anterior} ${t("— inclusive o código, que já foi trocado —, quem tem acesso pode rodar:")}`}
+          texto={`${t("To put the entire server back on version")} ${anterior} ${t("— including the code, which has already been replaced —, whoever has access can run:")}`}
           comando={comandoDeVolta(data.run.from_version)}
           // O MESMO alvo do comando logo abaixo, entregue como run (#2757) —
           // e só quando ele existe de verdade: uma versão publicada para onde
@@ -529,13 +529,13 @@ export function UpdatePanel() {
     return (
       <Layout
         semSmtp={semSmtp}
-        titulo={`${t("A atualização para a versão")} ${alvo} ${t("não deu certo")}`}
+        titulo={`${t("The update to version")} ${alvo} ${t("didn't work")}`}
       >
         <p className="text-sm">
-          {t("E eu")} <strong>{t("não consegui")}</strong> {t("voltar sozinho para a versão")}{" "}
-          {anterior}: {t("o sistema pode estar rodando a versão")} {alvo}{" "}
+          {t("And I")} <strong>{t("couldn't")}</strong> {t("roll back on my own to version")}{" "}
+          {anterior}: {t("the system may be running version")} {alvo}{" "}
           {t(
-            "com defeito, ou fora do ar. Seus dados estão intactos e a cópia de segurança feita antes da tentativa continua guardada no servidor.",
+            "with a defect, or offline. Your data is intact, and the backup made before the attempt is still stored on the server.",
           )}
         </p>
         <DetalhesTecnicos texto={data.run.log_tail} />
@@ -544,7 +544,7 @@ export function UpdatePanel() {
           mutate={() => atualizar.mutate()}
           isPending={atualizar.isPending}
           erro={erro}
-          texto={`${t("Para colocar o sistema de volta no ar na versão")} ${anterior}${t(", quem tem acesso ao servidor precisa rodar:")}`}
+          texto={`${t("To bring the system back online on version")} ${anterior}${t(", whoever has access to the server needs to run:")}`}
           comando={comandoDeVolta(data.run.from_version)}
           // Mesmo botão do estado anterior (#2757): o agente já devolveu os
           // SERVIÇOS em qualquer saída, mas esta versão não subiu — o clique
@@ -571,11 +571,11 @@ export function UpdatePanel() {
 
   if (data.run?.status === "unknown") {
     return (
-      <Layout semSmtp={semSmtp} titulo={t("Não sei dizer como terminou")}>
+      <Layout semSmtp={semSmtp} titulo={t("I can't tell how it finished")}>
         <p className="text-sm">
-          {t("Comecei a atualização para a versão")} {alvo}{" "}
+          {t("I started the update to version")} {alvo}{" "}
           {t(
-            "mas perdi contato com o servidor antes do fim. Confira se o sistema está funcionando normalmente — se estiver, provavelmente deu certo.",
+            "but lost contact with the server before it finished. Check whether the system is working normally — if it is, it probably worked.",
           )}
         </p>
         <DetalhesTecnicos texto={data.run.log_tail} />
@@ -584,7 +584,7 @@ export function UpdatePanel() {
           mutate={() => atualizar.mutate()}
           isPending={atualizar.isPending}
           erro={erro}
-          texto={t("Para conferir pelo servidor, quem tem acesso pode rodar:")}
+          texto={t("To check from the server, whoever has access can run:")}
           comando={COMANDO_MANUAL}
         />
       </Layout>
@@ -596,7 +596,7 @@ export function UpdatePanel() {
       <Layout semSmtp={semSmtp}>
         <p>
           {t(
-            "A execução dos serviços ainda não foi confirmada. Aguarde a próxima verificação do servidor.",
+            "The services' execution hasn't been confirmed yet. Wait for the server's next check.",
           )}
         </p>
       </Layout>
@@ -605,18 +605,18 @@ export function UpdatePanel() {
   if (data.manual_reconciliation_required) {
     return (
       <Layout semSmtp={semSmtp}>
-        <h2 className="font-semibold">{t("Instalação personalizada")}</h2>
+        <h2 className="font-semibold">{t("Custom installation")}</h2>
         <p className="mt-2 text-sm">
-          {t("Esta instalação preserva alterações próprias sobre a base oficial.")}
+          {t("This installation keeps its own changes on top of the official base.")}
         </p>
         {data.update_available && (
           <p className="mt-2 text-sm">
-            {t("Nova versão")} · {semV(data.latest_version)}
+            {t("New version")} · {semV(data.latest_version)}
           </p>
         )}
         <p className="mt-2 text-sm text-muted-foreground">
           {t(
-            "Concilie as alterações antes de trocar as imagens. A versão publicada não substitui automaticamente esta instalação.",
+            "Reconcile the changes before swapping the images. The published version doesn't automatically replace this installation.",
           )}
         </p>
       </Layout>
@@ -624,10 +624,10 @@ export function UpdatePanel() {
   }
   if (!data.agent_online) {
     return (
-      <Layout semSmtp={semSmtp} titulo={t("Atualização automática indisponível")}>
+      <Layout semSmtp={semSmtp} titulo={t("Automatic update unavailable")}>
         <p className="text-sm">
           {t(
-            "Não estou conseguindo falar com o servidor onde o sistema está instalado, então não posso atualizar sozinho. Quem tem acesso ao servidor pode entrar na pasta onde o sistema foi instalado e rodar este comando — se for a primeira vez, rode duas vezes: a primeira baixa o programa novo e a segunda liga o botão desta tela.",
+            "I'm not able to reach the server where the system is installed, so I can't update it on my own. Whoever has access to the server can go to the folder where the system was installed and run this command — if it's the first time, run it twice: the first downloads the new program and the second turns on the button on this screen.",
           )}
         </p>
         <Comando comando={COMANDO_MANUAL} />
@@ -640,19 +640,19 @@ export function UpdatePanel() {
   // conta disso é o cliente nunca receber a próxima correção de segurança.
   if (data.compare_failed) {
     return (
-      <Layout semSmtp={semSmtp} titulo={t("Não consegui checar se há versão nova")}>
+      <Layout semSmtp={semSmtp} titulo={t("I couldn't check whether there's a new version")}>
         <p className="text-sm">
-          {t("O servidor não conseguiu comparar a sua versão (")}
+          {t("The server couldn't compare your version (")}
           <strong>{versao}</strong>
           {t(
-            ") com a última publicada — normalmente é internet instável ou falta de espaço em disco na hora da checagem.",
+            ") with the latest published one — this is usually unstable internet or a lack of disk space at check time.",
           )}{" "}
-          <strong>{t("Não quer dizer que esteja desatualizado, nem que esteja em dia")}</strong>:{" "}
-          {t("quer dizer que eu não sei.")}
+          <strong>{t("It doesn't mean it's outdated, nor that it's up to date")}</strong>:{" "}
+          {t("it means I don't know.")}
         </p>
         <p className="mt-3 text-sm">
           {t(
-            "Vou tentar de novo sozinho a cada poucos minutos. Se continuar assim, quem tem acesso ao servidor pode conferir na hora com:",
+            "I'll try again on my own every few minutes. If it keeps happening, whoever has access to the server can check right away with:",
           )}
         </p>
         <Comando comando={COMANDO_MANUAL} />
@@ -679,21 +679,21 @@ export function UpdatePanel() {
   // sustenta é a afirmação de que não há nada a fazer.
   if (data.agent_stale && !data.update_available) {
     return (
-      <Layout semSmtp={semSmtp} titulo={t("Não sei se há versão nova")}>
+      <Layout semSmtp={semSmtp} titulo={t("I don't know if there's a new version")}>
         <p className="text-sm">
-          {t("O servidor não fala comigo desde")}{" "}
+          {t("The server hasn't talked to me since")}{" "}
           <strong>{horaCurta(data.agent_last_seen_at)}</strong>
           {t(
-            ". É ele quem confere se saiu versão nova — então não posso afirmar que esta é a mais recente.",
+            ". It's the one that checks whether a new version is out — so I can't say this is the latest.",
           )}
         </p>
         <p className="mt-3 text-sm text-muted-foreground">
-          <strong>{t("Não quer dizer que esteja desatualizado, nem que esteja em dia")}</strong>:{" "}
-          {t("quer dizer que eu não sei.")}
+          <strong>{t("It doesn't mean it's outdated, nor that it's up to date")}</strong>:{" "}
+          {t("it means I don't know.")}
         </p>
         <p className="mt-3 text-sm">
           {t(
-            "Assim que ele voltar a falar comigo, esta tela se atualiza sozinha. Se demorar, verifique a conexão do servidor com a internet ou peça ajuda a quem cuida dele.",
+            "As soon as it talks to me again, this screen updates on its own. If it takes a while, check the server's internet connection or ask whoever looks after it for help.",
           )}
         </p>
       </Layout>
@@ -702,9 +702,9 @@ export function UpdatePanel() {
 
   if (!data.update_available && !data.off_release) {
     return (
-      <Layout semSmtp={semSmtp} titulo={`${t("Você está na versão")} ${versao}`}>
+      <Layout semSmtp={semSmtp} titulo={`${t("You're on version")} ${versao}`}>
         <p className="text-sm text-muted-foreground">
-          {t("É a mais recente. Não há nada a fazer.")}
+          {t("It's the latest. There's nothing to do.")}
         </p>
       </Layout>
     );
@@ -724,16 +724,16 @@ export function UpdatePanel() {
   if (!nova) {
     if (!data.has_known_release) {
       return (
-        <Layout semSmtp={semSmtp} titulo={t("Ainda não há nenhuma versão publicada")}>
+        <Layout semSmtp={semSmtp} titulo={t("There's no published version yet")}>
           <p className="text-sm">
             {t(
-              "Este projeto ainda não tem nenhuma versão publicada para comparar com a sua instalação — normal em um fork novo ou recém-criado a partir do código-fonte.",
+              "This project doesn't have any published version yet to compare with your installation — normal for a new fork or one recently created from source code.",
             )}{" "}
-            <strong>{t("Não há nada a atualizar agora")}</strong>, {t("e isso não é um problema.")}
+            <strong>{t("There's nothing to update right now")}</strong>, {t("and that's not a problem.")}
           </p>
           <p className="mt-3 text-sm">
             {t(
-              "Quando sair a primeira versão publicada, ela aparece aqui sozinha. Quem tem acesso ao servidor pode conferir a qualquer momento com o comando abaixo — ele não muda nada sem avisar:",
+              "When the first published version comes out, it will appear here on its own. Whoever has access to the server can check at any time with the command below — it doesn't change anything without warning:",
             )}
           </p>
           <Comando comando={COMANDO_MANUAL} />
@@ -741,18 +741,18 @@ export function UpdatePanel() {
       );
     }
     return (
-      <Layout semSmtp={semSmtp} titulo={t("Você está à frente da versão publicada")}>
+      <Layout semSmtp={semSmtp} titulo={t("You're ahead of the published version")}>
         <p className="text-sm">
-          {t("Seu sistema roda uma versão mais nova do que a última publicada, então")}{" "}
-          <strong>{t("não há nada a atualizar")}</strong>.{" "}
+          {t("Your system runs a newer version than the latest published one, so")}{" "}
+          <strong>{t("there's nothing to update")}</strong>.{" "}
           {t(
-            "É assim mesmo quando a instalação acompanha o desenvolvimento, e nada aqui está errado por causa disso — a marca da sua versão é",
+            "That's expected when the installation tracks development, and nothing here is wrong because of it — your version's mark is",
           )}{" "}
           <strong>{versao}</strong>.
         </p>
         <p className="mt-3 text-sm">
           {t(
-            "Quando sair uma versão publicada mais nova que a sua, ela aparece aqui sozinha. Quem tem acesso ao servidor pode conferir a qualquer momento com o comando abaixo — ele não muda nada sem avisar:",
+            "When a published version newer than yours comes out, it will appear here on its own. Whoever has access to the server can check at any time with the command below — it doesn't change anything without warning:",
           )}
         </p>
         <Comando comando={COMANDO_MANUAL} />
@@ -761,11 +761,11 @@ export function UpdatePanel() {
   }
 
   return (
-    <Layout semSmtp={semSmtp} titulo={`${t("Versão")} ${nova} ${t("disponível")}`}>
+    <Layout semSmtp={semSmtp} titulo={`${t("Version")} ${nova} ${t("available")}`}>
       {data.off_release && (
         <p className="mb-4 rounded-md border border-warning bg-warning-bg p-3 text-sm text-warning-fg">
           {t(
-            "Sua instalação está numa versão de desenvolvimento. Atualizar vai levá-la para a versão publicada",
+            "Your installation is on a development version. Updating will take it to the published version",
           )}{" "}
           {nova}.
         </p>
@@ -778,11 +778,11 @@ export function UpdatePanel() {
           de qual release não informa o operador, assusta. */}
       {data.notes?.requires_attention.length ? (
         <div className="mb-4 rounded-md border border-warning bg-warning-bg p-3 text-sm text-warning-fg">
-          <p className="mb-1 font-medium">⚠️ {t("Requer atenção")}</p>
+          <p className="mb-1 font-medium">⚠️ {t("Requires attention")}</p>
           {data.notes.requires_attention.map((aviso) => (
             <div key={aviso.version} className="mt-2">
               <p className="font-medium">
-                {t("Da versão")} {aviso.version}:
+                {t("From version")} {aviso.version}:
               </p>
               <p className="whitespace-pre-line">{markdownParaTextoSimples(aviso.texto)}</p>
             </div>
@@ -792,10 +792,10 @@ export function UpdatePanel() {
 
       {data.notes?.complete === false && data.notes.sections.length > 0 && (
         <p className="mb-4 text-sm text-muted-foreground">
-          {t("Este histórico começa na versão")} {data.notes.sections.at(-1)?.version}{" "}
-          {t("e pode não alcançar a que você tem instalada")} ({versao}) —{" "}
+          {t("This history starts at version")} {data.notes.sections.at(-1)?.version}{" "}
+          {t("and may not reach the one you have installed")} ({versao}) —{" "}
           {t(
-            "a última parte pode estar cortada. O texto completo está no arquivo CHANGELOG.md do projeto.",
+            "the last part may be cut off. The full text is in the project's CHANGELOG.md file.",
           )}
         </p>
       )}
@@ -819,7 +819,7 @@ export function UpdatePanel() {
 
       {data.notes?.sections.length ? (
         <div className="mb-6">
-          <p className="mb-2 text-sm font-medium">{t("O que muda")}</p>
+          <p className="mb-2 text-sm font-medium">{t("What changes")}</p>
           {data.notes.sections.map((secao, i) => (
             <div key={secao.version} className="mb-3">
               {/* A versão-alvo fica aberta; as do meio ficam recolhidas, para a
@@ -832,7 +832,7 @@ export function UpdatePanel() {
               ) : (
                 <details>
                   <summary className="cursor-pointer text-sm font-medium">
-                    {t("Versão")} {secao.version}
+                    {t("Version")} {secao.version}
                   </summary>
                   <pre className="mt-2 font-sans text-sm whitespace-pre-wrap text-muted-foreground">
                     {markdownParaTextoSimples(secao.body)}
@@ -887,27 +887,27 @@ function AguardandoOServidor({
   const segundos = Number.isNaN(inicio) ? null : Math.max(0, Math.floor((agora - inicio) / 1000));
 
   return (
-    <Layout semSmtp={semSmtp} titulo={t("Pedido enviado — esperando o servidor pegar")}>
+    <Layout semSmtp={semSmtp} titulo={t("Request sent — waiting for the server to pick it up")}>
       <p className="text-sm">
-        {t("Anotei o pedido de atualizar para a versão")} <strong>{destino}</strong>.{" "}
+        {t("I noted the request to update to version")} <strong>{destino}</strong>.{" "}
         {t(
-          "O servidor confere se há algo a fazer de poucos em poucos minutos, então a atualização pode levar até cerca de cinco minutos para começar.",
+          "The server checks for pending work every few minutes, so the update can take up to about five minutes to start.",
         )}
       </p>
       <p className="mt-3 text-sm">
-        <strong>{t("Esta tela ficar parada nesse tempo é normal")}</strong>
-        {t(" — ela se mexe sozinha assim que o servidor começar.")}
+        <strong>{t("It's normal for this screen to stay still during that time")}</strong>
+        {t(" — it moves on its own as soon as the server starts.")}
       </p>
       {segundos !== null && (
         <p
           className="mt-3 text-sm text-muted-foreground tabular-nums"
           data-testid="espera-decorrida"
         >
-          {t("Esperando há")} {formataEspera(segundos)}.
+          {t("Waiting for")} {formataEspera(segundos)}.
         </p>
       )}
       <p className="mt-3 text-sm text-muted-foreground">
-        {t("Pode fechar esta página: o pedido já está registrado e não se perde.")}
+        {t("You can close this page: the request is already recorded and won't be lost.")}
       </p>
     </Layout>
   );
@@ -934,11 +934,11 @@ function BotaoAtualizar({
     <>
       <div className="flex flex-wrap items-center gap-3">
         <Button onClick={mutate} disabled={isPending}>
-          {isPending ? t("Iniciando…") : t("Atualizar agora")}
+          {isPending ? t("Starting…") : t("Update now")}
         </Button>
         <span className="text-sm text-muted-foreground">
           {t(
-            "O sistema sai do ar por cerca de 2 minutos e volta sozinho. Faço uma cópia de segurança dos seus dados antes.",
+            "The system goes offline for about 2 minutes and comes back on its own. I'll back up your data first.",
           )}
         </span>
       </div>
@@ -1042,11 +1042,11 @@ function BotaoForcar({
     <>
       <div className="flex flex-wrap items-center gap-3">
         <Button onClick={mutate} disabled={isPending}>
-          {isPending ? t("Forçando…") : t("Forçar atualização")}
+          {isPending ? t("Forcing…") : t("Force update")}
         </Button>
         <span className="text-sm text-muted-foreground">
           {t(
-            "Rodo o comando de baixo por você, sem precisar abrir o terminal. Faço uma cópia de segurança dos seus dados antes.",
+            "I'll run the command below for you, without you having to open the terminal. I'll make a backup of your data first.",
           )}
         </span>
       </div>
@@ -1066,7 +1066,7 @@ function DetalhesTecnicos({ texto }: { texto: string | undefined }) {
   return (
     <details className="mt-4 rounded-md border">
       <summary className="cursor-pointer px-3 py-2 text-sm text-muted-foreground">
-        {t("Detalhes técnicos (útil se for pedir ajuda)")}
+        {t("Technical details (useful if you're going to ask for help)")}
       </summary>
       <pre className="max-h-72 overflow-auto px-3 pb-3 font-mono text-xs whitespace-pre-wrap text-muted-foreground">
         {texto}
@@ -1093,10 +1093,10 @@ function AvisoDeSmtp() {
       data-testid="aviso-sem-smtp"
       className="rounded-md border border-warning bg-warning-bg p-3 text-sm text-warning-fg"
     >
-      <p className="font-medium">⚠️ {t("Sem SMTP configurado")}</p>
+      <p className="font-medium">⚠️ {t("No SMTP configured")}</p>
       <p className="mt-1">
         {t(
-          'O serviço de login desta instalação não envia e-mail: "esqueci a senha" e a confirmação de cadastro não chegam. Configure o servidor de e-mail em /admin/email e, no servidor, rode bash hostgator-setup-kit/update.sh — é ele que leva o SMTP ao serviço de login.',
+          'This installation\'s login service doesn\'t send email: "forgot password" and sign-up confirmation don\'t arrive. Set up the email server in /admin/email and, on the server, run bash hostgator-setup-kit/update.sh — that\'s what brings SMTP to the login service.',
         )}
       </p>
     </div>
@@ -1123,7 +1123,7 @@ function Layout({
     <div className="mx-auto flex max-w-2xl flex-col gap-6 p-6">
       <header>
         <h1 className="text-2xl font-semibold tracking-tight">
-          {titulo ?? t("Atualização do sistema")}
+          {titulo ?? t("System update")}
         </h1>
       </header>
       <InstalledVersion />
@@ -1136,9 +1136,9 @@ function Layout({
 function Reiniciando({ semSmtp }: { semSmtp?: boolean }) {
   const t = useT();
   return (
-    <Layout semSmtp={semSmtp} titulo={t("Reiniciando…")}>
+    <Layout semSmtp={semSmtp} titulo={t("Restarting…")}>
       <p className="text-sm text-muted-foreground">
-        {t("O sistema está voltando. Esta página se atualiza sozinha em alguns instantes.")}
+        {t("The system is coming back online. This page updates itself in a few moments.")}
       </p>
     </Layout>
   );
@@ -1156,14 +1156,14 @@ function AvisoVoltaAutomatica({
   const t = useT();
   return (
     <p className="text-sm" data-testid="volta-automatica">
-      {t("O sistema voltou sozinho para a versão")} <strong>{anterior}</strong>
+      {t("The system went back on its own to version")} <strong>{anterior}</strong>
       {finishedAt ? (
         <>
           {" "}
-          {t("às")} <strong>{horaCurta(finishedAt)}</strong>
+          {t("at")} <strong>{horaCurta(finishedAt)}</strong>
         </>
       ) : null}
-      {t(", porque o site não respondeu logo depois da atualização para a versão")}{" "}
+      {t(", because the site didn't respond right after updating to version")}{" "}
       <strong>{alvo}</strong>.
     </p>
   );
@@ -1186,7 +1186,7 @@ function Comando({ comando }: { comando: string }) {
           setTimeout(() => setCopiado(false), 2000);
         }}
       >
-        {copiado ? t("Copiado") : t("Copiar")}
+        {copiado ? t("Copied") : t("Copy")}
       </Button>
     </div>
   );
@@ -1199,19 +1199,19 @@ function InstalledVersion() {
   if (!data) return null;
   const identity = data.identity;
   return (
-    <section className="rounded-md border p-3 text-sm" aria-label={t("Versão instalada")}>
+    <section className="rounded-md border p-3 text-sm" aria-label={t("Installed version")}>
       <p className="font-medium">
-        {t("Versão instalada")}: {semV(data.current_version) || t("Ainda não confirmada")}
-        {identity?.customized === true ? ` · ${t("Personalizada")}` : ""}
+        {t("Installed version")}: {semV(data.current_version) || t("Not confirmed yet")}
+        {identity?.customized === true ? ` · ${t("Custom")}` : ""}
       </p>
       {identity && identity.status !== "confirmed" && (
         <p className="mt-1 text-muted-foreground">
           {t(
             identity.status === "divergent"
-              ? "Os serviços executam revisões diferentes"
+              ? "The services are running different revisions"
               : identity.status === "stale"
-                ? "A confirmação do servidor venceu"
-                : "Execução não confirmada",
+                ? "The server's confirmation expired"
+                : "Execution not confirmed",
           )}
         </p>
       )}
@@ -1223,8 +1223,8 @@ function InstalledVersion() {
               {service.revision?.slice(0, 12) || "?"} ·{" "}
               {t(
                 service.running && service.healthy && service.source_verified
-                  ? "Confirmado"
-                  : "Não confirmado",
+                  ? "Confirmed"
+                  : "Not confirmed",
               )}
             </li>
           ))}
@@ -1232,17 +1232,17 @@ function InstalledVersion() {
       )}
       {data.is_owner && data.official_latest_version && (
         <p className="mt-1">
-          {t("Última release oficial")}: {semV(data.official_latest_version)}
+          {t("Latest official release")}: {semV(data.official_latest_version)}
         </p>
       )}
       {data.is_owner && identity?.revision && (
         <p className="mt-1 break-all">
-          {t("Revisão")}: <code>{identity.revision}</code>
+          {t("Review")}: <code>{identity.revision}</code>
         </p>
       )}
       {data.is_owner && identity?.confirmed_at && (
         <p className="mt-1">
-          {t("Última confirmação")}: {new Date(identity.confirmed_at).toLocaleString()}
+          {t("Last confirmation")}: {new Date(identity.confirmed_at).toLocaleString()}
         </p>
       )}
     </section>

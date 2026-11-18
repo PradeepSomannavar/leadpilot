@@ -53,18 +53,18 @@ describe("DocumentoCanvas", () => {
   it("com seções, mostra o título e o corpo de cada uma", async () => {
     responderDocumento(docBase({
         modeloSlug: "site_institucional",
-        secoes: [{ id: "resumo", title: "Resumo", body: "Projeto: Site Catálogo", faltantes: [] }],
+        secoes: [{ id: "resumo", title: "Summary", body: "Projeto: Site Catálogo", faltantes: [] }],
         prontidao: { status: "pronta_para_envio", checklist: {} },
       }));
     render(<DocumentoCanvas propostaId="p1" />);
-    await waitFor(() => expect(screen.getByText("Resumo")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("Summary")).toBeInTheDocument());
     expect(screen.getByText("Projeto: Site Catálogo")).toBeInTheDocument();
   });
 
   it("com pendências, mostra a lista do que falta", async () => {
     responderDocumento(docBase({
         modeloSlug: "site_institucional",
-        secoes: [{ id: "resumo", title: "Resumo", body: "Projeto: [a definir]", faltantes: ["project.name"] }],
+        secoes: [{ id: "resumo", title: "Summary", body: "Projeto: [a definir]", faltantes: ["project.name"] }],
         variaveisFaltando: ["project.name"],
         prontidao: { status: "incompleta", checklist: { cliente: false } },
       }));
@@ -151,7 +151,7 @@ describe("DocumentoCanvas", () => {
           },
     );
     render(<DocumentoCanvas propostaId="p1" podeRevisar emRascunho />);
-    const seletor = await screen.findByLabelText("Modelo do documento");
+    const seletor = await screen.findByLabelText("Document template");
     expect(seletor).toHaveValue("site_institucional");
     expect(screen.getByRole("option", { name: "Site institucional (desligado)" })).toBeInTheDocument();
     expect(screen.queryByRole("option", { name: "Site institucional" })).toBeNull();
@@ -169,13 +169,13 @@ describe("DocumentoCanvas — P1 (edição)", () => {
     status: "rascunho",
     modeloSlug: "site_institucional",
     secoes: [
-      { id: "summary", title: "Resumo", body: "Projeto: [a definir]", faltantes: ["project.name"], editada: false },
-      { id: "terms", title: "Condições", body: "Texto escrito à mão", faltantes: [], editada: true },
+      { id: "summary", title: "Summary", body: "Projeto: [a definir]", faltantes: ["project.name"], editada: false },
+      { id: "terms", title: "Terms", body: "Texto escrito à mão", faltantes: [], editada: true },
     ],
     variaveisFaltando: ["project.name", "schedule.estimated_days"],
     camposFaltando: [
-      { caminho: "project.name", rotulo: "Nome do projeto", onde: "briefing", secoes: ["summary"] },
-      { caminho: "schedule.estimated_days", rotulo: "Prazo (dias úteis)", onde: "campo_prazo", secoes: ["schedule"] },
+      { caminho: "project.name", rotulo: "Project name", onde: "briefing", secoes: ["summary"] },
+      { caminho: "schedule.estimated_days", rotulo: "Deadline (business days)", onde: "campo_prazo", secoes: ["schedule"] },
     ],
     temSecaoEditada: true,
   });
@@ -183,7 +183,7 @@ describe("DocumentoCanvas — P1 (edição)", () => {
   it("sem papel de revisão, nada é editável", async () => {
     responderDocumento(COM_MODELO);
     render(<DocumentoCanvas propostaId="p1" emRascunho />);
-    await screen.findByText("Resumo");
+    await screen.findByText("Summary");
     expect(screen.queryByRole("textbox")).toBeNull();
   });
 
@@ -191,9 +191,9 @@ describe("DocumentoCanvas — P1 (edição)", () => {
     responderDocumento(COM_MODELO);
     patch.mockResolvedValue({ data: {} });
     render(<DocumentoCanvas propostaId="p1" podeRevisar emRascunho />);
-    const caixa = await screen.findByLabelText("Resumo");
+    const caixa = await screen.findByLabelText("Summary");
     fireEvent.change(caixa, { target: { value: "Projeto: Site da imobiliária" } });
-    fireEvent.click(screen.getAllByRole("button", { name: "Salvar seção" })[0]!);
+    fireEvent.click(screen.getAllByRole("button", { name: "Save section" })[0]!);
     await waitFor(() =>
       expect(patch).toHaveBeenCalledWith("/api/v1/proposals/p1/documento", { secaoId: "summary", texto: "Projeto: Site da imobiliária" }),
     );
@@ -203,7 +203,7 @@ describe("DocumentoCanvas — P1 (edição)", () => {
     responderDocumento(COM_MODELO);
     patch.mockResolvedValue({ data: {} });
     render(<DocumentoCanvas propostaId="p1" podeRevisar emRascunho />);
-    const botoes = await screen.findAllByRole("button", { name: "Voltar ao texto do modelo" });
+    const botoes = await screen.findAllByRole("button", { name: "Go back to the template text" });
     expect(botoes).toHaveLength(1);
     fireEvent.click(botoes[0]!);
     await waitFor(() => expect(patch).toHaveBeenCalledWith("/api/v1/proposals/p1/documento", { secaoId: "terms", texto: null }));
@@ -213,20 +213,20 @@ describe("DocumentoCanvas — P1 (edição)", () => {
     responderDocumento(COM_MODELO);
     patch.mockResolvedValue({ data: {} });
     render(<DocumentoCanvas propostaId="p1" podeRevisar emRascunho />);
-    const campo = await screen.findByLabelText("Nome do projeto");
+    const campo = await screen.findByLabelText("Project name");
     fireEvent.change(campo, { target: { value: "Site da imobiliária" } });
-    fireEvent.click(screen.getByRole("button", { name: "Preencher" }));
+    fireEvent.click(screen.getByRole("button", { name: "Fill in" }));
     await waitFor(() =>
       expect(patch).toHaveBeenCalledWith("/api/v1/proposals/p1/documento", { campo: "project.name", valor: "Site da imobiliária" }),
     );
-    expect(screen.getByText("Preencha no campo Prazo (dias úteis), abaixo.")).toBeInTheDocument();
+    expect(screen.getByText("Fill it in the Deadline (business days) field, below.")).toBeInTheDocument();
   });
 
   it("trocar o modelo com seção reescrita: cancelar a confirmação não chama nada", async () => {
     responderDocumento(COM_MODELO);
     const confirmar = vi.spyOn(window, "confirm").mockReturnValue(false);
     render(<DocumentoCanvas propostaId="p1" podeRevisar emRascunho />);
-    fireEvent.change(await screen.findByLabelText("Modelo do documento"), { target: { value: "empresa_locacao" } });
+    fireEvent.change(await screen.findByLabelText("Document template"), { target: { value: "empresa_locacao" } });
     expect(confirmar).toHaveBeenCalled();
     expect(patch).not.toHaveBeenCalled();
     confirmar.mockRestore();
@@ -237,7 +237,7 @@ describe("DocumentoCanvas — P1 (edição)", () => {
     patch.mockResolvedValue({ data: {} });
     const confirmar = vi.spyOn(window, "confirm").mockReturnValue(true);
     render(<DocumentoCanvas propostaId="p1" podeRevisar emRascunho />);
-    fireEvent.change(await screen.findByLabelText("Modelo do documento"), { target: { value: "empresa_locacao" } });
+    fireEvent.change(await screen.findByLabelText("Document template"), { target: { value: "empresa_locacao" } });
     await waitFor(() =>
       expect(patch).toHaveBeenCalledWith("/api/v1/proposals/p1/modelo", { template_slug: "empresa_locacao", descartar_reescritas: true }),
     );
@@ -247,27 +247,27 @@ describe("DocumentoCanvas — P1 (edição)", () => {
   it("botão 'Preencher com a conversa' só aparece com campo de briefing faltando e papel de revisão", async () => {
     responderDocumento(COM_MODELO);
     render(<DocumentoCanvas propostaId="p1" podeRevisar emRascunho />);
-    await screen.findByText("Resumo");
-    expect(screen.getByRole("button", { name: "Preencher com a conversa" })).toBeInTheDocument();
+    await screen.findByText("Summary");
+    expect(screen.getByRole("button", { name: "Fill in from the conversation" })).toBeInTheDocument();
   });
 
   it("sem papel de revisão, o botão não aparece", async () => {
     responderDocumento(COM_MODELO);
     render(<DocumentoCanvas propostaId="p1" emRascunho />);
-    await screen.findByText("Resumo");
-    expect(screen.queryByRole("button", { name: "Preencher com a conversa" })).toBeNull();
+    await screen.findByText("Summary");
+    expect(screen.queryByRole("button", { name: "Fill in from the conversation" })).toBeNull();
   });
 
   it("clicar em 'Preencher com a conversa' pré-preenche a caixa do campo sugerido, sem gravar nada", async () => {
     responderDocumento(COM_MODELO);
     post.mockResolvedValue({
-      data: { disponivel: true, motivo: null, sugestoes: [{ campo: "project.name", rotulo: "Nome do projeto", valor: "Site da Imobiliária Rio" }] },
+      data: { disponivel: true, motivo: null, sugestoes: [{ campo: "project.name", rotulo: "Project name", valor: "Site da Imobiliária Rio" }] },
     });
     render(<DocumentoCanvas propostaId="p1" podeRevisar emRascunho />);
-    await screen.findByText("Resumo");
-    fireEvent.click(screen.getByRole("button", { name: "Preencher com a conversa" }));
+    await screen.findByText("Summary");
+    fireEvent.click(screen.getByRole("button", { name: "Fill in from the conversation" }));
     await waitFor(() => expect(post).toHaveBeenCalledWith("/api/v1/proposals/p1/preencher-com-conversa", {}));
-    const campo = await screen.findByLabelText("Nome do projeto");
+    const campo = await screen.findByLabelText("Project name");
     expect(campo).toHaveValue("Site da Imobiliária Rio");
     expect(patch).not.toHaveBeenCalled();
   });
@@ -276,8 +276,8 @@ describe("DocumentoCanvas — P1 (edição)", () => {
     responderDocumento(COM_MODELO);
     post.mockResolvedValue({ data: { disponivel: true, motivo: null, sugestoes: [] } });
     render(<DocumentoCanvas propostaId="p1" podeRevisar emRascunho />);
-    await screen.findByText("Resumo");
-    fireEvent.click(screen.getByRole("button", { name: "Preencher com a conversa" }));
-    await waitFor(() => expect(screen.getByText("A conversa não respondeu nenhum dos campos que faltam.")).toBeInTheDocument());
+    await screen.findByText("Summary");
+    fireEvent.click(screen.getByRole("button", { name: "Fill in from the conversation" }));
+    await waitFor(() => expect(screen.getByText("The conversation didn't answer any of the missing fields.")).toBeInTheDocument());
   });
 });

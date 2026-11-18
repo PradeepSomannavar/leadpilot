@@ -59,7 +59,7 @@ beforeAll(() => {
 
 describe("crm_proposal_items.preco_unitario_cents aceita NULL (item sem preço)", () => {
   it("insere item com preco_unitario_cents null (a definir)", () => {
-    criarProposta(PROP_P1, LEAD_P1, "Proposta");
+    criarProposta(PROP_P1, LEAD_P1, "Proposal");
     sql(`
       insert into public.crm_proposal_items
         (organization_id, proposal_id, descricao, quantidade, preco_unitario_cents, position)
@@ -74,7 +74,7 @@ describe("crm_proposal_items.preco_unitario_cents aceita NULL (item sem preço)"
   });
 
   it("continua recusando preço NEGATIVO (o CHECK não amoleceu, só o NOT NULL)", async () => {
-    criarProposta(PROP_P2, LEAD_P2, "Proposta");
+    criarProposta(PROP_P2, LEAD_P2, "Proposal");
     await expect(
       pool.query(`
         insert into public.crm_proposal_items
@@ -92,7 +92,7 @@ describe("crm_proposal_items.preco_unitario_cents aceita NULL (item sem preço)"
 
 describe("crm_proposals.pricing_status", () => {
   it("nasce 'missing' por padrão e recusa valor fora do vocabulário", async () => {
-    criarProposta(PROP_P3, LEAD_P3, "Proposta");
+    criarProposta(PROP_P3, LEAD_P3, "Proposal");
     const status = sql(`select pricing_status from public.crm_proposals where id = '${PROP_P3}';`);
     expect(status).toBe("missing");
 

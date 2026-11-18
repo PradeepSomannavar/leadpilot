@@ -106,9 +106,9 @@ function aviso(id: string, compromisso: string, body: string) {
 
 beforeEach(() => {
   semear({
-    organizations: [{ id: ORG, legal_name: "Clínica Teste", display_name: "Teste", dpo_email: null }],
+    organizations: [{ id: ORG, legal_name: "Clínica Teste", display_name: "Test", dpo_email: null }],
     contacts: [
-      { id: TITULAR, organization_id: ORG, name: "Titular", created_at: "2026-09-15T00:00:00Z" },
+      { id: TITULAR, organization_id: ORG, name: "Data subject", created_at: "2026-09-15T00:00:00Z" },
       { id: VIZINHO, organization_id: ORG, name: "Vizinho", created_at: "2026-09-15T00:00:00Z" },
     ],
     calendar_appointments: [

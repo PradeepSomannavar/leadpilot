@@ -20,25 +20,25 @@ describe("EditorDeAtalhos — a forma da discagem", () => {
   it("atalho `tel:` oferece a escolha, com `completo` como padrão", () => {
     render(
       <EditorDeAtalhos
-        valor={[{ rotulo: "Ligar", icone: "telefone", url: "tel:{{telefone}}" }]}
+        valor={[{ rotulo: "Turn on", icone: "telefone", url: "tel:{{telefone}}" }]}
         onChange={() => {}}
       />,
     );
     const discagem = screen.getByRole("combobox", { name: /Discagem do atalho 1/ });
-    expect(discagem).toHaveTextContent("Com o código do país");
+    expect(discagem).toHaveTextContent("With the country code");
   });
 
   it("atalho `tel:` já escolhido mostra a forma gravada", () => {
     render(
       <EditorDeAtalhos
         valor={[
-          { rotulo: "Ligar", icone: "telefone", url: "tel:{{telefone}}", discagem: "sem_pais" },
+          { rotulo: "Turn on", icone: "telefone", url: "tel:{{telefone}}", discagem: "sem_pais" },
         ]}
         onChange={() => {}}
       />,
     );
     expect(screen.getByRole("combobox", { name: /Discagem do atalho 1/ })).toHaveTextContent(
-      "Sem o código do país (DDD + número)",
+      "Without the country code (area code + number)",
     );
   });
 

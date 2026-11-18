@@ -45,10 +45,10 @@ describe("convite acompanha os dois caminhos", () => {
     const html = renderToStaticMarkup(await Page({ params: Promise.resolve({ token }) }));
     const doc = new DOMParser().parseFromString(html, "text/html");
     const links = doc.querySelectorAll("a");
-    expect(links[0]?.textContent).toBe("Criar minha conta");
+    expect(links[0]?.textContent).toBe("Create my account");
     expect(links[0]?.className).toContain("bg-primary");
     expect(links[0]?.getAttribute("href")).toBe(`/signup?invite=${encodeURIComponent(token)}`);
-    expect(links[1]?.textContent).toBe("Já tenho conta? Entrar");
+    expect(links[1]?.textContent).toBe("Already have an account? Sign in");
     expect(links[1]?.getAttribute("href")).toBe(`/login?next=${encodeURIComponent(destino)}`);
     expect(html).toContain("pessoa@example.test");
   });

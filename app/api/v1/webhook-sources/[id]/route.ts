@@ -30,11 +30,11 @@ export const dynamic = "force-dynamic";
  * string em JSX.
  */
 const FRASE_DA_OPCAO_SEM_ASSINATURA = {
-  ai: "Configure a assinatura da fonte antes de autorizar IA. Para remover a assinatura, desligue primeiro a autorização de IA.",
+  ai: "Configure the source signature before authorizing AI. To remove the signature, first turn off AI authorization.",
   update_lead:
-    "Configure a assinatura da fonte antes de deixar a integração atualizar o card. Para remover a assinatura, desligue primeiro a atualização pelo external_id.",
+    "Set up the source signature before letting the integration update the card. To remove the signature, first turn off updating by external_id.",
   reuse_lead:
-    "Configure a assinatura da fonte antes de reaproveitar o card aberto do contato. Para remover a assinatura, desligue primeiro o reaproveitamento do card aberto.",
+    "Set up the source signature before reusing the contact's open card. To remove the signature, first turn off reusing the open card.",
 } as const;
 
 interface RouteCtx {
@@ -60,7 +60,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   }
   const parsed = updateWebhookSourceSchema.safeParse(raw);
   if (!parsed.success) {
-    return fail("invalid_request", t("Dados inválidos."), 400, {
+    return fail("invalid_request", t("Invalid data."), 400, {
       requestId,
       details: parsed.error.flatten(),
     });
@@ -76,7 +76,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
     .eq("organization_id", activeOrg.orgId)
     .maybeSingle();
   if (fetchErr) return fail("internal_error", fetchErr.message, 500, { requestId });
-  if (!existing) return fail("not_found", t("Fonte não encontrada."), 404, { requestId });
+  if (!existing) return fail("not_found", t("Source not found."), 404, { requestId });
 
   // ─── A página, o token e a busca são de ADMINISTRADOR (issue #3768) ───────
   //
@@ -158,7 +158,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
       if (!tokenEmClaro) {
         return fail(
           "token_required",
-          t("Cole o token da página antes de ligar a página: é por ele que conferimos que a página é desta fonte."),
+          t("Paste the page token before linking the page: that's how we check the page belongs to this source."),
           422,
           { requestId },
         );
@@ -167,7 +167,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
       if (!lida.ok) {
         return fail(
           "page_token_unverified",
-          t("Não conseguimos confirmar este token com a Meta. Confira se você copiou o token da página inteiro e se ele ainda vale."),
+          t("We couldn't confirm this token with Meta. Check that you copied the whole page token and that it's still valid."),
           422,
           { requestId, details: { motivo: lida.motivo, detalhe: lida.detalhe ?? null } },
         );
@@ -175,7 +175,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
       if (paginaFicaria !== null && paginaFicaria !== lida.pageId) {
         return fail(
           "page_mismatch",
-          t("O token colado é de outra página. Deixe o campo da página em branco para usar a página do token, ou cole o token desta página."),
+          t("The pasted token belongs to another page. Leave the page field blank to use the token's page, or paste this page's token."),
           422,
           { requestId, details: { pagina_do_token: lida.pageId } },
         );
@@ -184,7 +184,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
     } else if (paginaFicaria !== null) {
       return fail(
         "token_required",
-        t("Para remover o token, remova também a página: sem o token, não há como conferir que a página é desta fonte."),
+        t("To remove the token, also remove the page: without the token, there's no way to check that the page belongs to this source."),
         422,
         { requestId },
       );
@@ -206,7 +206,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
       if (enc === null) {
         return fail(
           "encryption_unavailable",
-          t("Não foi possível guardar o segredo com segurança: a chave de cifra desta instalação não está ativa. Quem administra o servidor resolve rodando o update.sh, que gera e ativa a chave."),
+          t("Couldn't securely save the secret: this installation's encryption key isn't active. Whoever administers the server can fix it by running update.sh, which generates and activates the key."),
           422,
           { requestId },
         );
@@ -317,7 +317,7 @@ export async function DELETE(_req: NextRequest, ctx: RouteCtx): Promise<Response
     .eq("organization_id", activeOrg.orgId)
     .maybeSingle();
   if (fetchErr) return fail("internal_error", fetchErr.message, 500, { requestId });
-  if (!existing) return fail("not_found", t("Fonte não encontrada."), 404, { requestId });
+  if (!existing) return fail("not_found", t("Source not found."), 404, { requestId });
 
   const { error: delErr } = await supabase.from("webhook_sources").delete().eq("id", id);
   if (delErr) return fail("internal_error", delErr.message, 500, { requestId });

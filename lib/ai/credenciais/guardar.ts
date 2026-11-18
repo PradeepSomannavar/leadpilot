@@ -42,7 +42,7 @@ export type ResultadoDeGuardar =
  * `assinatura_so_pelo_login`.
  */
 export const MENSAGEM_ASSINATURA_SO_PELO_LOGIN =
-  "A conta do ChatGPT não se cadastra colando uma chave: ela se conecta pelo botão de login em IA › Credenciais.";
+  "The ChatGPT account isn't registered by pasting a key: it connects through the login button in AI › Credentials.";
 
 export type ResultadoDeRotacionar =
   | { ok: true; id: string; last4: string | null; trocouChave: boolean }

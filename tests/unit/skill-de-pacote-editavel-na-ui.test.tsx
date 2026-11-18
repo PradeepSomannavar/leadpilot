@@ -109,7 +109,7 @@ describe("skill de pacote — o texto é editável (o defeito da #2047)", () => 
   it("o Salvar não vem desabilitado e grava a descrição nova", () => {
     abrir(skillDePacote());
 
-    const botao = screen.getByRole("button", { name: "Salvar" }) as HTMLButtonElement;
+    const botao = screen.getByRole("button", { name: "Save" }) as HTMLButtonElement;
     // VERMELHO pré-fix: `disabled={… || veioDePacote}` travava este botão.
     expect(botao.disabled).toBe(false);
 
@@ -174,7 +174,7 @@ describe("a trava que continua de verdade — o teto de linhas", () => {
     const pacote = skillDePacote();
     pacote.data.body = Array.from({ length: 201 }, (_, i) => `linha ${i}`).join("\n");
     abrir(pacote);
-    expect((screen.getByRole("button", { name: "Salvar" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(true);
     expect(salvar.mutate).not.toHaveBeenCalled();
   });
 });
@@ -225,7 +225,7 @@ describe("skill SEM matcher — o editor abre e salva com matcher vazio (#4458)"
     abrir(skillSemMatcher());
     const descricao = document.querySelector("#skill-desc") as HTMLInputElement;
     fireEvent.change(descricao, { target: { value: "Reescreve prosa com voz humana." } });
-    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
     expect(salvar.mutate).toHaveBeenCalledTimes(1);
     expect(salvar.mutate).toHaveBeenCalledWith(

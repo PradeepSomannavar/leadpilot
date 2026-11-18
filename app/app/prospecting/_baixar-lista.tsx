@@ -101,28 +101,28 @@ export function BaixarLista({ campaignId }: { campaignId: string }) {
     <DropdownMenu onOpenChange={setAberto}>
       <DropdownMenuTrigger asChild>
         <Button variant="outline" size="sm" data-testid="baixar-lista">
-          {t("Baixar lista")}
+          {t("Download list")}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-72 max-w-[calc(100vw-2rem)]">
-        {item(SO_AS_NAO_ABORDADAS, t("Só as não abordadas"), contagem?.nao_abordadas)}
-        {item(TODAS, t("Todas"), contagem?.todas)}
+        {item(SO_AS_NAO_ABORDADAS, t("Only the ones not contacted"), contagem?.nao_abordadas)}
+        {item(TODAS, t("All"), contagem?.todas)}
         {resumo.isFetching && (
-          <p className="px-2 py-1.5 text-xs text-muted-foreground">{t("Contando as empresas…")}</p>
+          <p className="px-2 py-1.5 text-xs text-muted-foreground">{t("Counting the companies…")}</p>
         )}
         {resumo.isError && !resumo.isFetching && (
           <p role="alert" className="px-2 py-1.5 text-xs text-muted-foreground">
-            {t("Não foi possível contar as empresas. Feche e abra o menu para tentar de novo.")}
+            {t("We couldn't count the companies. Close and reopen the menu to try again.")}
           </p>
         )}
         {fora > 0 && (
           <p data-testid="baixar-lista-fora" className="px-2 py-1.5 text-xs text-muted-foreground">
             {fora === 1
               ? t(
-                  "1 empresa fica fora das duas listas porque pediu para parar, é contato pessoal ou teve os dados apagados.",
+                  "1 company is left out of both lists because it asked to stop, is a personal contact or had its data deleted.",
                 )
               : `${fora} ${t(
-                  "empresas ficam fora das duas listas porque pediram para parar, são contatos pessoais ou tiveram os dados apagados.",
+                  "companies are left out of both lists because they asked to stop, are personal contacts or had their data deleted.",
                 )}`}
           </p>
         )}

@@ -57,14 +57,14 @@ export default async function NotificationsPage() {
 
   return (
     <div className="flex h-full flex-col gap-6 p-6">
-      <CabecalhoDaSubTela titulo={t("Notificações")} idioma={idioma}>
-        <p className="text-sm text-muted-foreground">{t("Canais e categorias.")}</p>
+      <CabecalhoDaSubTela titulo={t("Notifications")} idioma={idioma}>
+        <p className="text-sm text-muted-foreground">{t("Channels and categories.")}</p>
         <Link
           href="/app/settings/aplicativo"
           data-testid="link-app-no-celular"
           className="inline-flex min-h-11 items-center text-sm font-medium text-accent underline-offset-4 hover:underline"
         >
-          {t("Receber no celular: instalar o app")}
+          {t("Receive on your phone: install the app")}
         </Link>
       </CabecalhoDaSubTela>
 
@@ -77,7 +77,7 @@ export default async function NotificationsPage() {
           className="border-amber-500/40 bg-amber-50/40 p-4 text-sm dark:bg-amber-900/10"
         >
           <p className="font-medium">
-            {t("Nesta instalação, os avisos só aparecem com o site aberto.")}
+            {t("In this installation, notifications only appear with the site open.")}
           </p>
           <p className="mt-2 text-muted-foreground">
             {/* ⚠️ Sem o nome do produto aqui, e não por estilo: a instalação é
@@ -85,23 +85,23 @@ export default async function NotificationsPage() {
                 marca escrita à mão. «o site» diz a mesma coisa e serve a quem
                 revende o sistema com a marca dele. */}
             {t(
-              "Ligar o Push abaixo já faz o aviso aparecer na bandeja do sistema enquanto você está com o site aberto numa aba. Para receber também com a aba fechada, quem administra o servidor precisa rodar a atualização da instalação: ela cria sozinha, uma única vez, o par de chaves que falta, mesmo quando não há versão nova:",
+              "Turning on Push below already makes the notification appear in the system tray while you have the site open in a tab. To also receive it with the tab closed, whoever administers the server needs to run the installation update: it creates the missing key pair by itself, only once, even when there is no new version:",
             )}
           </p>
           <pre className="mt-2 overflow-x-auto rounded-md bg-muted p-2 text-xs">
             <code>bash hostgator-setup-kit/update.sh</code>
           </pre>
           <p className="mt-2 text-muted-foreground">
-            {t("Em servidor montado sem o kit de instalação, gere o par uma única vez:")}
+            {t("On a server set up without the installation kit, generate the pair once:")}
           </p>
           <pre className="mt-2 overflow-x-auto rounded-md bg-muted p-2 text-xs">
             <code>npx web-push generate-vapid-keys</code>
           </pre>
           <p className="mt-2 text-muted-foreground">
-            {t("O resultado vai no arquivo")} <code>.env</code>, {t("em")}{" "}
-            <code>VAPID_PUBLIC_KEY</code> {t("e")} <code>VAPID_PRIVATE_KEY</code>.{" "}
-            {t("Não troque um par que já existe: trocar desliga os avisos de todo aparelho já inscrito.")}{" "}
-            {t("Email ainda não está disponível.")}
+            {t("The result goes in the file")} <code>.env</code>, {t("in")}{" "}
+            <code>VAPID_PUBLIC_KEY</code> {t("and")} <code>VAPID_PRIVATE_KEY</code>.{" "}
+            {t("Don't replace a pair that already exists: replacing it turns off notifications on every device already subscribed.")}{" "}
+            {t("Email isn't available yet.")}
           </p>
         </Card>
       )}

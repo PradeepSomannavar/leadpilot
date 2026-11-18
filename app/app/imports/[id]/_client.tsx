@@ -33,18 +33,18 @@ export function ImportDetailClient({ id }: { id: string }) {
     void load();
   }, [load]);
 
-  if (!batch) return <div className="p-6 text-muted-foreground">{t("Carregando…")}</div>;
+  if (!batch) return <div className="p-6 text-muted-foreground">{t("Loading…")}</div>;
 
   return (
     <div className="flex flex-col gap-4 p-4 md:p-6">
       <div>
         <Link href="/app/imports" className="text-sm text-muted-foreground hover:underline">
-          ← {t("Importações")}
+          ← {t("Imports")}
         </Link>
         <h1 className="text-xl font-semibold">{batch.filename as string}</h1>
         <p className="text-sm text-muted-foreground">
-          {batch.status as string} · {batch.successful_rows as number} {t("certas")} ·{" "}
-          {batch.conflict_rows as number} {t("conflitos")} · {batch.failed_rows as number} {t("falhas")}
+          {batch.status as string} · {batch.successful_rows as number} {t("correct")} ·{" "}
+          {batch.conflict_rows as number} {t("conflicts")} · {batch.failed_rows as number} {t("failures")}
         </p>
       </div>
 
@@ -54,7 +54,7 @@ export function ImportDetailClient({ id }: { id: string }) {
           checked={onlyConflicts}
           onChange={(e) => setOnlyConflicts(e.target.checked)}
         />
-        {t("Só conflitos")}
+        {t("Conflicts only")}
       </label>
 
       <Card className="overflow-hidden">
@@ -63,7 +63,7 @@ export function ImportDetailClient({ id }: { id: string }) {
             <TableRow>
               <TableHead>#</TableHead>
               <TableHead>{t("Status")}</TableHead>
-              <TableHead>{t("Erro")}</TableHead>
+              <TableHead>{t("Error")}</TableHead>
               <TableHead>Company</TableHead>
               <TableHead>Person</TableHead>
               <TableHead>Contact</TableHead>

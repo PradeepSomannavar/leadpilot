@@ -110,7 +110,7 @@ function cenario(falhaNoInsertDoRastro: boolean) {
       patches.push(patch as Record<string, unknown>);
     },
     async moverLeadNoFunil() {
-      throw new ApiError(422, "lost_reason_required", undefined, "req-1", "Informe o motivo da perda.");
+      throw new ApiError(422, "lost_reason_required", undefined, "req-1", "Provide the reason for the loss.");
     },
     async loadLastInboundBody() {
       return null;
@@ -148,7 +148,7 @@ describe("move_lead recusado deixa rastro na trilha", () => {
       {
         event_type: "move_lead_failed",
         node_id: "n2",
-        payload: { error: "Informe o motivo da perda.", codigo: "lost_reason_required" },
+        payload: { error: "Provide the reason for the loss.", codigo: "lost_reason_required" },
         idempotency_key: "n2:0:falha",
       },
     ]);
