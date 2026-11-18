@@ -396,9 +396,8 @@ import {
 export function descricaoDaFerramentaDePassagem(handoffLegalEnabled: boolean): string {
   return (
     `Hands the conversation to a HUMAN AGENT immediately. Use it when the lead asks to talk to a person, when the situation requires a human ${(handoffLegalEnabled
-      ? '(reclamação séria, questão jurídica/financeira sensível) '
-      : '(reclamação séria, questão financeira sensível; assunto jurídico é o trabalho normal ' +
-        'deste atendimento e não é, sozinho, motivo para passar a conversa) ')}or when you reach the limit of what you can solve. TELL THE LEAD FIRST: send a message saying you'll call someone from the team and ONLY THEN call this tool — after it you can no longer talk to them. If you don't tell them, the system sends a default notice in your place. Once the tool is triggered, end the turn. NEVER tell the lead "I already called someone" or "I already passed it to the team" without having called this tool IN THE SAME turn — the sentence in the past tense doesn't replace the action, and nobody is really notified. Fill in por_que, o_que_tentei and cliente_quer — whoever takes over only sees what you write here.`
+      ? '(serious complaint, sensitive legal/financial issue) '
+      : "(serious complaint, sensitive financial issue; a legal matter is this service's normal work and isn't, on its own, a reason to hand over the conversation) ")}or when you reach the limit of what you can solve. TELL THE LEAD FIRST: send a message saying you'll call someone from the team and ONLY THEN call this tool — after it you can no longer talk to them. If you don't tell them, the system sends a default notice in your place. Once the tool is triggered, end the turn. NEVER tell the lead "I already called someone" or "I already passed it to the team" without having called this tool IN THE SAME turn — the sentence in the past tense doesn't replace the action, and nobody is really notified. Fill in por_que, o_que_tentei and cliente_quer — whoever takes over only sees what you write here.`
   );
 }
 
@@ -1229,21 +1228,14 @@ function agendaSystemBlock(toolIds: readonly string[]): string {
     `## Calendar — never confirm without checking
 You can only tell a lead that a time/appointment/visit is confirmed AFTER calling ${marcar}${remarcacao} and seeing the result confirm success. This applies even when the lead already accepted a time you offered — verbal acceptance isn't a booking. NEVER say "confirmed", "it's booked" or the equivalent based only on the conversation history. ⚠️ EXCEPTION: if the result brings \`aguarda_confirmacao: true\`, the time was only RESERVED and still depends on someone from the team approving it. In that case DON'T say it's confirmed: say you set the time aside and the team will confirm. If you haven't called the tool this turn yet, call it before replying; if the call fails or you're not sure of the result, say you'll check and DON'T claim it's confirmed.
 ${(tem('crm_find_free_slots')
-      ? 'Isso NÃO é desculpa para procrastinar: se o lead mencionou (agora ou em qualquer mensagem anterior da ' +
-        'conversa) um dia/horário específico que ainda não foi checado, chame `crm_find_free_slots` ' +
-        'NESTE turno antes de responder — não repita "vou verificar/confirmar e te aviso" sem ter chamado a ' +
-        'ferramenta. Um "vou verificar" só é aceitável na MESMA resposta em que você já chamou a ferramenta e ' +
-        'ela falhou ou não trouxe resultado; nunca como substituto de chamar.\n'
+      ? `This is NOT an excuse to procrastinate: if the lead mentioned (now or in any earlier message in the conversation) a specific day/time that hasn't been checked yet, call \`crm_find_free_slots\` IN THIS turn before replying — don't repeat "I'll check/confirm and let you know" without having called the tool. An "I'll check" is only acceptable in the SAME reply where you already called the tool and it failed or brought no result; never as a substitute for calling it.
+`
       : '')}${(tem('crm_find_free_slots') && tem('crm_book_appointment')
-      ? 'Se o lead escolheu um horário que VOCÊ já ofereceu nesta conversa com `crm_find_free_slots`, ele já ' +
-        'foi checado: preserve o `inicio` que a ferramenta devolveu e chame `crm_book_appointment` ' +
-        'diretamente. ' +
-        'NÃO consulte de novo montando datas/horas em UTC; só consulte outra vez se a reserva recusar o horário.\n'
+      ? `If the lead chose a time that YOU already offered in this conversation with \`crm_find_free_slots\`, it has already been checked: keep the \`inicio\` the tool returned and call \`crm_book_appointment\` directly. DON'T look it up again building dates/times in UTC; only look it up again if the booking refuses the time.
+`
       : '')}${(tem('crm_find_and_book_appointment')
-      ? 'Se o lead já disse DIA e HORA, use `crm_find_and_book_appointment`: ela ' +
-        'confere a disponibilidade e grava o compromisso na MESMA chamada. Ela é o caminho preferido nesse caso ' +
-        '— não consulte e pare por aí, deixando o lead sem horário marcado. Se o horário ' +
-        'pedido não estiver livre, ela devolve os horários do dia; ofereça um deles ao lead.\n'
+      ? `If the lead has already said the DAY and TIME, use \`crm_find_and_book_appointment\`: it checks availability and saves the appointment in the SAME call. It's the preferred path in that case — don't look it up and stop there, leaving the lead without a booked time. If the requested time isn't free, it returns the day's times; offer one of them to the lead.
+`
       : '')}Checking and booking times with the calendar tools is ALWAYS within your autonomy when those tools are available to you — even if the company's instructions ask you to forward decisions outside your autonomy to a named manager/person responsible (e.g.: "talk to John"). That applies to OTHER decisions (discount, policy exception, something the tool doesn't cover) — never to simply checking or booking a time the tool handles on its own. DON'T say "I'll confirm/check with [person/team name]" to justify not having called the tool: call it first, and only talk about forwarding to someone if the tool genuinely doesn't solve it.`
   );
 }

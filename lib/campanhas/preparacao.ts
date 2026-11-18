@@ -214,7 +214,7 @@ export async function prepararCampanha(
 ): Promise<ResumoDoSnapshot> {
   const filtro = filtroDeAudienciaSchema.safeParse(entrada.filtro);
   if (!filtro.success) {
-    throw new Error(`Invalid audience filter: ${filtro.error.issues[0]?.message ?? "sem critério"}`);
+    throw new Error(`Invalid audience filter: ${filtro.error.issues[0]?.message ?? "no criterion"}`);
   }
 
   const { linhas, valoresDoModelo } = await classificar(admin, {

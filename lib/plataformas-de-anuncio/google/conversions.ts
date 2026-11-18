@@ -165,7 +165,7 @@ export function lerResultadoDoUpload(bruto: unknown): ResultadoDeEnvio {
       .slice(0, 300);
     return {
       tipo: transitorio ? "transitorio" : "permanente",
-      detalhe: `Google rejected the conversion: ${motivo || "consulte os diagnósticos da conta"}.`,
+      detalhe: `Google rejected the conversion: ${motivo || "see the account's diagnostics"}.`,
     };
   }
   if (lida.data.results?.length !== 1 || !lida.data.results[0]?.conversionAction)

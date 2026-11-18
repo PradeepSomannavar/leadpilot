@@ -172,7 +172,7 @@ export async function consultarDataManager(
     const avisos = status.warningInfo?.warningCounts?.length ?? 0;
     return {
       tipo: "ok",
-      detalhe: `Processing completed by Google${avisos ? " com avisos; consulte os diagnósticos da conta" : ""}. Attribution should be checked in the ads manager.`,
+      detalhe: `Processing completed by Google${avisos ? " with warnings; see the account's diagnostics" : ""}. Attribution should be checked in the ads manager.`,
     };
   }
   if (status.requestStatus === "FAILED" || status.requestStatus === "PARTIAL_SUCCESS") {

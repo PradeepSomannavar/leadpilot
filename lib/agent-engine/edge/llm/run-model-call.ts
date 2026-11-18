@@ -186,12 +186,8 @@ export function corpoDoAvisoDeEnderecoSemChave(d: {
   }
   return (
     `The "${ponto}" point is set in AI Agent › Providers to ${destino}, but this company doesn't have a saved and validated ${d.provider} key. The installation's AI key — the one that pays the bill for all companies on this server — isn't sent to an address chosen by a company. ${(d.degrau === 'recusa'
-      ? `A chamada foi recusada antes de sair. Enquanto isso não for corrigido, as chamadas desse ponto ` +
-        `continuam recusadas; quando o ponto faz parte do atendimento, o agente deixa de responder aos ` +
-        `clientes desta empresa. `
-      : `A chamada SEGUIU desta vez, mas isso tem prazo: a partir de ${prazoLegivel()} ela passa a ser ` +
-        `recusada, e quando o ponto faz parte do atendimento o agente deixa de responder aos clientes ` +
-        `desta empresa. Corrija antes dessa data. `)}To fix it: add the company's key in AI Agent › Providers, or remove the custom address to go back to the installation's default provider.`
+      ? "The call was refused before going out. Until this is fixed, calls from that point keep being refused; when the point is part of the conversation, the agent stops replying to this company's customers. "
+      : `The call WENT THROUGH this time, but that has a deadline: from ${prazoLegivel()} on it will be refused, and when the point is part of the conversation the agent stops replying to this company's customers. Fix it before that date. `)}To fix it: add the company's key in AI Agent › Providers, or remove the custom address to go back to the installation's default provider.`
   );
 }
 

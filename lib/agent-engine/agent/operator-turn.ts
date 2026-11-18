@@ -130,7 +130,7 @@ export function renderBriefingDoOperador(
       : [
           '',
           `Identificadores deste atendimento: lead_id=${ids.leadId ?? '(no card)'} · contact_id=${ids.contactId} · conversation_id=${ids.conversationId}.`,
-          `When using lead tools, use the \`lead_id\` above (the pipeline card) — never make up a UUID. ${(ids.leadId === null ? 'Não há card para este contato: não chame ferramentas de lead.' : '')}`,
+          `When using lead tools, use the \`lead_id\` above (the pipeline card) — never make up a UUID. ${(ids.leadId === null ? 'There\'s no card for this contact: don\'t call lead tools.' : '')}`,
         ];
   const comAgora = (linhas: string[]): string =>
     (agoraBlock === '' ? linhas : [agoraBlock, '', ...linhas]).concat(idsLinhas).join('\n');

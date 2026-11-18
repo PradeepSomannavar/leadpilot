@@ -61,7 +61,7 @@ function ressalvaDeFechamento(steps: string[]): string {
   if (fechamento.length === 0) return "";
   const nomes = fechamento.map((s) => `«${ROTULO_DO_PASSO[s as LeadStage]}»`).join(" e ");
   return (
-    ` ${nomes} ${plural(fechamento.length, "é exceção", "são exceção")}: ${plural(fechamento.length, "ele só pode apontar", "eles só podem apontar")} for the closing or loss stage of the pipeline. If your pipeline doesn't have those stages, that's for whoever installed the system.`
+    ` ${nomes} ${plural(fechamento.length, "is an exception", "are exceptions")}: ${plural(fechamento.length, "it can only point", "they can only point")} for the closing or loss stage of the pipeline. If your pipeline doesn't have those stages, that's for whoever installed the system.`
   );
 }
 
@@ -78,7 +78,7 @@ export function montaLacunas(gaps: EvolutionPayload["gaps"]): Lacuna[] {
       // mandaria o dono da clínica arrumar um funil que já está certo. O texto conta
       // a CONSEQUÊNCIA e devolve a decisão para quem conhece o próprio negócio.
       texto:
-        `In the "${p.pipeline_name}" pipeline, ${p.steps.length} ${plural(p.steps.length, "passo do atendimento não tem", "passos do atendimento não têm")} matching stage: ${nomeiaPassos(p.steps)}. When the agent reaches one of these steps, the customer's card doesn't move — it stays where it is. Sometimes that's intentional: not every pipeline needs a stage for every step. But if you expected to see these customers move on their own on the board, this is where the link is missing — and you choose, step by step, which stage the card goes to.${ressalvaDeFechamento(p.steps)}`,
+        `In the "${p.pipeline_name}" pipeline, ${p.steps.length} ${plural(p.steps.length, "conversation step has no", "conversation steps have no")} matching stage: ${nomeiaPassos(p.steps)}. When the agent reaches one of these steps, the customer's card doesn't move — it stays where it is. Sometimes that's intentional: not every pipeline needs a stage for every step. But if you expected to see these customers move on their own on the board, this is where the link is missing — and you choose, step by step, which stage the card goes to.${ressalvaDeFechamento(p.steps)}`,
       // ⚠️ ESTE LINK É O QUE FECHA O CICLO. Antes ele apontava para o quadro com o
       // verbo "Ver", porque não existia lugar nenhum no produto para escrever
       // `agent_stage_hint` — o painel relatava uma lacuna e parava aí. Agora leva
@@ -92,7 +92,7 @@ export function montaLacunas(gaps: EvolutionPayload["gaps"]): Lacuna[] {
     out.push({
       chave: "knowledge-empty",
       texto:
-        `${gaps.knowledge_empty} ${plural(gaps.knowledge_empty, "pergunta de cliente não encontrou", "perguntas de clientes não encontraram")} an answer in your materials. These are the topics still to be written — each one is a conversation where the agent had to improvise or pass it on.`,
+        `${gaps.knowledge_empty} ${plural(gaps.knowledge_empty, "customer question didn't find", "customer questions didn't find")} an answer in your materials. These are the topics still to be written — each one is a conversation where the agent had to improvise or pass it on.`,
       href: "/app/ai/knowledge/sources",
       cta: "Abrir a base de conhecimento",
     });

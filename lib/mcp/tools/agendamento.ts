@@ -743,7 +743,7 @@ export const crmBookAppointment: McpToolDefinition<typeof marcarShape> = {
       const aguardaConfirmacao = r.status === "pending";
       const avisos = [
         aguardaConfirmacao
-          ? `${(r.service_booking_mode && r.service_booking_mode !== "individual" ? "A pessoa ficou RESERVADA neste serviço — mas " : "O horário ficou RESERVADO para esta pessoa, e ninguém mais consegue pegá-lo — mas ")}is NOT confirmed yet: someone from the team needs to approve it. Don't say it's confirmed, booked or guaranteed. Say the time was set aside and the team will confirm.`
+          ? `${(r.service_booking_mode && r.service_booking_mode !== "individual" ? "The person was RESERVED for this service — but " : "The time was RESERVED for this person, and nobody else can take it — but ")}is NOT confirmed yet: someone from the team needs to approve it. Don't say it's confirmed, booked or guaranteed. Say the time was set aside and the team will confirm.`
           : null,
         r.meeting_state === "pending"
           ? "The link is still being created. Don't make up a link or claim it was already sent."

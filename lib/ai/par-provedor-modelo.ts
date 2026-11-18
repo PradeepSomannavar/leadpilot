@@ -336,7 +336,7 @@ export async function resolverParEfetivo(
     provider: provedorDoEndereco,
     model: "",
     motivo:
-      `this installation is on the provider "${provedorDoEndereco}"${(gravado === "" ? "" : ` e o modelo padrão gravado ("${gravado}") não é dele`)} — there's no model from this provider to save. Choose the model in AI Agent › Providers`,
+      `this installation is on the provider "${provedorDoEndereco}"${(gravado === "" ? "" : ` and the saved default model ("${gravado}") isn't from it`)} — there's no model from this provider to save. Choose the model in AI Agent › Providers`,
   };
 }
 

@@ -308,7 +308,7 @@ export function definirFerramentasDoServidorDoAgente(
             const escopos = parametroDoDesafio(recusa.texto, "scope") ?? "";
             return {
               texto:
-                `The access the customer gave to "${servidor.nome}" doesn't cover this action. Use the tool ${nomeDaFerramentaDeAcesso(servidor.slug)}${(escopos ? ` com escopos ["${escopos.split(/\s+/).join('", "')}"]` : "")} to ask for broader access and send the link to the customer.`,
+                `The access the customer gave to "${servidor.nome}" doesn't cover this action. Use the tool ${nomeDaFerramentaDeAcesso(servidor.slug)}${(escopos ? ` with scopes ["${escopos.split(/\s+/).join('", "')}"]` : "")} to ask for broader access and send the link to the customer.`,
             };
           }
           throw err;

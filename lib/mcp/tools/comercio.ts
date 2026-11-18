@@ -324,9 +324,8 @@ export const crmSearchProducts: McpToolDefinition<typeof produtosInputShape> = {
         motivo: (varreduraParcial ? "varredura_parcial" : "nao_encontrado") satisfies MotivoDeVazio,
         mensagem: varreduraParcial
           ? `I didn't find it among the ${linhas.length} products I was able to look up, and ${(total === null
-              ? "o servidor não informou quantos produtos o catálogo desta loja tem ao todo: " +
-                "eu não sei. "
-              : `o catálogo desta loja tem ${total}. `)}DON'T say the store doesn't have it — say you'll confirm with the team. If the person knows the exact code or name, ask for it: with it the search finds it.`
+              ? "the server didn't report how many products this store's catalog has in total: I don't know. "
+              : `this store's catalog has ${total}. `)}DON'T say the store doesn't have it — say you'll confirm with the team. If the person knows the exact code or name, ask for it: with it the search finds it.`
           : "there's nothing with that name in the store's catalog. Don't make up a price — say you'll confirm with the team.",
       };
     }

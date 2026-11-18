@@ -1238,7 +1238,7 @@ async function pararNoProvedor(
     await avisarDoCancelamento(admin, campanhaId, id, {
       codigo: "transmissao_envio_pode_continuar",
       detalhe: DETALHE_ENVIO_PODE_CONTINUAR,
-      motivo: `state after cancellation: ${depois ?? "não lido"}`,
+      motivo: `state after cancellation: ${depois ?? "unread"}`,
     });
   }
   return { apagado: false };

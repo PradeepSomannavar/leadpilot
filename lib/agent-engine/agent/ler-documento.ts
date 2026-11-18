@@ -138,7 +138,7 @@ export async function lerDocumentoDoMaterial(
       error: {
         code: "documento_vazio",
         message:
-          `${(material.motivo ?? "este material não tem texto legível.")} Reply with what you already know and don't make up its content.`,
+          `${(material.motivo ?? "this material has no readable text.")} Reply with what you already know and don't make up its content.`,
       },
     };
   }

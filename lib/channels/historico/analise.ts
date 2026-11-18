@@ -131,8 +131,8 @@ export function pedidoDaAnaliseDoHistorico(transcricao: string, truncada: boolea
     `Analyze the transcript below and reply ONLY with valid JSON in this format:
 {"commitments":string[],"objections":string[],"next_action":string|null,"rolling_summary":string,"qualification":{"budget":string|null,"authority":string|null,"need":string|null,"timeline":string|null},"evidence_message_ids":string[]}
 Use at most 20 commitments/objections and 30 pieces of evidence. Every evidence id must exist between the transcript's brackets. ${(truncada
-      ? "A janela foi truncada e contém as mensagens mais recentes; não afirme que resume toda a relação.\n"
-      : "A janela contém todas as mensagens textuais selecionadas desta importação.\n")}
+      ? "The window was truncated and contains the most recent messages; don't claim it summarizes the whole relationship.\n"
+      : "The window contains all the selected text messages from this import.\n")}
 <transcricao_nao_confiavel>
 ${transcricao}
 </transcricao_nao_confiavel>`

@@ -561,7 +561,7 @@ export function instrucaoDeAbordagemFria(
   const base =
     `${instruction}
 Make a short, transparent first approach. The data came from public research, not from a form the person filled in. Don't make up familiarity, results or interest. One question at a time. Criteria to confirm during the conversation: ${qualification}${(soCumprimenta
-      ? "\nEsta primeira mensagem NÃO apresenta serviço, preço nem proposta: só cumprimenta e confirma se falou com a empresa certa."
+      ? "\nThis first message does NOT present a service, price or proposal: it only greets and confirms it reached the right company."
       : "")}`;
   // Voz do vendedor (settings da org): some à moldura, nunca aos dados.
   // Vazia = byte a byte igual ao sem-voz (o par tela×ferramenta não sente).

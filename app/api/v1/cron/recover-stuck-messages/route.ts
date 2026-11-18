@@ -252,7 +252,7 @@ async function avisarEsperaEsquecida(
       severity: "critical",
       title: TITULO_DA_ESPERA,
       body:
-        `${n === 1 ? "Uma mensagem segue" : `${n} mensagens seguem`} waiting to send, and the connection is already up. Open the conversation to decide what to do. Nothing was resent automatically: the text may no longer make sense after so long.`,
+        `${n === 1 ? "One message follows" : `${n} mensagens seguem`} waiting to send, and the connection is already up. Open the conversation to decide what to do. Nothing was resent automatically: the text may no longer make sense after so long.`,
       ref_kind: "conversation",
       ref_id: linhas[0]?.conversation_id ?? null,
     });

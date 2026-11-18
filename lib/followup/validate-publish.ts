@@ -1115,8 +1115,8 @@ export function validateFlowForPublish(
           node_id: null,
           code: 'max_engine_steps_exceeded',
           message: `This flow's longest path costs ${custoNoMotor} steps in the engine (the clock counts each tick: trigger, message, wait and record) and it gives up on the enrollment after ${TETO_DE_PASSOS_DO_MOTOR} — the re-engagement would die halfway, without reaching the end.${repeatQuePesa
-              ? ` O trecho que a caixa "${rotuloDoRepeat}" repete custa ${repeatQuePesa.peso} passos por volta e ela permite até ${repeatQuePesa.voltas} voltas — reduza as voltas ou tire um toque de dentro do repetir.`
-              : ' Encurte a cadência.'}`,
+              ? ` The stretch the box "${rotuloDoRepeat}" repeats costs ${repeatQuePesa.peso} steps per round and it allows up to ${repeatQuePesa.voltas} rounds — reduce the rounds or remove a touch from inside the repeat.`
+              : ' Shorten the cadence.'}`,
         });
       }
     }

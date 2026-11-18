@@ -258,7 +258,7 @@ export function copyDoResumoDaRecuperacao(
     concluida:
       `We recovered ${dados.mensagens ?? 0} messages from ${dados.conversas ?? 0} conversations from the period the number was down (${dados.desde ?? ""} to ${dados.ate ?? ""}).`,
     erro:
-      `The recovery of conversations from the outage stopped: ${dados.erro ?? "motivo não registrado"}. See Connections.`,
+      `The recovery of conversations from the outage stopped: ${dados.erro ?? "reason not recorded"}. See Connections.`,
     numero_mudou:
       "The connection's number changed on reconnection. The conversations from the downtime weren't recovered, so as not to bring in messages from another device.",
     numero_nao_confirmado:

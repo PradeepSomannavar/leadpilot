@@ -361,7 +361,7 @@ export function clausulaDeTransferenciaInternacional(
 
   return (
     // "conteúdo", e não "texto": o serviço de voz recebe o áudio do cliente.
-    `With the AI turned on, the content of conversations is processed by: ${linhas.join(", ")}. The date accompanies the line of the provider that declared the processing country; where the line says headquarters, the country is that of the company receiving the content and the processing region should be checked in the provider's policy. ${(temSede ? `As sedes foram conferidas no catálogo em ${dataDaConsulta(CONSULTA_DOS_PAISES_EM)}. ` : "")}The CRM and the database are on the operator's server, in Brazil. As the controller, you must state in your policy the transfer mechanism you adopt (ANPD Resolution CD/ANPD No. 19/2024).`
+    `With the AI turned on, the content of conversations is processed by: ${linhas.join(", ")}. The date accompanies the line of the provider that declared the processing country; where the line says headquarters, the country is that of the company receiving the content and the processing region should be checked in the provider's policy. ${(temSede ? `The headquarters were checked in the catalog on ${dataDaConsulta(CONSULTA_DOS_PAISES_EM)}. ` : "")}The CRM and the database are on the operator's server, in Brazil. As the controller, you must state in your policy the transfer mechanism you adopt (ANPD Resolution CD/ANPD No. 19/2024).`
   );
 }
 

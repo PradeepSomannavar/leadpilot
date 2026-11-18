@@ -68,7 +68,7 @@ export function explainSendResult(r: SendTemplateResult): ToolOutcome {
         // O código e o detalhe da Meta entram porque são o que um humano lendo o log
         // precisa para agir — mas a CONDUTA do modelo é a mesma: parar.
         message:
-          `the channel refused the sending (${r.code ?? "sem código"}): ${r.message}. End the turn without trying again.`,
+          `the channel refused the sending (${r.code ?? "no code"}): ${r.message}. End the turn without trying again.`,
         retriable: false,
       };
   }

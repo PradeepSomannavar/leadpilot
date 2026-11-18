@@ -118,7 +118,7 @@ function descreverBloqueio(versoes: VersaoQueBloqueia[]): string {
   const recorte = congeladas.length < n ? ` (${onde})` : "";
 
   return (
-    `${abertura} ${quantas}${recorte}: a version out of draft is frozen — the database refuses even to change its key (immutability trigger), so there's no way to repoint or delete it without losing the history. This credential can't be deleted while that ${(congeladas.length < n ? "histórico existir. Repontar a versão em rascunho não desbloqueia a exclusão. " : "histórico existir. ")}The way out is "Edit credential": the new key (or just the label) goes into the SAME credential, the versions' link stays valid and the next conversation already uses the new key. If the key leaked, revoke it in the provider's dashboard.`
+    `${abertura} ${quantas}${recorte}: a version out of draft is frozen — the database refuses even to change its key (immutability trigger), so there's no way to repoint or delete it without losing the history. This credential can't be deleted while that ${(congeladas.length < n ? "history exists. Repointing the draft version doesn't unlock the deletion. " : "history exists. ")}The way out is "Edit credential": the new key (or just the label) goes into the SAME credential, the versions' link stays valid and the next conversation already uses the new key. If the key leaked, revoke it in the provider's dashboard.`
   );
 }
 

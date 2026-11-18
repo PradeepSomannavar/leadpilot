@@ -182,7 +182,7 @@ async function executarPassoEmail(
 
   const html =
     `${corpoEmHtml(corpoRenderizado)}<p style="margin-top:24px;font-size:11px;color:#888">Don't want to receive these emails anymore? <a href="${urlDescadastro}">Unsubscribe</a></p>${(inscricao.rastreio_consentido === true
-      ? `<p>Você autorizou a contagem de abertura deste e-mail. Ela pode ser revogada com o descadastro.</p><img src="${urlPixel}" width="1" height="1" alt="" style="display:none" />`
+      ? `<p>You authorized open tracking for this email. It can be revoked by unsubscribing.</p><img src="${urlPixel}" width="1" height="1" alt="" style="display:none" />`
       : "")}`;
 
   const resultado = await sendEmail({

@@ -188,7 +188,8 @@ function mensagemForaDoBrasil(args: SendArgs, shortId: string): Mensagem {
   <p style="margin:24px 0;">
     <a href="${escapeHtml(args.signedUrl)}" style="background:${args.marca.accent};color:${args.marca.accentFg};padding:10px 18px;border-radius:6px;text-decoration:none;display:inline-block;">Download report</a>
   </p>${args.signedUrlDados
-      ? `\n  <p style="font-size:12px;color:${NEUTROS_DE_SAIDA.suave};">A cópia dos seus dados pessoais (data.json) está em <a href="${escapeHtml(args.signedUrlDados)}" style="color:inherit;">${escapeHtml(args.signedUrlDados)}</a>.</p>`
+      ? `
+  <p style="font-size:12px;color:${NEUTROS_DE_SAIDA.suave};">The copy of your personal data (data.json) is at <a href="${escapeHtml(args.signedUrlDados)}" style="color:inherit;">${escapeHtml(args.signedUrlDados)}</a>.</p>`
       : ""}
   <p style="font-size:12px;color:${NEUTROS_DE_SAIDA.suave};">If you didn't make this request, ignore this email.</p>${direito ? `\n  <p style="font-size:12px;color:${NEUTROS_DE_SAIDA.suave};">${escapeHtml(direito)}</p>` : ""}
 </body>
@@ -200,7 +201,7 @@ The report is available at:
 ${args.signedUrl}${args.signedUrlDados
       ? `
 
-A cópia dos seus dados pessoais (data.json) está em:
+The copy of your personal data (data.json) is at:
 ${args.signedUrlDados}`
       : ""}
 

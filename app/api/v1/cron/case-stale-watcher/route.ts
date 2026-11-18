@@ -189,7 +189,7 @@ async function handle(req: NextRequest): Promise<Response> {
       title: `A conversation is waiting for a decision ${comoFaz(horas)}`,
       body:
         `"${caso.title}" has been waiting for someone from the team since it was opened, and the customer is still on the other side. Open the case and say what to do — complete it, ask the customer for information or hand it to a person.${(tentativa >= caso.teto
-          ? " Este é o último aviso automático sobre ele."
+          ? " This is the last automatic warning about it."
           : "")}`,
       ref_kind: "agent_case",
       ref_id: caso.id,

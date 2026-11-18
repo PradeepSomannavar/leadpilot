@@ -198,7 +198,7 @@ export async function venceReativacoes(
           severity: "warn",
           title: `Decide on ${r.vencidas} ${r.vencidas === 1 ? "negócio parado" : "negócios parados"} — the suggestion to re-engage expired`,
           body:
-            `${r.vencidas === 1 ? "Um negócio esfriou" : `${r.vencidas} negócios esfriaram`} and the suggestion to get back in touch got no response by the deadline. They left the board so they don't look like they're in progress. Re-engage or close — both are decisions; leaving it as it is is the only one that isn't.`,
+            `${r.vencidas === 1 ? "A deal cooled down" : `${r.vencidas} deals cooled down`} and the suggestion to get back in touch got no response by the deadline. They left the board so they don't look like they're in progress. Re-engage or close — both are decisions; leaving it as it is is the only one that isn't.`,
           ref_kind: "organization",
           ref_id: organizationId,
         })

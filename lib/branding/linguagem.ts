@@ -268,7 +268,7 @@ export function avisosDaMarca(
       avisos.push({
         tom: "informativo",
         texto:
-          `In ${modo} mode, buttons use a shade ${degraus > 0 ? "mais escuro" : "mais claro"} than your color — that's what keeps the text on top of them readable.`,
+          `In ${modo} mode, buttons use a shade ${degraus > 0 ? "darker" : "lighter"} than your color — that's what keeps the text on top of them readable.`,
       });
       continue;
     }

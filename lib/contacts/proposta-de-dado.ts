@@ -490,7 +490,7 @@ export async function vencePropostasDeDado(
           // lido por quem talvez não devesse ver o dado, e o dado continua na
           // ficha de quem tem acesso a ela.
           body:
-            `The assistant heard ${n === 1 ? "um dado" : "alguns dados"} in the conversation with ${n === 1 ? "um cliente" : "clientes"} and nobody confirmed it in time. ${n === 1 ? "Ele saiu" : "Eles saíram"} from the profile so it doesn't look like it was already saved. If the information still matters, ask again or fill it in by hand.`,
+            `The assistant heard ${n === 1 ? "um dado" : "alguns dados"} in the conversation with ${n === 1 ? "um cliente" : "clientes"} and nobody confirmed it in time. ${n === 1 ? "Ele saiu" : "They left"} from the profile so it doesn't look like it was already saved. If the information still matters, ask again or fill it in by hand.`,
           ref_kind: "organization",
           ref_id: organizationId,
         })
