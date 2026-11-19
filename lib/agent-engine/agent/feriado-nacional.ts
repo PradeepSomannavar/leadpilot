@@ -193,7 +193,7 @@ export async function lerFeriadoDoTurno(
 export function blocoDoFeriado(f: FeriadoNoTurno | null): string {
   if (f === null) return "";
 
-  const hoje = `Hoje (${diaMesAno(f.hojeEm)})`;
+  const hoje = `Today (${diaMesAno(f.hojeEm)})`;
   const amanha = `Tomorrow (${diaMesAno(f.amanhaEm)})`;
 
   if (f.hoje && f.amanha) {

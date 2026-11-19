@@ -52,19 +52,19 @@ achar_projeto() {
 }
 
 PROJETO="$(achar_projeto)" || {
-  printf '%s✖ Não achei uma instalação do DeskcommCRM nesta máquina.%s\n' "$R" "$Z"
-  printf '  Rode este script de dentro da pasta do projeto (a que tem %s).\n' "$COMPOSE_FILE"
+  printf '%s✖ No CRM installation was found on this machine.%s\n' "$R" "$Z"
+  printf '  Run this script from the project directory (the one containing %s).\n' "$COMPOSE_FILE"
   exit 2
 }
 cd "$PROJETO" || exit 2
 
-printf '%s══ Diagnóstico do DeskcommCRM ══%s\n' "$B" "$Z"
-item "${D}pasta: $PROJETO${Z}"
-item "${D}data:  $(date -u '+%Y-%m-%d %H:%M UTC')${Z}"
+printf '%s══ CRM diagnostics ══%s\n' "$B" "$Z"
+item "${D}directory: $PROJETO${Z}"
+item "${D}date:      $(date -u '+%Y-%m-%d %H:%M UTC')${Z}"
 
 if ! docker info >/dev/null 2>&1; then
-  printf '\n%s✖ O Docker não respondeu.%s Sem ele não dá para diagnosticar nada.\n' "$R" "$Z"
-  printf '  Tente: sudo systemctl start docker\n'
+  printf '\n%s✖ Docker did not respond.%s This check cannot run without it.\n' "$R" "$Z"
+  printf '  Try: sudo systemctl start docker\n'
   exit 2
 fi
 
@@ -153,21 +153,21 @@ SABOR_LOCAL=legado
 AFETADO=nao
 [ "$WORKER_DO_CI" = "nao" ] && AFETADO=sim
 
-titulo "O que está rodando"
-item "app     : ${IMG_APP:-(não encontrado)}${CRIADA_APP:+   ${D}imagem de $CRIADA_APP${Z}}"
-item "worker  : ${IMG_WORKER:-(não encontrado)}${CRIADA_WORKER:+   ${D}imagem de $CRIADA_WORKER${Z}}"
+titulo "What's running"
+item "app     : ${IMG_APP:-(not found)}${CRIADA_APP:+   ${D}image from $CRIADA_APP${Z}}"
+item "worker  : ${IMG_WORKER:-(not found)}${CRIADA_WORKER:+   ${D}image from $CRIADA_WORKER${Z}}"
 
 if [ -z "$IMG_WORKER" ]; then
-  printf '\n%s⚠ Não achei o contêiner do worker.%s\n' "$Y" "$Z"
-  printf '  Ou a stack está parada, ou esta instalação não tem o agente de IA.\n'
-  printf '  Suba com: docker compose -f %s up -d   e rode este diagnóstico de novo.\n' "$COMPOSE_FILE"
+  printf '\n%s⚠ The worker container was not found.%s\n' "$Y" "$Z"
+  printf '  Either the stack is stopped or this installation does not have the AI agent.\n'
+  printf '  Start it with: docker compose -f %s up -d   Then run this check again.\n' "$COMPOSE_FILE"
   exit 2
 fi
 
 if [ "$AFETADO" = "nao" ]; then
-  titulo "${G}✓ Esta instalação NÃO está afetada.${Z}"
-  item "O worker roda uma imagem publicada (${IMG_WORKER})."
-  item "Ele recebe as correções de cada versão, como o resto do sistema."
+  titulo "${G}✓ This installation is NOT affected.${Z}"
+  item "The worker runs a published image (${IMG_WORKER})."
+  item "It receives each version's fixes, like the rest of the system."
   # Não é o incidente do worker congelado — por isso o exit continua 0 —, mas é
   # um estado que a doutrina proíbe (invariante 3: instalação de cliente não
   # aponta para tag móvel) e que o U6-c mediu acontecer de verdade: a primeira
@@ -180,66 +180,66 @@ if [ "$AFETADO" = "nao" ]; then
     case "$tag_do_worker" in
       latest|main|stable)
         printf '\n'
-        item "${Y}⚠ Mas a versão do agente está SOLTA.${Z}"
-        item "  Ele está seguindo o canal '${tag_do_worker}', não uma versão fixa — então pode"
-        item "  saltar sozinho para a próxima versão num reinício, enquanto o resto do"
-        item "  servidor continua onde está."
-        item "  ${B}Rode 'bash hostgator-setup-kit/update.sh' mais uma vez${Z} para fixar tudo na"
-        item "  mesma versão. É rápido: não há o que baixar de novo."
+        item "${Y}⚠ But the agent's version is LOOSE.${Z}"
+        item "  It's following the channel '${tag_do_worker}', not a fixed version — so it can"
+        item "  jump to the next version on its own on a restart, while the rest of the"
+        item "  server stays where it is."
+        item "  ${B}Run 'bash hostgator-setup-kit/update.sh' once more${Z} to pin everything to the"
+        item "  same version. It's quick: there's nothing to download again."
         ;;
       *)
-        item "${D}(o .env não fixa WORKER_IMAGE, mas a imagem não está num canal móvel)${Z}"
+        item "${D}(.env doesn't pin WORKER_IMAGE, but the image isn't on a moving channel)${Z}"
         ;;
     esac
   fi
   exit 0
 fi
 
-titulo "${R}✗ Esta instalação ESTÁ afetada.${Z}"
-item "O worker — o processo que faz o agente de IA atender — está rodando uma"
-item "imagem ${B}construída dentro deste servidor${Z}, não a publicada pelo projeto."
+titulo "${R}✗ This installation IS affected.${Z}"
+item "The worker — the process that makes the AI agent serve customers — is running an"
+item "image ${B}built inside this server${Z}, not the one published by the project."
 printf '\n'
-item "${B}Como sabemos:${Z}"
-item "  • a imagem '${IMG_WORKER}' não tem a marca de revisão que o nosso CI"
-item "    carimba em toda imagem publicada (org.opencontainers.image.revision)"
+item "${B}How we know:${Z}"
+item "  • the image '${IMG_WORKER}' doesn't have the revision mark our CI"
+item "    adds to every published image (org.opencontainers.image.revision)"
 if [ "$SABOR_LOCAL" = "build_local" ]; then
-  item "  • ela tem as demais etiquetas do projeto, então foi construída a partir"
-  item "    do código atual — pode ter sido uma escolha sua (build local)"
+  item "  • it has the project's other labels, so it was built from"
+  item "    the current code — it may have been your choice (local build)"
 fi
-[ "$ENV_TEM_WORKER" = "nao" ] && item "  • o .env desta instalação não fixa a versão do worker"
+[ "$ENV_TEM_WORKER" = "nao" ] && item "  • this installation's .env doesn't pin the worker's version"
 
 if [ -n "$CRIADA_WORKER" ] && [ -n "$CRIADA_APP" ] && [ "$CRIADA_WORKER" != "$CRIADA_APP" ]; then
   printf '\n'
-  item "${B}O quanto ele ficou para trás:${Z}"
-  item "  o app é de ${CRIADA_APP} e o worker é de ${CRIADA_WORKER}."
+  item "${B}How far behind it is:${Z}"
+  item "  the app is from ${CRIADA_APP} and the worker is from ${CRIADA_WORKER}."
   # `date -d` é GNU; numa VPS Ubuntu existe. Se não existir, o texto acima já
   # entregou as duas datas — a conta é conforto, não o dado.
   if command -v date >/dev/null 2>&1 && date -d "$CRIADA_APP" +%s >/dev/null 2>&1; then
     DIAS=$(( ( $(date -d "$CRIADA_APP" +%s) - $(date -d "$CRIADA_WORKER" +%s) ) / 86400 ))
-    [ "$DIAS" -gt 0 ] && item "  são ${B}${DIAS} dias${Z} de correções que o agente não recebeu."
+    [ "$DIAS" -gt 0 ] && item "  that's ${B}${DIAS} days${Z} of fixes the agent didn't receive."
   fi
 fi
 
 cat <<TEXTO
 
-  ${B}O que isso significa na prática${Z}
-  O resto do sistema foi atualizando normalmente. Só o agente de IA ficou parado
-  no código do dia em que você instalou — inclusive correções de coisas que o seu
-  cliente sente: resposta saindo duplicada, áudio e imagem que o cliente manda não
-  virando conteúdo para a IA, e classificação de sentimento falhando em silêncio.
+  ${B}What this means${Z}
+  The rest of the system updated normally. Only the AI agent stayed on the
+  version you first installed. It missed fixes for issues customers can notice:
+  duplicate replies, audio and images not reaching the AI, and silent failures
+  in sentiment classification.
 
-  Nada foi perdido: conversas, contatos e a conexão do WhatsApp estão intactos.
-  O que faltou foi o agente receber as melhorias.
+  No data was lost: conversations, contacts, and the WhatsApp connection are
+  intact. The agent simply missed the updates.
 
-  ${B}O que fazer${Z}
-  O conserto é uma atualização normal, e ${B}quem decide quando é você${Z}:
+  ${B}What to do${Z}
+  A normal update fixes this, and ${B}you decide when to run it${Z}:
 
       cd $PROJETO
       bash hostgator-setup-kit/update.sh
 
-  Ele faz backup do banco antes, e o passo a passo — com como voltar atrás — está
-  em docs/runbooks/remediar-worker-congelado.md.
+  The updater backs up the database first. See
+  docs/runbooks/remediar-worker-congelado.md for the steps, including rollback.
 
-  ${D}Este diagnóstico não mudou nada na sua instalação. Só olhou.${Z}
+  ${D}This check did not change your installation.${Z}
 TEXTO
 exit 1

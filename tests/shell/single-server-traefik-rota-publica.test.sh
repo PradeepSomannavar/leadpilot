@@ -149,11 +149,11 @@ c404="$WORK/caso-404"
 saida404="$(sonda_roda "$c404" 404)"
 check "404 do app: a sonda REPROVA a instalação" igual "${saida404%%|*}" '1'
 check "404 do app: a mensagem diz que a rota do Supabase no Traefik não pegou" \
-  contem "$saida404" "não pegou no Traefik"
+  contem "$saida404" "Supabase's public route didn't take in Traefik"
 check "404 do app: a mensagem cita a issue #2099" \
   contem "$saida404" "#2099"
 check "404 do app: a mensagem diz que quem respondeu foi o CRM" \
-  contem "$saida404" "quem respondeu foi o CRM"
+  contem "$saida404" "it was the CRM that responded, not Supabase's GoTrue"
 check "404 é DEFINITIVO: uma única chamada (não se insiste contra o app)" \
   igual "$(chamadas "$c404")" '1'
 
@@ -167,13 +167,13 @@ c307="$WORK/caso-307"
 saida307="$(sonda_roda "$c307" 307 "$ANON" "$LOGIN")"
 check "307 para /login (o pedido caiu no CRM): a sonda REPROVA a instalação" \
   igual "${saida307%%|*}" '1'
-check "…e a mensagem é a da assinatura, não a genérica" contem "$saida307" "não pegou no Traefik"
+check "…e a mensagem é a da assinatura, não a genérica" contem "$saida307" "Supabase's public route didn't take in Traefik"
 check "…citando a issue #2099" contem "$saida307" "#2099"
-check "…e dizendo que quem respondeu foi o CRM" contem "$saida307" "quem respondeu foi o CRM"
+check "…e dizendo que quem respondeu foi o CRM" contem "$saida307" "it was the CRM that responded, not Supabase's GoTrue"
 check "…com o código e o destino na mensagem (307 para …/login)" \
   contem "$saida307" "307 para https://crm.exemplo.com.br/login"
 check "…e sem a mensagem do \"não consegui provar\"" \
-  bash -c 'case "$1" in *"Não consegui provar"*) exit 1;; esac' _ "$saida307"
+  bash -c 'case "$1" in *"$2"*) exit 1;; esac' _ "$saida307" "I couldn't prove Supabase's public route"
 check "307 é DEFINITIVO: uma única chamada (não se insiste contra o app)" \
   igual "$(chamadas "$c307")" '1'
 
@@ -195,9 +195,9 @@ check "esgotadas as tentativas sem 2xx: a sonda devolve 2 (não provou — o cha
   igual "${saida000%%|*}" '2'
 check "…e a mensagem também cita o #2099" contem "$saida000" "#2099"
 check "…e é a mensagem do \"não consegui provar\", não a da assinatura" \
-  contem "$saida000" "Não consegui provar"
+  contem "$saida000" "I couldn't prove Supabase's public route"
 check "…e o aviso diz que a instalação segue (não manda rodar de novo uma instalação que não parou)" \
-  bash -c 'case "$1" in *"A instalação segue"*) case "$1" in *"rode a instalação de novo"*) exit 1 ;; esac ;; *) exit 1 ;; esac' _ "$saida000"
+  bash -c 'case "$1" in *"The installation continues"*) case "$1" in *"run the installation again"*) exit 1 ;; esac ;; *) exit 1 ;; esac' _ "$saida000"
 check "…depois das 3 tentativas" igual "$(chamadas "$c000")" '3'
 
 csem="$WORK/caso-sem-chave"

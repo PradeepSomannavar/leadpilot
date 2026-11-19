@@ -222,16 +222,16 @@ R1="$WORK/caso1"; mkdir -p "$R1"; montar_instalacao "$R1" 0
 OUT1="$WORK/saida1.txt"
 rodar_update "$R1" riscv64 1 "$OUT1"; RC1="$RC"
 check "o update.sh NÃO morre na guarda de arquitetura (o 'Procurando atualizações' aparece)" \
-  grep -q 'Procurando atualizações' "$OUT1"
+  grep -qF 'Looking for updates' "$OUT1"
 check "a guarda em vez de recusar AVISA que a instalação já existe" \
-  grep -q 'JÁ EXISTE' "$OUT1"
+  grep -qF 'this installation ALREADY EXISTS' "$OUT1"
 check "a arquitetura encontrada é dita ao dono (riscv64)" \
   grep -q 'riscv64' "$OUT1"
 # O update.sh relê o _common.sh depois do checkout (update.sh, passo 3), e a
 # guarda roda de novo no topo dele: sem a trava por processo, o mesmo aviso
 # saía duas vezes na mesma atualização.
 check "o aviso sai UMA vez só, mesmo com a releitura do _common.sh depois do checkout" \
-  test "$(grep -c 'JÁ EXISTE' "$OUT1")" -eq 1
+  test "$(grep -cF 'this installation ALREADY EXISTS' "$OUT1")" -eq 1
 # O gatilho do #1143 é o CÓDIGO DE SAÍDA de quem falhou, e o seu conserto é o
 # `dc -f $COMPOSE_BUILD build`. Provar pelo log do docker (e não por uma
 # mensagem) é o que separa "construiu" de "disse que ia construir".
@@ -240,11 +240,11 @@ check "a recuperação por build local foi EXECUTADA (docker compose ... -f dock
 check "e o serviço subiu pelo mesmo overlay" \
   grep -q -- '-f docker-compose.build.yml up -d' "$DOCKER_LOG"
 check "a atualização terminou com o CRM no ar" \
-  grep -q 'containers no ar\|Atualização concluída\|construídas aqui' "$OUT1"
+  grep -qF '✓ Update complete — app live and healthy' "$OUT1"
 check "o update.sh saiu com 0 (rc=$RC1)" test "$RC1" -eq 0
 # O aviso de recuperação não pode virar a recusa de uma instalação nova.
 check "a saída NÃO traz a recusa de instalação nova" \
-  nao_contem 'Use uma VPS x86_64/amd64 ou ARM64/aarch64' "$OUT1"
+  nao_contem 'Use an x86_64/amd64 or ARM64/aarch64 VPS' "$OUT1"
 
 # ─────────────────────────────────────────────────────────────────────────────
 echo
@@ -260,9 +260,9 @@ check "a instalação NOVA em riscv64 é recusada (rc=$RC2, e != 0)" test "$RC2"
 check "a recusa diz qual arquitetura foi encontrada" \
   grep -q 'riscv64' "$OUT2"
 check "a recusa lista as arquiteturas publicadas" \
-  grep -q 'linux/amd64 e linux/arm64' "$OUT2"
+  grep -qF 'linux/amd64 and linux/arm64' "$OUT2"
 check "a recusa orienta a VPS suportada" \
-  grep -q 'Use uma VPS x86_64/amd64 ou ARM64/aarch64' "$OUT2"
+  grep -qF 'Use an x86_64/amd64 or ARM64/aarch64 VPS' "$OUT2"
 check "a instalação NOVA em arquitetura sem imagem NÃO tenta construir imagens aqui" \
   nao_contem '-f docker-compose.build.yml build' "$DOCKER_LOG"
 
@@ -277,7 +277,7 @@ OUT3="$WORK/saida3.txt"
 rodar_update "$R3" x86_64 0 "$OUT3"; RC3="$RC"
 check "em x86_64 o update.sh sai com 0 (rc=$RC3)" test "$RC3" -eq 0
 check "em x86_64 a guarda não diz nada sobre arquitetura" \
-  nao_contem 'arquitetura' "$OUT3"
+  nao_contem 'architecture' "$OUT3"
 check "em x86_64 não há construção local (o pull resolveu)" \
   nao_contem '-f docker-compose.build.yml build' "$DOCKER_LOG"
 check "em x86_64 a atualização pullou a imagem do app" \
@@ -326,7 +326,7 @@ check "o .env passa a ter o WAHA NOWEB ARM64" \
 check "e só uma linha de WAHA_IMAGE" test "$(grep -c '^WAHA_IMAGE=' "$ENV3C")" -eq 1
 check "o pull já sai com o WAHA ARM64 no ambiente (o ambiente vence o .env)" \
   grep -q '^ambiente WAHA_IMAGE=devlikeapro/waha:noweb-arm-2026.7.2$' "$DOCKER_LOG"
-check "a troca é anunciada numa linha" grep -q 'WAHA trocado para a variante oficial ARM64' "$OUT3C"
+check "a troca é anunciada numa linha" grep -qF 'WAHA switched to the official ARM64 variant' "$OUT3C"
 
 R3D="$WORK/caso3d"; mkdir -p "$R3D"
 montar_instalacao "$R3D" 0 devlikeapro/waha-plus:2026.7.2
@@ -396,7 +396,7 @@ OUT5A="$WORK/saida5a.txt"; OUT5B="$WORK/saida5b.txt"
 check "com o kit velho no disco, nem --to/--force passam da guarda (rc=$RC5A, e != 0)" \
   test "$RC5A" -ne 0
 check "e o que ele lê é a recusa do #1042" \
-  grep -q 'Use uma VPS x86_64/amd64' "$OUT5A"
+  grep -qF 'Use an x86_64/amd64 or ARM64/aarch64 VPS' "$OUT5A"
 # Depois de trocar manualmente o código para a versão que contém a recuperação.
 : > "$DOCKER_LOG"; RC5B=0
 ( cd "$R5/deskcommcrm" && git checkout --quiet v0.9.0 && \

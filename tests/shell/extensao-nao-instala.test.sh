@@ -51,7 +51,7 @@ if EXTENSOES_ORIGEM="https://origem.invalida.test" PROJECT_DIR="$(dirname "$said
 else
   ok "origem inalcançável devolve erro (e não sucesso silencioso)"
 fi
-grep -q "Não consegui baixar o catálogo" "$saida" \
+grep -qF "I couldn't download the catalog from https://origem.invalida.test/catalogo.json" "$saida" \
   && ok "a mensagem diz o que houve, em português" \
   || erro "a mensagem de falha não explica nada a quem opera"
 

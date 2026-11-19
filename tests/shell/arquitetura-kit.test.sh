@@ -77,9 +77,9 @@ for nome in install.sh update.sh; do
     printf '✗ %s aceitou riscv64\n' "$nome"; fail=1
   elif ! printf '%s' "$out" | grep -q 'riscv64'; then
     printf '✗ %s recusou sem dizer a arquitetura encontrada\n' "$nome"; fail=1
-  elif ! printf '%s' "$out" | grep -q 'linux/amd64 e linux/arm64'; then
+  elif ! grep -qF 'linux/amd64 and linux/arm64' <<<"$out"; then
     printf '✗ %s recusou sem dizer quais imagens estão disponíveis\n' "$nome"; fail=1
-  elif ! printf '%s' "$out" | grep -q 'x86_64/amd64 ou ARM64/aarch64'; then
+  elif ! grep -qF 'x86_64/amd64 or ARM64/aarch64' <<<"$out"; then
     printf '✗ %s recusou sem orientar as arquiteturas de VPS suportadas\n' "$nome"; fail=1
   elif printf '%s' "$out" | grep -q 'DEPOIS_DA_GUARDA'; then
     printf '✗ %s continuou depois da recusa\n' "$nome"; fail=1

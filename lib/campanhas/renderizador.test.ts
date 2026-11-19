@@ -46,8 +46,8 @@ describe("renderizador da campanha", () => {
   it("a saudação é a da HORA DO ENVIO, não a do texto", () => {
     const manha = renderizar("{{saudacao}}!", { nome: null }, { agora: MANHA, fuso: FUSO });
     const tarde = renderizar("{{saudacao}}!", { nome: null }, { agora: TARDE, fuso: FUSO });
-    expect(manha.texto).toBe("Bom dia!");
-    expect(tarde.texto).toBe("Boa tarde!");
+    expect(manha.texto).toBe("Good morning!");
+    expect(tarde.texto).toBe("Good afternoon!");
   });
 
   it("sem instante (prévia) a saudação fica literal — a prévia não inventa a hora do envio", () => {
@@ -57,12 +57,12 @@ describe("renderizador da campanha", () => {
   });
 
   it("os cortes da saudação são os do português falado, no fuso pedido", () => {
-    expect(saudacaoDaHora(new Date("2026-09-18T14:59:00.000Z"), FUSO)).toBe("Bom dia"); // 11h59
-    expect(saudacaoDaHora(new Date("2026-09-18T15:00:00.000Z"), FUSO)).toBe("Boa tarde"); // 12h
-    expect(saudacaoDaHora(new Date("2026-09-18T21:00:00.000Z"), FUSO)).toBe("Boa noite"); // 18h
+    expect(saudacaoDaHora(new Date("2026-09-18T14:59:00.000Z"), FUSO)).toBe("Good morning"); // 11h59
+    expect(saudacaoDaHora(new Date("2026-09-18T15:00:00.000Z"), FUSO)).toBe("Good afternoon"); // 12h
+    expect(saudacaoDaHora(new Date("2026-09-18T21:00:00.000Z"), FUSO)).toBe("Good evening"); // 18h
     // Mesmo instante, outro fuso: a régua é o fuso do canal, não o do servidor.
-    expect(saudacaoDaHora(new Date("2026-09-18T15:00:00.000Z"), "UTC")).toBe("Boa tarde");
-    expect(saudacaoDaHora(new Date("2026-09-18T11:00:00.000Z"), "UTC")).toBe("Bom dia");
+    expect(saudacaoDaHora(new Date("2026-09-18T15:00:00.000Z"), "UTC")).toBe("Good afternoon");
+    expect(saudacaoDaHora(new Date("2026-09-18T11:00:00.000Z"), "UTC")).toBe("Good morning");
   });
 
   it("lista as variáveis que o texto usa, sem repetir e sem inventar", () => {
@@ -91,7 +91,7 @@ describe("campos personalizados na campanha", () => {
       { agora: TARDE, fuso: FUSO },
     );
     expect(r.texto).toBe(
-      "Olá Ana Souza, achamos nota 3.2 no Google — prévia em https://previa/ana. Boa tarde!",
+      "Olá Ana Souza, achamos nota 3.2 no Google — prévia em https://previa/ana. Good afternoon!",
     );
     expect(r.faltando).toEqual([]);
     expect(r.desconhecidas).toEqual([]);
@@ -197,7 +197,7 @@ describe("o valor do cadastro sai LITERAL, mesmo com o corpo renderizado duas ve
       nome: null,
       contato: { link_previa: "{{saudacao}}" },
     });
-    expect(envio(prep.texto).texto).toBe("Boa tarde, {{saudacao}}");
+    expect(envio(prep.texto).texto).toBe("Good afternoon, {{saudacao}}");
   });
 
   it("nome do cadastro com sintaxe de token também sai literal", () => {
@@ -247,14 +247,14 @@ describe('texto de reserva: {{variavel|"reserva"}}', () => {
 
   it("a saudação aceita reserva mas nunca a usa", () => {
     expect(renderizar('{{saudacao|"Olá"}}', { nome: null }).texto).toBe('{{saudacao|"Olá"}}');
-    expect(renderizar('{{saudacao|"Olá"}}', { nome: null }, { agora: TARDE, fuso: FUSO }).texto).toBe("Boa tarde");
+    expect(renderizar('{{saudacao|"Olá"}}', { nome: null }, { agora: TARDE, fuso: FUSO }).texto).toBe("Good afternoon");
   });
 
   it("a reserva sai literal ($& e $1 incluídos), nas duas passadas do envio", () => {
     const prep = renderizar('{{saudacao}}, {{primeiro_nome|"aluno $& $1"}}', { nome: null });
     expect(prep.faltando).toEqual([]);
     const envio = renderizar(prep.texto, { nome: "Ana" }, { agora: TARDE, fuso: FUSO });
-    expect(envio.texto).toBe("Boa tarde, aluno $& $1");
+    expect(envio.texto).toBe("Good afternoon, aluno $& $1");
   });
 
   it("reserva torta não casa e o texto fica como foi escrito", () => {

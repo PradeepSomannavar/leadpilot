@@ -135,6 +135,16 @@ describe("classificarResposta", () => {
 });
 
 describe("explicacaoParaQuemInstala", () => {
+  it("usa frases em inglês, sem jargão nem o corpo do provedor", () => {
+    const frases = [...Object.values(EXPLICACAO_POR_BALDE), explicacaoParaQuemInstala("balde_novo")];
+    expect(frases).toHaveLength(5);
+    expect(frases.every((frase) => /AI provider/i.test(frase))).toBe(true);
+    expect(frases.filter((frase) => /[{}\[\]"]|max_tokens|invalid_request_error/.test(frase))).toEqual([]);
+    expect(frases.filter((frase) =>
+      /\b(400|401|402|403|429|5\d\d|HTTP|status|timeout|token|prompt|API|JSON)\b/i.test(frase),
+    )).toEqual([]);
+    expect(explicacaoParaQuemInstala("limite_ou_saldo")).not.toBe(explicacaoParaQuemInstala("credencial_recusada"));
+  });
 });
 
 describe("provarSaldo", () => {

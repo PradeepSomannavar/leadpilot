@@ -227,11 +227,11 @@ echo "o log da issue: permission denied com psql saindo 0 → NUNCA verde:"
 RC_PERM="$(rodar_restore "$WORK/perm.txt" permissao)"
 check "sai com rc diferente de 0" diferente "$RC_PERM" 0
 check "não imprime '✓ banco restaurado'" nao_contem "$WORK/perm.txt" "✓ banco restaurado"
-check "diz que o dump NÃO restaurou" contem "$WORK/perm.txt" "O dump NÃO restaurou"
-check "diz que nada foi considerado restaurado" contem "$WORK/perm.txt" "NADA foi considerado restaurado"
+check "diz que o dump NÃO restaurou" contem "$WORK/perm.txt" "The dump did NOT restore"
+check "diz que nada foi considerado restaurado" contem "$WORK/perm.txt" "NOTHING was considered restored"
 check "o veredito é a conferência: acusa a tabela que não voltou" \
-  contem "$WORK/perm.txt" "FALTA public.contacts"
-check "com esperado e obtido no relatório" contem "$WORK/perm.txt" "(esperado 2 linha(s)"
+  contem "$WORK/perm.txt" "MISSING public.contacts"
+check "com esperado e obtido no relatório" contem "$WORK/perm.txt" "(expected 2 row(s), got:"
 check "a mensagem aponta SUPABASE_DB_ADMIN_URL (o Supabase PRÓPRIO tem essa credencial)" \
   contem "$WORK/perm.txt" "SUPABASE_DB_ADMIN_URL"
 check "a mensagem cita supabase_admin como dono" contem "$WORK/perm.txt" "supabase_admin"
@@ -244,17 +244,17 @@ echo "erro fora do que o dump explica (dump cortado, syntax error) → rc ≠ 0,
 RC_ERRO="$(rodar_restore "$WORK/erro.txt" erro)"
 check "sai com rc diferente de 0" diferente "$RC_ERRO" 0
 check "não imprime '✓ banco restaurado'" nao_contem "$WORK/erro.txt" "✓ banco restaurado"
-check "diz que o dump NÃO restaurou" contem "$WORK/erro.txt" "O dump NÃO restaurou"
+check "diz que o dump NÃO restaurou" contem "$WORK/erro.txt" "The dump did NOT restore"
 check "mostra o erro na tela" contem "$WORK/erro.txt" 'syntax error at or near'
 check "o veredito continua sendo a conferência, não o texto do erro" \
-  contem "$WORK/erro.txt" "FALTA public.contacts"
+  contem "$WORK/erro.txt" "MISSING public.contacts"
 
 echo "psql que sai ≠0 (conexão/disco) → rc ≠ 0, sem ✓, e o código de saída na mensagem:"
 RC_FATAL="$(rodar_restore "$WORK/fatal.txt" rc)"
 check "sai com rc diferente de 0" diferente "$RC_FATAL" 0
 check "não imprime '✓ banco restaurado'" nao_contem "$WORK/fatal.txt" "✓ banco restaurado"
-check "diz que o psql saiu com 3" contem "$WORK/fatal.txt" "psql saiu com 3"
-check "não anuncia dump não restaurado como sem erro" nao_contem "$WORK/fatal.txt" "NADA foi considerado restaurado."
+check "diz que o psql saiu com 3" contem "$WORK/fatal.txt" "psql exited with 3"
+check "não anuncia dump não restaurado como sem erro" nao_contem "$WORK/fatal.txt" "none of them cost a row"
 
 echo "SUPABASE_DB_ADMIN_URL declarada vence o single-server (quem já declarou não muda):"
 : > "$DUBLE_LOG"
@@ -268,9 +268,9 @@ echo "Supabase GERENCIADO recusando escrita: a mensagem não pede uma conexão q
 RC_NUVEM="$(rodar_restore "$WORK/nuvem.txt" permissao "" "$NUVEM")"
 check "sai com rc diferente de 0" diferente "$RC_NUVEM" 0
 check "não imprime '✓ banco restaurado'" nao_contem "$WORK/nuvem.txt" "✓ banco restaurado"
-check "o veredito é a conferência, com a tabela nomeada" contem "$WORK/nuvem.txt" "FALTA public.contacts"
+check "o veredito é a conferência, com a tabela nomeada" contem "$WORK/nuvem.txt" "MISSING public.contacts"
 check "diz que num Supabase gerenciado não existe conexão de supabase_admin" \
-  contem "$WORK/nuvem.txt" "Num Supabase GERENCIADO não existe"
+  contem "$WORK/nuvem.txt" "On a MANAGED Supabase there's no"
 check "NÃO manda declarar SUPABASE_DB_ADMIN_URL na nuvem" \
   nao_contem "$WORK/nuvem.txt" "SUPABASE_DB_ADMIN_URL"
 check "aponta para a senha de banco do projeto (a que o operador tem)" \
@@ -286,7 +286,7 @@ check "a saída literal do 17.6 aparece na tela (multiple primary keys)" \
 check "e o erro de schema_migrations também" \
   contem "$WORK/supabase-admin.txt" 'duplicate key value violates unique constraint "schema_migrations_pkey"'
 check "e ainda assim o erro vira aviso, não veredito" \
-  contem "$WORK/supabase-admin.txt" "quem decide o veredito é a conferência do resultado"
+  contem "$WORK/supabase-admin.txt" "what decides the verdict is checking the result"
 check "a conferência fecha: 2 tabelas e 3 linhas medidas" \
   contem "$WORK/supabase-admin.txt" "2 tabela(s) de public/auth.users conferidas contra os COPY do dump (3 linha(s))"
 
@@ -302,7 +302,7 @@ check "contagem menor: nomeia a tabela, o esperado e o obtido" \
 check "contagem menor: o psql imprimiu o mesmo ruído benigno (a conferência é que reprovou)" \
   contem "$WORK/menor.txt" 'multiple primary keys for table "users" are not allowed'
 check "contagem menor: nada foi considerado restaurado" \
-  contem "$WORK/menor.txt" "NADA foi considerado restaurado"
+  contem "$WORK/menor.txt" "NOTHING was considered restored"
 
 export DUBLE_CONF_TABELAS="auth.users"
 RC_FALTA="$(rodar_restore "$WORK/falta.txt" supabase_admin)"
@@ -310,7 +310,7 @@ unset DUBLE_CONF_TABELAS
 check "tabela faltando: sai com rc diferente de 0" diferente "$RC_FALTA" 0
 check "tabela faltando: não imprime '✓ banco restaurado'" nao_contem "$WORK/falta.txt" "✓ banco restaurado"
 check "tabela faltando: nomeia a tabela, o esperado e o obtido" \
-  contem "$WORK/falta.txt" "FALTA public.contacts (esperado 2 linha(s), obtido: tabela ausente no banco)"
+  contem "$WORK/falta.txt" "MISSING public.contacts (expected 2 row(s), got: table missing from the database)"
 
 [ "$FAILS" -eq 0 ] || { echo "✖ $FAILS falha(s)" >&2; exit 1; }
 echo "ok: o veredito do restore.sh é a conferência do resultado, não a lista de erros tolerados (#2381)"

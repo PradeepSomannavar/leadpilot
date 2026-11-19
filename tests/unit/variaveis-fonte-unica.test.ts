@@ -118,13 +118,13 @@ describe("a marcação `{{...}}` tem um dono", () => {
     const frase = "{{saudacao}}, {{primeiro_nome}}!";
     const agora = { instante: new Date("2026-11-05T15:00:00.000Z"), fuso: "America/Sao_Paulo" };
     const contato = { id: "c1", name: "Ana Souza", display_name: null, custom_fields: {} };
-    expect(interpolateTemplate(frase, { name: "Ana Souza" }, agora)).toBe("Boa tarde, Ana!");
+    expect(interpolateTemplate(frase, { name: "Ana Souza" }, agora)).toBe("Good afternoon, Ana!");
     expect(
       renderTemplate(frase, { contact: contato, lead: { custom_fields: {} } }, undefined, agora),
-    ).toBe("Boa tarde, Ana!");
+    ).toBe("Good afternoon, Ana!");
     expect(
       renderizar(frase, { nome: "Ana Souza" }, { agora: agora.instante, fuso: agora.fuso }).texto,
-    ).toBe("Boa tarde, Ana!");
+    ).toBe("Good afternoon, Ana!");
   });
 });
 

@@ -53,7 +53,7 @@ case "$before" in
     echo '✗ atualização altera estado antes do preflight'; exit 1 ;;
 esac
 case "$before" in
-  *'sincronizar_signup_mode_do_gotrue'*'setup_update_agent_cron'*'Procurando atualizações'*) : ;;
+  *'sincronizar_signup_mode_do_gotrue'*'setup_update_agent_cron'*'step "Looking for updates"'*) : ;;
   *) echo '✗ GoTrue/cron saíram do passo 0'; exit 1 ;;
 esac
 case "$after" in

@@ -58,7 +58,7 @@ describe("SkillsDoAgente", () => {
     // A exceção que o runtime cumpre (`skillsPuxadasPeloRoteiro`): a tela não pode
     // prometer "nenhuma" e o roteiro injetar a skill que ele nomeia.
     expect(screen.getByTestId("skills-nenhuma-marcada").textContent).toContain("Only a skill pulled in by a support script still applies.");
-    expect(screen.getByTestId("skills-lista-propria-aviso").textContent).toContain("roteiro de atendimento");
+    expect(screen.getByTestId("skills-lista-propria-aviso").textContent).toContain("A skill pulled in by a support script applies even outside this list.");
   });
 
   it("nome marcado que não existe mais aparece sinalizado e desmarca a um clique", () => {

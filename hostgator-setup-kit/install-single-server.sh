@@ -29,16 +29,16 @@ SINGLE_SERVER_NETWORK="$(nome_do_projeto_atual)_supabase"
 
 usage() {
   cat <<'EOF'
-Uso: bash hostgator-setup-kit/install-single-server.sh [--domain DOMINIO]
+Usage: bash hostgator-setup-kit/install-single-server.sh [--domain DOMAIN]
 
-Instala na mesma VPS:
-  - Supabase self-hosted oficial (Postgres 17, Auth, REST, Realtime e Storage);
-  - app, worker, scheduler, WAHA, Redis/SRH e Caddy;
-  - HTTPS e roteamento por um unico dominio.
+Installs on a single VPS:
+  - official self-hosted Supabase (Postgres 17, Auth, REST, Realtime, and Storage);
+  - app, worker, scheduler, WAHA, Redis/SRH, and Caddy;
+  - HTTPS and routing through one domain.
 
-Sem --domain, pergunta somente o dominio. Administrador, senha e todos os
-segredos sao gerados automaticamente. A IA nasce desativada e pode ser
-configurada depois pela interface.
+Without --domain, the installer only asks for the domain. The admin account,
+password, and all secrets are generated automatically. AI starts disabled
+and can be configured later in the app.
 EOF
 }
 
@@ -61,7 +61,7 @@ while (($#)); do
   case "$1" in
     --domain)
       shift
-      (($#)) || die "--domain exige um dominio."
+      (($#)) || die "--domain requires a domain."
       domain="$1"
       ;;
     -h|--help)
@@ -74,28 +74,28 @@ while (($#)); do
 done
 
 if [[ -z "$domain" ]]; then
-  read -r -p "Dominio do CRM (ex: crm.suaempresa.com.br): " domain
+  read -r -p "CRM domain (e.g.: crm.yourcompany.com): " domain
 fi
 domain="$(printf '%s' "$domain" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')"
-validar_dominio "$domain" || die "Dominio invalido. Informe somente o host, sem https:// nem caminho."
+validar_dominio "$domain" || die "Invalid domain. Enter only the hostname, without https:// or a path."
 # A porta do gateway do Supabase no host (loopback). O padrão da ref é 8000, que
 # num Coolify é a do painel. Validada aqui, antes de baixar qualquer coisa; é
 # gravada no .env do Supabase mais abaixo, porque o dc_supabase roda com `env -i`
 # e só lê de lá — e é de lá que o update.sh a herda.
 if [[ -n "${API_GW_HTTP_PORT:-}" ]]; then
   [[ "$API_GW_HTTP_PORT" =~ ^[1-9][0-9]{3,4}$ ]] && (( API_GW_HTTP_PORT >= 1024 && API_GW_HTTP_PORT <= 65535 )) \
-    || die "API_GW_HTTP_PORT inválida ('${API_GW_HTTP_PORT}'): use um número entre 1024 e 65535, por exemplo 8001."
+    || die "Invalid API_GW_HTTP_PORT ('${API_GW_HTTP_PORT}'): use a number between 1024 and 65535, for example 8001."
 fi
 
-command -v docker >/dev/null 2>&1 || die "Docker nao esta instalado. Rode primeiro ubuntu-production-installer.sh."
-docker info >/dev/null 2>&1 || die "Nao foi possivel acessar o daemon Docker."
-command -v curl >/dev/null 2>&1 || die "curl nao encontrado."
-command -v jq >/dev/null 2>&1 || die "jq nao encontrado."
-command -v openssl >/dev/null 2>&1 || die "openssl nao encontrado."
+command -v docker >/dev/null 2>&1 || die "Docker isn't installed. Run ubuntu-production-installer.sh first."
+docker info >/dev/null 2>&1 || die "Couldn't access the Docker daemon."
+command -v curl >/dev/null 2>&1 || die "curl not found."
+command -v jq >/dev/null 2>&1 || die "jq not found."
+command -v openssl >/dev/null 2>&1 || die "openssl not found."
 
 mem_kb="$(awk '/MemTotal:/ {print $2}' /proc/meminfo)"
 if [[ "${mem_kb:-0}" -lt "$RAM_MINIMA_KB" && "${SINGLE_SERVER_ALLOW_LOW_MEMORY:-0}" != "1" ]]; then
-  die "O modo single-server exige pelo menos 4 GB de RAM e recomenda 8 GB. Esta VPS tem aproximadamente $((mem_kb / 1024)) MB."
+  die "Single-server mode requires at least 4 GB of RAM and recommends 8 GB. This VPS has about $((mem_kb / 1024)) MB."
 fi
 
 # Cloudflare Tunnel não combina com o Supabase self-hosted: neste modo é o Caddy
@@ -108,15 +108,15 @@ if [[ -z "$_rp_cloudflared" && -f "$ROOT_DIR/.env" ]]; then
   _rp_cloudflared="$(ler_env "$ROOT_DIR/.env" REVERSE_PROXY)"
 fi
 if [[ "$_rp_cloudflared" == "cloudflared" ]]; then
-  die "O modo single-server não suporta REVERSE_PROXY=cloudflared: as APIs do Supabase dependem do Caddy. Use o proxy padrão (Caddy), ou o Cloudflare Tunnel apenas com o Supabase na nuvem."
+  die "Single-server mode doesn't support REVERSE_PROXY=cloudflared: Supabase's APIs depend on Caddy. Use the default proxy (Caddy), or Cloudflare Tunnel only with Supabase in the cloud."
 fi
 unset _rp_cloudflared
 
 # Invariante 8 (docs/doctrine/packaging.md), ANTES de baixar ou subir qualquer
 # coisa: uma segunda árvore do CRM na VPS não sobe um Supabase por cima do da
 # primeira, nem deixa um Supabase órfão para o install.sh recusar depois.
-recusar_projeto_de_outra_arvore || die "Instalação interrompida para não derrubar o CRM que já está no ar nesta VPS."
-recusar_supabase_de_outra_arvore || die "Instalação interrompida para não derrubar o Supabase de outra instalação nesta VPS."
+recusar_projeto_de_outra_arvore || die "Installation interrupted so as not to bring down the CRM already live on this VPS."
+recusar_supabase_de_outra_arvore || die "Installation interrupted so as not to bring down another installation's Supabase on this VPS."
 
 # ARM64: os dois conjuntos são sondados ANTES de .runtime, rede, credenciais e
 # setup. Uma WAHA personalizada (inclusive Plus) vinda do .env existente é
@@ -125,27 +125,27 @@ recusar_supabase_de_outra_arvore || die "Instalação interrompida para não der
 plataforma="$(plataforma_oci_do_host "$(uname -m 2>/dev/null || true)" 2>/dev/null || true)"
 if [[ "$plataforma" = linux/arm64 ]]; then
   if [[ -f "$ROOT_DIR/.env" ]]; then load_env "$ROOT_DIR/.env"; fi
-  step "Conferindo imagens publicadas do CRM, WAHA e Supabase para $plataforma"
+  step "Checking published CRM, WAHA and Supabase images for $plataforma"
   release_tag="$(ultima_release_estavel)"
   [[ "$release_tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] \
-    || die "Não encontrei release numérica publicada; nenhuma parte do Supabase foi criada."
+    || die "I didn't find a published numbered release; no part of Supabase was created."
   waha_efetiva="${WAHA_IMAGE:-$(imagem_waha_padrao_para_host)}"
   preflight_instalacao "${release_tag#v}" "$plataforma" "$waha_efetiva" \
-    || die "Imagens do CRM ou WAHA incompletas para $plataforma; nenhuma parte do Supabase foi criada."
+    || die "CRM or WAHA images incomplete for $plataforma; no part of Supabase was created."
   preflight_supabase_da_ref "$SUPABASE_REF" "$plataforma" \
-    || die "Imagens do Supabase incompletas para $plataforma; nenhuma parte foi criada."
+    || die "Supabase images incomplete for $plataforma; no part was created."
 fi
 
 mkdir -p "$RUNTIME_DIR"
 chmod 700 "$RUNTIME_DIR"
 
 if [[ ! -f "$SUPABASE_DIR/.env" ]]; then
-  step "Preparando o Supabase self-hosted ${SUPABASE_REF}"
+  step "Preparing self-hosted Supabase ${SUPABASE_REF}"
   setup_tmp="$(mktemp)"
   trap 'rm -f "${setup_tmp:-}"' EXIT
   curl -fsSL --max-time 30 "$SUPABASE_SETUP_URL" -o "$setup_tmp"
   checksum="$(sha256sum "$setup_tmp" | awk '{print $1}')"
-  [[ "$checksum" == "$SUPABASE_SETUP_SHA256" ]] || die "O instalador oficial do Supabase nao passou na verificacao SHA-256."
+  [[ "$checksum" == "$SUPABASE_SETUP_SHA256" ]] || die "The official Supabase installer failed the SHA-256 check."
   # O setup.sh oficial imprime NOME=valor de cada segredo que gera (service_role,
   # JWT_SECRET, senha do Postgres): a saída inteira vai para um arquivo que só o
   # root lê, e a tela recebe só os passos (`===>`), ao vivo.
@@ -157,7 +157,7 @@ if [[ ! -f "$SUPABASE_DIR/.env" ]]; then
   # a causa. Quem protege os segredos é o .runtime 700, criado acima.
   (umask 022 && cd "$ROOT_DIR" && sh "$setup_tmp" -y --skip-deps --ref "$SUPABASE_REF" --project-dir ".runtime/supabase") 2>&1 \
     | tee "$setup_log" | { grep --line-buffered '^===>' || true; } \
-    || die "O instalador oficial do Supabase falhou. A saída completa está em $setup_log (contém as chaves geradas; não compartilhe)."
+    || die "Supabase's official installer failed. The full output is in $setup_log (it contains the generated keys; don't share it)."
   rm -f "$setup_tmp"
   trap - EXIT
 fi
@@ -226,7 +226,7 @@ if [ "${REVERSE_PROXY:-caddy}" = "traefik" ]; then
   # qualquer bridge.
   if [ -n "${TRAEFIK_NETWORK:-}" ]; then
     docker network inspect "$TRAEFIK_NETWORK" >/dev/null 2>&1 \
-      || die "A rede Docker '${TRAEFIK_NETWORK}' (TRAEFIK_NETWORK) não existe. Confira o nome da rede do seu proxy com: docker network ls"
+      || die "The Docker network '${TRAEFIK_NETWORK}' (TRAEFIK_NETWORK) doesn't exist. Check your proxy's network name with: docker network ls"
     cp "$KIT_DIR/supabase-single-server.traefik.yml" "$SUPABASE_DIR/docker-compose.deskcomm-traefik.yml"
     set_env_var "$supabase_env" TRAEFIK_NETWORK "$TRAEFIK_NETWORK"
     compose_file="${compose_file}:docker-compose.deskcomm-traefik.yml"
@@ -242,14 +242,14 @@ set_env_var "$supabase_env" COMPOSE_PROJECT_NAME "$(projeto_do_supabase)"
 [[ -n "${API_GW_HTTP_PORT:-}" ]] && set_env_var "$supabase_env" API_GW_HTTP_PORT "$API_GW_HTTP_PORT"
 gw_port="$(ler_env "$supabase_env" API_GW_HTTP_PORT)"
 
-step "Subindo o Supabase local"
+step "Starting local Supabase"
 dc_supabase up -d --wait
 
 anon_key="$(ler_env "$supabase_env" ANON_KEY)"
 service_key="$(ler_env "$supabase_env" SERVICE_ROLE_KEY)"
 postgres_password="$(ler_env "$supabase_env" POSTGRES_PASSWORD)"
 [[ -n "$anon_key" && -n "$service_key" && -n "$postgres_password" ]] \
-  || die "O Supabase nao gerou ANON_KEY, SERVICE_ROLE_KEY ou POSTGRES_PASSWORD."
+  || die "Supabase didn't generate ANON_KEY, SERVICE_ROLE_KEY, or POSTGRES_PASSWORD."
 postgres_password_uri="$(jq -rn --arg value "$postgres_password" '$value|@uri')"
 
 if [[ -f "$CREDENTIALS_FILE" ]]; then
@@ -288,14 +288,14 @@ set_env_var "$app_env" SUPABASE_DB_URL "postgresql://postgres:${postgres_passwor
 # publicada das TRES imagens e grava numero de versao (nunca tag movel).
 set_env_var "$app_env" OWNER_EMAIL "$owner_email"
 set_env_var "$app_env" OWNER_PASSWORD "$owner_password"
-set_env_var "$app_env" APP_NAME DeskcommCRM
-set_env_var "$app_env" APP_LOCALE pt-BR
+set_env_var "$app_env" APP_NAME "LeadPilot CRM"
+set_env_var "$app_env" APP_LOCALE en
 # IA: nenhuma chave e gravada, entao ela nasce sem credencial (desligada) e o
 # fim do install.sh aponta o caminho em IA > Credenciais. Chaves NAO sao
 # zeradas: re-rodar este script nao pode apagar uma chave posta depois.
 set_env_var "$app_env" SENTRY_DSN off
 
-step "Configurando o CRM sem perguntas adicionais"
+step "Setting up the CRM without further questions"
 cd "$ROOT_DIR"
 bash "$KIT_DIR/install.sh" --yes
 
@@ -321,20 +321,20 @@ fi
 load_env "$app_env"
 if sincronizar_smtp_do_gotrue; then
   dc_supabase up -d --no-deps auth
-  aviso_email="O e-mail de acesso (senha, cadastro) sai pelo SMTP configurado no CRM."
+  aviso_email="Password reset and sign-up emails use the SMTP service configured in the CRM."
 else
-  aviso_email="ATENCAO: sem SMTP, 'esqueci a senha' e a confirmacao de cadastro NAO enviam e-mail.
-Configure em /admin/email e rode bash hostgator-setup-kit/update.sh (ele roda mesmo sem versao nova) - e ele que leva o SMTP ao servico de login."
+  aviso_email="WARNING: without SMTP, password reset and sign-up confirmation emails won't be sent.
+Configure SMTP at /admin/email, then run bash hostgator-setup-kit/update.sh to apply it to the login service. This works even when no new version is available."
 fi
 
 cat <<EOF
 
-Credenciais iniciais (arquivo protegido com permissao 600):
-  usuario: ${owner_email}
-  senha:   ${owner_password}
-  arquivo: ${CREDENTIALS_FILE}
+Initial credentials (protected file with mode 600):
+  email:    ${owner_email}
+  password: ${owner_password}
+  file:     ${CREDENTIALS_FILE}
 
-Supabase, banco, Auth, APIs, CRM, WhatsApp, Redis e proxy estao nesta VPS.
-A IA inicia desativada; configure um provedor depois em Agente de IA.
+Supabase, the database, Auth, APIs, CRM, WhatsApp, Redis, and the proxy run on this VPS.
+AI starts disabled. Configure a provider later in the AI Agent settings.
 ${aviso_email}
 EOF

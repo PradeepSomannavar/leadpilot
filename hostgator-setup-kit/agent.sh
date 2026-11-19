@@ -56,10 +56,10 @@ if [ ! -e "${PROJECT_DIR}/${MARCA_SEGREDO_DO_CRON_NOME}" ]; then
   if trocar_segredo_do_cron_vazado >/dev/null 2>&1; then
     if [ -n "${SEGREDO_DO_CRON_TROCADO:-}" ]; then
       setup_event_log_drain_cron >/dev/null 2>&1 || true
-      log_err "troquei a senha interna das rotinas (a antiga ficou no log do sistema por versões anteriores do instalador). Recomendado: apagar os logs antigos — sudo truncate -s 0 /var/log/syslog && sudo rm -f /var/log/syslog.* && sudo journalctl --rotate && sudo journalctl --vacuum-time=1s"
+      log_err "I changed the routines' internal password (the old one was left in the system log by earlier versions of the installer). Recommended: delete the old logs — sudo truncate -s 0 /var/log/syslog && sudo rm -f /var/log/syslog.* && sudo journalctl --rotate && sudo journalctl --vacuum-time=1s"
     fi
   else
-    log_err "não consegui trocar a senha interna das rotinas nesta execução — tento de novo na próxima"
+    log_err "I couldn't change the routines' internal password in this run — I'll try again next time"
   fi
   SECRET="${INTERNAL_CRON_SECRET:-${INTERNAL_SECRET:-}}"
 fi
@@ -106,12 +106,12 @@ post() {  # post <json> → corpo da resposta em 2xx; VAZIO em qualquer falha
 avisar_volta_no_painel() {  # avisar_volta_no_painel <para onde voltou> <versão que não respondeu> <falhas> <rc da volta>
   local para="${1:-}" falhou="${2:-}" falhas="${3:-}" rc="${4:-0}" ok motivo corpo
   [ -n "$para" ] || return 0
-  motivo="o site não respondeu em ${falhas:-2} healthchecks seguidos logo depois da atualização"
+  motivo="the site didn't respond in ${falhas:-2} health checks in a row right after the update"
   if [ "${rc:-0}" = "0" ]; then
     ok="true"
   else
     ok="false"
-    motivo="$motivo (a volta terminou com código $rc)"
+    motivo="$motivo (the rollback ended with code $rc)"
   fi
   corpo="{\"kind\":\"rollback\",\"returned_to\":\"$(esc "$para")\",\"failed_version\":\"$(esc "$falhou")\",\"ok\":$ok,\"reason\":\"$(esc "$motivo")\"}"
   post "$corpo" >/dev/null 2>&1 || true
@@ -334,7 +334,7 @@ fi
 # cron (5 min) em vez de durar até alguém rodar o update de novo — que era o que
 # acontecia, porque a tela dizia "concluída" e ninguém volta.
 PIN_CORRIGIDO="$(completar_pin_ausente .env)" || PIN_CORRIGIDO=""
-[ -n "$PIN_CORRIGIDO" ] && log_err "fixei a versão de $PIN_CORRIGIDO no .env (estava sem versão fixa; usei a que já estava rodando)"
+[ -n "$PIN_CORRIGIDO" ] && log_err "I pinned the version of $PIN_CORRIGIDO in .env (it had no fixed version; I used the one already running)"
 
 # O que sobra depois de corrigir: valor explícito em canal móvel, que é decisão
 # do operador e não se toca. Aqui só se avisa.
@@ -371,7 +371,7 @@ if [ -n "$DE_VOLTA" ]; then
     vigia_zerar
   else
     FALHAS="$(vigia_falhou)" || FALHAS=0
-    log_err "o app não respondeu em $FALHAS de $VIGIA_FALHAS_SEGUIDAS healthchecks seguidos logo após a atualização — se continuar assim, volto para a $DE_VOLTA sozinho"
+    log_err "the app didn't respond in $FALHAS of $VIGIA_FALHAS_SEGUIDAS health checks in a row right after the update — if it stays like this, I'll roll back to $DE_VOLTA on my own"
     if [ "${FALHAS:-0}" -ge "$VIGIA_FALHAS_SEGUIDAS" ]; then
       # A marca sai ANTES de rodar: UMA tentativa por vigília, sempre. Se a
       # volta falhar, o motivo fica no log para alguém ler — repetir sozinha
@@ -382,12 +382,12 @@ if [ -n "$DE_VOLTA" ]; then
       # `update.sh --to`, o código em disco já é o da versão anterior, e o
       # aviso do painel diria que a volta foi para ela mesma.
       VERSAO_QUE_FALHOU="$CURRENT"
-      log_err "voltando sozinho para a $DE_VOLTA: o app ficou fora do ar em $FALHAS healthchecks seguidos logo após a atualização"
+      log_err "rolling back on my own to $DE_VOLTA: the app was down for $FALHAS health checks in a row right after the update"
       set +e
       bash "$(dirname "$0")/update.sh" --to "$DE_VOLTA" --force >>"$LOG" 2>&1
       RC_VOLTA=$?
       set -e
-      log_err "volta para a $DE_VOLTA terminou com código $RC_VOLTA — a saída completa está em .update.log"
+      log_err "rollback to $DE_VOLTA ended with code $RC_VOLTA — the full output is in .update.log"
       # A volta sozinha é a única troca de versão que ninguém pediu pela tela:
       # sem este aviso, quem abre o painel vê a versão mudar sem explicação (o
       # registro ficava só no `.update-agent.log` da VPS). O canal é o mesmo
@@ -409,7 +409,7 @@ BODY="{\"kind\":\"heartbeat\",\"supports_forced_update\":true,\"current_version\
 # que é a definição de controle decorativo. Quando o app aprender o campo, aí
 # ele entra no BODY junto.
 if [ -n "$PIN_FALTANDO" ]; then
-  log_err "a versão de $PIN_FALTANDO está solta (seguindo um canal, não uma versão fixa) — rode 'bash hostgator-setup-kit/update.sh' mais uma vez para fixar"
+  log_err "the version of $PIN_FALTANDO is loose (following a channel, not a fixed version) — run 'bash hostgator-setup-kit/update.sh' once more to pin it"
 fi
 RESP="$(post "$BODY")"
 
@@ -423,7 +423,7 @@ FORCA_PEDIDA=""
 json_bool_true "$RESP" force_requested && FORCA_PEDIDA=1
 if { [ "$RUNTIME_CONFIRMATION" != null ] || [ -n "$FORCA_PEDIDA" ]; } &&
    { [ "$RUNTIME_CONFIRMATION" = null ] || ! runtime_can_install_release; }; then
-  post "{\"kind\":\"run_result\",\"run_id\":\"${RUN_ID}\",\"status\":\"failed\",\"log_tail\":\"A execução está incompleta ou personalizada. Concilie e confirme os serviços antes de instalar imagens de uma release pública.\"}" >/dev/null || true
+  post "{\"kind\":\"run_result\",\"run_id\":\"${RUN_ID}\",\"status\":\"failed\",\"log_tail\":\"The run is incomplete or customized. Reconcile and confirm the services before installing images from a public release.\"}" >/dev/null || true
   exit 0
 fi
 
@@ -466,7 +466,7 @@ if [ -z "$PREV_IMAGE" ]; then
   # "failed_rolled_back", e é importante um humano conseguir saber o porquê
   # (docker fora do ar? primeira execução, sem stack de pé ainda? etc.)
   # olhando o log em vez de adivinhar.
-  log_err "PREV_IMAGE vazio (docker compose images -q app não devolveu nada) — rollback não será possível se a atualização falhar"
+  log_err "PREV_IMAGE empty (docker compose images -q app returned nothing) — rollback won't be possible if the update fails"
 fi
 
 # update.sh roda num processo bash SEPARADO (via `bash arquivo`, não `source`).
@@ -489,8 +489,8 @@ ALVO="$(json_field "$RESP" to_version)" || ALVO=""
 [ -n "$ALVO" ] || ALVO="$LATEST_TAG"
 # O alvo vem da rota autenticada, mas o host mantém o vocabulário restrito.
 if [ -n "$ALVO" ] && ! [[ "$ALVO" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-  log_err "pedido de atualização recusado: alvo não é uma tag de versão publicada"
-  post "{\"kind\":\"run_result\",\"run_id\":\"${RUN_ID}\",\"status\":\"failed\",\"log_tail\":\"O alvo do pedido não é uma versão publicada válida. Nenhuma atualização foi executada.\"}" >/dev/null || true
+  log_err "update request refused: target isn't a published version tag"
+  post "{\"kind\":\"run_result\",\"run_id\":\"${RUN_ID}\",\"status\":\"failed\",\"log_tail\":\"The request's target isn't a valid published version. No update was run.\"}" >/dev/null || true
   exit 0
 fi
 UPDATE_ARGS=()
@@ -517,8 +517,8 @@ if [ -n "$VOLTA_NO_TEMPO" ]; then
   [ -f "$ORIGEM_ARQ" ] && ORIGEM="$(head -n1 "$ORIGEM_ARQ" 2>/dev/null || true)"
   [[ "$ORIGEM" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+$ ]] || ORIGEM=""
   if [ -z "$ORIGEM" ] || [ "${ALVO#v}" != "${ORIGEM#v}" ]; then
-    log_err "pedido de volta recusado: ${ALVO} não é a versão de onde esta instalação veio"
-    MOTIVO="A volta pela tela só vai para a versão de onde esta instalação veio${ORIGEM:+ ($ORIGEM)}. Para outra versão, rode no servidor: bash hostgator-setup-kit/update.sh --to ${ALVO} --force"
+    log_err "rollback request refused: ${ALVO} isn't the version this installation came from"
+    MOTIVO="Rolling back through the screen only goes to the version this installation came from${ORIGEM:+ ($ORIGEM)}. For another version, run on the server: bash hostgator-setup-kit/update.sh --to ${ALVO} --force"
     post "{\"kind\":\"run_result\",\"run_id\":\"${RUN_ID}\",\"status\":\"failed\",\"log_tail\":\"${MOTIVO}\"}" >/dev/null || true
     exit 0
   fi

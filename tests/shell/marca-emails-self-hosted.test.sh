@@ -159,18 +159,18 @@ aviso up-single 1 https://crm.exemplo.com.br
 # Sem a função, o "não diz" abaixo passaria por ausência de saída: o rc prende.
 check "update.sh single-server: a função existe e sai 0" saiu_zero up-single
 check "update.sh single-server: não pede SUPABASE_ACCESS_TOKEN" nao_diz up-single 'SUPABASE_ACCESS_TOKEN'
-check "update.sh single-server: não manda ao painel do Supabase" nao_diz up-single 'painel do Supabase'
-check "update.sh single-server: não imprime o aviso (o Site URL é do kit)" nao_diz up-single 'CONFIRA UMA COISA'
+check "update.sh single-server: não manda ao painel do Supabase" nao_diz up-single 'Supabase dashboard'
+check "update.sh single-server: não imprime o aviso (o Site URL é do kit)" nao_diz up-single 'CHECK ONE THING, JUST ONCE'
 
 aviso up-proprio 0 https://supabase.meucliente.com.br
 check "update.sh Supabase próprio: não manda buscar token sbp_" nao_diz up-proprio 'sbp_'
-check "update.sh Supabase próprio: não manda ao painel do Supabase" nao_diz up-proprio 'painel do Supabase'
+check "update.sh Supabase próprio: não manda ao painel do Supabase" nao_diz up-proprio 'Supabase dashboard'
 check "update.sh Supabase próprio: confere o SITE_URL no .env do Supabase dele" diz up-proprio 'SITE_URL=https://crm.exemplo.com.br'
 check "update.sh Supabase próprio: e o ADDITIONAL_REDIRECT_URLS" diz up-proprio 'ADDITIONAL_REDIRECT_URLS=https://crm.exemplo.com.br/auth/confirm'
 
 aviso up-nuvem 0 https://abcdefghijklmnop.supabase.co
-check "update.sh nuvem (controle): imprime o aviso" diz up-nuvem 'CONFIRA UMA COISA'
-check "update.sh nuvem (controle): aponta o painel do Supabase" diz up-nuvem 'painel do Supabase'
+check "update.sh nuvem (controle): imprime o aviso" diz up-nuvem 'CHECK ONE THING, JUST ONCE'
+check "update.sh nuvem (controle): aponta o painel do Supabase" diz up-nuvem 'Supabase dashboard'
 check "update.sh nuvem (controle): receita o token sbp_" diz up-nuvem 'SUPABASE_ACCESS_TOKEN=sbp_'
 
 aviso up-vazia 0 ''
@@ -208,7 +208,7 @@ montar_sem_modelos sem-modelos-single "$CRM_SINGLE"
 rodar sem-modelos-single
 check "single-server: o passo manual existe e a instalação sai 0" saiu_zero sem-modelos-single
 check "single-server: anota a pendência para a tela final" com_pend sem-modelos-single
-check "single-server: NÃO manda ao painel da nuvem" nao_diz sem-modelos-single 'painel do Supabase'
+check "single-server: NÃO manda ao painel da nuvem" nao_diz sem-modelos-single 'Supabase dashboard'
 check "single-server: NÃO mostra o caminho de painel da nuvem" \
   nao_diz sem-modelos-single 'Authentication → URL Configuration'
 check "single-server: aponta o update.sh do kit" diz sem-modelos-single 'update.sh'
@@ -219,7 +219,7 @@ montar_sem_modelos sem-modelos-proprio 'NEXT_PUBLIC_SUPABASE_URL=https://supabas
 NEXT_PUBLIC_APP_URL=https://crm.meucliente.com.br'
 rodar sem-modelos-proprio
 check "Supabase próprio: sai 0" saiu_zero sem-modelos-proprio
-check "Supabase próprio: NÃO manda ao painel da nuvem" nao_diz sem-modelos-proprio 'painel do Supabase'
+check "Supabase próprio: NÃO manda ao painel da nuvem" nao_diz sem-modelos-proprio 'Supabase dashboard'
 check "Supabase próprio: NÃO mostra o caminho de painel da nuvem" \
   nao_diz sem-modelos-proprio 'Authentication → URL Configuration'
 check "Supabase próprio: confere o SITE_URL no .env do Supabase dele" \
@@ -230,7 +230,7 @@ montar_sem_modelos sem-modelos-nuvem 'NEXT_PUBLIC_SUPABASE_URL=https://abcdefghi
 NEXT_PUBLIC_APP_URL=https://crm.exemplo.com.br'
 rodar sem-modelos-nuvem
 check "nuvem (controle): imprime o passo manual" saiu_zero sem-modelos-nuvem
-check "nuvem (controle): aponta o painel do Supabase" diz sem-modelos-nuvem 'painel do Supabase'
+check "nuvem (controle): aponta o painel do Supabase" diz sem-modelos-nuvem 'Supabase dashboard'
 check "nuvem (controle): e o caminho Authentication → URL Configuration" \
   diz sem-modelos-nuvem 'Authentication → URL Configuration'
 

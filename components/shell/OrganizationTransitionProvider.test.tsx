@@ -37,7 +37,7 @@ describe("aviso de troca de acompanhamento dado antes da hidratação", () => {
     localStorage.setItem(AVISO, String(Date.now() - 1000));
     montar();
     expect(reload).toHaveBeenCalledOnce();
-    expect(screen.getByTestId("organization-transition").textContent).toBe("Atualizando acompanhamento…");
+    expect(screen.getByTestId("organization-transition").textContent).toBe("Updating support session…");
   });
 
   it("aviso anterior ao documento: ele já nasceu com o contexto novo e não recarrega", () => {

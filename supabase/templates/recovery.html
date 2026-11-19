@@ -12,17 +12,17 @@
   pra `/login?error=link_invalido` mesmo com o link correto — medido nas
   specs password-recovery.spec.ts e signup-journey.spec.ts.
 -->
-<html>
+<html lang="en">
   <body style="font-family: sans-serif; color: #1c1a16; background: #faf9f6; max-width: 480px; margin: 0 auto; padding: 24px;">
-    <h2 style="font-size: 18px;">Redefinir senha</h2>
-    <p>Recebemos um pedido para redefinir a senha da sua conta no __APP_NAME__. Clique no botão abaixo para escolher uma nova senha:</p>
+    <h2 style="font-size: 18px;">Reset your password</h2>
+    <p>We received a request to reset your __APP_NAME__ password. Click the button below to choose a new password:</p>
     <p style="margin: 24px 0;">
       <a
         href="{{ .RedirectTo }}&token_hash={{ .TokenHash }}"
         style="background: #506d48; background: __ACCENT__; color: #ffffff; color: __ACCENT_FG__; padding: 10px 20px; border-radius: 6px; text-decoration: none; display: inline-block;"
-        >Redefinir senha</a
+        >Reset password</a
       >
     </p>
-    <p style="font-size: 12px; color: #7d786c;">Se você não pediu a redefinição, ignore este e-mail — sua senha atual continua valendo.</p>
+    <p style="font-size: 12px; color: #7d786c;">If you didn't request a reset, ignore this email. Your current password will still work.</p>
   </body>
 </html>

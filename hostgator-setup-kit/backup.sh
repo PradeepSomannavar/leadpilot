@@ -18,7 +18,7 @@ BACKUP_DIR="${BACKUP_DIR:-$PROJECT_DIR/backups}"
 umask 077
 mkdir -p "$BACKUP_DIR"
 chmod 700 "$BACKUP_DIR" 2>/dev/null \
-  || c_ylw "⚠ não consegui fechar a pasta $BACKUP_DIR (chmod 700): os arquivos deste backup saem legíveis só pelo dono, mas a pasta ficou como estava."
+  || c_ylw "⚠ I couldn't lock down the folder $BACKUP_DIR (chmod 700): this backup's files are readable only by the owner, but the folder stayed as it was."
 # ── Um backup por pasta de destino (#4222) ───────────────────────────────────
 # O cron diário e o backup de segurança do update.sh são DOIS caminhos para este
 # script, e o timestamp do host tem precisão de segundo: dois processos no mesmo
@@ -48,23 +48,23 @@ if command -v flock >/dev/null 2>&1; then
   if exec 9>"$lock"; then
     if ! flock -w "$espera" 9; then
       if [ "$espera" -gt 0 ]; then
-        die "outro backup em curso nesta pasta ($BACKUP_DIR) há mais de ${espera}s — não sigo sem um backup deste momento."
+        die "another backup has been running in this folder ($BACKUP_DIR) for more than ${espera}s — I won't continue without a backup of this moment."
       fi
-      c_ylw "⚠ outro backup em curso nesta pasta ($BACKUP_DIR) — saindo sem tocar em arquivo nenhum. O backup que está rodando publica o dump dele; dois ao mesmo tempo corromperiam o arquivo (#4222)."
+      c_ylw "⚠ another backup is running in this folder ($BACKUP_DIR) — exiting without touching any file. The running backup publishes its own dump; two at the same time would corrupt the file (#4222)."
       exit 0
     fi
   else
-    c_ylw "⚠ não consegui criar a trava $lock: sigo sem exclusão mútua — não rode dois backups ao mesmo tempo nesta pasta."
+    c_ylw "⚠ I couldn't create the lock $lock: continuing without mutual exclusion — don't run two backups at the same time in this folder."
   fi
 else
-  c_ylw "⚠ flock não existe neste sistema: sigo sem exclusão mútua — não rode dois backups ao mesmo tempo nesta pasta."
+  c_ylw "⚠ flock doesn't exist on this system: continuing without mutual exclusion — don't run two backups at the same time in this folder."
 fi
 
 # Timestamp vem do host (não do script) pra manter determinismo do kit.
 # Depois da trava de propósito: dois processos não podem nascer com o mesmo nome.
 ts="$(date +%Y%m%d-%H%M%S)"
 
-step "Dump do banco → $BACKUP_DIR/db-$ts.sql.gz"
+step "Database dump → $BACKUP_DIR/db-$ts.sql.gz"
 # Pela conexão de SCHEMA (url_do_schema), não pela do app: `pg_dump` só despeja
 # o que a role enxerga, e com uma role menor — a que recomendamos no `.env` de
 # quem usa Supabase próprio — o backup sai PARCIAL e sai verde. Falha silenciosa
@@ -81,16 +81,16 @@ parcial_db="$BACKUP_DIR/.db-$ts.sql.gz.parcial"
 if ! pg_container postgres:17-alpine pg_dump "$(url_do_schema)" --no-owner --no-privileges \
      | gzip > "$parcial_db"; then
   rm -f "$parcial_db"
-  die "o dump do banco falhou no meio (disco cheio? pg_dump interrompido?) — removi o arquivo incompleto. Sem backup válido, não siga com atualização."
+  die "the database dump failed halfway (disk full? pg_dump interrupted?) — I removed the incomplete file. Without a valid backup, don't go ahead with an update."
 fi
 if ! gzip -t "$parcial_db" 2>/dev/null; then
   rm -f "$parcial_db"
-  die "o dump do banco saiu corrompido (gzip -t reprovou) — removi o arquivo para ninguém confiar nele. Sem backup válido, não siga com atualização."
+  die "the database dump came out corrupted (gzip -t failed) — I removed the file so nobody relies on it. Without a valid backup, don't go ahead with an update."
 fi
 mv "$parcial_db" "$BACKUP_DIR/db-$ts.sql.gz"
 c_grn "✓ banco: $(du -h "$BACKUP_DIR/db-$ts.sql.gz" | awk '{print $1}') (conferido)"
 
-step "Snapshot das sessões do WhatsApp → $BACKUP_DIR/waha-$ts.tgz"
+step "Snapshot of the WhatsApp sessions → $BACKUP_DIR/waha-$ts.tgz"
 vol="$(volume_waha_data)"
 # O arquivo só recebe o nome definitivo depois de PROVADO que tem sessão dentro.
 # Volume errado (ou vazio) renderia um .tgz de ~87 bytes cujo `tar` sai com zero:
@@ -100,13 +100,13 @@ vol="$(volume_waha_data)"
 parcial="$BACKUP_DIR/.waha-$ts.tgz.parcial"
 if ! docker run --rm -v "${vol}:/data:ro" alpine:3.20 tar czf - -C /data . 2>/dev/null > "$parcial"; then
   rm -f "$parcial"
-  c_ylw "⚠ não consegui ler o volume das sessões ('$vol'): o backup do banco está feito, mas o pareamento do WhatsApp NÃO entrou nele."
+  c_ylw "⚠ I couldn't read the sessions volume ('$vol'): the database backup is done, but the WhatsApp pairing did NOT go into it."
 elif ! tar_tem_sessao "$parcial"; then
   rm -f "$parcial"
-  c_ylw "⚠ o snapshot das sessões saiu VAZIO — a montagem /app/.sessions do contêiner waha resolveu para '$vol' e não tem sessão gravada. Este backup NÃO salva o pareamento do WhatsApp (o restore vai pedir o QR code de novo). Confira a montagem antes de considerar o backup completo."
+  c_ylw "⚠ the sessions snapshot came out EMPTY — the waha container's /app/.sessions mount resolved to '$vol' and has no saved session. This backup does NOT save the WhatsApp pairing (the restore will ask for the QR code again). Check the mount before considering the backup complete."
 else
   mv "$parcial" "$BACKUP_DIR/waha-$ts.tgz"
-  c_grn "✓ sessões WhatsApp salvas ($(du -h "$BACKUP_DIR/waha-$ts.tgz" | awk '{print $1}'))"
+  c_grn "✓ WhatsApp sessions saved ($(du -h "$BACKUP_DIR/waha-$ts.tgz" | awk '{print $1}'))"
 fi
 
 # Single-server: os ANEXOS (fotos, documentos) moram no disco desta VPS, no
@@ -114,7 +114,7 @@ fi
 # que apontam para eles. Sem este passo o backup dizia "concluído" e a
 # restauração devolvia anexos quebrados. Por isso aqui falha é FALHA.
 if [ "${SINGLE_SERVER:-0}" = "1" ]; then
-  step "Arquivos anexados (Storage) → $BACKUP_DIR/storage-$ts.tgz"
+  step "Attachments (Storage) → $BACKUP_DIR/storage-$ts.tgz"
   parcial_st="$BACKUP_DIR/.storage-$ts.tgz.parcial"
   origem_storage="$(dir_do_supabase)/volumes/storage"
   # -v cria a origem ausente e o tar arquiva uma pasta vazia com sucesso.
@@ -123,15 +123,15 @@ if [ "${SINGLE_SERVER:-0}" = "1" ]; then
        --mount "type=bind,\"source=${origem_storage//\"/\"\"}\",target=/data,readonly" alpine:3.20 \
        tar czf - -C /data . > "$parcial_st"; then
     rm -f "$parcial_st"
-    die "Não consegui salvar os arquivos anexados: este backup NÃO está completo."
+    die "I couldn't save the attached files: this backup is NOT complete."
   fi
   mv "$parcial_st" "$BACKUP_DIR/storage-$ts.tgz"
   c_grn "✓ anexos: $(du -h "$BACKUP_DIR/storage-$ts.tgz" | awk '{print $1}')"
 fi
 
 # Retenção: mantém os 14 mais recentes de cada tipo.
-step "Limpando backups antigos (mantém 14)"
+step "Cleaning up old backups (keeps 14)"
 (ls -1t "$BACKUP_DIR"/db-*.sql.gz 2>/dev/null || true) | tail -n +15 | xargs -r rm -f 2>/dev/null || true
 (ls -1t "$BACKUP_DIR"/waha-*.tgz 2>/dev/null || true) | tail -n +15 | xargs -r rm -f 2>/dev/null || true
 (ls -1t "$BACKUP_DIR"/storage-*.tgz 2>/dev/null || true) | tail -n +15 | xargs -r rm -f 2>/dev/null || true
-c_grn "✓ backup concluído em $BACKUP_DIR"
+c_grn "✓ backup completed in $BACKUP_DIR"

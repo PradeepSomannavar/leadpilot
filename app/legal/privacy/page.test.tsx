@@ -45,12 +45,12 @@ describe("/legal/privacy — seção dos dados do Google", () => {
     expect(texto).toContain("Google Meet:");
     expect(texto).toContain("create Google Meet meeting spaces when the organization turns on Meet with open access; only the generated link is returned by Google and stored on the operator's server for the invitation.");
     expect(texto).toContain("Google Ads:");
-    expect(texto).toContain("não são vendidos");
-    expect(texto).toContain("não são usados para publicidade");
-    expect(texto).toContain("não são usados para treinar modelos de inteligência artificial");
-    expect(texto).toContain("Política de Dados de Usuário dos Serviços de API do Google");
-    expect(texto).toContain("requisitos de Uso Limitado");
-    expect(texto).toContain("Agenda → Desconectar");
+    expect(texto).toContain("Data is not sold or shared for third-party advertising.");
+    expect(texto).toContain("isn't used for advertising");
+    expect(texto).toContain("isn't used to train artificial intelligence models");
+    expect(texto).toContain("Google API Services User Data Policy");
+    expect(texto).toContain("Limited Use requirements");
+    expect(texto).toContain("Calendar → Disconnect");
 
     const revogar = container.querySelector('a[href="https://myaccount.google.com/permissions"]');
     expect(revogar).not.toBeNull();

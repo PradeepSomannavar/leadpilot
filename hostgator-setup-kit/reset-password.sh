@@ -10,16 +10,16 @@ EMAIL="${1:-}"
 [ -n "$EMAIL" ] || die "Uso: reset-password.sh <email>"
 
 uid="$(owner_id_by_email "$EMAIL")"
-[ -n "$uid" ] || die "Usuário '$EMAIL' não encontrado."
+[ -n "$uid" ] || die "User '$EMAIL' not found."
 
-read -r -s -p "Nova senha para $EMAIL: " pw; echo
+read -r -s -p "New password for $EMAIL: " pw; echo
 [ -n "$pw" ] || die "Senha vazia."
 
-step "Redefinindo senha"
+step "Resetting password"
 curl -fsS -X PUT "${NEXT_PUBLIC_SUPABASE_URL}/auth/v1/admin/users/${uid}" \
   -H "apikey: ${SUPABASE_SERVICE_ROLE_KEY}" \
   -H "Authorization: Bearer ${SUPABASE_SERVICE_ROLE_KEY}" \
   -H "Content-Type: application/json" \
   -d "{\"password\":\"${pw}\"}" >/dev/null \
-  && c_grn "✓ senha redefinida para $EMAIL" \
-  || die "Falha ao redefinir. Confira a service_role key."
+  && c_grn "✓ password reset for $EMAIL" \
+  || die "Failed to reset. Check the service_role key."

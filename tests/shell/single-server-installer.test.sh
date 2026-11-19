@@ -63,11 +63,11 @@ piso_canon="$(sed -n 's/^RAM_MINIMA_KB=\([0-9]*\)$/\1/p' "$CANONICAL")"
 check "piso de RAM igual ao do install.sh ($piso_canon)" test -n "$piso_ss" -a "$piso_ss" = "$piso_canon"
 check "VPS de 4 GB decimais (~3.735.000 KB) passa no piso" test 3735000 -ge "${piso_ss:-99999999}"
 check "o gate de RAM usa o piso, nao um numero solto" grep -qF '"${mem_kb:-0}" -lt "$RAM_MINIMA_KB"' "$INSTALLER"
-check "8 GB seguem recomendados na mensagem" grep -q 'recomenda 8 GB' "$INSTALLER"
+check "8 GB seguem recomendados na mensagem" grep -qF 'requires at least 4 GB of RAM and recommends 8 GB' "$INSTALLER"
 
 # (c) E-mail de acesso: o GoTrue recebe o SMTP do CRM, e sem SMTP o dono le o aviso.
 check "instalador entrega o SMTP do CRM ao GoTrue" grep -q 'sincronizar_smtp_do_gotrue' "$INSTALLER"
-check "sem SMTP, o fim da instalacao avisa" grep -q "sem SMTP, 'esqueci a senha'" "$INSTALLER"
+check "sem SMTP, o fim da instalacao avisa" grep -qF "without SMTP, password reset and sign-up confirmation emails won't be sent" "$INSTALLER"
 
 # (c3) #1653 — o `signup_mode` da instalação fecha e reabre o caminho DIRETO do
 # GoTrue (`POST /auth/v1/signup` com a anon key). O que se prova aqui é o

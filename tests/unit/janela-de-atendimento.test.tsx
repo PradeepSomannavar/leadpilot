@@ -88,7 +88,7 @@ describe("quanto tempo passou", () => {
   });
 
   it("recém-fechada não vira \"0m\"", () => {
-    expect(formatarDecorrido(30_000)).toBe("agora mesmo");
+    expect(formatarDecorrido(30_000)).toBe("just now");
   });
 });
 
@@ -100,7 +100,7 @@ describe("o selo na tela", () => {
 
   it("mostra o tempo restante quando aberta", () => {
     render(<JanelaSelo provider="zernio" lastInboundAt={new Date(Date.now() - 3_600_000).toISOString()} />);
-    expect(screen.getByText(/Janela \d+h/)).toBeInTheDocument();
+    expect(screen.getByText(/Window \d+h/)).toBeInTheDocument();
   });
 
   it("diz o que fazer quando fechada, não só que fechou", () => {
@@ -112,7 +112,7 @@ describe("o selo na tela", () => {
 
   it("e diz HÁ QUANTO fechou — 20 minutos e um mês pedem decisões diferentes", () => {
     render(<JanelaSelo provider="zernio" lastInboundAt={new Date(Date.now() - 30 * 3_600_000).toISOString()} />);
-    expect(screen.getByText(/fechada há 6h/i)).toBeInTheDocument();
+    expect(screen.getByText(/window closed 6h/i)).toBeInTheDocument();
   });
 
   it("cliente que nunca escreveu não ganha um prazo inventado", () => {

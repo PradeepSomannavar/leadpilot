@@ -66,7 +66,7 @@ SAIDA="$(no_kit "$D" "" "completar_par_vapid .env")"
 check "(a) linha ausente → par válido (87/43, base64url, 65 bytes começando em 04)" par_valido "$D/.env"
 check "    uma linha de cada chave" uma_linha_de_cada "$D/.env"
 check "    as outras linhas continuam lá" grep -qx 'OUTRA=1' "$D/.env"
-check "    anuncia que criou, e que não se troca" contem "$SAIDA" "não troque"
+check "    anuncia que criou, e que não se troca" contem "$SAIDA" "created (only once: don't change them"
 check "(j) o .env segue com permissão 600" permissao_600 "$D/.env"
 
 D="$(caso b $'VAPID_PUBLIC_KEY=""\nVAPID_PRIVATE_KEY=""\n')"
@@ -94,8 +94,8 @@ check "    e calado" test -z "$SAIDA"
 D="$(caso e $'VAPID_PUBLIC_KEY="BPub"\nVAPID_PRIVATE_KEY=""\n')"; cp "$D/.env" "$D/original"
 SAIDA="$(no_kit "$D" "" "completar_par_vapid .env")"
 check "(e) só uma das chaves → não gera a outra (arquivo igual)" cmp -s "$D/.env" "$D/original"
-check "    e avisa, dizendo como sair" contem "$SAIDA" "Não gerei a outra"
-check "    pela atualização (sem --force: ela cria o par mesmo sem versão nova)" contem "$SAIDA" "rode: bash hostgator-setup-kit/update.sh"
+check "    e avisa, dizendo como sair" contem "$SAIDA" "I didn't generate the other one"
+check "    pela atualização (sem --force: ela cria o par mesmo sem versão nova)" contem "$SAIDA" "delete both lines and run: bash hostgator-setup-kit/update.sh"
 check "    e não manda forçar (--force refaz backup e banco, e pode voltar de versão)" bash -c "! printf '%s' \"\$1\" | grep -q -- --force" _ "$SAIDA"
 
 D="$(caso e2 $'VAPID_PRIVATE_KEY="priv"\n')"; cp "$D/.env" "$D/original"
@@ -143,7 +143,7 @@ for dub in falha lixo; do
   SAIDA="$(no_kit "$D" "$WORK/bin-$dub" "completar_par_vapid .env; echo rc=\$?")"
   check "(h) openssl $dub → arquivo intacto" cmp -s "$D/.env" "$D/original"
   check "    sai com 0 (o push é opcional)" contem "$SAIDA" "rc=0"
-  check "    e avisa como tentar de novo, sem --force" contem "$SAIDA" "tentar de novo: bash hostgator-setup-kit/update.sh"
+  check "    e avisa como tentar de novo, sem --force" contem "$SAIDA" "To try again: bash hostgator-setup-kit/update.sh"
   check "    (e não manda forçar)" bash -c "! printf '%s' \"\$1\" | grep -q -- --force" _ "$SAIDA"
 done
 
@@ -155,7 +155,7 @@ else
 D="$(caso i $'X=1\n')"; cp "$D/.env" "$D/original"; chmod 444 "$D/.env"
 SAIDA="$(no_kit "$D" "" "completar_par_vapid .env")"
 check "(i) .env somente-leitura → não toca" cmp -s "$D/.env" "$D/original"
-check "    mas avisa que não conseguiu escrever (a tela manda atualizar)" contem "$SAIDA" "não consigo escrever"
+check "    mas avisa que não conseguiu escrever (a tela manda atualizar)" contem "$SAIDA" "I can't write to .env"
 fi
 
 D="$(caso i2 $'VAPID_PUBLIC_KEY=BPub\nVAPID_PRIVATE_KEY=priv\n')"; chmod 444 "$D/.env"

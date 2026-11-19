@@ -120,8 +120,8 @@ printf '%s\n' 'SUPABASE_DB_URL="postgresql://postgres:***@db.exemplo.supabase.co
   | gzip > "$PROJ/backups/db-20261002-030000.sql.gz"
 
 rodar_restore() {  # rodar_restore <arquivo-de-saída> <DUBLE_BANCO_EXISTE> → rc
-  local saida="$1" existe="${2:-0}" rc=0
-  ( cd "$PROJ" && printf 'RESTAURAR\n' \
+  local saida="$1" existe="${2:-0}" confirmacao="${3:-RESTAURAR}" rc=0
+  ( cd "$PROJ" && printf '%s\n' "$confirmacao" \
       | DUBLE_BANCO_EXISTE="$existe" bash "$KIT_DIR/restore.sh" backups/db-20261002-030000.sql.gz \
     ) > "$saida" 2>&1 || rc=$?
   printf '%s' "$rc"
@@ -131,8 +131,8 @@ echo "banco que já tem o schema: paramos ANTES do psql com a mensagem certa (#2
 : > "$DUBLE_LOG"
 RC_EXISTE="$(rodar_restore "$WORK/existe.txt" 1)"
 check "sai com rc diferente de 0 (o die do script)" diferente "$RC_EXISTE" 0
-check "diz que o banco já tem as tabelas do sistema" contem "$WORK/existe.txt" "já tem as tabelas do sistema"
-check "diz que nada foi alterado no banco" contem "$WORK/existe.txt" "nada foi alterado"
+check "diz que o banco já tem as tabelas do sistema" contem "$WORK/existe.txt" "already has the system's tables"
+check "diz que nada foi alterado no banco" contem "$WORK/existe.txt" "nothing was changed"
 check "não imprime '✓ banco restaurado'" nao_contem "$WORK/existe.txt" "✓ banco restaurado"
 check "o psql do restore nem é chamado (só a checagem da contagem)" igual "$(grep -c 'psql' "$DUBLE_LOG")" 1
 check "o psql não recebe ON_ERROR_STOP=1" nao_contem "$DUBLE_LOG" "ON_ERROR_STOP"
@@ -140,7 +140,7 @@ check "o psql não recebe --single-transaction" nao_contem "$DUBLE_LOG" "--singl
 
 echo "banco vazio: o dump real grita, o psql segue sem ON_ERROR_STOP e o restore entra (a medição do mantenedor):"
 : > "$DUBLE_LOG"
-RC_VAZIO="$(rodar_restore "$WORK/vazio.txt" 0)"
+RC_VAZIO="$(rodar_restore "$WORK/vazio.txt" 0 RESTORE)"
 check "sai com rc 0" igual "$RC_VAZIO" 0
 check "imprime '✓ banco restaurado'" contem "$WORK/vazio.txt" "✓ banco restaurado"
 check "o dublê emitiu o erro de schema do dump real" contem "$WORK/vazio.txt" 'schema "auth" already exists'
@@ -151,6 +151,14 @@ check "o psql do restore foi chamado (4 chamadas: checagem + restore + as 2 da c
 check "a conferência do resultado fechou e nomeia o que foi medido" \
   contem "$WORK/vazio.txt" "1 tabela(s) de public/auth.users conferidas contra os COPY do dump (1 linha(s))"
 
+rc_legado="$(rodar_restore "$WORK/legado.txt" 0 RESTAURAR)"
+check "still accepts legacy restore confirmation" igual "$rc_legado" 0
+
+: > "$DUBLE_LOG"
+rc_cancelado="$(rodar_restore "$WORK/cancelado.txt" 0 yes)"
+check "rejects a generic yes for restore confirmation" diferente "$rc_cancelado" 0
+check "does not run the restore after a generic yes" igual "$(grep -c 'psql' "$DUBLE_LOG")" 1
+
 echo "contagem com rc 0 mas sem número (vazia ou lixo): falha fechada, o restore não roda:"
 for resposta in "" "NOTICE:  algo no stdout"; do
   : > "$DUBLE_LOG"
@@ -158,7 +166,7 @@ for resposta in "" "NOTICE:  algo no stdout"; do
       | DUBLE_CONTAGEM="$resposta" bash "$KIT_DIR/restore.sh" backups/db-20261002-030000.sql.gz \
     ) > "$WORK/lixo.txt" 2>&1; printf '%s' "$?")"
   check "[$resposta]: sai com rc diferente de 0" diferente "$RC_LIXO" 0
-  check "[$resposta]: diz que não conseguiu conferir" contem "$WORK/lixo.txt" "Não consegui conferir"
+  check "[$resposta]: diz que não conseguiu conferir" contem "$WORK/lixo.txt" "couldn't check whether the database"
   check "[$resposta]: não imprime '✓ banco restaurado'" nao_contem "$WORK/lixo.txt" "✓ banco restaurado"
   check "[$resposta]: o psql do restore nem é chamado" igual "$(grep -c 'psql' "$DUBLE_LOG")" 1
 done

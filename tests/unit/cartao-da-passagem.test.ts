@@ -309,6 +309,17 @@ describe("cartão da passagem — várias passagens na mesma conversa", () => {
 });
 
 describe("cartão da passagem — o espanhol dos textos que a tela recebe por VARIÁVEL", () => {
+  it("apresenta os dois títulos em inglês para todos os motivos", () => {
+    const titulos = new Set(
+      MOTIVOS_DA_PASSAGEM.flatMap((motivo) =>
+        montarCartoesDaPassagem([passagem({ motivo_codigo: motivo })], NINGUEM_ATENDE).map((c) => c.titulo),
+      ),
+    );
+    expect(titulos).toEqual(new Set([
+      "Why the AI handed this to you",
+      "The client may have asked to stop receiving messages",
+    ]));
+  });
 });
 
 describe("cartão da passagem — contato anonimizado", () => {

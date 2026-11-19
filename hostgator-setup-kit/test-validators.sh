@@ -138,13 +138,13 @@ mkjwt() {
 
 echo "domínio"
 ok "aceita subdomínio"        pass   v_domain "crm.empresa.com.br"
-ok "rejeita com https://"     reject v_domain "https://crm.empresa.com.br"  "sem https"
-ok "rejeita com caminho"      reject v_domain "crm.empresa.com.br/app"      "sem barra"
-ok "rejeita sem ponto"        reject v_domain "localhost"                   "falta o ponto"
+ok "rejeita com https://"     reject v_domain "https://crm.empresa.com.br"  "without https"
+ok "rejeita com caminho"      reject v_domain "crm.empresa.com.br/app"      "without a slash or path"
+ok "rejeita sem ponto"        reject v_domain "localhost"                   "the dot is missing"
 
 echo "e-mail"
 ok "aceita e-mail válido"     pass   v_email "voce@empresa.com.br"
-ok "rejeita sem @"            reject v_email "voce.empresa.com.br"          "inválido"
+ok "rejeita sem @"            reject v_email "voce.empresa.com.br"          "Invalid email"
 
 echo "URL do Supabase: a da nuvem E a de um Supabase próprio"
 # O gate de formato exigia `.supabase.co` e matava quem roda Supabase
@@ -193,7 +193,7 @@ sburl_ok "rejeita http:// (sem TLS)"               reject "http://db-crm.exemplo
 # devolve o self-hoster ao beco de onde esta correção o tirou — o defeito
 # migraria do `case` para a prosa, onde não há catraca nenhuma.
 sburl_ok "a recusa ensina o caso da NUVEM"         reject "meu-supabase" "supabase.co"
-sburl_ok "a recusa ensina o caso do Supabase PRÓPRIO" reject "meu-supabase" "servidor"
+sburl_ok "a recusa ensina o caso do Supabase PRÓPRIO" reject "meu-supabase" "your server's address"
 
 echo "URL do Supabase: quem responde tem de ser o GoTrue, não qualquer servidor"
 # O validador aceitava QUALQUER código HTTP diferente de 000. Medido numa VPS
@@ -263,7 +263,7 @@ gotrue_ok() {  # gotrue_ok <descrição> <pass|reject> <url> <single-server: 0|1
 }
 # O caso medido: single-server apontando para a porta do painel do Coolify.
 gotrue_ok "single-server: painel do Coolify (302) é RECUSADO" reject \
-  "https://crm.exemplo.com.br" 1 "http://127.0.0.1:8000" "não é o Supabase" "127.0.0.1:8000"
+  "https://crm.exemplo.com.br" 1 "http://127.0.0.1:8000" "it isn't Supabase" "127.0.0.1:8000"
 # O caso certo da mesma VPS: o Envoy do Supabase na 8001.
 gotrue_ok "single-server: o Envoy do Supabase (GoTrue) é ACEITO" pass \
   "https://crm.exemplo.com.br" 1 "http://127.0.0.1:8001"
@@ -275,23 +275,23 @@ gotrue_ok "Supabase próprio atrás de domínio é ACEITO" pass \
 # O mesmo defeito fora do single-server: a URL do SITE da empresa no lugar da
 # do Supabase respondia 200 e passava.
 gotrue_ok "um site qualquer (200 HTML) é RECUSADO" reject \
-  "https://www.exemplo.com.br" 0 "" "não é o Supabase"
+  "https://www.exemplo.com.br" 0 "" "it isn't Supabase"
 # "msg" no corpo não basta: o GoTrue devolve 400 ali (medido no GoTrue do kit,
 # v2.196.0). Uma API que responda 200 com "msg" não é o Supabase.
 gotrue_ok "200 com 'msg' no corpo é RECUSADO" reject \
-  "https://api.exemplo.com.br" 0 "" "não é o Supabase" "HTTP 200"
+  "https://api.exemplo.com.br" 0 "" "it isn't Supabase" "HTTP 200"
 
 echo "chaves do Supabase (formato/papel/projeto)"
-ok "rejeita service_role no campo anon" reject v_anon    "$(mkjwt service_role abcdefghijklmnop)" "preciso da 'anon'"
-ok "rejeita anon no campo service_role" reject v_service "$(mkjwt anon abcdefghijklmnop)"         "preciso da 'service_role'"
-ok "rejeita chave de outro projeto"     reject v_anon    "$(mkjwt anon zzzzzzzzzzzzzzzz)"         "OUTRO projeto"
-ok "rejeita texto que não é chave"      reject v_anon    "minha-chave-secreta"                    "não parece uma chave"
+ok "rejeita service_role no campo anon" reject v_anon    "$(mkjwt service_role abcdefghijklmnop)" "I need the 'anon' one"
+ok "rejeita anon no campo service_role" reject v_service "$(mkjwt anon abcdefghijklmnop)"         "I need the 'service_role' one"
+ok "rejeita chave de outro projeto"     reject v_anon    "$(mkjwt anon zzzzzzzzzzzzzzzz)"         "ANOTHER Supabase project"
+ok "rejeita texto que não é chave"      reject v_anon    "minha-chave-secreta"                    "doesn't look like a Supabase key"
 
 echo "connection string"
-ok "rejeita [YOUR-PASSWORD] não trocado" reject v_db_url "postgresql://postgres.abcdefghijklmnop:[YOUR-PASSWORD]@aws-1-us-west-2.pooler.supabase.com:5432/postgres" "troque isso pela senha"
+ok "rejeita [YOUR-PASSWORD] não trocado" reject v_db_url "postgresql://postgres.abcdefghijklmnop:[YOUR-PASSWORD]@aws-1-us-west-2.pooler.supabase.com:5432/postgres" "replace it with the database password"
 ok "rejeita Direct connection (IPv6)"    reject v_db_url "postgresql://postgres:senha@db.abcdefghijklmnop.supabase.co:5432/postgres"                                "Session pooler"
-ok "rejeita string de outro projeto"     reject v_db_url "postgresql://postgres.zzzzzzzzzzzzzzzz:senha@aws-1-us-west-2.pooler.supabase.com:5432/postgres"          "mesmo projeto"
-ok "rejeita o que não é URL de Postgres" reject v_db_url "aws-1-us-west-2.pooler.supabase.com"                                                                     "começa com postgresql"
+ok "rejeita string de outro projeto"     reject v_db_url "postgresql://postgres.zzzzzzzzzzzzzzzz:senha@aws-1-us-west-2.pooler.supabase.com:5432/postgres"          "must be the same project"
+ok "rejeita o que não é URL de Postgres" reject v_db_url "aws-1-us-west-2.pooler.supabase.com"                                                                     "starts with postgresql"
 
 echo "connection string: Supabase PRÓPRIO não tem <ref> de projeto"
 # A comparação de projeto lê o `postgres.<ref>` do pooler DA NUVEM. Num Supabase
@@ -352,7 +352,7 @@ db_ok "próprio: role 'postgres' segue passando"           pass \
 db_ok "NUVEM: projeto cruzado continua barrado antes do banco" reject \
   "https://abcdefghijklmnop.supabase.co" \
   "postgresql://postgres.zzzzzzzzzzzzzzzz:senha@aws-1-us-west-2.pooler.supabase.com:5432/postgres" \
-  "mesmo projeto"
+  "must be the same project"
 db_ok "NUVEM: mesmo projeto passa"                        pass \
   "https://abcdefghijklmnop.supabase.co" \
   "postgresql://postgres.abcdefghijklmnop:senha@aws-1-us-west-2.pooler.supabase.com:5432/postgres"
@@ -366,7 +366,7 @@ for _sufixo in "/" "/rest/v1" " "; do
   db_ok "NUVEM com '${_sufixo}' na URL: projeto cruzado continua barrado" reject \
     "https://abcdefghijklmnop.supabase.co${_sufixo}" \
     "postgresql://postgres.zzzzzzzzzzzzzzzz:senha@aws-1-us-west-2.pooler.supabase.com:5432/postgres" \
-    "mesmo projeto"
+    "must be the same project"
 done
 unset _sufixo
 # E o outro lado da mesma extração: Supabase próprio com barra final continua
@@ -380,17 +380,17 @@ db_ok "sem URL respondida ainda: não há o que comparar"   pass \
   "" "postgresql://postgres.zzzzzzzzzzzzzzzz:senha@aws-1-us-west-2.pooler.supabase.com:5432/postgres"
 
 echo "chaves de IA e senha"
-ok "rejeita chave Anthropic com prefixo errado" reject v_anthropic "sk-proj-abc123" "começa com 'sk-ant-'"
+ok "rejeita chave Anthropic com prefixo errado" reject v_anthropic "sk-proj-abc123" "starts with 'sk-ant-'"
 # `v_openrouter` foi referenciada como validador do campo da OpenRouter sem
 # nunca ter sido definida — e a suíte não tinha uma linha sequer que a
 # mencionasse. Este caso é o que faz a AUSÊNCIA da função ser vermelha: um nome
 # inexistente devolve 127, que `ok` lê como rejeição, então o par (rejeita por
 # prefixo / aceita vazio-não) é o que separa "existe e valida" de "não existe".
-ok "rejeita chave OpenRouter com prefixo errado" reject v_openrouter "sk-ant-abc123" "começa com 'sk-or-'"
-ok "rejeita chave OpenRouter vazia"              reject v_openrouter ""              "começa com 'sk-or-'"
-ok "rejeita chave OpenAI com prefixo errado"    reject v_openai    "minha-chave"    "começa com 'sk-'"
+ok "rejeita chave OpenRouter com prefixo errado" reject v_openrouter "sk-ant-abc123" "starts with 'sk-or-'"
+ok "rejeita chave OpenRouter vazia"              reject v_openrouter ""              "starts with 'sk-or-'"
+ok "rejeita chave OpenAI com prefixo errado"    reject v_openai    "minha-chave"    "starts with 'sk-'"
 ok "aceita OpenAI vazia (é opcional)"           pass   v_openai    ""
-ok "rejeita senha curta"                        reject v_password  "1234567"        "muito curta"
+ok "rejeita senha curta"                        reject v_password  "1234567"        "Password too short"
 ok "aceita senha de 8+"                         pass   v_password  "12345678"
 
 echo "rede fora do ar: o sentinela 000 (issue #190)"
@@ -434,23 +434,23 @@ rede_morta() {  # rede_morta <descrição> <pass|reject> <validador> <valor> [tr
 # dos seis que exige resposta online, e o `000` dele era inalcançável: medido em
 # f9abedd0, `rc=0` e saída vazia para um host que não resolve.
 rede_morta "URL de Supabase inalcançável é RECUSADA" reject v_supabase_url \
-  "https://abcdefghijklmnop.supabase.co" "não consegui alcançar"
+  "https://abcdefghijklmnop.supabase.co" "couldn't reach"
 
 # LADO 2 — o oposto, e pior para quem instala: com a rede fora, a chave CERTA
 # caía no ramo `*)` e era RECUSADA com "Confira a chave e o projeto" — o erro
 # acusando quem configurou, num laço do qual não se sai digitando certo. O código
 # sempre quis avisar e seguir; era a variável `000000` que não deixava.
 rede_morta "chave service_role correta SEGUE com aviso" pass v_service \
-  "$(mkjwt service_role abcdefghijklmnop)" "não consegui checar" "sigo com ela"
+  "$(mkjwt service_role abcdefghijklmnop)" "couldn't check the key" "I'll carry on with it"
 rede_morta "chave anon correta SEGUE com aviso"         pass v_anon \
-  "$(mkjwt anon abcdefghijklmnop)"         "sigo com ela"
+  "$(mkjwt anon abcdefghijklmnop)"         "I'll carry on with it"
 
 # Os três de IA já seguiam (o `*)` deles também é tolerante), mas a mensagem
 # mostrava `000000` ao usuário. Aqui se cobra o ramo certo, não só o desfecho:
 # sem checar o texto, um `*)` disfarçado de `000` passaria.
-rede_morta "chave Anthropic segue pelo ramo 000"  pass v_anthropic  "sk-ant-abc123" "não consegui checar"
-rede_morta "chave OpenRouter segue pelo ramo 000" pass v_openrouter "sk-or-abc123"  "não consegui checar"
-rede_morta "chave OpenAI segue pelo ramo 000"     pass v_openai     "sk-abc123"     "não consegui checar"
+rede_morta "chave Anthropic segue pelo ramo 000"  pass v_anthropic  "sk-ant-abc123" "couldn't check the key"
+rede_morta "chave OpenRouter segue pelo ramo 000" pass v_openrouter "sk-or-abc123"  "couldn't check the key"
+rede_morta "chave OpenAI segue pelo ramo 000"     pass v_openai     "sk-abc123"     "couldn't check the key"
 
 # ── A prova da chave, no single-server, bate no Supabase LOCAL ────────────────
 # Defeito medido numa instalação real (10/10/2026; single-server com o domínio
@@ -613,7 +613,7 @@ PROV
   # Sem esta checagem o teste passaria por VACUIDADE: se o install.sh morresse
   # antes do bloco (stub quebrado, refactor movendo o trecho), nada executaria o
   # veneno e o silêncio seria lido como aprovação.
-  if ! grep -q "credenciais entraram sozinhas" <<<"$saida"; then
+  if ! grep -qF "the 4 credentials went in on their own" <<<"$saida"; then
     printf '  ✗ o install.sh não chegou ao bloco do Supabase — teste inconclusivo, não verde\n'
     printf '%s\n' "$saida" | tail -12
     exit 1
@@ -763,8 +763,18 @@ for arquivo in install.sh _common.sh; do
   gemea_ok "$arquivo" "S"      sim
   gemea_ok "$arquivo" "sim"    sim
   gemea_ok "$arquivo" "sí"     sim
+  gemea_ok "$arquivo" "y"      sim
+  gemea_ok "$arquivo" "YES"    sim
   gemea_ok "$arquivo" "nao"    nao
   gemea_ok "$arquivo" ""       nao
+done
+
+for voltar in back voltar; do
+  (NONINTERACTIVE=0; unset TEST_ANSWER; ask_one TEST_ANSWER "Enter a value") <<<"$voltar" >/dev/null 2>&1
+  if [ "$?" -ne 2 ]; then
+    printf '  ✗ %s did not return to the previous installer question\n' "$voltar"
+    fail=1
+  fi
 done
 
 echo "RAM: o aviso não pode cair em quem comprou a VPS recomendada"
@@ -878,7 +888,7 @@ healthcheck_ok() {  # healthcheck_ok <descrição> <0|1> <disse saudável?> <sta
   out="$(cd "$hc_dir" && PATH="$hc_dir/bin:$PATH" HC_STATUS="$st" HC_CORPO="$corpo" \
         bash healthcheck.sh 2>&1)"
   rc=$?
-  if printf '%s' "$out" | grep -q '✓ app saudável'; then verde=sim; else verde=nao; fi
+  if grep -qF '✓ app healthy' <<<"$out"; then verde=sim; else verde=nao; fi
   if [ "$rc" = "$esperado" ] && [ "$verde" = "$verde_esperado" ]; then
     printf '  ✓ %s\n' "$desc"
   else
@@ -892,7 +902,7 @@ healthcheck_ok "degraded ⇒ REPROVA (sai 1)"               1 nao degraded  "$DE
 healthcheck_ok "status desconhecido ⇒ REPROVA (sai 1)"    1 nao sem_status '{"erro":"rota antiga"}'
 out_mudo="$(cd "$hc_dir" && PATH="$hc_dir/bin:$PATH" HC_VAZIO=1 bash healthcheck.sh 2>&1)"
 rc_mudo=$?
-if [ "$rc_mudo" = 1 ] && ! printf '%s' "$out_mudo" | grep -q '✓ app saudável'; then
+if [ "$rc_mudo" = 1 ] && ! grep -qF '✓ app healthy' <<<"$out_mudo"; then
   printf '  ✓ app não respondeu ⇒ REPROVA (sai 1)\n'
 else
   printf '  ✗ app não respondeu  (saiu %s; nunca pode sair 0)\n' "$rc_mudo"; fail=1
@@ -1250,7 +1260,7 @@ echo "provisionamento do Supabase: senha do banco"
 saida="$(SUPABASE_ACCESS_TOKEN=token-invalido-de-teste SUPABASE_ORG_ID=org-de-teste \
          SUPABASE_PROVISION_STATE="$SUITE_TMP/senha-do-teste.env" \
          bash ./supabase-provision.sh "Projeto de Teste" sa-east-1 2>&1 || true)"
-if grep -q 'Criando o projeto' <<<"$saida"; then
+if grep -qF 'Creating project' <<<"$saida"; then
   printf '  ✓ o script passa da geração da senha e chega ao passo de criar\n'
 else
   printf '  ✗ o script MORREU antes de criar o projeto (o defeito voltou)\n'
@@ -1390,9 +1400,9 @@ fi
 #     de outra organização). O certo é MORRER — e morrer dizendo onde a senha
 #     ficou, para ninguém recriar o projeto e queimar a segunda vaga do grátis.
 rodar_prov "$PROV_TMP/chaves-sem-as-chaves.json" "Projeto de Teste" "$PROV_TMP/estado-sem-chaves"
-falou_motivo=""; grep -qF 'Não consegui ler anon/service_role' "$PROV_TMP/err" && falou_motivo=1
+falou_motivo=""; grep -qF "I couldn't read anon/service_role" "$PROV_TMP/err" && falou_motivo=1
 falou_onde=""
-[ -f "$PROV_TMP/estado-sem-chaves" ] && grep -qF 'a senha do banco está guardada em' "$PROV_TMP/err" && falou_onde=1
+[ -f "$PROV_TMP/estado-sem-chaves" ] && grep -qF 'the database password is stored in' "$PROV_TMP/err" && falou_onde=1
 if [ "$prov_rc" -ne 0 ] && [ -n "$falou_motivo" ] && [ -n "$falou_onde" ]; then
   printf '  ✓ resposta sem as chaves morre pelo motivo certo e diz onde a senha ficou\n'
 else
@@ -1593,8 +1603,8 @@ rm -rf "$ME_TMP"
 #     percebe, porque cada metade parece certa sozinha.
 ok "cor em hex de 6 dígitos"                pass   v_hex "#7a5cd6"
 ok "cor vazia (Enter) — o campo é opcional" pass   v_hex ""
-ok "nome de cor não é hex"                  reject v_hex "verde-limão" "6 dígitos"
-ok "hex de 3 dígitos: o e-mail não o lê"    reject v_hex "#7a5"        "6 dígitos"
+ok "nome de cor não é hex"                  reject v_hex "verde-limão" "6 digits"
+ok "hex de 3 dígitos: o e-mail não o lê"    reject v_hex "#7a5"        "6 digits"
 
 # (8) REGRESSÃO DO LAÇO. O caso de integração da VPS limpa já prova o
 #     comportamento (a cor respondida volta pelo `load_env`); este aqui existe
@@ -2375,19 +2385,18 @@ STUB
   # acontece no install; se ela sumir, `APP_LOCALE=2` chega ao banco e o
   # resolvedor de idioma o descarta em silêncio, deixando tudo em português
   # depois de a pessoa ter escolhido espanhol.
-  saida="$(rodar install.sh "" "" "$(fila_com "$RESTO_DAS_PERGUNTAS" "$POSICAO_DO_IDIOMA" 2)")"
+  saida="$(rodar install.sh "" "" "$(fila_com "$RESTO_DAS_PERGUNTAS" "$POSICAO_DO_IDIOMA" en)")"
   chegou_na_deteccao || exit 1
   idioma_gravado="$(valor_no_env "$VPS_PROJ/.env" APP_LOCALE)"
-  if [ "$idioma_gravado" != "es" ]; then
+  if [ "$idioma_gravado" != "en" ]; then
     printf '  ✗ o idioma respondido na entrevista não chegou ao .env como código: [%s]\n' \
       "${idioma_gravado:-(ausente)}"
-    printf '     esperava [es]. Três pontos produzem o mesmo sintoma:\n'
+    printf '     esperava [en]. Confira:\n'
     printf '       (a) o campo APP_LOCALE em FIELDS — sem ele a pergunta não existe;\n'
     printf '       (b) o `envq APP_LOCALE` no bloco que fecha com `} > .env`;\n'
-    printf '       (c) a conversão 1/2 → pt-BR/es logo antes do envq — sem ela grava "2".\n'
     exit 1
   fi
-  printf '  ✓ o idioma respondido (2) chega ao .env como código (%s)\n' "$idioma_gravado"
+  printf '  ✓ o idioma respondido chega ao .env como código (%s)\n' "$idioma_gravado"
 ) || fail=1
 rm -rf "$TMP3B"
 
@@ -2409,8 +2418,8 @@ echo "packaging: a instalação resolve a última versão publicada"
     cd "$trabalho/w" || exit 1
     echo x > a; git add -A; git -c user.email=t@t -c user.name=t commit --quiet -m init
     for t in v1.0.0 v1.9.0 v1.10.0 v1.2.0; do git tag "$t"; done
-    git push --quiet origin HEAD --tags 2>/dev/null
-  )
+    git push --quiet origin HEAD --tags
+  ) || exit 1
 
   achou="$(ultima_versao_publicada "$repo_falso/origem.git")"
   if [ "$achou" != "1.10.0" ]; then
@@ -2419,6 +2428,18 @@ echo "packaging: a instalação resolve a última versão publicada"
     rm -rf "$repo_falso" "$trabalho"; exit 1
   fi
   printf '  ✓ entre v1.0.0/v1.2.0/v1.9.0/v1.10.0, escolhe 1.10.0 (ordem de VERSÃO, não alfabética)\n'
+
+  commit="$(git -C "$repo_falso/origem.git" rev-parse refs/tags/v1.10.0)" || exit 1
+  awk -v commit="$commit" 'BEGIN {
+    for (i = 1; i <= 3000; i++) print "update refs/tags/v1.10." i, commit
+    print "update refs/tags/v1.11.0-rc1", commit
+  }' | git -C "$repo_falso/origem.git" update-ref --stdin || exit 1
+  achou="$(ultima_versao_publicada "$repo_falso/origem.git")"
+  if [ "$achou" != "1.10.3000" ]; then
+    printf '  ✗ remoto com muitas tags: esperado 1.10.3000, veio "%s"\n' "$achou"
+    exit 1
+  fi
+  printf '  ✓ remoto com muitas tags mantém a última versão estável\n'
 
   vazio="$(mktemp -d)"; git init --quiet --bare "$vazio/sem-tags.git"
   semtag="$(ultima_versao_publicada "$vazio/sem-tags.git")"
@@ -2450,8 +2471,8 @@ TMP_PIN="$(mktemp -d)"
     cd w || exit 1
     echo x > a; git add -A; git -c user.email=t@t -c user.name=t commit --quiet -m init
     for t in v1.0.0 v1.9.0 v1.10.0; do git tag "$t"; done
-    git push --quiet origin HEAD --tags 2>/dev/null
-  )
+    git push --quiet origin HEAD --tags
+  ) || exit 1
 
   montar_vps "$TMP_PIN/vps" "crmpin" <<'STUB'
 #!/usr/bin/env bash
@@ -2523,7 +2544,7 @@ STUB
   saida="$(rodar install.sh --yes)"
   unset DUBLE_GHCR REPO_URL
 
-  if ! grep -q "construídas neste servidor" <<<"$saida"; then
+  if ! grep -qF "built on this server" <<<"$saida"; then
     printf '  ✗ com as imagens inalcançáveis, o instalador não avisou que ia construir aqui\n'
     printf '     silêncio aqui é o defeito: o dono não descobre que duas peças saíram do fonte local.\n'
     exit 1
@@ -2659,14 +2680,14 @@ STUB
   saida="$(rodar_sem_ia)"
 
   # A marca do defeito: com o campo obrigatório, o instalador morre aqui.
-  if grep -q 'exige .env preenchido' <<<"$saida"; then
+  if grep -qF 'requires a filled-in .env' <<<"$saida"; then
     printf '  ✗ o instalador ainda morre sem chave de IA — o campo do provedor não é `opcional`\n'
     printf '     %s\n' "$(printf '%s' "$saida" | grep -m1 'exige .env preenchido')"
     exit 1
   fi
   # CONTROLE POSITIVO: "não morreu" só significa alguma coisa se a instalação
   # chegou ao fim; sem esta âncora, um install que parasse antes passaria.
-  if ! grep -q 'Instalação concluída' <<<"$saida"; then
+  if ! grep -qF 'Installation complete!' <<<"$saida"; then
     printf '  ✗ a instalação sem chave de IA não chegou à tela final — cenário inconclusivo, não verde\n'
     printf '     última linha: %s\n' "$(printf '%s' "$saida" | grep -v '^$' | tail -1)"
     exit 1
@@ -2691,27 +2712,27 @@ STUB
   # A TELA FINAL lembra o caminho de volta. A medição é no RABO (depois de
   # "Instalação concluída"), como no caso do Site URL: é a única tela que a
   # pessoa lê inteira, e um aviso no meio do log de dez minutos não conta.
-  rabo="${saida##*Instalação concluída}"
-  if ! grep -q 'A IA ainda não atende' <<<"$rabo"; then
+  rabo="${saida##*Installation complete!}"
+  if ! grep -qF "The AI isn't serving customers yet" <<<"$rabo"; then
     printf '  ✗ a tela final não avisa que a IA ainda não atende\n'
     printf '     últimas linhas da saída:\n'
     printf '%s\n' "$saida" | grep -v '^$' | tail -15 | sed 's/^/       /'
     exit 1
   fi
-  if ! grep -q 'IA › Credenciais' <<<"$rabo"; then
+  if ! grep -qF 'AI › Credentials' <<<"$rabo"; then
     printf '  ✗ o aviso da tela final não diz ONDE cadastrar a chave (IA › Credenciais)\n'; exit 1
   fi
   printf '  ✓ sem chave de IA: instala, .env inteiro, e a tela final dá o caminho de volta\n'
 
   # O MESMO rabo lembra o caminho do ENVIO de e-mail (issue #1110): sem Resend
   # nem SMTP, o convite e o PDF de LGPD não saem, e a tela final diz onde ligar.
-  if ! grep -q 'O envio de e-mail ainda não funciona' <<<"$rabo"; then
+  if ! grep -qF "Sending email doesn't work yet" <<<"$rabo"; then
     printf '  ✗ a tela final não avisa que o envio de e-mail ainda não funciona\n'
     printf '     últimas linhas da saída:\n'
     printf '%s\n' "$saida" | grep -v '^$' | tail -15 | sed 's/^/       /'
     exit 1
   fi
-  if ! grep -q 'Admin → E-mail' <<<"$rabo"; then
+  if ! grep -qF 'Admin → Email' <<<"$rabo"; then
     printf '  ✗ o aviso da tela final não diz ONDE configurar o envio (Admin → E-mail)\n'; exit 1
   fi
   printf '  ✓ sem Resend/SMTP: a tela final dá o caminho do envio de e-mail\n'
@@ -2722,11 +2743,11 @@ STUB
   # de `provedor_ok` logo acima.
   printf '%s\n' "$BASE_ENV" > "$VPS_PROJ/.env"
   saida="$(rodar_sem_ia)"
-  if ! grep -q 'Instalação concluída' <<<"$saida"; then
+  if ! grep -qF 'Installation complete!' <<<"$saida"; then
     printf '  ✗ (controle) a segunda rodada, com chave, não chegou à tela final — cenário inconclusivo\n'
     exit 1
   fi
-  if grep -q 'A IA ainda não atende' <<<"$saida"; then
+  if grep -qF "The AI isn't serving customers yet" <<<"$saida"; then
     printf '  ✗ com a chave presente, a tela final avisou que falta chave de IA\n'
     printf '     (o instalador recebeu a chave do .env mas o aviso da pendência saiu mesmo assim)\n'; exit 1
   fi
@@ -2738,11 +2759,11 @@ STUB
   printf '%s\nRESEND_API_KEY=%s\nRESEND_FROM_EMAIL=%s\n' \
     "$BASE_ENV" "'re-teste'" "'eu@exemplo.com.br'" > "$VPS_PROJ/.env"
   saida="$(rodar_sem_ia)"
-  if ! grep -q 'Instalação concluída' <<<"$saida"; then
+  if ! grep -qF 'Installation complete!' <<<"$saida"; then
     printf '  ✗ (controle do e-mail) a rodada com Resend não chegou à tela final — cenário inconclusivo\n'
     exit 1
   fi
-  if grep -q 'O envio de e-mail ainda não funciona' <<<"$saida"; then
+  if grep -qF "Sending email doesn't work yet" <<<"$saida"; then
     printf '  ✗ com a Resend no .env, a tela final avisou que falta envio de e-mail\n'
     printf '     (o instalador recebeu a chave do .env mas o aviso da pendência saiu mesmo assim)\n'; exit 1
   fi
@@ -2866,9 +2887,9 @@ STUB
   # achar: a recusa nomeia o contêiner encontrado e ensina a saída.
   saida="$(rodar install.sh --yes)"
   chegou_na_deteccao || exit 1
-  if grep -q 'já estão ocupadas' <<<"$saida"; then
+  if grep -qF 'are already taken' <<<"$saida"; then
     printf '  ✗ caiu no painel genérico: a varredura de modo host não achou o Traefik\n'
-    printf '     %s\n' "$(printf '%s' "$saida" | grep -m1 'já estão ocupadas')"; exit 1
+    printf '     %s\n' "$(grep -m1F 'are already taken' <<<"$saida")"; exit 1
   fi
   if ! grep -q "traefik-hostinger" <<<"$saida"; then
     printf '  ✗ a recusa não nomeia o Traefik encontrado — quem lê não sabe o que confirmar\n'; exit 1
@@ -2935,7 +2956,7 @@ STUB
   # explícita no .env já é a resposta, inclusive em --yes.
   saida="$(rodar install.sh --yes "REVERSE_PROXY='traefik'")"
   chegou_na_deteccao || exit 1
-  if grep -q 'Não consegui descobrir a rede' <<<"$saida"; then
+  if grep -qF "I couldn't find out your Traefik's Docker network" <<<"$saida"; then
     printf '  ✗ com REVERSE_PROXY=traefik no .env o instalador morre sem achar a rede\n'; exit 1
   fi
   if ! grep -qx 'TRAEFIK_NETWORK="crmhost_teste_proxy"' "$PROJ/.env"; then
@@ -2983,7 +3004,7 @@ STUB
 
   # 1. Recusa. O sintoma do defeito era instalar em silêncio; qualquer coisa que
   #    não seja parar aqui é o defeito de volta.
-  if ! grep -q 'Já existe um DeskcommCRM NO AR' <<<"$saida"; then
+  if ! grep -qF "There's already a LeadPilot CRM LIVE" <<<"$saida"; then
     printf '  ✗ NÃO recusou a instalação por cima da que está no ar\n'
     printf '     últimas linhas: %s\n' "$(printf '%s' "$saida" | tail -3 | tr '\n' ' ')"; exit 1
   fi
@@ -3024,7 +3045,7 @@ STUB2
   chmod +x "$VPS_RAIZ/bin/docker-inner"
   saida="$(rodar install.sh --yes)"
   chegou_na_deteccao || exit 1
-  if grep -q 'Já existe um DeskcommCRM NO AR' <<<"$saida"; then
+  if grep -qF "There's already a LeadPilot CRM LIVE" <<<"$saida"; then
     printf '  ✗ bloqueou a RE-EXECUÇÃO legítima (mesma árvore) — o kit manda rodar de novo\n'; exit 1
   fi
   printf '  ✓ e a re-execução de dentro da própria árvore continua passando\n'
@@ -3061,7 +3082,7 @@ exit 0
 STUB
   saida="$(rodar install.sh --yes)"
   chegou_na_deteccao || exit 1
-  if grep -q 'paro aqui em vez de chutar' <<<"$saida"; then
+  if grep -qF 'I stop here instead of guessing' <<<"$saida"; then
     printf '  ✗ recusou uma eleição que TEM prova (a coluna Ports diz quem publica)\n'; exit 1
   fi
   if ! grep -qx 'TRAEFIK_NETWORK="coolify"' "$VPS_PROJ/.env"; then
@@ -3112,7 +3133,7 @@ STUB
   if grep -qE '^TRAEFIK_NETWORK=' "$VPS_PROJ/.env"; then
     printf '  ✗ sem a coolify escolheu às cegas: %s\n' "$(grep -E '^TRAEFIK_NETWORK=' "$VPS_PROJ/.env")"; exit 1
   fi
-  if ! grep -q 'rede-a rede-b' <<<"$saida" || ! grep -q 'TRAEFIK_NETWORK=<nome>' <<<"$saida"; then
+  if ! grep -qF 'rede-a rede-b' <<<"$saida" || ! grep -qF 'TRAEFIK_NETWORK=<name>' <<<"$saida"; then
     printf '  ✗ a recusa não nomeia as redes encontradas e/ou não manda declarar TRAEFIK_NETWORK\n'
     printf '%s\n' "$saida" | tail -5 | sed 's/^/       /'; exit 1
   fi
@@ -3338,7 +3359,7 @@ STUB
   saida="$(rodar install.sh --yes)"
 
   # Vacuidade: sem o ramo de schema existente, não há re-aplicação para medir.
-  if ! grep -q "schema já existe" <<<"$saida"; then
+  if ! grep -qF "schema already exists" <<<"$saida"; then
     printf '  ✗ o install.sh não entrou no ramo de schema existente — teste inconclusivo, não verde\n'; exit 1
   fi
   n="$(grep -c -- '-f /b.sql' "$VPS_LOG")"
@@ -3346,11 +3367,11 @@ STUB
     printf '  ✗ esperava o baseline aplicado 2 vezes (deadlock, depois limpo); foram %s\n' "$n"; exit 1
   fi
   printf '  ✓ o deadlock da 1ª passada fez o install.sh aplicar o baseline de novo\n'
-  if ! grep -q "✓ schema re-aplicado" <<<"$saida"; then
+  if ! grep -qF "✓ schema re-applied" <<<"$saida"; then
     printf '  ✗ a 2ª passada saiu limpa e a tela não disse ✓ schema re-aplicado:\n'
     printf '%s\n' "$saida" | grep -iE "schema|banco|deadlock" | sed 's/^/       /'; exit 1
   fi
-  if grep -q "NÃO são os esperados" <<<"$saida"; then
+  if grep -qF "NOT the expected ones" <<<"$saida"; then
     printf '  ✗ o deadlock da 1ª passada virou aviso, embora a 2ª tenha curado\n'; exit 1
   fi
   printf '  ✓ e o veredito é o da última passada: ✓ schema re-aplicado, sem aviso\n'
@@ -3382,14 +3403,14 @@ STUB
   export BASELINE_ESPERA_S=0
   saida="$(rodar install.sh --yes)"
 
-  if ! grep -q "schema já existe" <<<"$saida"; then
+  if ! grep -qF "schema already exists" <<<"$saida"; then
     printf '  ✗ o install.sh não entrou no ramo de schema existente — teste inconclusivo, não verde\n'; exit 1
   fi
-  if ! grep -q "Erros no banco que NÃO são os esperados" <<<"$saida"; then
+  if ! grep -qF "Database errors that are NOT the expected ones" <<<"$saida"; then
     printf '  ✗ a lista grande não chegou ao aviso de banco\n'; exit 1
   fi
   # A linha seguinte ao bloco do schema: se ela saiu, o instalador sobreviveu ao aviso.
-  if ! grep -q "verificação:" <<<"$saida"; then
+  if ! grep -Eq '[✓⚠] check: ' <<<"$saida"; then
     printf '  ✗ o instalador morreu no aviso de banco (a verificação de tabelas, logo depois, não saiu)\n'
     printf '%s\n' "$saida" | grep -iE "schema|banco|erro" | tail -5 | sed 's/^/       /'; exit 1
   fi
@@ -3447,7 +3468,7 @@ VAPID_PRIVATE_KEY=\"\""
   dois="$(rodar update.sh "" "$extra")"
 
   # CONTROLE POSITIVO: sem chegar ao fim, a ausência do aviso não mede nada.
-  if ! grep -q 'Atualização concluída' <<<"$um"; then
+  if ! grep -qF '✓ Update complete' <<<"$um"; then
     printf '  ✗ o update.sh não chegou ao fim — cenário inconclusivo, não verde\n'
     printf '     última linha: %s\n' "$(printf '%s' "$um" | sed -E 's/\x1b\[[0-9;]*m//g' | grep -v '^$' | tail -1)"
     exit 1
@@ -3519,7 +3540,7 @@ SINGLE_SERVER=1")"
   for par in "proprio:$proprio" "single:$single"; do
     nome="${par%%:*}"; saida="${par#*:}"
     # CONTROLE POSITIVO: sem chegar ao fim, a ausência do aviso não mede nada.
-    if ! grep -q 'Atualização concluída' <<<"$saida"; then
+    if ! grep -qF '✓ Update complete' <<<"$saida"; then
       printf '  ✗ %s: o update.sh não chegou ao fim — cenário inconclusivo, não verde\n' "$nome"
       printf '     última linha: %s\n' "$(printf '%s' "$saida" | grep -v '^$' | tail -1)"
       exit 1
@@ -3606,7 +3627,7 @@ VELHO
 NEXT_PUBLIC_APP_URL='https://crm.exemplo.com.br'
 NEXT_PUBLIC_SUPABASE_URL='https://crm.exemplo.com.br'
 SINGLE_SERVER=1")"
-  if ! grep -q 'Atualização concluída' <<<"$single"; then
+  if ! grep -qF '✓ Update complete' <<<"$single"; then
     printf '  ✗ o update.sh antigo não chegou ao fim — cenário inconclusivo, não verde\n'
     printf '     última linha: %s\n' "$(printf '%s' "$single" | grep -v '^$' | tail -1)"
     exit 1
@@ -3830,7 +3851,7 @@ NEXT_PUBLIC_APP_URL='https://crm.exemplo.com.br'" 'linha do stdin que não é do
         || { printf '    com a configuração aceita o Caddy não foi recriado\n'; falhou=1; }
       grep -qE '^compose .* up -d$' "$VPS_LOG" \
         || { printf '    o up -d do parque não foi o de sempre (sem lista de serviços)\n'; falhou=1; }
-      grep -q '✓ proxy recarregado' <<<"$saida" \
+      grep -qF '✓ proxy reloaded' <<<"$saida" \
         || { printf '    a saída não confirma o proxy recarregado\n'; falhou=1; }
     else
       ! grep -qF -- '--force-recreate --no-deps caddy' "$VPS_LOG" \
@@ -4029,7 +4050,7 @@ STUB
 
   # CONTROLE POSITIVO: se a instalação nem chegou ao fim, a ausência do bloco
   # abaixo não significa nada — seria sonda cega lida como aprovação.
-  if ! grep -q "Instalação concluída" <<<"$saida"; then
+  if ! grep -qF "Installation complete!" <<<"$saida"; then
     printf '  ✗ a instalação não chegou à tela final — cenário inconclusivo, não verde\n'; exit 1
   fi
 
@@ -4039,7 +4060,7 @@ STUB
   # saída INTEIRA aprova o defeito: medido, com o bloco novo removido o cenário
   # ficava verde. Só o rabo da saída distingue "avisou onde ninguém lê" de
   # "avisou onde a pessoa está olhando".
-  rabo="${saida##*Instalação concluída}"
+  rabo="${saida##*Installation complete!}"
   faltou=""
   grep -q "URL Configuration" <<<"$rabo" || faltou="${faltou} URL-Configuration"
   grep -q "Site URL" <<<"$rabo" || faltou="${faltou} Site-URL"

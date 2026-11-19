@@ -82,6 +82,13 @@ describe("marcaDoCanal", () => {
 });
 
 describe("rotuloAcessivelDoCanal", () => {
+  it("diz o canal em TEXTO (não só por cor) em inglês", () => {
+    expect(rotuloAcessivelDoCanal(marcaDoCanal("whatsapp"), "en")).toBe("Channel: WhatsApp");
+  });
+
+  it("sem canal conhecido, o rótulo é o genérico — não 'Canal: Canal'", () => {
+    expect(rotuloAcessivelDoCanal(marcaDoCanal("orkut"), "en")).toBe("Channel");
+  });
 
 });
 

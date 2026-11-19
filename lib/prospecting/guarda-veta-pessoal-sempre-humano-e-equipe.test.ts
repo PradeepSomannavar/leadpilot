@@ -334,7 +334,7 @@ describe("a guarda da abordagem fria veta as três marcas, no escopo do candidat
     );
     expect(erro).toBeInstanceOf(ProspectingError);
     expect((erro as ProspectingError).message).toBe(
-      "A pessoa respondeu ou o atendimento foi assumido; a abordagem parou aqui.",
+      "The person replied or the conversation was taken over; the outreach stopped here.",
     );
     expect((erro as ProspectingError).escopo).toBe("candidato");
   });

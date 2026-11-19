@@ -124,7 +124,7 @@ wait "$B"; rc_b=$?
 
 check "A termina com 0 — o cron não pode falhar por causa da trava" test "$rc_a" -eq 0
 check "A diz que já há backup em curso e não toca em arquivo nenhum" \
-  grep -q 'outro backup em curso' "$WORK/a.log"
+  grep -qE 'another backup is running in this folder .*exiting without touching any file' "$WORK/a.log"
 check "B termina com 0 e publica o dump dele" test "$rc_b" -eq 0
 n="$(ls -1 "$P"/backups/db-*.sql.gz 2>/dev/null | wc -l)"
 check "só UM dump foi publicado (A não criou um segundo)" test "$n" -eq 1
@@ -142,11 +142,11 @@ check "não sobrou arquivo .parcial na pasta" test -z "$(parciais "$P")"
 echo "lock liberado depois de erro (pg_dump morre no meio):"
 P2="$(projeto erro)"
 backup "$P2" "$WORK/erro.log" PROVA_FALHA=1 PROVA_TIMESTAMP=20261107-030100; rc_e=$?
-check "o backup que falha sai != 0 e diz por quê" grep -q 'falhou no meio' "$WORK/erro.log"
+check "o backup que falha sai != 0 e diz por quê" grep -qF 'the database dump failed halfway' "$WORK/erro.log"
 check "e sai com erro de verdade" test "$rc_e" -ne 0
 backup "$P2" "$WORK/depois.log" PROVA_TIMESTAMP=20261107-030101; rc_d=$?
 check "o backup seguinte roda e sai 0 (a trava não ficou presa)" test "$rc_d" -eq 0
-check "o seguinte não foi barrado pela trava" nao_tem "$WORK/depois.log" 'outro backup em curso'
+check "o seguinte não foi barrado pela trava" nao_tem "$WORK/depois.log" 'another backup is running in this folder'
 check "e publica um dump válido" "$REAL_GZIP" -t "$P2/backups/db-20261107-030101.sql.gz"
 
 # Dois backups em SEQUÊNCIA continuam funcionando: a trava não é um "uma vez
@@ -176,7 +176,7 @@ sleep 0.5
 wait "$A4"; rc_a4=$?
 wait "$B4"; rc_b4=$?
 check "quem esperou sai 0 e não foi barrado" test "$rc_a4" -eq 0
-check "quem esperou não disse 'outro backup em curso'" nao_tem "$WORK/a4.log" 'outro backup em curso'
+check "quem esperou não disse 'outro backup em curso'" nao_tem "$WORK/a4.log" 'another backup is running in this folder'
 check "B4 sai 0" test "$rc_b4" -eq 0
 check "o dump de quem esperou existe e é válido" \
   "$REAL_GZIP" -t "$P4/backups/db-20261107-030301.sql.gz"

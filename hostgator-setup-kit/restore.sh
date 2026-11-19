@@ -26,7 +26,7 @@ source "$(dirname "$0")/_common.sh"
 enter_project
 
 DUMP="${1:-}"
-[ -n "$DUMP" ] && [ -f "$DUMP" ] || die "Uso: restore.sh <arquivo-db-*.sql.gz>"
+[ -n "$DUMP" ] && [ -f "$DUMP" ] || die "Usage: restore.sh <db-backup.sql.gz>"
 
 # Confira os arquivos ANTES de escrever no banco ou limpar um volume. Descobrir
 # um .tgz cortado só no `tar xzf` já teria apagado as sessões/anexos anteriores;
@@ -50,21 +50,21 @@ conferir_snapshot() {
     cat >/dev/null || exit 1
     exit "$rc_tar"
   ); then
-    die "O snapshot $1 está corrompido, incompleto ou não é um tar.gz válido: nada foi restaurado nem apagado. Recupere uma cópia íntegra do backup antes de tentar de novo."
+    die "The snapshot $1 is corrupted, incomplete or isn't a valid tar.gz: nothing was restored or deleted. Recover an intact copy of the backup before trying again."
   fi
 }
 
 if ! gzip -t "$DUMP" 2>/dev/null; then
-  die "O dump $DUMP está corrompido ou incompleto: nada foi restaurado nem apagado. Recupere uma cópia íntegra do backup antes de tentar de novo."
+  die "The dump $DUMP is corrupted or incomplete: nothing was restored or deleted. Recover an intact copy of the backup before trying again."
 fi
 conferir_snapshot "$WAHA_TAR"
 if [ "${SINGLE_SERVER:-0}" = "1" ]; then
   conferir_snapshot "$STORAGE_TAR"
 fi
 
-c_ylw "⚠ Isto vai restaurar o backup no banco em $NEXT_PUBLIC_SUPABASE_URL (só se ele estiver vazio)."
-c_ylw "⚠ O dump do backup.sh sai SEM --clean: ele não restaura por cima de um banco que já tem o schema."
-c_ylw "   Ele também traz auth, storage e extensões — os erros de \"already exists\" aparecem até em banco novo."
+c_ylw "⚠ This will restore the backup into the database at $NEXT_PUBLIC_SUPABASE_URL (only if it's empty)."
+c_ylw "⚠ backup.sh's dump comes out WITHOUT --clean: it doesn't restore on top of a database that already has the schema."
+c_ylw "   It also brings auth, storage and extensions — \"already exists\" errors show up even on a new database."
 
 # #2120: checagem ANTES de pedir a confirmação. Se o banco já tem o schema,
 # não adianta chamar o psql (o dump não tem --clean, então ele só gritaria),
@@ -83,19 +83,19 @@ if tabela="$(pg_container -i postgres:17-alpine psql "$(url_do_restore)" \
   # Falhar fechado também quando a conexão "deu certo" e a resposta não é um
   # número (vazio, aviso no stdout): sem saber a contagem, não restauramos.
   case "$tabela" in ''|*[!0-9]*)
-    die "Não consegui conferir se o banco em $NEXT_PUBLIC_SUPABASE_URL está vazio (a contagem voltou [$tabela]): nada foi alterado." ;;
+    die "I couldn't check whether the database at $NEXT_PUBLIC_SUPABASE_URL is empty (the count came back [$tabela]): nothing was changed." ;;
   esac
   if [ "$tabela" -gt 0 ]; then
-    die "O banco em $NEXT_PUBLIC_SUPABASE_URL já tem as tabelas do sistema ($tabela em public): nada foi alterado. Este backup só volta num banco vazio — por exemplo, um projeto Supabase novo em que o instalador ainda não rodou. Veja \"Restaurar um backup\" em hostgator-setup-kit/README.md, ou peça ajuda."
+    die "The database at $NEXT_PUBLIC_SUPABASE_URL already has the system's tables ($tabela in public): nothing was changed. This backup only goes back into an empty database — for example, a new Supabase project where the installer hasn't run yet. See \"Restore a backup\" in hostgator-setup-kit/README.md, or ask for help."
   fi
 else
-  die "Não consegui conferir se o banco em $NEXT_PUBLIC_SUPABASE_URL está vazio: nada foi alterado."
+  die "I couldn't check whether the database at $NEXT_PUBLIC_SUPABASE_URL is empty: nothing was changed."
 fi
 
-read -r -p "Digite 'RESTAURAR' para confirmar: " a
-[ "$a" = "RESTAURAR" ] || die "Cancelado."
+read -r -p "Type 'RESTORE' to confirm: " a
+case "$a" in RESTORE|RESTAURAR) ;; *) die "Canceled.";; esac
 
-step "Restaurando $DUMP"
+step "Restoring $DUMP"
 # Sem `-v ON_ERROR_STOP=1 --single-transaction` (medição do mantenedor em
 # 03/10): com elas o restore falha também em banco VAZIO — Supabase novo,
 # Postgres 17 puro e database nova deram rc=3 e 0 tabelas; sem elas, nos dois
@@ -113,14 +113,14 @@ step "Restaurando $DUMP"
 # fora por medição; quem decide agora é o VEREDITO logo abaixo, sobre a saída
 # INTEIRA do psql — capturada num log que segue aparecendo na tela (tee).
 psql_log="$(mktemp "${TMPDIR:-/tmp}/restore-psql.XXXXXX")" \
-  || die "Não consegui criar o arquivo temporário do log em ${TMPDIR:-/tmp} (disco cheio?): nada foi restaurado."
+  || die "I couldn't create the temporary log file in ${TMPDIR:-/tmp} (disk full?): nothing was restored."
 rc_restore=0
 gunzip -c "$DUMP" | pg_container -i postgres:17-alpine psql "$(url_do_restore)" 2>&1 \
   | tee "$psql_log" || rc_restore=$?
 
 if [ "$rc_restore" -ne 0 ]; then
   rm -f "$psql_log"
-  die "Falha na restauração (psql saiu com $rc_restore) — o dump NÃO restaurou. Confira o log acima e o estado do banco antes de repetir."
+  die "Restore failed (psql exited with $rc_restore) — the dump did NOT restore. Check the log above and the database's state before repeating."
 fi
 
 # ── O VEREDITO É A CONFERÊNCIA DO RESULTADO (#2381, reescrita de 16/10) ─────
@@ -149,7 +149,7 @@ fi
 # Nada aqui depende de ferramenta que o kit não tenha: psql (o mesmo
 # pg_container de sempre), awk/grep/sed e gunzip, os mesmos do backup.sh.
 conf_dir="$(mktemp -d "${TMPDIR:-/tmp}/restore-conf.XXXXXX")" \
-  || die "Não consegui criar o diretório temporário da conferência em ${TMPDIR:-/tmp} (disco cheio?): o dump pode ter entrado, mas NADA foi conferido."
+  || die "I couldn't create the temporary check directory in ${TMPDIR:-/tmp} (disk full?): the dump may have gone in, but NOTHING was checked."
 
 # 1. O ESPERADO: as contagens que os blocos COPY do dump declaram. Só public e
 #    auth.users entram: os outros schemas do dump (auth, storage, realtime,
@@ -170,7 +170,7 @@ if ! gunzip -c "$DUMP" 2>/dev/null | awk '
       dentro { n++ }
     ' > "$conf_dir/esperado"; then
   rm -rf "$conf_dir" "$psql_log"
-  die "Não consegui ler o dump ($DUMP) para conferir o resultado: arquivo cortado ou corrompido. NADA foi considerado restaurado."
+  die "I couldn't read the dump ($DUMP) to check the result: the file is cut off or corrupted. NOTHING was considered restored."
 fi
 
 # Dump sem nenhum COPY de public/auth.users não tem como ser conferido — e um
@@ -179,7 +179,7 @@ fi
 # dúvida, não se anuncia ✓.
 if [ ! -s "$conf_dir/esperado" ]; then
   rm -rf "$conf_dir" "$psql_log"
-  die "O dump ($DUMP) não declara nenhum COPY de public nem de auth.users: não há o que conferir, e um backup sem as tabelas do produto não é um backup. NADA foi considerado restaurado."
+  die "The dump ($DUMP) doesn't declare any COPY of public or of auth.users: there's nothing to check, and a backup without the product's tables isn't a backup. NOTHING was considered restored."
 fi
 
 # 2. O QUE O BANCO TEM: as tabelas de public e auth que existem ao fim do
@@ -190,7 +190,7 @@ if ! pg_container postgres:17-alpine psql "$(url_do_restore)" -tA \
       </dev/null > "$conf_dir/existentes" 2>"$conf_dir/tabelas.err"; then
   cat "$conf_dir/tabelas.err" >&2 2>/dev/null || true
   rm -rf "$conf_dir" "$psql_log"
-  die "Não consegui conferir o resultado: a consulta das tabelas do banco falhou. NADA foi considerado restaurado."
+  die "I couldn't check the result: querying the database's tables failed. NOTHING was considered restored."
 fi
 
 # 3. As LINHAS de cada tabela que existe nos dois lados — uma única consulta
@@ -217,7 +217,7 @@ if [ -n "$query_linhas" ]; then
         -c "/*conf-linhas*/ $query_linhas" </dev/null > "$conf_dir/obtido" 2>"$conf_dir/linhas.err"; then
     cat "$conf_dir/linhas.err" >&2 2>/dev/null || true
     rm -rf "$conf_dir" "$psql_log"
-    die "Não consegui conferir o resultado: a contagem de linhas por tabela falhou. NADA foi considerado restaurado."
+    die "I couldn't check the result: counting rows per table failed. NOTHING was considered restored."
   fi
 fi
 
@@ -227,7 +227,7 @@ fi
 relatorio="$(awk -F'|' -v esperado_arq="$conf_dir/esperado" '
   FILENAME == esperado_arq {
     if (!($1 in obtido))
-      printf "    | FALTA %s (esperado %s linha(s), obtido: tabela ausente no banco)\n", $1, $2
+      printf "    | MISSING %s (expected %s row(s), got: table missing from the database)\n", $1, $2
     else if (obtido[$1] != $2)
       printf "    | DIFERENTE %s (esperado %s linha(s), obtido %s)\n", $1, $2, obtido[$1]
     next
@@ -245,14 +245,14 @@ if [ -n "$relatorio" ]; then
   # pedir o que ele não tem.
   if grep -qiE 'permission denied|must be owner|is not the owner|no (pg_hba|password)|authentication failed' "$psql_log" 2>/dev/null; then
     if [ "${SINGLE_SERVER:-0}" = "1" ]; then
-      c_ylw "    ⚠ O banco recusou escrita: no Supabase quem é dono de auth, storage e realtime é a role supabase_admin. Neste Supabase PRÓPRIO você tem essa credencial — declare SUPABASE_DB_ADMIN_URL no .env com a connection string do dono e rode de novo."
+      c_ylw "    ⚠ The database refused writing: in Supabase, the owner of auth, storage and realtime is the supabase_admin role. On this OWN Supabase you have that credential — declare SUPABASE_DB_ADMIN_URL in .env with the owner's connection string and run again."
     else
-      c_ylw "    ⚠ O banco recusou parte da escrita. Num Supabase GERENCIADO não existe — e não é preciso — uma conexão de supabase_admin: quem escreve é a role dona do projeto, a da senha de banco do painel, que é a mesma que já está em SUPABASE_DB_URL. Confira a senha do projeto e rode de novo; se o que faltou foi só o schema interno (auth/storage), o produto não depende dele para subir."
+      c_ylw "    ⚠ The database refused part of the writing. On a MANAGED Supabase there's no — and no need for — a supabase_admin connection: what writes is the project's owner role, the one with the dashboard's database password, which is the same one already in SUPABASE_DB_URL. Check the project's password and run again; if what was missing was only the internal schema (auth/storage), the product doesn't depend on it to start."
     fi
   fi
   qtd_fora="$(printf '%s\n' "$relatorio" | grep -c . || true)"
   rm -rf "$conf_dir"; rm -f "$psql_log"
-  die "O dump NÃO restaurou: a conferência do resultado acusou $qtd_fora tabela(s) fora do que os COPY do dump declaram (acima). NADA foi considerado restaurado: o banco está incompleto, e repetir não conserta sozinho."
+  die "The dump did NOT restore: checking the result flagged $qtd_fora table(s) outside what the dump's COPY statements declare (above). NOTHING was considered restored: the database is incomplete, and repeating won't fix it on its own."
 fi
 
 # Passou: o psql pode ter IMPRESSO o que quiser (o dump sem --clean grita em
@@ -264,34 +264,34 @@ tabelas_conferidas="$(grep -c . "$conf_dir/esperado" || true)"
 linhas_conferidas="$(awk -F'|' '{ t += $2 } END { printf "%d", t + 0 }' "$conf_dir/esperado")"
 rm -rf "$conf_dir"; rm -f "$psql_log"
 if [ "${erros_impressos:-0}" -gt 0 ]; then
-  c_dim "  (o psql imprimiu $erros_impressos erro(s) acima — nenhum deles custou uma linha: quem decide o veredito é a conferência do resultado)"
+  c_dim "  (psql printed $erros_impressos error(s) above — none of them cost a row: what decides the verdict is checking the result)"
 fi
 c_grn "✓ banco restaurado — $tabelas_conferidas tabela(s) de public/auth.users conferidas contra os COPY do dump ($linhas_conferidas linha(s))"
 
 # Restaura o estado das sessões do WhatsApp (WAHA) se o snapshot emparelhado existir
 if [ -f "$WAHA_TAR" ]; then
-  step "Restaurando sessões do WhatsApp de $WAHA_TAR"
+  step "Restoring WhatsApp sessions from $WAHA_TAR"
   vol="$(volume_waha_data)"
   WAHA_DIR="$(cd "$(dirname "$WAHA_TAR")" && pwd)"
   WAHA_FILE="$(basename "$WAHA_TAR")"
   docker run --rm -v "${vol}:/data" -v "${WAHA_DIR}:/in:ro" alpine:3.20 \
     sh -c "rm -rf /data/* && tar xzf /in/${WAHA_FILE} -C /data" \
-    && c_grn "✓ sessões do WhatsApp restauradas" \
-    || die "Falha ao restaurar sessões do WhatsApp. O banco JÁ foi restaurado; as sessões podem estar incompletas. Confira o volume antes de reiniciar o app — repetir este script não restaura por cima do banco."
+    && c_grn "✓ WhatsApp sessions restored" \
+    || die "Failed to restore WhatsApp sessions. The database WAS already restored; the sessions may be incomplete. Check the volume before restarting the app — repeating this script doesn't restore on top of the database."
 fi
 
 # Single-server: os anexos voltam junto com o banco (ver backup.sh).
 if [ "${SINGLE_SERVER:-0}" = "1" ]; then
   if [ -f "$STORAGE_TAR" ]; then
-    step "Restaurando os arquivos anexados de $STORAGE_TAR"
+    step "Restoring attachments from $STORAGE_TAR"
     docker run --rm -v "$(dir_do_supabase)/volumes/storage:/data" \
       -v "$(cd "$(dirname "$STORAGE_TAR")" && pwd):/in:ro" alpine:3.20 \
       sh -c "find /data -mindepth 1 -delete && tar xzf /in/$(basename "$STORAGE_TAR") -C /data" \
       && c_grn "✓ anexos restaurados" \
-      || die "Falha ao restaurar os anexos. O banco JÁ foi restaurado; os anexos podem estar incompletos. Confira o Storage antes de reiniciar o app — repetir este script não restaura por cima do banco."
+      || die "Failed to restore the attachments. The database WAS already restored; the attachments may be incomplete. Check Storage before restarting the app — repeating this script doesn't restore on top of the database."
   else
-    c_ylw "⚠ Não achei $(basename "$STORAGE_TAR") ao lado do dump: o banco voltou, os ANEXOS não."
+    c_ylw "⚠ I didn't find $(basename "$STORAGE_TAR") next to the dump: the database came back, the ATTACHMENTS didn't."
   fi
 fi
 
-c_ylw "Reinicie o app: docker compose $(dc_files) restart app"
+c_ylw "Restart the app: docker compose $(dc_files) restart app"

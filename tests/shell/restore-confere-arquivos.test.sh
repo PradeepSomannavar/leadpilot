@@ -178,7 +178,7 @@ rm -f "$WAHA" "$STORAGE"
 rodar
 check 'sem snapshots opcionais: sai com zero' igual "$RC" 0
 check 'sem snapshots opcionais: restaura o banco' test -f "$WORK/banco-escrito"
-check 'sem snapshot Storage: mantém o aviso de anexos ausentes' contem "$WORK/saida" 'os ANEXOS não'
+check 'sem snapshot Storage: mantém o aviso de anexos ausentes' contem "$WORK/saida" "the database came back, the ATTACHMENTS didn't"
 check 'sem snapshots opcionais: não limpa sessões' test -f "$WORK/sessoes/anterior"
 check 'sem snapshots opcionais: não limpa anexos' test -f "$PROJ/.runtime/supabase/volumes/storage/anterior"
 
@@ -211,9 +211,9 @@ for tipo in waha storage; do
   preparar
   rodar "$tipo"
   check "$tipo: falha de extração sai com erro" test "$RC" -ne 0
-  check "$tipo: diz que o banco JÁ foi restaurado" contem "$WORK/saida" 'O banco JÁ foi restaurado'
-  check "$tipo: não manda repetir o restore sobre o banco populado" contem "$WORK/saida" 'repetir este script não restaura por cima do banco'
-  check "$tipo: não chega à instrução final de reiniciar o app" nao_contem "$WORK/saida" 'Reinicie o app:'
+  check "$tipo: diz que o banco JÁ foi restaurado" contem "$WORK/saida" 'The database WAS already restored'
+  check "$tipo: não manda repetir o restore sobre o banco populado" contem "$WORK/saida" "repeating this script doesn't restore on top of the database"
+  check "$tipo: não chega à instrução final de reiniciar o app" nao_contem "$WORK/saida" 'Restart the app:'
 done
 
 [ "$FAILS" -eq 0 ] || { echo "✖ $FAILS falha(s)" >&2; exit 1; }

@@ -116,9 +116,9 @@ describe("instrucaoDeBolhas", () => {
     expect(t).toMatch(/Write each reply in a SINGLE send_message call\./);
     expect(t).toMatch(/A short reply goes in a single paragraph; when it has more than one idea \(presenting an option, asking for details, summarizing what was agreed\), use short paragraphs separated by a blank line — the system delivers each paragraph as a message, in order and with a typing pause, like a person on WhatsApp\./);
     // Resposta curta NÃO é partida: parágrafo só quando há mais de uma ideia.
-    expect(t).toMatch(/Resposta curta vai num parágrafo só/);
-    expect(t).toMatch(/Nunca chame send_message mais de uma vez/);
-    expect(t).not.toMatch(/várias mensagens/i);
+    expect(t).toMatch(/A short reply goes in a single paragraph/);
+    expect(t).toMatch(/Never call send_message more than once/);
+    expect(t).not.toMatch(/(?:several|multiple) messages/i);
   });
 
   it("o texto escrito como a instrução pede sai em bolhas nos parágrafos, na mesma ordem", () => {

@@ -18,7 +18,7 @@ import { aggregateEvolution, type EvolutionInput } from "@/lib/ai/evolution/aggr
 describe("boaNoticia — cada afirmação precisa da sua própria evidência", () => {
   it("sem busca na base, NÃO afirma que as perguntas foram respondidas", () => {
     const t = boaNoticia(0, 12, 3);
-    expect(t).not.toContain("toda pergunta encontrou resposta");
+    expect(t).not.toContain("every question found an answer in your materials");
     expect(t).toContain("every conversation found where to go");
     expect(t).toContain("every step of the conversation has a pipeline stage that receives it");
     expect(t).toContain("nobody looked up your knowledge base");
@@ -26,7 +26,7 @@ describe("boaNoticia — cada afirmação precisa da sua própria evidência", (
 
   it("sem encaminhamento, NÃO afirma que as conversas acharam destino", () => {
     const t = boaNoticia(30, 0, 3);
-    expect(t).toContain("toda pergunta encontrou resposta");
+    expect(t).toContain("every question found an answer in your materials");
     expect(t).not.toContain("every conversation found where to go");
     expect(t).toContain("no conversation was routed");
   });
@@ -35,26 +35,26 @@ describe("boaNoticia — cada afirmação precisa da sua própria evidência", (
     // Instalação fresca: o instalador não provisiona pipeline nenhum, então zero
     // funis ⇒ zero lacunas ⇒ a lista fica vazia sem que nada esteja certo.
     const t = boaNoticia(30, 12, 0);
-    expect(t).not.toContain("todo passo do atendimento tem uma etapa do funil");
+    expect(t).not.toContain("every step of the conversation has a pipeline stage that receives it");
     expect(t).toContain("you don't have any pipeline set up yet");
   });
 
   it("sem evidência nenhuma, abre pelo motivo e não pela boa notícia", () => {
     const t = boaNoticia(0, 0, 0);
     expect(t).toContain("It's not possible to say yet whether anything is stuck:");
-    expect(t).not.toContain("Nada travando");
-    expect(t).not.toContain("toda pergunta encontrou resposta");
+    expect(t).not.toContain("Nothing stuck in this period:");
+    expect(t).not.toContain("every question found an answer in your materials");
     expect(t).not.toContain("every conversation found where to go");
-    expect(t).not.toContain("todo passo do atendimento tem uma etapa do funil");
+    expect(t).not.toContain("every step of the conversation has a pipeline stage that receives it");
   });
 
   it("com as três evidências, afirma tudo e sem ressalva", () => {
     const t = boaNoticia(30, 12, 3);
     expect(t).toContain("Nothing stuck in this period:");
-    expect(t).toContain("toda pergunta encontrou resposta");
+    expect(t).toContain("every question found an answer in your materials");
     expect(t).toContain("every conversation found where to go");
     expect(t).toContain("every step of the conversation has a pipeline stage that receives it");
-    expect(t).not.toContain("ressalva");
+    expect(t).not.toContain("One caveat:");
   });
 });
 
@@ -87,7 +87,7 @@ describe("lacuna de funil — o botão fecha o ciclo, e o ciclo tem guarda", () 
 
   it("o verbo do botão é de ação, não de observação", () => {
     const l = lacunaDe(["new"]);
-    expect(l.cta).toBe("Escolher a etapa de cada passo");
+    expect(l.cta).toBe("Choose the stage for each step");
     expect(l.cta).not.toMatch(/^View/);
   });
 
@@ -103,8 +103,8 @@ describe("lacuna de funil — o botão fecha o ciclo, e o ciclo tem guarda", () 
 
   it("promete «você mesmo escolhe» sem ressalva quando dá para escolher", () => {
     const l = lacunaDe(["new", "contacted"]);
-    expect(l.texto).toContain("você mesmo escolhe");
-    expect(l.texto).not.toContain("é com quem instalou o sistema");
+    expect(l.texto).toContain("you choose, step by step");
+    expect(l.texto).not.toContain("that's for whoever installed the system");
   });
 
   it("ressalva ganho/perda, porque a tela pode não ter o que oferecer", () => {
@@ -112,8 +112,8 @@ describe("lacuna de funil — o botão fecha o ciclo, e o ciclo tem guarda", () 
     // etapa de fechamento, o destino responde "quem montou o funil precisa
     // marcar" — e o botão teria prometido que o usuário resolve.
     const l = lacunaDe(["new", "won", "lost"]);
-    expect(l.texto).toContain("«Ganho» e «Perdido» são exceção");
-    expect(l.texto).toContain("é com quem instalou o sistema");
+    expect(l.texto).toContain("«Won» and «Lost» are exceptions");
+    expect(l.texto).toContain("that's for whoever installed the system");
   });
 });
 

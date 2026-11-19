@@ -89,7 +89,7 @@ async function adicionarReceitaTabelaDireta() {
     fireEvent.click(screen.getByRole("button", { name: /Add recipe/i }));
   });
   await act(async () => {
-    fireEvent.click(screen.getByRole("button", { name: /Tabela direta/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Direct table \(any flat table\)/ }));
   });
 }
 

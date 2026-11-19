@@ -150,4 +150,12 @@ describe("EndForm por superfície (PR 3 do port do #1130)", () => {
 
 describe("tradução das ações ao concluir", () => {
   // Saem de um `.map()` — a varredura de texto do i18n não as vê.
+  it("toda ação tem rótulo em inglês sem mudar o valor persistido", () => {
+    expect(ACOES_AO_FINALIZAR).toEqual([
+      { valor: "nada", rotulo: "Nothing (just ends)" },
+      { valor: "ia", rotulo: "Return to AI" },
+      { valor: "skill", rotulo: "Call a skill" },
+      { valor: "proximo_fluxo", rotulo: "Start another support flow" },
+    ]);
+  });
 });

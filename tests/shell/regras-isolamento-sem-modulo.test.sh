@@ -253,9 +253,9 @@ check "a atualização termina com sucesso (status 0)" test "$RC" -eq 0
 check "a conferência rodou e passou" \
   grep -q "✓ regras de isolamento conferidas (2 declaradas, todas no lugar)" "$OUTFILE"
 check "sem o aviso vermelho que parava o CRM" \
-  nao_contem "REGRAS DE ISOLAMENTO AUSENTES" "$OUTFILE"
+  nao_contem "ISOLATION RULES MISSING" "$OUTFILE"
 check "nenhuma regra de honorários foi cobrada" nao_contem "honorarios" "$OUTFILE"
-check "e a atualização chegou ao fim" grep -q "Atualização concluída" "$OUTFILE"
+check "e a atualização chegou ao fim" grep -qF "✓ Update complete" "$OUTFILE"
 
 # ── 2. O conserto NÃO afrouxa: tabela existe, regra ausente, continua cobrada ─
 echo "── 2. Tabela que EXISTE sem a regra continua sendo cobrada"
@@ -273,7 +273,7 @@ leads_insert|leads" "leads"
 check "sem a regra faltante a mesma instalação passa (controle)" test "$RC" -eq 0
 OUTFILE="$WORK/saida2.txt"; RC="$rc2"
 check "sai em 1" test "$RC" -eq 1
-check "o aviso vermelho aparece" grep -q "REGRAS DE ISOLAMENTO AUSENTES" "$OUTFILE"
+check "o aviso vermelho aparece" grep -qF "ISOLATION RULES MISSING" "$OUTFILE"
 check "e nomeia a regra que falta, na tabela que existe" \
   grep -q "leads_insert na tabela leads" "$OUTFILE"
 check "nenhuma regra de honorários entra na lista" nao_contem "honorarios" "$OUTFILE"
@@ -288,7 +288,7 @@ $TABELAS_HONORARIOS"
 check "a atualização termina com sucesso (status 0)" test "$RC" -eq 0
 check "todas as 10 regras entram na conferência" \
   grep -q "✓ regras de isolamento conferidas (10 declaradas, todas no lugar)" "$OUTFILE"
-check "sem o aviso vermelho" nao_contem "REGRAS DE ISOLAMENTO AUSENTES" "$OUTFILE"
+check "sem o aviso vermelho" nao_contem "ISOLATION RULES MISSING" "$OUTFILE"
 
 # ── 4. Consulta de tabelas vazia: a conferência não pode virar muda ──────────
 echo "── 4. Banco fora do ar (nada de tabela respondida): o aviso continua saindo"
@@ -296,7 +296,7 @@ montar_instalacao "$WORK/caso4"
 OUTFILE="$WORK/saida4.txt"; RC=0
 rodar caso4 "" ""
 check "sai em 1, como saía antes do conserto" test "$RC" -eq 1
-check "o aviso vermelho aparece" grep -q "REGRAS DE ISOLAMENTO AUSENTES" "$OUTFILE"
+check "o aviso vermelho aparece" grep -qF "ISOLATION RULES MISSING" "$OUTFILE"
 check "e NÃO é um ✓ com zero regras conferidas" \
   nao_contem "✓ regras de isolamento conferidas (0 declaradas" "$OUTFILE"
 

@@ -69,7 +69,7 @@ expect_fail 'malformed manifest' OCI manifesto_tem_plataforma example/app:1 linu
 export MOCK_RAW=''
 expect_fail 'empty manifest' OCI manifesto_tem_plataforma example/app:1 linux/arm64
 export MOCK_RAW="$both" MOCK_FORMAT=$'linux/amd64\nlinux/arm64' MOCK_DOCKER_FAIL=1
-expect_fail 'unreachable registry' inacessível manifesto_tem_plataforma example/app:1 linux/arm64
+expect_fail 'unreachable registry' 'Registry unavailable' manifesto_tem_plataforma example/app:1 linux/arm64
 unset MOCK_DOCKER_FAIL
 
 export MOCK_STATUS=403

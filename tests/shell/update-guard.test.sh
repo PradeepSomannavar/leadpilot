@@ -345,26 +345,26 @@ printf '%s\n' "$DEADLOCK_UG" > "$ROTEIRO_UG/passada.1"
 BASELINE_ROTEIRO="$ROTEIRO_UG" BASELINE_ESPERA_S=0 run_update --to v1.1.0 --force
 check "a atualização termina com sucesso" test "$RC" -eq 0
 check "o update.sh aplicou o baseline duas vezes" test "$(grep -c -- '-f /b.sql' "$DOCKER_LOG")" -eq 2
-check "e diz ✓ banco atualizado" grep -q "✓ banco atualizado" "$OUTFILE"
-check "  contando que foi na 2ª passada (o ✓ depois de disputa não é mudo)" grep -q "✓ banco atualizado na passada 2" "$OUTFILE"
+check "e diz ✓ banco atualizado" grep -qF "✓ database updated" "$OUTFILE"
+check "  contando que foi na 2ª passada (o ✓ depois de disputa não é mudo)" grep -qF "✓ database updated on pass 2" "$OUTFILE"
 # linha_de <texto fixo>: número da primeira linha da saída que contém o texto (0 se nenhuma).
 linha_de() { grep -nF -- "$1" "$OUTFILE" | head -1 | cut -d: -f1 | grep . || echo 0; }
 check "  e a linha que perdeu a disputa foi listada ANTES do ✓" \
   test "$(linha_de 'psql:/b.sql:16766: ERROR:  deadlock detected')" -gt 0 -a \
-       "$(linha_de 'psql:/b.sql:16766: ERROR:  deadlock detected')" -lt "$(linha_de '✓ banco atualizado na passada 2')"
-check "  sem o aviso de banco" test -z "$(grep 'NÃO são os esperados' "$OUTFILE" || true)"
-check "  e o fim diz Atualização concluída" grep -q "✓ Atualização concluída" "$OUTFILE"
+       "$(linha_de 'psql:/b.sql:16766: ERROR:  deadlock detected')" -lt "$(linha_de '✓ database updated on pass 2')"
+check "  sem o aviso de banco" test -z "$(grep -F 'NOT the expected ones' "$OUTFILE" || true)"
+check "  e o fim diz Atualização concluída" grep -qF "✓ Update complete" "$OUTFILE"
 # Com --force na mesma tag ninguém conferiu a imagem: a frase antiga ("o app está
 # rodando uma imagem antiga") mentia justo para quem seguiu a dica de repetir.
-check "--force na mesma tag diz que está refazendo, sem inventar imagem antiga" grep -q "Refazendo a versão v1.1.0" "$OUTFILE"
-check "  (a frase da imagem antiga não aparece)" test -z "$(grep 'imagem antiga' "$OUTFILE" || true)"
+check "--force na mesma tag diz que está refazendo, sem inventar imagem antiga" grep -qF "Redoing version v1.1.0" "$OUTFILE"
+check "  (a frase da imagem antiga não aparece)" test -z "$(grep -F 'running an old image' "$OUTFILE" || true)"
 
 rm -rf "$ROTEIRO_UG"; mkdir -p "$ROTEIRO_UG"
 for n in 1 2 3; do printf '%s\n' "$DEADLOCK_UG" > "$ROTEIRO_UG/passada.$n"; done
 : > "$DOCKER_LOG"
 BASELINE_ROTEIRO="$ROTEIRO_UG" BASELINE_ESPERA_S=0 run_update --to v1.1.0 --force
 check "deadlock que não passa aplica 3 vezes e desiste" test "$(grep -c -- '-f /b.sql' "$DOCKER_LOG")" -eq 3
-check "  NÃO vira ✓ banco atualizado" test -z "$(grep '✓ banco atualizado' "$OUTFILE" || true)"
+check "  NÃO vira ✓ banco atualizado" test -z "$(grep -F '✓ database updated' "$OUTFILE" || true)"
 check "  a tela mostra o deadlock" grep -q "deadlock detected" "$OUTFILE"
 # Sem --force, repetir o update.sh responderia "já está na versão mais recente"
 # e não tocaria no banco.
@@ -374,13 +374,14 @@ check "  e ensina a repetir de um jeito que re-aplica" grep -qF "update.sh --to 
 # O cabeçalho do bloco FINAL, e não a frase do passo 6: as duas diziam "banco NÃO
 # terminou limpo", e o check passava com o bloco final apagado (medido em sabotagem).
 check "  o FIM da tela repete que o banco NÃO terminou limpo" \
-  grep -q "Atenção: o banco NÃO terminou limpo nesta atualização" "$OUTFILE"
-check "  e não diz Atualização concluída" test -z "$(grep 'Atualização concluída' "$OUTFILE" || true)"
+  grep -qF "Warning: the database did NOT finish clean in this update" "$OUTFILE"
+check "  e não diz Atualização concluída" test -z "$(grep -F '✓ Update complete' "$OUTFILE" || true)"
 check "  a dica aparece no passo do banco E no fim" test "$(grep -cF 'update.sh --to v1.1.0 --force' "$OUTFILE")" -eq 2
 # O backup não volta por cima do banco em uso (#2120): o aviso disso vem depois do
 # que se pode fazer, que é repetir.
 check "  no passo do banco, repetir vem ANTES do aviso sobre o backup" \
-  test "$(linha_de 'update.sh --to v1.1.0 --force')" -lt "$(linha_de 'O backup feito antes desta atualização NÃO volta')"
+  test "$(linha_de 'update.sh --to v1.1.0 --force')" -gt 0 -a \
+       "$(linha_de 'update.sh --to v1.1.0 --force')" -lt "$(linha_de 'The backup made before this update does NOT go back')"
 check "  e a orientação é a ÚLTIMA coisa da saída, depois do passo 7" \
   test -n "$(tail -n 8 "$OUTFILE" | grep -F 'update.sh --to v1.1.0 --force' || true)"
 
@@ -394,12 +395,12 @@ cp "$ROTEIRO_UG/passada.1" "$ROTEIRO_UG/passada.2"; cp "$ROTEIRO_UG/passada.1" "
 BASELINE_ROTEIRO="$ROTEIRO_UG" BASELINE_ESPERA_S=0 run_update --to v1.1.0 --force
 check "lista de erros maior que o buffer do pipe não mata o update.sh (para com 1)" test "$RC" -eq 1
 check "  a disputa no topo foi reconhecida (3 passadas)" test "$(grep -c -- '-f /b.sql' "$DOCKER_LOG")" -eq 3
-check "  o aviso de PERMISSÃO chegou à tela" grep -q "erros de PERMISSÃO" "$OUTFILE"
-check "  e o fim diz que o banco NÃO terminou limpo" grep -q "banco NÃO terminou limpo" "$OUTFILE"
+check "  o aviso de PERMISSÃO chegou à tela" grep -qF "There are PERMISSION errors" "$OUTFILE"
+check "  e o fim diz que o banco NÃO terminou limpo" grep -qF "database did NOT finish clean" "$OUTFILE"
 # Lista misturada: repetir cura a parte da disputa e NÃO cura a de permissão. As
 # duas metades são ditas — escolher uma escondia a ação possível da outra.
-check "  a metade que repetir cura é dita" grep -q "Parte não aplicou porque o banco seguiu ocupado" "$OUTFILE"
-check "  e a metade que repetir NÃO cura também" grep -q "esses repetir não cura" "$OUTFILE"
+check "  a metade que repetir cura é dita" grep -qF "Part didn't apply because the database stayed busy" "$OUTFILE"
+check "  e a metade que repetir NÃO cura também" grep -qF "repeating won't cure those" "$OUTFILE"
 check "  e o fim orienta a conexão do dono" test -n "$(tail -n 8 "$OUTFILE" | grep -F 'SUPABASE_DB_ADMIN_URL' || true)"
 
 # Só permissão, sem disputa nenhuma: uma passada, e o fim diz o que fazer.
@@ -408,7 +409,7 @@ for i in $(seq 1 200); do printf 'psql:/b.sql:%s: ERROR:  must be owner of table
 : > "$DOCKER_LOG"
 BASELINE_ROTEIRO="$ROTEIRO_UG" BASELINE_ESPERA_S=0 run_update --to v1.1.0 --force
 check "só permissão: uma passada (repetir não cura)" test "$(grep -c -- '-f /b.sql' "$DOCKER_LOG")" -eq 1
-check "  sem a metade de banco ocupado (não houve disputa)" test -z "$(grep 'Parte não aplicou' "$OUTFILE" || true)"
+check "  sem a metade de banco ocupado (não houve disputa)" test -z "$(grep -F "Part didn't apply" "$OUTFILE" || true)"
 check "  e o FIM orienta a conexão do dono" test -n "$(tail -n 8 "$OUTFILE" | grep -F 'SUPABASE_DB_ADMIN_URL' || true)"
 check "  e PARA com 1, sem baixar a imagem nova" test "$RC" -eq 1
 check "  (nenhum pull depois do banco)" test -z "$(grep -E ' pull( |$)' "$DOCKER_LOG" || true)"
@@ -425,7 +426,7 @@ BASELINE_ROTEIRO="$ROTEIRO_UG" BASELINE_ESPERA_S=0 run_update --to v1.1.0 --forc
 check "regra derrubada + erro não curável: o baseline aplicado tinha a regra (controle)" \
   grep -q 'create policy "leitura" on public.leads' "$PROJ/supabase/baseline.sql"
 check "  para com 1" test "$RC" -eq 1
-check "  a conferência das regras rodou e acusou a ausente" grep -q "REGRAS DE ISOLAMENTO AUSENTES" "$OUTFILE"
+check "  a conferência das regras rodou e acusou a ausente" grep -qF "ISOLATION RULES MISSING" "$OUTFILE"
 check "  e o CRM NÃO subiu depois do banco" \
   test -z "$(awk '/-f \/b.sql/ {b=1} b && / up -d/' "$DOCKER_LOG")"
 git -C "$PROJ" checkout --quiet -- supabase/baseline.sql
@@ -757,12 +758,12 @@ check "caiu para o build local do overlay de build" \
   grep -q -- "-f docker-compose.build.yml build" "$DOCKER_LOG"
 check "subiu pelo override (pull_policy: never), sem voltar ao registro" \
   grep -q -- "-f docker-compose.build.yml up -d" "$DOCKER_LOG"
-check "explica em português o que aconteceu" grep -q "não servem para esta VPS" "$OUTFILE"
+check "explica em português o que aconteceu" grep -qF "ready-made images don't work on this VPS" "$OUTFILE"
 # O que sobra na tela do site é o rabo da saída (agent.sh: tail -40). Explicação
 # que fica só lá em cima não chega a quem clicou em "Atualizar".
-fim_tem() { tail -40 "$OUTFILE" | grep -q "$1"; }
+fim_tem() { tail -40 "$OUTFILE" | grep -F "$1" >/dev/null; }
 check "e diz no FIM, que é o que o agente manda para a tela" \
-  fim_tem "construídas aqui nesta VPS"
+  fim_tem "built here on this VPS"
 
 # O caminho feliz NÃO muda de comportamento: imagem disponível, nada de build
 # local e nenhuma menção a arquitetura.
@@ -773,7 +774,7 @@ check "caminho feliz: conclui normalmente" test "$RC" -eq 0
 check "caminho feliz: não constrói nada aqui (não paga o build à toa)" \
   bash -c "! grep -q 'docker-compose.build.yml' '$DOCKER_LOG'"
 check "caminho feliz: a saída não fala em arquitetura nem em construção local" \
-  bash -c "! grep -qiE 'arquitetura|construídas aqui nesta VPS' '$OUTFILE'"
+  bash -c "! grep -qiE 'architecture|built here on this VPS' '$OUTFILE'"
 
 # O passo 9 do install.sh tinha o MESMO buraco do `up -d` sem guarda, e a saída
 # dele também. A recuperação é a MESMA função de _common.sh, exercitada acima de
@@ -888,16 +889,16 @@ rm -f "$FAKE_CRONTAB"
 IMAGEM_EM_DIA=1 AVISO_PRESO=1 run_update --to v1.1.0
 check "sai com sucesso pela saída \"nada a atualizar\"" test "$RC" -eq 0
 check "  no-op ainda instala o cron do agente" grep -q "cd ${PROJ} && bash hostgator-setup-kit/agent.sh" "$FAKE_CRONTAB"
-check "  e a saída é mesmo a antecipada" grep -q "Nada a atualizar" "$OUTFILE"
+check "  e a saída é mesmo a antecipada" grep -qF "Nothing to update" "$OUTFILE"
 check "  não rodou o backup (não virou atualização)" test ! -f "$BACKUP_MARK"
 check "  removeu o contêiner do aviso" grep -q "rm -f deskcomm-manutencao" "$DOCKER_LOG"
-check "  e contou a quem opera" grep -q "aviso de manutenção preso" "$OUTFILE"
+check "  e contou a quem opera" grep -qF "maintenance notice stuck" "$OUTFILE"
 check "  e ensina a concluir com --force" grep -q -- "--to v1.1.0 --force" "$OUTFILE"
 : > "$DOCKER_LOG"
 IMAGEM_EM_DIA=1 run_update --to v1.1.0
 check "sem aviso de pé: não mexe em contêiner nenhum" \
   bash -c "! grep -q 'rm -f deskcomm-manutencao' '$DOCKER_LOG'"
-check "  e não fala de aviso preso" bash -c "! grep -q 'aviso de manutenção preso' '$OUTFILE'"
+check "  e não fala de aviso preso" bash -c "! grep -qF 'maintenance notice stuck' '$OUTFILE'"
 
 echo "── 14. O par VAPID nasce também quando não há versão nova (ADR-0006, D6)"
 # A tela de Notificações manda rodar a atualização SEM --force. Quem já está na

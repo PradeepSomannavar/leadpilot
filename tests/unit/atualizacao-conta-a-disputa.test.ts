@@ -40,15 +40,15 @@ describe("o que a tela conta da rodada de banco", () => {
     const texto = textoDaRodadaDoBanco({ disputa: true, retentativas: 1, passada: 2 });
 
     expect(texto).toContain("The database was in contention with the live system:");
-    expect(texto).toContain("duas passadas");
+    expect(texto).toContain("two passes");
     expect(texto).toContain("one retry");
   });
 
   it("mais de uma retentativa: conta o número certo de passadas e retentativas", () => {
     const texto = textoDaRodadaDoBanco({ disputa: true, retentativas: 2, passada: 3 });
 
-    expect(texto).toContain("3 passadas");
-    expect(texto).toContain("2 retentativas");
+    expect(texto).toContain("3 passes");
+    expect(texto).toContain("2 retries");
   });
 
   it("retentativa SEM disputa é estado que ninguém produz: silêncio, não uma frase para um caso que não existe", () => {

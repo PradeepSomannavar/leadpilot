@@ -180,16 +180,16 @@ describe("blocoDoFeriado — o texto que entra no prompt", () => {
   it("hoje é feriado: diz o fato, com a data, e manda não prometer o expediente normal", () => {
     const bloco = blocoDoFeriado(feriadoNacionalNoTurno(NO_FERIADO, "America/Sao_Paulo", null));
 
-    expect(bloco).toContain("## Feriado nacional");
-    expect(bloco).toContain("Hoje (02/11/2026) é feriado nacional no Brasil");
-    expect(bloco).toContain("expediente normal");
+    expect(bloco).toContain("## National holiday");
+    expect(bloco).toContain("Today (02/11/2026) is a national holiday in Brazil");
+    expect(bloco).toContain("normal business hours DON'T apply today");
   });
 
   it("amanhã é feriado: o aviso é sobre o dia SEGUINTE, não sobre hoje", () => {
     const bloco = blocoDoFeriado(feriadoNacionalNoTurno(NA_VESPERA, "America/Sao_Paulo", null));
 
-    expect(bloco).toContain("Amanhã (02/11/2026) é feriado nacional no Brasil");
-    expect(bloco).not.toContain("Hoje (01/11/2026) é feriado");
+    expect(bloco).toContain("Tomorrow (02/11/2026) is a national holiday in Brazil");
+    expect(bloco).not.toContain("Today (01/11/2026) is a national holiday");
   });
 
   it("hoje e amanhã feriados: um bloco só, e os dois dias nomeados", () => {
@@ -200,7 +200,8 @@ describe("blocoDoFeriado — o texto que entra no prompt", () => {
       amanha: true,
     });
 
-    expect(bloco).toContain("Hoje (02/11/2026) e amanhã (03/11/2026) são feriados nacionais");
+    expect(bloco.match(/^## National holiday$/gm)).toHaveLength(1);
+    expect(bloco).toContain("Today (02/11/2026) and tomorrow (03/11/2026) are national holidays");
   });
 
   it("país sem feriado brasileiro não rende bloco nenhum", () => {

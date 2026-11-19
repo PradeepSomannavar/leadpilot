@@ -172,11 +172,11 @@ check ".env + compose e NADA instalado → a instalação NÃO é real" \
   test "$VEREDITO" = NOVA
 check "e riscv64 é recusada (rc=$RC, e != 0)" test "$RC" -ne 0
 check "a recusa é a do #1042 (orienta a VPS suportada)" \
-  grep -q 'Use uma VPS x86_64/amd64 ou ARM64/aarch64' "$WORK/guarda.out"
+  grep -qF 'Use an x86_64/amd64 or ARM64/aarch64 VPS' "$WORK/guarda.out"
 check "a recusa diz qual arquitetura foi encontrada" \
   grep -q 'riscv64' "$WORK/guarda.out"
 check "e NÃO diz que a instalação já existe (o aviso do #1775)" \
-  nao_contem 'JÁ EXISTE' "$WORK/guarda.out"
+  nao_contem 'this installation ALREADY EXISTS' "$WORK/guarda.out"
 
 # ─────────────────────────────────────────────────────────────────────────────
 echo
@@ -196,9 +196,9 @@ guarda "$R2" riscv64
 check "o marcador .deskcomm-instalado → a instalação é real" test "$VEREDITO" = REAL
 check "e riscv64 passa pela guarda (rc=$RC, e == 0)" test "$RC" -eq 0
 check "com o aviso de que a instalação já existe, e não com a recusa" \
-  grep -q 'JÁ EXISTE' "$WORK/guarda.out"
+  grep -qF 'this installation ALREADY EXISTS' "$WORK/guarda.out"
 check "e a recusa do #1042 NÃO aparece" \
-  nao_contem 'Use uma VPS x86_64/amd64 ou ARM64/aarch64' "$WORK/guarda.out"
+  nao_contem 'Use an x86_64/amd64 or ARM64/aarch64 VPS' "$WORK/guarda.out"
 
 # 2b. O contêiner do projeto, que é o caso de quem instalou numa versão
 # anterior e por isso não tem marcador. Precisa ser o contêiner do projeto
@@ -207,7 +207,7 @@ R2B="$WORK/caso2b"; mkdir -p "$R2B"; montar_pasta "$R2B/deskcommcrm" 0
 guarda "$R2B" riscv64 "$(nome_derivado "$R2B/deskcommcrm")"
 check "contêiner do projeto DESTA instalação → é real" test "$VEREDITO" = REAL
 check "e riscv64 passa pela guarda (rc=$RC, e == 0)" test "$RC" -eq 0
-check "com o aviso de instalação existente" grep -q 'JÁ EXISTE' "$WORK/guarda.out"
+check "com o aviso de instalação existente" grep -qF 'this installation ALREADY EXISTS' "$WORK/guarda.out"
 
 # 2c. O contêiner do Supabase single-server, que o modo single-server cria com
 # o sufixo `-supabase` no nome do projeto. Sem este sinal, quem instalou em
@@ -242,7 +242,7 @@ guarda "$R3" riscv64 "wordpress_app_pljr imobplus-server-app-1 traefik"
 check "contêiner de OUTRO programa na mesma VPS → a instalação NÃO é real" \
   test "$VEREDITO" = NOVA
 check "e riscv64 é recusada (rc=$RC, e != 0)" test "$RC" -ne 0
-check "a recusa é a do #1042" grep -q 'Use uma VPS x86_64/amd64 ou ARM64/aarch64' "$WORK/guarda.out"
+check "a recusa é a do #1042" grep -qF 'Use an x86_64/amd64 or ARM64/aarch64 VPS' "$WORK/guarda.out"
 
 # Um `docker` que não responde (daemon parado, sem permissão no socket) devolve
 # vazio, e vazio é "não achei" — a resposta que manda RECUSAR. Simulamos socket
@@ -282,7 +282,7 @@ check "em x86_64 a guarda atravessa (rc=$RC, e == 0)" test "$RC" -eq 0
 check "em x86_64 a guarda NÃO chama o docker (nem disco, nem contêiner)" \
   docker_nao_falou
 check "em x86_64 não sai nem recusa nem aviso sobre arquitetura" \
-  nao_contem 'arquitetura' "$WORK/guarda.out"
+  nao_contem 'architecture' "$WORK/guarda.out"
 
 # ─────────────────────────────────────────────────────────────────────────────
 echo

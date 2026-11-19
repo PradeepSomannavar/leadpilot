@@ -40,7 +40,7 @@ ajuda() {
 
 exigir_jq() {
   command -v jq >/dev/null 2>&1 || {
-    echo "Este comando precisa do 'jq'. Instale com: apt-get install -y jq" >&2
+    echo "This command needs 'jq'. Install it with: apt-get install -y jq" >&2
     exit 1
   }
 }
@@ -50,12 +50,12 @@ baixar_para() {
   # `--fail` para que 404 não vire arquivo com corpo de erro dentro; `--max-time`
   # para não pendurar o terminal de quem está numa rede ruim.
   curl -fsS --max-time 20 --proto '=https' --tlsv1.2 -o "$destino" "$CATALOGO_URL" || {
-    echo "Não consegui baixar o catálogo de ${CATALOGO_URL}." >&2
-    echo "Confira a conexão do servidor, ou baixe pelo navegador e use a tela." >&2
+    echo "I couldn't download the catalog from ${CATALOGO_URL}." >&2
+    echo "Check the server's connection, or download it in the browser and use the screen." >&2
     return 1
   }
   catalogo_tem_forma "$destino" || {
-    echo "O arquivo baixado não tem a forma de um catálogo. Nada foi usado." >&2
+    echo "The downloaded file doesn't have the shape of a catalog. Nothing was used." >&2
     rm -f "$destino"
     return 1
   }
@@ -77,23 +77,23 @@ comando_listar() {
   tmp="$(mktemp)"
   trap 'rm -f "$tmp"' RETURN
   baixar_para "$tmp" || return 1
-  echo "Catálogo de ${ORIGEM} — revisão $(jq -r '.revision' "$tmp")"
+  echo "Catalog from ${ORIGEM} — revision $(jq -r '.revision' "$tmp")"
   echo
   jq -r '.entries[] | "  \(.publisher)/\(.name)@\(.version)\n      \(.display.title["pt-BR"])\n      \(.display.summary["pt-BR"])\n      abre: \(.permissions | map(sub("navigation.";"")) | join(", "))\n"' "$tmp"
-  echo "Para instalar: abra Extensões no CRM, envie o catálogo e escolha o pacote."
-  echo "Baixe o arquivo com: $(basename "$0") baixar"
+  echo "To install: open Extensions in the CRM, upload the catalog and choose the package."
+  echo "Download the file with: $(basename "$0") baixar"
 }
 
 comando_baixar() {
   exigir_jq
   local destino="${1:-${PROJECT_DIR:-.}/catalogo-de-extensoes.json}"
   baixar_para "$destino" || return 1
-  echo "Catálogo salvo em: ${destino}"
-  echo "Revisão $(jq -r '.revision' "$destino") · $(jq -r '.entries | length' "$destino") extensão(ões)"
+  echo "Catalog saved to: ${destino}"
+  echo "Revision $(jq -r '.revision' "$destino") · $(jq -r '.entries | length' "$destino") extension(s)"
   echo
-  echo "Agora, no CRM: Extensões › enviar este arquivo › escolher o pacote › instalar."
-  echo "A instalação é pela tela de propósito: ela pede a verificação em duas etapas"
-  echo "e registra quem instalou, o que um comando no servidor não teria como fazer."
+  echo "Now, in the CRM: Extensions › upload this file › choose the package › install."
+  echo "Installing is done through the screen on purpose: it asks for two-step verification"
+  echo "and records who installed it, which a command on the server couldn't do."
 }
 
 case "${1:-}" in

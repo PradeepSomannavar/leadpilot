@@ -221,7 +221,7 @@ describe("tela de atualização — a rodada conta a disputa do banco", () => {
     // Não é log cru nem código: é frase. Os números vêm do estado persistido.
     expect(
       screen.getByText(
-        /O banco estava em disputa com o sistema no ar: foram duas passadas e uma retentativa/,
+        /The database was in contention with the live system: it took two passes and one retry/,
       ),
     ).toBeInTheDocument();
   });
@@ -236,7 +236,7 @@ describe("tela de atualização — a rodada conta a disputa do banco", () => {
   it("o resumo e o ponteiro vêm JUNTOS — apontar o log sem contar o resumo seria jogar o problema pra trás da tela", () => {
     renderTela(rodada());
 
-    const resumo = screen.getByText(/duas passadas/);
+    const resumo = screen.getByText(/two passes/);
     const ponteiro = screen.getByText(/\.update\.log/);
     expect(
       Boolean(resumo.compareDocumentPosition(ponteiro) & Node.DOCUMENT_POSITION_FOLLOWING),
@@ -255,7 +255,7 @@ describe("tela de atualização — a rodada conta a disputa do banco", () => {
   it("ninguém mediu a rodada: a tela fica calada — nem resumo, nem ponteiro", () => {
     renderTela(rodada({ rodada_do_banco: null }));
 
-    expect(screen.queryByText(/disputa com o sistema/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/contention with the live system/)).not.toBeInTheDocument();
     expect(screen.queryByText(/\.update\.log/)).not.toBeInTheDocument();
   });
 
@@ -269,7 +269,7 @@ describe("tela de atualização — a rodada conta a disputa do banco", () => {
       update_available: true,
     });
 
-    expect(screen.getByText(/foram 3 passadas e 2 retentativas/)).toBeInTheDocument();
+    expect(screen.getByText(/3 passes and 2 retries/)).toBeInTheDocument();
     expect(screen.getByText(/\.update\.log/)).toBeInTheDocument();
   });
 });

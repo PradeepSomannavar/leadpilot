@@ -63,6 +63,6 @@ describe("endereço e observação existem na marcação e chegam ao compromisso
   it("a ferramenta de marcar também aceita, e notes continua interno", () => {
     expect(mcp).toContain("note visible on the calendar (appointment description)");
     expect(mcp).toContain("address or location of THIS appointment.");
-    expect(mcp).toContain("anotação INTERNA da equipe");
+    expect(mcp).toContain("INTERNAL team note.");
   });
 });

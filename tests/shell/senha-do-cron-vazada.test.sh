@@ -103,7 +103,7 @@ echo "update.sh no terminal, numa instalação que vazou a senha"
 novo_projeto a 1
 rodar a update.sh
 NOVA="$(valor_env a INTERNAL_CRON_SECRET)"
-check "rodou até o fim (saída 0)" grep -q 'automações ativas' "$WORK/a/log/saida-update.sh"
+check "rodou até o fim (saída 0)" grep -qF '✓ automations active' "$WORK/a/log/saida-update.sh"
 check "a senha no .env mudou" [ "$NOVA" != "$VELHA" ]
 check "a senha nova tem 64 hex" bash -c '[[ "$1" =~ ^[0-9a-f]{64}$ ]]' _ "$NOVA"
 check "o INTERNAL_SECRET (que nunca foi pro log) ficou como estava" [ "$(valor_env a INTERNAL_SECRET)" = "segredo-do-scheduler-9z9z" ]
@@ -111,7 +111,7 @@ check "os contêineres foram recriados (1 up -d)" [ "$(ups a)" = 1 ]
 check "o arquivo do cron leva a senha nova" [ "$(cat "$WORK/a/proj/.env.cron-drain")" = "Authorization: Bearer $NOVA" ]
 check "nenhuma linha do crontab carrega senha" bash -c '! grep -q "Bearer" "$1"' _ "$WORK/a/log/crontab"
 check "a marca foi gravada" [ -e "$WORK/a/proj/.deskcomm-segredo-do-cron-trocado" ]
-check "o aviso recomenda apagar os logs antigos" grep -q 'apagar os logs antigos' "$WORK/a/log/saida-update.sh"
+check "o aviso recomenda apagar os logs antigos" grep -qF 'Recommended (not required): delete the old logs' "$WORK/a/log/saida-update.sh"
 
 echo "de novo: não troca outra vez"
 rodar a update.sh
@@ -141,7 +141,7 @@ check "a marca foi gravada" [ -e "$WORK/c/proj/.deskcomm-segredo-do-cron-trocado
 check "a linha legada do crontab foi reescrita" bash -c '! grep -q "Bearer" "$1"' _ "$WORK/c/log/crontab"
 check "o anúncio da versão foi com a senha NOVA" grep -qx "Authorization: Bearer $NOVA_C" "$WORK/c/log/curl-auth"
 check "nenhuma chamada saiu com a senha velha" bash -c '! grep -q "$1" "$2"' _ "$VELHA" "$WORK/c/log/curl-auth"
-check "a troca ficou registrada no log do agente" grep -q 'troquei a senha interna' "$WORK/c/proj/.update-agent.log"
+check "a troca ficou registrada no log do agente" grep -qF "I changed the routines' internal password" "$WORK/c/proj/.update-agent.log"
 rodar c agent.sh
 check "a próxima execução do agente não troca de novo" [ "$(valor_env c INTERNAL_CRON_SECRET)" = "$NOVA_C" ]
 
@@ -172,7 +172,7 @@ rodar g update.sh DOCKER_FALHA_UP=1
 check "o .env voltou para a senha velha" [ "$(valor_env g INTERNAL_CRON_SECRET)" = "$VELHA" ]
 check "sem marca — tenta na próxima" [ ! -e "$WORK/g/proj/.deskcomm-segredo-do-cron-trocado" ]
 check "o arquivo do cron segue com a senha que o app aceita" [ "$(cat "$WORK/g/proj/.env.cron-drain")" = "Authorization: Bearer $VELHA" ]
-check "a atualização não morreu por isso" grep -q 'automações ativas' "$WORK/g/log/saida-update.sh"
+check "a atualização não morreu por isso" grep -qF '✓ automations active' "$WORK/g/log/saida-update.sh"
 
 echo "só INTERNAL_SECRET (o CRON vazio): troca o que foi pro log"
 novo_projeto h 1

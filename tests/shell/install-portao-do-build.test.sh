@@ -153,11 +153,11 @@ check "o portão foi consultado antes de decidir (a sonda do registro rodou)" so
 check "NÃO constrói: o overlay docker-compose.build.yml nunca é chamado" \
   eval '! construiu'
 check "e o aviso de construção do construir_aqui_e_subir nem aparece" \
-  bash -c "! grep -q 'Vou construir as três imagens aqui' '$OUT'"
+  bash -c '! grep -qF "$1" "$2"' _ "I'll build the three images here" "$OUT"
 check "a mensagem é a da INSTALAÇÃO e diz que foi o registro que não respondeu" \
-  grep -q 'o registro de imagens não respondeu' "$OUT"
+  grep -qF "the image registry didn't respond for version" "$OUT"
 check "ela diz o que fazer em seguida (rodar de novo em alguns minutos)" \
-  grep -q 'de novo em alguns minutos' "$OUT"
+  grep -qF 'Run this install.sh again in a few minutes.' "$OUT"
 check "e ensina a saída de propósito, com DESKCOMM_BUILD_LOCAL=1" \
   grep -q 'DESKCOMM_BUILD_LOCAL=1 bash hostgator-setup-kit/install.sh --yes' "$OUT"
 
@@ -169,11 +169,11 @@ check "CONSTRÓI: o overlay docker-compose.build.yml build foi chamado" \
   grep -q 'docker-compose.build.yml' "$DOCKERLOG"
 check "terminou com 0" [ "$RC" -eq 0 ]
 check "chegou à tela final (controle: a instalação inteira rodou)" \
-  grep -q 'Instalação concluída' "$OUT"
+  grep -qF 'Installation complete!' "$OUT"
 check "e diz em português que as imagens saíram daqui" \
-  grep -q 'construídas aqui nesta VPS' "$OUT"
+  grep -qF 'were built here on this VPS' "$OUT"
 check "nunca passou pela recusa da #2631" \
-  bash -c "! grep -q 'o registro de imagens não respondeu' '$OUT'"
+  bash -c '! grep -qF "$1" "$2"' _ "the image registry didn't respond for version" "$OUT"
 
 echo
 echo "── 3. O ESCAPE DE PROPÓSITO: registro fora, mas quem opera pediu com DESKCOMM_BUILD_LOCAL=1"
@@ -182,7 +182,7 @@ check "o pedido humano abre o portão mesmo sem resposta do registro" \
   grep -q 'docker-compose.build.yml' "$DOCKERLOG"
 check "terminou com 0" [ "$RC" -eq 0 ]
 check "não caiu na recusa" \
-  bash -c "! grep -q 'o registro de imagens não respondeu' '$OUT'"
+  bash -c '! grep -qF "$1" "$2"' _ "the image registry didn't respond for version" "$OUT"
 
 echo
 echo "── 4. A espera é a MESMA do update.sh (a sonda corre sob com_prazo 20)"

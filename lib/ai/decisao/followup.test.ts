@@ -7,7 +7,6 @@
  * inteiro, com Postgres real e o handler de produção, é
  * `tests/invariants/jev-followup-no-turno.test.ts`.
  */
-import { readFileSync } from "node:fs";
 
 import type pg from "pg";
 import { describe, expect, it, vi } from "vitest";
@@ -265,13 +264,10 @@ describe("observar — o par e o custo, no mesmo comando, sem o texto do cliente
 });
 
 describe("os textos da tarefa, para quem não é engenheiro", () => {
-  const zh = JSON.parse(readFileSync("lib/i18n/traducoes/zh-CN.json", "utf8")) as Record<string, string>;
-
-
   it("não promete saídas fixas nem que o Jev decide", () => {
     for (const texto of [TAREFA_DO_FOLLOWUP.oQueFaz, TAREFA_DO_FOLLOWUP.concordancia.antes]) {
-      expect(texto).not.toMatch(/aceitou|recusou|falar depois/);
+      expect(texto).not.toMatch(/\b(?:accepted|declined|talk later)\b/i);
     }
-    expect(TAREFA_DO_FOLLOWUP.soObserva).toMatch(/não há como deixar o Jev decidir/);
+    expect(TAREFA_DO_FOLLOWUP.soObserva).toContain("there is no way to let Jev decide");
   });
 });

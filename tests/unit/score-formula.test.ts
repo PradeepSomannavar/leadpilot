@@ -60,8 +60,8 @@ describe("fórmula do score", () => {
     // some: truncar em silêncio quebraria a reconstrução da frase.
     expect(r.reason).toContain("customer commitment");
     expect(r.reason).toContain("qualification items");
-    expect(r.reason).toContain("conversa em dia");
-    expect(r.reason).toContain("outro fator");
+    expect(r.reason).toContain("conversation up to date");
+    expect(r.reason).toContain("another factor");
     expect(r.reason.split(",").length).toBe(4); // 3 nomeadas + o agregado
   });
 

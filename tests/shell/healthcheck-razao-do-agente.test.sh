@@ -42,7 +42,7 @@ LOG="$PROJ/.update-agent.log"
 # A linha logo depois do aviso — é ela que carrega a razão.
 razao() {
   ( cd "$PROJ" && env -i PATH="$WORK/bin:$PATH" HOME="$WORK" bash "$KIT_REAL/healthcheck.sh" ) 2>&1 \
-    | awk '/o agente falhou recentemente/{getline; print; exit}'
+    | awk '!found && /the agent recently failed to talk to the app:/{if (getline > 0) print; found=1}'
 }
 contem() { printf '%s' "$1" | grep -qF -- "$2"; }
 

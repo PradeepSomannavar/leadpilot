@@ -50,7 +50,7 @@ export function montar(
 }
 
 describe("CredentialCard — chave do Jev", () => {
-  const AVISO = /Sem ela, o Jev é desligado/;
+  const AVISO = /Without it, Jev turns off/;
 
   it("diz onde a chave trabalha e avisa, antes de excluir, que o Jev será desligado", () => {
     montar(credencial({ provider: "typesafe", label: "Jev" }), {
@@ -58,7 +58,7 @@ describe("CredentialCard — chave do Jev", () => {
       avisoAoExcluir: [AO_EXCLUIR_A_CHAVE_DO_JEV.usada, AO_EXCLUIR_A_CHAVE_DO_JEV.climaComIa],
     });
     expect(screen.getByTestId("credencial-usada-em")).toHaveTextContent(
-      "Usada em: Medir o clima da conversa",
+      "Used in: Measure the conversation's mood",
     );
     // Não trava como versão de agente: o botão de excluir segue disponível.
     fireEvent.click(screen.getByRole("button", { name: "Delete credential" }));
@@ -134,7 +134,7 @@ describe("CredentialCard — onde o texto é processado", () => {
     const linha = screen.getByTestId("onde-o-texto-e-processado");
     expect(linha).toHaveAttribute("data-situacao", "declarado");
     expect(linha).toHaveTextContent("China");
-    expect(linha).toHaveTextContent("consultada em 12/11/2026");
+    expect(linha).toHaveTextContent("checked on 12/11/2026");
     expect(screen.getByRole("link", { name: "source: provider policy" })).toHaveAttribute(
       "href",
       "https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html",
@@ -154,7 +154,7 @@ describe("CredentialCard — onde o texto é processado", () => {
     montar(credencial({ provider: "anthropic" }));
     const linha = screen.getByTestId("onde-o-texto-e-processado");
     expect(linha).toHaveAttribute("data-situacao", "declarado");
-    expect(linha).toHaveTextContent("Estados Unidos");
+    expect(linha).toHaveTextContent("United States");
     expect(linha).not.toHaveTextContent(/\bUS\b/);
   });
 

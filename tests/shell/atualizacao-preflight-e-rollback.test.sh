@@ -275,7 +275,7 @@ if [ "$RC1" -eq 3 ]; then
 else
   nao "recusa antes de tudo" "RC 3" "RC $RC1"
 fi
-if grep -qiE 'registro de imagens|DNS|preflight' "$OUT1"; then
+if grep -qiE 'image registry|DNS|preflight' "$OUT1"; then
   ok "e diz o MOTIVO (registro/DNS), não uma falha muda"
 else
   nao "motivo da recusa" "frase citando registro/DNS" "$(tail -3 "$OUT1" | tr '\n' ' ')"
@@ -301,7 +301,7 @@ if [ -f "$DIAG1" ]; then
 else
   nao "diagnóstico persistido" ".deskcomm-update-diagnostico.log existe" "arquivo ausente"
 fi
-if [ -f "$DIAG1" ] && grep -qiE 'registro|falha' "$DIAG1"; then
+if [ -f "$DIAG1" ] && grep -qiE 'registry|failure' "$DIAG1"; then
   ok "e o diagnóstico é legível (cita a causa e o status)"
 else
   nao "diagnóstico legível" "cita registro/falha" "$(tail -3 "$DIAG1" 2>/dev/null | tr '\n' ' ')"
@@ -341,13 +341,13 @@ for chave in APP WORKER SCHEDULER VOICE_AGENT; do
         "$(grep "^${chave}_IMAGE=" "$R2/deskcommcrm/.env" 2>/dev/null)"
   fi
 done
-if [ -f "$DIAG2" ] && grep -qiE 'falha|RC 1|saída: 1' "$DIAG2"; then
+if [ -f "$DIAG2" ] && grep -qE '^status:[[:space:]]+FAILURE' "$DIAG2"; then
   ok "diagnóstico persistido e legível, com o desfecho da falha"
 else
   nao "diagnóstico da falha" "arquivo com status de falha" \
       "$(tail -4 "$DIAG2" 2>/dev/null | tr '\n' ' ')"
 fi
-if grep -qiE 'registro|DESKCOMM_BUILD_LOCAL' "$OUT2"; then
+if grep -qiE 'registry|DESKCOMM_BUILD_LOCAL' "$OUT2"; then
   ok "a saída explica POR QUE não construiu e como construir de propósito"
 else
   nao "explicação na saída" "menção ao registro ou a DESKCOMM_BUILD_LOCAL" \
@@ -370,7 +370,7 @@ else
   nao "build local executado" "docker compose … -f docker-compose.build.yml build" \
       "$(grep -c 'docker-compose.build.yml' "$DOCKER_LOG") ocorrência(s)"
 fi
-if [ "$RC3" -eq 0 ] && grep -q 'Atualização concluída' "$OUT3"; then
+if [ "$RC3" -eq 0 ] && grep -qF '✓ Update complete' "$OUT3"; then
   ok "a atualização fechou no ar (RC 0, 'Atualização concluída')"
 else
   nao "atualização concluída" "RC 0 com a frase final" "RC $RC3"
@@ -419,7 +419,7 @@ for jeito in exited some; do
   R5="$WORK/caso5-$jeito"; mkdir -p "$R5"; montar_instalacao "$R5"
   OUT5="$WORK/saida5-$jeito.txt"
   rodar_update "$R5" "$OUT5" DESKCOMM_BUILD_LOCAL=1; RC5="$RC"
-  if [ "$RC5" -ne 0 ] && grep -q 'NÃO subiram: worker' "$OUT5"; then
+  if [ "$RC5" -ne 0 ] && grep -qF 'services did NOT start: worker' "$OUT5"; then
     ok "worker $jeito: a atualização FALHOU e nomeou o worker (RC $RC5)"
   else
     nao "worker $jeito acusado" "RC≠0 e 'NÃO subiram: worker'" "RC $RC5; $(tail -2 "$OUT5" | tr '\n' ' ')"
@@ -555,7 +555,7 @@ PATH_ANTES7="$PATH"
 PATH="$WORK/bin-apt-ubuntu:$PATH"
 motivo7b="$(preflight_atualizacao 0.9.0)"; rc7b=$?
 PATH="$PATH_ANTES7"
-if [ "$rc7b" -ne 0 ] && printf '%s' "$motivo7b" | grep -qE 'Instale o pacote docker-buildx\.( |$)'; then
+if [ "$rc7b" -ne 0 ] && grep -qF 'Install the docker-buildx package.' <<<"$motivo7b"; then
   ok "com o pacote do Ubuntu no cache, manda instalar docker-buildx"
 else
   nao "pacote do Ubuntu" "rc≠0 com 'Instale o pacote docker-buildx. '" "rc $rc7b: $motivo7b"
@@ -569,7 +569,7 @@ fi
 PATH="$WORK/bin-apt-repo-docker:$PATH"
 motivo7c="$(preflight_atualizacao 0.9.0)"; rc7c=$?
 PATH="$PATH_ANTES7"
-if [ "$rc7c" -ne 0 ] && printf '%s' "$motivo7c" | grep -qE 'Instale o pacote docker-buildx-plugin\.( |$)'; then
+if [ "$rc7c" -ne 0 ] && grep -qF 'Install the docker-buildx-plugin package.' <<<"$motivo7c"; then
   ok "com o repo do Docker habilitado, manda instalar docker-buildx-plugin"
 else
   nao "pacote do repo Docker" "rc≠0 com 'Instale o pacote docker-buildx-plugin. '" "rc $rc7c: $motivo7c"
@@ -578,7 +578,7 @@ fi
 PATH="$WORK/bin-apt-ambos:$PATH"
 motivo7e="$(preflight_atualizacao 0.9.0)"; rc7e=$?
 PATH="$PATH_ANTES7"
-if [ "$rc7e" -ne 0 ] && printf '%s' "$motivo7e" | grep -qE 'Instale o pacote docker-buildx-plugin\.( |$)'; then
+if [ "$rc7e" -ne 0 ] && grep -qF 'Install the docker-buildx-plugin package.' <<<"$motivo7e"; then
   ok "com os dois nomes no índice (docker-ce + universe), manda instalar docker-buildx-plugin"
 else
   nao "dois nomes no índice" "rc≠0 com 'Instale o pacote docker-buildx-plugin. '" "rc $rc7e: $motivo7e"
@@ -660,7 +660,7 @@ printf '# ajuste local de quem opera\n' >> "$R8B/deskcommcrm/hostgator-setup-kit
 OUT8B="$WORK/saida8b.txt"
 rodar_update "$R8B" "$OUT8B" DESKCOMM_BUILD_LOCAL=1; RC8B="$RC"
 
-if [ "$RC8B" -eq 0 ] && grep -q 'Atualização concluída' "$OUT8B"; then
+if [ "$RC8B" -eq 0 ] && grep -qF '✓ Update complete' "$OUT8B"; then
   ok "a atualização SEGUIU e fechou no ar (RC 0, 'Atualização concluída')"
 else
   nao "árvore suja irrelevante não trava" "RC 0 com a frase final" "RC $RC8B: $(tail -3 "$OUT8B" | tr '\n' ' ')"
@@ -685,7 +685,7 @@ segue_8() {
   ( cd "$r/deskcommcrm" && eval "$preparo" ) >/dev/null 2>&1
   out="$WORK/saida$nome.txt"
   rodar_update "$r" "$out" DESKCOMM_BUILD_LOCAL=1
-  if [ "$RC" -eq 0 ] && grep -q 'Atualização concluída' "$out"; then
+  if [ "$RC" -eq 0 ] && grep -qF '✓ Update complete' "$out"; then
     ok "$desc: a atualização SEGUIU e fechou no ar"
   else
     nao "$desc" "RC 0 com 'Atualização concluída'" "RC $RC: $(grep -m1 'Motivo:' "$out" || tail -3 "$out" | tr '\n' ' ')"
@@ -725,7 +725,7 @@ segue_8 8e "mtime-only" 'touch -t 202001010000 versao.txt'
 
 echo "── caso 8f — arquivo FORA do git que a versão nova traz: recusa antes do backup"
 recusa_8 8f "untracked sobrescrito" 'printf "meu\n" > so-na-versao.txt' \
-  'so-na-versao\.txt' 'fora do git' 'Mova-os'
+  'so-na-versao\.txt' 'outside git' 'Move them out'
 
 echo "── caso 8g — vários: a mensagem nomeia TODOS, não só o primeiro"
 recusa_8 8g "vários de uma vez" \

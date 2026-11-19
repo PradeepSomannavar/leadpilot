@@ -113,12 +113,12 @@ describe("#4438 IA › Credenciais — a tela diz que a assinatura do ChatGPT ex
     expect(aviso, "o aviso não diz que o recurso vem desligado de fábrica").toHaveTextContent(
       /off/i,
     );
-    expect(aviso).toHaveTextContent(/fábrica/i);
+    expect(aviso).toHaveTextContent(/This feature is off by default:/i);
     // (c) onde se liga.
     expect(aviso, "o aviso não diz onde o recurso se liga").toHaveTextContent(/Optional features/i);
     expect(aviso).toHaveTextContent("/admin/sistema");
     // (d) quem não é admin pede a quem administra.
-    expect(aviso, "o aviso não diz a quem pedir").toHaveTextContent(/peça/i);
+    expect(aviso, "o aviso não diz a quem pedir").toHaveTextContent(/ask that person to turn the feature on/i);
     // E o painel continua fora: desligado, ninguém conecta nada (#1672).
     expect(screen.queryByTestId("painel-login-codex")).toBeNull();
   });

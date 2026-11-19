@@ -59,19 +59,24 @@ function bash(script: string, opts: { cwd?: string; env?: Record<string, string>
 }
 
 describe("t(): tradução, cascata e chave vazia", () => {
-  it("em pt-BR devolve a própria chave; em es, a tradução; chave sem tradução volta em português", () => {
-    expect(bash(`t "Gerando segredos"`).saida).toBe("Gerando segredos");
-    expect(bash(`IDIOMA_CLI=es; t "Gerando segredos"`).saida).toBe("Generando secretos");
-    expect(bash(`IDIOMA_CLI=es; t "frase que nenhuma tabela conhece"`).saida).toBe("frase que nenhuma tabela conhece");
+  it("loads shared functions used by the installer and updater", () => {
+    const r = bash(`source "$KIT/_common.sh"; declare -F app_esta_no_ar nome_do_projeto_atual vigia_armar`);
+    expect(r.codigo, r.erro).toBe(0);
+    expect(r.saida.trim().split(/\s+/)).toEqual(["app_esta_no_ar", "nome_do_projeto_atual", "vigia_armar"]);
+  });
+
+  it("defaults to English and falls back to the key if a translation is missing", () => {
+    expect(bash(`t "Gerando segredos"`).saida).toBe("Generating secrets");
+    expect(bash(`t "frase que nenhuma tabela conhece"`).saida).toBe("frase que nenhuma tabela conhece");
   });
 
   it("um argumento com {2} dentro não é trocado de novo pelo segundo argumento", () => {
     expect(bash(`t "a {1} b {2}" 'x{2}y' 'Z'`).saida).toBe("a x{2}y b Z");
-    expect(bash(`IDIOMA_CLI=es; t "Criando o primeiro admin ({1})" 'a{1}b'`).saida).toBe("Creando el primer admin (a{1}b)");
+    expect(bash(`t "Criando o primeiro admin ({1})" 'a{1}b'`).saida).toBe("Creating the first admin (a{1}b)");
   });
 
-  it("chave vazia devolve vazio, sem abortar, também em es", () => {
-    const r = bash(`IDIOMA_CLI=es; t ""; printf 'fim'`);
+  it("returns an empty string without aborting in English", () => {
+    const r = bash(`t ""; printf 'fim'`);
     expect(r.codigo).toBe(0);
     expect(r.saida).toBe("fim");
   });
@@ -79,66 +84,51 @@ describe("t(): tradução, cascata e chave vazia", () => {
 
 describe("perguntar_idioma_cli: a ordem de decisão sem terminal", () => {
   const sem = { NONINTERACTIVE: "1" };
-  const idioma = (cwd: string, env: Record<string, string> = {}) =>
-    bash(`perguntar_idioma_cli; printf '%s' "$IDIOMA_CLI"`, { cwd, env: { ...sem, ...env } }).saida;
-
-  it("sem nada guardado e sem terminal, fica em pt-BR", () => {
-    expect(idioma(pasta())).toBe("pt-BR");
-  });
-
-  it("lê o .env da pasta atual: a reexecução mantém o espanhol em vez de sobrescrevê-lo", () => {
-    const dir = pasta();
-    writeFileSync(path.join(dir, ".env"), "OUTRA_CHAVE=1\nDESKCOMM_IDIOMA_CLI=es\n");
-    expect(idioma(dir)).toBe("es");
-  });
-
-  it("lê o .env de $REPO_DIR quando o script roda fora do repositório", () => {
+  it("sets and exports English without prompting, even with a legacy locale", () => {
     const dir = pasta();
     mkdirSync(path.join(dir, "meu-crm"));
     writeFileSync(path.join(dir, "meu-crm", ".env"), "DESKCOMM_IDIOMA_CLI=es\n");
-    expect(idioma(dir, { REPO_DIR: "meu-crm" })).toBe("es");
+    const r = bash(`perguntar_idioma_cli; printf '%s|%s' "$IDIOMA_CLI" "$DESKCOMM_IDIOMA_CLI"`, {
+      cwd: dir,
+      env: { ...sem, REPO_DIR: "meu-crm", DESKCOMM_IDIOMA_CLI: "pt-BR", IDIOMA_CLI: "es" },
+    });
+    expect(r.codigo).toBe(0);
+    expect(r.saida).toBe("en|en");
   });
 
   it("aceita o valor entre aspas e ignora valor inválido", () => {
     const aspas = pasta();
-    writeFileSync(path.join(aspas, ".env"), 'DESKCOMM_IDIOMA_CLI="es"\n');
-    expect(idioma(aspas)).toBe("es");
+    writeFileSync(path.join(aspas, ".env"), 'DESKCOMM_IDIOMA_CLI="en"\n');
+    expect(bash(`_i18n_idioma_do_env .env`, { cwd: aspas }).saida).toBe("en");
     const invalido = pasta();
-    writeFileSync(path.join(invalido, ".env"), "DESKCOMM_IDIOMA_CLI=$(touch /tmp/nao-executa)\n");
-    expect(idioma(invalido)).toBe("pt-BR");
+    writeFileSync(path.join(invalido, ".env"), "DESKCOMM_IDIOMA_CLI=$(exit 42)\n");
+    expect(bash(`_i18n_idioma_do_env .env`, { cwd: invalido }).codigo).toBe(1);
   });
 
   it("com a chave repetida vale a ÚLTIMA (como load_env), e um .env com CRLF é lido", () => {
     const repetida = pasta();
-    writeFileSync(path.join(repetida, ".env"), "DESKCOMM_IDIOMA_CLI=pt-BR\nDESKCOMM_IDIOMA_CLI=es\n");
-    expect(idioma(repetida)).toBe("es");
+    writeFileSync(path.join(repetida, ".env"), "DESKCOMM_IDIOMA_CLI=pt-BR\nDESKCOMM_IDIOMA_CLI=en\n");
+    expect(bash(`_i18n_idioma_do_env .env`, { cwd: repetida }).saida).toBe("en");
     const crlf = pasta();
-    writeFileSync(path.join(crlf, ".env"), "OUTRA_CHAVE=1\r\nDESKCOMM_IDIOMA_CLI=es\r\n");
-    expect(idioma(crlf)).toBe("es");
-  });
-
-  it("a variável de ambiente vence o .env, e o .env nunca é executado", () => {
-    const dir = pasta();
-    writeFileSync(path.join(dir, ".env"), "DESKCOMM_IDIOMA_CLI=es\n");
-    expect(idioma(dir, { DESKCOMM_IDIOMA_CLI: "pt-BR" })).toBe("pt-BR");
-    expect(idioma(dir, { DESKCOMM_IDIOMA_CLI: "es" })).toBe("es");
+    writeFileSync(path.join(crlf, ".env"), "OUTRA_CHAVE=1\r\nDESKCOMM_IDIOMA_CLI=en\r\n");
+    expect(bash(`_i18n_idioma_do_env .env`, { cwd: crlf }).saida).toBe("en");
   });
 });
 
 describe("recarregar _i18n.sh (o que update.sh faz depois de load_env) não muda o idioma", () => {
-  it("com DESKCOMM_IDIOMA_CLI=es vindo do .env, sem perguntar_idioma_cli o idioma segue pt-BR", () => {
+  it("keeps English when a maintenance script loads an old Spanish setting", () => {
     const r = bash(`export DESKCOMM_IDIOMA_CLI=es\nsource "$KIT/_i18n.sh"\nprintf '%s|%s' "$IDIOMA_CLI" "$(t "Gerando segredos")"`);
-    expect(r.saida).toBe("pt-BR|Gerando segredos");
+    expect(r.saida).toBe("en|Generating secrets");
   });
 
-  it("depois de perguntar_idioma_cli (install.sh), recarregar mantém o es escolhido", () => {
+  it("keeps English after the installer initializes the locale and reloads the table", () => {
     const dir = pasta();
     writeFileSync(path.join(dir, ".env"), "DESKCOMM_IDIOMA_CLI=es\n");
     const r = bash(`perguntar_idioma_cli\nsource "$KIT/_i18n.sh"\nprintf '%s|%s' "$IDIOMA_CLI" "$(t "Gerando segredos")"`, {
       cwd: dir,
       env: { NONINTERACTIVE: "1" },
     });
-    expect(r.saida).toBe("es|Generando secretos");
+    expect(r.saida).toBe("en|Generating secrets");
   });
 });
 
@@ -146,32 +136,14 @@ describe("bash antigo (< 4.4): sem tabela, sem espanhol, sem erro", () => {
   // I18N_BASH_MINIMO=999 simula um bash antigo; o mesmo caminho foi medido em bash:4.2 de verdade.
   const antigo = { I18N_BASH_MINIMO: "999" };
 
-  it("não monta a tabela, e t() devolve o português mesmo pedindo es, sem escrever nada no stderr", () => {
-    const r = bash(`IDIOMA_CLI=es; printf '%s|%s' "$_I18N_TABELA" "$(t "Gerando segredos")"`, { env: antigo });
+  it("falls back to the key without writing to stderr if old Bash cannot load the table", () => {
+    const r = bash(`printf '%s|%s' "$_I18N_TABELA" "$(t "Gerando segredos")"`, { env: antigo });
     expect(r.saida).toBe("0|Gerando segredos");
     expect(r.erro).toBe("");
   });
 
   it("os {N} continuam sendo trocados", () => {
     expect(bash(`t "a {1} b {2}" 'x&y' 'Z'`, { env: antigo }).saida).toBe("a x&y b Z");
-  });
-
-  it("quem pediu es recebe o aviso bilíngue e a instalação segue em pt-BR", () => {
-    const r = bash(`perguntar_idioma_cli; printf '%s' "$IDIOMA_CLI"`, { env: { ...antigo, NONINTERACTIVE: "1", DESKCOMM_IDIOMA_CLI: "es" } });
-    expect(r.saida).toBe("pt-BR");
-    expect(r.erro).toMatch(/exige bash 4\.4/);
-    expect(r.erro).toMatch(/requiere bash 4\.4/);
-  });
-
-  it("o es guardado no .env também gera o aviso; quem não pediu nada não vê ruído novo", () => {
-    const guardado = pasta();
-    writeFileSync(path.join(guardado, ".env"), "DESKCOMM_IDIOMA_CLI=es\n");
-    const com = bash(`perguntar_idioma_cli; printf '%s' "$IDIOMA_CLI"`, { cwd: guardado, env: { ...antigo, NONINTERACTIVE: "1" } });
-    expect(com.saida).toBe("pt-BR");
-    expect(com.erro).toMatch(/requiere bash 4\.4/);
-    const sem = bash(`perguntar_idioma_cli; printf '%s' "$IDIOMA_CLI"`, { cwd: pasta(), env: { ...antigo, NONINTERACTIVE: "1" } });
-    expect(sem.saida).toBe("pt-BR");
-    expect(sem.erro).toBe("");
   });
 
   it("as atribuições de t() não levam aspas externas (em bash 4.2 elas deixavam aspas literais: (\"1\"))", () => {
@@ -181,11 +153,11 @@ describe("bash antigo (< 4.4): sem tabela, sem espanhol, sem erro", () => {
   });
 });
 
-describe("toda chave literal de t() do instalador tem entrada em _ES", () => {
+describe("every literal installer t() key has an English translation", () => {
   const SPLICE = "'\"'\"'"; // o empalme de aspas do shell: '"'"'  ==  '  (só DENTRO de aspas simples)
 
   function chavesDaTabela(): Set<string> {
-    const r = spawnSync("bash", ["-c", `source "$KIT/_i18n.sh"; for k in "\${!_ES[@]}"; do printf '%s\\0' "$k"; done`], {
+    const r = spawnSync("bash", ["-c", `source "$KIT/_i18n.sh"; for k in "\${!_EN[@]}"; do printf '%s\\0' "$k"; done`], {
       env: { NODE_ENV: "test", PATH: process.env.PATH ?? "", KIT },
       encoding: "utf8",
     });
@@ -239,7 +211,7 @@ describe("toda chave literal de t() do instalador tem entrada em _ES", () => {
       const sem = chavesUsadas(arquivo)
         .filter((c) => !tabela.has(c.chave))
         .map((c) => `${arquivo}:${c.linha} ${JSON.stringify(c.chave.slice(0, 90))}`);
-      expect(sem, `${sem.length} chave(s) sem entrada em _ES (hostgator-setup-kit/_i18n.sh): em espanhol saem em português.`).toEqual([]);
+      expect(sem, `${sem.length} key(s) missing from _EN (hostgator-setup-kit/_i18n.sh)`).toEqual([]);
     });
   }
 });

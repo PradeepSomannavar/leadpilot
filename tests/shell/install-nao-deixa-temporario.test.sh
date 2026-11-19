@@ -144,7 +144,7 @@ ENV
 }
 sobras() { find "$TMPD" -mindepth 1 | sed "s#^$TMPD/#  sobra: #"; }
 vazio() { [ -z "$(find "$TMPD" -mindepth 1 -print -quit)" ] || { sobras; return 1; }; }
-passou_do_passo_7() { grep -q 'Criando o primeiro admin' "$OUT"; }
+passou_do_passo_7() { grep -qF 'Creating the first admin' "$OUT"; }
 
 echo '── 0. controle: o mktemp que o install.sh chama cai no TMPDIR do teste'
 CTRL="$WORK/controle"; mkdir -p "$CTRL"
@@ -164,9 +164,9 @@ echo '── 1. instalação concluída'
 rodar concluida
 check "saiu com 0" [ "$RC" -eq 0 ]
 check "chegou à tela final (controle: o cenário mede a instalação inteira)" \
-  grep -q 'Instalação concluída' "$OUT"
+  grep -qF 'Installation complete!' "$OUT"
 check "a pendência dos e-mails ainda aparece na tela final" \
-  grep -q 'O que o passo automático encontrou' "$OUT"
+  grep -qF 'What the automatic step found:' "$OUT"
 check "nenhum arquivo temporário ficou para trás" vazio
 
 echo
@@ -175,7 +175,7 @@ rodar quase APP_DOENTE=1
 check "saiu com 1 (contrato: automação sabe que não terminou)" [ "$RC" -eq 1 ]
 check "passou do passo 7 (controle)" passou_do_passo_7
 check "terminou na tela de 'falta o app responder' (controle)" \
-  grep -q 'falta o app responder' "$OUT"
+  grep -qF 'waiting for the app to respond' "$OUT"
 check "nenhum arquivo temporário ficou para trás" vazio
 
 echo
@@ -183,9 +183,9 @@ echo '── 2b. "quase lá" — o cadeado do domínio ainda não saiu (tls_recu
 rodar sem_cadeado APP_SEM_CADEADO=1
 check "saiu com 1 (contrato: automação sabe que não terminou)" [ "$RC" -eq 1 ]
 check "passou do passo 7 (controle)" passou_do_passo_7
-check "a tela fala do cadeado do domínio" grep -q 'falta o cadeado (HTTPS) do seu domínio' "$OUT"
+check "a tela fala do cadeado do domínio" grep -qF "your domain's padlock (HTTPS) is missing" "$OUT"
 check "ensina a conferir o 307 no domínio desta instalação" grep -q 'curl -sSI https://crm.exemplo.com.br/app' "$OUT"
-check "não manda procurar chave no .env (a causa não é o .env)" eval '! grep -q "chave faltando ou errada no .env" "$OUT"'
+check "não manda procurar chave no .env (a causa não é o .env)" eval '! grep -qF "a missing or wrong key in .env" "$OUT"'
 check "nenhum arquivo temporário ficou para trás" vazio
 
 echo
@@ -194,7 +194,7 @@ rodar morre FALHA_BOOTSTRAP=1
 check "saiu com != 0" [ "$RC" -ne 0 ]
 check "passou do passo 7 (controle)" passou_do_passo_7
 check "morreu com a tela de recuperação (controle)" \
-  grep -q 'A instalação parou' "$OUT"
+  grep -qF 'The installation stopped.' "$OUT"
 check "nenhum arquivo temporário ficou para trás" vazio
 
 echo
@@ -203,7 +203,7 @@ mkdir -p "$WORK/herdado"
 ALHEIO="$WORK/herdado/arquivo-alheio.txt"; echo 'não é do install.sh' > "$ALHEIO"
 rodar herdado FALHA_BASELINE=1 PENDENCIA_EMAIL="$ALHEIO"
 check "morreu no baseline, antes do passo 7 (controle)" \
-  grep -q 'baseline falhou' "$OUT"
+  grep -qF 'baseline failed on a NEW database' "$OUT"
 check "não passou do passo 7 (controle)" eval '! passou_do_passo_7'
 check "saiu com != 0" [ "$RC" -ne 0 ]
 check "o arquivo que o install.sh não criou continua lá" [ -f "$ALHEIO" ]

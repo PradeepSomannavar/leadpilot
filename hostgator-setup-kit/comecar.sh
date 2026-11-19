@@ -41,7 +41,7 @@ banner() {
   case "$cols" in ''|*[!0-9]*) cols=80;; esac
   printf '\n'
   if [ "$COLOR" != 1 ] || [ "$cols" -lt $((LOGO_COLS + 2)) ]; then
-    paint 1 "  DESKCOMM"
+    paint 1 "  LeadPilot CRM"
   else
     [ -t 1 ] && printf '\033[2J\033[H'
     while IFS= read -r linha; do
@@ -58,8 +58,8 @@ banner() {
 LOGO
   fi
   printf '\n'
-  c_dim "  Agentes de IA que atendem no WhatsApp, dentro do seu CRM."
-  c_dim "  Open-source · roda no seu servidor · os dados são seus."
+  c_dim "  AI agents that serve customers on WhatsApp, inside your CRM."
+  c_dim "  Open source · runs on your server · the data is yours."
 }
 
 # ── Entrada do teclado ──────────────────────────────────────────────────────
@@ -104,11 +104,11 @@ abrir() {
   tem_navegador || return 0
   local sim=""
   # EOF aqui não é motivo para abrir nada: na dúvida, não age.
-  perguntar sim "  Abro isso no seu navegador agora? (S/n) " "S" || return 0
+  perguntar sim "  Should I open this in your browser now? (Y/n) " "Y" || return 0
   case "$sim" in [Nn]*) return 0;; esac
   if [ "$(uname -s)" = "Darwin" ]; then open "$1" >/dev/null 2>&1 || true
   else xdg-open "$1" >/dev/null 2>&1 || true; fi
-  c_grn "  ✓ abri no navegador. Volte aqui quando terminar."
+  c_grn "  ✓ opened in the browser. Come back here when you're done."
 }
 
 # ── O que contratar ─────────────────────────────────────────────────────────
@@ -120,39 +120,38 @@ abrir() {
 mostrar_requisitos() {
   cat <<REQ
 
-  O CRM roda 24 horas por dia, com o WhatsApp junto. Para isso ele precisa de:
+  The CRM and WhatsApp run around the clock. You need:
 
-    • Plano VPS Turing (ou superior) — 2 vCPU e 4 GB de RAM
-      O plano Cartesius (1 vCPU / 2 GB) NÃO dá conta: o WhatsApp usa cerca de
-      150 MB por número conectado, e a stack inteira não cabe.
-    • 80 GB de disco
-    • Ubuntu 22.04 LTS ou 24.04 LTS
-    • Datacenter em São Paulo — é o que segura a latência do WhatsApp no Brasil
+    • Turing VPS plan or higher — 2 vCPUs and 4 GB of RAM
+      The Cartesius plan (1 vCPU / 2 GB) is not enough: WhatsApp uses about
+      150 MB per connected number, and the full stack won't fit.
+    • 80 GB of disk space
+    • Ubuntu 22.04 LTS or 24.04 LTS
+    • A São Paulo data center keeps WhatsApp latency low in Brazil
 
-  Onde contratar:
+  Where to sign up:
 
        ${VPS_URL}
 
 REQ
-  c_dim "  Esse é um link de parceria: assinar por ele sai com desconto e ajuda a"
-  c_dim "  manter o projeto. O CRM é MIT e roda em qualquer servidor — se você já"
-  c_dim "  tem um, ou prefere outro provedor, funciona igual."
+  c_dim "  This is a partner link: signing up through it comes with a discount and helps"
+  c_dim "  keep the project going. The CRM is MIT and runs on any server — if you already"
+  c_dim "  have one or prefer another provider, it works the same way."
   printf '\n'
 }
 
 comando_de_instalacao() {
   cat <<CMD
 
-  Já dentro do servidor, cole isto:
+  Once you're logged in to the server, paste this:
 
        git clone ${REPO_URL} deskcommcrm
        cd deskcommcrm
        bash hostgator-setup-kit/install.sh
 
-  O instalador cuida do resto: instala o Docker se faltar, cria o banco,
-  configura o domínio com HTTPS e sobe o CRM. Ele pergunta o que só você sabe
-  (o domínio, as chaves, a senha do primeiro acesso) e valida cada resposta na
-  hora — nada de descobrir um dado errado dez minutos depois.
+  The installer handles the rest: it installs Docker if needed, creates the
+  database, sets up HTTPS for your domain, and starts the CRM. It asks for your
+  domain, keys, and initial password, and validates each answer as you go.
 
 CMD
 }
@@ -163,7 +162,7 @@ banner
 if [ -z "$TTY_IN" ]; then
   # Sem teclado (pipe puro, CI): não dá para conduzir ninguém. Entrega os dois
   # caminhos de uma vez, em vez de escolher um por conta própria.
-  c_ylw "  (sem terminal interativo — segue o resumo dos dois caminhos)"
+  c_ylw "  (No interactive terminal. Here are both options.)"
   mostrar_requisitos
   comando_de_instalacao
   exit 0
@@ -172,18 +171,18 @@ fi
 while :; do
   cat <<MENU
 
-  Onde o seu CRM vai rodar?
+  Where will your CRM run?
 
-    1) Ainda não tenho servidor
-    2) Já tenho um servidor (VPS), mas estou no meu computador
-    3) Já estou dentro do servidor agora
+    1) I don't have a server yet
+    2) I have a VPS, but I'm on my own computer
+    3) I'm already logged in to the server
 
 MENU
   # Enter cai no 1 de propósito: quem já tem servidor costuma chegar ao produto
   # pelo README com o SSH aberto e ir direto ao install.sh. Quem chega por AQUI
   # — um vídeo, a comunidade, um link solto — é, na maioria, quem ainda não tem.
-  if ! perguntar escolha "  Digite 1, 2 ou 3 (Enter = 1): " "1"; then
-    c_ylw "  (a entrada terminou — deixo os dois caminhos aqui)"
+  if ! perguntar escolha "  Enter 1, 2, or 3 (Enter = 1): " "1"; then
+    c_ylw "  (Input ended. Here are both options.)"
     mostrar_requisitos
     comando_de_instalacao
     exit 0
@@ -193,17 +192,17 @@ MENU
     1)
       mostrar_requisitos
       abrir "$VPS_URL"
-      c_dim "  Quando o servidor estiver de pé, rode este mesmo comando de novo e"
-      c_dim "  escolha a opção 2 — eu te dou o passo seguinte."
+      c_dim "  When the server is up, run this same command again and"
+      c_dim "  choose option 2 — I'll give you the next step."
       ;;
     2)
       cat <<SSH
 
-  Entre no servidor pelo terminal. O provedor te mandou o IP e a senha de root
-  por e-mail quando a VPS ficou pronta. A HostGator escuta o SSH na porta 22022,
-  e não na 22 padrão, por isso o \`-p 22022\`:
+  Log in to the server from your terminal. Your provider emailed the IP and
+  root password when the VPS was ready. HostGator uses SSH port 22022 instead
+  of the default port 22, so include \`-p 22022\`:
 
-       ssh -p 22022 root@SEU_IP_AQUI
+       ssh -p 22022 root@YOUR_SERVER_IP
 
 SSH
       comando_de_instalacao
@@ -216,36 +215,35 @@ SSH
         # código está a uma tecla de instalar a stack inteira nele. Mostrar o
         # hostname é o que faz a pessoa perceber onde ela está de verdade.
         printf '\n'
-        c_ylw "  Atenção: isso instala o CRM NESTA máquina — $(hostname 2>/dev/null || echo 'esta')."
-        c_ylw "  Se você está no seu computador pessoal, e não no servidor, responda n."
+        c_ylw "  Warning: this installs the CRM ON THIS machine — $(hostname 2>/dev/null || echo 'this one')."
+        c_ylw "  If you're on your personal computer, and not on the server, answer n."
         # EOF aqui cai no ramo de NÃO instalar: este é o único ponto do script
         # que muda a máquina, e "não consegui perguntar" nunca vira um sim.
-        perguntar ok "  Continuar? (s/N) " "N" || ok="N"
+        perguntar ok "  Continue? (y/N) " "N" || ok="N"
         case "$ok" in
-          [Ss]*)
-            c_grn "  ✓ achei o instalador aqui do lado. Começando."
+          [Ss]*|[Yy]|[Yy][Ee][Ss])
+            c_grn "  ✓ found the installer right here. Starting."
             printf '\n'
             exec bash "$(dirname "$0")/install.sh"
             ;;
         esac
-        c_dim "  Ok, não instalei nada. Escolha 1 ou 2 se precisar do outro caminho."
+        c_dim "  Ok, I didn't install anything. Choose 1 or 2 if you need the other path."
         continue
       fi
-      c_ylw "  Você está no servidor, mas o projeto ainda não foi baixado aqui."
+      c_ylw "  You're on the server, but the project hasn't been downloaded here yet."
       comando_de_instalacao
       break
       ;;
     *)
-      c_ylw "  Não entendi '${escolha}'. Digite 1, 2 ou 3."
+      c_ylw "  I didn't understand '${escolha}'. Type 1, 2 or 3."
       ;;
   esac
 done
 
 cat <<FIM
-  ─── Quando travar ────────────────────────────────────────
+  ─── If you get stuck ─────────────────────────────────────
 
-  Tem gente rodando exatamente este CRM na comunidade, e é lá que saem os
-  avisos de versão nova:
+  Ask other CRM operators for help and find new release announcements in the community:
 
        ${COMUNIDADE_URL}
 

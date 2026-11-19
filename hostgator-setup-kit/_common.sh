@@ -361,12 +361,12 @@ CA_NO_CONTAINER="/etc/deskcomm/ca/supabase-ca.crt"
 ca_do_supabase() {
   local p="${SUPABASE_SSL_ROOT_CERT:-}"
   if [ -z "$p" ]; then
-    printf '%s' "SUPABASE_SSL_ROOT_CERT não está declarada no .env — sem ela o kit não recebe a CA do Supabase. Declare SUPABASE_SSL_ROOT_CERT=/caminho/do/prod-ca-2021.crt (baixe com: curl -fsSL -o /root/certs/prod-ca-2021.crt https://supabase-downloads.s3-ap-southeast-1.amazonaws.com/prod/ssl/prod-ca-2021.crt)" >&2
+    printf '%s' "SUPABASE_SSL_ROOT_CERT isn't declared in .env — without it the kit doesn't receive Supabase's CA. Declare SUPABASE_SSL_ROOT_CERT=/path/to/prod-ca-2021.crt (download it with: curl -fsSL -o /root/certs/prod-ca-2021.crt https://supabase-downloads.s3-ap-southeast-1.amazonaws.com/prod/ssl/prod-ca-2021.crt)" >&2
     return 1
   fi
   case "$p" in /*) ;; *) p="$PWD/$p" ;; esac
   if [ ! -f "$p" ] || [ ! -r "$p" ]; then
-    printf '%s' "SUPABASE_SSL_ROOT_CERT aponta para '$p', e este arquivo não existe (ou não é legível). Corrija o caminho no .env — a CA fica FORA do checkout, e o kit só monta arquivo que existe." >&2
+    printf '%s' "SUPABASE_SSL_ROOT_CERT points to '$p', and this file doesn't exist (or isn't readable). Fix the path in .env — the CA lives OUTSIDE the checkout, and the kit only mounts a file that exists." >&2
     return 1
   fi
   printf '%s' "$p"
@@ -389,7 +389,7 @@ rede_do_supabase_ok() {
 # atualização (que a tela mostra) aponta a causa antes do rollback.
 aviso_rede_do_supabase() {
   if [ -n "${SUPABASE_DOCKER_NETWORK:-}" ] && ! rede_do_supabase_ok; then
-    c_ylw "⚠ SUPABASE_DOCKER_NETWORK=$SUPABASE_DOCKER_NETWORK está no .env, mas essa rede não existe neste servidor (docker network ls). Sigo SEM ligar o CRM à rede do Supabase; se o banco é o supabase-db, o worker não vai achá-lo. Corrija o nome no .env ou suba o Supabase antes de atualizar."
+    c_ylw "⚠ SUPABASE_DOCKER_NETWORK=$SUPABASE_DOCKER_NETWORK is in .env, but that network doesn't exist on this server (docker network ls). I'm continuing WITHOUT connecting the CRM to Supabase's network; if the database is supabase-db, the worker won't find it. Fix the name in .env or start Supabase before updating."
   fi
 }
 
@@ -587,9 +587,9 @@ sincronizar_signup_mode_do_gotrue() {
   [ "$atual" = "$alvo" ] && return 1
   set_env_var "$env_sb" DISABLE_SIGNUP "$alvo"
   if [ "$alvo" = true ]; then
-    c_ylw "Cadastro direto no Supabase: FECHADO (a instalação está em 'só convite'; convites seguem funcionando)."
+    c_ylw "Direct sign-up in Supabase: CLOSED (the installation is 'invite only'; invites keep working)."
   else
-    c_ylw "Cadastro direto no Supabase: ABERTO (acompanha o modo '$modo' da instalação)."
+    c_ylw "Direct sign-up in Supabase: OPEN (follows the installation's '$modo' mode)."
   fi
   return 0
 }
@@ -658,8 +658,8 @@ gravar_modelos_do_gotrue() {  # gravar_modelos_do_gotrue <.env do Supabase> <htt
     valor="${!chave:-}"
     if [ -z "$valor" ]; then
       case "$chave" in
-        *CONFIRMATION) valor="Confirme seu e-mail" ;;
-        *) valor="Redefinir sua senha" ;;
+        *CONFIRMATION) valor="Confirm your email" ;;
+        *) valor="Reset your password" ;;
       esac
     fi
     set_env_var "$env_sb" "$chave" "$valor"
@@ -687,44 +687,42 @@ aviso_do_site_url() {  # aviso_do_site_url <URL do app>
   local dom="${1%/}"
   [ "${SINGLE_SERVER:-0}" = "1" ] && return 0
   printf '\n'
-  c_ylw "  ─── CONFIRA UMA COISA, UMA VEZ SÓ ─────────────────────"
+  c_ylw "  ─── CHECK ONE THING, JUST ONCE ─────────────────────"
   case "${NEXT_PUBLIC_SUPABASE_URL:-}" in
     https://*.supabase.co*|"")
       cat <<AVISO
 
-  Os e-mails de acesso (esqueci minha senha, confirmação de cadastro,
-  aceite de convite) levam para o endereço que estiver em Authentication
-  → URL Configuration, no painel do Supabase. Instalações feitas antes de
-  o instalador perguntar o token do Supabase ficaram com o padrão de
-  projeto novo, \`http://localhost:3000\`, que só existe na máquina de
-  quem desenvolve — e aí ninguém consegue redefinir a própria senha.
+  Password reset, sign-up confirmation, and invitation emails link to the
+  address in Authentication → URL Configuration in the Supabase dashboard.
+  Installations created before the installer asked for a Supabase token kept
+  the new-project default, \`http://localhost:3000\`. That address only works
+  on the developer's machine, so users can't reset their passwords.
 
-  Vale conferir. Se já estiver com os valores abaixo, não há nada a fazer:
+  If these values are already set, no action is needed:
 
        Site URL:       ${dom}
        Redirect URLs:  ${dom}/auth/confirm
 
-  Este aviso não se repete — para o instalador cuidar disso sozinho, rode
-  o update com \`export SUPABASE_ACCESS_TOKEN=sbp_...\` no ambiente.
+  This notice only appears once. To apply these settings automatically, run
+  the updater after setting \`export SUPABASE_ACCESS_TOKEN=sbp_...\`.
 AVISO
       ;;
     *)
       cat <<AVISO
 
-  Os e-mails de acesso (esqueci minha senha, confirmação de cadastro,
-  aceite de convite) levam para o endereço que o seu Supabase tem em
-  SITE_URL. O padrão de um Supabase novo é \`http://localhost:3000\`, que só
-  existe na máquina de quem desenvolve — e aí ninguém consegue redefinir a
-  própria senha.
+  Password reset, sign-up confirmation, and invitation emails link to the
+  address in your Supabase SITE_URL. A fresh Supabase project defaults to
+  \`http://localhost:3000\`, which only works on the developer's machine and
+  prevents users from resetting their passwords.
 
-  Vale conferir no .env do seu Supabase. Se já estiver assim, não há nada a
-  fazer; se mudar, recrie o contêiner auth dele (docker compose up -d auth,
-  na pasta do Supabase — um restart não relê o .env):
+  Check your Supabase .env. If the settings already match, no action is needed.
+  If you change them, recreate the auth container by running
+  docker compose up -d auth in the Supabase directory. A restart won't reload .env:
 
        SITE_URL=${dom}
        ADDITIONAL_REDIRECT_URLS=${dom}/auth/confirm
 
-  Este aviso não se repete.
+  This notice only appears once.
 AVISO
       ;;
   esac
@@ -773,7 +771,7 @@ atualizar_supabase_single_server() {
   # é o corpo NOVO dela que roda já na primeira atualização. Falha aqui é
   # aviso, não saída 1: o CRM segue atualizável.
   if sincronizar_signup_mode_do_gotrue; then
-    dc_supabase up -d --no-deps auth >/dev/null 2>&1 || c_ylw "⚠ Não consegui reiniciar o auth do Supabase com o modo de cadastro (#1653)."
+    dc_supabase up -d --no-deps auth >/dev/null 2>&1 || c_ylw "⚠ I couldn't restart Supabase's auth with the sign-up mode (#1653)."
   fi
   # Pelo mesmo motivo, o SMTP do GoTrue também é sincronizado aqui: a chamada do
   # update.sh roda com o kit ANTIGO, que não conhece a Resend como SMTP. O auth
@@ -782,7 +780,7 @@ atualizar_supabase_single_server() {
   local antes
   antes="$(sort "$dir/.env" | cksum)"
   if sincronizar_smtp_do_gotrue && [ "$(sort "$dir/.env" | cksum)" != "$antes" ]; then
-    dc_supabase up -d --no-deps auth >/dev/null 2>&1 || c_ylw "⚠ Não consegui reiniciar o auth do Supabase com o SMTP do CRM."
+    dc_supabase up -d --no-deps auth >/dev/null 2>&1 || c_ylw "⚠ I couldn't restart Supabase's auth with the CRM's SMTP."
   fi
   return 0
 }
@@ -1208,7 +1206,7 @@ preflight_atualizacao() {  # preflight_atualizacao <versão alvo>
   local versao="${1:-}" veredito pacote_buildx
   versao="${versao#v}"
   if ! com_prazo 30 docker info >/dev/null 2>&1; then
-    printf '%s' "o Docker não respondeu em 30s (daemon parado ou travado — veja 'systemctl status docker' e 'journalctl -u docker -n 100')."
+    printf '%s' "Docker didn't respond within 30s (daemon stopped or stuck — see 'systemctl status docker' and 'journalctl -u docker -n 100')."
     return 1
   fi
   # ── Alteração local que a troca de versão RECUSARIA ────────────────────────
@@ -1254,7 +1252,7 @@ preflight_atualizacao() {  # preflight_atualizacao <versão alvo>
     if ! idx="$(mktemp 2>/dev/null)" || ! copia="$(mktemp -d 2>/dev/null)" \
        || ! (cd "$raiz_git" && cp "$(git rev-parse --git-path index)" "$idx") 2>/dev/null; then
       rm -rf "$idx" "$copia"
-      printf '%s' "não consegui copiar o índice do git de $raiz_git para um arquivo temporário (disco cheio em /tmp?), e sem ele não sei se a troca para a versão $versao passaria por cima de alteração local."
+      printf '%s' "I couldn't copy the git index from $raiz_git to a temporary file (disk full in /tmp?), and without it I don't know whether switching to version $versao would overwrite a local change."
       return 1
     fi
     alterados=""; fora=""; rodadas=0
@@ -1298,10 +1296,10 @@ preflight_atualizacao() {  # preflight_atualizacao <versão alvo>
     fi
     rm -rf "$idx" "$copia"
     if [ -n "$alterados$fora" ]; then
-      saida="a troca para a versão $versao recusaria passar por cima de alterações locais em $raiz_git, e a atualização pararia DEPOIS do backup."
-      [ -z "$alterados" ] || saida="$saida Arquivo(s) alterado(s) aqui que a versão nova troca:$alterados. Guarde o que é seu (cd $raiz_git && git diff HEAD > minhas-mudancas.patch, ou git stash) ou desfaça (git checkout HEAD -- <arquivo>)."
-      [ -z "$fora" ] || saida="$saida Arquivo(s) fora do git que a versão nova traz:$fora. Mova-os para fora de $raiz_git ou apague-os."
-      printf '%s' "$saida"  # o "rode de novo" já vem na moldura do update.sh
+      saida="switching to version $versao would refuse to overwrite local changes in $raiz_git, and the update would stop AFTER the backup."
+      [ -z "$alterados" ] || saida="$saida File(s) changed here that the new version replaces:$alterados. Keep what's yours (cd $raiz_git && git diff HEAD > my-changes.patch, or git stash) or undo it (git checkout HEAD -- <file>)."
+      [ -z "$fora" ] || saida="$saida File(s) outside git that the new version brings:$fora. Move them out of $raiz_git or delete them."
+      printf '%s' "$saida"  # o "run again" já vem na moldura do update.sh
       return 1
     fi
   fi
@@ -1314,17 +1312,17 @@ preflight_atualizacao() {  # preflight_atualizacao <versão alvo>
   # mexer na rede de uma VPS cuja rede está boa.
   if ! com_prazo 20 docker buildx version >/dev/null 2>&1; then
     pacote_buildx="$(pacote_do_buildx)"
-    printf '%s' "o plugin buildx do Docker não está instalado nesta VPS, e é com ele que confiro se a versão $versao está publicada. Instale o pacote $pacote_buildx."
+    printf '%s' "Docker's buildx plugin isn't installed on this VPS, and it's what I use to check whether version $versao is published. Install the $pacote_buildx package."
     return 1
   fi
   veredito="$(veredito_das_imagens_da_release "$versao")"
   case "$veredito" in
     prontas) return 0 ;;
     incompleta)
-      printf '%s' "a versão $versao está INCOMPLETA no registro: uma ou mais das quatro imagens (app, worker, scheduler, voz) ainda não existe — o run de publicação não terminou."
+      printf '%s' "version $versao is INCOMPLETE in the registry: one or more of the four images (app, worker, scheduler, voice) doesn't exist yet — the publishing run didn't finish."
       return 1 ;;
     *)
-      printf '%s' "não consegui falar com o registro de imagens (DNS/rede) para a versão $versao."
+      printf '%s' "I couldn't reach the image registry (DNS/network) for version $versao."
       return 1 ;;
   esac
 }
@@ -1449,7 +1447,7 @@ conferir_config_do_proxy() {
     PROXY_RECUSA=""
     return 0
   fi
-  PROXY_RECUSA="${saida:-(a conferência do Caddy não devolveu mensagem)}"
+  PROXY_RECUSA="${saida:-(Caddy returned no validation message)}"
   return 1
 }
 
@@ -1471,17 +1469,17 @@ subir_o_parque() {
 # conferência aprovou.
 recriar_o_proxy() {
   if [ -n "${PROXY_RECUSA:-}" ]; then
-    c_ylw "⚠ O proxy NÃO foi recriado: a configuração nova não passou na conferência do Caddy."
+    c_ylw "⚠ The proxy was NOT recreated: the new configuration didn't pass Caddy's check."
     c_ylw "  O proxy anterior segue no ar e o CRM continua respondendo. A causa mais comum"
-    c_ylw "  é um arquivo seu em caddy-sites/. O que o Caddy disse:"
+    c_ylw "  it's a file of yours in caddy-sites/. What Caddy said:"
     printf '%s\n' "$PROXY_RECUSA" | tail -n 6 | sed 's/^/    /'
-    c_ylw "  Depois de corrigir, confira: docker compose $(dc_files) run --rm --no-deps caddy caddy validate --config /etc/caddy/Caddyfile"
-    c_ylw "  e só com a conferência limpa aplique: docker compose $(dc_files) up -d --force-recreate caddy"
+    c_ylw "  After fixing it, check: docker compose $(dc_files) run --rm --no-deps caddy caddy validate --config /etc/caddy/Caddyfile"
+    c_ylw "  and only with a clean check apply: docker compose $(dc_files) up -d --force-recreate caddy"
     return 1
   fi
   dc up -d --force-recreate --no-deps caddy >/dev/null 2>&1 \
-    && c_grn "✓ proxy recarregado com a configuração desta versão" \
-    || c_ylw "⚠ não consegui recriar o proxy — rode: docker compose $(dc_files) up -d --force-recreate caddy"
+    && c_grn "✓ proxy reloaded with this version's configuration" \
+    || c_ylw "⚠ I couldn't recreate the proxy — run: docker compose $(dc_files) up -d --force-recreate caddy"
 }
 
 # ── O rollback dos pins de versão (#1955, critério 4) ───────────────────────
@@ -1550,7 +1548,7 @@ restaurar_versao_anterior() {  # → 0 sempre (rollback que falha não mata a vo
     fi
   done
   ROLLBACK_ENV_SNAPSHOT=""
-  UPDATE_ROLLBACK="pins restaurados para a versão anterior"
+  UPDATE_ROLLBACK="pins restored to the previous version"
   return 0
 }
 
@@ -1727,7 +1725,7 @@ diagnostico_de_atualizacao() {
   [ -n "$arq" ] || return 0
   status="${UPDATE_STATUS:-em andamento}"
   if [ "$rc" -ne 0 ] && [ "$status" = "em andamento" ]; then
-    status="FALHA (a execução saiu pelo caminho de erro)"
+    status="FAILURE (the run exited through the error path)"
   elif [ "$rc" -eq 0 ] && [ "$status" = "em andamento" ]; then
     status="concluído"
   fi
@@ -1740,7 +1738,7 @@ diagnostico_de_atualizacao() {
     printf 'etapa:      %s\n' "${UPDATE_ETAPA:-desconhecida}"
     printf 'alvo:       %s\n' "${TARGET_TAG:-—}"
     printf 'instalada:  %s\n' "${CURRENT_TAG:-—}"
-    printf 'rollback:   %s\n' "${UPDATE_ROLLBACK:-não precisou (a atualização não passou da troca de versão)}"
+    printf 'rollback:   %s\n' "${UPDATE_ROLLBACK:-not needed (the update stopped before switching versions)}"
     printf 'containers:\n'
     # shellcheck disable=SC2046
     # Com prazo: este bloco roda no gatilho de SAÍDA, inclusive quando o
@@ -2033,18 +2031,18 @@ relatar_saude_do_app() {
   status="${status%$'\r'}"
   case "$status" in
     healthy)
-      c_grn "✓ app saudável (status geral: healthy)"
+      c_grn "✓ app healthy (overall status: healthy)"
       return 0 ;;
     degraded)
-      c_ylw "⚠ app DEGRADADO (status geral: degraded) — algum subsistema não está funcionando;"
-      c_ylw "  o JSON acima diz qual. Isto NÃO é 'saudável'."
+      c_ylw "⚠ app DEGRADED (overall status: degraded) — some subsystem isn't working;"
+      c_ylw "  the JSON above says which. This is NOT 'healthy'."
       return 1 ;;
     unhealthy)
-      c_red "⛔ app NÃO está saudável (status geral: unhealthy) — algum subsistema está fora;"
+      c_red "⛔ app is NOT healthy (overall status: unhealthy) — some subsystem is down;"
       c_red "  o JSON acima diz qual. Logs: docker compose logs --tail=50 app worker"
       return 1 ;;
     *)
-      c_red "⛔ não deu para saber a saúde do app (status geral: ${status:-vazio})."
+      c_red "⛔ couldn't determine the app's health (overall status: ${status:-empty})."
       if [ -n "$corpo" ]; then
         c_dim "  resposta: ${corpo:0:200}"
       fi
@@ -2362,7 +2360,7 @@ url_tls_verificada() {  # url_tls_verificada <connection string> → string com 
 tls_do_banco() {
   local caminho=""
   if [ -z "${SUPABASE_DB_ADMIN_URL:-}${SUPABASE_DB_URL:-}" ]; then
-    printf '%s' "Sem SUPABASE_DB_URL no .env não há connection string para testar — rode o install.sh."
+    printf '%s' "Without SUPABASE_DB_URL in .env there's no connection string to test — run install.sh."
     return 1
   fi
   if ! caminho="$(ca_do_supabase 2>&1)"; then
@@ -2452,7 +2450,7 @@ reaplicar_baseline() {
     if [ "$rc" -ne 0 ]; then
       causa="$(printf '%s\n' "$raw" | awk 'NF && !/^[[:space:]]/ { l = $0 } END { print l }')"
       BASELINE_INESPERADO="$(printf '%s\n' "$BASELINE_INESPERADO" \
-        "a aplicação não chegou ao fim do arquivo (o psql saiu com código $rc): $causa" | sed '/^$/d')"
+        "the application didn't reach the end of the file (psql exited with code $rc): $causa" | sed '/^$/d')"
     fi
     if [ -z "$BASELINE_INESPERADO" ]; then
       # Fechou: em qual passada, e quantas retentativas custou até aqui.
@@ -2566,7 +2564,7 @@ ultima_versao_publicada() {
   # ACIMA do release final quando `versionsort.suffix` não está configurado, e
   # uma instalação nova nasceria num release candidate sem ninguém pedir.
   ref="$(git ls-remote --tags --refs --sort=-v:refname "$url" 'v*' 2>/dev/null \
-        | awk '{print $2}' | grep -v -- '-' | head -1)" || return 0
+        | awk '{print $2}' | grep -v -- '-' | sed -n '1p')" || return 0
   [ -n "$ref" ] || return 0
   printf '%s' "${ref#refs/tags/v}"
 }

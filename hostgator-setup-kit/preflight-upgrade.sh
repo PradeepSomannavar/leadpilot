@@ -10,20 +10,20 @@ while [ "$#" -gt 0 ]; do
   case "$1" in
     --installation|--to)
       option="$1"; shift
-      [ "$#" -gt 0 ] || { printf 'Falta valor para %s\n' "$option" >&2; exit 2; }
+      [ "$#" -gt 0 ] || { printf 'Missing value for %s\n' "$option" >&2; exit 2; }
       if [ "$option" = --installation ]; then INSTALLATION="$1"; else TARGET_TAG="$1"; fi ;;
-    *) printf 'Opção desconhecida: %s\n' "$1" >&2; exit 2 ;;
+    *) printf 'Unknown option: %s\n' "$1" >&2; exit 2 ;;
   esac
   shift
 done
 
 [ -n "$INSTALLATION" ] && [ -n "$TARGET_TAG" ] || {
-  printf 'Uso: bash hostgator-setup-kit/preflight-upgrade.sh --installation <pasta> --to vX.Y.Z\n' >&2
+  printf 'Usage: bash hostgator-setup-kit/preflight-upgrade.sh --installation <directory> --to vX.Y.Z\n' >&2
   exit 2
 }
 INSTALLATION="$(readlink -f -- "$INSTALLATION")" || exit 2
 [ -d "$INSTALLATION" ] && [ -f "$INSTALLATION/docker-compose.prod.yml" ] && [ -f "$INSTALLATION/.env" ] || {
-  printf 'Instalação não encontrada (compose e .env necessários): %s\n' "$INSTALLATION" >&2
+  printf 'Installation not found (Compose and .env files are required): %s\n' "$INSTALLATION" >&2
   exit 2
 }
 
@@ -31,12 +31,12 @@ INSTALLATION="$(readlink -f -- "$INSTALLATION")" || exit 2
 # processo isolado e não imprime nem registra nenhuma credencial.
 load_env "$INSTALLATION/.env"
 PLATAFORMA="$(plataforma_oci_do_host "$(uname -m 2>/dev/null || true)")" || {
-  printf 'Sem imagem nativa para este host; o pré-voo não pode aprovar a atualização.\n' >&2
+  printf 'No native image for this host; the preflight check cannot approve the update.\n' >&2
   exit 1
 }
 preflight_plataforma_atualizacao "$TARGET_TAG" "$PLATAFORMA" || {
-  printf 'Atualização recusada antes de qualquer escrita. Não rode o updater antigo para este alvo.\n' >&2
+  printf 'Update refused before any changes were made. Do not run the old updater for this target.\n' >&2
   exit 1
 }
-printf 'Pré-voo OK: %s oferece %s nas quatro imagens do CRM e na WAHA efetiva.\n' "$TARGET_TAG" "$PLATAFORMA"
-printf 'Nenhum arquivo, contêiner ou banco foi alterado. Rode o updater existente com --to %s.\n' "$TARGET_TAG"
+printf 'Preflight passed: %s supports %s in all four CRM images and in the selected WAHA image.\n' "$TARGET_TAG" "$PLATAFORMA"
+printf 'No files, containers, or databases were changed. Run the existing updater with --to %s.\n' "$TARGET_TAG"

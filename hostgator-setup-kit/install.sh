@@ -101,12 +101,12 @@ CA_NO_CONTAINER="/etc/deskcomm/ca/supabase-ca.crt"
 ca_do_supabase() {
   local p="${SUPABASE_SSL_ROOT_CERT:-}"
   if [ -z "$p" ]; then
-    printf '%s' "SUPABASE_SSL_ROOT_CERT não está declarada no .env — sem ela o kit não recebe a CA do Supabase. Declare SUPABASE_SSL_ROOT_CERT=/caminho/do/prod-ca-2021.crt (baixe com: curl -fsSL -o /root/certs/prod-ca-2021.crt https://supabase-downloads.s3-ap-southeast-1.amazonaws.com/prod/ssl/prod-ca-2021.crt)" >&2
+    printf '%s' "SUPABASE_SSL_ROOT_CERT isn't declared in .env — without it the kit doesn't receive Supabase's CA. Declare SUPABASE_SSL_ROOT_CERT=/path/to/prod-ca-2021.crt (download it with: curl -fsSL -o /root/certs/prod-ca-2021.crt https://supabase-downloads.s3-ap-southeast-1.amazonaws.com/prod/ssl/prod-ca-2021.crt)" >&2
     return 1
   fi
   case "$p" in /*) ;; *) p="$PWD/$p" ;; esac
   if [ ! -f "$p" ] || [ ! -r "$p" ]; then
-    printf '%s' "SUPABASE_SSL_ROOT_CERT aponta para '$p', e este arquivo não existe (ou não é legível). Corrija o caminho no .env — a CA fica FORA do checkout, e o kit só monta arquivo que existe." >&2
+    printf '%s' "SUPABASE_SSL_ROOT_CERT points to '$p', and this file doesn't exist (or isn't readable). Fix the path in .env — the CA lives OUTSIDE the checkout, and the kit only mounts a file that exists." >&2
     return 1
   fi
   printf '%s' "$p"
@@ -315,11 +315,11 @@ v_hex() {
 # Aceita o código e o número da opção, porque quem lê "1) Português" digita "1".
 v_locale() {
   case "$1" in
-    ''|pt-BR|es) return 0;;
+    ''|en|pt-BR|es) return 0;;
     1) return 0;;
     2) return 0;;
   esac
-  echo "$(t "Escolha 1 (Português) ou 2 (Español) — ou Enter para Português")"
+  echo "Enter en for English, or press Enter to use the default."
   return 1
 }
 
@@ -575,7 +575,7 @@ ask_one() {
         die "$(t "A entrada terminou antes de eu receber {1}. Rode o instalador num terminal interativo." "$var")"
       fi
     fi
-    [ "$input" = "voltar" ] && return 2
+    case "$input" in back|voltar) return 2;; esac
     input="${input:-$default}"
     if [ -z "$input" ]; then
       [ -n "$optional" ] && { printf -v "$var" '%s' ""; return 0; }
@@ -959,7 +959,7 @@ if ! command -v docker >/dev/null 2>&1; then
   instalar=1
   if [ "$NONINTERACTIVE" = 0 ]; then
     read -r -p "$(t "  Posso instalar agora? (S/n) ")" r
-    case "${r:-S}" in [Nn]*) instalar=0;; esac
+    case "${r:-Y}" in [Nn]*) instalar=0;; esac
   fi
   if [ "$instalar" = 1 ]; then
     c_dim "$(t "  Instalando (get.docker.com — o instalador oficial). Leva 1-2 minutos…")"
@@ -1476,11 +1476,11 @@ FIELDS=(
   ${CAMPO_OPENAI_EXTRA:+"$CAMPO_OPENAI_EXTRA"}
   "OWNER_EMAIL|E-mail do primeiro admin (dono)||v_email||"
   "OWNER_PASSWORD|Senha do primeiro admin (mínimo 8 caracteres)||v_password|secret|"
-  "APP_NAME|Nome que aparece na interface (Enter para o padrão)|DeskcommCRM|||"
+  "APP_NAME|Nome que aparece na interface (Enter para o padrão)|LeadPilot CRM|||"
   # Idioma da instalação. Fica JUNTO do nome do produto de propósito: as duas
   # perguntas são "como o sistema se apresenta", e separá-las faria a segunda
   # parecer configuração técnica.
-  "APP_LOCALE|Idioma do sistema — 1) Português  2) Español (Enter = Português)|1|v_locale||"
+  "APP_LOCALE|Idioma do sistema — 1) Português  2) Español (Enter = Português)|en|v_locale||"
   # Sem default, e `opcional`: em `--yes` o `ask_one` devolve 0 sem associar a
   # variável (campo sem default e sem `opcional` morre em `die`), e o `envq` lá
   # embaixo usa `${APP_ACCENT_HEX:-}`. Enter = a cor do produto, que é o
@@ -1849,10 +1849,7 @@ esac
   # Normaliza a escolha do idioma ANTES de gravar: o campo aceita "1"/"2"
   # porque é o que se digita lendo um menu numerado, mas quem lê o `.env` — o
   # bootstrap, o SQL abaixo, um operador conferindo — precisa do código.
-  case "${APP_LOCALE:-}" in
-    2|es) APP_LOCALE="es";;
-    *)    APP_LOCALE="pt-BR";;
-  esac
+  APP_LOCALE=en
   envq APP_NAME "$APP_NAME"
   envq APP_LOCALE "$APP_LOCALE"
   # Idioma da CLI (t()/_i18n.sh) — distinto de APP_LOCALE, que é o idioma da
@@ -2036,10 +2033,10 @@ else
     printf '%s\n'     "$(t "  Enter = conferir de novo")"
     printf '%s\n'     "$(t "  c     = continuar assim mesmo (o site sobe sem cadeado até o DNS valer)")"
     printf '%s\n'     "$(t "  s     = sair e voltar depois (o que você já respondeu fica guardado)")"
-    if ! read -r -p "  > " a; then a="s"; fi
+    if ! read -r -p "  > " a; then a="q"; fi
     case "$(printf '%s' "$a" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')" in
       c|continuar) c_ylw "$(t "  Seguindo sem o DNS pronto — lembre de apontar o A-record.")"; break;;
-      s|sair|salir|n|nao|no) die "$(t "Ajuste o A-record de {1} para {2} e rode o instalador de novo." "$DOMAIN" "${public_ip:-$(t "o IP deste servidor")}")";;
+      q|quit|s|sair|salir|n|nao|no) die "$(t "Ajuste o A-record de {1} para {2} e rode o instalador de novo." "$DOMAIN" "${public_ip:-$(t "o IP deste servidor")}")";;
       *)
         resolved="$(getent ahosts "$DOMAIN" 2>/dev/null | awk '{print $1}' | sort -u | tr '\n' ' ' || echo '')"
         if [ -n "$public_ip" ] && case " $resolved " in *" $public_ip "*) true;; *) false;; esac; then
@@ -2250,7 +2247,7 @@ $(c_ylw "  ─── $(t "A IA ainda não atende — falta cadastrar a chave") �
 
   $(t "Quando tiver a chave da {1}, cadastre em:" "$rotulo")
 
-      IA › Credenciais
+      AI › Credentials
 
   $(t "A chave fica CIFRADA no banco — não precisa mexer no .env nem reiniciar nada.")
 PEND
@@ -2315,7 +2312,7 @@ curl -fsS -X POST "${SUPABASE_INTERNAL_URL:-${NEXT_PUBLIC_SUPABASE_URL}}/auth/v1
   -H "apikey: ${SUPABASE_SERVICE_ROLE_KEY}" \
   -H "Authorization: Bearer ${SUPABASE_SERVICE_ROLE_KEY}" \
   -H "Content-Type: application/json" \
-  -d "{\"email\":\"${OWNER_EMAIL}\",\"password\":\"${OWNER_PASSWORD}\",\"email_confirm\":true,\"user_metadata\":{\"locale\":\"${APP_LOCALE:-pt-BR}\"}}" \
+  -d "{\"email\":\"${OWNER_EMAIL}\",\"password\":\"${OWNER_PASSWORD}\",\"email_confirm\":true,\"user_metadata\":{\"locale\":\"${APP_LOCALE:-en}\"}}" \
   >/dev/null 2>&1 || true
 
 # 2) Resolve o id direto do auth.users e cria org + membership + platform_admin.
@@ -2340,7 +2337,7 @@ begin
     -- própria cai neste valor, então gravar só no dono entregaria o sistema em
     -- português para todo mundo que ele convidasse numa instalação em espanhol.
     insert into public.organizations (slug, display_name, legal_name, locale, created_by)
-    values ('minha-empresa','Minha Empresa','Minha Empresa','${APP_LOCALE:-pt-BR}', v_uid)
+    values ('minha-empresa','Minha Empresa','Minha Empresa','${APP_LOCALE:-en}', v_uid)
     returning id into v_org;
   else
     -- Re-execução do instalador com outra resposta: quem rodou de novo para
@@ -2348,7 +2345,7 @@ begin
     -- estiver no padrão — se alguém já escolheu pela tela, a escolha dela vale
     -- mais que uma resposta repetida no terminal.
     update public.organizations
-       set locale = '${APP_LOCALE:-pt-BR}'
+       set locale = '${APP_LOCALE:-en}'
      where id = v_org and coalesce(locale, 'pt-BR') = 'pt-BR';
   end if;
   -- O provedor que a pessoa ESCOLHEU passa a valer no banco. O trigger
@@ -2357,7 +2354,7 @@ begin
   -- ele pergunta qual IA vai atender, ignorar a resposta significava: quem
   -- escolhe OpenRouter instala, cadastra a chave, e todo caminho que passa
   -- pelo agent-engine resolve 'anthropic' — sem chave da Anthropic, erro de
-  -- "IA não configurada" em tudo, mandando cadastrar a chave que ele decidiu
+  -- "AI not set up" em tudo, mandando cadastrar a chave que ele decidiu
   -- não usar.
   --
   -- O par vai INTEIRO: o trigger semeia provider E default_model da Anthropic

@@ -138,10 +138,21 @@ describe("mensagemParaOperador — os códigos conhecidos", () => {
 });
 
 describe("mensagemParaOperador — idioma", () => {
-
+  it("a restrição de cor e o erro genérico chegam em inglês", () => {
+    expect(mensagemParaOperador(CRU, "en")).toBe("The brand color must be a six-digit hexadecimal, like #1a2b3c.");
+    expect(mensagemParaOperador({ code: "XX000" }, "en")).toBe("Couldn't save. Try again.");
+  });
 });
 
 describe("as frases moram no dicionário (cerca de i18n)", () => {
+  it("cada mensagem conhecida tem texto e pontuação próprios para exibição", () => {
+    const frases = Object.values(FRASES);
+    expect(frases.length).toBeGreaterThan(1);
+    for (const frase of frases) {
+      expect(frase).toMatch(/^[A-Z].*[.!?]$/);
+      naoVaza(frase, CRU);
+    }
+  });
 });
 
 describe("respostaParaOperador — o cru vai para o log, e só para lá", () => {

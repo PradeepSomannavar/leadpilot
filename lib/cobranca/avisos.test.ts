@@ -52,13 +52,13 @@ describe("textoDoAviso", () => {
     expect(doTrial).toContain("free trial");
     expect(doTrial).toContain("Subscribe in Plan and billing before the suspension date to keep the account active.");
     expect(doTrial).not.toContain("Pay through the link to avoid it.");
-    expect(doAtraso).toContain("Pague pelo link");
+    expect(doAtraso).toContain("Pay through the link to avoid it.");
     expect(doAtraso).not.toContain("free trial");
 
     // Na suspensão a diferença é ainda maior: não há pagamento pendente para
     // esperar, então a conta volta a funcionar quando ele ASSINA.
-    expect(textoDoAviso("suspensa", { ...base, origem: "teste" }).corpo).toContain("Assine em Plano e cobrança para reativar");
-    expect(textoDoAviso("suspensa", { ...base, origem: "atraso" }).corpo).toContain("assim que o pagamento for confirmado");
+    expect(textoDoAviso("suspensa", { ...base, origem: "teste" }).corpo).toContain("Subscribe in Plan and billing to reactivate");
+    expect(textoDoAviso("suspensa", { ...base, origem: "atraso" }).corpo).toContain("as soon as the payment is confirmed");
   });
 
 });

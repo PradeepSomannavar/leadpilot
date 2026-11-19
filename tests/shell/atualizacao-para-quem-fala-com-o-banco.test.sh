@@ -264,7 +264,7 @@ case "$saida_volta" in
   *) nao "grita nomeando a peca" "menciona peca-fantasma" "$saida_volta" ;;
 esac
 case "$saida_volta" in
-  *NAO\ VOLTARAM*|*nao\ voltaram*|*NÃO\ VOLTARAM*) ok "e diz que elas nao voltaram" ;;
+  *"DATABASE PARTS DIDN'T COME BACK after the update"*) ok "e diz que elas nao voltaram" ;;
   *) nao "diz que nao voltaram" "texto de alarme" "$saida_volta" ;;
 esac
 grep -qE "^start peca-fantasma$" "$diario" && grep -c "^start peca-fantasma$" "$diario" >/dev/null   && [ "$(grep -c "^start peca-fantasma$" "$diario")" -ge 2 ]   && ok "tenta de novo antes de desistir"   || nao "tenta de novo" "2 tentativas de start" "$(grep -c "^start peca-fantasma$" "$diario") tentativa(s)"
@@ -311,8 +311,8 @@ echo "caso 18 — o banco RELIGA logo depois do banco, nao no fim do script"
 UP="$(cat "$RAIZ/hostgator-setup-kit/update.sh")"
 declare -F religar_o_supabase >/dev/null 2>&1   && ok "religar_o_supabase esta declarada"   || nao "religar_o_supabase existe" "declarada em _common.sh" "ausente"
 
-pos_religa="$(printf '%s' "$UP" | grep -n "religar_o_supabase" | head -1 | cut -d: -f1)"
-pos_app="$(printf '%s' "$UP" | grep -n "Baixando a versao nova do app\|Baixando a versão nova do app" | head -1 | cut -d: -f1)"
+pos_religa="$(grep -nm1 -E '^[[:space:]]*religar_o_supabase[[:space:]]*$' <<<"$UP" | cut -d: -f1)"
+pos_app="$(grep -nm1 -F "step \"Downloading the app's new version and restarting\"" <<<"$UP" | cut -d: -f1)"
 if [ -n "$pos_religa" ] && [ -n "$pos_app" ] && [ "$pos_religa" -lt "$pos_app" ]; then
   ok "religa ANTES de baixar a imagem nova"
 else

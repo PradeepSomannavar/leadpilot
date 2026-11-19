@@ -121,7 +121,7 @@ const CONSTRUTORES_POR_URL: ReadonlyArray<readonly [string, string]> = [
   [".webnode.com.br", "Webnode"],
   ["canva.site", "Canva"],
   [".my.canva.site", "Canva"],
-  [".wordpress.com", "Free WordPress.com"],
+  [".wordpress.com", "WordPress.com (free)"],
   [".site123.me", "SITE123"],
   [".lojaintegrada.com.br", "Loja Integrada"],
   [".comercioplus.com.br", "Comércio Plus"],

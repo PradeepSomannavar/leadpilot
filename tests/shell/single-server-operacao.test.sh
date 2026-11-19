@@ -161,7 +161,7 @@ chmod +x "$WORK/gzip-quebrado/gzip"
 rm -f "$APROJ"/backups/db-*.sql.gz
 (cd "$APROJ" && PATH="$WORK/gzip-quebrado:$PATH" bash "$KIT_DIR/backup.sh") > "$WORK/bk-corrompido.out" 2>&1; rc=$?
 check "dump corrompido reprova o backup" test "$rc" -ne 0
-check "e diz que o dump saiu corrompido" contem "$WORK/bk-corrompido.out" "saiu corrompido"
+check "e diz que o dump saiu corrompido" contem "$WORK/bk-corrompido.out" "the database dump came out corrupted"
 check "e não deixa o arquivo corrompido para ninguém confiar nele" \
   bash -c "! ls '$APROJ'/backups/db-*.sql.gz >/dev/null 2>&1"
 
@@ -181,7 +181,7 @@ G
 chmod +x "$WORK/gzip-falha/gzip"
 (cd "$APROJ" && PATH="$WORK/gzip-falha:$PATH" bash "$KIT_DIR/backup.sh") > "$WORK/bk-pipe-falhou.out" 2>&1; rc=$?
 check "pipe do dump que falha reprova o backup" test "$rc" -ne 0
-check "e diz que o dump falhou no meio" contem "$WORK/bk-pipe-falhou.out" "falhou no meio"
+check "e diz que o dump falhou no meio" contem "$WORK/bk-pipe-falhou.out" "the database dump failed halfway"
 check "e não deixa o arquivo cortado (nem o .parcial) na pasta" \
   bash -c "! ls '$APROJ'/backups/db-*.sql.gz >/dev/null 2>&1 && ! ls '$APROJ'/backups/.db-*.parcial >/dev/null 2>&1"
 dump_de_mentira "$APROJ/backups/db-20260922-030000.sql.gz"
@@ -286,8 +286,8 @@ rm -f "$PROJ"/backups/storage-*.tgz
 : > "$LOG"
 (cd "$PROJ" && STORAGE_FALHA=1 bash "$KIT_DIR/backup.sh") > "$WORK/bk.out" 2>&1; rc=$?
 check "falha nos anexos REPROVA o backup (não sai 'concluído')" test "$rc" -ne 0
-check "a falha diz que o backup está incompleto" grep -q "NÃO está completo" "$WORK/bk.out"
-check "e não imprime 'backup concluído'" bash -c '! grep -q "backup concluído" "$1"' _ "$WORK/bk.out"
+check "a falha diz que o backup está incompleto" contem "$WORK/bk.out" "this backup is NOT complete"
+check "e não imprime 'backup concluído'" nao_contem "$WORK/bk.out" "✓ backup completed"
 check "e não deixa o arquivo cortado dos anexos (nem o .parcial) na pasta" \
   bash -c '! ls "$1"/backups/storage-*.tgz >/dev/null 2>&1 && ! ls "$1"/backups/.storage-*.parcial >/dev/null 2>&1' _ "$PROJ"
 
@@ -299,8 +299,8 @@ check "restore.sh single-server termina bem" test "$rc" -eq 0
 check "restore.sh devolve os anexos ao Storage" contem "$LOG" "-v $SB/volumes/storage:/data "
 check "restore.sh usa o arquivo PAR do dump" contem "$LOG" 'tar xzf /in/storage-20260922-030000.tgz'
 rm -f "$PROJ/backups/storage-20260922-030000.tgz"
-(cd "$PROJ" && printf 'RESTAURAR\n' | bash "$KIT_DIR/restore.sh" backups/db-20260922-030000.sql.gz) > "$WORK/rs.out" 2>&1
-check "sem o arquivo dos anexos, o restore DIZ que eles não voltaram" grep -q "os ANEXOS não" "$WORK/rs.out"
+(cd "$PROJ" && printf 'RESTORE\n' | bash "$KIT_DIR/restore.sh" backups/db-20260922-030000.sql.gz) > "$WORK/rs.out" 2>&1
+check "sem o arquivo dos anexos, o restore DIZ que eles não voltaram" contem "$WORK/rs.out" "the database came back, the ATTACHMENTS didn't"
 
 # ════════════════════════════════════════════════════════════════════════════
 echo "(c) o GoTrue manda e-mail pelo SMTP do CRM:"
@@ -415,7 +415,7 @@ touch "$FLAGS/upstream-falha"
 saida="$(atualiza)"; rc=$?
 rm -f "$FLAGS/upstream-falha"
 check "update oficial falhou: o CRM segue atualizando (rc=0)" test "$rc" -eq 0
-check "e diz que o Supabase ficou na versão de antes" grep -q "segue na versão self-hosted/v0.8.0" <<<"$saida"
+check "e diz que o Supabase ficou na versão de antes" grep -qF "stays on version self-hosted/v0.8.0" <<<"$saida"
 
 : > "$LOG"
 touch "$FLAGS/compose-falha"
@@ -473,7 +473,7 @@ echo "update.sh chama tudo isso no lugar certo:"
 U="$KIT_DIR/update.sh"
 l_guarda="$(grep -n 'recusar_supabase_de_outra_arvore ||' "$U" | cut -d: -f1)"
 l_smtp="$(grep -n 'if sincronizar_smtp_do_gotrue' "$U" | cut -d: -f1)"
-l_procura="$(grep -n 'step "Procurando atualizações"' "$U" | cut -d: -f1)"
+l_procura="$(grep -nFx 'step "Looking for updates"' "$U" | cut -d: -f1)"
 l_resource="$(grep -n '^source "$KIT_DIR/_common.sh"' "$U" | tail -1 | cut -d: -f1)"
 l_atualiza="$(grep -n 'atualizar_supabase_single_server ||' "$U" | cut -d: -f1)"
 l_banco="$(grep -n '^  manutencao_sobe' "$U" | head -1 | cut -d: -f1)"
@@ -496,13 +496,13 @@ echo "o aviso de SMTP do update.sh manda configurar e atualizar, e diz por quê 
 AVISO_SMTP="$WORK/aviso-smtp.txt"
 awk '/^  if sincronizar_smtp_do_gotrue; then$/{f=1} f{print} f&&/^  fi$/{exit}' "$U" > "$AVISO_SMTP"
 check "achei o bloco do aviso — sem ele os casos abaixo medem nada" test -s "$AVISO_SMTP"
-check "o aviso diz para configurar em /admin/email" contem "$AVISO_SMTP" "Configure em /admin/email"
-check "e manda rodar o update.sh de novo" contem "$AVISO_SMTP" "rode bash hostgator-setup-kit/update.sh de novo"
-check "e diz o porquê: é ele que leva o SMTP ao login" contem "$AVISO_SMTP" "é ele que leva o SMTP ao serviço de login"
+check "o aviso diz para configurar em /admin/email" contem "$AVISO_SMTP" "Set it up in /admin/email"
+check "e manda rodar o update.sh de novo" contem "$AVISO_SMTP" "run bash hostgator-setup-kit/update.sh again"
+check "e diz o porquê: é ele que leva o SMTP ao login" contem "$AVISO_SMTP" "carries the SMTP to the login service"
 # Só a frase impressa: o comentário do bloco cita o painel para explicar a ausência.
-grep 'c_ylw "⚠ Sem SMTP' "$AVISO_SMTP" > "$WORK/aviso-smtp-frase.txt"
+grep -F 'c_ylw "⚠ No SMTP in the CRM:' "$AVISO_SMTP" > "$WORK/aviso-smtp-frase.txt"
 check "achei a frase impressa do aviso" test -s "$WORK/aviso-smtp-frase.txt"
-check "e não manda para o painel de Atualização, cujo botão só aparece com versão nova" nao_contem "$WORK/aviso-smtp-frase.txt" "painel"
+check "e não manda para o painel de Atualização, cujo botão só aparece com versão nova" nao_contem "$WORK/aviso-smtp-frase.txt" "update panel"
 
 # #2755 — a MESMA correção da saída do update.sh chega à tela final do
 # instalador. Lá a frase era "Configure em /admin/email e rode: bash
@@ -515,10 +515,10 @@ echo "a tela final do instalador diz por que rodar o update.sh (#2755):"
 AVISO_INSTALL="$WORK/aviso-smtp-install.txt"
 awk '/^if sincronizar_smtp_do_gotrue; then$/{f=1} f{print} f&&/^fi$/{exit}' "$S" > "$AVISO_INSTALL"
 check "achei o bloco do aviso do instalador — sem ele os casos abaixo medem nada" test -s "$AVISO_INSTALL"
-check "o aviso diz para configurar em /admin/email" contem "$AVISO_INSTALL" "Configure em /admin/email"
-check "e manda rodar o update.sh" contem "$AVISO_INSTALL" "rode bash hostgator-setup-kit/update.sh"
-check "e diz o porquê: é ele que leva o SMTP ao serviço de login" contem "$AVISO_INSTALL" "leva o SMTP ao servico de login"
-check "a frase antiga, que mandava rodar sem motivo, sumiu" nao_contem "$AVISO_INSTALL" "rode: bash hostgator-setup-kit/update.sh"
+check "o aviso diz para configurar em /admin/email" contem "$AVISO_INSTALL" "Configure SMTP at /admin/email"
+check "e manda rodar o update.sh" contem "$AVISO_INSTALL" "run bash hostgator-setup-kit/update.sh"
+check "e diz o porquê: é ele que leva o SMTP ao serviço de login" contem "$AVISO_INSTALL" "to apply it to the login service"
+check "a frase antiga, que mandava rodar sem motivo, sumiu" nao_contem "$AVISO_INSTALL" "run: bash hostgator-setup-kit/update.sh"
 
 [ "$FAILS" -eq 0 ] || { echo "✖ $FAILS falha(s)" >&2; exit 1; }
 echo 'ok: single-server não colide, faz backup dos anexos, manda e-mail e atualiza o Supabase'

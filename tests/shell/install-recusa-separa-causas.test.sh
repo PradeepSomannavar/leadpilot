@@ -168,13 +168,13 @@ echo "── 1. SEM BUILDX: a recusa cita o buildx — e NÃO culpa o registro"
 rodar sem_buildx SEM_BUILDX=1 UP_D_FORA=1
 check "saiu com 1 (a instalação para e o autômato sabe que não terminou)" [ "$RC" -eq 1 ]
 check "cita o diagnóstico certo: 'plugin buildx do Docker não está instalado'" \
-  grep -q 'plugin buildx do Docker não está instalado' "$OUT"
+  grep -qF "Docker's buildx plugin isn't installed on this VPS" "$OUT"
 check "e ensina o pacote que ESTA VPS tem (docker-buildx, o nome do Ubuntu — #2754)" \
-  grep -q 'Instale o pacote docker-buildx e rode' "$OUT"
+  grep -qF 'Install the docker-buildx package and run this install.sh again' "$OUT"
 check "e NÃO manda instalar docker-buildx-plugin, que o apt do Ubuntu não acha" \
   bash -c "! grep -q 'docker-buildx-plugin' '$OUT'"
 check "NÃO culpa o registro (o defeito da #2648: o veredito único punha os dois no mesmo balde)" \
-  bash -c "! grep -q 'o registro de imagens não respondeu' '$OUT'"
+  bash -c '! grep -qF "$1" "$2"' _ "the image registry didn't respond for version" "$OUT"
 check "não constrói: o overlay docker-compose.build.yml nunca é chamado" \
   eval '! construiu'
 
@@ -183,9 +183,9 @@ echo "── 2. REGISTRO FORA (com buildx): a recusa cita o registro — e NÃO 
 rodar registro_fora REGISTRO_FORA=1 UP_D_FORA=1
 check "saiu com 1" [ "$RC" -eq 1 ]
 check "cita o diagnóstico certo: 'o registro de imagens não respondeu'" \
-  grep -q 'o registro de imagens não respondeu' "$OUT"
+  grep -qF "the image registry didn't respond for version" "$OUT"
 check "NÃO culpa o buildx (esta VPS tem o plugin)" \
-  bash -c "! grep -q 'plugin buildx' '$OUT'"
+  bash -c '! grep -qF "$1" "$2"' _ "Docker's buildx plugin isn't installed" "$OUT"
 check "não constrói" eval '! construiu'
 
 echo
@@ -193,9 +193,9 @@ echo "── 3. PROIBIÇÃO EXPLÍCITA: DESKCOMM_BUILD_LOCAL=0 → a recusa diz 
 rodar proibido DESKCOMM_BUILD_LOCAL=0 UP_D_FORA=1
 check "saiu com 1" [ "$RC" -eq 1 ]
 check "diz que a proibição veio do ambiente, não do registro" \
-  grep -q 'desligada por você mesmo' "$OUT"
+  grep -qF 'you turned off local building yourself in this run (DESKCOMM_BUILD_LOCAL=0)' "$OUT"
 check "NÃO culpa o registro (a sonda nem precisou rodar)" \
-  bash -c "! grep -q 'o registro de imagens não respondeu' '$OUT'"
+  bash -c '! grep -qF "$1" "$2"' _ "the image registry didn't respond for version" "$OUT"
 check "não constrói" eval '! construiu'
 
 echo
@@ -205,7 +205,8 @@ check "o pedido humano abre o portão: o overlay docker-compose.build.yml foi ch
   grep -q 'docker-compose.build.yml' "$DOCKERLOG"
 check "terminou com 0" [ "$RC" -eq 0 ]
 check "e a recusa de buildx/registro nunca aparece" \
-  bash -c "! grep -q 'plugin buildx\|o registro de imagens não respondeu' '$OUT'"
+  bash -c '! grep -qF -e "$1" -e "$2" "$3"' _ \
+    "Docker's buildx plugin isn't installed" "the image registry didn't respond for version" "$OUT"
 
 echo
 echo "── 5. A ordem no arquivo: o portão decide e o motivo é consultado DENTRO do bloco dele"

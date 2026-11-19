@@ -27,7 +27,7 @@ cabecalho="${2:-}"
 projeto="${3:-}"
 
 if [ -z "$url" ] || [ -z "$cabecalho" ]; then
-  echo "drain-watchdog: falta a URL ou o arquivo do segredo — não disparei o dreno." >&2
+  echo "drain-watchdog: the URL or the secret file is missing — I didn't trigger the drain." >&2
   exit 2
 fi
 

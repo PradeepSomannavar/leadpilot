@@ -127,7 +127,7 @@ STUB
 rm -rf "$PROJ/backups"; mkdir -p "$PROJ/backups"
 ( cd "$PROJ" && PATH="$WORK/bin-chmod:$PATH" bash "$KIT_DIR/backup.sh" ) > "$WORK/saida-chmod.txt" 2>&1; rc=$?
 check "o backup termina bem" test "$rc" -eq 0
-check "e avisa que a pasta ficou como estava" grep -q "não consegui fechar a pasta" "$WORK/saida-chmod.txt"
+check "e avisa que a pasta ficou como estava" grep -qF "the folder stayed as it was" "$WORK/saida-chmod.txt"
 arq="$(ls "$PROJ"/backups/waha-*.tgz 2>/dev/null | head -1 || true)"
 if [ -n "$arq" ]; then check "a sessão do WhatsApp sai 600 mesmo assim" modo_e "$arq" 600; else check "waha-*.tgz existe" false; fi
 
@@ -143,8 +143,8 @@ rmdir "$STORAGE_DIR"
 check 'Storage ausente: o backup sai com erro' test "$rc" -ne 0
 check 'Storage ausente: o backup não cria a origem vazia' test ! -e "$STORAGE_DIR"
 check 'Storage ausente: o backup não publica snapshot dos anexos' test -z "$(find "$WORK/backup-sem-storage" -name '*storage-*.tgz*' -print)"
-check 'Storage ausente: explica que o backup está incompleto' grep -qF 'este backup NÃO está completo' "$WORK/saida-sem-storage.txt"
-check 'Storage ausente: não anuncia conclusão' nao_contem "$WORK/saida-sem-storage.txt" 'backup concluído'
+check 'Storage ausente: explica que o backup está incompleto' grep -qF 'this backup is NOT complete' "$WORK/saida-sem-storage.txt"
+check 'Storage ausente: não anuncia conclusão' nao_contem "$WORK/saida-sem-storage.txt" '✓ backup completed'
 
 # O outro backup do repositório: scripts/backup-db.sh (o "Backup diário" do
 # docs/deploy-selfhost) chama o pg_dump do host, e o dump seguia o umask de

@@ -59,7 +59,7 @@ interface Lacuna {
 function ressalvaDeFechamento(steps: string[]): string {
   const fechamento = steps.filter((s) => s === "won" || s === "lost");
   if (fechamento.length === 0) return "";
-  const nomes = fechamento.map((s) => `«${ROTULO_DO_PASSO[s as LeadStage]}»`).join(" e ");
+  const nomes = fechamento.map((s) => `«${ROTULO_DO_PASSO[s as LeadStage]}»`).join(" and ");
   return (
     ` ${nomes} ${plural(fechamento.length, "is an exception", "are exceptions")}: ${plural(fechamento.length, "it can only point", "they can only point")} for the closing or loss stage of the pipeline. If your pipeline doesn't have those stages, that's for whoever installed the system.`
   );

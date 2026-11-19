@@ -188,7 +188,7 @@ describe("o aviso na Central", () => {
     expect(a).toMatchObject({ kind: "channel_number_alert", severity: "critical", episodio: "ENVIO_RESTRITO_131042" });
     expect(a?.title).toBe('Meta restricted sending from the number "Sales"');
     expect(a?.body).toContain("Meta refused messages because of a payment or eligibility issue with the WhatsApp Business account (code 131042).");
-    expect(a?.body).toContain("fecha sozinho");
+    expect(a?.body).toContain("This notice closes on its own once a message is delivered again.");
     expect(avisoDaConexao({ ...RESTRITO, detail: `${PREFIXO_ENVIO_RESTRITO}368` }, "Sales")?.body).toContain("policy");
     expect(avisoDaConexao({ ...RESTRITO, detail: `${PREFIXO_ENVIO_RESTRITO}999` }, "Sales")?.body).toContain("code 999");
   });

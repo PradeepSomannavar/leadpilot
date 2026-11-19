@@ -207,11 +207,11 @@ rodar_de "$R1" update.sh "$OUT1"; RC1="$RC"
 check "o backup.sh do kit foi EXECUTADO (a marca é dele)" test -f "$R1/marca-backup"
 check "e procurado NO KIT, não no diretório do projeto" \
   grep -q "^zero=$R1/backup\.sh$" "$R1/marca-backup"
-check "o kit anunciou o backup feito" grep -q "✓ backup feito" "$OUT1"
+check "o kit anunciou o backup feito" grep -qF "✓ backup done" "$OUT1"
 check "a saída não tem o \"No such file or directory\" do relato" \
   nao_contem "No such file or directory" "$OUT1"
 check "e nem o aviso de que a atualização seguiu sem backup" \
-  nao_contem "backup preventivo falhou" "$OUT1"
+  nao_contem "backup failed" "$OUT1"
 
 echo '── 2. Do diretório de cima, `bash deskcommcrm/hostgator-setup-kit/update.sh`'
 # A forma do cabeçalho do update.sh, executada do diretório de cima: depois do cd
@@ -222,11 +222,11 @@ rodar_de "$R2" deskcommcrm/hostgator-setup-kit/update.sh "$OUT2"; RC2="$RC"
 check "o backup.sh do kit foi EXECUTADO (a marca é dele)" test -f "$R2/marca-backup"
 check "e procurado NO KIT, não no diretório do projeto" \
   grep -q "^zero=$R2/deskcommcrm/hostgator-setup-kit/backup\.sh$" "$R2/marca-backup"
-check "o kit anunciou o backup feito" grep -q "✓ backup feito" "$OUT2"
+check "o kit anunciou o backup feito" grep -qF "✓ backup done" "$OUT2"
 check "a saída não tem o \"No such file or directory\" do relato" \
   nao_contem "No such file or directory" "$OUT2"
 check "e nem o aviso de que a atualização seguiu sem backup" \
-  nao_contem "backup preventivo falhou" "$OUT2"
+  nao_contem "backup failed" "$OUT2"
 
 echo '── 3. Do projeto, `bash hostgator-setup-kit/update.sh`: o jeito que sempre funcionou'
 # Este é o jeito que a revisão usou, e é o motivo de o defeito ter passado
@@ -240,7 +240,7 @@ rodar_de "$R3/deskcommcrm" hostgator-setup-kit/update.sh "$OUT3"; RC3="$RC"
 check "o backup.sh do kit foi EXECUTADO (a marca é dele)" test -f "$R3/marca-backup"
 check "e procurado NO KIT" \
   grep -q "^zero=$R3/deskcommcrm/hostgator-setup-kit/backup\.sh$" "$R3/marca-backup"
-check "o kit anunciou o backup feito" grep -q "✓ backup feito" "$OUT3"
+check "o kit anunciou o backup feito" grep -qF "✓ backup done" "$OUT3"
 
 printf '\nstatus: caso1=%s caso2=%s caso3=%s\n' "$RC1" "$RC2" "$RC3"
 if [ "$FAILS" -eq 0 ]; then echo "OK — todas as provas passaram."; else echo "FALHOU — $FAILS prova(s)."; fi

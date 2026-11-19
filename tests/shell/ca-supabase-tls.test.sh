@@ -203,7 +203,7 @@ check "com CA, o teste TLS do kit roda com sslmode=verify-full" \
 check "com sslrootcert apontando para o arquivo montado" \
   grep -q "sslrootcert=/etc/deskcomm/ca/supabase-ca.crt" "$DOCKER_LOG"
 check "e a tela diz que o TLS foi verificado" \
-  bash -c 'printf "%s" "$1" | grep -q "TLS do banco verificado"' _ "$saida"
+  grep -qF "✓ database TLS verified" <<<"$saida"
 check "sem ecoar a senha do banco na tela do diagnóstico" \
   bash -c '! printf "%s" "$1" | grep -q SENHA-SUPER-SECRETA' _ "$saida"
 # Segundo `up`/healthcheck: mesmo argv, sem acumular mount (idempotência do overlay).
@@ -216,7 +216,7 @@ saida="$(roda_healthcheck SINGLE_SERVER=1)"
 check "single-server: o passo TLS não testa o Postgres local com a CA da nuvem" \
   bash -c "! grep -q 'sslmode=verify-full' '$DOCKER_LOG'"
 check "single-server: e diz que não se aplica" \
-  bash -c 'printf "%s" "$1" | grep -q "não se aplica"' _ "$(secao_tls "$saida")"
+  grep -qF "doesn't apply: in single-server" <<<"$(secao_tls "$saida")"
 
 # ── 8. install.sh (gêmeo, roda antes do clone) ───────────────────────────────
 echo "── 8. install.sh acompanha _common.sh"

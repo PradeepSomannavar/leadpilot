@@ -139,9 +139,9 @@ export const KIND_LABEL = {
 } as const satisfies Record<InboxKind, string>;
 
 export const SEVERITY_LABEL: Record<AgentInboxSeverity, string> = {
-  info: "informativo",
-  warn: "atenção",
-  critical: "crítico",
+  info: "informational",
+  warn: "attention",
+  critical: "critical",
 };
 
 /**

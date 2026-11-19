@@ -46,4 +46,9 @@ describe("espacarRetidos: os retornos liberados não saem todos no mesmo instant
 });
 
 describe("o item da trava de número novo diz que os retornos pararam", () => {
+  it("explica a pausa e a liberação em inglês", () => {
+    expect(TITULO_DO_GO_LIVE).toBe("New number awaiting release (go-live)");
+    expect(CORPO_DO_GO_LIVE).toContain("Automatic follow-ups from this number are paused until you release it.");
+    expect(textoDoGoLive("en")).toEqual({ title: TITULO_DO_GO_LIVE, body: CORPO_DO_GO_LIVE });
+  });
 });
