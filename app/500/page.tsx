@@ -6,32 +6,32 @@ import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
 import { normalizarIdioma } from "@/lib/i18n/idiomas";
 import { traduzir } from "@/lib/i18n/dicionario";
 
-/** `/500` — irmã de `/403` e `/503`, e faltava. */
+/** `/500` — the previously missing sibling of `/403` and `/503`. */
 export default async function InternalErrorPage() {
-  // Rota fora da árvore de `app/app/layout.tsx` — sem o `IdiomaProvider` de lá, então
-  // resolve o idioma direto, como `admin/forbidden/page.tsx`.
+  // This route is outside the `app/app/layout.tsx` tree and does not use its `IdiomaProvider`, so
+  // it resolves the locale directly, like `admin/forbidden/page.tsx`.
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  const idioma = normalizarIdioma(
+  const locale = normalizarIdioma(
     (user?.user_metadata?.locale as string | undefined) ?? null,
   );
 
   return (
-    <IdiomaProvider locale={idioma}>
+    <IdiomaProvider locale={locale}>
       <main className="flex min-h-screen items-center justify-center p-8">
         <Card className="w-full max-w-md p-8 text-center">
-          <h1 className="text-2xl font-semibold">{traduzir("500 — Internal error", idioma)}</h1>
+          <h1 className="text-2xl font-semibold">{traduzir("500 — Internal error", locale)}</h1>
           <p className="mt-2 text-sm text-muted-foreground">
             {traduzir(
               "Something broke on our end. We've already logged what happened; try again in a moment.",
-              idioma,
+              locale,
             )}
           </p>
           <div className="mt-6 flex justify-center gap-2">
             <Button asChild>
-              <Link href="/">{traduzir("Back", idioma)}</Link>
+              <Link href="/">{traduzir("Back", locale)}</Link>
             </Button>
           </div>
         </Card>

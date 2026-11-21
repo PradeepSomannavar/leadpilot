@@ -5,11 +5,11 @@ import { createClient } from "@/lib/supabase/server";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
 import { idiomaDoVisitante } from "@/lib/i18n/idiomaAnonimo";
 
-/** A casca das telas de acesso — login, cadastro, recuperação, MFA, confirmar acesso. */
+/** The shell for access screens — login, sign-up, recovery, MFA, and access confirmation. */
 export default async function PublicLayout({ children }: { children: React.ReactNode }) {
-  const marca = await marcaDaSaida(null);
-  // A maioria destas telas roda ANTES do login (não há usuário nenhum), mas
-  // duas — `/login/mfa` e, em parte, `/login/recovery` — rodam com uma sessão …
+  const brand = await marcaDaSaida(null);
+  // Most of these screens run BEFORE login (there is no user), but
+  // two — `/login/mfa` and, in part, `/login/recovery` — run with a session …
   const supabase = await createClient();
   const {
     data: { user },
@@ -20,60 +20,60 @@ export default async function PublicLayout({ children }: { children: React.React
     <IdiomaProvider locale={locale}>
       <div className="flex min-h-screen items-center justify-center bg-background p-6">
         <div className="w-full max-w-sm space-y-6">
-          {marca.logoUrl || marca.logoDarkUrl ? (
+          {brand.logoUrl || brand.logoDarkUrl ? (
             <div className="flex justify-center">
               {/*
-                <img> em vez de next/image pelo mesmo motivo da barra lateral: a URL
-                é de quem hospeda e o `next/image` exige allowlist de domínios
-                fechada em BUILD — a imagem pré-buildada do self-host recusaria o
-                domínio do operador. Altura máxima de 80 px e largura máxima de 192 px, sem distorcer
-                arte de proporção desconhecida nem ampliar arquivos pequenos.
+                <img> instead of next/image for the same reason as in the sidebar: the URL
+                belongs to the operator and `next/image` requires a domain allowlist
+                fixed at BUILD time — the prebuilt self-host image would reject the
+                operator's domain. Maximum height of 80 px and maximum width of 192 px, without distorting
+                artwork with an unknown aspect ratio or upscaling small files.
 
-                O `alt` é o nome DESTA resolução (`marca.nome`), e não o de
-                `branding()`: é a legenda da imagem que está ali, e nomeá-la com a
-                marca de outra fonte descreveria uma marca que não é a do logo.
+                The `alt` uses the name from THIS resolution (`brand.nome`), not from
+                `branding()`: it describes the image actually shown, and using a
+                name from another source would describe a brand other than the one in the logo.
 
-                O `data-testid` é lido por `tests/e2e/marca-logo.spec.ts`, que prova
-                que o logo da EMPRESA não vaza para cá. Sem ele a spec caía na
-                "primeira <img> da página", e uma asserção de negação com seletor
-                largo passa sozinha assim que outra imagem entra na tela.
+                The `data-testid` is read by `tests/e2e/marca-logo.spec.ts`, which proves
+                that the COMPANY logo does not leak here. Without it, the spec fell back to the
+                "first <img> on the page", and a negative assertion with a broad selector
+                passes on its own as soon as another image appears on screen.
               */}
               <div
                 className={
-                  marca.logoDarkUrl
+                  brand.logoDarkUrl
                     ? "rounded-md"
                     : "rounded-md dark:bg-white dark:px-3 dark:py-2 dark:shadow-sm"
                 }
               >
-                {marca.logoUrl ? (
+                {brand.logoUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
                     data-testid="logo-da-fachada"
-                    src={marca.logoUrl}
-                    alt={marca.nome}
+                    src={brand.logoUrl}
+                    alt={brand.nome}
                     className={
-                      marca.logoDarkUrl
+                      brand.logoDarkUrl
                         ? "h-auto max-h-20 w-auto max-w-[12rem] object-contain dark:hidden"
                         : "h-auto max-h-20 w-auto max-w-[12rem] object-contain"
                     }
                   />
                 ) : (
-                  <span className="dark:hidden">{marca.nome}</span>
+                  <span className="dark:hidden">{brand.nome}</span>
                 )}
-                {marca.logoDarkUrl ? (
+                {brand.logoDarkUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
                     data-testid="logo-escuro-da-fachada"
-                    src={marca.logoDarkUrl}
-                    alt={marca.nome}
+                    src={brand.logoDarkUrl}
+                    alt={brand.nome}
                     className="hidden h-auto max-h-20 w-auto max-w-[12rem] object-contain dark:block"
                   />
                 ) : null}
               </div>
             </div>
-          ) : marcaEhADoProduto({ name: marca.nome, logoUrl: null }) ? (
+          ) : marcaEhADoProduto({ name: brand.nome, logoUrl: null }) ? (
             <div className="flex justify-center">
-              <LogotipoDoProduto nome={marca.nome} className="h-12 w-auto" />
+              <LogotipoDoProduto nome={brand.nome} className="h-12 w-auto" />
             </div>
           ) : null}
           {children}
