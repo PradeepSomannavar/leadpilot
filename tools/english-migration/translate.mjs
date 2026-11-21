@@ -11,18 +11,21 @@
  *   node translate.mjs collect  <job>                               # -> out/<job>-trad.json { original: english }, out/<job>-failed.json
  *   node translate.mjs show     <job> [N]                           # print N translated pairs for review
  *
- * State lives in tools/english-migration/out/ (gitignored). Re-running submit only sends requests that are
+ * State lives in tools/english-migration/node_modules/.cache/out/ (gitignored). Re-running submit only sends requests that are
  * not yet translated, so failed/expired ones are retried by running submit + collect again.
  */
 import Anthropic from "@anthropic-ai/sdk";
 import { createHash } from "node:crypto";
+import { mkdirSync } from "node:fs";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "..", "..");
-const OUT = join(HERE, "out");
+// under node_modules: guard tests that scan the whole disk skip it (out/ inside the repo broke namespace-das-imagens)
+const OUT = join(HERE, "node_modules/.cache/out");
+mkdirSync(OUT, { recursive: true });
 const [cmd, job, ...rest] = process.argv.slice(2);
 const opt = (name, dflt) => { const i = rest.indexOf(name); return i >= 0 ? rest[i + 1] : dflt; };
 const MODEL = opt("--model", "claude-opus-5-5");

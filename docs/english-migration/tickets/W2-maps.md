@@ -26,7 +26,7 @@ W2 tickets decide the English names; W3 applies them with the tools.
 ```bash
 node tools/english-migration/scan.mjs identifiers --prefix <prefix> [--prefix …]
 ```
-Keep the entries with `exported: true` from `tools/english-migration/out/identifiers.json`.
+Keep the entries with `exported: true` from `tools/english-migration/node_modules/.cache/out/identifiers.json`.
 
 **Rules:**
 - **One entry per declaration.** `file` is where the symbol is declared, not where it is imported.

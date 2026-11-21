@@ -1,6 +1,6 @@
-# W1-C01 … W1-C46 — file-local English in code (parallel)
+# W1-C01 … W1-C24 — file-local English in code (parallel)
 
-**Wave:** W1. All 46 tickets run at the same time; they share no files.
+**Wave:** W1. All 24 tickets run at the same time; they share no files.
 **Scope:** `docs/english-migration/tickets/scope/W1-Cnn.txt`, an exact list of `.ts`/`.tsx` files. Edit nothing else.
 **Prompt to give the agent:**
 > Do ticket W1-C07 of the LeadPilot English migration. Read `docs/english-migration/AGENT-BRIEF.md`, then `docs/english-migration/tickets/W1-C.md`. Your scope file is `docs/english-migration/tickets/scope/W1-C07.txt`.
@@ -23,4 +23,4 @@
 ## Tips
 - Work folder by folder and commit per folder.
 - Big test files (`tests/unit`, `tests/invariants`) are mostly comments and titles: do those first.
-- `node tools/english-migration/scan.mjs local-identifiers --scope <scope>` writes `tools/english-migration/out/local-identifiers.json` with file, line and name for every hit. Use it as your checklist.
+- `node tools/english-migration/scan.mjs local-identifiers --scope <scope>` writes `tools/english-migration/node_modules/.cache/out/local-identifiers.json` with file, line and name for every hit. Use it as your checklist.

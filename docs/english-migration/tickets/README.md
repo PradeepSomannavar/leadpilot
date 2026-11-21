@@ -10,7 +10,7 @@
 ## Copy-paste prompts
 Replace the ID.
 
-**W1 code (W1-C01 … W1-C46):**
+**W1 code (W1-C01 … W1-C24):**
 ```
 Do ticket W1-C07 of the LeadPilot English migration.
 Read docs/english-migration/AGENT-BRIEF.md, then docs/english-migration/tickets/W1-C.md.
@@ -51,8 +51,8 @@ Branch en/W3-02 from the latest feat/english-code; open a PR into feat/english-c
 (W4/W5 tickets: use `tickets/W4-W5-finish.md`.)
 
 ## How many at once
-- **W1 + W2:** up to 86 agents in parallel (68 W1 + 18 W2).
-  - Each W1-C ticket is about 100–370 files and 400–600k characters of comments.
+- **W1 + W2:** up to 64 agents in parallel (46 W1 + 18 W2).
+  - Each W1-C ticket is about 110–500 files and up to ~450k weighted characters (comments + local identifiers).
   - Expect several hours per ticket.
 - **W3:** one at a time. The exception is W3-04a…h (8 in parallel).
 - **W4:** about 6 fixed tickets plus about 25 string tickets in parallel.

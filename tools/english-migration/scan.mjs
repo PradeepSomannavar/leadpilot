@@ -21,7 +21,8 @@ import { ts } from "ts-morph";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "..", "..");
-const OUT = join(HERE, "out");
+// under node_modules: guard tests that scan the whole disk skip it (out/ inside the repo broke namespace-das-imagens)
+const OUT = join(HERE, "node_modules/.cache/out");
 mkdirSync(OUT, { recursive: true });
 
 const ALLOW = new Set(["cpf", "cnpj", "lgpd", "pix", "cep", "asaas", "brasilapi", "noweb", "waha", "nuvemshop", "jev", "deskcomm", "real", "reais", "brl"]);

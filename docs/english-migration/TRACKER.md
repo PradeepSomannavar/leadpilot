@@ -5,8 +5,9 @@ Plan: [PLAN.md](PLAN.md) · Rules for agents: [AGENT-BRIEF.md](AGENT-BRIEF.md) �
 
 ## Done before the agents (Claude, 2026-11-22)
 - [x] P0 freeze: tag `checkpoint/ui-english`, branch `feat/english-code`, tag `en-phase-0`
-- [x] Tools: `scan.mjs`, `rename.mjs` (verified), `translate.mjs` (optional), `make-tickets.mjs`
-- [x] Ticket scopes generated from scans at 10e01114e
+- [x] Tools: `scan.mjs`, `rename.mjs` (verified), `strip-comments.mjs`, `make-tickets.mjs`, `translate.mjs` (optional)
+- [x] **W0 comment cleanup**: long comments shortened / deleted, 20.5M → 5.7M chars (Portuguese comments 19.3M → 5.2M); typecheck 0, lint 0 errors; 15 guard-test regressions fixed by restoring 24 files · tag `en-w0`
+- [x] Ticket scopes generated from scans at 6eb77fa70
 
 ## W1 — file-local English (all parallel, start now)
 
@@ -14,52 +15,30 @@ Code — [tickets/W1-C.md](tickets/W1-C.md):
 
 | ✓ | Ticket | Files | Size | Areas |
 |---|---|---|---|---|
-| [ ] | W1-C01 | 266 | 509k | app/(public)/, app/403/, app/500/, app/503/, app/account-suspended/, app/acesso-revogado/ +7 |
-| [ ] | W1-C02 | 240 | 466k | app/api/v1/ai/, app/api/v1/anuncios/, app/api/v1/attendants/, app/api/v1/audit/, app/api/v1/auth/, app/api/v1/automation-rules/ +14 |
-| [ ] | W1-C03 | 188 | 584k | app/api/v1/contacts/, app/api/v1/conversation-tags/, app/api/v1/conversations/, app/api/v1/conversions/, app/api/v1/cron/, app/api/v1/demandas/ +1 |
-| [ ] | W1-C04 | 191 | 580k | app/api/v1/external-db/, app/api/v1/financeiro/, app/api/v1/health/, app/api/v1/honorarios/, app/api/v1/imports/, app/api/v1/integrations/ +19 |
-| [ ] | W1-C05 | 149 | 449k | app/api/v1/proposals/, app/api/v1/prospecting/, app/api/v1/rastreio/, app/api/v1/reports/, app/api/v1/settings/, app/api/v1/system/ +14 |
-| [ ] | W1-C06 | 323 | 572k | app/app/ai/, app/app/ajuda/, app/app/analise/, app/app/audit/, app/app/cadencias/, app/app/calls/ +26 |
-| [ ] | W1-C07 | 258 | 547k | app/app/settings/, app/app/tasks/, app/app/team/, app/app/templates/, app/app/webhooks/, app/app/ +12 |
-| [ ] | W1-C08 | 191 | 404k | components/agenda/, components/ai/, components/app/, components/auth/, components/branding/, components/campanhas/ +9 |
-| [ ] | W1-C09 | 196 | 584k | components/inbox/, components/kanban/, components/modulos/, components/operacao/, components/prospecting/, components/recursos-opcionais/ +6 |
-| [ ] | W1-C10 | 366 | 470k | components/ui/, components/variaveis/, components/voice/, curso/, evidence/, hooks/ +2 |
-| [ ] | W1-C11 | 125 | 419k | lib/agenda/, lib/agendamento-mensagem/, lib/agent-engine/agent/abertura/, lib/agent-engine/agent/conversa-do-caso/ |
-| [ ] | W1-C12 | 104 | 599k | lib/agent-engine/agent/ |
-| [ ] | W1-C13 | 122 | 521k | lib/agent-engine/agent/, lib/agent-engine/cron/, lib/agent-engine/db/, lib/agent-engine/edge/, lib/agent-engine/flywheel/ |
-| [ ] | W1-C14 | 123 | 481k | lib/agent-engine/guardrails/, lib/agent-engine/health/, lib/agent-engine/obs/, lib/agent-engine/pacing/, lib/agent-engine/queue/, lib/agent-engine/spinning/ +9 |
-| [ ] | W1-C15 | 167 | 578k | lib/ai/decisao/, lib/ai/dispatcher/, lib/ai/elegibilidade/, lib/ai/embeddings/, lib/ai/evolution/, lib/ai/guardrails/ +11 |
-| [ ] | W1-C16 | 96 | 350k | lib/api/, lib/atendimento/, lib/audit/, lib/auth/ |
-| [ ] | W1-C17 | 161 | 568k | lib/automation/, lib/avisos/, lib/branding/, lib/brasil-api/, lib/cadencias/ |
-| [ ] | W1-C18 | 173 | 593k | lib/campanhas/, lib/carteira/, lib/catalogo/, lib/channels/adapters/, lib/channels/bot/, lib/channels/graph-parceiro/ +4 |
-| [ ] | W1-C19 | 168 | 465k | lib/channels/, lib/cobranca/, lib/cold-call/ |
-| [ ] | W1-C20 | 156 | 563k | lib/contacts/, lib/conversas/, lib/conversoes/, lib/crm-b2b/, lib/cron/, lib/crypto/ +7 |
-| [ ] | W1-C21 | 93 | 192k | lib/extensions/, lib/external-db/, lib/financeiro/ |
-| [ ] | W1-C22 | 165 | 585k | lib/followup/, lib/grupos/, lib/http/, lib/i18n/, lib/impersonate/ |
-| [ ] | W1-C23 | 91 | 268k | lib/inbox/, lib/instalacao/, lib/kanban/ |
-| [ ] | W1-C24 | 116 | 509k | lib/leads/, lib/legal/ |
-| [ ] | W1-C25 | 130 | 497k | lib/lgpd/, lib/log/, lib/mapas/, lib/materiais/, lib/mcp/ |
-| [ ] | W1-C26 | 190 | 585k | lib/messaging/, lib/metas/, lib/metrics/, lib/modulos/, lib/navigation/, lib/net/ +10 |
-| [ ] | W1-C27 | 175 | 446k | lib/propostas/, lib/prospecting/, lib/pwa/, lib/query/, lib/recursos-opcionais/, lib/relatorios/ +6 |
-| [ ] | W1-C28 | 150 | 521k | lib/schemas/, lib/sentry/, lib/settings/, lib/supabase/, lib/system/, lib/tabela-de-valores/ +16 |
-| [ ] | W1-C29 | 189 | 589k | lib/waha/, lib/webhooks/, lib/, loop/, scripts/, tests/api/ +1 |
-| [ ] | W1-C30 | 29 | 82k | tests/e2e/fixtures/, tests/e2e/helpers/, tests/e2e/utils/ |
-| [ ] | W1-C31 | 125 | 595k | tests/e2e/ |
-| [ ] | W1-C32 | 122 | 483k | tests/e2e/, tests/fixtures/, tests/helpers/ |
-| [ ] | W1-C33 | 232 | 596k | tests/invariants/ |
-| [ ] | W1-C34 | 215 | 598k | tests/invariants/ |
-| [ ] | W1-C35 | 235 | 581k | tests/invariants/, tests/journeys/, tests/mysql/, tests/provas/, tests/qa/, tests/setup/ +2 |
-| [ ] | W1-C36 | 9 | 52k | tests/unit/helpers/ |
-| [ ] | W1-C37 | 219 | 597k | tests/unit/ |
-| [ ] | W1-C38 | 202 | 597k | tests/unit/ |
-| [ ] | W1-C39 | 247 | 597k | tests/unit/ |
-| [ ] | W1-C40 | 229 | 593k | tests/unit/ |
-| [ ] | W1-C41 | 237 | 598k | tests/unit/ |
-| [ ] | W1-C42 | 259 | 598k | tests/unit/ |
-| [ ] | W1-C43 | 208 | 599k | tests/unit/ |
-| [ ] | W1-C44 | 246 | 599k | tests/unit/ |
-| [ ] | W1-C45 | 280 | 597k | tests/unit/ |
-| [ ] | W1-C46 | 136 | 518k | tests/unit/, tests/, workers/, (root) |
+| [ ] | W1-C01 | 503 | 419k | app/(public)/, app/403/, app/500/, app/503/, app/account-suspended/, app/acesso-revogado/ +27 |
+| [ ] | W1-C02 | 328 | 421k | app/api/v1/contacts/, app/api/v1/conversation-tags/, app/api/v1/conversations/, app/api/v1/conversions/, app/api/v1/cron/, app/api/v1/demandas/ +23 |
+| [ ] | W1-C03 | 382 | 444k | app/api/v1/pipelines/, app/api/v1/plataformas-de-anuncio/, app/api/v1/products/, app/api/v1/proposals/, app/api/v1/prospecting/, app/api/v1/rastreio/ +22 |
+| [ ] | W1-C04 | 415 | 449k | app/app/campaigns/, app/app/cold-call/, app/app/comandas/, app/app/companies/, app/app/connections/, app/app/contacts/ +39 |
+| [ ] | W1-C05 | 373 | 443k | components/ai/, components/app/, components/auth/, components/branding/, components/campanhas/, components/channels/ +23 |
+| [ ] | W1-C06 | 454 | 357k | curso/, evidence/, hooks/, lib/admin/, lib/agencias/, lib/agenda/ +1 |
+| [ ] | W1-C07 | 176 | 355k | lib/agent-engine/agent/, lib/agent-engine/cron/, lib/agent-engine/db/ |
+| [ ] | W1-C08 | 121 | 232k | lib/agent-engine/edge/, lib/agent-engine/flywheel/, lib/agent-engine/guardrails/, lib/agent-engine/health/, lib/agent-engine/obs/, lib/agent-engine/pacing/ +4 |
+| [ ] | W1-C09 | 321 | 423k | lib/ai/, lib/ajuda/, lib/api/, lib/atendimento/, lib/audit/, lib/auth/ |
+| [ ] | W1-C10 | 245 | 351k | lib/automation/, lib/avisos/, lib/branding/, lib/brasil-api/, lib/cadencias/, lib/campanhas/ +2 |
+| [ ] | W1-C11 | 356 | 440k | lib/channels/, lib/cobranca/, lib/cold-call/, lib/contacts/, lib/conversas/, lib/conversoes/ +8 |
+| [ ] | W1-C12 | 303 | 438k | lib/escalacao/, lib/event-log/, lib/extensions/, lib/external-db/, lib/financeiro/, lib/followup/ +4 |
+| [ ] | W1-C13 | 238 | 349k | lib/inbox/, lib/instalacao/, lib/kanban/, lib/leads/, lib/legal/, lib/lgpd/ +3 |
+| [ ] | W1-C14 | 354 | 390k | lib/mcp/, lib/messaging/, lib/metas/, lib/metrics/, lib/modulos/, lib/navigation/ +12 |
+| [ ] | W1-C15 | 324 | 439k | lib/prospecting/, lib/pwa/, lib/query/, lib/recursos-opcionais/, lib/relatorios/, lib/release/ +31 |
+| [ ] | W1-C16 | 111 | 120k | scripts/, tests/api/ |
+| [ ] | W1-C17 | 269 | 419k | tests/e2e/, tests/fixtures/, tests/helpers/ |
+| [ ] | W1-C18 | 449 | 450k | tests/invariants/ |
+| [ ] | W1-C19 | 219 | 211k | tests/invariants/, tests/journeys/, tests/mysql/, tests/provas/, tests/qa/, tests/setup/ +3 |
+| [ ] | W1-C20 | 434 | 449k | tests/unit/ |
+| [ ] | W1-C21 | 428 | 450k | tests/unit/ |
+| [ ] | W1-C22 | 473 | 449k | tests/unit/ |
+| [ ] | W1-C23 | 473 | 448k | tests/unit/ |
+| [ ] | W1-C24 | 421 | 405k | tests/unit/, tests/, workers/, (root) |
 
 Docs — [tickets/W1-D.md](tickets/W1-D.md):
 

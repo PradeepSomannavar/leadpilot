@@ -19,7 +19,7 @@ Measured volume (`tools/english-migration/scan.mjs`, 2026-11-22):
 
 | Item | Volume |
 |---|---|
-| Unique Portuguese comments | ~120k (19.3M characters) |
+| Portuguese comments (after the W0 cleanup) | ~67k unique, 5.2M characters (was ~120k, 19.3M before W0) |
 | Local (non-exported) Portuguese identifiers | ~98k |
 | Exported Portuguese identifiers | ~13.9k |
 | Path segments with Portuguese names | ~385 folders / ~7k path segments |
@@ -40,7 +40,8 @@ Measured volume (`tools/english-migration/scan.mjs`, 2026-11-22):
 
 | Wave | Tickets | Parallel? | Starts when |
 |---|---|---|---|
-| **W1** File-local English | `W1-C01…C46` code (comments, test titles, local identifiers) · `W1-D01…D20` docs · `W1-SH` shell comments · `W1-SQL` baseline.sql comments | **Yes, all 68 at once** | now |
+| **W0** Comment cleanup ✅ done | Claude, with `strip-comments.mjs`: source comments of 3+ lines shrunk to a ≤2-line summary, test comments of 3+ lines deleted, dead code/banners removed. 20.5M → 5.7M characters | — | done 2026-11-22 (tag `en-w0`) |
+| **W1** File-local English | `W1-C01…C24` code (comments, test titles, local identifiers) · `W1-D01…D20` docs · `W1-SH` shell comments · `W1-SQL` baseline.sql comments | **Yes, all 46 at once** | now |
 | **W2** Naming maps | `W2-EXP-01…09` exported identifiers · `W2-PATHS` folders/files · `W2-ROUTES` URL segments · `W2-DB-01…05` database · `W2-CONTRACTS` wire names | **Yes, all 18 at once; can run together with W1** | now |
 | **W1/W2 gate** | `G1` (integrator) | — | all W1 + W2 merged |
 | **W3** Apply renames | `W3-01` exported identifiers → `W3-02` folders/files → `W3-03` new English schema + types → `W3-04a…h` fix code against the new schema (parallel) → `W3-05` DB verification + doctrine → `W3-06` routes → `W3-07` contracts | **Serial**, except W3-04a…h | G1 done |
@@ -74,9 +75,10 @@ Why exported identifiers (W3-01) come before folder moves (W3-02): the W2 maps r
 
 | Tool | Use |
 |---|---|
-| `scan.mjs` | Find Portuguese. Modes: `comments`, `local-identifiers`, `identifiers`, `paths`, `text`. Limit with `--scope <file>` / `--prefix <path>`. Output goes to `out/*.json` |
+| `scan.mjs` | Find Portuguese. Modes: `comments`, `local-identifiers`, `identifiers`, `paths`, `text`. Limit with `--scope <file>` / `--prefix <path>`. Output goes to `tools/english-migration/node_modules/.cache/out/*.json` (kept under node_modules so guard tests that scan the disk ignore it) |
 | `rename.mjs` | Apply maps. `moves` (folders/files, rewrites imports and path strings) and `symbols` (TS language-service rename, keeps object keys). `--dry` to preview |
-| `make-tickets.mjs` | Regenerates W1 scope files from fresh scans |
+| `make-tickets.mjs` / `make-tracker.mjs` | Regenerate W1 scope files and this board from fresh scans (`CODE_TARGET=450000`) |
+| `strip-comments.mjs` / `comment-stats.mjs` | W0 comment cleanup (already applied) and comment statistics. Do not re-run `--write`: guard-dependent files were restored by hand |
 | `translate.mjs` | Optional. Bulk translation through the Claude Batch API (needs `ANTHROPIC_API_KEY`). Not required when agents translate themselves |
 | `glossary/f3-catalogo.json` | Portuguese→English phrases used in the UI pass, for consistent terms |
 | `legacy/` | Tools from the UI pass (chunked vitest runner `rodar.sh`, test reconciler) |

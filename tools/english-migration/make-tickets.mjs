@@ -20,13 +20,13 @@ const DOC_TARGET = Number(process.env.DOC_TARGET ?? 700_000);
 
 // ── code weights: comment chars + 40 per local Portuguese identifier
 const w = new Map();
-for (const c of JSON.parse(readFileSync(join(HERE, "out/comments.json"), "utf8"))) w.set(c.file, (w.get(c.file) ?? 0) + c.text.length);
-for (const d of JSON.parse(readFileSync(join(HERE, "out/local-identifiers.json"), "utf8"))) w.set(d.file, (w.get(d.file) ?? 0) + 40);
+for (const c of JSON.parse(readFileSync(join(HERE, "node_modules/.cache/out/comments.json"), "utf8"))) w.set(c.file, (w.get(c.file) ?? 0) + c.text.length);
+for (const d of JSON.parse(readFileSync(join(HERE, "node_modules/.cache/out/local-identifiers.json"), "utf8"))) w.set(d.file, (w.get(d.file) ?? 0) + 40);
 
 // ── doc weights: size of Markdown files that contain Portuguese lines (doctrine files go to a later wave)
 const LATER = new Set(["CLAUDE.md", "AGENTS.md", "CHANGELOG.md"]);
 const docW = new Map();
-for (const t of JSON.parse(readFileSync(join(HERE, "out/text.json"), "utf8"))) {
+for (const t of JSON.parse(readFileSync(join(HERE, "node_modules/.cache/out/text.json"), "utf8"))) {
   if (!/\.(md|mdx)$/.test(t.file) || LATER.has(t.file) || t.file.startsWith(".claude/skills/")) continue; // .claude/skills is a generated mirror
   if (!docW.has(t.file)) docW.set(t.file, statSync(join(ROOT, t.file)).size);
 }

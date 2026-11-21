@@ -110,6 +110,7 @@ Typecheck needs memory: `NODE_OPTIONS=--max-old-space-size=8192 pnpm typecheck`.
   - For shorthand objects, keep the key: `{ valor }` → `{ valor: value }`.
   - Never create a name collision.
   - Keep a leading `_` on unused params.
+- **Comments checked by tests:** some guard tests read source comments (a header that must name a view, a comment that must mention a column, an exemption reason). Before touching a file listed in [`tickets/comment-sensitive-files.txt`](tickets/comment-sensitive-files.txt), read its guard test. After your change, that test must still pass. Never delete comments: W0 already removed the noise.
 - **When unsure, leave it Portuguese** and list it in the PR under "Left in Portuguese (why)". A wrong rename costs more than a missed one.
 
 ## 6. Checks before opening the PR (paste the results in the PR)
