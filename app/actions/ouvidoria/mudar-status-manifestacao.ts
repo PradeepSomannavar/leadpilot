@@ -1,6 +1,6 @@
 "use server";
 
-/** MUDAR O STATUS DE UMA MANIFESTAÇÃO (#3611, fatia 3). */
+/** CHANGE AN OMBUDSMAN REPORT'S STATUS (#3611, slice 3). */
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
@@ -14,17 +14,17 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 /**
- * O pedido. `strictObject` de propósito: `organization_id`, `protocolo` e
- * `texto` não são campos desta action.
+ * The request. Use `strictObject` on purpose: `organization_id`, `protocolo`, and
+ * `texto` are not fields for this action.
  */
-const pedidoSchema = z.strictObject({
+const requestSchema = z.strictObject({
   id: z.uuid(),
   status: z.enum(STATUS_DA_OUVIDORIA),
-  /** Só é usado (e exigido) na reabertura — ver `lib/ouvidoria/transicao.ts`. */
+  /** Only used (and required) when reopening — see `lib/ouvidoria/transicao.ts`. */
   motivo: z.string().optional(),
 });
 
-export type PedidoDeMudancaDeStatus = z.infer<typeof pedidoSchema>;
+export type PedidoDeMudancaDeStatus = z.infer<typeof requestSchema>;
 
 export type ResultadoDaMudancaDeStatus =
   | { ok: true; de: StatusDaOuvidoria; para: StatusDaOuvidoria }
@@ -43,81 +43,81 @@ export type ResultadoDaMudancaDeStatus =
     };
 
 export async function mudarStatusDaManifestacao(
-  entrada: PedidoDeMudancaDeStatus,
+  input: PedidoDeMudancaDeStatus,
 ): Promise<ResultadoDaMudancaDeStatus> {
-  // Server Action é endpoint público: o tipo do parâmetro não chega ao servidor.
-  const lido = pedidoSchema.safeParse(entrada);
-  if (!lido.success) return { ok: false, error: "validation_failed" };
+  // A Server Action is a public endpoint: the parameter type does not reach the server.
+  const parsed = requestSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "validation_failed" };
 
-  const acesso = await acessoDaOuvidoria();
-  if (!acesso.ok) return acesso;
+  const access = await acessoDaOuvidoria();
+  if (!access.ok) return access;
 
-  // Passo 3: o status de HOJE, pela leitura da fatia 1 (sessão + RLS).
-  const sessao = await createClient();
-  const atual = await lerManifestacao({ supabase: sessao, organizationId: acesso.org.orgId }, lido.data.id);
-  if (!atual.ok) {
-    return { ok: false, error: atual.erro === "erro_ao_ler" ? "erro_ao_ler" : "not_found" };
+  // Step 3: the CURRENT status, read through slice 1 (session + RLS).
+  const session = await createClient();
+  const current = await lerManifestacao({ supabase: session, organizationId: access.org.orgId }, parsed.data.id);
+  if (!current.ok) {
+    return { ok: false, error: current.erro === "erro_ao_ler" ? "erro_ao_ler" : "not_found" };
   }
 
-  // Passo 4: a régua da transição.
-  const conferida = conferirTransicao(atual.manifestacao.status, lido.data.status, lido.data.motivo);
-  if (!conferida.ok) return { ok: false, error: conferida.erro };
+  // Step 4: the transition rule.
+  const transition = conferirTransicao(current.manifestacao.status, parsed.data.status, parsed.data.motivo);
+  if (!transition.ok) return { ok: false, error: transition.erro };
 
-  // Passo 5: escrita pelo service role, com compare-and-set no status lido.
+  // Step 5: write through the service role, using compare-and-set on the status we read.
   const admin = createAdminClient();
   const { data, error } = await admin
     .from("ouvidoria_manifestacoes")
-    .update({ status: conferida.para, updated_at: new Date().toISOString() })
-    .eq("organization_id", acesso.org.orgId)
-    .eq("id", lido.data.id)
-    .eq("status", conferida.de)
+    .update({ status: transition.para, updated_at: new Date().toISOString() })
+    .eq("organization_id", access.org.orgId)
+    .eq("id", parsed.data.id)
+    .eq("status", transition.de)
     .select("id, status")
     .single();
 
   if (error) {
-    // PGRST116: o `single()` não achou linha — alguém mudou o status entre a
-    // leitura e a escrita, ou a linha deixou de casar os três predicados.
+    // PGRST116: `single()` found no row — someone changed the status between the
+    // read and the write, or the row no longer matched all three predicates.
     if (error.code === "PGRST116") return { ok: false, error: "conflito" };
     logger.error("[ouvidoria] a mudança de status falhou", {
-      organization_id: acesso.org.orgId,
-      de: conferida.de,
-      para: conferida.para,
+      organization_id: access.org.orgId,
+      de: transition.de,
+      para: transition.para,
       code: error.code,
       error: error.message.slice(0, 120),
     });
     return { ok: false, error: "erro_ao_gravar" };
   }
 
-  const confirmada = data?.status === conferida.para;
-  if (!confirmada) {
+  const isConfirmed = data?.status === transition.para;
+  if (!isConfirmed) {
     logger.error("[ouvidoria] a mudança de status não confirmou o novo estado", {
-      organization_id: acesso.org.orgId,
-      de: conferida.de,
-      para: conferida.para,
+      organization_id: access.org.orgId,
+      de: transition.de,
+      para: transition.para,
     });
     return { ok: false, error: "erro_ao_gravar" };
   }
 
-  // Passo 6: a trilha. `audit` é fire-and-forget (nunca lança e nunca desfaz a
-  // escrita) — a razão de ele vir DEPOIS do UPDATE confirmado é que registrar …
+  // Step 6: the trail. `audit` is fire-and-forget (it never throws or rolls back the
+  // write). It runs AFTER the confirmed UPDATE because logging …
   await audit({
     action: "ouvidoria.status_updated",
-    actorUserId: acesso.user.id,
-    organizationId: acesso.org.orgId,
+    actorUserId: access.user.id,
+    organizationId: access.org.orgId,
     resourceType: "ouvidoria_manifestacao",
-    resourceId: lido.data.id,
+    resourceId: parsed.data.id,
     metadata: {
-      de: conferida.de,
-      para: conferida.para,
-      // Presente só na reabertura: avançar não pede motivo, e gravar `null`
-      // explícito deixa a trilha dizendo "não houve motivo" em vez de omitir.
-      motivo: conferida.motivo,
-      reabertura: conferida.reabertura,
+      de: transition.de,
+      para: transition.para,
+      // Present only when reopening: advancing does not ask for a reason, and saving
+      // an explicit `null` makes the trail say "there was no reason" instead of omitting it.
+      motivo: transition.motivo,
+      reabertura: transition.reabertura,
     },
   });
 
-  // A lista mostra o status; o detalhe também. O layout cobre as duas de uma vez.
+  // Both the list and the detail view show the status. The layout covers both at once.
   revalidatePath("/app/ouvidoria", "layout");
 
-  return { ok: true, de: conferida.de, para: conferida.para };
+  return { ok: true, de: transition.de, para: transition.para };
 }

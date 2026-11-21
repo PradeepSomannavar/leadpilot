@@ -4,8 +4,8 @@ import { revalidatePath } from "next/cache";
 import { cookieSecure } from "@/lib/supabase/cookie-secure";
 
 /**
- * A preferência do painel do contato recolhido — o MESMO caminho do recolher do
- * menu da esquerda (`app/actions/shell/toggleSidebar.ts`):
+ * The collapsed contact dashboard preference — uses the SAME path as collapsing
+ * the left menu (`app/actions/shell/toggleSidebar.ts`):
  */
 export async function togglePainelDoContato(currentlyCollapsed: boolean): Promise<void> {
   const store = await cookies();

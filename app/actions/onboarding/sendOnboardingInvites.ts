@@ -12,23 +12,23 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { emitirConvite } from "@/lib/team/convites";
 import { requireOnboardingCtx, patchOnboardingState, OnboardingError } from "./_shared";
 
-type PapelHumano = "viewer" | "agent" | "manager" | "admin";
+type HumanRole = "viewer" | "agent" | "manager" | "admin";
 
 export type SendInvitesResult =
   | {
       ok: true;
       sent: number;
       failed: number;
-      /** Convites cujo email NÃO saiu (ex.: nenhum transporte configurado) — o link
-       * de aceite é devolvido para o admin enviar manualmente. */
+      /** Invitations whose email was NOT sent (e.g., no transport configured) — the
+       * acceptance link is returned so the admin can send it manually. */
       undelivered?: { email: string; accept_url: string }[];
     }
   | { ok: false; error: "auth_required" | "no_active_org" | "invalid_input"; details?: unknown };
 
 interface InvitePayload {
-  // Convite é para PESSOA: só papel humano. `ai_operator` não entra aqui de
-  // propósito — é papel de token de agente, ninguém o recebe por e-mail.
-  invitations: { email: string; role: PapelHumano }[];
+  // An invitation is for a PERSON: only human roles. `ai_operator` is excluded
+  // on purpose — it is an agent token role, and nobody gets it by email.
+  invitations: { email: string; role: HumanRole }[];
   skip?: boolean;
 }
 
@@ -64,8 +64,8 @@ export async function sendOnboardingInvites(payload: InvitePayload): Promise<Sen
 
   const requestId = randomUUID();
   const inviterName = ctx.fullName ?? ctx.email ?? "A colleague";
-  // Mesma degradação da rota canônica: sem service-role não há onde gravar a
-  // linha, e o convite segue como só-token em vez de a action estourar.
+  // Same fallback as the canonical route: without the service role there is
+  // nowhere to save the row, so issue a token-only invitation instead of throwing.
   const admin = isServiceRoleConfigured() ? createAdminClient() : null;
 
   let sent = 0;
@@ -73,9 +73,9 @@ export async function sendOnboardingInvites(payload: InvitePayload): Promise<Sen
   const undelivered: { email: string; accept_url: string }[] = [];
   for (const inv of input.invitations) {
     const email = inv.email.trim().toLowerCase();
-    // `emitirConvite` audita `member.invited` (com `request_id`) e grava a
-    // linha; não há um segundo audit por convite aqui de propósito.
-    const emitido = admin
+    // `emitirConvite` audits `member.invited` (with `request_id`) and saves the
+    // row; there is deliberately no second audit per invitation here.
+    const issued = admin
       ? await emitirConvite(admin, {
           organizationId: ctx.orgId,
           orgName: ctx.orgName,
@@ -95,10 +95,10 @@ export async function sendOnboardingInvites(payload: InvitePayload): Promise<Sen
           requestId,
         });
 
-    if (emitido.email_dispatched) sent += 1;
+    if (issued.email_dispatched) sent += 1;
     else {
       failed += 1;
-      undelivered.push({ email, accept_url: emitido.accept_url });
+      undelivered.push({ email, accept_url: issued.accept_url });
     }
   }
 
@@ -112,8 +112,8 @@ export async function sendOnboardingInvites(payload: InvitePayload): Promise<Sen
     metadata: { count: sent + failed, sent, failed },
   });
 
-  // Email falhou (ex.: VPS sem SMTP e sem Resend): NÃO redireciona em silêncio —
-  // devolve os links de aceite pro admin enviar manualmente (mesmo contrato do …
+  // Email failed (e.g., a VPS without SMTP or Resend): do NOT silently redirect.
+  // Return the acceptance links so the admin can send them manually (same contract as …
   if (failed > 0) {
     return { ok: true, sent, failed, undelivered };
   }

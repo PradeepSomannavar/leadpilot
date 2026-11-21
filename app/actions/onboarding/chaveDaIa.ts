@@ -1,6 +1,6 @@
 "use server";
 
-/** A CHAVE DA INTELIGÊNCIA, PEDIDA ONDE ELA FALTA. */
+/** ASK FOR THE AI KEY WHERE IT IS MISSING. */
 import { revalidatePath } from "next/cache";
 
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -18,11 +18,11 @@ export type ResultadoDaChave =
       ok: true;
       final: string;
       /**
-       * O par que passou a valer para a empresa. `null` quando não deu para
-       * gravar — a chave está salva do mesmo jeito, e `aviso` diz à tela o que …
+       * The pair now in effect for the company. `null` if it could not be
+       * saved — the key is still saved, and `aviso` tells the screen what …
        */
       padrao: { provider: string; modelo: string } | null;
-      /** Por que o padrão da empresa NÃO mudou, quando não mudou. */
+      /** Why the company default did NOT change, if it stayed the same. */
       aviso?: "sem_modelo_no_catalogo" | "nao_gravou";
     }
   | { ok: false; erro: string };
@@ -36,8 +36,8 @@ export async function salvarChaveDaIa(formData: FormData): Promise<ResultadoDaCh
     throw err;
   }
 
-  // Guardar chave de provedor é ação de administrador, igual à rota REST. Quem
-  // faz o onboarding é o dono, mas o papel é verificado e não presumido.
+  // Saving a provider key is an admin action, as on the REST route. The
+  // owner does onboarding, but the role is checked rather than assumed.
   if (ctx.role !== "admin") {
     return { ok: false, erro: "Only an administrator can register the artificial intelligence key." };
   }
@@ -47,8 +47,8 @@ export async function salvarChaveDaIa(formData: FormData): Promise<ResultadoDaCh
     return { ok: false, erro: "Choose which artificial intelligence service you signed up for." };
   }
 
-  // A gravação abaixo também vira o padrão da EMPRESA: a assinatura do ChatGPT
-  // não entra por aqui com o módulo `login_codex` desligado.
+  // The value saved below also becomes the COMPANY default: the ChatGPT subscription
+  // cannot be added here when the `login_codex` module is off.
   if (await provedorDesligadoNaInstalacao(createAdminClient(), provider)) {
     return { ok: false, erro: MENSAGEM_PROVEDOR_DESLIGADO };
   }
@@ -58,8 +58,8 @@ export async function salvarChaveDaIa(formData: FormData): Promise<ResultadoDaCh
     return { ok: false, erro: "This key looks incomplete. Paste the entire key, from beginning to end." };
   }
 
-  // Um cliente só para as duas escritas. As duas são service role (a policy de
-  // escrita de `organizations` é `orgs_write_platform_admin`, e a credencial é …
+  // One client for both writes. Both use the service role (the `organizations`
+  // write policy is `orgs_write_platform_admin`, and the credential is …
   const admin = createAdminClient();
 
   const r = await guardarCredencial({
@@ -67,8 +67,8 @@ export async function salvarChaveDaIa(formData: FormData): Promise<ResultadoDaCh
     orgId: ctx.orgId,
     userId: ctx.userId,
     provider: provider as (typeof IDS_DE_PROVEDOR)[number],
-    // O nome existe para a pessoa reconhecer a chave depois, na tela de
-    // credenciais — não é identificador.
+    // The name lets people recognize the key later on the credentials
+    // screen — it is not an identifier.
     label: "Onboarding key",
     apiKey,
   });
@@ -84,28 +84,28 @@ export async function salvarChaveDaIa(formData: FormData): Promise<ResultadoDaCh
     return { ok: false, erro: "We couldn't save the key right now. Try again." };
   }
 
-  // A chave está salva. A escolha do provedor passa a valer para a empresa
-  // inteira — e é AQUI, no passo em que ela foi feita, que isso se grava:
-  const padrao = await definirPadraoDeIaDaOrganizacao({
+  // The key is saved. The provider choice applies to the entire company,
+  // and this is where it is saved: HERE, in the step where it was chosen.
+  const defaultResult = await definirPadraoDeIaDaOrganizacao({
     admin,
     orgId: ctx.orgId,
     actorUserId: ctx.userId,
     provider,
   });
 
-  // O passo lê o retrato da instalação no servidor; sem invalidar, ele seguiria
-  // dizendo que falta a chave que acabou de ser cadastrada — e continuaria …
+  // The step reads the installation snapshot on the server. Without invalidation,
+  // it would still say the key that was just added is missing — and would continue …
   revalidatePath("/onboarding", "layout");
 
-  // A chave salva é o desfecho principal e não pode virar erro por causa do
-  // padrão da empresa:
-  if (padrao.ok) {
-    return { ok: true, final: r.last4, padrao: { provider: padrao.provider, modelo: padrao.modelo } };
+  // Saving the key is the primary outcome and must not become an error because
+  // of the company default:
+  if (defaultResult.ok) {
+    return { ok: true, final: r.last4, padrao: { provider: defaultResult.provider, modelo: defaultResult.modelo } };
   }
   return {
     ok: true,
     final: r.last4,
     padrao: null,
-    aviso: padrao.motivo === "sem_modelo_no_catalogo" ? "sem_modelo_no_catalogo" : "nao_gravou",
+    aviso: defaultResult.motivo === "sem_modelo_no_catalogo" ? "sem_modelo_no_catalogo" : "nao_gravou",
   };
 }

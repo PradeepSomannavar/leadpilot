@@ -11,7 +11,7 @@ import { ensureTenantForUser } from "@/lib/auth/provision";
 import { ipDoCliente } from "@/lib/http/ip-do-cliente";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-const entradaSchema = z.object({
+const inputSchema = z.object({
   requestId: z.string().uuid(),
   decision: z.enum(["approve", "reject"]),
 });
@@ -22,80 +22,80 @@ export type DecideRegistrationResult =
   | RecusaDeEscritaDeAdmin;
 
 /**
- * O administrador da INSTALAÇÃO aprova ou recusa um pedido de empresa nova
- * (modo `com_aprovacao`, migration 0383). Desenho de @betoarts, PR #714.
+ * The INSTALLATION admin approves or rejects a request for a new company
+ * (`com_aprovacao` mode, migration 0383). Designed by @betoarts, PR #714.
  */
 export async function decideRegistrationRequest(
-  input: z.input<typeof entradaSchema>,
+  input: z.input<typeof inputSchema>,
 ): Promise<DecideRegistrationResult> {
-  const escrita = await escritaDeAdminOuRecusa();
-  if (!escrita.ok) return escrita;
-  const { user } = escrita.ctx;
+  const writeAccess = await escritaDeAdminOuRecusa();
+  if (!writeAccess.ok) return writeAccess;
+  const { user } = writeAccess.ctx;
 
-  const parsed = entradaSchema.safeParse(input);
+  const parsed = inputSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid_input" };
 
   const admin = createAdminClient();
-  const { data: pedido, error } = await admin
+  const { data: request, error } = await admin
     .from("registration_requests")
     .select("id, user_id, requested_organization_name")
     .eq("id", parsed.data.requestId)
     .eq("status", "pending")
     .maybeSingle();
-  if (error || !pedido) return { ok: false, error: "not_found" };
+  if (error || !request) return { ok: false, error: "not_found" };
 
-  const aprovar = parsed.data.decision === "approve";
+  const shouldApprove = parsed.data.decision === "approve";
   let organizationId: string | null = null;
 
-  if (aprovar) {
-    const { data: conta } = await admin.auth.admin.getUserById(pedido.user_id);
-    // Sem confirmação feita pelo provedor de auth, o endereço não foi provado —
-    // e aprovar entregaria uma empresa a quem digitou o e-mail de outra pessoa. …
-    if (!conta.user || !conta.user.email_confirmed_at) {
+  if (shouldApprove) {
+    const { data: account } = await admin.auth.admin.getUserById(request.user_id);
+    // Without confirmation from the auth provider, the address is unverified —
+    // approving would give a company to someone who entered another person's email. …
+    if (!account.user || !account.user.email_confirmed_at) {
       return { ok: false, error: "account_unavailable" };
     }
     try {
-      const provisionado = await ensureTenantForUser(
+      const provisioned = await ensureTenantForUser(
         {
-          id: conta.user.id,
-          email: conta.user.email,
-          // O plano escolhido no cadastro (#2846) viaja junto: sem ele, a empresa
-          // nasceria no padrão — ou, sem padrão, o gatilho recusaria toda aprovação.
+          id: account.user.id,
+          email: account.user.email,
+          // Carry over the plan selected at sign-up (#2846): without it, the company
+          // would start on the default, or the trigger would reject every approval if no default existed.
           user_metadata: {
-            org_name: pedido.requested_organization_name,
-            ...(typeof conta.user.user_metadata?.cobranca_plan_id === "string"
-              ? { cobranca_plan_id: conta.user.user_metadata.cobranca_plan_id }
+            org_name: request.requested_organization_name,
+            ...(typeof account.user.user_metadata?.cobranca_plan_id === "string"
+              ? { cobranca_plan_id: account.user.user_metadata.cobranca_plan_id }
               : {}),
           },
         },
         { source: "signup" },
       );
-      organizationId = provisionado.organizationId ?? null;
+      organizationId = provisioned.organizationId ?? null;
     } catch {
       return { ok: false, error: "write_failed" };
     }
   }
 
-  // `.eq("status", "pending")` de novo: dois administradores decidindo o mesmo
-  // pedido ao mesmo tempo, só o primeiro grava.
-  const { error: gravacao } = await admin
+  // `.eq("status", "pending")` again: if two administrators decide the same
+  // request at the same time, only the first writes.
+  const { error: writeError } = await admin
     .from("registration_requests")
     .update({
-      status: aprovar ? "approved" : "rejected",
+      status: shouldApprove ? "approved" : "rejected",
       decided_by: user.id,
       decided_at: new Date().toISOString(),
     })
-    .eq("id", pedido.id)
+    .eq("id", request.id)
     .eq("status", "pending");
-  if (gravacao) return { ok: false, error: "write_failed" };
+  if (writeError) return { ok: false, error: "write_failed" };
 
   const hdrs = await headers();
   await audit({
-    action: aprovar ? "registration.approved" : "registration.rejected",
+    action: shouldApprove ? "registration.approved" : "registration.rejected",
     actorUserId: user.id,
     organizationId,
     resourceType: "registration_request",
-    resourceId: pedido.id,
+    resourceId: request.id,
     actingAsPlatformAdmin: true,
     requestId: hdrs.get("x-request-id"),
     ip: ipDoCliente(hdrs),

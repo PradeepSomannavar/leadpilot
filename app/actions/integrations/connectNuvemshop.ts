@@ -26,8 +26,8 @@ export async function connectNuvemshop(): Promise<ConnectResult> {
   if (!podeAdministrarEmpresa(user, activeOrg)) {
     return { ok: false, error: "forbidden" };
   }
-  // A mesma régua de `updateMarcaDaOrganizacao`: depois do papel, a prova do
-  // segundo fator de quem o tem (e o código, para quem age pelo poder de …
+  // Same rule as `updateMarcaDaOrganizacao`: after the role check, users with a
+  // second factor must prove it (and provide the code when acting with …
   if (await mfaEmDivida()) return { ok: false, error: "mfa_required" };
 
   const cfg = getConfig();

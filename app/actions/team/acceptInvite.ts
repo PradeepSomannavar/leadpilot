@@ -43,9 +43,9 @@ export async function acceptInviteAction(token: string): Promise<AcceptInviteRes
     return { ok: false, error: "email_mismatch", expectedEmail: payload.email };
   }
 
-  // Org, papel e convidador vêm EXCLUSIVAMENTE do token assinado; usuário do JWT.
-  const resultado = await aplicarConvite({ userId: user.id, payload });
-  if (!resultado.ok) return { ok: false, error: resultado.motivo };
+  // Organization, role, and inviter come EXCLUSIVELY from the signed token; the user comes from the JWT.
+  const result = await aplicarConvite({ userId: user.id, payload });
+  if (!result.ok) return { ok: false, error: result.motivo };
 
   redirect("/app");
 }

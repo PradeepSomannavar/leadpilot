@@ -1,6 +1,6 @@
 "use server";
 
-/** GRAVAR E LER A LATERAL DO INBOX DE CADA PESSOA (#3008) — as duas metades. */
+/** SAVE AND READ THE INBOX SIDEBAR FOR EACH USER (#3008) — both halves. */
 
 import { revalidatePath } from "next/cache";
 
@@ -19,8 +19,8 @@ import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
 
 /**
- * Códigos, e não frases: a tela traduz (pt-BR/es) — a mesma régua das outras
- * actions de configuração.
+ * Codes, not sentences: the screen translates them (pt-BR/es), as with the other
+ * settings actions.
  */
 export type ErroDosModulosDaLateral = "sessao" | "somente_leitura" | "validacao" | "falha";
 
@@ -31,8 +31,8 @@ export type RespostaDosModulosDaLateral =
 export async function salvarModulosDaLateral(
   input: ModuloDaLateral[],
 ): Promise<RespostaDosModulosDaLateral> {
-  // Server Action é endpoint público: o tipo do parâmetro não chega ao
-  // servidor, e o que se grava aqui é lido em toda carga do Inbox.
+  // A Server Action is a public endpoint: the parameter type does not reach
+  // the server, and what we save here is read on every Inbox load.
   const parsed = modulosDaLateralSchema.safeParse(input);
   if (!parsed.success) return { ok: false, erro: "validacao" };
 
@@ -40,15 +40,15 @@ export async function salvarModulosDaLateral(
   if (!authUser) return { ok: false, erro: "sessao" };
   if (supportWriteError(authUser.support)) return { ok: false, erro: "somente_leitura" };
 
-  // Normaliza ANTES de gravar: a mesma régua da leitura. Assim o metadata
-  // guarda sempre a lista completa, com os ids que faltaram no fim — e um …
-  const modulos = normalizarModulos(parsed.data);
+  // Normalize BEFORE saving, using the same rule as on read. Metadata then
+  // always stores the full list, with missing IDs appended — and a …
+  const modules = normalizarModulos(parsed.data);
 
   const supabase = await createClient();
   const { error } = await supabase.auth.updateUser({
-    data: { [CHAVE_DOS_MODULOS]: modulos },
+    data: { [CHAVE_DOS_MODULOS]: modules },
   });
-  // #3696: o `getUser` vai para o cache curto; outra sessão da pessoa leria o metadata velho.
+  // #3696: `getUser` is briefly cached; another session for the same user would read stale metadata.
   invalidarUsuario(authUser.id);
   if (error) {
     logger.error("[inbox-modulos] updateUser falhou", {
@@ -64,22 +64,22 @@ export async function salvarModulosDaLateral(
     organizationId: null,
     resourceType: "user",
     resourceId: authUser.id,
-    // A ORDEM e a VISIBILIDADE, não o metadata inteiro: são elas que respondem
-    // "por que a tela desta pessoa parece diferente" sem arrastar nome, idioma …
+    // ORDER and VISIBILITY, not all metadata: they explain why this user's
+    // screen looks different without including their name, language …
     metadata: {
-      visiveis: modulos.filter((m) => m.visivel).map((m) => m.id),
-      escondidos: modulos.filter((m) => !m.visivel).map((m) => m.id),
-      ordem: modulos.map((m) => m.id),
+      visiveis: modules.filter((m) => m.visivel).map((m) => m.id),
+      escondidos: modules.filter((m) => !m.visivel).map((m) => m.id),
+      ordem: modules.map((m) => m.id),
     },
   });
 
   revalidatePath("/app/inbox");
-  // Devolve o que foi GRAVADO (normalizado), não o que chegou: a tela passa a
-  // mostrar a mesma lista que a próxima carga vai trazer.
-  return { ok: true, modulos };
+  // Return what was SAVED (normalized), not what arrived: the screen now shows
+  // the same list it will get on the next load.
+  return { ok: true, modulos: modules };
 }
 
-/** O que a lateral desenha ao abrir — a preferência gravada, já normalizada. */
+/** What the sidebar renders on open — the saved preference, already normalized. */
 export async function carregarModulosDaLateral(): Promise<{
   ok: boolean;
   modulos: ModuloDaLateral[];
@@ -90,8 +90,8 @@ export async function carregarModulosDaLateral(): Promise<{
   const supabase = await createClient();
   const { data, error } = await supabase.auth.getUser();
   if (error) {
-    // Falha de leitura NÃO vira lista vazia nem lista torta: o padrão. A tela
-    // continua sendo a de hoje, e o próximo clique em Salvar regrava.
+    // A read failure does NOT yield an empty or malformed list: use the default.
+    // The screen stays as it is, and the next Save click writes it again.
     logger.warn("[inbox-modulos] getUser falhou ao ler a preferência — usando o padrão", {
       user_id: authUser.id,
       error: error.message,

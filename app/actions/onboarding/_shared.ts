@@ -35,34 +35,34 @@ export interface OnboardingCtx {
   email: string;
 }
 
-export async function requireOnboardingCtx(orgIdDaAba?: string): Promise<OnboardingCtx> {
+export async function requireOnboardingCtx(tabOrgId?: string): Promise<OnboardingCtx> {
   const user = await loadAuthUser();
   if (!user) throw new OnboardingError("auth_required", "Auth required.");
   if (supportWriteError(user.support)) throw new OnboardingError("forbidden", "Read-only or closed follow-up.");
-  // `sendOnboardingInvites` emite convite pelo client de serviço, e o bloqueio de
-  // acesso permanente não pode depender de caminho de rota, que Server Action …
-  const acessoPermanente = permanentAccessError(user.support);
-  if (acessoPermanente) throw new OnboardingError("forbidden", acessoPermanente);
+  // `sendOnboardingInvites` issues invitations through the service client, and the
+  // permanent access block cannot depend on a route path, which a Server Action …
+  const permanentAccessDenial = permanentAccessError(user.support);
+  if (permanentAccessDenial) throw new OnboardingError("forbidden", permanentAccessDenial);
 
-  // A aba de boas-vindas foi aberta para UMA organização. Trocar de org ativa
-  // em outra aba (o cookie `active_org`) NÃO pode redirecionar este submit …
-  if (orgIdDaAba) {
-    const membro = user.organizations.find((o) => o.organization_id === orgIdDaAba);
-    if (membro) {
-      // A mesma régua do `resolveActiveOrg`: org não operante não recebe
-      // escrita — este caminho não passa por ele, então repete o portão.
-      if (!ehOperante(membro.org_status)) redirect("/account-suspended");
+  // The welcome tab was opened for ONE organization. Switching the active organization
+  // in another tab (the `active_org` cookie) must NOT redirect this submission …
+  if (tabOrgId) {
+    const member = user.organizations.find((o) => o.organization_id === tabOrgId);
+    if (member) {
+      // Same rule as `resolveActiveOrg`: no writes to a non-operational organization.
+      // This path does not call that function, so it repeats the check.
+      if (!ehOperante(member.org_status)) redirect("/account-suspended");
       return {
         userId: user.id,
-        orgId: membro.organization_id,
-        orgName: membro.organization_name,
-        role: membro.role,
+        orgId: member.organization_id,
+        orgName: member.organization_name,
+        role: member.role,
         fullName: user.full_name,
         email: user.email,
       };
     }
-    // Acompanhamento (suporte) não tem membership e cairia aqui — mas o layout
-    // do onboarding já expulsa essas sessões (`app/onboarding/layout.tsx` …
+    // Support sessions have no membership and would land here, but the onboarding
+    // layout already redirects them (`app/onboarding/layout.tsx` …
     throw new OnboardingError("forbidden", "The organization in this tab is no longer among your memberships.");
   }
 
@@ -101,41 +101,41 @@ export async function patchOnboardingState(
   patch: Partial<OnboardingState>,
   extra?: { display_name?: string; timezone?: string },
   /**
-   * `soNoWizard`: grava só se a organização ainda NÃO terminou o onboarding
-   * e recusa com `org_ja_configurada` caso contrário.
+   * `soNoWizard`: writes only if the organization has NOT finished onboarding
+   * and otherwise rejects with `org_ja_configurada`.
    */
-  opcoes?: { soNoWizard?: boolean },
+  options?: { soNoWizard?: boolean },
 ): Promise<void> {
   const admin = createAdminClient();
   const { state } = await loadOnboardingState(orgId);
-  // #3696: nome e fuso da empresa viajam no snapshot de cada membro; o cabeçalho
-  // do passo seguinte lê dali. `finally`: a escrita condicional abaixo tem três saídas.
+  // #3696: the company name and time zone travel in each member's snapshot; the
+  // next step's header reads them there. `finally`: the conditional write below has three exits.
   try {
-    await gravarPatchDoOnboarding(admin, orgId, state, patch, extra, opcoes);
+    await writeOnboardingPatch(admin, orgId, state, patch, extra, options);
   } finally {
     invalidarOrg(orgId);
   }
 }
 
-async function gravarPatchDoOnboarding(
+async function writeOnboardingPatch(
   admin: ReturnType<typeof createAdminClient>,
   orgId: string,
   state: OnboardingState,
   patch: Partial<OnboardingState>,
   extra: { display_name?: string; timezone?: string } | undefined,
-  opcoes: { soNoWizard?: boolean } | undefined,
+  options: { soNoWizard?: boolean } | undefined,
 ): Promise<void> {
   const merged: OnboardingState = { ...state, ...patch };
   const update: Record<string, unknown> = { onboarding_state: merged };
   if (extra?.display_name) update.display_name = extra.display_name;
   if (extra?.timezone) update.timezone = extra.timezone;
-  if (!opcoes?.soNoWizard) {
+  if (!options?.soNoWizard) {
     const { error } = await admin.from("organizations").update(update).eq("id", orgId);
     if (error) throw new OnboardingError("db_error", error.message);
     return;
   }
-  // #2113: a aba de boas-vindas pode ficar aberta enquanto o onboarding é
-  // concluído em OUTRA aba.
+  // #2113: the welcome tab can stay open while onboarding is
+  // completed in ANOTHER tab.
   const { data, error } = await admin
     .from("organizations")
     .update(update)
@@ -143,7 +143,7 @@ async function gravarPatchDoOnboarding(
     .is("onboarded_at", null)
     .select("id");
   if (error) throw new OnboardingError("db_error", error.message);
-  // Com `.select("id")` o contrato do PostgREST é um ARRAY de linhas afetadas:
+  // With `.select("id")`, the PostgREST contract is an ARRAY of affected rows:
   if (Array.isArray(data) && data.length === 0) {
     throw new OnboardingError("org_ja_configurada", "Organization already set up.");
   }
