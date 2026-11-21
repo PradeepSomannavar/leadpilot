@@ -14,53 +14,53 @@ import { lerCadastroNaTela, planoInicialDoSeletor, planosNaMoedaDoLink } from "@
 import { selecionarPlanoDoLink } from "@/lib/cobranca/selecao-do-link";
 import { tituloDaTelaPublica } from "@/lib/i18n/titulo-da-tela-publica";
 
-// A aba no idioma do visitante, como o corpo (`lib/i18n/titulo-da-tela-publica.ts`).
+// The browser tab uses the visitor's language, just like the page body (`lib/i18n/titulo-da-tela-publica.ts`).
 export const generateMetadata = () => tituloDaTelaPublica((t) => t("Create account"));
 
 /**
- * Aceita `?invite=<token>`: é o caminho de quem foi convidado e ainda não tem
- * conta.
+ * Accepts `?invite=<token>`: this is the path for someone who was invited and does not yet have
+ * an account.
  */
 export default async function SignupPage({
   searchParams,
 }: {
   searchParams: Promise<{ invite?: string; plano?: string | string[]; moeda?: string | string[] }>;
 }) {
-  const { invite, plano, moeda } = await searchParams;
+  const { invite, plano: plan, moeda: currency } = await searchParams;
   const payload = invite ? verifyInviteToken(invite) : null;
-  const convite = invite && payload ? { token: invite, email: payload.email } : undefined;
-  const conviteExpirado = Boolean(invite) && !payload;
+  const invitation = invite && payload ? { token: invite, email: payload.email } : undefined;
+  const isInvitationExpired = Boolean(invite) && !payload;
 
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  const idioma = await idiomaDoVisitante(
+  const locale = await idiomaDoVisitante(
     (user?.user_metadata?.locale as string | undefined) ?? null,
   );
-  const t = (texto: string) => traduzir(texto, idioma);
-  // O nome da marca vem do resolvedor que LÊ O BANCO (`marcaDaSaida`:
-  const marca = await marcaDaSaida(null);
-  // Com plano oferecido, o seletor aparece. O Google não leva a escolha:
-  const cadastro = convite ? null : await lerCadastroNaTela(createAdminClient());
-  // Migration 9332: o link escolhe a moeda (`?moeda=`, ou a do `?plano=`), e o
-  // seletor mostra só os planos nela. Sem pedido, a lista inteira, como sempre.
-  const planos = planosNaMoedaDoLink(cadastro?.oferecidos ?? [], { moeda, plano });
-  const selecao = selecionarPlanoDoLink(
-    plano,
-    planos,
-    planoInicialDoSeletor(planos, cadastro?.padraoId ?? null),
+  const t = (text: string) => traduzir(text, locale);
+  // The brand name comes from the resolver that READS THE DATABASE (`marcaDaSaida`):
+  const brand = await marcaDaSaida(null);
+  // When a plan is offered, the selector appears. Google does not carry over the selection:
+  const signup = invitation ? null : await lerCadastroNaTela(createAdminClient());
+  // Migration 9332: the link selects the currency (`?moeda=`, or the currency of `?plano=`), and the
+  // selector only shows plans in that currency. If none is requested, it shows the full list as before.
+  const plans = planosNaMoedaDoLink(signup?.oferecidos ?? [], { moeda: currency, plano: plan });
+  const selection = selecionarPlanoDoLink(
+    plan,
+    plans,
+    planoInicialDoSeletor(plans, signup?.padraoId ?? null),
     Boolean(invite),
   );
-  // O Google atual cria no padrão; um link que escolheu um plano oferecido não
-  // pode perdê-la. Link inválido ou instalação sem plano seguem a regra de sempre.
-  const googleSemPlano = (cadastro?.exigeEscolha ?? false) || selecao.linkEscolheuPlano;
+  // Google currently creates the account on the default plan; a link that selected an offered plan must not
+  // lose that selection. An invalid link or an installation without plans follows the usual rule.
+  const requiresPlanSelection = (signup?.exigeEscolha ?? false) || selection.linkEscolheuPlano;
 
-  // Convite VÁLIDO passa em qualquer modo — é o ponto inteiro do convite.
-  const modo = convite ? null : await modoDeCadastro();
-  const soPorConvite = modo === "so_convite";
+  // A VALID invitation works in any mode — that's the whole point of the invitation.
+  const mode = invitation ? null : await modoDeCadastro();
+  const isInvitationOnly = mode === "so_convite";
 
-  if (soPorConvite) {
+  if (isInvitationOnly) {
     return (
       <div className="space-y-6 text-center">
         <div className="space-y-1.5">
@@ -68,7 +68,7 @@ export default async function SignupPage({
             {t("Sign-up by invite only")}
           </h1>
           <p className="text-sm text-muted-foreground">
-            {conviteExpirado
+            {isInvitationExpired
               ? t(
                   "This invite has expired or is no longer valid. Ask whoever invited you for a new one — this installation doesn't accept sign-up without an invite.",
                 )
@@ -89,18 +89,18 @@ export default async function SignupPage({
       <div className="space-y-1.5 text-center">
         <h1 className="text-2xl font-semibold tracking-tight">{t("Create account")}</h1>
         <p className="text-sm text-muted-foreground">
-          {convite
+          {invitation
             ? t("Create your password to join the company that invited you")
-            : `${t("Start using")} ${marca.nome} ${t("in minutes")}`}
+            : `${t("Start using")} ${brand.nome} ${t("in minutes")}`}
         </p>
-        {modo === "com_aprovacao" && (
+        {mode === "com_aprovacao" && (
           <p className="text-sm text-muted-foreground">
             {t("In this installation, the company is only created after approval from an administrator.")}
           </p>
         )}
       </div>
 
-      {conviteExpirado && (
+      {isInvitationExpired && (
         <p
           role="alert"
           className="rounded-md border border-amber-300/60 bg-amber-50 px-4 py-3 text-sm dark:border-amber-500/30 dark:bg-amber-950/20"
@@ -111,20 +111,20 @@ export default async function SignupPage({
         </p>
       )}
 
-      {selecao.linkInvalido && (
+      {selection.linkInvalido && (
         <p role="alert" className="rounded-md border border-amber-300/60 bg-amber-50 px-4 py-3 text-sm dark:border-amber-500/30 dark:bg-amber-950/20">
           {t("The plan in this link isn't available. Check the plan and period in the selector before continuing.")}
         </p>
       )}
-      <SignupForm convite={convite} planos={planos} planoInicial={selecao.planoInicial} />
-      {/* O convite atravessa o Google na URL de retorno: sem ele, quem foi
-          convidado e cria a conta com Google ganharia uma empresa própria. */}
-      {googleSemPlano ? (
+      <SignupForm convite={invitation} planos={plans} planoInicial={selection.planoInicial} />
+      {/* The invitation is carried through Google in the callback URL: without it, someone
+          invited to sign up with Google would get a company of their own. */}
+      {requiresPlanSelection ? (
         <p className="text-center text-xs text-muted-foreground">{t("To make sure the selected plan is the one you subscribe to, complete sign-up with email and password.")}</p>
       ) : (
         <>
-          <EntrarComGoogle convite={convite?.token} />
-          {planos.length > 0 && (
+          <EntrarComGoogle convite={invitation?.token} />
+          {plans.length > 0 && (
             <p className="text-center text-xs text-muted-foreground">{t("With Google, the company starts on the default plan. To choose another one, use email and password.")}</p>
           )}
         </>
@@ -134,8 +134,8 @@ export default async function SignupPage({
         {t("Already have an account?")}{" "}
         <Link
           href={
-            convite
-              ? `/login?next=${encodeURIComponent(`/team/accept-invite/${convite.token}`)}`
+            invitation
+              ? `/login?next=${encodeURIComponent(`/team/accept-invite/${invitation.token}`)}`
               : "/login"
           }
           className="font-medium text-foreground underline underline-offset-4"

@@ -9,7 +9,7 @@ import { idiomaDoVisitante } from "@/lib/i18n/idiomaAnonimo";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { tituloDaTelaPublica } from "@/lib/i18n/titulo-da-tela-publica";
 
-// A aba no idioma do visitante, como o corpo (`lib/i18n/titulo-da-tela-publica.ts`).
+// The browser tab uses the visitor's language, just like the page body (`lib/i18n/titulo-da-tela-publica.ts`).
 export const generateMetadata = () => tituloDaTelaPublica((t) => t("Log in"));
 
 export default async function LoginPage({
@@ -19,24 +19,24 @@ export default async function LoginPage({
 }) {
   const { next, reset, error } = await searchParams;
   const invite = typeof next === "string" ? next.match(/^\/team\/accept-invite\/([^/?#]+)$/)?.[1] : undefined;
-  const convite = invite ? verifyInviteToken(invite) : null;
-  // Fora da árvore de `app/app/layout.tsx` — sem `IdiomaProvider` do lado do
-  // servidor (o cliente já tem o seu, montado em `app/(public)/layout.tsx`). …
+  const invitation = invite ? verifyInviteToken(invite) : null;
+  // Outside the `app/app/layout.tsx` tree — no server-side
+  // `IdiomaProvider` (the client already has its own, mounted in `app/(public)/layout.tsx`). …
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  const idioma = await idiomaDoVisitante(
+  const locale = await idiomaDoVisitante(
     (user?.user_metadata?.locale as string | undefined) ?? null,
   );
-  const t = (texto: string) => traduzir(texto, idioma);
-  const marca = await marcaDaSaida(null);
+  const t = (text: string) => traduzir(text, locale);
+  const brand = await marcaDaSaida(null);
 
   return (
     <div className="space-y-6">
       <div className="space-y-1.5 text-center">
         <h1 className="text-2xl font-semibold tracking-tight">{t("Log in")}</h1>
-        <p className="text-sm text-muted-foreground">{marca.nome}</p>
+        <p className="text-sm text-muted-foreground">{brand.nome}</p>
       </div>
       {reset === "success" && (
         <div
@@ -55,9 +55,9 @@ export default async function LoginPage({
         </div>
       )}
       {/*
-        Os dois avisos abaixo chegaram por frentes diferentes e falam de erros
-        diferentes — o merge os pôs no mesmo lugar, e ficar com um só apagaria um
-        diagnóstico inteiro da tela de login.
+        The two notices below came from separate workstreams and describe different
+        errors — the merge put them in the same place, and keeping only one would remove an
+        entire diagnostic from the login screen.
       */}
       {error === "convite_invalido" && (
         <div
@@ -104,11 +104,11 @@ export default async function LoginPage({
         </div>
       )}
       {/*
-        As duas recusas da entrada com Google, separadas de propósito: uma é
-        falha da volta (o `code` não virou sessão), a outra é desistência de
-        quem estava do outro lado. A mesma mensagem para as duas mandaria a
-        pessoa "tentar de novo" quando ela só fechou a tela — e procurar
-        defeito onde não há.
+        The two ways Google sign-in fails are separate on purpose: one is a
+        callback failure (the `code` did not become a session), the other is
+        cancellation by the person signing in. One message for both would tell
+        the person to "try again" when they only closed the screen — and look
+        for a bug where there is none.
       */}
       {error === "entrada_com_google" && (
         <div
@@ -128,10 +128,10 @@ export default async function LoginPage({
           {t("Signing in with Google was canceled before finishing. Nothing changed on your account.")}
         </div>
       )}
-      {/* A terceira recusa da entrada com Google: a conta está confirmada, mas o
-          acesso dela foi retirado. Não é convite inválido (não havia convite
-          nenhum) nem falha do Google — é decisão de quem administra, e a tela
-          diz exatamente isso, em vez de mandar a pessoa "tentar de novo". */}
+      {/* The third reason Google sign-in is denied: the account is confirmed, but
+          access was revoked. It is not an invalid invitation (there was no
+          invitation) or a Google failure — it was the administrator's decision, and the screen
+          says exactly that instead of telling the person to "try again". */}
       {error === "acesso_revogado" && (
         <div
           className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
@@ -142,7 +142,7 @@ export default async function LoginPage({
           )}
         </div>
       )}
-      <LoginForm next={next} email={convite?.email} />
+      <LoginForm next={next} email={invitation?.email} />
       <EntrarComGoogle next={next} />
       <div className="space-y-2 text-center text-sm">
         <p>
@@ -156,7 +156,7 @@ export default async function LoginPage({
         <p className="text-muted-foreground">
           {t("Don't have an account?")}{" "}
           <Link
-            href={convite && invite ? `/signup?invite=${encodeURIComponent(invite)}` : "/signup"}
+            href={invitation && invite ? `/signup?invite=${encodeURIComponent(invite)}` : "/signup"}
             className="font-medium text-foreground underline underline-offset-4"
           >
             {t("Create account")}

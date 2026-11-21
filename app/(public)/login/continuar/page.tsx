@@ -6,10 +6,10 @@ import { idiomaDoVisitante } from "@/lib/i18n/idiomaAnonimo";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { tituloDaTelaPublica } from "@/lib/i18n/titulo-da-tela-publica";
 
-// A aba no idioma do visitante, como o corpo (`lib/i18n/titulo-da-tela-publica.ts`).
+// The browser tab uses the visitor's language, just like the page body (`lib/i18n/titulo-da-tela-publica.ts`).
 export const generateMetadata = () => tituloDaTelaPublica((t) => t("Confirm access"));
 
-/** Parada dos links de e-mail (recuperação, convite, confirmação de cadastro). */
+/** Landing page for email links (recovery, invitation, sign-up confirmation). */
 export default async function ContinuarPage({
   searchParams,
 }: {
@@ -20,8 +20,8 @@ export default async function ContinuarPage({
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  const idioma = await idiomaDoVisitante((user?.user_metadata?.locale as string | undefined) ?? null);
-  const t = (texto: string) => traduzir(texto, idioma);
+  const locale = await idiomaDoVisitante((user?.user_metadata?.locale as string | undefined) ?? null);
+  const t = (text: string) => traduzir(text, locale);
 
   if (!tokenHash || !type) {
     return (
