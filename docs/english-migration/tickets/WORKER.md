@@ -22,6 +22,14 @@ powershell -ExecutionPolicy Bypass -File C:\Users\Asus\DeskcommCRM\tools\english
 | `W2-…` (EXP, PATHS, ROUTES, DB, CONTRACTS) | `docs/english-migration/tickets/W2-maps.md`, your section | only new JSON under `docs/english-migration/maps/` |
 
 ## 3. Work
+**Speed rules (W1 tickets are big, so translating is the job and checks are overhead):**
+- **Translate in large batches.** Do a whole folder (about 50–100 files), then commit it. Don't stop to publish after a few files.
+- **Run the checks (§4) once, at the end of the ticket** (or when your session is close to its limit). Don't run them per batch.
+- **Comment-only and test-title-only edits can't break code.** Typecheck matters only because of local identifier renames.
+- **Don't re-run the whole scoped suite on the base commit.** Re-run only the failing test files there.
+- **Never wait idle for the typecheck lock.** Keep translating while it's busy, and check again later.
+- **Keep going until the scope is done.** Publish a partial PR only when your session is about to run out.
+
 - Edit only the files in your scope.
 - Commit often on your branch `en/<ID>`, with messages `en(<ID>): …`.
 - If the session may run out (model limit), commit what's done first, so the next session can continue from the branch.
