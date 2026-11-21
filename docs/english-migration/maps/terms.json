@@ -73,5 +73,19 @@
   "turno": "turn",
   "turno mudo": "silent turn",
   "veredito": "verdict",
-  "veto": "veto"
+  "veto": "veto",
+  "antecedência (lembrete)": "lead time",
+  "aplicação (de plano)": "application",
+  "curinga": "wildcard",
+  "discável": "dialable",
+  "etiqueta": "tag",
+  "faixa (de prazo)": "bucket",
+  "fuso horário": "time zone",
+  "lote": "batch",
+  "reentrega": "redelivery",
+  "reserva (variável)": "fallback",
+  "retomada (negócio)": "resume",
+  "rodízio": "round robin",
+  "tela bloqueada": "lock screen",
+  "transitória (falha)": "transient"
 }
