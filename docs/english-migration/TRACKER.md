@@ -3,6 +3,15 @@
 Owner ticks a box **after merging** the ticket's PR into `feat/english-code`. Agents never edit this file.
 Plan: [PLAN.md](PLAN.md) · Rules for agents: [AGENT-BRIEF.md](AGENT-BRIEF.md) · Prompts: [tickets/README.md](tickets/README.md)
 
+## ▶ Resume here (saved 2026-11-22 ~05:00 IST)
+- **Merged:** W2-EXP-01…08 (PRs #3–#7, #9–#11) · W1-C01 parts 1–2 (#8, #12: 39 of 503 files; 464 left, branch `en/W1-C01`).
+- **Not started yet:** W2-EXP-09, W2-PATHS, W2-ROUTES, W2-DB-01…05, W2-CONTRACTS, W1-C02…C24, W1-D01…D20, W1-SH, W1-SQL.
+- **To restart:** one OpenCode session per ticket, each with the line
+  `Ticket <ID>: follow C:\Users\Asus\DeskcommCRM\docs\english-migration\tickets\WORKER.md exactly, with TICKET=<ID>.`
+  Keep about 4 at a time.
+- **W1-C01 continues on its branch:** `git merge origin/feat/english-code`, then the remaining files in big batches, checks once at the end.
+- **Reviewing a W1 PR (Claude):** `node tools/english-migration/check-w1.mjs <ID>`. Map PRs are checked for existing names and cross-ticket consistency.
+
 ## Done before the agents (Claude, 2026-11-22)
 - [x] P0 freeze: tag `checkpoint/ui-english`, branch `feat/english-code`, tag `en-phase-0`
 - [x] Tools: `scan.mjs`, `rename.mjs` (verified), `strip-comments.mjs`, `make-tickets.mjs`, `translate.mjs` (optional)
@@ -15,7 +24,7 @@ Code — [tickets/W1-C.md](tickets/W1-C.md):
 
 | ✓ | Ticket | Files | Size | Areas |
 |---|---|---|---|---|
-| ◐ #8 (15/503 files) | W1-C01 | 503 | 419k | app/(public)/, app/403/, app/500/, app/503/, app/account-suspended/, app/acesso-revogado/ +27 |
+| ◐ #8, #12 (39/503 files) | W1-C01 | 503 | 419k | app/(public)/, app/403/, app/500/, app/503/, app/account-suspended/, app/acesso-revogado/ +27 |
 | [ ] | W1-C02 | 328 | 421k | app/api/v1/contacts/, app/api/v1/conversation-tags/, app/api/v1/conversations/, app/api/v1/conversions/, app/api/v1/cron/, app/api/v1/demandas/ +23 |
 | [ ] | W1-C03 | 382 | 444k | app/api/v1/pipelines/, app/api/v1/plataformas-de-anuncio/, app/api/v1/products/, app/api/v1/proposals/, app/api/v1/prospecting/, app/api/v1/rastreio/ +22 |
 | [ ] | W1-C04 | 415 | 449k | app/app/campaigns/, app/app/cold-call/, app/app/comandas/, app/app/companies/, app/app/connections/, app/app/contacts/ +39 |
