@@ -18,11 +18,8 @@ const opcoes = {
 describe("limpeza dos e-mails preserva a identidade distribuída", () => {
   it.each(fixture.casos)("$tipo, logo $marca.logoUrl: branded English output", (caso) => {
     const marca = caso.marca as MarcaDeSaida;
-    const atual =
-      caso.tipo === "convite"
-        ? buildInviteEmail({ ...opcoes, marca })
-        : montarTemplateDeAcesso(caso.tipo as ModeloDeAcesso, marca);
     if (caso.tipo === "convite") {
+      const atual = buildInviteEmail({ ...opcoes, marca });
       expect(atual.subject).toContain(marca.nome);
       expect(atual.subject).toContain("invited you");
       expect(atual.html).toContain("Accept invitation");
@@ -33,6 +30,7 @@ describe("limpeza dos e-mails preserva a identidade distribuída", () => {
       expect(JSON.stringify(atual)).not.toMatch(/Você foi convidado|convidou você/i);
       if (marca.logoUrl) expect(atual.html).toContain(marca.logoUrl.replaceAll("&", "&amp;"));
     } else {
+      const atual = montarTemplateDeAcesso(caso.tipo as ModeloDeAcesso, marca);
       expect(atual).toContain("<!doctype html>");
       expect(atual).toContain(`lang="en"`);
       expect(atual).toContain(marca.nome.replaceAll("&", "&amp;"));
