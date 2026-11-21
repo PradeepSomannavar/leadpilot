@@ -309,7 +309,7 @@ describe("MessageBubble — rótulo de origem", () => {
     );
     // Só o primeiro nome: o balão é estreito, e o sobrenome não distingue
     // ninguém numa equipe de duas pessoas.
-    expect(screen.getByText("Atendente · Andreia")).toBeInTheDocument();
+    expect(screen.getByText("Agent · Andreia")).toBeInTheDocument();
     expect(screen.queryByText(/Cristina/)).not.toBeInTheDocument();
   });
 
@@ -325,7 +325,7 @@ describe("MessageBubble — rótulo de origem", () => {
         viewerUserId="u-eu"
       />,
     );
-    expect(screen.getByText("Atendente · Andreia")).toBeInTheDocument();
+    expect(screen.getByText("Agent · Andreia")).toBeInTheDocument();
     unmount();
     render(
       <MessageBubble
@@ -338,7 +338,7 @@ describe("MessageBubble — rótulo de origem", () => {
         viewerUserId="u-eu"
       />,
     );
-    expect(screen.getByText("Atendente · Thamyres")).toBeInTheDocument();
+    expect(screen.getByText("Agent · Thamyres")).toBeInTheDocument();
   });
 
   it("#4031: o AUTOR continua vendo 'Você' — o próprio nome não aparece", () => {
@@ -376,7 +376,7 @@ describe("MessageBubble — rótulo de origem", () => {
       />,
     );
     expect(screen.getByText("Agent")).toBeInTheDocument();
-    expect(screen.queryByText(/Atendente ·\s*$/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Agent ·\s*$/)).not.toBeInTheDocument();
   });
 
   it("#4031: sent_by_user_id nulo com nome no payload NÃO vira nome de atendente", () => {
@@ -405,7 +405,7 @@ describe("MessageBubble — rótulo de origem", () => {
         viewerUserId="u-eu"
       />,
     );
-    const rotulo = screen.getByText("Atendente · Maximiliano");
+    const rotulo = screen.getByText("Agent · Maximiliano");
     expect(rotulo).toBeInTheDocument();
     expect(screen.queryByText(/Albuquerque/)).not.toBeInTheDocument();
     expect(rotulo).toHaveClass("truncate");
@@ -430,7 +430,7 @@ describe("MessageBubble — rótulo de origem", () => {
     render(
       <MessageBubble message={msg({ sent_via: "ai", metadata: { ai_actor_name: "Clara" } })} />,
     );
-    expect(screen.getByText("IA · Clara")).toBeInTheDocument();
+    expect(screen.getByText("AI · Clara")).toBeInTheDocument();
   });
 
   it("IA continua mostrando 'IA' (comportamento preservado)", () => {
@@ -440,7 +440,7 @@ describe("MessageBubble — rótulo de origem", () => {
 
   it("#3649: IA com o nome do agente gravado mostra 'IA · <nome>'", () => {
     render(<MessageBubble message={msg({ sent_via: "ai", metadata: { ai_actor_name: " Bia da Locação " } })} />);
-    expect(screen.getByText("IA · Bia da Locação")).toBeInTheDocument();
+    expect(screen.getByText("AI · Bia da Locação")).toBeInTheDocument();
   });
 
   it("#3649: só `ai_actor_name` vale — apelido em metadata é entrada do cliente e não vira nome", () => {

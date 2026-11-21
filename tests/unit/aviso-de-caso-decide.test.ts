@@ -559,7 +559,7 @@ describe("aviso ao suporte — o envio bem-sucedido", () => {
     expect(r.status).toBe("ok");
     expect(estado.enviados[0]?.to).toBe("5531998966398@c.us");
     expect(estado.enviados[0]?.body).toContain("Acme CRM");
-    expect(estado.enviados[0]?.body).toContain("Cliente: Maria");
+    expect(estado.enviados[0]?.body).toContain("Client: Maria");
     expect(estado.patches.at(-1)).toMatchObject({ status: "enviado", external_id: "wamid.ABC" });
     expect(estado.patches.at(-1)?.corpo_hash).toEqual(expect.any(String));
     expect(estado.ledger).toBe(1);

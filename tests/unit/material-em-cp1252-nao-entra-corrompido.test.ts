@@ -145,7 +145,7 @@ describe("o que não é texto é RECUSADO, nunca indexado como lixo", () => {
       ErroDeExtracao,
     );
     await expect(extrairTextoDoArquivo("org/planilha.md", "md")).rejects.toThrow(
-      /não consegui ler este arquivo como texto/,
+      /couldn't read this file as text/i,
     );
   });
 

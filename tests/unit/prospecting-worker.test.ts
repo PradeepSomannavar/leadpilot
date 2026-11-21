@@ -323,7 +323,7 @@ describe("gradual outreach", () => {
     const body = mocks.send.mock.calls[0]?.[2]?.body as string;
     expect(body).not.toContain("PARAR");
     const instrucao = mocks.generate.mock.calls[0]?.[2]?.instrucao as string;
-    expect(instrucao).toContain("NÃO apresenta serviço");
+    expect(instrucao).toContain("does NOT present a service");
   });
 
   it("config sem exit_offer comporta-se como first_message", async () => {
@@ -337,7 +337,7 @@ describe("gradual outreach", () => {
     const body = mocks.send.mock.calls[0]?.[2]?.body as string;
     expect(body).toContain("PARAR");
     const instrucao = mocks.generate.mock.calls[0]?.[2]?.instrucao as string;
-    expect(instrucao).not.toContain("NÃO apresenta serviço");
+    expect(instrucao).not.toContain("does NOT present a service");
   });
 
   it("modo second_message: os dados da 1ª mensagem não levam Auditoria, Detalhe nem Rascunho", async () => {
@@ -383,10 +383,10 @@ describe("gradual outreach", () => {
       return mocks.generate.mock.calls[0]?.[2]?.dados as Record<string, string>;
     };
     const primeira = await dadosDoModo("first_message");
-    expect(Object.keys(primeira)).toEqual(expect.arrayContaining(["Audit", "Detalhe", "Rascunho de abordagem"]));
+    expect(Object.keys(primeira)).toEqual(expect.arrayContaining(["Audit", "Details", "Rascunho de abordagem"]));
     const segunda = await dadosDoModo("second_message");
-    expect(segunda["Business"]).toBe("Example");
-    for (const chave of ["Audit", "Detalhe", "Rascunho de abordagem"]) expect(segunda).not.toHaveProperty(chave);
+    expect(segunda["Company"]).toBe("Example");
+    for (const chave of ["Audit", "Details", "Rascunho de abordagem"]) expect(segunda).not.toHaveProperty(chave);
   });
 });
 
@@ -444,11 +444,11 @@ describe("abordagem fria obedece o Estilo de resposta do agente (issue #2665)", 
     // A SAÍDA ("responda PARAR") chega JUNTO DA PRIMEIRA bolha. Se ela viesse na
     // última — como no head anterior —, qualquer bolha que falhasse no meio
     // deixaria a pessoa sem caminho de volta numa mensagem fria.
-    expect(corpos[0], "a saída não está na 1ª bolha").toContain("responda PARAR");
+    expect(corpos[0], "a saída não está na 1ª bolha").toContain("reply PARAR");
     expect(
       corpos.at(-1),
       "a saída voltou a depender da ÚLTIMA bolha — o defeito medido na revisão do PR",
-    ).not.toContain("responda PARAR");
+    ).not.toContain("reply PARAR");
 
     // Recibo e idempotência do candidato ficam na PRIMEIRA bolha; as demais são
     // mensagens próprias, sem o id estável (repetir o id faria o handler
@@ -510,7 +510,7 @@ describe("abordagem fria obedece o Estilo de resposta do agente (issue #2665)", 
   it("exit_offer=first_message: o rodapé sai na 1ª bolha e a reserva é gravada neste envio", async () => {
     const { corpos, db } = await bolhasComExitOffer("first_message");
     expect(corpos.length, "a abordagem saiu em uma mensagem só").toBeGreaterThan(1);
-    expect(corpos[0], "a saída não está na 1ª bolha").toContain("responda PARAR");
+    expect(corpos[0], "a saída não está na 1ª bolha").toContain("reply PARAR");
     // Oferecida na PRIMEIRA mensagem, é neste envio que a saída fica reservada —
     // é isso que impede a 2ª mensagem de oferecê-la de novo.
     const reserva = db.query.mock.calls.find(([q]) => q.includes("exit_offered_at"));
@@ -524,7 +524,7 @@ describe("abordagem fria obedece o Estilo de resposta do agente (issue #2665)", 
       expect(
         corpo,
         "o rodapé saiu sem a configuração mandar: a saída seria oferecida duas vezes",
-      ).not.toContain("responda PARAR");
+      ).not.toContain("reply PARAR");
     // O texto do modelo chega inteiro e fatiado: o que a configuração muda é ONDE
     // a saída é oferecida, não o estilo de resposta.
     const somado = corpos.join(" ");
@@ -555,7 +555,7 @@ describe("abordagem fria obedece o Estilo de resposta do agente (issue #2665)", 
     expect(mocks.send).toHaveBeenCalledTimes(1);
     const corpo = String(mocks.send.mock.calls[0]?.[2]?.body);
     expect(corpo.startsWith(textoDoModelo)).toBe(true);
-    expect(corpo).toContain("responda PARAR");
+    expect(corpo).toContain("reply PARAR");
     expect(mocks.send.mock.calls[0]?.[1]).toMatchObject({ internalMessageId: "stable-message" });
     expect(dormir).not.toHaveBeenCalled();
   });
@@ -875,7 +875,7 @@ describe("funil só no envio: a checagem do canal vem ANTES de criar qualquer co
     const db = database(undefined, naFila);
     await expect(
       sendNextCandidate({} as never, db as never, {} as never, noEnvio),
-    ).rejects.toThrow("O canal ainda não permite esta abordagem");
+    ).rejects.toThrow("The channel doesn't allow this outreach yet");
     expect(mocks.prepare, "recusa do canal vem antes de qualquer criação").not.toHaveBeenCalled();
     expect(mocks.send).not.toHaveBeenCalled();
   });
@@ -927,9 +927,9 @@ describe("#4170: a recusa do canal pausa a campanha com texto de gente", () => {
     }
     expect(erro).toBeInstanceOf(ProspectingError);
     const mensagem = (erro as ProspectingError).message;
-    expect(mensagem).toContain("TEST MODE");
-    expect(mensagem).toContain("só fala com os números da lista de teste");
-    expect(mensagem).toContain("Configure AI access");
+    expect(mensagem).toContain("This number is in test mode");
+    expect(mensagem).toContain("only talks to numbers on the test list");
+    expect(mensagem).toContain("Set up AI access");
     expect(mensagem).toContain("Open support to the public");
     expect(mensagem, "o código interno não é texto de tela").not.toContain(
       "fora_da_lista_de_teste",
@@ -1008,7 +1008,7 @@ describe("a abordagem fria leva a estratégia e a prévia guardada (par com a te
     expect(args.dados["Rascunho de abordagem"]).toBe("Rascunho guardado pela tela");
     // A mesma estratégia que a tela mostra ("Sem site", sem-site derivado).
     expect(args.instrucao).toContain("No website");
-    expect(args.instrucao).toContain("Strategy");
+    expect(args.instrucao).toContain("Outreach strategy defined");
   });
 
   it("F) sem prévia guardada o rascunho não vai — mas a estratégia continua indo", async () => {

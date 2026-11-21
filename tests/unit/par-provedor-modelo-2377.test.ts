@@ -163,8 +163,8 @@ describe("ParProvedorModeloInvalidoError — a mensagem que chega à tela", () =
     expect(erro.message).toContain("sentiment_classify");
     expect(erro.message).toContain("No call was made.");
     // Diz o que o operador faz em seguida, não só o que deu errado.
-    expect(erro.message).toContain("AI agent");
-    expect(erro.message).toContain("o par tem de ser do mesmo provedor");
+    expect(erro.message).toContain("AI Agent");
+    expect(erro.message).toContain("the pair has to be from the same provider");
   });
 
   it("sem propósito nomeado, a mensagem continua coerente", () => {

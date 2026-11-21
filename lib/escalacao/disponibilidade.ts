@@ -121,8 +121,8 @@ export function fraseDeExpectativa(q: QuemPodeAssumir): string {
       "WARNING: there's nobody from the team available right now. DON'T promise immediate contact or give a short time frame — say the request was recorded and the team will get back as soon as possible."
     );
   }
-  const pessoas = q.disponiveis === 1 ? "1 pessoa" : `${q.disponiveis} pessoas`;
-  return `There are ${pessoas} from the team who can take over now — you can tell the customer someone will continue the conversation shortly.`;
+  const people = q.disponiveis === 1 ? "1 person" : `${q.disponiveis} people`;
+  return `There are ${people} from the team who can take over now — you can tell the customer someone will continue the conversation shortly.`;
 }
 
 /**

@@ -82,7 +82,7 @@ describe("perfil de Portugal (issue #1946)", () => {
     // No RGPD "base legal" é o art. 6.º; o art. 15.º é o direito exercido.
     expect(lei?.rotuloNoDocumento).toBe("Direito exercido");
     // A string exata: o formatador é o mesmo do Brasil e não muda de forma.
-    expect(citacaoDaLei(perfilDoPais("PT"))).toBe("RGPD art. 15.º (Regulamento (UE) 2016/679)");
+    expect(citacaoDaLei(perfilDoPais("PT"))).toBe("RGPD art. 15.º (Regulation (EU) 2016/679)");
   });
 
   it("só Portugal declara revisão por IA — o aviso da tela fala de RGPD e NIF", () => {

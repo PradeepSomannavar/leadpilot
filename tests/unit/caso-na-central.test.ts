@@ -110,8 +110,8 @@ describe("caso aberto → aviso na Central", () => {
       organization_id: ORG,
       kind: "other",
       severity: "warn",
-      title: "La IA pidió ayuda al equipo",
-      body: "Abre el caso para responder. La IA sigue atendiendo al cliente mientras tanto.",
+      title: "The AI asked the team for help",
+      body: "Open the case to reply. The AI keeps assisting the client in the meantime.",
       ref_kind: "agent_case",
       ref_id: CASO,
     });

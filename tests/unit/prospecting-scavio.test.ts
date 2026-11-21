@@ -219,7 +219,7 @@ describe("#1758 provedor scavio (Google Maps pela API da Scavio)", () => {
     });
     // Sem `gl`: com ele e sem centro de mapa, a busca puxaria para a capital do país.
     expect(corpos()).toEqual([
-      { query: "clínicas odontológicas em Campinas, SP", hl: "pt-BR", start: 0 },
+      { query: "clínicas odontológicas in Campinas, SP", hl: "en", start: 0 },
     ]);
 
     const candidatos = inseridos(db);
@@ -285,7 +285,7 @@ describe("#1758 provedor scavio (Google Maps pela API da Scavio)", () => {
     expect(falha).toBeInstanceOf(ProspectingError);
     expect((falha as ProspectingError).status).toBe(502);
     expect((falha as ProspectingError).escopo).toBe("campanha");
-    expect((falha as Error).message).toContain("Balance");
+    expect((falha as Error).message).toContain("Insufficient balance");
 
     fetch.mockReset();
     fetch

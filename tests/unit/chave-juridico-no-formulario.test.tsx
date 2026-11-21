@@ -193,27 +193,21 @@ describe("o interruptor de assunto jurídico na tela", () => {
   it("o texto diz o que acontece nos dois lados", () => {
     abrirEditor();
     expect(
-      screen.getByText(/Passar para uma pessoa quando o cliente falar de assunto jurídico/i),
+      screen.getByText(/Pass to a person when the customer brings up a legal matter/i),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/Desligue se assunto jurídico é o trabalho normal deste agente/i),
+      screen.getByText(/Turn this off if legal matters are this agent's normal work/i),
     ).toBeInTheDocument();
     // Os dois lados: quando passa (rótulo) e o que o desligado faz + a condição 4.
     expect(
-      screen.getByText(/Quem pede para falar com uma pessoa continua sendo passado/i),
+      screen.getByText(/Anyone who asks for a person is still passed on/i),
     ).toBeInTheDocument();
   });
 
   it("as duas strings têm tradução nos DOIS catálogos", () => {
-    const rotulo = "Pass to a person when the customer brings up a legal matter (Procon, lawyer, lawsuit)";
+    const rotulo = "Passar para uma pessoa quando o cliente falar de assunto jurídico (Procon, advogado, processo)";
     const ajuda =
-      "Turn this off if legal matters are this agent's normal work. Anyone who asks for a person is still passed on.";
-
-    const dicionario = readFileSync(join(process.cwd(), "lib/i18n/dicionario.ts"), "utf8");
-    for (const chave of [rotulo, ajuda]) {
-      const linha = new RegExp(`"${chave.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"\\s*:\\s*\\{\\s*es:\\s*"[^"]+"`, "s");
-      expect(linha.test(dicionario), `sem espanhol no dicionário: ${chave}`).toBe(true);
-    }
+      "Desligue se assunto jurídico é o trabalho normal deste agente. Quem pede para falar com uma pessoa continua sendo passado.";
 
     const en = JSON.parse(
       readFileSync(join(process.cwd(), "lib/i18n/traducoes/en.json"), "utf8"),

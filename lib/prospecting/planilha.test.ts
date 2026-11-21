@@ -32,7 +32,7 @@ describe("lerPlanilhaDeProspeccao", () => {
 
   it("lê cabeçalho em português e normaliza o telefone para E.164", () => {
     const r = ok({
-      headers: ["Business", "Phone", "Website", "Segment", "City"],
+      headers: ["Empresa", "Telefone", "Site", "Segmento", "Cidade"],
       rows: [["Padaria Exemplo", "(11) 99999-0000", "https://exemplo.com.br", "padaria", "São Paulo"]],
     });
     expect(r.erros).toEqual([]);
@@ -47,6 +47,18 @@ describe("lerPlanilhaDeProspeccao", () => {
       maps_url: null,
       rating: null,
       reviews: null,
+    });
+  });
+
+  it("lê os cabeçalhos em inglês sem alterar o conteúdo das células", () => {
+    const r = ok({
+      headers: ["Business", "Phone", "Website", "Segment", "City"],
+      rows: [["Padaria Exemplo", "(11) 99999-0000", "https://exemplo.com.br", "padaria", "São Paulo"]],
+    });
+    expect(r.erros).toEqual([]);
+    expect(p(r, 0)).toMatchObject({
+      name: "Padaria Exemplo", phone: "+5511999990000", website: "https://exemplo.com.br/",
+      category: "padaria", address: "São Paulo",
     });
   });
 

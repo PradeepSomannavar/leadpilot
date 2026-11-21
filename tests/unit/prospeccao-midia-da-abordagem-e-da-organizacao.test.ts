@@ -36,7 +36,7 @@ const comMidia = (storage_path: string) => ({
   midia_da_abordagem: { storage_path, media_mime: "image/jpeg", media_size_bytes: 320_000 },
 });
 
-const MENSAGEM_DE_POSSE = "A mídia da abordagem precisa ser um arquivo desta organização";
+const MENSAGEM_DE_POSSE = "The outreach media must be a file from this organization";
 
 /** Banco vazio: depois da conferência de posse, a próxima recusa é a do agente. */
 async function recusa(config: unknown): Promise<ProspectingError> {

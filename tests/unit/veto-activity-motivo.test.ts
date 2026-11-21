@@ -5,7 +5,7 @@ import { vetoReason } from "@/lib/leads/veto-activity";
 describe("vetoReason — a frase da linha 'Não enviei'", () => {
   it("trava comercial com trecho cita o trecho", () => {
     expect(vetoReason("commercial_restriction", "commercial_requires_human", "sem custo")).toBe(
-      'Não enviei: a mensagem tocava em valores ou negociação, que são só com a equipe (o texto tinha "sem custo")',
+      "I didn't send it: the message touched on amounts or negotiation, which are only handled by the team (the text had \"sem custo\")",
     );
   });
 

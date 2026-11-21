@@ -1,10 +1,10 @@
 # Changelog
 
-Todas as mudanças relevantes deste projeto são documentadas aqui.
+All notable changes to this project are documented here.
 
-O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o versionamento segue [SemVer](https://semver.org/lang/pt-BR/).
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
-Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual está atualizando antes de rodar `bash update.sh`**. Mudanças que exigem ação manual aparecem sob **⚠️ Requer atenção**.
+If you run DeskcommCRM on a VPS, **read the notes for the version you're upgrading to before running `bash update.sh`**. Changes that require manual action appear under **⚠️ Requer atenção** (Requires attention).
 
 ## [Não lançado]
 
@@ -12,61 +12,35 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ### ⚠️ Requer atenção
 
-- **Transferir a conversa leva o negócio aberto e devolve a conversa ao número em que o cliente falou** Negócios transferidos antes desta versão ficaram com quem saiu da conversa,
-  porque a escrita era pulada em silêncio. Depois de atualizar, vale conferir os
-  negócios abertos das conversas que trocaram de dono nas últimas semanas e
-  reatribuir o responsável pelo próprio card, quando ele não for a pessoa que
-  atende hoje. Não há nada a instalar nem a configurar: a correção do banco entra
-  junto com a atualização.
+- **Transferring a conversation also transfers its open deal and returns the conversation to the number the customer contacted.** Before this release, the deal stayed with the previous owner because the update was silently skipped. After upgrading, review open deals for conversations that changed owners in the last few weeks. If the deal owner isn't the person handling the conversation now, reassign it from the deal card. There's nothing to install or configure: the database fix is applied during the upgrade.
 
-  Contribuição de @webtecnica (#4530).
+  Contributed by @webtecnica (#4530).
 
-- **IA › Execuções e o Custo da IA voltam a mostrar os dados da organização** Rodar a atualização da instalação aplica a policy de leitura — é ela que devolve
-  as execuções e o custo das chamadas que já estão gravadas. Não há nada a
-  configurar nem a reinstalar, e nenhum dado é apagado. Se a tela continuar vazia
-  depois de atualizar, confira em IA › Execuções se o filtro de período está
-  apertado antes de abrir um chamado.
+- **AI › Runs and AI costs show the organization's data again.** The upgrade applies the read policy that makes existing runs and call costs visible again. Nothing needs to be configured or reinstalled, and no data is deleted. If the screen is still empty after upgrading, check whether the date range in AI › Runs is too narrow before opening a support ticket.
 
-  Contribuição de @webtecnica (#4539).
+  Contributed by @webtecnica (#4539).
 
-- **Follow-up por nicho passa a casar também com a etiqueta que está no contato** Nada a fazer nas campanhas nem nos fluxos por nicho: eles passam a escolher o ramo certo sozinhos, inclusive com os cards criados antes da atualização. Vale conferir os fluxos que usam «não tem a etiqueta»: o contato marcado agora conta como etiquetado, e a negação deixa de valer para ele — que é o que a tela sempre descreveu.
+- **Industry-specific follow-ups now match tags on the contact as well.** No changes are needed to campaigns or industry-specific flows: they'll choose the right branch automatically, including for deals created before the upgrade. Review flows that use “doesn't have the tag”: a contact with the tag no longer meets that condition, as the screen always described.
 
-  Contribuição de @webtecnica (#4644).
+  Contributed by @webtecnica (#4644).
 
 ### Adicionado
 
-- **A IA pode alterar dados no sistema externo durante o atendimento, ferramenta por ferramenta** Até agora, quando um agente de IA usava um servidor MCP externo (o ERP, a agenda,
-  o sistema de reservas da empresa) durante uma conversa, ele só conseguia
-  consultar. Ferramenta de escrita ficava recusada, e a conversa parava no humano
-  justamente no passo que dependia do sistema de fora — concluir a reserva,
-  cancelar o pedido, remarcar o horário.
+- **AI can update external systems during a conversation, with permission granted per tool.** Previously, AI agents could only read data from external MCP servers such as an ERP, calendar, or booking system. When a task required a write—such as completing a reservation, canceling an order, or rescheduling an appointment—the agent had to hand it over to the team.
 
-  Agora o administrador pode liberar a escrita. A liberação é uma **lista**, não um
-  interruptor: em Configurações › Servidor MCP externo há um campo, da conexão do
-  servidor compartilhado, e nele se escreve o nome exato de cada ferramenta que
-  pode alterar dados — uma por linha. A tela mostra a lista já gravada, e trocar
-  só o endereço ou a chave não a apaga.
-  O que não estiver na lista continua recusado, com uma resposta que diz ao modelo
-  qual ferramenta não está liberada e em qual conexão, para ele concluir o resto e
-  passar à equipe o que falta, em vez de repetir a chamada. Curinga (`*`, `all`,
-  `todos`) não é aceito: liberaria também as ferramentas que o servidor ainda nem
-  anuncia.
+  Administrators can now allow writes. This is an **allowlist**, not a toggle. In Settings › External MCP server, enter each permitted tool's exact name, one per line, in the shared server connection settings. The screen shows the saved list, and changing only the URL or key won't clear it.
+  Tools not on the list remain blocked. The response identifies the tool and connection so the AI can finish what it can and hand the remaining work to the team instead of retrying. Wildcards (`*`, `all`, `todos`) aren't accepted, because they would also allow tools the server doesn't yet advertise.
 
-  A liberação **nasce vazia**: instalação que não configurar nada continua
-  consultando e não altera nada, como antes. Se o sistema de fora cair, demorar ou
-  recusar, o atendimento não cai junto — a IA recebe o aviso, não confirma ao
-  cliente o que não foi confirmado e a conversa segue. Cada escrita fica na
-  auditoria com a ferramenta, a conexão, a conversa, os argumentos resumidos e o
-  desfecho (`ok`, `negado` ou `erro_externo`); o conteúdo enviado não é guardado.
-  Contribuição de @webtecnica (#4445).
+  The allowlist **starts empty**, so installations that don't configure it remain read-only. If the external system is unavailable, slow, or rejects the request, the AI gets a warning and continues the conversation without claiming an unconfirmed action succeeded. Each write is audited with the tool, connection, conversation, summarized arguments, and outcome (`ok`, `negado`, or `erro_externo`). The submitted content isn't stored.
+  Contributed by @webtecnica (#4445).
 
-- **Campanha de prospecção pausada permite corrigir a instrução, os critérios e as ofertas** Antes, com a campanha pausada, a tela da campanha só oferecia "Editar ritmo" e "Retomar fila". O texto que a IA lê em cada conversa ("O que a IA deve oferecer e como iniciar"), os critérios de qualificação e as ofertas ficavam congelados no momento em que a campanha começou: corrigir uma palavra só era possível criando outra campanha — e perdendo a lista já pesquisada.
+- **You can edit the instructions, qualification criteria, and offers in a paused prospecting campaign.** Previously, paused campaigns only let you edit send pacing or resume the queue. Once a campaign started, changing even one word in its instructions, criteria, or offers meant creating a new campaign and losing the researched list.
 
-  Agora a campanha pausada tem **Editar instrução e critérios**. O formulário abre com o texto gravado, deixa mudar a instrução, os critérios e as ofertas, e pede confirmação.
+  Paused campaigns now have an **Edit instructions and criteria** action. The form opens with the saved text, lets you edit the instructions, criteria, and offers, and asks you to confirm.
 
-  O texto novo vale **só para as empresas que ainda não foram abordadas**. Quem já recebeu a primeira mensagem continua a conversa com o texto com que ela começou, também nas respostas seguintes da IA, para a oferta não mudar no meio de uma conversa que já andou. As prévias da primeira mensagem de quem ainda está na fila, escritas com o texto antigo, são descartadas e refeitas com o texto novo.
+  The new text applies **only to businesses that haven't been contacted yet**. For businesses that already received the first message, the AI keeps using the original text so the offer doesn't change mid-conversation. First-message previews for businesses still in the queue are regenerated from the new text.
 
-  Campanha rodando continua recusando a edição com o mesmo código de erro do ritmo (409): é preciso pausar primeiro. A trilha de auditoria guarda de que texto para que texto. Contribuição de @webtecnica (#4570).
+  Editing a running campaign still returns a 409, just like changing its send pacing: pause it first. The audit trail records the old and new text. Contributed by @webtecnica (#4570).
 
 - **A campanha de prospecção pode levar uma imagem, um vídeo ou um PDF junto da primeira abordagem** A campanha de prospecção mandava só texto. Agora ela aceita **uma mídia fixa** — imagem (jpg, png ou webp), vídeo (mp4, 3gp ou mov) ou PDF — que sai JUNTO da primeira mensagem de cada candidato, como legenda do arquivo. É um arquivo que já está no produto, apontado na configuração da campanha: não há upload novo, e a IA não escolhe mídia — o arquivo é o mesmo para todos os candidatos daquela campanha, decidido por quem a criou.
 
@@ -16615,72 +16589,72 @@ Depois disso, nunca mais é preciso o terminal.
 
 ## [1.0.0] — 2026-07-27
 
-Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publicamente desde abril de 2026 sem tags; esta release estabelece o ponto a partir do qual toda mudança passa a ser versionada e descrita — porque quem hospeda o próprio sistema precisa saber o que muda antes de atualizar.
+First tagged release of DeskcommCRM. The project had been developed publicly since April 2026 without tags. From this release onward, changes are versioned and documented so self-hosters know what changes before updating.
 
-### Plataforma
+### Platform
 
-- Multi-tenancy com RLS em toda tabela tenant-aware, resolvida por `fn_user_org_ids()`.
-- RBAC de 4 papéis (`viewer` < `agent` < `manager` < `admin`), aplicado no servidor.
-- Autenticação via Supabase Auth com MFA TOTP obrigatório para administradores.
-- Log de auditoria append-only com retenção de 5 anos.
-- Onboarding de organização e ciclo completo de convite de membros.
+- Multi-tenancy with RLS on every tenant-aware table, using `fn_user_org_ids()`.
+- Server-enforced RBAC with four roles (`viewer` < `agent` < `manager` < `admin`).
+- Supabase Auth with mandatory TOTP MFA for administrators.
+- Append-only audit log with five-year retention.
+- Organization onboarding and the full member invitation flow.
 
-### Atendimento WhatsApp
+### WhatsApp support
 
-- Inbox de 3 painéis em tempo real, com múltiplos números via WAHA.
-- Mídia servida por Storage com URLs assinadas; transcrição de áudio.
-- Proteção anti-banimento: ritmo com variação, teto por número, janela de horário, aquecimento gradual e variação de texto.
-- Detecção de pedido de descadastro (STOP) no inbound, com bloqueio automático.
+- Real-time, three-panel inbox with multiple numbers through WAHA.
+- Media served from Storage via signed URLs, plus audio transcription.
+- Protection against number bans: variable send pacing, per-number limits, sending windows, gradual warm-up, and message variation.
+- Detection of incoming opt-out requests (STOP), with automatic blocking.
 
 ### CRM
 
-- Funil kanban com indexação fracionária de posição.
-- Vocabulário configurável por funil — o mesmo núcleo atende e-commerce, clínica, imobiliária, infoproduto e serviços.
-- Customer 360, contatos, etiquetas e linha do tempo unificada.
-- Integração com Nuvemshop para a vertical de e-commerce.
+- Kanban pipeline with fractional indexing for position.
+- Configurable terminology per pipeline. The same core serves e-commerce, clinics, real estate, digital products, and service businesses.
+- Customer 360, contacts, tags, and a unified timeline.
+- Nuvemshop integration for e-commerce.
 
-### Agentes de IA
+### AI agents
 
-- Agentes com RAG por organização (pgvector), análise de sentimento e controle de orçamento por organização.
-- IA como responsável de primeira classe, sujeita às mesmas regras de governança de um humano.
-- Handoff IA→humano auditado, entregando resumo contextual (não a conversa crua).
-- Cadeia de 7 verificações antes de cada envio, em ordem fixa: descadastro, LGPD, anti-banimento, variação de texto, promessa determinística, promessa semântica e disclosure. Cada avaliação vira registro durável e auditável — inclusive as que barram o envio.
-- Servidor MCP interno.
+- Agents with per-organization RAG (pgvector), sentiment analysis, and per-organization budgets.
+- AI can own conversations and follows the same governance rules as a human.
+- Audited AI-to-human handoff with a contextual summary rather than a raw transcript.
+- Seven pre-send checks in fixed order: opt-out, LGPD, ban prevention, message variation, deterministic promise detection, semantic promise detection, and disclosure. Every evaluation is recorded for audit, including those that block sending.
+- Internal MCP server.
 
-### Governança de atendimento
+### Support governance
 
-- Atribuição e transferência auditadas, fila com posição e roteamento automático.
-- Escopo de visualização por papel, aplicado via RLS.
-- Métricas por atendente.
+- Audited assignment and transfers, queue positions, and automatic routing.
+- Role-based visibility enforced by RLS.
+- Per-agent metrics.
 
-### Automação
+### Automation
 
-- Fontes de captação: endpoint público por organização que recebe leads de landing pages, formulários e ferramentas externas.
-- Regras QUANDO/SE/ENTÃO, que nascem pausadas até revisão.
-- Webhooks de saída com proteção contra SSRF.
-- Nenhum trigger de banco faz HTTP: eventos vão para `event_log` e são drenados por rota agendada.
+- Lead sources: a public endpoint per organization receives leads from landing pages, forms, and external tools.
+- WHEN/IF/THEN rules start paused until reviewed.
+- Outbound webhooks with SSRF protection.
+- Database triggers never make HTTP requests. Events go to `event_log` and a scheduled route processes them.
 
 ### LGPD
 
-- Exportação e anonimização em cascata via workers, com anonimização preferida sobre exclusão.
-- Consentimento auditado.
+- Data export and cascading anonymization through workers, with anonymization preferred over deletion.
+- Audited consent.
 
 ### Self-host
 
-- `hostgator-setup-kit`: instalação completa (app + WAHA + banco) com um comando.
-- `baseline.sql` idempotente e auto-curativo — atualização não quebra clone com dados legados.
-- 8 scripts de operação: `install`, `update`, `backup`, `restore`, `reset-password`, `reset-mfa`, `healthcheck` e o assistente de instalação em IA.
-- Imagem publicada em `ghcr.io/melgarafael/deskcommcrm` — a VPS não compila nada.
+- `hostgator-setup-kit`: install the app, WAHA, and database with one command.
+- Idempotent, self-repairing `baseline.sql` so upgrades work with legacy data.
+- Eight operational scripts: `install`, `update`, `backup`, `restore`, `reset-password`, `reset-mfa`, `healthcheck`, and the AI setup assistant.
+- The image is published at `ghcr.io/melgarafael/deskcommcrm`; the VPS doesn't compile anything.
 
-### Qualidade
+### Quality
 
-- CI com dois portões obrigatórios: `verify` (typecheck, lint, testes unitários) e `invariants`.
-- O portão `invariants` sobe um Postgres limpo, aplica o `baseline.sql` em modo install e update, e roda **364 testes de invariante** em 56 arquivos — incluindo o teste de isolamento entre organizações, que prova que um usuário de uma organização não enxerga nenhuma linha de outra.
-- Suíte end-to-end em Playwright dirigindo o frontend.
+- CI has two required checks: `verify` (type checking, linting, and unit tests) and `invariants`.
+- The `invariants` check starts a clean Postgres instance, applies `baseline.sql` in install and update modes, and runs **364 invariant tests** across 56 files. The organization isolation test verifies that users cannot see rows from another organization.
+- Playwright end-to-end tests exercise the frontend.
 
 ### ⚠️ Requer atenção
 
-- **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
+- **Node 22 is required for development.** The invariant suite creates a Supabase client, which requires the global `WebSocket` available starting in Node 22. Self-hosters are unaffected because the VPS runs the prebuilt image.
 
 [Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v1.113.0...HEAD
 [1.113.0]: https://github.com/melgarafael/DeskcommCRM/compare/v1.112.0...v1.113.0

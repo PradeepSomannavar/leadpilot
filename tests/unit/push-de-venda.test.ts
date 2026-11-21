@@ -249,12 +249,12 @@ describe("o push que chega ao celular", () => {
         ...vi.mocked(enviarPushDaOrg).mock.calls.map((c) => c[1]),
         ...vi.mocked(enviarPushDaEtapaAQuemVeONegocio).mock.calls.map((c) => c[2].ampla),
       ];
-      expect(enviados.map((p) => plano(p.title))).toContain("Negócio entrou em «Pago» · R$ 1.250,00");
+      expect(enviados.map((p) => plano(p.title))).toContain("Deal entered «Pago» · R$ 1.250,00");
 
       const [, leadId, textos, papel] = vi.mocked(enviarPushDaEtapaAQuemVeONegocio).mock.calls[0]!;
       expect([leadId, papel]).toEqual(["l1", "agent"]);
       // O que a gestão recebe: o número LITERAL, na moeda do negócio.
-      expect(plano(textos.ampla.title)).toBe("Negócio entrou em «Pago» · R$ 1.250,00");
+      expect(plano(textos.ampla.title)).toBe("Deal entered «Pago» · R$ 1.250,00");
       expect(plano(textos.ampla.body)).toBe("Today in this stage: 2 (R$ 1.500,00)");
       expect(textos.ampla.corpoSemPrevia).toBe(corpoDoAvisoDeEtapa("en"));
       expect(db.filtros).toContainEqual(["crm_leads", "eq", "organization_id", ORG]);
@@ -278,7 +278,7 @@ describe("o push que chega ao celular", () => {
     await webPushInboundHandler.handle(evento("central.aviso_criado", { item_id: "i5" }, "agent_inbox_item"));
     const textos = vi.mocked(enviarPushDaEtapaAQuemVeONegocio).mock.calls[0]![2];
     expect(textos.semValor).toMatchObject({
-      title: "Negócio entrou em «Pago»",
+      title: "Deal entered «Pago»",
       body: corpoDoAvisoDeEtapa("en"),
       corpoSemPrevia: corpoDoAvisoDeEtapa("en"),
     });
@@ -364,7 +364,7 @@ describe("o push que chega ao celular", () => {
     );
     await webPushInboundHandler.handle(evento("central.aviso_criado", { item_id: "i2" }, "agent_inbox_item"));
     expect(vi.mocked(enviarPushDaEtapaAQuemVeONegocio).mock.calls[0]![2].ampla).toMatchObject({
-      title: "Negócio entrou em «Pago»",
+      title: "Deal entered «Pago»",
       body: corpoDoAvisoDeEtapa("en"),
     });
   });
@@ -388,8 +388,8 @@ describe("o push que chega ao celular", () => {
     const [org, usuario, payload] = vi.mocked(enviarPushAoUsuario).mock.calls[0]!;
     expect([org, usuario]).toEqual([ORG, "u-dono"]);
     expect(payload).toMatchObject({
-      title: "Lead ganado · R$ 1.250,00",
-      body: "Pedido da Ana · Ganados hoy: 2 (R$ 2.000,00)",
+      title: "Lead won · R$ 1.250,00",
+      body: "Pedido da Ana · Won today: 2 (R$ 2.000,00)",
       corpoSemPrevia: "Pedido da Ana",
       href: "/app/pipelines/p1",
     });
@@ -443,8 +443,8 @@ describe("o push que chega ao celular", () => {
     const [org, payload, quem] = vi.mocked(enviarPushDaOrg).mock.calls[0]!;
     expect(org).toBe(ORG);
     expect(payload).toMatchObject({
-      title: "Lead ganho · R$ 1.250,00",
-      body: "Pedido da Ana · Ganhos hoje: 3 (R$ 2.100,00)",
+      title: "Lead won · R$ 1.250,00",
+      body: "Pedido da Ana · Won today: 3 (R$ 2.100,00)",
       corpoSemPrevia: "Pedido da Ana",
     });
     // O dono recebe o texto DELE (com a soma que ele vê), então não entra aqui.
@@ -468,7 +468,7 @@ describe("o push que chega ao celular", () => {
   });
 
   it.each([
-    ["lead.assigned", "Lead asignado a ti"],
+    ["lead.assigned", "Lead assigned to you"],
     ["lead.lost", "Lead lost"],
   ])("%s: o título sai no idioma da organização", async (tipo, titulo) => {
     vi.mocked(createAdminClient).mockReturnValue(
@@ -490,6 +490,6 @@ describe("o push que chega ao celular", () => {
       evento("message.group_received", { conversation_id: "c2", body_preview: "oi", type: "text" }, "message"),
     );
     const titulos = vi.mocked(enviarPushAQuemVeAConversa).mock.calls.map((c) => c[2].title);
-    expect(titulos).toEqual(["Te mencionaron", "Mensaje nuevo en el grupo"]);
+    expect(titulos).toEqual(["You were mentioned", "New message in the group"]);
   });
 });

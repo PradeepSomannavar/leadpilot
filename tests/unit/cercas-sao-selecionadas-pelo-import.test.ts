@@ -11,10 +11,8 @@ const REPROVARAM_NO_FIM_DA_SUITE = [
   "tests/unit/apendice-do-baseline-nao-diverge-da-cadeia.test.ts",
   "tests/unit/documentacao-aponta-para-o-que-existe.test.ts",
   "tests/unit/varredura-anon-e-o-ultimo-bloco.test.ts",
-  // 24/09/2026: importam módulo puro do repositório (i18n, fragmento de
-  // release) e reprovavam aos 5–6 min (#1604, #1587, #1598). Entram pela regra
-  // transitiva de vitest.cercas.ts.
-  "tests/unit/i18n-espanhol-cobre-a-tela.test.ts",
+  // 24/09/2026: o teste de idioma que ainda é relevante importa módulo puro
+  // (fragmento de release) e entra pela regra transitiva de vitest.cercas.ts.
   "tests/unit/fragmentos-de-release.test.ts",
 ];
 

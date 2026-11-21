@@ -59,7 +59,7 @@ describe("mostra a última mensagem", () => {
     // "3 sem ler" e "12 sem ler" pedem urgências diferentes; um ponto colapsa
     // as duas.
     render(<ConversaSlot conversa={conversa({ unread: 12 })} />);
-    expect(screen.getByLabelText("12 sem ler")).toHaveTextContent("12");
+    expect(screen.getByLabelText("12 unread")).toHaveTextContent("12");
   });
 
   it("sem não lidas não pinta contador", () => {

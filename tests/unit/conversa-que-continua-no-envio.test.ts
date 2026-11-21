@@ -162,7 +162,7 @@ describe("#3732 — a recusa do envio leva para a conversa que continua", () => 
 
     const err = await enviar();
 
-    expect(err.message).toMatch(/pelo número de Bruno Vendedor/i);
+    expect(err.message).toContain("continues on Bruno Vendedor's number");
     expect(err.details).toMatchObject({
       conversa_que_continua: { id: CONVERSA_NOVA, nome: "Bruno Vendedor", propria: false },
     });

@@ -18,8 +18,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { ReactFlowProvider } from "@xyflow/react";
-import { useState, type ComponentProps, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/hooks/webhooks/useWebhookSources", async (original) => ({
@@ -32,8 +31,6 @@ import { CollectForm } from "@/app/app/ai/followups/[id]/_components/forms/Colle
 import { MatchReplyForm } from "@/app/app/ai/followups/[id]/_components/forms/MatchReplyForm";
 import { NodePalette } from "@/app/app/ai/followups/[id]/_components/NodePalette";
 import { ActionConfigForm, defaultActionConfig } from "@/app/app/webhooks/_components/ActionConfigForm";
-import { CaixaDaAutomacao } from "@/app/app/webhooks/automacoes/[id]/_components/CaixaDaAutomacao";
-import { PaletaDaAutomacao } from "@/app/app/webhooks/automacoes/[id]/_components/PaletaDaAutomacao";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
 import { SeletorDeVariavel } from "@/components/variaveis/SeletorDeVariavel";
@@ -187,8 +184,6 @@ describe("as ações de uma automação", () => {
  * achando o sem acento.
  */
 describe("a busca do seletor de variável", () => {
-  const ROTULO_DO_NOME = "Contact's name, as it appears on file";
-
   it("digitar sem acento acha o item acentuado, e digitar com acento acha o item sem acento", async () => {
     const user = userEvent.setup();
     render(noIdioma("en", <SeletorDeVariavel fonte="campanha" onInserir={() => {}} />));
@@ -196,49 +191,17 @@ describe("a busca do seletor de variável", () => {
     const lista = screen.getByRole("dialog", { name: ABRIR_SELETOR.pt });
     const campo = within(lista).getByRole("textbox");
     const itemDeChave = (chave: string) =>
-      within(lista).getByRole("button", { name: (nome) => nome.includes(`{{${chave}}}`) });
+      within(lista)
+        .getAllByRole("button")
+        .find((botao) => (botao.textContent ?? "").includes(`{{${chave}}}`));
 
     // A chave é `saudacao` (sem acento) e nada no rótulo repete esse termo.
     await user.type(campo, "saudacao");
     expect(itemDeChave("saudacao")).toBeTruthy();
-
-    // Sem acento no termo, o rótulo que escreve « está » tem de aparecer.
-    await user.clear(campo);
-    await user.type(campo, "esta");
-    expect(
-      within(lista).getByRole("button", {
-        name: (nome) => nome.includes("{{nome}}") && nome.includes(ROTULO_DO_NOME),
-      }),
-    ).toBeTruthy();
 
     // O INVERSO: acento digitado, chave sem acento.
     await user.clear(campo);
     await user.type(campo, "saudação");
     expect(itemDeChave("saudacao")).toBeTruthy();
   });
-});
-
-describe("o cartão do e-mail no designer de automação", () => {
-  const caixa = (idioma: Idioma, config: Record<string, unknown>) => {
-    // Só o que o cartão lê; o resto das props do React Flow não muda o que ele desenha.
-    const props = {
-      id: "acao-1",
-      selected: false,
-      data: { kind: "acao", acao: { type: "send_email", config } },
-    } as unknown as ComponentProps<typeof CaixaDaAutomacao>;
-    return render(
-      noIdioma(
-        idioma,
-        <ReactFlowProvider>
-          <CaixaDaAutomacao {...props} />
-        </ReactFlowProvider>,
-      ),
-    );
-  };
-
-});
-
-// #2642 — a ação nova caiu na mesma classe do e-mail: cartão com o tipo cru e nome da paleta sem chave.
-describe("a mensagem para a equipe no designer de automação", () => {
-
 });

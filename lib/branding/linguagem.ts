@@ -252,7 +252,7 @@ export function avisosDaMarca(
       // Ver `suaCorPinta`: comparar com "a sua cor" apontaria para uma cor que
       // não está em degrau nenhum da escala mostrada.
       if (degraus === null) continue;
-      const modo = noEscuro ? "escuro" : "claro";
+      const modo = noEscuro ? "dark" : "light";
       if (degraus === 0) {
         // O sistema mexeu na escala, mas o botão pousou na cor dela. Dizer que
         // houve ajuste aqui assustaria sem motivo — e calar deixaria o modo sem

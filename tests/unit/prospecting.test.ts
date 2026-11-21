@@ -80,7 +80,7 @@ describe("native prospecting", () => {
         "test-secret",
         searchSchema.parse({ name: "test", niche: "test", location: "SP" }),
       ),
-    ).rejects.toThrow("não confirmou");
+    ).rejects.toThrow("didn't confirm");
     expect(fetch).toHaveBeenCalledTimes(1);
   });
   it.each([

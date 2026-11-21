@@ -86,7 +86,7 @@ describe("AgendaDePausa — o que o operador lê", () => {
 
       // 18:00 UTC de 10/10 é 03:00 de 11/10 em Tóquio — o fuso que veio do GET.
       const linha = await screen.findByText(/Loja Centro/);
-      expect(linha.textContent).toMatch(/11\/10\/2026.*03:00/);
+      expect(linha.textContent).toMatch(/10\/11\/26.*3:00 AM/);
 
       await user.click(screen.getByRole("combobox"));
       const opcoes = (await screen.findAllByRole("option")).map((o) => o.textContent);

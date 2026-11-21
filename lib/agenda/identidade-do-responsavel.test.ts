@@ -18,8 +18,8 @@ describe("nome ou e-mail, somente na apresentação da agenda", () => {
   it("ausência e indisponibilidade são estados distintos e não colapsam IDs", () => {
     const a = identidadeDoResponsavel("same-prefix-1", {}, false);
     const b = identidadeDoResponsavel("same-prefix-2", {}, false);
-    expect(a.display_label).toBe("Sem nome ou e-mail · BNDS");
-    expect(b.display_label).toBe("Sem nome ou e-mail · AGGP");
+    expect(a.display_label).toBe("No name or email · BNDS");
+    expect(b.display_label).toBe("No name or email · AGGP");
     expect(a.display_label).not.toBe(b.display_label);
     // O sufixo é HASH do id, não pedaço dele (#3023): nem o id inteiro, nem os
     // oito primeiros caracteres aparecem no rótulo da agenda.
@@ -27,10 +27,10 @@ describe("nome ou e-mail, somente na apresentação da agenda", () => {
       expect(rotulo).not.toContain("same-prefix");
       expect(rotulo).not.toContain("same-p");
     }
-    expect(identidadeDoResponsavel("same-prefix-1", null, true).display_label).toBe("Identidade indisponível · BNDS");
+    expect(identidadeDoResponsavel("same-prefix-1", null, true).display_label).toBe("Identity unavailable · BNDS");
   });
   it("e-mail com tipo inesperado não vira identidade", () => {
-    expect(identidadeDoResponsavel("a", { email: {} }, false).display_label).toBe("Sem nome ou e-mail · WI7G");
+    expect(identidadeDoResponsavel("a", { email: {} }, false).display_label).toBe("No name or email · WI7G");
   });
   it("rótulo legado malformado continua distinguível e admite tradução", () => {
     expect(rotuloDoResponsavel("a", {}, "   ", (s) => s === "Identity unavailable" ? "Identidad no disponible" : s))

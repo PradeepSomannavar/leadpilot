@@ -130,6 +130,6 @@ describe("validação na leitura do knob", () => {
   });
 
   it("grafia errada falha na hora, com a lista do que vale", () => {
-    expect(() => esforcoDeRaciocinioOpenAI("nenhum")).toThrow(/OPENAI_REASONING_EFFORT inválido/);
+    expect(() => esforcoDeRaciocinioOpenAI("nenhum")).toThrow(/invalid OPENAI_REASONING_EFFORT/);
   });
 });

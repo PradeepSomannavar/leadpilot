@@ -58,7 +58,7 @@ describe("BarraDeContatosEmLote", () => {
   it("com 3 selecionados, a barra aparece com a contagem", () => {
     render(<BarraDeContatosEmLote quantidade={3} pendente={false} {...mao()} />);
     expect(screen.getByTestId("barra-de-contatos-em-lote")).toBeInTheDocument();
-    expect(screen.getByText("3 contatos selecionados")).toBeInTheDocument();
+    expect(screen.getByText("3 contacts selected")).toBeInTheDocument();
   });
 
   it("a contagem passa 4.5:1 sobre o fundo da barra nos dois temas", () => {
@@ -67,7 +67,7 @@ describe("BarraDeContatosEmLote", () => {
     // 4.44:1 no escuro, em texto de 12px.
     const barra = screen.getByTestId("barra-de-contatos-em-lote");
     const fundo = tokenDaClasse(barra.className, "bg");
-    const frente = tokenDaClasse(screen.getByText("3 contatos selecionados").className, "text");
+    const frente = tokenDaClasse(screen.getByText("3 contacts selected").className, "text");
     for (const tema of ["claro", "escuro"] as const) {
       expect(contrasteNoTema(frente, fundo, tema), `${frente} sobre ${fundo} no ${tema}`).toBeGreaterThanOrEqual(4.5);
     }

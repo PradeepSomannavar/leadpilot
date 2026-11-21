@@ -16,6 +16,6 @@ describe("renderizarTextoDeFollowup: texto de reserva", () => {
   });
 
   it("regressão: sem reserva, a marcação vazia some com o espaço vizinho", () => {
-    expect(renderizarTextoDeFollowup("Oi {{primeiro_nome}}!", { contact: { name: null } })).toBe("Hi!");
+    expect(renderizarTextoDeFollowup("Hi {{primeiro_nome}}!", { contact: { name: null } })).toBe("Hi!");
   });
 });

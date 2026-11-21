@@ -214,7 +214,7 @@ describe("NewContactDialog · salvar e iniciar conversa (#3483)", () => {
     const cpf = within(cadastro).getByLabelText(/CPF/i);
     await user.type(cpf, "123.456.789-00");
     await user.click(within(cadastro).getByRole("button", { name: "Save and start conversation" }));
-    expect(await within(cadastro).findByRole("alert")).toHaveTextContent("Invalid CPF");
+    expect(await within(cadastro).findByRole("alert")).toHaveTextContent("invalid CPF");
     expect(cpf).toHaveAttribute("aria-invalid", "true");
     expect(fetchMock.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
     expect(pushMock).not.toHaveBeenCalled();

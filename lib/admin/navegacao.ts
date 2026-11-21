@@ -73,6 +73,8 @@ export interface AdminDestination {
    * nome da tela continua sem achar.
    */
   description: string;
+  /** Termos de busca legados, sem aparecer no menu. */
+  termosDeBusca?: readonly string[];
   group: AdminGrupoId;
   icon: PhosphorIcon;
   /** Só aparece com este módulo da instalação ligado (spec da cobrança §9). */
@@ -196,6 +198,7 @@ export const ADMIN_DESTINATIONS: readonly AdminDestination[] = [
     href: "/admin/configuracao",
     label: "Credentials",
     description: "Stored keys and secrets of the installation",
+    termosDeBusca: ["credenciais", "chave", "segredo"],
     group: "plataforma",
     icon: Lock,
   },
@@ -217,6 +220,7 @@ export const ADMIN_DESTINATIONS: readonly AdminDestination[] = [
     href: "/admin/modulos",
     label: "Modules",
     description: "Install and turn on optional modules (fees, billing…)",
+    termosDeBusca: ["módulos"],
     group: "plataforma",
     icon: Stack,
   },
@@ -226,6 +230,7 @@ export const ADMIN_DESTINATIONS: readonly AdminDestination[] = [
     href: "/admin/cobranca",
     label: "Billing",
     description: "Reseller plans and billing",
+    termosDeBusca: ["cobrança"],
     group: "plataforma",
     icon: Receipt,
     modulo: "cobranca",

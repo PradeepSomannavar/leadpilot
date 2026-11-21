@@ -174,7 +174,7 @@ describe("contagemDeNegocios — a tela recompõe a frase, então pluraliza", ()
 
   it("zero e muitos ficam no plural", () => {
     expect(contagemDeNegocios(0)).toBe("0 deals");
-    expect(contagemDeNegocios(38)).toBe("38 negócios");
+    expect(contagemDeNegocios(38)).toBe("38 deals");
   });
 });
 
@@ -306,7 +306,7 @@ describe("StagesSection — a marcação de fechamento", () => {
     const aviso = await screen.findByTestId("confirmar-papel-e2");
     // O nome, não um aviso genérico: «Pago» é a coluna que vai deixar de fechar.
     expect(aviso).toHaveTextContent("Only one stage can be the closing one.");
-    expect(aviso).toHaveTextContent("desmarca «Pago»");
+    expect(aviso).toHaveTextContent("unmarks «Pago»");
     expect(apiClient.patch).not.toHaveBeenCalled();
 
     await user.click(screen.getByTestId("confirmar-papel-sim-e2"));
@@ -354,7 +354,7 @@ describe("StagesSection — a marcação de fechamento", () => {
         "unprocessable_entity",
         undefined,
         "r",
-        "The stage «Pago» is this pipeline's de ganho stage and the pipeline needs one. Mark ANOTHER stage as de ganho — the mark moves, it isn't deleted.",
+        "The stage «Pago» is this pipeline's won stage and the pipeline needs one. Mark ANOTHER stage as won — the mark moves, it isn't deleted.",
       ),
     );
     montar();
@@ -364,7 +364,7 @@ describe("StagesSection — a marcação de fechamento", () => {
     await user.click(await screen.findByRole("option", { name: "Nothing special" }));
 
     expect(await screen.findByTestId("etapa-erro-e3")).toHaveTextContent(
-      "Mark ANOTHER stage as de ganho — the mark moves, it isn't deleted.",
+      "Mark ANOTHER stage as won — the mark moves, it isn't deleted.",
     );
     // O seletor volta a dizer o que o BANCO tem — deixá-lo em «nenhuma» faria a
     // tela afirmar um estado que não existe.
@@ -402,7 +402,7 @@ describe("StagesSection — a marcação de fechamento", () => {
     vi.mocked(apiClient.get).mockResolvedValue({ data: estado({ won: "e3" }) });
     montar();
     const linha = await screen.findByTestId("passo-de-e3");
-    expect(linha).toHaveTextContent("O assistente usa esta etapa para «Ganho».");
+    expect(linha).toHaveTextContent("The assistant uses this stage to «Won».");
     expect(within(linha).getByRole("link")).toHaveAttribute("href", `#mapeamento-${PIPE}`);
   });
 });
@@ -449,7 +449,7 @@ describe("StagesSection — arquivar", () => {
     await user.click(screen.getByTestId("arquivar-confirmar-e1"));
 
     expect(await screen.findByTestId("arquivar-pergunta-e1")).toHaveTextContent(
-      "38 negócios estão nesta etapa. Para onde eles vão?",
+      "38 deals are at this stage. Where do they go?",
     );
     // ⭐ Sem destino escolhido, arquivar NÃO é oferecido: perder o rastro de 38
     // negócios não pode ser um clique de distância.
@@ -484,7 +484,7 @@ describe("StagesSection — arquivar", () => {
     await user.click(screen.getByTestId("arquivar-confirmar-e1"));
 
     expect(await screen.findByTestId("arquivar-sem-destino-e1")).toHaveTextContent(
-      "Crie uma etapa antes de arquivar «Carrinho abandonado»",
+      "Create a stage before archiving «Carrinho abandonado»",
     );
     expect(screen.queryByTestId("destino-e1")).not.toBeInTheDocument();
     expect(screen.queryByTestId("arquivar-confirmar-e1")).not.toBeInTheDocument();
@@ -509,7 +509,7 @@ describe("StagesSection — arquivar", () => {
         "unprocessable_entity",
         { negocios: 12, precisa_destino: false },
         "r",
-        "«Pago» is this pipeline's de ganho stage. Mark ANOTHER stage as de ganho before archiving this one — otherwise deals would keep ending up in a column off the board.",
+        "«Pago» is this pipeline's won stage. Mark ANOTHER stage as won before archiving this one — otherwise deals would keep ending up in a column off the board.",
       ),
     );
     montar();
@@ -519,7 +519,7 @@ describe("StagesSection — arquivar", () => {
     await user.click(screen.getByTestId("arquivar-confirmar-e3"));
 
     expect(await screen.findByTestId("arquivar-erro-e3")).toHaveTextContent(
-      "Marque OUTRA etapa como de ganho antes de arquivar esta",
+      "Mark ANOTHER stage as won before archiving this one",
     );
     expect(screen.queryByTestId("destino-e3")).not.toBeInTheDocument();
     expect(screen.queryByTestId("arquivar-pergunta-e3")).not.toBeInTheDocument();
@@ -540,8 +540,8 @@ describe("StagesSection — arquivar", () => {
 
     await user.click(screen.getByTestId("arquivar-e2"));
     const aviso = await screen.findByTestId("arquivar-perde-passo-e2");
-    expect(aviso).toHaveTextContent("assistente usa para «Em negociação»");
-    expect(aviso).toHaveTextContent("para de mover o card nesse passo");
+    expect(aviso).toHaveTextContent("This is the stage the assistant uses to «In negotiation»");
+    expect(aviso).toHaveTextContent("stops moving the card at that step");
     expect(within(aviso).getByRole("link")).toHaveAttribute("href", `#mapeamento-${PIPE}`);
   });
 
@@ -565,7 +565,7 @@ describe("StagesSection — arquivar", () => {
     await user.click(screen.getByTestId("arquivar-e1"));
     await user.click(screen.getByTestId("arquivar-confirmar-e1"));
     const pergunta = await screen.findByTestId("arquivar-pergunta-e1");
-    expect(pergunta).toHaveTextContent("1 negócio está nesta etapa. Para onde ele vai?");
+    expect(pergunta).toHaveTextContent("1 deal is at this stage. Where does it go?");
     expect(pergunta).not.toHaveTextContent("1 negócios");
   });
 
@@ -892,19 +892,19 @@ describe("taxa histórica por etapa — a contagem ao lado do campo (#1753)", ()
     montarTaxa();
     const linha = await screen.findByTestId("taxa-e1");
     expect(linha).toHaveTextContent(
-      "20 negócios encerrados passaram por esta etapa; 8 foram ganhos (40%).",
+      "20 deals closed went through this stage; 8 were won (40%).",
     );
     expect(linha).toHaveTextContent("Period: from 03/10/2025 to 03/10/2026");
     // A etapa certa: a de Proposta (e2) tem a conta DELA, não esta.
-    expect(screen.getByTestId("taxa-e2")).toHaveTextContent("7 negócios");
-    expect(screen.getByTestId("taxa-e2")).not.toHaveTextContent("20 negócios");
+    expect(screen.getByTestId("taxa-e2")).toHaveTextContent("7 deals");
+    expect(screen.getByTestId("taxa-e2")).not.toHaveTextContent("20 deals");
   });
 
   it("abaixo da amostra a contagem fica e o convite some", async () => {
     montarTaxa();
     const linha = await screen.findByTestId("taxa-e2");
     expect(linha).toHaveTextContent(
-      "7 negócios encerrados passaram por esta etapa; 3 foram ganhos (43%). Poucos casos para sugerir.",
+      "7 deals closed went through this stage; 3 were won (43%). Too few cases to suggest.",
     );
     expect(screen.queryByTestId("usar-taxa-e2")).not.toBeInTheDocument();
     expect(screen.getByTestId("usar-taxa-e1")).toBeInTheDocument();
@@ -936,14 +936,14 @@ describe("taxa histórica por etapa — a contagem ao lado do campo (#1753)", ()
     montarTaxa();
     const linha = await screen.findByTestId("tempo-etapa-e1");
     expect(linha).toHaveTextContent(
-      "2 negócios nesta etapa agora — mediana de 216 h desde a entrada (stage_changed_at).",
+      "2 deals in this stage now — median of 216 h since entering (stage_changed_at).",
     );
     // Etapa vazia: sem frase, e nunca «0 h».
     expect(screen.queryByTestId("tempo-etapa-e2")).not.toBeInTheDocument();
     // Ganho/perda não esperam: a coluna não segura trabalho em curso.
     expect(screen.queryByTestId("tempo-etapa-e3")).not.toBeInTheDocument();
     // E nada disso muda a taxa histórica da mesma etapa.
-    expect(screen.getByTestId("taxa-e1")).toHaveTextContent("20 negócios encerrados passaram");
+    expect(screen.getByTestId("taxa-e1")).toHaveTextContent("20 deals closed went through");
   });
 
   /**
@@ -960,7 +960,7 @@ describe("taxa histórica por etapa — a contagem ao lado do campo (#1753)", ()
   it("bloco inteiro não fala em amostra limitada", async () => {
     montarTaxa();
     const linha = await screen.findByTestId("tempo-etapa-e1");
-    expect(linha).not.toHaveTextContent("Amostra limitada");
+    expect(linha).not.toHaveTextContent("Limited sample");
   });
 
   /** Corpo de uma leitura em cache anterior a este PR: sem o bloco, sem erro. */
@@ -1040,7 +1040,7 @@ describe("StagesSection — os fluxos armados na etapa, só leitura (#3603)", ()
 
     const linha = await screen.findByTestId("fluxos-de-e1");
     expect(linha).toHaveTextContent(
-      "Retomada da proposta (não dispara: nenhum agente com follow-up ligado arma este fluxo), Lembrete fixo.",
+      "Retomada da proposta (won't fire: no agent with follow-up turned on arms this flow), Lembrete fixo.",
     );
   });
 

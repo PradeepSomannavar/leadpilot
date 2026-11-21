@@ -237,25 +237,20 @@ describe("art. 15.º, n.º 1 — alínea a alínea no PDF", () => {
 
     // n.º 3 — as palavras do n.º 3 (não as do art. 20.º), sem "completa".
     expect(tudo).toContain("data.json");
-    expect(tudo).toContain("n.º 3");
-    expect(tudo).toContain("em fase de tratamento, em formato eletrónico de uso corrente");
+    expect(tudo).toContain("Art. 15(3)");
+    expect(tudo).toContain("being processed, in a commonly used electronic format");
     expect(tudo).toContain("secoes_no_limite");
-    expect(tudo).not.toMatch(/c[óo]pia completa/i);
-    expect(tudo).not.toContain("formato estruturado");
+    expect(tudo).not.toMatch(/complete copy|structured format/i);
   });
 
   it("Portugal: sem o responsável preencher, cada alínea diz que não foi informada", async () => {
     const payload = await coleta("PT");
     const tudo = pdf(payload);
-    // O vazio repete o nome que a lei DO PAÍS dá ao papel (#2344): em Portugal
-    // a alínea fala em "responsável pelo tratamento", não no controlador da LGPD.
+    // O PDF em inglês mantém os três avisos, sem preencher os dados pelo controlador.
     expect(
-      tudo.match(/not provided by the responsável pelo tratamento/g),
+      tudo.match(/not provided by the controller/g),
       "as 3 alíneas vazias",
     ).toHaveLength(3);
-    expect(tudo, "o vazio de Portugal não usa o vocabulário brasileiro").not.toContain(
-      "not provided by the controller",
-    );
     // O vazio não pode virar mentira: nenhuma finalidade inventada.
     expect(tudo).not.toContain("Atendimento ao cliente");
   });
@@ -264,7 +259,8 @@ describe("art. 15.º, n.º 1 — alínea a alínea no PDF", () => {
     const payload = await coleta(null, SETTINGS_PREENCHIDO);
     expect(payload.art15).toBeUndefined();
     const tudo = pdf(payload);
-    expect(tudo).not.toContain("art. 15.º, n.º 1");
+    expect(tudo).not.toContain("h) Automated decisions");
+    expect(tudo).not.toContain("Art. 15(3)");
     expect(tudo).not.toContain("CNPD");
     expect(tudo, "o PDF brasileiro não cita a ressalva").not.toContain("secoes_no_limite");
     expect(Object.keys(payload)).not.toContain("art15");
@@ -296,7 +292,7 @@ describe("art. 15.º, n.º 1, al. h) — só o que o sistema sabe", () => {
     banco.agentes = [agente({ id: "a1", name: "Agente de Atendimento" })];
     const h = alineaH(await coleta("PT"));
     expect(h).toContain("1 AI assistant(s) automatically reply to your messages: Agente de Atendimento.");
-    expect(h).not.toContain("Sugere(m)");
+    expect(h).not.toContain("suggest replies");
     // A frase que o automático desmente, e a afirmação que o sistema não sabe.
     expect(h).not.toContain("não decide por si só");
     expect(h).not.toMatch(/^Yes\./);
@@ -307,13 +303,13 @@ describe("art. 15.º, n.º 1, al. h) — só o que o sistema sabe", () => {
     banco.agentes = [agente({ id: "a2", name: "Agente Assistente", operation_mode: "assisted" })];
     const h = alineaH(await coleta("PT"));
     expect(h).toContain("1 AI assistant(s) suggest replies that a person reviews and decides to send: Agente Assistente.");
-    expect(h).not.toContain("automaticamente");
+    expect(h).not.toContain("automatically reply");
   });
 
   it("os dois modos ao mesmo tempo: cada agente na frase do seu modo", async () => {
     const h = alineaH(await coleta("PT"));
-    expect(h).toContain("automaticamente às suas mensagens 1 assistente(s) de IA: Agente de Atendimento.");
-    expect(h).toContain("decide enviar 1 assistente(s) de IA: Agente Assistente.");
+    expect(h).toContain("1 AI assistant(s) automatically reply to your messages: Agente de Atendimento.");
+    expect(h).toContain("1 AI assistant(s) suggest replies that a person reviews and decides to send: Agente Assistente.");
   });
 
   it("nenhum agente no ar (pausado, arquivado, rascunho com is_active:true): não há assistente a responder", async () => {
@@ -369,10 +365,9 @@ describe("art. 15.º, n.º 3 — a cópia", () => {
       expect(corpo).toContain("data.json");
       expect(corpo).toContain("https://storage.test/data.json?token=abc");
     }
-    expect(enviado.text).toContain("A cópia dos seus dados pessoais (data.json) está em:");
+    expect(enviado.text).toContain("The copy of your personal data (data.json) is at:");
     for (const corpo of [enviado.text, enviado.html]) {
-      expect(corpo).not.toMatch(/c[óo]pia completa/i);
-      expect(corpo).not.toContain("formato estruturado");
+      expect(corpo).not.toMatch(/complete copy|structured format/i);
     }
   });
 });

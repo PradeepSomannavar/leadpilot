@@ -54,7 +54,7 @@ vi.mock("@/components/inbox/InboxFilters", () => ({
   }) => <>
     <output data-testid="filtros">{JSON.stringify(value)}</output>
     <button onClick={() => onChange({ ...value, channel_session_id: `numero-${contexto.org}`, onlyUnread: true })}>Lembrar número</button>
-    <button onClick={() => onChange({ ...value, channel_session_id: undefined, onlyUnread: false })}>Desligar</button>
+    <button onClick={() => onChange({ ...value, channel_session_id: undefined, onlyUnread: false })}>Turn off</button>
   </>,
 }));
 vi.mock("@/components/inbox/ConversationList", () => ({ ConversationList: () => null }));

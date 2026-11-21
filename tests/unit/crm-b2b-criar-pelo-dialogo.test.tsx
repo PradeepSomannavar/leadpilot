@@ -63,7 +63,7 @@ describe("BuscarEEscolher — o botão principal cria quem não existe", () => {
       target: { value: "William" },
     });
 
-    const botao = await screen.findByRole("button", { name: "Criar nova pessoa: William" });
+    const botao = await screen.findByRole("button", { name: "Create new person: William" });
     await waitFor(() => expect(botao).toBeEnabled());
     // Só um botão de criar: o do meio do formulário não existe mais.
     expect(screen.getAllByRole("button", { name: /Create new person/ })).toHaveLength(1);
@@ -122,14 +122,14 @@ describe("BuscarEEscolher — o botão principal cria quem não existe", () => {
     expect(screen.getByRole("button", { name: "Link" })).toBeDisabled();
 
     fireEvent.change(campo, { target: { value: "(16) 99999-0001" } });
-    const criar = await screen.findByRole("button", { name: "Criar contato: (16) 99999-0001" });
+    const criar = await screen.findByRole("button", { name: "Create contact: (16) 99999-0001" });
     await waitFor(() => expect(criar).toBeEnabled());
   });
 
   it("`buscaInicial` já vem no campo ao abrir (o nome do contato do WhatsApp)", async () => {
     montar({ buscaInicial: "Ana" });
     expect(screen.getByPlaceholderText("Buscar pessoa")).toHaveValue("Ana");
-    expect(await screen.findByRole("button", { name: "Criar nova pessoa: Ana" })).toBeEnabled();
+    expect(await screen.findByRole("button", { name: "Create new person: Ana" })).toBeEnabled();
   });
 });
 
@@ -205,7 +205,7 @@ describe("NovoContato — telefone e e-mail no MESMO contato", () => {
       />,
     );
     fireEvent.click(screen.getByRole("button", { name: "Create contact" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Invalid phone number");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Invalid phone: use area code and number.");
     expect(f).not.toHaveBeenCalled();
   });
 });

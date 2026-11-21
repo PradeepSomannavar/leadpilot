@@ -96,7 +96,7 @@ describe("a lixeira de cada linha tem alvo de 44 px no celular", () => {
   it("size-11 abaixo de lg, compacta só a partir de lg", async () => {
     vi.mocked(apiClient.get).mockResolvedValue({ data: { funil: FUNIL, roteiro: "", leads: [lead(1)] } });
     render(comQuery(<ColdCall />));
-    const lixeira = await screen.findByRole("button", { name: "Tirar da fila: Lead 1" });
+    const lixeira = await screen.findByRole("button", { name: "Remove from the queue: Lead 1" });
     const classes = lixeira.className.split(/\s+/);
     expect(classes).toContain("size-11");
     expect(classes).toContain("lg:size-8");
@@ -137,16 +137,16 @@ describe("quem não recebe ligação chega sem telefone, e a fila segue funciona
     vi.mocked(apiClient.get).mockResolvedValue(dados);
     render(comQuery(<ColdCall />));
     expect(await screen.findByText("Lead 1")).toBeTruthy();
-    expect(screen.getByTestId("nao-ligar").textContent).toBe("Não ligar · Pediu para não ser incomodado");
+    expect(screen.getByTestId("nao-ligar").textContent).toBe("Do not call · Asked not to be contacted");
     expect(screen.queryByText("No phone number")).toBeNull();
-    expect(screen.getByRole("option", { name: "Fila de ligações (2)" })).toBeTruthy();
+    expect(screen.getByRole("option", { name: "Call queue (2)" })).toBeTruthy();
   });
 
   it('"Tirar da fila" tira o lead sem telefone', async () => {
     vi.mocked(apiClient.get).mockResolvedValue(dados);
     vi.mocked(apiClient.post).mockResolvedValue({});
     render(comQuery(<ColdCall />));
-    fireEvent.click(await screen.findByRole("button", { name: "Tirar da fila: Lead 1" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Remove from the queue: Lead 1" }));
     const confirmar = screen.getAllByRole("button", { name: "Remove from the queue" }).at(-1)!;
     fireEvent.click(confirmar);
     await vi.waitFor(() =>

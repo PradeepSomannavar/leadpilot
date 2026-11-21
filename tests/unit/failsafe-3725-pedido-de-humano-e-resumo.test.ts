@@ -118,8 +118,8 @@ describe("#3725 (b) — o summary do caso vem da conversa", () => {
 
   it("contém as DUAS partes da conversa", () => {
     const resumo = montarResumoDoCaso(conversa, "promessa de humano sem caso aberto");
-    expect(resumo).toContain("Cliente: Não");
-    expect(resumo).toContain("Atendimento: Tem algum dia ou período melhor para o contato?");
+    expect(resumo).toContain("Client: No");
+    expect(resumo).toContain("Support: Tem algum dia ou período melhor para o contato?");
     expect(resumo).toContain("Nossa equipe te responde outro dia");
   });
 
@@ -139,7 +139,7 @@ describe("#3725 (b) — o summary do caso vem da conversa", () => {
     // corte de 160 caracteres do aviso da equipe consegue ler.
     expect(resumo.split("\n").slice(0, 2)).toEqual([
       "Customer's last message: fala 10",
-      "Motivo: a IA prometeu humano sem caso aberto",
+      "Reason: a IA prometeu humano sem caso aberto",
     ]);
     expect(resumo).not.toContain("fala 0");
     const extrato = resumo.split("\n\n")[1] ?? "";

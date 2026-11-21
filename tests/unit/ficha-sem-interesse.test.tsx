@@ -173,7 +173,7 @@ describe("ficha · sem interesse", () => {
     abrirFicha(consentComSemInteresse({}, { agora: "2026-11-14T12:00:00.000Z", origem: "ficha" })!);
     await userEvent.click(screen.getByRole("tab", { name: "LGPD" }));
     const cartao = await screen.findByTestId("recusa-de-ofertas");
-    expect(cartao).toHaveTextContent("Recusa registrada em 14/11/2026, pela equipe.");
+    expect(cartao).toHaveTextContent("Refusal recorded on 14/11/2026, by the team.");
   });
 
   it("sem data legível, a frase não quebra: \"Recusa registrada pela equipe.\"", async () => {
@@ -182,7 +182,7 @@ describe("ficha · sem interesse", () => {
     abrirFicha({ marketing: { granted: false, motivo: "sem_interesse", origem: "ficha" } });
     await userEvent.click(screen.getByRole("tab", { name: "LGPD" }));
     const cartao = await screen.findByTestId("recusa-de-ofertas");
-    expect(cartao).toHaveTextContent("Recusa registrada pela equipe.");
+    expect(cartao).toHaveTextContent("Refusal recorded by the team.");
     expect(cartao).not.toHaveTextContent("Refusal recorded on");
     expect(cartao).not.toHaveTextContent(", pela equipe");
   });
@@ -191,7 +191,7 @@ describe("ficha · sem interesse", () => {
     abrirFicha({ marketing: { granted: false, declined_at: "data ruim", motivo: "sem_interesse", origem: "conversa_de_prospeccao" } });
     await userEvent.click(screen.getByRole("tab", { name: "LGPD" }));
     const cartao = await screen.findByTestId("recusa-de-ofertas");
-    expect(cartao).toHaveTextContent("Recusa registrada na conversa da prospecção.");
+    expect(cartao).toHaveTextContent("Refusal recorded in the prospecting conversation.");
     expect(cartao).not.toHaveTextContent("Refusal recorded on");
   });
 

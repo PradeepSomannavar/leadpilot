@@ -202,7 +202,7 @@ describe("GET /api/v1/ai/followup-flows/:id/export", () => {
         handoff_policy: "cancel",
         trigger_config: { kind: "manual" },
       },
-      references: { stages: { [ETAPA_AQUI]: "Proposta · Vendas" } },
+      references: { stages: { [ETAPA_AQUI]: "Proposal · Sales" } },
     });
   });
 
@@ -239,7 +239,7 @@ describe("GET /api/v1/ai/followup-flows/:id/export", () => {
   });
 });
 
-function arquivo(stageId: string, nomeDaEtapa = "Proposta · Vendas", nome = "Mover para proposta") {
+function arquivo(stageId: string, nomeDaEtapa = "Proposal · Sales", nome = "Mover para proposta") {
   return {
     format: "followup_flow",
     version: 1,

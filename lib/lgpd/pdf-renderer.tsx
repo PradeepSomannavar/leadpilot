@@ -41,7 +41,6 @@ import {
   DIREITOS_DA_ALINEA_E,
   naoInformadoPelo,
 } from "@/lib/legal/art15";
-import { PAIS_PADRAO, PERFIS_DO_PAIS } from "@/lib/legal/perfil-do-pais";
 
 import type { ExportPayload } from "./export-collector";
 
@@ -54,16 +53,14 @@ import type { ExportPayload } from "./export-collector";
  * — payload de teste, país sem registro — cai no mesmo padrão, que é o
  * vocabulário brasileiro de sempre ("Controlador", "Encarregado (DPO)").
  */
-const PADRAO = PERFIS_DO_PAIS[PAIS_PADRAO]!;
-
 /** O papel do responsável pelos dados: o do payload, ou o do perfil padrão. */
-function papelControlador(data: ExportPayload): string {
-  return data.papel_controlador ?? PADRAO.papel.controlador;
+function papelControlador(_data: ExportPayload): string {
+  return "Controller";
 }
 
 /** O papel de quem recebe os pedidos do titular: o do payload, ou o padrão. */
-function papelEncarregado(data: ExportPayload): string {
-  return data.papel_encarregado ?? PADRAO.papel.encarregado;
+function papelEncarregado(_data: ExportPayload): string {
+  return "Data Protection Officer (DPO)";
 }
 
 /**
@@ -240,8 +237,8 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
             {/* A lei vem do PERFIL do país da organização (issue #1033): país
                 sem citação revisada não cita lei nenhuma — citar a errada é
                 pior do que não citar artigo nenhum. */}
-            {`${data.lei_rotulo ?? PADRAO.lei?.rotuloNoDocumento ?? "Legal basis"}: `}{data.lei_citada ?? "not declared (country without a reviewed citation)"} ·
-            Solicitação #{shortId}
+            {`Right exercised: `}{data.lei_citada ?? "not declared (country without a reviewed citation)"} ·
+            Request #{shortId}
           </Text>
         </View>
 
@@ -261,7 +258,7 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
             <Text style={styles.value}>{data.organization_legal_name || "—"}</Text>
           </View>
           <View style={styles.row}>
-            <Text style={styles.label}>ID interno:</Text>
+              <Text style={styles.label}>Internal ID:</Text>
             <Text style={styles.value}>{data.organization_id}</Text>
           </View>
           <View style={styles.row}>
@@ -289,7 +286,7 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
               Information required by Art. 15(1)
             </Text>
             <View style={styles.row}>
-              <Text style={styles.label}>a) Finalidades:</Text>
+              <Text style={styles.label}>a) Purposes:</Text>
               <Text style={styles.value}>
                 {data.art15.finalidades ?? naoInformado(data)}
               </Text>
@@ -307,7 +304,7 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
               </Text>
             </View>
             <View style={styles.itemBlock}>
-              <Text style={styles.small}>e) Direitos</Text>
+              <Text style={styles.small}>e) Rights</Text>
               <Text>{DIREITOS_DA_ALINEA_E}</Text>
             </View>
             <View style={styles.itemBlock}>
@@ -327,9 +324,9 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
         {/* Contact */}
         {data.contact ? (
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Dados Pessoais (Contato)</Text>
+           <Text style={styles.sectionTitle}>Personal Data (Contact)</Text>
             <View style={styles.row}>
-              <Text style={styles.label}>Nome:</Text>
+              <Text style={styles.label}>Name:</Text>
               <Text style={styles.value}>{data.contact.name ?? "—"}</Text>
             </View>
             <View style={styles.row}>
@@ -352,7 +349,7 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
                   do tipo `cpf`, validada como CPF (`lib/lgpd/campos-personalizados.ts`):
                   é sempre CPF, mesmo numa organização de fora do Brasil. */}
               <Text style={styles.label}>
-                {data.contact.cpf_present || !data.contact.cpf_informado_na_conversa
+                  {data.contact.cpf_present || !data.contact.cpf_informado_na_conversa
                   ? data.documento_rotulo
                   : "CPF"}:
               </Text>
@@ -365,7 +362,7 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
               </Text>
             </View>
             <View style={styles.row}>
-              <Text style={styles.label}>Origem:</Text>
+              <Text style={styles.label}>Source:</Text>
               <Text style={styles.value}>{data.contact.source ?? "—"}</Text>
             </View>
             <View style={styles.row}>
@@ -373,7 +370,7 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
               <Text style={styles.value}>{fmtDate(data.contact.created_at)}</Text>
             </View>
             <View style={styles.row}>
-              <Text style={styles.label}>Anonimizado:</Text>
+              <Text style={styles.label}>Anonymized:</Text>
               <Text style={styles.value}>{data.contact.is_anonymized ? "Yes" : "No"}</Text>
             </View>
           </View>
@@ -396,7 +393,7 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
 
         {/* Consents */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Consentimentos</Text>
+          <Text style={styles.sectionTitle}>Consents</Text>
           {data.consents.length === 0 ? (
             <Text style={styles.small}>No consent recorded.</Text>
           ) : (
@@ -404,8 +401,8 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
               <View key={i} style={styles.row}>
                 <Text style={styles.label}>{c.scope}:</Text>
                 <Text style={styles.value}>
-                  {c.granted ? "concedido" : "negado"}
-                  {c.granted_at ? ` em ${fmtDate(c.granted_at)}` : ""}
+                  {c.granted ? "granted" : "denied"}
+                  {c.granted_at ? ` on ${fmtDate(c.granted_at)}` : ""}
                 </Text>
               </View>
             ))
@@ -416,14 +413,14 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Support History</Text>
           <Text style={styles.small}>
-            Total de conversas: {data.conversations.length} · Total de mensagens:{" "}
+            Total conversations: {data.conversations.length} · Total messages:{" "}
             {data.messages_count_total} · Sample included in this report:{" "}
             {data.messages_recent.length}
           </Text>
           {data.conversations.slice(0, 10).map((c) => (
             <View key={c.id} style={styles.itemBlock}>
               <Text>
-                Conversa #{c.id.slice(0, 8)} · {c.channel} · {c.status}
+                Conversation #{c.id.slice(0, 8)} · {c.channel} · {c.status}
               </Text>
               <Text style={styles.small}>
                 Last message: {fmtDate(c.last_message_at)} · Created on{" "}

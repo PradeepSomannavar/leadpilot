@@ -135,8 +135,8 @@ describe("#3732 — a recusa do envio leva para a conversa que continua", () => 
 
     expect(sendMutate).toHaveBeenCalledTimes(1);
     const faixa = screen.getByTestId("conversa-continua-em-outro-numero");
-    expect(faixa).toHaveTextContent("pelo número de Bruno Vendedor");
-    expect(faixa).toHaveTextContent("Abra a conversa para responder.");
+    expect(faixa).toHaveTextContent("on Bruno Vendedor's number");
+    expect(faixa).toHaveTextContent("Open that conversation to reply.");
 
     await userEvent.click(screen.getByRole("button", { name: "Open the conversation" }));
     expect(onAbrirConversa).toHaveBeenCalledWith(CONVERSA_NOVA);

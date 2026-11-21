@@ -136,7 +136,7 @@ describe("a linha do produto quebra em vez de transbordar no celular", () => {
     );
 
     // As três ações continuam lá, dentro do grupo.
-    for (const rotulo of ["Edit", "Fotos (0)", "Disable"]) {
+    for (const rotulo of ["Edit", "Photos (0)", "Disable"]) {
       expect(screen.getByRole("button", { name: rotulo })).toBeInTheDocument();
       expect(grupo.contains(screen.getByRole("button", { name: rotulo }))).toBe(true);
     }

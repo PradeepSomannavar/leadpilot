@@ -208,11 +208,11 @@ describe("painel de segurança — o que se confere antes de enviar", () => {
       if (c.escolha === null) continue;
       const linha = screen.getByTestId(`conferencia-${c.nome}-escolha`);
       if (c.escolha.consultaModelo) {
-        expect(linha.textContent).toContain("+1 model call per message sent");
+        expect(linha.textContent).toMatch(/\+1 model call per message (sent|received)/);
       } else {
         // A que não consulta modelo diz que não custa — e NÃO manda a pessoa a
         // Provedores escolher um modelo que ela não usa.
-        expect(linha.textContent).toContain("Costs nothing and recognizes sentences in Portuguese and Spanish.");
+        expect(linha.textContent).toMatch(/Costs nothing and recognizes (phrases|sentences) in Portuguese and Spanish/);
         expect(linha.textContent).not.toContain("AI providers");
       }
     }

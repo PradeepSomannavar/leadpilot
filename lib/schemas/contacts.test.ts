@@ -176,7 +176,7 @@ describe("telefone nacional da organização brasileira (#3301)", () => {
       const r = criar.safeParse({ phone_number: entrada });
       expect(r.success, `aceitou ${entrada}`).toBe(false);
       const mensagem = r.success ? "" : (r.error.issues[0]?.message ?? "");
-      expect(mensagem, entrada).toContain("DDD");
+      expect(mensagem, entrada).toContain("area code");
       expect(mensagem, entrada).toContain(BR.telefoneExemplo);
       expect(mensagem, entrada).toContain("11999998888");
     }
@@ -361,7 +361,7 @@ describe("mostrar_quando — a condição do campo (issue #2728)", () => {
   });
 
   it("contem: casa dentro do texto e dentro da lista de um multiselect", () => {
-    const texto = { campo: "tipo_servico", contem: "Other" };
+    const texto = { campo: "tipo_servico", contem: "Outro" };
     expect(campoVisivel(texto, { tipo_servico: "Outro (especifique)" })).toBe(true);
     expect(campoVisivel(texto, { tipo_servico: "Limpeza" })).toBe(false);
 

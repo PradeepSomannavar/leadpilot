@@ -150,7 +150,7 @@ describe("diagnóstico do Google", () => {
       ad_conversion_dispatches: { data: null, error: { message: "unavailable" }, count: null },
     });
     await expect(lerDiagnosticoGoogle(admin as never, "org", base)).rejects.toThrow(
-      "Não foi possível ler o diagnóstico",
+      "Couldn't read the conversions diagnosis.",
     );
   });
   it("instalação sem credenciais é o primeiro problema, e diz o que configurar", async () => {
@@ -177,6 +177,6 @@ describe("diagnóstico do Google", () => {
     expect(por.conexao!.saude).toBe("ok");
     expect(por.chegando).toMatchObject({ saude: "atencao", detalhe: expect.stringContaining("26 days ago") });
     expect(por.falhas!.saude).toBe("problema");
-    expect(por.cobertura!.titulo).toContain("1 de 5");
+    expect(por.cobertura!.titulo).toContain("1 of 5");
   });
 });

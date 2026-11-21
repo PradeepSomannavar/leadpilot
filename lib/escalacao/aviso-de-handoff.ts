@@ -59,12 +59,16 @@ Reply through the CRM; replying to this notification doesn't reach the customer.
 /** Um recibo por episódio na Central; CAS no adapter preserva adendos concorrentes. */
 export function corpoComResultadoHandoff(corpo: string, eventoId: string, estado: EstadoEnvioHandoff): string {
   const prefixo = `Team notification (${eventoId}): `;
+  const prefixoLegado = `Aviso à equipe (${eventoId}): `;
   const mensagem = estado.estado === 'enviado'
     ? 'accepted by the WhatsApp channel.'
     : estado.estado === 'incerto' || estado.estado === 'reservado'
       ? 'delivery not confirmed; check WhatsApp. There will be no automatic resend.'
       : 'not sent; follow this conversation through the CRM.';
-  return [...corpo.split('\n').filter((linha) => !linha.startsWith(prefixo)), `${prefixo}${mensagem}`].join('\n');
+  const linhas = corpo.split('\n').filter(
+    (linha) => !linha.startsWith(prefixo) && !linha.startsWith(prefixoLegado),
+  );
+  return [...linhas, `${prefixo}${mensagem}`].join('\n');
 }
 
 function resposta(status: HandlerResult['status'], detail: string, retryAt?: Date): HandlerResult {

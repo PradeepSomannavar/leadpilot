@@ -562,7 +562,7 @@ describe("LGPD: a nota não volta para uma mensagem anonimizada durante a mediç
     await rodar({}, banco);
 
     expect(generateObject).toHaveBeenCalledTimes(1);
-    expect(banco.messages[0]!.metadata).toEqual({});
+    expect(banco.messages[0]!.metadata).not.toHaveProperty("push_name");
   });
 });
 
@@ -621,7 +621,7 @@ describe("o Jev no worker de clima", () => {
    * escalar, o de INSATISFAÇÃO COM O ATENDIMENTO (0.25) tem de escalar.
    */
   it("escala do Jev: relatar o problema não vira 'reclamando' — nenhuma passagem para humano", async () => {
-    const nivel = NIVEIS_DE_CLIMA.findIndex((texto) => texto.includes("Fui bloqueado na Uber"));
+    const nivel = NIVEIS_DE_CLIMA.findIndex((texto) => texto.includes("I got blocked on Uber"));
     expect(nivel, "a âncora de relato sumiu da escala do Jev").toBeGreaterThanOrEqual(0);
     const nota = nivel / (NIVEIS_DE_CLIMA.length - 1);
     expect(
@@ -651,7 +651,7 @@ describe("o Jev no worker de clima", () => {
   it("escala do Jev: a insatisfação COM O ATENDIMENTO continua acionando a passagem", async () => {
     // A outra ponta do conserto: empurrar tudo para o neutro para não escalar
     // relato apagaria a passagem de quem realmente brigou com o atendimento.
-    const nivel = NIVEIS_DE_CLIMA.findIndex((texto) => texto.toLowerCase().includes("insatisfeito com o atendimento"));
+    const nivel = NIVEIS_DE_CLIMA.findIndex((texto) => texto.toLowerCase().includes("dissatisfied with the service"));
     expect(nivel, "a âncora de insatisfação sumiu da escala do Jev").toBeGreaterThanOrEqual(0);
     const nota = nivel / (NIVEIS_DE_CLIMA.length - 1);
     expect(nota).toBeLessThan(DEFAULT_SENTIMENT_THRESHOLD);

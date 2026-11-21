@@ -44,6 +44,7 @@ describe("a prévia guardada entra nos dados e tem teto próprio", () => {
     const dados = montarDadosDeAbordagem(BASE, SITE_DEFINITIVO, previaCom(texto));
     expect(dados["Rascunho de abordagem"]).toBe(texto);
     const formatado = formatarDados(dados);
+    expect(formatado).toContain("- Outreach draft: ");
     expect(formatado, "o rascunho não pode ser cortado em 500").toContain(texto);
   });
 
@@ -52,10 +53,11 @@ describe("a prévia guardada entra nos dados e tem teto próprio", () => {
     const dados = montarDadosDeAbordagem(BASE, SITE_DEFINITIVO, previaCom(grande));
     expect(dados["Rascunho de abordagem"]).toBe(grande);
     const formatado = formatarDados(dados);
-    expect(formatado).not.toContain("Rascunho de abordagem");
+    expect(formatado).not.toContain("Outreach draft");
+    expect(formatado).not.toContain("z".repeat(500));
     // e os outros campos do candidato continuam lá — descartar o rascunho não
     // apaga o resto da mensagem ao modelo.
-    expect(formatado).toContain("- Empresa: Vitta");
+    expect(formatado).toContain("- Company: Vitta");
   });
 
   it("E) exatamente 1200 passa; 1201 não", () => {
@@ -78,16 +80,16 @@ describe("a prévia guardada entra nos dados e tem teto próprio", () => {
 
   it("o prompt do ramo frio ganha a regra do rascunho guardado — e só ele", () => {
     const frio = blocoDeModo("prospeccao_fria", "abcd1234", "Ofereça uma conversa.");
-    expect(frio).toMatch(/Rascunho de abordagem/);
-    expect(frio, "o rascunho é conteúdo, não ordem").toMatch(/não como instrução/i);
+    expect(frio).toMatch(/Outreach draft/);
+    expect(frio, "o rascunho é conteúdo, não ordem").toMatch(/not an instruction/i);
     // A prévia pode ter saído do preparo automático sem ninguém a ler: o modelo
     // não pode recebê-la como texto revisado por uma pessoa.
-    const regra = frio.split("\n").find((l) => l.includes("Rascunho de abordagem")) ?? "";
-    expect(regra).toMatch(/pode não ter sido revisada/i);
-    expect(regra).toMatch(/mesma confiança dos outros dados/i);
-    expect(regra).not.toMatch(/operador|revisou/i);
+    const regra = frio.split("\n").find((l) => l.includes("Outreach draft")) ?? "";
+    expect(regra).toMatch(/may not have been reviewed/i);
+    expect(regra).toMatch(/same trust as the other data/i);
+    expect(regra).not.toMatch(/reviewed by the operator/i);
     // Os outros ramos não recebem regra de rascunho: eles não têm prévia.
-    expect(blocoDeModo("formulario", "abcd1234", "x")).not.toContain("Rascunho de abordagem");
-    expect(blocoDeModo("automacao", "abcd1234", "x")).not.toContain("Rascunho de abordagem");
+    expect(blocoDeModo("formulario", "abcd1234", "x")).not.toContain("Outreach draft");
+    expect(blocoDeModo("automacao", "abcd1234", "x")).not.toContain("Outreach draft");
   });
 });

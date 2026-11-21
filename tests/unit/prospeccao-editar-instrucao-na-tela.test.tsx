@@ -111,13 +111,13 @@ describe("o formulário nasce com o texto gravado e só salva depois de confirma
     expect(screen.getByDisplayValue(CRITERIO)).toBeInTheDocument();
     // Doc 358 › 1A: a tela diz a quem o texto novo vale — e a quem não vale.
     expect(
-      screen.getByText(/Vale só para as empresas que ainda não foram abordadas/),
+      screen.getByText(/Applies only to businesses not yet approached/),
     ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Save instructions and criteria" }));
     // A confirmação existe porque o texto vale para as próximas abordagens.
     expect(
-      screen.getByText(/Confirmar a troca do texto desta campanha/),
+      screen.getByText(/Confirm changing this campaign's text/),
     ).toBeInTheDocument();
     expect(api.post).not.toHaveBeenCalled();
   });

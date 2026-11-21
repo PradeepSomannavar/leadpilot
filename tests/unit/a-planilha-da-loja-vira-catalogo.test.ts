@@ -267,6 +267,6 @@ describe("coluna desconhecida é relatada, não ignorada em silêncio", () => {
     const r = lerPlanilha(planilha("nome,preco,Fornecedor", "iPhone 15,5499,Distribuidora X"));
 
     if ("erro" in r) throw new Error(r.erro);
-    expect(r.colunasIgnoradas).toEqual(["Supplier"]);
+    expect(r.colunasIgnoradas).toEqual(["Fornecedor"]);
   });
 });

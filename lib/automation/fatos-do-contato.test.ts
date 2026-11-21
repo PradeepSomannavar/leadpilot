@@ -201,14 +201,14 @@ describe("a condição do contato no vocabulário do editor e na porta da API", 
     expect(lerValorDeHorario("sim|7|Manutenção")).toEqual({
       resposta: "sim",
       dias: 7,
-      tipo: "Maintenance",
+      tipo: "Manutenção",
     });
-    expect(montarValorDeHorario({ resposta: "sim", dias: 7, tipo: "Maintenance" })).toBe(
+    expect(montarValorDeHorario({ resposta: "sim", dias: 7, tipo: "Manutenção" })).toBe(
       "sim|7|Manutenção",
     );
     expect(montarValorDeHorario({ resposta: "nao", dias: null, tipo: null })).toBe("nao");
     expect(montarValorDeHorario({ resposta: "sim", dias: null, tipo: "Consultation" })).toBe(
-      "sim||Consulta",
+      "sim||Consultation",
     );
   });
 
@@ -267,12 +267,12 @@ describe("a condição do contato no vocabulário do editor e na porta da API", 
     expect(lerValorDeHorario(" sim | 7 | Manutenção ")).toEqual({
       resposta: "sim",
       dias: 7,
-      tipo: "Maintenance",
+      tipo: "Manutenção",
     });
     expect(lerValorDeHorario("sim||Consulta")).toEqual({
       resposta: "sim",
       dias: null,
-      tipo: "Consultation",
+      tipo: "Consulta",
     });
     for (const invalido of ["", "talvez", "|7", "sim|0", "sim|999", "sim|abc", "sim|7.5"]) {
       expect(lerValorDeHorario(invalido), invalido).toBeNull();

@@ -97,7 +97,7 @@ describe("convite acompanha os dois caminhos", () => {
     );
     expect(doc.querySelectorAll("a")[0]?.textContent).toBe("Create my account");
     expect(doc.querySelectorAll("a")[1]?.textContent).toBe("Already have an account? Sign in");
-    expect(doc.body.textContent).toContain("Usa el correo");
-    expect(doc.body.textContent).toContain("para unirte al equipo que te invitó");
+    expect(doc.body.textContent).toContain("Use the email");
+    expect(doc.body.textContent).toContain("to join the team that invited you");
   });
 });

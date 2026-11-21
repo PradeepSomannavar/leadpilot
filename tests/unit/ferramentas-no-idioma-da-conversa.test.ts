@@ -41,6 +41,6 @@ describe("ferramentas do agente — idioma", () => {
   ])("%s.%s pede o idioma da conversa", (ferramenta, campo) => {
     const d = descricoes().find((x) => x.ferramenta === ferramenta && x.campo === campo);
     expect(d, `${ferramenta}.${campo} existe`).toBeDefined();
-    expect(d!.texto).toMatch(/message body, in the language of the conversation with the lead, ready to send/);
+    expect(d!.texto).toMatch(/in the language of the conversation with the lead/i);
   });
 });

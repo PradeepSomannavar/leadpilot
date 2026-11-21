@@ -87,7 +87,7 @@ describe("criarEspacoAberto (transporte Meet)", () => {
     const api = googleTransport("t", async () =>
       new Response(JSON.stringify({ name: "spaces/x", meetingUri: "https://meet.google.com/abc" }), { status: 200 }),
     );
-    await expect(api.criarEspacoAberto()).rejects.toThrow("não devolveu um espaço aberto válido");
+    await expect(api.criarEspacoAberto()).rejects.toThrow("didn't return a valid open space");
   });
 
   it("2xx com meetingUri inválido é recusa", async () => {
@@ -97,7 +97,7 @@ describe("criarEspacoAberto (transporte Meet)", () => {
         { status: 200 },
       ),
     );
-    await expect(api.criarEspacoAberto()).rejects.toThrow("não devolveu um link de vídeo válido");
+    await expect(api.criarEspacoAberto()).rejects.toThrow("didn't return a valid video link");
   });
 
   it("recusa HTTP vira GoogleHttpError com status", async () => {

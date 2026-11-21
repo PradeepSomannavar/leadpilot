@@ -138,8 +138,8 @@ it("detalhe consulta o telefone real e formata o destino no idioma de quem lê",
   vi.mocked(createClient).mockResolvedValue({ from } as never);
   vi.mocked(createAdminClient).mockReturnValue({ from } as never);
   for (const [idioma, label] of [
-    ["es", "Contacto — +5511999999999 — 2/1/2030"],
-    ["pt-BR", "Contato — +5511999999999 — 02/01/2030"],
+    ["es", "Contact — +5511999999999 — 1/2/2030"],
+    ["pt-BR", "Contact — +5511999999999 — 1/2/2030"],
   ]) {
     vi.mocked(requireRole).mockResolvedValue({
       ok: true,

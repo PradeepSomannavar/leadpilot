@@ -135,7 +135,7 @@ describe("sincronizar", () => {
     };
     expect(await rodar()).toEqual({ tipo: "sem_provedor", acao: "suspender" });
     expect(ler).not.toHaveBeenCalled();
-    expect(rpcs("fn_cobranca_suspender_se_devendo")[0]?.args).toEqual({ p_org: ORG, p_motivo: "Falta de pagamento" });
+    expect(rpcs("fn_cobranca_suspender_se_devendo")[0]?.args).toEqual({ p_org: ORG, p_motivo: "Non-payment" });
     const aviso = rpcs("fn_cobranca_registrar_aviso")[0]?.args;
     expect(aviso).toMatchObject({ p_aviso: "suspensa", p_severidade: "critical" });
     expect(aviso?.p_corpo).toContain("Subscribe in Plan and billing to reactivate right away.");
@@ -243,7 +243,7 @@ describe("sincronizar", () => {
     m.linha = { ...LINHA, estado: "em_atraso", vencida_desde: ha(24 * 8), ultimo_aviso: "suspende_em_breve", ultimo_aviso_em: ha(49) };
     ler.mockResolvedValue(situacao({ emAtraso: true, statusBruto: "past_due" }));
     expect(await rodar()).toMatchObject({ acao: "suspender" });
-    expect(rpcs("fn_cobranca_suspender_se_devendo")[0]?.args).toEqual({ p_org: ORG, p_motivo: "Falta de pagamento" });
+    expect(rpcs("fn_cobranca_suspender_se_devendo")[0]?.args).toEqual({ p_org: ORG, p_motivo: "Non-payment" });
     expect(rpcs("fn_suspender_organizacao")).toEqual([]);
     expect(rpcs("fn_cobranca_registrar_aviso")[0]?.args).toMatchObject({ p_aviso: "suspensa", p_severidade: "critical" });
     expect(acoes()).toContain("cobranca.org_suspensa");

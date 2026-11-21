@@ -52,7 +52,7 @@ describe("o turno mudo pede correção só quando nada explica o silêncio", () 
     expect(CORRECAO_DO_TURNO_MUDO).toContain("send_message");
     expect(CORRECAO_DO_TURNO_MUDO).toContain("text written outside send_message doesn't reach them.");
     expect(CORRECAO_DO_TURNO_MUDO).toMatch(/If you have something to say to the customer \(reply, question, summary of the request\), call send_message now, in the conversation's language, with the final text\./);
-    expect(CORRECAO_DO_TURNO_MUDO).toMatch(/não responder, encerre/);
+    expect(CORRECAO_DO_TURNO_MUDO).toMatch(/If you decided on purpose not to reply, finish without calling anything/);
   });
 
   it("⭐ quando o veto é de AGENDA, a correção ensina a MOVER o compromisso — nunca criar outro", () => {
@@ -69,6 +69,6 @@ describe("o turno mudo pede correção só quando nada explica o silêncio", () 
     expect(CORRECAO_DO_TURNO_MUDO).toMatch(/crm_find_and_book_appointment/);
     expect(CORRECAO_DO_TURNO_MUDO).toMatch(/they create a SECOND appointment and leave the old one in place\./);
     // …e a ordem continua sendo: mudar a agenda PRIMEIRO, responder DEPOIS.
-    expect(CORRECAO_DO_TURNO_MUDO).toMatch(/S[oó] depois de a agenda ter mudado/);
+    expect(CORRECAO_DO_TURNO_MUDO).toMatch(/Only after the calendar has actually changed/);
   });
 });

@@ -36,7 +36,7 @@ describe("a dica do relatório fala a língua do país", () => {
 
     expect(texto).toContain("RGPD");
     expect(texto).toContain("Corporate name");
-    expect(texto).toContain('"Denominação social"');
+    expect(texto).toContain('"Corporate name"');
     expect(texto, "a dica ainda fala de LGPD para uma organização portuguesa").not.toContain("LGPD");
     expect(texto, "a dica ainda manda conferir Razão social").not.toContain("Legal name");
     expect(texto, "sobrou placeholder na frase").not.toContain("{");
@@ -50,8 +50,8 @@ describe("a dica do relatório fala a língua do país", () => {
     const normalizar = (texto: string) =>
       texto
         .replace("LGPD", "L").replace("RGPD", "L")
-        .replace("Legal name", "X").replace("Corporate name", "X")
-        .replace('"Razão social"', "Y").replace('"Denominação social"', "Y");
+        .replace("LEGAL NAME", "X").replace("CORPORATE NAME", "X")
+        .replace('"Legal name"', "Y").replace('"Corporate name"', "Y");
     expect(normalizar(dicaDoRelatorio((texto) => texto, BR))).toBe(
       normalizar(dicaDoRelatorio((texto) => texto, PT)),
     );
@@ -59,6 +59,17 @@ describe("a dica do relatório fala a língua do país", () => {
 });
 
 describe("a chave do dicionário é o template, e o espanhol o cobra", () => {
+  it("translates the template and field label before substituting placeholders", () => {
+    const chamadas: string[] = [];
+    const texto = dicaDoRelatorio((chave) => {
+      chamadas.push(chave);
+      return chave === "Legal name" ? "Registered name" : chave;
+    }, BR);
+    expect(chamadas).toEqual(["Legal name", DICA_DO_RELATORIO]);
+    expect(texto).toContain("REGISTERED NAME");
+    expect(texto).toContain('"Registered name"');
+    expect(texto).not.toContain("{");
+  });
 });
 
 describe("no Brasil, fora do português, o texto é o da main", () => {

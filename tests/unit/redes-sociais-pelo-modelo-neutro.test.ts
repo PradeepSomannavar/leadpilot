@@ -186,7 +186,7 @@ describe("o adapter de uma porta sem credencial falha dizendo o que falta", () =
 
     await expect(adapter.send(ENVELOPE)).rejects.toThrow(PortaSemCredencialError);
     await expect(adapter.send(ENVELOPE)).rejects.toThrow(
-      "Instagram: a credencial da conta (token de acesso) is missing to send through conexão por parceiro. Reconnect the account in Social networks.",
+      "Instagram: the account's credential (access token) is missing to send through partner connection. Reconnect the account in Social networks.",
     );
     // A prova de que não finge sucesso: o transporte não foi chamado uma vez
     // sequer. `{externalId: null}` seria o outro jeito de mentir — "não tentei"
@@ -283,7 +283,7 @@ describe("o adapter de uma porta sem credencial falha dizendo o que falta", () =
     ).toThrow(PortaSemTransporteError);
     expect(() =>
       adaptadorDaPorta({ plataforma: "instagram", porta: "direta", credencial: null }),
-    ).toThrow(/conexão direta ainda não tem valor em channel_sessions\.provider/);
+    ).toThrow(/direct connection doesn't have a value in channel_sessions\.provider yet/);
   });
 
   it("rede sem token nenhum: `exigenciasEmFalta` devolve TUDO o que a porta exige", () => {

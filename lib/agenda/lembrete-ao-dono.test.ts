@@ -176,8 +176,8 @@ describe("lembrete ao dono — 24 h e 1 h antes, com o link", () => {
     const r = await rodada(new Date(INICIO.getTime() - 24 * H + 5 * 60_000));
     expect(r.enviados).toBe(1);
     expect(mundo.para).toEqual(["5519971636881@c.us"]);
-    expect(mundo.enviadas[0]).toContain("lembrete de compromisso em 1 dia");
-    expect(mundo.enviadas[0]).toContain(`Link da reunião: ${MEET}`);
+    expect(mundo.enviadas[0]).toContain("appointment reminder in 1 day");
+    expect(mundo.enviadas[0]).toContain(`Meeting link: ${MEET}`);
     expect(mundo.enviadas[0]).toContain("Maria");
     // 17:00 UTC = 14:00 em São Paulo: o texto nunca mostra o UTC.
     expect(mundo.enviadas[0]).toMatch(/14:00/);
@@ -271,7 +271,7 @@ describe("lembrete ao dono — cancelamento e remarcação", () => {
     await rodada(new Date(novo.getTime() - 24 * H + 5 * 60_000));
     await rodada(new Date(novo.getTime() - 55 * 60_000));
     expect(mundo.enviadas).toHaveLength(3);
-    expect(mundo.enviadas[1]).toMatch(/qui\.?, 12\/11/);
+    expect(mundo.enviadas[1]).toMatch(/Thu, 11\/12/);
   });
 
   it("empurrado 30 min logo depois da véspera: não manda outra véspera em seguida", async () => {

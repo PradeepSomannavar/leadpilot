@@ -1213,7 +1213,7 @@ describe('graph-schema', () => {
           edges: [aresta('e-2', 'no-1', 'no-2'), aresta('e-2', 'no-1', 'no-2')],
         });
         expect(result.success).toBe(false);
-        expect(mensagensDe(result)).toContain('id de aresta repetido: "e-2"');
+        expect(mensagensDe(result)).toContain('repeated edge id: "e-2"');
       });
 
       it('CONTROLE: campo desconhecido continua rejeitado', () => {

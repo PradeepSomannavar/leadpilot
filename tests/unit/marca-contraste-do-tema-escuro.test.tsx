@@ -106,7 +106,7 @@ function renderizarFormulario(corPrincipal: string, corEscura: string | null) {
 /** As tiras desenhadas — o `role="img"` que o próprio componente declara. */
 function tiras(): HTMLElement[] {
   return Array.from(
-    document.querySelectorAll<HTMLElement>('[role="img"][aria-label^="Escala de"]'),
+    document.querySelectorAll<HTMLElement>('[role="img"][aria-label^="Scale of"]'),
   );
 }
 

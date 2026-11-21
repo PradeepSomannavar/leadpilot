@@ -69,7 +69,7 @@ describe("resolveCardState — precedência estrita", () => {
     const r = resolveCardState({ ...base, probability: 72, band: "quente" as const, isCooling: true, hoursInStage: 144 });
     expect(r.kind).toBe("cooling");
     expect(r.border).toBe("warning");
-    expect(r.slot).toEqual({ type: "cooling", label: "Sem resposta há 6 dias" });
+    expect(r.slot).toEqual({ type: "cooling", label: "No response for 6 days" });
   });
 
   it("aguardando decisão vence esfriando E score (cenário 24 do briefing)", () => {
@@ -123,8 +123,8 @@ describe("resolveCardState — precedência estrita", () => {
 
 describe("rótulos de tempo", () => {
   it("coolingLabel: horas viram dias depois de 48h", () => {
-    expect(coolingLabel(6)).toBe("Sem resposta há 6h");
-    expect(coolingLabel(144)).toBe("Sem resposta há 6 dias");
+    expect(coolingLabel(6)).toBe("No response for 6h");
+    expect(coolingLabel(144)).toBe("No response for 6 days");
     expect(coolingLabel(0.5)).toBe("No response");
     expect(coolingLabel(null)).toBe("No response");
   });

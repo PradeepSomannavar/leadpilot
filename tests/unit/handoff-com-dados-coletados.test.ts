@@ -90,7 +90,7 @@ describe("handoff com dados coletados (sem ferramenta do modelo)", () => {
     expect(linha.motivo_codigo).toBe("verificacao_manual");
     expect(String(linha.body)).toContain("• nome: Maria");
     expect(String(linha.body)).toContain("• exame: Hemograma");
-    expect(String(linha.title)).toBe("Dados coletados: nome, exame");
+    expect(String(linha.title)).toBe("Collected data: nome, exame");
   });
 
   it("sem campos coletados: NENHUMA passagem — o caminho legado byte a byte", async () => {

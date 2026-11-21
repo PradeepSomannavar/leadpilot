@@ -42,7 +42,7 @@ export const PERIODICIDADES: readonly string[] = [PERIODICIDADE_PADRAO];
 
 /** Como a periodicidade aparece colada ao valor (`R$ 500/mês`). */
 export const ROTULO_DA_PERIODICIDADE: Record<string, string> = {
-  monthly: "/mês",
+  monthly: "/month",
 };
 
 /** O trio como ele existe na linha do banco. */

@@ -75,17 +75,17 @@ describe("preview da apresentação do catálogo usa o plano executável", () =>
   it("item único de texto combina título e corpo, preserva fotos e termina no preço", async () => {
     await abrirPreview(apresentacao());
 
-    expect(screen.getByTestId("quantidade-mensagens").textContent).toContain("4 mensagens");
+    expect(screen.getByTestId("quantidade-mensagens").textContent).toContain("4 estimated physical messages");
     const messages = screen.getAllByTestId(/^mensagem-apresentacao-/);
     expect(messages).toHaveLength(4);
     expect(messages[0]?.textContent).toBe(
       "1.Apartamento perto do parque\n\nDuas suítes, varanda e duas vagas.",
     );
-    expect(messages[1]?.textContent).toContain("Fotos cadastradas 1");
+    expect(messages[1]?.textContent).toContain("Saved photos 1");
     expect(messages[1]?.querySelector("img")?.getAttribute("src")).toBe(
       "https://storage.test/fachada.jpg",
     );
-    expect(messages[2]?.textContent).toContain("Fotos cadastradas 2");
+    expect(messages[2]?.textContent).toContain("Saved photos 2");
     expect(messages[2]?.querySelector("img")?.getAttribute("src")).toBe(
       "https://storage.test/sala.jpg",
     );
@@ -106,13 +106,13 @@ describe("preview da apresentação do catálogo usa o plano executável", () =>
       }),
     );
 
-    expect(screen.getByTestId("quantidade-mensagens").textContent).toContain("4 mensagens");
+    expect(screen.getByTestId("quantidade-mensagens").textContent).toContain("4 estimated physical messages");
     const messages = screen.getAllByTestId(/^mensagem-apresentacao-/);
     expect(messages.map((message) => message.textContent)).toEqual([
       "1.Apartamento perto do parque",
       "2.",
-      "3.Fotos cadastradas 1",
-      "4.Fotos cadastradas 2",
+      "3.Saved photos 1",
+      "4.Saved photos 2",
     ]);
     expect(screen.getByTestId("preview-apresentacao-audio").getAttribute("src")).toBe(
       "https://storage.test/apresentacao.ogg",
@@ -122,9 +122,9 @@ describe("preview da apresentação do catálogo usa o plano executável", () =>
   it("apresentação desativada representa zero envios e não inventa uma sequência", async () => {
     await abrirPreview(apresentacao({ enabled: false }));
 
-    expect(screen.getByTestId("quantidade-mensagens").textContent).toContain("0 mensagens");
+    expect(screen.getByTestId("quantidade-mensagens").textContent).toContain("0 estimated physical messages");
     expect(screen.getByTestId("estado-preview-apresentacao").textContent).toBe(
-      "Apresentação pela IA: Desativada",
+      "Introduction by the AI: Disabled",
     );
     expect(screen.queryAllByTestId(/^mensagem-apresentacao-/)).toHaveLength(0);
     await waitFor(() => expect(apiClient.get).toHaveBeenCalledTimes(1));

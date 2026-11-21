@@ -14,6 +14,8 @@ export interface EntregarAvisoInput {
   kind: NotifyKind;
   title: string;
   body: string;
+  /** Prévia de mensagem escrita pelo cliente: não é uma chave do dicionário. */
+  corpoDoCliente?: boolean;
   tag?: string;
   href?: string;
   icon?: string;
@@ -48,7 +50,7 @@ export function entregarAviso(input: EntregarAvisoInput): void {
   // já existiam — o bug era não passar por traduzir).
   const idioma = idiomaAtual();
   const title = traduzir(input.title, idioma);
-  const body = traduzir(input.body, idioma);
+  const body = input.corpoDoCliente ? input.body : traduzir(input.body, idioma);
   const href = input.href;
 
   if (canalLigado(input.category, "in_app")) {
@@ -86,7 +88,9 @@ export function entregarAviso(input: EntregarAvisoInput): void {
       emitNotification({
         kind: input.kind,
         title: traduzir(bandeja.title, idioma),
-        body: traduzir(bandeja.body, idioma),
+        body: input.corpoDoCliente && conteudo === "nome_e_previa"
+          ? bandeja.body
+          : traduzir(bandeja.body, idioma),
         tag: input.tag,
         href: input.href,
         icon: bandeja.icon,

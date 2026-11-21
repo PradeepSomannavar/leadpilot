@@ -28,7 +28,7 @@ describe("o que ENTRA na timeline", () => {
   it("compromisso novo", () => {
     const r = diffCheckpoint(vazio(), vazio({ commitments: ["retorna terça"] }));
     expect(r.emit).toBe(true);
-    expect(r.reason).toBe("Novo compromisso: retorna terça");
+    expect(r.reason).toBe("New appointment: retorna terça");
   });
 
   it("próxima ação mudou", () => {
@@ -51,7 +51,7 @@ describe("o que ENTRA na timeline", () => {
       }),
     );
     expect(r.reason).toBe(
-      "New objection: prazo longo · Novo compromisso: envia documento · Próxima ação: ligar amanhã",
+      "New objection: prazo longo · New appointment: envia documento · Next action: ligar amanhã",
     );
   });
 });

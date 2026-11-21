@@ -167,6 +167,6 @@ describe("a hora da última mensagem no card (#3945)", () => {
     );
     expect(container.querySelector("[data-hora-da-mensagem]")).toHaveTextContent("01/10");
     expect(screen.getByText("3")).toBeInTheDocument();
-    expect(screen.getByLabelText(/3 sem ler/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/3 unread/)).toBeInTheDocument();
   });
 });

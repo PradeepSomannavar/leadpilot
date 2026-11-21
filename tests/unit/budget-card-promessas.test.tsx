@@ -75,7 +75,7 @@ describe("o card diz a verdade sobre a MEDIÇÃO", () => {
     expect(
       aviso.textContent ?? "",
       "a ressalva precisa dizer a CONSEQUÊNCIA — o número é menor e a parada pode não disparar",
-    ).toMatch(/menor que o real/iu);
+    ).toMatch(/lower than the real one/iu);
   });
 
   it("com a medição completa, o aviso NÃO aparece (controle negativo)", () => {
@@ -99,8 +99,8 @@ describe("o card diz a verdade sobre o PERÍODO", () => {
     montar(estado());
     const agora = new Date();
     const mes = new Date(Date.UTC(agora.getUTCFullYear(), agora.getUTCMonth(), 1))
-      .toLocaleDateString("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" });
-    expect(screen.getByText(new RegExp(`Gasto de ${mes}`, "iu"))).toBeInTheDocument();
+      .toLocaleDateString("en", { month: "long", year: "numeric", timeZone: "UTC" });
+    expect(screen.getByText(new RegExp(`Spend of ${mes}`, "iu"))).toBeInTheDocument();
   });
 });
 
@@ -121,7 +121,7 @@ describe("o card diz a verdade sobre a PARADA", () => {
     expect(
       frase.textContent ?? "",
       "sem o caminho de volta, quem lê acha que aumentar o limite religa as conversas paradas",
-    ).toMatch(/uma a uma/iu);
+    ).toMatch(/one by one/iu);
   });
 
   it("a faixa do kill switch aparece quando a instalação afrouxa a proteção", () => {

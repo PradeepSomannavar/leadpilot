@@ -94,13 +94,13 @@ describe("quais falhas foram classificadas como do candidato", () => {
   const fonte = fs.readFileSync(WORKER, "utf8");
 
   it("destino incompleto é do candidato — o próximo pode ter destino", () => {
-    const i = fonte.indexOf("Destino da abordagem incompleto");
+    const i = fonte.indexOf("Outreach destination incomplete for this candidate.");
     expect(i).toBeGreaterThan(-1);
     expect(fonte.slice(i, i + 200)).toMatch(/"candidato"/);
   });
 
   it("a IA não produzir texto é do candidato — é sobre ESTES dados", () => {
-    const i = fonte.indexOf("A IA não produziu uma abordagem");
+    const i = fonte.indexOf("The AI didn't produce an approach:");
     expect(i).toBeGreaterThan(-1);
     expect(fonte.slice(i, i + 200)).toMatch(/"candidato"/);
   });

@@ -87,7 +87,7 @@ describe("o fechamento do turno corrige antes de repetir o turno", () => {
     // E diz os nomes CERTOS — medido com GPT-5.6 Luna: o erro é traduzir "intencoes"
     // para "intenciones"; a correção genérica corrigiu 1 de 5, esta 14 de 14.
     expect(correcao!.content).toContain(
-      "dentro de declaracao: intencoes (cada item com o_que e evidencia), promessas (cada item com o_que e prazo) e nada_a_declarar",
+      "inside declaracao: intencoes (each item with o_que e evidencia), promessas (each item with o_que e prazo) e nada_a_declarar",
     );
     expect(r.corrigido).toBe(true);
     expect(r.resposta.callId).toBe("call-2");

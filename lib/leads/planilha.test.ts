@@ -11,29 +11,29 @@ import { lerPlanilhaDeLeads } from "./planilha";
  * em português. Um mock que traduz QUALQUER string não pega esse descasamento.
  */
 const DICIONARIO_FAKE: Record<string, string> = {
-  "A planilha está vazia.": "LA PLANILLA ESTÁ VACÍA.",
-  "A planilha precisa de uma coluna com o nome do negócio ou do contato. Encontrei: ":
-    "LA PLANILLA NECESITA UNA COLUMNA CON EL NOMBRE DEL NEGOCIO O DEL CONTACTO. ENCONTRÉ: ",
-  "nenhuma coluna": "NINGUNA COLUMNA",
-  "sem nome do negócio nem do contato": "SIN NOMBRE DEL NEGOCIO NI DEL CONTACTO",
-  "valor não reconhecido (": "VALOR NO RECONOCIDO (",
-  " — escreva assim: 1.200,00": " — ESCRÍBALO ASÍ: 1.200,00",
-  "telefone não reconhecido (": "TELÉFONO NO RECONOCIDO (",
-  " — o negócio entrou sem contato": " — EL NEGOCIO ENTRÓ SIN CONTACTO",
+  "The spreadsheet is empty.": "EMPTY SPREADSHEET.",
+  "The spreadsheet needs a column with the deal's or contact's name. Found: ":
+    "MISSING NAME COLUMN. Found: ",
+  "no column": "NO COLUMN",
+  "no deal name and no contact name": "MISSING DEAL AND CONTACT NAME",
+  "unrecognized value (": "UNRECOGNIZED VALUE (",
+  " — write it like this: 1,200.00": " — USE THIS FORMAT: 1,200.00",
+  "unrecognized phone number (": "UNRECOGNIZED PHONE (",
+  " — the deal was created without a contact": " — DEAL CREATED WITHOUT CONTACT",
 };
 const gritar = (texto: string): string => DICIONARIO_FAKE[texto] ?? texto;
 
 describe("lerPlanilhaDeLeads — mensagens de erro passam por t()", () => {
   it("planilha vazia", () => {
     const resultado = lerPlanilhaDeLeads("", gritar);
-    expect(resultado).toEqual({ erro: "LA PLANILLA ESTÁ VACÍA." });
+    expect(resultado).toEqual({ erro: "EMPTY SPREADSHEET." });
   });
 
   it("sem coluna de nome nem de contato", () => {
     const csv = "telefone\n11999999999\n";
     const resultado = lerPlanilhaDeLeads(csv, gritar);
     expect(resultado).toEqual({
-      erro: "LA PLANILLA NECESITA UNA COLUMNA CON EL NOMBRE DEL NEGOCIO O DEL CONTACTO. ENCONTRÉ: telefone.",
+      erro: "MISSING NAME COLUMN. Found: telefone.",
     });
   });
 
@@ -41,14 +41,14 @@ describe("lerPlanilhaDeLeads — mensagens de erro passam por t()", () => {
     const csv = "nome,telefone\n,11999999999\n";
     const resultado = lerPlanilhaDeLeads(csv, gritar);
     if ("erro" in resultado) throw new Error("não deveria ser erro de planilha inteira");
-    expect(resultado.erros[0]!.motivo).toBe("SIN NOMBRE DEL NEGOCIO NI DEL CONTACTO");
+    expect(resultado.erros[0]!.motivo).toBe("MISSING DEAL AND CONTACT NAME");
   });
 
   it("valor não reconhecido — traduz por completo, incluindo o texto após o valor cru", () => {
     const csv = "nome,valor\nNegócio,abc\n";
     const resultado = lerPlanilhaDeLeads(csv, gritar);
     if ("erro" in resultado) throw new Error("não deveria ser erro de planilha inteira");
-    expect(resultado.erros[0]!.motivo).toBe('VALOR NO RECONOCIDO ("abc") — ESCRÍBALO ASÍ: 1.200,00');
+    expect(resultado.erros[0]!.motivo).toBe('UNRECOGNIZED VALUE ("abc") — USE THIS FORMAT: 1,200.00');
   });
 
   it("telefone não reconhecido — traduz por completo", () => {
@@ -56,7 +56,7 @@ describe("lerPlanilhaDeLeads — mensagens de erro passam por t()", () => {
     const resultado = lerPlanilhaDeLeads(csv, gritar);
     if ("erro" in resultado) throw new Error("não deveria ser erro de planilha inteira");
     expect(resultado.erros[0]!.motivo).toBe(
-      'TELÉFONO NO RECONOCIDO ("abc") — EL NEGOCIO ENTRÓ SIN CONTACTO',
+      'UNRECOGNIZED PHONE ("abc") — DEAL CREATED WITHOUT CONTACT',
     );
     // Telefone ilegível não derruba a linha: o lead entra mesmo assim.
     expect(resultado.leads).toHaveLength(1);
@@ -66,7 +66,7 @@ describe("lerPlanilhaDeLeads — mensagens de erro passam por t()", () => {
     const csv = "nome,valor\nNegócio,abc\n";
     const resultado = lerPlanilhaDeLeads(csv);
     if ("erro" in resultado) throw new Error("não deveria ser erro de planilha inteira");
-    expect(resultado.erros[0]!.motivo).toBe('valor não reconhecido ("abc") — escreva assim: 1.200,00');
+    expect(resultado.erros[0]!.motivo).toBe('unrecognized value ("abc") — write it like this: 1,200.00');
   });
 });
 
@@ -175,7 +175,7 @@ describe("lerPlanilhaDeLeads — planilha em espanhol", () => {
     const resultado = lerPlanilhaDeLeads("Nome,Teléfono,Correo\nLoja,11999998888,a@b.co\n");
     if ("erro" in resultado) throw new Error(`planilha recusada: ${resultado.erro}`);
     expect(resultado.colunasIgnoradas).toEqual([]);
-    expect(resultado.leads[0]).toMatchObject({ title: "Store", telefone: "+5511999998888", email: "a@b.co" });
+    expect(resultado.leads[0]).toMatchObject({ title: "Loja", telefone: "+5511999998888", email: "a@b.co" });
   });
 
   it("dois cabeçalhos do mesmo campo: o primeiro vale, o segundo é dito como ignorado", () => {
@@ -188,7 +188,7 @@ describe("lerPlanilhaDeLeads — planilha em espanhol", () => {
   it("só teléfono e correo, sem nome do negócio nem do contato, segue recusada", () => {
     const resultado = lerPlanilhaDeLeads("Teléfono,Correo\n11999998888,a@b.co\n");
     expect(resultado).toEqual({
-      erro: "A planilha precisa de uma coluna com o nome do negócio ou do contato. Encontrei: Teléfono, Correo.",
+      erro: "The spreadsheet needs a column with the deal's or contact's name. Found: Teléfono, Correo.",
     });
   });
 });

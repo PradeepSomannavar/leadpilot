@@ -254,7 +254,7 @@ describe("crm_find_and_book_appointment", () => {
     expect(r.agenda_externa_nunca_lida).toBe(true);
     expect(String(r.mensagem)).toContain("The time was RESERVED for this person, and nobody else can take it — but");
     expect(String(r.mensagem)).toContain("This agent's external calendar has never been synced, so there may be appointments that don't show up here.");
-    expect(String(r.mensagem)).toContain("não afirme que está confirmado");
+    expect(String(r.mensagem)).toContain("don't claim it's confirmed");
   });
 
   it("agenda externa nunca lida SEM aviso da marcação: a ressalva vira a mensagem inteira", async () => {
@@ -332,7 +332,7 @@ describe("temFerramentaDeMarcacao (#831)", () => {
     expect(soRemarca).not.toBeNull();
     // O bloco de consulta é o que NÃO manda marcar — é o que lhe cabe.
     expect(soRemarca!).toContain("a team member confirms the time.");
-    expect(soRemarca!).not.toContain("nunca confirme sem checar");
+    expect(soRemarca!).not.toContain("never confirm without checking");
     expect(soRemarca!).not.toContain("crm_book_appointment");
   });
 
@@ -345,7 +345,7 @@ describe("temFerramentaDeMarcacao (#831)", () => {
 
     const bloco = blocoResidenteDaAgenda(["crm_find_free_slots", "crm_find_and_book_appointment"]);
     expect(bloco).not.toBeNull();
-    expect(bloco!).toContain("nunca confirme sem checar");
+    expect(bloco!).toContain("never confirm without checking");
     expect(bloco!).toContain("crm_find_and_book_appointment");
     expect(bloco!).not.toContain("crm_book_appointment");
     expect(bloco!).not.toContain("crm_reschedule_appointment");

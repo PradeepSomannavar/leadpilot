@@ -175,7 +175,7 @@ describe("o reencontro exige o marcador", () => {
 describe("o que a revisão de segurança pediu", () => {
   it("falha na busca da organização não vira 'não existe'", async () => {
     h.erroDaOrg = { message: "PostgREST fora" };
-    await expect(provisionExternalTenant(ENTRADA)).rejects.toThrow(/busca da organização falhou/);
+    await expect(provisionExternalTenant(ENTRADA)).rejects.toThrow(/looking up the organization failed/);
     expect(h.createUser).not.toHaveBeenCalled();
   });
 
@@ -240,7 +240,7 @@ describe("o dono", () => {
       data: { user: null },
       error: { code: "unexpected_failure", status: 500, message: "boom" },
     });
-    await expect(provisionExternalTenant(ENTRADA)).rejects.toThrow(/criar dono falhou/);
+    await expect(provisionExternalTenant(ENTRADA)).rejects.toThrow(/creating the owner failed/);
     expect(h.listUsers).not.toHaveBeenCalled();
   });
 
@@ -337,7 +337,7 @@ describe("a repetição depois de uma falha transitória PROVISIONA", () => {
 
     const erro = await provisionExternalTenant(ENTRADA).catch((e: unknown) => e);
     expect(erro).not.toBeInstanceOf(EmailJaTemContaError);
-    expect(erro).toMatchObject({ message: expect.stringMatching(/busca da conta do dono falhou/) });
+    expect(erro).toMatchObject({ message: expect.stringMatching(/looking up the owner's account failed/) });
   });
 
   it("erro na busca do vínculo NÃO vira recusa terminal de 409", async () => {
@@ -350,7 +350,7 @@ describe("a repetição depois de uma falha transitória PROVISIONA", () => {
 
     const erro = await provisionExternalTenant(ENTRADA).catch((e: unknown) => e);
     expect(erro).not.toBeInstanceOf(EmailJaTemContaError);
-    expect(erro).toMatchObject({ message: expect.stringMatching(/busca do vínculo do dono falhou/) });
+    expect(erro).toMatchObject({ message: expect.stringMatching(/looking up the owner's membership failed/) });
   });
 });
 
@@ -434,7 +434,7 @@ describe("o replay so conclui sobre estado COMPLETO", () => {
     h.erroDoInsertDoVinculo = { code: "57014", message: "timeout do pooler" };
 
     await expect(provisionExternalTenant(ENTRADA)).rejects.toThrow(
-      /completar o vínculo do dono falhou/,
+      /completing the owner's membership failed/,
     );
     expect(h.auditadas).toEqual([]);
   });
@@ -444,7 +444,7 @@ describe("o replay so conclui sobre estado COMPLETO", () => {
     h.erroDoVinculo = { message: "PostgREST fora" };
 
     await expect(provisionExternalTenant(ENTRADA)).rejects.toThrow(
-      /busca do vínculo do dono falhou/,
+      /looking up the owner's membership failed/,
     );
     expect(h.inseridas).toEqual([]);
   });

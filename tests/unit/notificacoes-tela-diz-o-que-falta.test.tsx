@@ -113,7 +113,7 @@ describe("tela de Notificações — o que ela afirma sobre esta instalação", 
     expect(html).toContain("npx web-push generate-vapid-keys");
     expect(html).toContain("VAPID_PUBLIC_KEY");
     expect(html).toContain("VAPID_PRIVATE_KEY");
-    expect(html).toMatch(/Não troque um par que já existe/);
+    expect(html).toMatch(/replace a pair that already exists/);
   });
 
   it("⭐ SEM o par VAPID: NÃO afirma que o Push já funciona", async () => {
@@ -124,7 +124,7 @@ describe("tela de Notificações — o que ela afirma sobre esta instalação", 
     expect(
       html,
       "a tela afirma que o Push já funciona numa instalação sem as chaves",
-    ).not.toMatch(/já funcionam/i);
+    ).not.toMatch(/already work for every category, including with the tab closed/i);
 
     // ⚠️ MENCIONAR O LIMITE NÃO É PROMETÊ-LO, e esta distinção me custou um
     // vermelho. Escrevi este caso primeiro como um `&&` de duas condições
@@ -145,7 +145,7 @@ describe("tela de Notificações — o que ela afirma sobre esta instalação", 
       expect(
         html,
         "a tela fala em aba fechada sem dizer que ela depende de configuração",
-      ).toMatch(/precisa gerar|para receber também/i);
+      ).toMatch(/needs to run the installation update|generate the pair once/i);
     }
   });
 
@@ -154,7 +154,7 @@ describe("tela de Notificações — o que ela afirma sobre esta instalação", 
 
     expect(html).toContain("push-status-pronto");
     expect(html).not.toContain("push-status-faltando-chaves");
-    expect(html).toMatch(/aba fechada/i);
+    expect(html).toMatch(/with the tab closed/i);
 
     // Capacidade que já está de pé não pode continuar pedindo que o operador
     // rode um comando: seria mandá-lo mexer no `.env` de produção à toa.

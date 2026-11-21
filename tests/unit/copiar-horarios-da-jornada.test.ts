@@ -114,7 +114,7 @@ describe("resumoDaJornada", () => {
       start: "08:00",
       end: "11:30",
     }));
-    expect(resumoDaJornada(gravados, t)).toEqual(["Seg–Sex 08:00–11:30"]);
+    expect(resumoDaJornada(gravados, t)).toEqual(["Mon–Fri 08:00–11:30"]);
   });
 
   it("agrupa as faixas iguais e separa as diferentes, sem perder dia", () => {
@@ -125,8 +125,8 @@ describe("resumoDaJornada", () => {
       { dow: 3, start: "14:00", end: "18:00" },
     ];
     expect(resumoDaJornada(gravados, t)).toEqual([
-      "Seg, Sex 08:00–11:30",
-      "Seg, Qua 14:00–18:00",
+      "Mon, Fri 08:00–11:30",
+      "Mon, Wed 14:00–18:00",
     ]);
   });
 
@@ -135,7 +135,7 @@ describe("resumoDaJornada", () => {
       { dow: 1, start: "08:00", end: "12:00" },
       { dow: 4, start: "08:00", end: "12:00" },
     ];
-    expect(resumoDaJornada(gravados, t)).toEqual(["Seg, Qui 08:00–12:00"]);
+    expect(resumoDaJornada(gravados, t)).toEqual(["Mon, Thu 08:00–12:00"]);
   });
 
   it("nada gravado diz que nada foi publicado", () => {

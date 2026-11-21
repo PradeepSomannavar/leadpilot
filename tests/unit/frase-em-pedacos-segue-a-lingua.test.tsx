@@ -61,7 +61,7 @@ describe("a conjunção entre as duas variáveis do laço passa por t()", () => 
 
   it("em português, a dica segue igual", () => {
     expect(dicaDaAcaoDeTexto("en")).toContain(
-      "Sai exatamente assim, sem IA. No laço, {{volta}} e {{voltas}} viram o número da volta.",
+      "Goes out exactly like this, without AI. In the loop, {{volta}} and {{voltas}} turn into the round number.",
     );
   });
 });
@@ -70,7 +70,7 @@ describe("'há' + duração é uma chave com lacuna", () => {
 
   it("em português, a faixa de suspensão sai como antes", () => {
     expect(faixaDeSuspensao("en", 3)).toContain("3 days ago");
-    expect(faixaDeSuspensao("en", 14)).toContain("há 2 semanas");
+    expect(faixaDeSuspensao("en", 14)).toContain("2 weeks ago");
   });
 
 });

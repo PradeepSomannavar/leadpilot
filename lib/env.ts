@@ -761,11 +761,11 @@ if (
   !env.OPENAI_API_KEY
 ) {
   console.warn(
-    "[env] Nenhuma chave de IA configurada no ambiente " +
-      "(AI_GATEWAY_API_KEY, ANTHROPIC_API_KEY, OPENROUTER_API_KEY ou OPENAI_API_KEY). " +
-      "Isto não prova que o agente está sem credencial: cada organização pode ter uma chave " +
-      "cadastrada em IA › Credenciais. A falta real só é conhecida quando a resolução completa " +
-      "do turno não encontra chave em nenhum degrau.",
+    "[env] No AI key is configured in the environment " +
+      "(AI_GATEWAY_API_KEY, ANTHROPIC_API_KEY, OPENROUTER_API_KEY or OPENAI_API_KEY). " +
+      "This doesn't prove the agent has no credentials: each organization can have a key " +
+      "saved under AI › Credentials. We only know a key is truly missing when the full turn " +
+      "resolution finds none of the available options.",
   );
 }
 // Este aviso ANUNCIAVA UM DESFECHO que o boot não tem como saber, e a correção

@@ -65,7 +65,7 @@ describe("a saída do wizard", () => {
     // "Trocar de organização" faria a pessoa abrir um menu para descobrir a
     // única resposta. Quem está preso aqui quer o nome do lugar de onde veio.
     render(<OutrasOrganizacoes outras={[{ id: "o1", nome: "Clínica Vida" }]} />);
-    expect(screen.getByTestId("sair-do-onboarding")).toHaveTextContent("Voltar para Clínica Vida");
+    expect(screen.getByTestId("sair-do-onboarding")).toHaveTextContent("Back to Clínica Vida");
   });
 
   it("clicar troca a organização E NAVEGA — as duas coisas", async () => {

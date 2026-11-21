@@ -252,7 +252,7 @@ describe("histórico da agenda — a repartição nas quatro abas", () => {
     expect(
       screen.getByTestId("historico-vazio").textContent,
       "aba vazia sem frase parece aba que não carregou, e quem atende recarrega a página atrás de dado que não existe",
-    ).toContain("Nenhum cancelamento");
+    ).toContain("No cancellations.");
 
     fireEvent.click(screen.getByTestId("aba-proximos"));
     expect(screen.queryByTestId("historico-vazio"), "com linha na aba, o vazio tem que sumir").toBeNull();

@@ -26,7 +26,7 @@ afterEach(cleanup);
 describe("card do tenant com a troca agendada", () => {
   it("⭐ mostra o plano novo e a partir de quando vale", () => {
     render(<CardDeCobranca orgId={ORG} planos={[BASICO, PRO]} assinatura={PAGANDO} suspensaPorCobranca={false} rotuloAntigo={null} />);
-    expect(screen.getByText(/Pro, a partir de \d{2}\/\d{2}/)).toBeTruthy();
+    expect(screen.getByText(/Pro, starting at \d{1,2}\/\d{1,2}/)).toBeTruthy();
   });
 
   it("trocar com provedor, depois do teste: a mensagem diz que a troca foi agendada", async () => {

@@ -183,7 +183,7 @@ describe("ParticipantesDaConversa — remoção e saída", () => {
   it("o responsável remove pela tela e o avatar sai após reler o servidor", async () => {
     estado.participantes = [participar("u2")];
     renderTela();
-    const gatilho = await screen.findByRole("button", { name: /Quem participa desta conversa: Bruno/ });
+    const gatilho = await screen.findByRole("button", { name: /Who is participating in this conversation: Bruno/ });
     fireEvent.keyDown(gatilho, { key: "Enter" });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Remove participant" }));
     await waitFor(() => expect(screen.queryByTestId("participante-u2")).toBeNull());
@@ -193,8 +193,8 @@ describe("ParticipantesDaConversa — remoção e saída", () => {
   it("a convidada pode sair, mas não recebe remoção de outra colega", async () => {
     estado.participantes = [participar("u2"), participar("u3")];
     renderTela(false, "u2");
-    const gatilho = await screen.findByRole("button", { name: /Quem participa desta conversa: Bruno/ });
-    expect(screen.queryByRole("button", { name: /Quem participa desta conversa: Carla/ })).toBeNull();
+    const gatilho = await screen.findByRole("button", { name: /Who is participating in this conversation: Bruno/ });
+    expect(screen.queryByRole("button", { name: /Who is participating in this conversation: Carla/ })).toBeNull();
     fireEvent.keyDown(gatilho, { key: "Enter" });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Leave conversation" }));
     await waitFor(() => expect(screen.queryByTestId("participante-u2")).toBeNull());

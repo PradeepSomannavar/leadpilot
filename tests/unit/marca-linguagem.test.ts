@@ -68,10 +68,10 @@ const DESLOCADO_NOS_DOIS_MODOS: MotivoLido[] = [
 describe("avisosDaMarca", () => {
   it("diz 'mais escuro' quando o botão desceu na escala e 'mais claro' quando subiu", () => {
     const avisos = avisosDaMarca(DESLOCADO_NOS_DOIS_MODOS, { claro: 3, escuro: -1 });
-    expect(avisos.some((a) => /modo claro.*mais escuro que a sua cor/.test(a.texto))).toBe(true);
-    expect(avisos.some((a) => /modo escuro.*mais claro que a sua cor/.test(a.texto))).toBe(true);
+    expect(avisos.some((a) => /In light mode.*darker than your color/.test(a.texto))).toBe(true);
+    expect(avisos.some((a) => /In dark mode.*lighter than your color/.test(a.texto))).toBe(true);
     // O fecho só aparece quando o botão de fato deixou de ser a cor da pessoa.
-    expect(avisos.some((a) => a.texto.includes("continua no logo"))).toBe(true);
+    expect(avisos.some((a) => a.texto.includes("Your original color is still in the logo"))).toBe(true);
   });
 
   it("distância zero: o botão É a cor da pessoa, e a frase não inventa ajuste", () => {
@@ -80,8 +80,8 @@ describe("avisosDaMarca", () => {
     // função lia o deslocamento do motor e dizia "um tom mais escuro da sua
     // cor" — falso, e falso justamente na cor que mais estressa o contraste.
     const avisos = avisosDaMarca(DESLOCADO_NOS_DOIS_MODOS, { claro: 3, escuro: 0 });
-    expect(avisos.some((a) => /modo escuro.*exatamente a sua cor/.test(a.texto))).toBe(true);
-    expect(avisos.some((a) => /modo escuro.*mais (escuro|claro)/.test(a.texto))).toBe(false);
+    expect(avisos.some((a) => /In dark mode.*exactly your color/.test(a.texto))).toBe(true);
+    expect(avisos.some((a) => /In dark mode.*(darker|lighter)/.test(a.texto))).toBe(false);
   });
 
   it("sem ajuste nenhum além do que pousou na própria cor, não consola de perda que não houve", () => {

@@ -244,7 +244,7 @@ describe("os avisos de estado viram frase", () => {
     );
     const bloco = screen.getByTestId("descarte-de-hoje");
     expect(bloco.textContent).toContain("3");
-    expect(bloco.textContent).toContain("17/09");
+    expect(bloco.textContent).toContain("09/17");
   });
 
   it("o texto do descarte segue a opção de responder casos pelo WhatsApp", () => {
@@ -307,7 +307,7 @@ describe("o switch e o botão de teste", () => {
 
   it("o preço do teste está escrito ANTES do clique", () => {
     montar(estado());
-    expect(screen.getByText(/conta no limite diário desse número/i)).toBeInTheDocument();
+    expect(screen.getByText(/counts toward that number's daily limit/i)).toBeInTheDocument();
   });
 });
 
@@ -318,8 +318,8 @@ describe("a lista de entregas", () => {
     expect(vazia.textContent).toContain("No case alerts in this list yet.");
     expect(vazia.textContent).toContain("Attempts show up here when the assistant opens a case, even if they fail.");
     expect(screen.getByRole("heading", { name: "Latest case alerts" })).toBeInTheDocument();
-    expect(screen.getByText(/o resultado dos avisos de transferência para atendimento humano/i).textContent)
-      .toContain("respectivo item da Central de alertas");
+    expect(screen.getByText(/the result of handoff-to-human alerts/i).textContent)
+      .toContain("corresponding item in the Alert center");
   });
 
   it("mostra a situação, o destino MASCARADO e a frase do erro", () => {
@@ -364,17 +364,17 @@ describe("a lista de entregas", () => {
 describe("o que a tela diz sem ninguém perguntar", () => {
   it("diz quando o aviso de caso sai de novo, quando não sai, e separa do episódio de transferência", () => {
     montar(estado());
-    const avisoDeCaso = screen.getByText(/sai de novo quando ele registra a resposta do cliente/i);
-    expect(avisoDeCaso.textContent).toContain("esse segundo aviso não sai");
-    expect(avisoDeCaso.textContent).toContain("a cobrança segue pela Central de alertas");
-    const transferencia = screen.getByText(/nas transferências para atendimento humano/i);
-    expect(transferencia.textContent).toContain("uma tentativa de aviso por episódio");
-    expect(transferencia.textContent).toContain("sem resumo da conversa");
+    const avisoDeCaso = screen.getByText(/again when it records the client's reply/i);
+    expect(avisoDeCaso.textContent).toContain("this second alert doesn't go out");
+    expect(avisoDeCaso.textContent).toContain("follow-up continues in the Notification center");
+    const transferencia = screen.getByText(/on handoffs to human support/i);
+    expect(transferencia.textContent).toContain("one alert attempt per episode");
+    expect(transferencia.textContent).toContain("without a conversation summary");
     expect(transferencia.textContent).toContain(
-      "Depois de retomar o atendimento automático, uma nova transferência pode gerar outro aviso",
+      "After automatic support resumes, a new handoff can trigger another alert",
     );
-    expect(transferencia.textContent).toContain("Consulte o resultado na Central de alertas");
-    expect(transferencia.textContent).toContain("responda ao cliente pelo CRM");
+    expect(transferencia.textContent).toContain("Check the result in the Alert center");
+    expect(transferencia.textContent).toContain("reply to the customer through the CRM");
   });
 
   it("o laço de retorno sem amostra diz que não há amostra, e não mostra zero", () => {
@@ -430,7 +430,7 @@ describe("a remoção do destinatário (issue #3338)", () => {
 
   it("a remoção é OUTRA coisa que o switch: a tela diz isso", () => {
     montar(estado());
-    expect(screen.getByText(/sai da configuração e volta a entrar no Inbox/i)).toBeInTheDocument();
+    expect(screen.getByText(/leaves the settings and goes back into the Inbox/i)).toBeInTheDocument();
   });
 });
 

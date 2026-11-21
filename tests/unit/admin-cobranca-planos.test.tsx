@@ -28,7 +28,7 @@ afterEach(cleanup);
 
 async function preencher(u: ReturnType<typeof userEvent.setup>, preco: string) {
   await u.type(screen.getByLabelText("Plan name"), "Pro");
-  await u.type(screen.getByLabelText("Preço (BRL)"), preco);
+  await u.type(screen.getByLabelText("Price (BRL)"), preco);
   await u.clear(screen.getByLabelText("Free trial days"));
   await u.type(screen.getByLabelText("Free trial days"), "7");
   await u.type(screen.getByLabelText("Maximum people"), "5");
@@ -53,7 +53,7 @@ describe("Planos da instalação", () => {
     render(<PlanosDaInstalacao planos={[]} />);
     await u.selectOptions(screen.getByLabelText("Currency"), "USD");
     await u.type(screen.getByLabelText("Plan name"), "Pro");
-    await u.type(screen.getByLabelText("Preço (USD)"), "500");
+    await u.type(screen.getByLabelText("Price (USD)"), "500");
     await u.click(screen.getByRole("button", { name: "Save plan" }));
     await waitFor(() => expect(h.post).toHaveBeenCalledTimes(1));
     expect(h.post.mock.calls[0]![1]).toMatchObject({ preco_cents: 50000, moeda: "USD" });
@@ -82,7 +82,7 @@ describe("Planos da instalação", () => {
     render(<PlanosDaInstalacao planos={[PLANO]} />);
     await u.click(screen.getByRole("button", { name: "Edit" }));
     expect((screen.getByLabelText("Plan name") as HTMLInputElement).value).toBe("Básico");
-    expect((screen.getByLabelText("Preço (BRL)") as HTMLInputElement).value).toBe("49,90");
+    expect((screen.getByLabelText("Price (BRL)") as HTMLInputElement).value).toBe("49,90");
     // A moeda não muda depois de criado: o campo trava e a edição não a envia.
     expect(screen.getByLabelText("Currency")).toBeDisabled();
     await u.click(screen.getByRole("button", { name: "Save changes" }));

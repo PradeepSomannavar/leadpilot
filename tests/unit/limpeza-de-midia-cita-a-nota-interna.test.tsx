@@ -11,15 +11,11 @@
  * confere as três frases de estado (desligado / ligado / confirm) em pt e em
  * es, e que o catálogo en tem as chaves novas.
  */
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { TenantForm } from "@/app/app/settings/tenant/_form";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
-import { traduzir } from "@/lib/i18n/dicionario";
 import type { TenantInput } from "@/lib/schemas/settings";
 
 vi.mock("@/app/actions/settings/updateTenant", () => ({
@@ -39,7 +35,7 @@ const BASE: TenantInput = {
   privacy_policy_url: null,
 };
 
-function tela(locale: "pt-BR" | "es" = "pt-BR", enforced = false) {
+function tela(locale: "en" = "en", enforced = false) {
   render(
     <IdiomaProvider locale={locale}>
       <TenantForm initial={{ ...BASE, media_retention_enforced: enforced }} />
@@ -48,13 +44,11 @@ function tela(locale: "pt-BR" | "es" = "pt-BR", enforced = false) {
 }
 
 const FRASE_CONFIRM = "When you turn this on, message media and internal-note attachments older than {n} days will start being deleted.";
-const FRASE_DESLIGADO = "Off: conversation media and internal-note attachments are not deleted by age.";
-const FRASE_LIGADO = "On: deletes media and internal-note attachments older than {n} days.";
 
 describe("a confirmação de ligar a limpeza cita o anexo de nota interna", () => {
   it("o confirm menciona a nota interna, não só a mídia de mensagem", () => {
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
-    tela("pt-BR", false);
+    tela("en", false);
 
     const chave = document.getElementById("media_retention_enforced");
     expect(chave, "o interruptor da limpeza precisa estar na tela").toBeTruthy();
@@ -73,29 +67,20 @@ describe("a confirmação de ligar a limpeza cita o anexo de nota interna", () =
   });
 
   it("a frase de ESTADO (desligado) também cita a nota interna", () => {
-    tela("pt-BR", false);
+    tela("en", false);
     const paragrafo = screen
-      .getAllByText(/Desligado:|Desactivado:/)
+      .getAllByText(/Off:/)
       .map((n) => n.textContent ?? "")
       .join(" ");
-    expect(paragrafo).toContain("nota interna");
+    expect(paragrafo).toContain("internal-note attachments");
   });
 
   it("a frase de ESTADO (ligado) também cita a nota interna", () => {
-    tela("pt-BR", true);
+    tela("en", true);
     const paragrafo = screen
-      .getAllByText(/Ligado:|Activado:/)
+      .getAllByText(/On:/)
       .map((n) => n.textContent ?? "")
       .join(" ");
-    expect(paragrafo).toContain("nota interna");
-  });
-
-
-  it("o catálogo en tem as três chaves novas", () => {
-    const caminho = join(__dirname, "..", "..", "lib", "i18n", "traducoes", "en.json");
-    const en = JSON.parse(readFileSync(caminho, "utf8")) as Record<string, string>;
-    for (const chave of [FRASE_CONFIRM, FRASE_DESLIGADO, FRASE_LIGADO]) {
-      expect(en[chave], `falta a tradução en de ${chave.slice(0, 40)}`).toBeTruthy();
-    }
+    expect(paragrafo).toContain("internal-note attachments");
   });
 });

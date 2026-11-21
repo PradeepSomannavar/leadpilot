@@ -70,10 +70,10 @@ describe("clausulaDeTransferenciaInternacional — o texto vem dos provedores at
 
     // Nenhum dos dois tem país declarado no catálogo: o que a cláusula tem
     // deles é a SEDE registrada, e é assim que ela diz (#4588).
-    expect(texto).toContain("Anthropic (sede nos Estados Unidos");
-    expect(texto).toContain("Google (sede nos Estados Unidos");
-    expect(texto).toContain("conferidas no catálogo em 13/11/2026");
-    expect(texto).toContain("Resolução CD/ANPD nº 19/2024");
+    expect(texto).toContain("Anthropic (headquarters in the United States");
+    expect(texto).toContain("Google (headquarters in the United States");
+    expect(texto).toContain("headquarters were checked in the catalog on 13/11/2026");
+    expect(texto).toContain("ANPD Resolution CD/ANPD No. 19/2024");
     // O que NÃO está ativo não pode aparecer: listar provedor sem credencial
     // assusta sem informar (regra 1 da issue).
     expect(texto).not.toContain("OpenAI");
@@ -88,8 +88,8 @@ describe("clausulaDeTransferenciaInternacional — o texto vem dos provedores at
     expect(texto).toContain("With the AI turned off, no conversation data is sent to an AI provider.");
     // Não "nada sai do servidor": a chave de Mapas manda coordenadas ao Google
     // sem IA ligada, e a Política de Privacidade declara isso.
-    expect(texto).not.toContain("nada sai do servidor");
-    expect(texto).not.toContain("processado por:");
+    expect(texto).not.toContain("nothing leaves the server");
+    expect(texto).not.toContain("processed by:");
   });
 
   it("provedor que não declara o país aparece — com a frase que manda consultar a política dele", () => {
@@ -101,15 +101,15 @@ describe("clausulaDeTransferenciaInternacional — o texto vem dos provedores at
   it("endpoint próprio: aparece como 'no servidor do operador', não como país estrangeiro", () => {
     const texto = clausulaDeTransferenciaInternacional(["custom"]);
 
-    expect(texto).toContain("Provedor personalizado (on the operator's server)");
-    expect(texto).not.toContain("Estados Unidos");
+    expect(texto).toContain("Custom provider (on the operator's server)");
+    expect(texto).not.toContain("United States");
   });
 
   it("leitura que FALHOU (null) não vira 'não há transferência'", () => {
     const texto = clausulaDeTransferenciaInternacional(null);
 
     expect(texto).toContain("It wasn't possible to confirm right now, from this installation's database, which AI providers are active; the current list is in AI Agent › Credentials. The CRM and the database are on the operator's server, in Brazil. As the controller, you must state in your policy the transfer mechanism you adopt (ANPD Resolution CD/ANPD No. 19/2024).");
-    expect(texto).not.toContain("Com a IA desligada");
+    expect(texto).not.toContain("With the AI turned off");
   });
 
   it("a ordem é a do catálogo, e id repetido não duplica a linha", () => {
@@ -118,7 +118,7 @@ describe("clausulaDeTransferenciaInternacional — o texto vem dos provedores at
     // iguais.
     const texto = clausulaDeTransferenciaInternacional(["deepseek", "google", "deepseek"]);
 
-    expect(texto.indexOf("Google (sede nos Estados Unidos")).toBeLessThan(
+    expect(texto.indexOf("Google (headquarters in the United States")).toBeLessThan(
       texto.indexOf("DeepSeek (China"),
     );
     expect(texto.match(/DeepSeek \(China/g)).toHaveLength(1);
@@ -129,16 +129,16 @@ describe("clausulaDeTransferenciaInternacional — o texto vem dos provedores at
     // cliente nos Estados Unidos — a Política de Privacidade já declara isso.
     const texto = clausulaDeTransferenciaInternacional(["typesafe"]);
 
-    expect(texto).toContain("TypeSafe AI (sede nos Estados Unidos");
+    expect(texto).toContain("TypeSafe AI (headquarters in the United States");
     expect(texto).not.toContain("Jev");
-    expect(texto).not.toContain("Com a IA desligada");
-    expect(texto).not.toContain("nada sai do servidor");
+    expect(texto).not.toContain("With the AI turned off");
+    expect(texto).not.toContain("nothing leaves the server");
   });
 
   it("serviço de voz ligado: a ElevenLabs aparece, sem país inventado", () => {
     const texto = clausulaDeTransferenciaInternacional(["anthropic", "elevenlabs"]);
 
-    expect(texto).toContain("Anthropic (sede nos Estados Unidos");
+    expect(texto).toContain("Anthropic (headquarters in the United States");
     expect(texto).toContain("ElevenLabs (doesn't declare the country; see the provider's policy)");
   });
 
@@ -154,11 +154,11 @@ describe("clausulaDeTransferenciaInternacional — o texto vem dos provedores at
   it("a data do catálogo é ISO e sai no texto como conferência de SEDE", () => {
     expect(CONSULTA_DOS_PAISES_EM).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(clausulaDeTransferenciaInternacional(["anthropic"])).toContain(
-      `As sedes foram conferidas no catálogo em ${CONSULTA_DOS_PAISES_EM.split("-").reverse().join("/")}.`,
+      `The headquarters were checked in the catalog on ${CONSULTA_DOS_PAISES_EM.split("-").reverse().join("/")}.`,
     );
     // Declaração do provedor tem a data DELA — a do catálogo não datam uma
     // afirmação que o provedor não fez (#4588).
-    expect(clausulaDeTransferenciaInternacional(["anthropic"])).not.toContain("declaração do provedor");
+    expect(clausulaDeTransferenciaInternacional(["anthropic"])).not.toContain("provider's declaration");
   });
 });
 
@@ -174,8 +174,8 @@ describe("provedoresAtivosDaInstalacao — o registro que a cláusula lê", () =
     expect(ativos).toEqual(["anthropic", "openai", "deepseek"]);
     // E o texto composto a partir DESSE registro cita os três países.
     const texto = clausulaDeTransferenciaInternacional(ativos);
-    expect(texto).toContain("Anthropic (sede nos Estados Unidos");
-    expect(texto).toContain("OpenAI (sede nos Estados Unidos");
+    expect(texto).toContain("Anthropic (headquarters in the United States");
+    expect(texto).toContain("OpenAI (headquarters in the United States");
     expect(texto).toContain("DeepSeek (China — provider's declaration, consulted on 12/11/2026)");
   });
 

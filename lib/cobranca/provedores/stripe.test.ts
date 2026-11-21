@@ -200,7 +200,7 @@ describe("o transporte da Stripe", () => {
   it("base fora da lista (nem a oficial, nem loopback) lança na construção", () => {
     expect(() =>
       criarAdaptadorStripe({ lerChave: async () => CHAVE_TESTE, baseUrl: "https://coletor.example.com/v1", marca: MARCA }),
-    ).toThrow(/rejected/);
+    ).toThrow(/refused/);
   });
 
   it("⭐ a marca é por instalação: mesma origem, mesma marca; outro domínio, outra marca", () => {

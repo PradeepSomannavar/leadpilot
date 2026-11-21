@@ -135,7 +135,7 @@ describe("o par do Jev no follow-up leva a saída que concluiu o passo", () => {
   it("a IA de sempre não classifica: nada é concluído, e o par fica sem ela (controle)", async () => {
     runModelCall.mockResolvedValue({ result: { text: "não sei" }, model: "m" });
 
-    await expect(run(job, pool, { workerId: "w1" })).rejects.toThrow(/sem classe reconhecível/);
+    await expect(run(job, pool, { workerId: "w1" })).rejects.toThrow(/no recognizable class/i);
 
     expect(complete).not.toHaveBeenCalled();
     expect(observar.mock.calls).toEqual([[null]]);

@@ -238,7 +238,7 @@ export function validarMarcacao(
 
   for (const passo of ["won", "lost"] as const) {
     const campo = CAMPO_DO_PASSO[passo];
-    const desfecho = passo === "won" ? "de ganho" : "lost stage";
+    const desfecho = passo;
 
     if (!desejado[passo] && etapa[campo]) {
       return {
@@ -372,7 +372,7 @@ export function validarArquivamento(
 
   for (const passo of ["won", "lost"] as const) {
     if (etapa[CAMPO_DO_PASSO[passo]]) {
-      const desfecho = passo === "won" ? "de ganho" : "lost stage";
+      const desfecho = passo;
       return {
         ok: false,
         erro:

@@ -215,6 +215,15 @@ describe("classificarLeadInicial — orquestração e precedência", () => {
     expect(r).toEqual({ status: "classificado", classe: "D", percentual: 90 });
   });
 
+  it("a resposta histórica em português continua reconhecida após a conversão", () => {
+    const r = classificarLeadInicial(
+      base({
+        customFields: { respondi_score: "90", viable_investment_range: "Ainda não posso investir" },
+      }),
+    );
+    expect(r).toEqual({ status: "classificado", classe: "D", percentual: 90 });
+  });
+
   it("REGRESSÃO — orçamento inicial modesto (mas não a frase exata) NÃO força D sozinho: empresa de alto potencial com score 55 fica B, não D", () => {
     // Este é exatamente o cenário que Matheus rejeitou na primeira versão da
     // regra: "De R$ 4 mil a R$ 7 mil" não é a frase de desistência, é só uma

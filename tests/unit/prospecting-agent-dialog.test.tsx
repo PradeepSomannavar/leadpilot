@@ -253,7 +253,7 @@ describe("conversa principal para configurar o agente", () => {
     await builder();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Agent summary" })).toHaveTextContent(
-      "0 de 6 definições preenchidas",
+      "0 of 6 settings filled in",
     );
     expect(screen.getByRole("button", { name: "Qualify prospects" })).toBeVisible();
     expect(screen.queryByLabelText("AI agent")).not.toBeInTheDocument();

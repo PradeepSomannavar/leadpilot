@@ -144,7 +144,7 @@ describe("faturamento com UMA moeda — a tela de antes", () => {
     expect(cartao(document.body, "Balance")).toBe("R$ 120,00");
     expect(cartao(document.body, "Average ticket")).toBe("R$ 75,00");
     expect(semNbsp(screen.getByTestId("resumo-de-comandas").textContent ?? "")).toContain(
-      "R$ 150,00 faturado",
+      "R$ 150,00 billed",
     );
     expect(screen.queryByTestId("bloco-BRL")).toBeNull();
     expect(

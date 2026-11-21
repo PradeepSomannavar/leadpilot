@@ -100,7 +100,7 @@ describe("paleta ao lado da tag presente (#2771)", () => {
     montar(<ContactTagsEditor entityId="c-1" orgId="org-1" tags={["vip"]} />);
 
     // RED: o gatilho ainda não existe fora de Settings.
-    const gatilho = await screen.findByRole("button", { name: "Cor da etiqueta vip" }, { timeout: 5000 });
+    const gatilho = await screen.findByRole("button", { name: "Tag color vip" }, { timeout: 5000 });
     fireEvent.click(gatilho);
     fireEvent.click(await screen.findByRole("button", { name: "Amber" }));
 
@@ -125,7 +125,7 @@ describe("paleta ao lado da tag presente (#2771)", () => {
   it("no editor da CONVERSA, o mesmo gatilho e a mesma rota", async () => {
     montar(<ConversationTagsEditor conversationId="cv-1" orgId="org-1" tags={["vip"]} />);
 
-    const gatilho = await screen.findByRole("button", { name: "Cor da etiqueta vip" }, { timeout: 5000 });
+    const gatilho = await screen.findByRole("button", { name: "Tag color vip" }, { timeout: 5000 });
     fireEvent.click(gatilho);
     fireEvent.click(await screen.findByRole("button", { name: "Indigo" }));
 

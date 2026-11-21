@@ -80,6 +80,6 @@ describe("a primeira sequência importada", () => {
     rerender(tela());
 
     expect(screen.getByRole("link", { name: "Open the flow" })).toBeTruthy();
-    expect(screen.getByText(/voltou para Manual/)).toBeTruthy();
+    expect(screen.getByText(/was reset to Manual/)).toBeTruthy();
   });
 });

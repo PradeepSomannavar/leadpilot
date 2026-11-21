@@ -481,7 +481,7 @@ describe("montarResumoDoRoteiro (passa-bastão e tela, D4 — sem síntese por m
   it("o bloco do turno leva o resumo anterior e não fala em ferramenta que não existe", () => {
     const e = { ...estadoCom(cidadeECnh()), notaAnterior: 'Roteiro "Cadastro" — cidade: Campinas' };
     const bloco = renderBlocoDeAtendimento(e);
-    expect(bloco).toContain('Contexto do atendimento anterior: Roteiro "Cadastro" — cidade: Campinas');
+    expect(bloco).toContain('Context from the previous conversation: Roteiro "Cadastro" — cidade: Campinas');
     expect(bloco).not.toContain("flow_collect");
     expect(renderBlocoDeAtendimento(estadoCom(cidadeECnh()))).not.toContain("Contexto do atendimento anterior");
   });

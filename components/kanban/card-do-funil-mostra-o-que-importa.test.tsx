@@ -190,13 +190,13 @@ describe("o card do funil mostra o que importa (#3945, fatia 1)", () => {
     expect(within(cartao).getByText(/Atendente ACME/)).toBeInTheDocument();
     // A versão mora no rótulo acessível/title do badge (a linha visível é o
     // nome): é a distinção entre "o bot" e "a versão do bot que atendeu".
-    expect(within(cartao).getByLabelText("Responsável: Atendente ACME · v3")).toBeInTheDocument();
+    expect(within(cartao).getByLabelText("Owner: Atendente ACME · v3")).toBeInTheDocument();
   });
 
   it("⭐ HÁ QUANTO TEMPO NA ETAPA — conta da ENTRADA na etapa", () => {
     const { container } = montar();
 
     const cartao = container.querySelector('[data-densidade="confortavel"]') as HTMLElement;
-    expect(within(cartao).getByText(/5d em Negociação/)).toBeInTheDocument();
+    expect(within(cartao).getByText(/5d in Negociação/)).toBeInTheDocument();
   });
 });

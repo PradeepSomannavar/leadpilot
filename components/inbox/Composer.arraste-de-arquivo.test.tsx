@@ -116,7 +116,7 @@ vi.mock("@/components/inbox/composer/AttachmentPreviewDialog", () => ({
           </span>
         ))}
         <button type="button" onClick={() => onSend("")}>
-          Enviar anexo
+          Send attachment
         </button>
       </div>
     );

@@ -526,7 +526,7 @@ export function blocoDeEstrategiaParaAgente(estrategia: EstrategiaDoLead): strin
     `Angle: ${estrategia.angulo}`,
   ];
   if (estrategia.ganchos.length > 0) {
-    partes.push("Ganchos:", ...estrategia.ganchos.map((g) => `- ${g}`));
+    partes.push("Hooks:", ...estrategia.ganchos.map((g) => `- ${g}`));
   }
   // Sem as objeções: servem à conversa, não à primeira mensagem. Teto de 900
   // para a instrução não crescer sem limite.
@@ -605,10 +605,10 @@ export function montarDadosDeAbordagem(
   previa?: PreviaSalva | null,
 ): Record<string, string> {
   const dados: Record<string, string> = {
-    Empresa: data.name,
-    Segmento: data.category ?? "",
-    Endereço: data.address ?? "",
-    Site: data.website ?? "",
+    Company: data.name,
+    Industry: data.category ?? "",
+    Address: data.address ?? "",
+    Website: data.website ?? "",
     // Cada linha traz a ORIGEM no próprio rótulo (`Ficha do Google`, `Redes`,
     // `Telefone`) e só existe quando o fato foi coletado — ausência não vira
     // "sem avaliações", que seria afirmação sobre o mundo, não sobre o nosso
@@ -624,7 +624,7 @@ export function montarDadosDeAbordagem(
     const dataMedicao = site.verificado_em.slice(0, 10).split("-").reverse().join("/");
     dados["Audit"] =
       `${ROTULOS_DA_CLASSE[site.classe]} (checked on ${dataMedicao})${(problemas.length > 0 ? ` — ${problemas.slice(0, 3).join("; ")}` : "")}`;
-    if (site.conteudo_resumo) dados["Detalhe"] = site.conteudo_resumo;
+    if (site.conteudo_resumo) dados["Details"] = site.conteudo_resumo;
   }
   // A PRÉVIA guardada (pelo botão ou pelo preparo automático — nem sempre lida por
   // alguém). Vai como DADO — dentro da cerca de nonce, nunca como instrução — e com teto próprio

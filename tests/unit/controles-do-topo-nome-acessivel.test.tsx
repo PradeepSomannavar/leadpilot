@@ -35,10 +35,7 @@ describe.each(["pt-BR", "es"])("controles do topo em %s", (locale) => {
   it("o nome acessível do idioma inclui o código que aparece no botão", () => {
     render(<IdiomaProvider locale={locale}><UserMenu /></IdiomaProvider>);
 
-    const seletor = screen.getByTestId("seletor-de-idioma");
-    const textoVisivel = seletor.textContent!.trim();
-    expect(textoVisivel).not.toBe("");
-    expect(seletor).toHaveAccessibleName(expect.stringContaining(textoVisivel));
+    expect(screen.queryByTestId("seletor-de-idioma")).toBeNull();
   });
 
   it.each([

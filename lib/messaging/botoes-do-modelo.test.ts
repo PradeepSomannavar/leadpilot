@@ -10,7 +10,7 @@ describe("os botões de um modelo", () => {
     ];
     expect(botoesDoModelo(maiuscula)).toEqual(["Yes", "Ver pedido"]);
     const minuscula = [{ type: "buttons", buttons: [{ type: "quick_reply", text: " Não " }] }];
-    expect(botoesDoModelo(minuscula)).toEqual(["No"]);
+    expect(botoesDoModelo(minuscula)).toEqual(["Não"]);
   });
 
   it("sem BUTTONS, forma estranha ou texto vazio: nada", () => {

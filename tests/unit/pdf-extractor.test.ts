@@ -169,8 +169,8 @@ describe("extractPdfText — estratégia `processo-a-parte`", () => {
     expect(erro).toBeInstanceOf(PdfExtractError);
     // A frase diz COMO morreu e com QUE teto — é o `last_error` que distingue
     // PDF grande demais de PDF corrompido.
-    expect((erro as Error).message).toMatch(/sem responder/);
-    expect((erro as Error).message).toMatch(/teto de heap 4 MB/);
+    expect((erro as Error).message).toMatch(/ended without responding/);
+    expect((erro as Error).message).toMatch(/heap cap 4 MB/);
     // O pai continua vivo e extraindo.
     expect(await extractPdfText(fixture("sample-text.pdf"), A_PARTE)).toBe("DeskcommCRM RAG fixture");
   });
@@ -179,7 +179,7 @@ describe("extractPdfText — estratégia `processo-a-parte`", () => {
     const { extractPdfText } = await import("@/lib/ai/rag/extractors/pdf");
     await expect(
       extractPdfText(fixture("sample-multipagina.pdf"), { ...A_PARTE, timeoutMs: 1 }),
-    ).rejects.toThrow(/excedeu 1 ms/);
+    ).rejects.toThrow(/exceeded 1 ms/);
   });
 
   it("a estratégia padrão é a do filho SÓ sob o tsx", async () => {

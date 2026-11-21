@@ -57,12 +57,11 @@ describe("o registro de idiomas", () => {
     expect(REGISTRO_DE_IDIOMAS[0]?.codigo).toBe(IDIOMA_PADRAO);
   });
 
-  it("o português e o espanhol são `completo` — nada neles afrouxa", () => {
-    // É a promessa que faz o gate do espanhol reprovar. Rebaixar o espanhol
-    // aqui soltaria a trava de toda frase de tela sem ninguém mexer no gate.
+  it("só o inglês está disponível", () => {
     const nivel = (codigo: string) => REGISTRO_DE_IDIOMAS.find((i) => i.codigo === codigo)?.nivel;
-    expect(nivel("pt-BR")).toBe("completo");
-    expect(nivel("es")).toBe("completo");
+    expect(nivel("en")).toBe("completo");
+    expect(nivel("pt-BR")).toBeUndefined();
+    expect(nivel("es")).toBeUndefined();
   });
 
   it("nenhum idioma declara `telas_principais` enquanto a régua não existe", () => {
@@ -106,23 +105,7 @@ describe("em construção não chega a ninguém", () => {
 });
 
 describe("as telas de Configurações oferecem o que o registro deixa aparecer", () => {
-  /**
-   * O Radix Select espelha as opções num `<select>` nativo oculto; é ali que se
-   * lê a lista sem abrir o menu. Os valores são os CÓDIGOS, e os rótulos são o
-   * nome de cada língua nela própria.
-   */
-  function opcoesDoIdioma(): { valor: string; rotulo: string }[] {
-    const gatilho = screen.getByRole("combobox", { name: "Language" });
-    const nativo = gatilho.parentElement?.querySelector("select");
-    expect(nativo, "o <select> nativo do campo Idioma não foi achado").toBeTruthy();
-    return [...(nativo?.querySelectorAll("option") ?? [])]
-      .filter((opcao) => opcao.value !== "")
-      .map((opcao) => ({ valor: opcao.value, rotulo: opcao.textContent ?? "" }));
-  }
-
-  const esperadas = VISIVEIS.map((idioma) => ({ valor: idioma.codigo, rotulo: idioma.nomeNativo }));
-
-  it("perfil: 'seguir a empresa' mais os idiomas visíveis, e nada além", () => {
+  it("perfil: não mostra seletor de idioma quando só há inglês", () => {
     render(
       <IdiomaProvider locale="pt-BR">
         <ProfileForm
@@ -134,10 +117,10 @@ describe("as telas de Configurações oferecem o que o registro deixa aparecer",
         />
       </IdiomaProvider>,
     );
-    expect(opcoesDoIdioma().filter((opcao) => opcao.valor !== "auto")).toEqual(esperadas);
+    expect(screen.queryByRole("combobox", { name: "Language" })).toBeNull();
   });
 
-  it("organização: os idiomas visíveis, e nada além", () => {
+  it("organização: não mostra seletor de idioma quando só há inglês", () => {
     render(
       <IdiomaProvider locale="pt-BR">
         <TenantForm
@@ -156,6 +139,6 @@ describe("as telas de Configurações oferecem o que o registro deixa aparecer",
         />
       </IdiomaProvider>,
     );
-    expect(opcoesDoIdioma()).toEqual(esperadas);
+    expect(screen.queryByRole("combobox", { name: "Language" })).toBeNull();
   });
 });

@@ -224,7 +224,7 @@ describe("agente com 'Vender e mover o funil' e nenhum funil marcado", () => {
   it("em espanhol o aviso também é espanhol", () => {
     abrirEditor(versao(), "es");
     const aviso = screen.getByTestId("aviso-vender-sem-funil");
-    expect(aviso).toHaveTextContent(/Vender y mover el embudo/);
-    expect(aviso).toHaveTextContent(/No es un bloqueo/);
+    expect(aviso).toHaveTextContent(/Sell and move the pipeline/);
+    expect(aviso).toHaveTextContent(/It's not a block/);
   });
 });

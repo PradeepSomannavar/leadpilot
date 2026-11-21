@@ -158,7 +158,8 @@ function motivoLido(aviso: AvisoArt12): string | null {
  * `lib/legal/perfil-do-pais.ts`.
  */
 function rotuloDaBaseLegal(perfil: PerfilDoPais): string {
-  return perfil.lei?.rotuloNoDocumento ?? "Legal basis";
+  void perfil;
+  return "Right exercised";
 }
 
 /** A linha da citação pronta (rótulo do perfil + lei revisada), ou `null` sem lei revisada. */
@@ -214,7 +215,7 @@ function mensagem(
       subject: `Your personal data request was not fulfilled #${shortId}`,
       bloco: [
         `  <p>Your personal data request, received on ${recebidoFmt}, <strong>was not fulfilled</strong> by <strong>${orgName}</strong>.</p>`,
-        `  <p><strong>Motivo:</strong> ${escapeHtml(motivo ?? "")}</p>`,
+        `  <p><strong>Reason:</strong> ${escapeHtml(motivo ?? "")}</p>`,
         `  <p>This notice follows the one-month period from receipt (by ${prazoFmt}), as the law requires for a refusal.</p>`,
       ],
     },

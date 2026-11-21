@@ -86,7 +86,7 @@ import type { AutomationRuleRow } from "@/hooks/webhooks/useAutomationRules";
 
 /** O rótulo do grupo, como a tela o escreve. É por ele que o operador acha a escolha. */
 const ROTULO_DO_GRUPO = "When the contact has an appointment booked";
-const AVISO = "Postpone";
+const AVISO = "Delay and send after the appointment";
 const ENVIAR = "Send anyway";
 const NAO_ENVIAR = "Don't send";
 

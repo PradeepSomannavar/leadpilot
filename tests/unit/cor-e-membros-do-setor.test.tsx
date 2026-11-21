@@ -177,7 +177,7 @@ describe("#3876 F3 — cor da fila no card", () => {
     renderClient();
 
     const suporte = await cardDoSetor("Suporte");
-    await user.click(within(suporte).getByLabelText("Editar setor Suporte"));
+    await user.click(within(suporte).getByLabelText("Edit sector Suporte"));
     // O seletor é a paleta curta: cada tom é um botão com o NOME do tom — cor
     // nunca é o único portador de significado (mesma regra do seletor de tag).
     await user.click(await screen.findByLabelText("Purple"));
@@ -197,7 +197,7 @@ describe("#3876 F3 — cor da fila no card", () => {
     renderClient();
 
     const comercial = await cardDoSetor("Comercial");
-    await user.click(within(comercial).getByLabelText("Editar setor Comercial"));
+    await user.click(within(comercial).getByLabelText("Edit sector Comercial"));
     await user.click(await screen.findByRole("button", { name: "No color" }));
     await user.click(screen.getByRole("button", { name: "Save" }));
 
@@ -226,7 +226,7 @@ describe("#3876 F3 — membros dentro do card", () => {
     renderClient();
 
     const comercial = await cardDoSetor("Comercial");
-    await user.click(within(comercial).getByLabelText("Remover do setor Ana"));
+    await user.click(within(comercial).getByLabelText("Remove from department Ana"));
 
     await waitFor(() =>
       expect(apiClient.put).toHaveBeenCalledWith(`/api/v1/attendants/sector/${ANA}`, {
@@ -299,14 +299,14 @@ describe("#3879 — duas ações seguidas sobre a mesma pessoa não se desfazem"
 
     // Janela 1: PUT pendente — remover a Ana do Comercial não está disponível.
     await waitFor(() => expect(putsEnviados).toHaveLength(1));
-    expect(within(comercial).getByLabelText("Remover do setor Ana")).toBeDisabled();
+    expect(within(comercial).getByLabelText("Remove from department Ana")).toBeDisabled();
 
     // Janela 2: o PUT respondeu, o refetch do roster não voltou.
     soltarPut();
     await waitFor(() =>
-      expect(within(comercial).getByLabelText("Remover do setor Ana")).toBeEnabled(),
+      expect(within(comercial).getByLabelText("Remove from department Ana")).toBeEnabled(),
     );
-    await user.click(within(comercial).getByLabelText("Remover do setor Ana"));
+    await user.click(within(comercial).getByLabelText("Remove from department Ana"));
 
     await waitFor(() => expect(putsEnviados).toHaveLength(2));
     expect(putsEnviados[1]).toEqual([SETOR_SUPORTE]);

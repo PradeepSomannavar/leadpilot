@@ -168,13 +168,13 @@ describe("as três pontas da espera concordam (issue #990)", () => {
     // A pílula diria "há 10 minutos" se lesse `last_inbound_at` (10h10), e a
     // linha apareceria em 1º dizendo um tempo que a ordem não respeita.
     expect(rotuloDaEspera(esperaDaConversa(a), AGORA, (texto) => texto, ptBR)).toBe(
-      "Aguardando há 20 minutos",
+      "Waiting há 20 minutos",
     );
 
     const b = r.conversations[1];
     if (b === undefined) throw new Error("a Fila veio com uma conversa só");
     expect(rotuloDaEspera(esperaDaConversa(b), AGORA, (texto) => texto, ptBR)).toBe(
-      "Aguardando há 15 minutos",
+      "Waiting há 15 minutos",
     );
 
     // ── 3. POSIÇÃO devolvida às ferramentas de IA (`lib/routing/queue.ts`) ──

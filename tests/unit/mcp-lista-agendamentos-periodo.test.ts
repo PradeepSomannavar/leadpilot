@@ -118,7 +118,8 @@ describe("os parâmetros novos chegam à regra", () => {
   it("a descrição da tool anuncia o período, o teto e o cursor", () => {
     const d = crmListAppointments.description;
     expect(d).toContain("de+ate");
-    expect(d).toContain("in tments with a SET TIME for a customer, a team member's day or a PERIOD, with the status of each. Provide at least one filter: contact_id, lead_id, dia, owner_user_id or the de+ate PAIR — without a filter the call is refused. The de+ate pair is the only one that doesn't need the others: with both provided the listing covers the organization's WHOLE calendar in the range, in windows of up to 62 days");
+    expect(d).toContain("Lists the appointments with a SET TIME");
+    expect(d).toContain("windows of up to 62 days");
     // Sem isto o integrante guarda 50 itens e acha que acabou a agenda.
     expect(d).toContain("depois_de");
     expect(d).toContain("proximo");
@@ -129,8 +130,8 @@ describe("os parâmetros novos chegam à regra", () => {
     // Aqui se fazem os DOIS: o corte mudou (medido na outra suíte) e a
     // descrição não deixa ninguém de surpresa.
     const dia = crmListAppointments.inputSchema.dia as unknown as { description?: string };
-    expect(dia.description ?? "").toMatch(/Organization timezone/i);
-    expect(dia.description ?? "").toContain("AAAA-MM-DD");
+    expect(dia.description ?? "").toMatch(/organization's time zone/i);
+    expect(dia.description ?? "").toContain("YYYY-MM-DD");
   });
 });
 

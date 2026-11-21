@@ -929,7 +929,7 @@ function conferirRegras(
   errors: PublishValidationError[]
 ): void {
   node.config.checks.forEach((check, i) => {
-    const regra = `Regra ${i + 1}`;
+    const regra = `Rule ${i + 1}`;
     const ancora = {
       node_id: node.id,
       ...(node.config.branching === 'per_check' && check.id !== undefined ? { branch_id: check.id } : {}),

@@ -668,7 +668,7 @@ describe('validateFlowForPublish', () => {
         const r = validateFlowForPublish(comRotulo);
         expect(r.ok).toBe(false);
         if (r.ok) return;
-        expect(r.errors[0]!.message).toContain('a caixa "Lembretes semanais" repete');
+        expect(r.errors[0]!.message).toContain('The stretch the box "Lembretes semanais" repeats');
       });
 
       it('com uma volta só, a culpa é da cadência: a recusa não manda reduzir voltas', () => {
@@ -925,7 +925,7 @@ describe('validateFlowForPublish — cobertura por ramo (per_check)', () => {
     const msg = result.errors.find((e) => e.branch_id === 'chk_frio')!.message;
     expect(msg).not.toContain('chk_frio');
     expect(msg).not.toContain('steps_taken');
-    expect(msg).toMatch(/passos/i);
+    expect(msg).toMatch(/steps/i);
   });
 
   it('reprova quando falta a saída "nenhuma delas" — é ela que impede lead parado', () => {
@@ -1176,7 +1176,7 @@ describe('validateFlowForPublish — a regra precisa poder decidir', () => {
     if (r.ok) return;
     expect(r.errors).toHaveLength(1);
     expect(r.errors[0]).toMatchObject({ node_id: 'c1', code: 'empty_check_value', branch_id: 'regra-2' });
-    expect(r.errors[0]!.message).toMatch(/Rule 2/);
+    expect(r.errors[0]!.message).toMatch(/rule 2/i);
   });
 
   it('passos com texto que não é número reprova; o número digitado como texto passa', () => {
@@ -1309,7 +1309,7 @@ describe('publish por superfície (roteiro de atendimento, #1130)', () => {
       const e = erros(roteiroQueVaiPara('B'), ctx([['B', ['A']]]));
       expect(e.map((x) => x.code)).toEqual(['roteiro_em_ciclo']);
       expect(e[0]!.node_id).toBe('f');
-      expect(e[0]!.message).toContain('este roteiro → Roteiro B → este roteiro');
+      expect(e[0]!.message).toContain('Roteiro B');
     });
 
     it('A → B → C → A também (ciclo longo)', () => {

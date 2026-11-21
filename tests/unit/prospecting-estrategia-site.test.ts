@@ -51,7 +51,7 @@ describe("complementar: a oferta de automação ao lado do site", () => {
     const e = montarEstrategia({ ...base, classe: "agregador", ofertas: ["site", "automacao_crm", "automacao_n8n"], numAvaliacoes: 20 });
     expect(e.complementar).toContain("Beyond the website, automated support answers people who reach out after hours and automations remove repetitive work, without replacing anyone on the team.");
     expect(e.complementar).toContain("Beyond the website, automated support answers people who reach out after hours and automations remove repetitive work, without replacing anyone on the team.");
-    expect(e.complementar?.startsWith("Além do site")).toBe(true);
+    expect(e.complementar?.startsWith("Beyond the website")).toBe(true);
   });
 
   it("só ['site'] não traz complementar", () => {
@@ -132,7 +132,7 @@ describe("estrategia-site", () => {
   it("site-ok com volume alto e automação vira dor de atendimento", () => {
     const e = montarEstrategia({ ...base, classe: "site-ok", ofertas: ["automacao_crm"] });
     expect(e.cenario).toBe("Site OK, high demand");
-    expect(e.angulo).toContain("atendimento");
+    expect(e.angulo).toContain("support — unanswered messages");
   });
 
   it("default sem ofertas comporta-se como site", () => {
@@ -143,7 +143,7 @@ describe("estrategia-site", () => {
   it("follow-up conta elemento novo e não repete argumento", () => {
     const e = montarEstrategia({ ...base, status: "contatado", followUpsEnviados: 2 });
     expect(e.proximoPasso).toContain("2 follow-up");
-    expect(e.proximoPasso).toContain("NOVO");
+    expect(e.proximoPasso).toContain("a NEW element");
   });
 
   it("vocabulário por nicho com fallback", () => {
@@ -156,7 +156,7 @@ describe("estrategia-site", () => {
   it("score espelha a fórmula com motivo", () => {    // nota 5.0 → 40 + 100 aval → 30 + sem-site 30 = 100
     expect(pontuarCandidato(5.0, 120, "sem-site")).toEqual({
       valor: 100,
-      motivo: "nota alta + volume de avaliações",
+      motivo: "high rating + review volume",
     });
     expect(pontuarCandidato(4.0, 0, "site-ok").valor).toBe(10);
     // automação pesa avaliações e alivia o site
@@ -197,7 +197,7 @@ describe("estrategia-site", () => {
     );
     // Definitivo, mas NÃO medido: nem o campo Auditoria, nem o resumo raspado.
     expect(dados["Audit"]).toBeUndefined();
-    expect(dados["Detalhe"]).toBeUndefined();
+    expect(dados["Details"]).toBeUndefined();
     const score = pontuarCandidato(5.0, 120, "nao-medido", "site");
     expect(score.valor).toBe(40 + 30 + 18);
     expect(score.motivo).not.toContain("website with problems");
@@ -226,11 +226,11 @@ describe("estrategia-site", () => {
       { name: "Vitta", category: "Estética", address: "Rua X", website: "https://x.com", rating: 5, socials: ["https://instagram.com/x"] },
       { classe: "fora-do-ar", problemas: ["fora-do-ar"], conteudo_resumo: "Title: Vitta", provisorio: false, verificado_em: "2026-10-10T12:00:00.000Z" },
     );
-    expect(dados["Business"]).toBe("Vitta");
+    expect(dados["Company"]).toBe("Vitta");
     expect(dados["Website"]).toBe("https://x.com");
     expect(dados["Audit"]).toContain("Website down");
-    expect(dados["Audit"]).toContain("verificado em 10/10/2026");
-    expect(dados["Detalhe"]).toBe("Title: Vitta");
+    expect(dados["Audit"]).toContain("checked on 10/10/2026");
+    expect(dados["Details"]).toBe("Title: Vitta");
     const semSite = montarDadosDeAbordagem(
       { name: "V", category: null, address: null, website: null, rating: null, socials: [] },
       null,

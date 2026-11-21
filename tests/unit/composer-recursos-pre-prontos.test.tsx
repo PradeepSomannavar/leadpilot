@@ -198,7 +198,7 @@ describe("Composer + recursos pré-prontos", () => {
     fireEvent.click(screen.getByRole("button", { name: /boas vindas/i }));
 
     const campo = screen.getByLabelText(/Message/i);
-    expect(campo).toHaveValue("Oi Ana, tudo bem?");
+    expect(campo).toHaveValue("Hi Ana, how are you?");
     // Editável: o operador ainda decide o que sai.
     expect(campo).not.toBeDisabled();
     // O critério central da issue: nenhum envio no clique.
@@ -363,20 +363,20 @@ describe("BarraDeRecursos — marcação e recolhimento na tela (#3282)", () => 
     const barra = screen.getByTestId("barra-de-recursos");
     // Uma linha: RECURSOS_VISIVEIS_RECOLHIDA botões + o "mais (N)".
     expect(within(barra).getAllByRole("button")).toHaveLength(RECURSOS_VISIVEIS_RECOLHIDA + 1);
-    const mais = within(barra).getByRole("button", { name: "mais (2)" });
-    expect(within(barra).queryByRole("button", { name: /Reply 8/i })).toBeNull();
+    const mais = within(barra).getByRole("button", { name: "more (2)" });
+    expect(within(barra).queryByRole("button", { name: /Resposta 8/i })).toBeNull();
 
     // Abrir mostra o resto.
     fireEvent.click(mais);
     const aberta = screen.getByTestId("barra-de-recursos");
-    expect(within(aberta).getByRole("button", { name: /Reply 8/i })).toBeInTheDocument();
+    expect(within(aberta).getByRole("button", { name: /Resposta 8/i })).toBeInTheDocument();
     expect(within(aberta).queryByRole("button", { name: /mais \(/i })).toBeNull();
 
     // "Recarregar a página" do mesmo usuário: a barra volta ABERTA.
     unmount();
     render(<BarraDeRecursos recursos={MUITAS} onEscolher={vi.fn()} usuarioId="u-1" />);
     const recarregada = screen.getByTestId("barra-de-recursos");
-    expect(within(recarregada).getByRole("button", { name: /Reply 8/i })).toBeInTheDocument();
+    expect(within(recarregada).getByRole("button", { name: /Resposta 8/i })).toBeInTheDocument();
     expect(within(recarregada).queryByRole("button", { name: /mais \(/i })).toBeNull();
   });
 
@@ -420,7 +420,7 @@ describe("Composer + recursos pré-prontos: o rascunho que já está no campo (#
     // O que importa a quem atende: a frase escrita continua ali.
     expect(campo).toHaveValue(RASCUNHO);
     expect(botao).toBeDisabled();
-    expect(botao).toHaveAttribute("title", expect.stringContaining("substitui o texto do campo"));
+    expect(botao).toHaveAttribute("title", expect.stringContaining("replaces the text in the field"));
 
     // Enviou ou apagou o rascunho: a barra volta a valer.
     escrever("");
@@ -456,7 +456,7 @@ describe("Composer + recursos pré-prontos: o rascunho que já está no campo (#
     escrever("/boa");
     expect(botao).toBeEnabled();
     fireEvent.click(botao);
-    expect(screen.getByLabelText(/Message/i)).toHaveValue("Oi Ana, tudo bem?");
+    expect(screen.getByLabelText(/Message/i)).toHaveValue("Hi Ana, how are you?");
   });
 
   it("(j) resposta barrada com texto no campo: a dica não manda apagar o que o campo travado não deixa", () => {

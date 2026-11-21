@@ -302,7 +302,7 @@ describe("LeadSubmitted do nascimento causal", () => {
       expect.objectContaining({
         p_status: "error",
         p_reason: "recusado_pela_plataforma",
-        p_detail: expect.stringContaining("evento com 8 dias"),
+        p_detail: expect.stringContaining("event 8 days old"),
       }),
     );
   });

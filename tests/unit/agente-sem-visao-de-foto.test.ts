@@ -39,7 +39,7 @@ describe("corpoDaMensagem — quem não vê imagens", () => {
   });
 
   it("a legenda que o cliente digitou continua, depois do aviso", () => {
-    expect(corpoDaMensagem(foto("quero esse"), false)).toBe(`${MARCADOR_IMAGEM_NAO_VISTA}\nLegenda do cliente: quero esse`);
+    expect(corpoDaMensagem(foto("quero esse"), false)).toBe(`${MARCADOR_IMAGEM_NAO_VISTA}\nCustomer's caption: quero esse`);
   });
 
   it("foto sem descrição: o aviso, nunca o [image] cru", () => {
@@ -70,11 +70,11 @@ describe("o aviso", () => {
   it("diz que chegou uma imagem e que o agente não sabe o que ela mostra", () => {
     expect(MARCADOR_IMAGEM_NAO_VISTA).toContain("an image");
     expect(MARCADOR_IMAGEM_NAO_VISTA).toMatch(/ they sent an image and you don't see images, so you don't know what it shows\./);
-    expect(MARCADOR_IMAGEM_NAO_VISTA).toMatch(/NUNCA descreva nem suponha/);
+    expect(MARCADOR_IMAGEM_NAO_VISTA).toContain("NEVER describe or guess its content");
   });
 
   it("não promete ao cliente o que ninguém vai fazer (a mesma régua de MARCADOR_NAO_LIDA)", () => {
-    expect(MARCADOR_IMAGEM_NAO_VISTA.toLowerCase()).not.toMatch(/depois|em breve|analisar|vou /);
+    expect(MARCADOR_IMAGEM_NAO_VISTA.toLowerCase()).not.toMatch(/later|soon|analy[sz]e|i(?:'ll| will) /);
   });
 
   it("não dispara a passagem para pessoa: nem palavra cadastrada com cara de pedido de pessoa, nem a regra fixa", () => {
@@ -84,7 +84,7 @@ describe("o aviso", () => {
       "talk to a human", "atendente", "pessoa real", "atendimento", "agente", "humano", "pessoa", "gerente", "suporte",
     ]);
     expect(matchesHandoffKeyword(MARCADOR_IMAGEM_NAO_VISTA, palavras)).toBe(false);
-    expect(matchesHandoffKeyword(MARCADOR_IMAGEM_NAO_VISTA, palavrasDePassagem(["imagem"])), "controle").toBe(true);
+    expect(matchesHandoffKeyword(MARCADOR_IMAGEM_NAO_VISTA, palavrasDePassagem(["image"])), "controle").toBe(true);
     expect(detectHumanHandoffRequest(MARCADOR_IMAGEM_NAO_VISTA)).toBe(false);
   });
 

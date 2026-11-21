@@ -39,17 +39,17 @@ import { NIVEIS_DE_CLIMA } from "@/lib/ai/decisao/clima";
 import { DEFAULT_SENTIMENT_THRESHOLD } from "@/lib/ai/prompts/sentiment";
 
 /** As âncoras da issue: uma que NÃO pode escalar, uma que DEVE escalar. */
-const ANCORAS_DE_RELATO = ["Fui bloqueado na Uber"];
-const ANCORAS_DE_INSATISFACAO = ["insatisfeito com o atendimento", "reclamando de demora"];
+const ANCORAS_DE_RELATO = ["I got blocked on Uber"];
+const ANCORAS_DE_INSATISFACAO = ["dissatisfied with the service", "complaining about delays"];
 
 /** O vocabulário de quem está brigando com o ATENDIMENTO (não com o assunto). */
-const HOSTILIDADE = ["hostilidade", "ameaça", "xingamento", "pedido agressivo"];
+const HOSTILIDADE = ["open hostility", "threat", "swearing", "aggressive demand"];
 
 /** O vocabulário de quem está insatisfeito com quem respondeu. */
-const ATENDIMENTO = ["insatisfeito", "irritad", "revoltado", "reclamand", "cobrança fechada", ...HOSTILIDADE];
+const ATENDIMENTO = ["dissatisfied with the service", "complaining about delays", "curt charge", ...HOSTILIDADE];
 
 /** O vocabulário de quem só conta o problema que o trouxe até aqui. */
-const RELATO = ["relat", "descrev", "problema que o trouxe"];
+const RELATO = ["describing the problem", "exchanging information", "I got blocked on Uber"];
 
 const TETO = NIVEIS_DE_CLIMA.length - 1;
 /** A mesma normalização de `medirClima`: `score01 = score / (níveis - 1)`. */

@@ -14,7 +14,7 @@ describe("LocationCard", () => {
         localizacao={{ latitude: -25.43, longitude: -49.27, aproximado: { rua: "Rua XV de Novembro", cidade: "Curitiba", regiao: "Paraná" } }}
       />,
     );
-    expect(screen.getByTestId("pino-detalhe").textContent).toBe("Rua XV de Novembro, Curitiba, Paraná (aprox.)");
+    expect(screen.getByTestId("pino-detalhe").textContent).toBe("Rua XV de Novembro, Curitiba, Paraná (approx.)");
   });
 
   it("o nome que o cliente escolheu no WhatsApp vem antes do aproximado — é exato", () => {

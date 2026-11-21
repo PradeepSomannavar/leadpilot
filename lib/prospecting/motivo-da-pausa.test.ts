@@ -17,10 +17,10 @@ describe("motivo da pausa da Prospecção em texto de tela", () => {
   it("fora da lista de teste: diz que o número está em modo de teste, o que a IA faz e onde liberar", () => {
     const texto = mensagemDaRecusaDoCanal("fora_da_lista_de_teste");
 
-    expect(texto).toContain("TEST MODE");
-    expect(texto).toContain("só fala com os números da lista de teste");
+    expect(texto).toContain("in test mode");
+    expect(texto).toContain("only talks to numbers on the test list");
     expect(texto).toContain("Connections");
-    expect(texto).toContain("Configure AI access");
+    expect(texto).toContain("Set up AI access");
     expect(texto).toContain("Open support to the public");
     expect(texto, "o código interno não é texto de tela").not.toContain(
       "fora_da_lista_de_teste",

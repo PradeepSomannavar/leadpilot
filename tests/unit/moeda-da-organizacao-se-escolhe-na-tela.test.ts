@@ -69,7 +69,7 @@ function entrada(over: Record<string, unknown> = {}) {
     legal_name: "Loja SA",
     cnpj: null,
     timezone: "America/Sao_Paulo",
-    locale: "es",
+    locale: "en",
     currency: "MXN",
     media_retention_days: 365,
     media_retention_enforced: true,

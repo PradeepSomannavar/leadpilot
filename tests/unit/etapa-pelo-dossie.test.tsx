@@ -57,7 +57,7 @@ vi.mock("@/components/kanban/LeadDossier", () => ({
     <div data-testid="dossie">
       {p.etapas?.map((e) => (
         <button key={e.id} type="button" onClick={() => p.onMudarEtapa?.(e.id)}>
-          {`dossiê → ${e.name}`}
+          {`Dossier → ${e.name}`}
         </button>
       ))}
     </div>
@@ -235,7 +235,7 @@ describe("o quadro move pelo dossiê com a regra do Mover para…", () => {
   it("entra no TOPO da etapa inteira (cache do quadro), com o updated_at do card", async () => {
     const user = userEvent.setup();
     await abrirDossieDoMovido(user);
-    await user.click(screen.getByRole("button", { name: "dossiê → Contato" }));
+    await user.click(screen.getByRole("button", { name: "Dossier → Contact" }));
 
     await waitFor(() => expect(movesEnviados()).toHaveLength(1));
     expect(movesEnviados()[0]).toEqual({
@@ -247,7 +247,7 @@ describe("o quadro move pelo dossiê com a regra do Mover para…", () => {
   it("a etapa de perda abre a janela do motivo do quadro, e o move só sai com o motivo", async () => {
     const user = userEvent.setup();
     await abrirDossieDoMovido(user);
-    await user.click(screen.getByRole("button", { name: "dossiê → Perdido" }));
+    await user.click(screen.getByRole("button", { name: "Dossier → Lost" }));
 
     const janela = await screen.findByRole("dialog", { name: "Mark as lost" });
     expect(movesEnviados()).toHaveLength(0);
@@ -274,7 +274,7 @@ describe("o quadro move pelo dossiê com a regra do Mover para…", () => {
     );
     const user = userEvent.setup();
     await abrirDossieDoMovido(user);
-    await user.click(screen.getByRole("button", { name: "dossiê → Contato" }));
+    await user.click(screen.getByRole("button", { name: "Dossier → Contact" }));
 
     expect(await screen.findByRole("dialog", { name: "Required fields" })).toBeTruthy();
   });

@@ -65,7 +65,7 @@ describe("o knob continua existindo — quem faz prospecção desliga", () => {
     expect(d.allow).toBe(false);
     if (d.allow) return;
     expect(d.code).toBe("outside_window");
-    expect(d.reason).toContain("no Sundays");
+    expect(d.reason).toContain("no Sunday");
   });
 
   it("e o próximo horário permitido cai FORA do domingo", () => {

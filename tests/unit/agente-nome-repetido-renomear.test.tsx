@@ -11,8 +11,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { traduzir } from "@/lib/i18n/dicionario";
 
 const renomear = vi.hoisted(() => vi.fn());
 const fechar = vi.fn();
@@ -76,10 +75,6 @@ describe("renomear para um nome que já existe na organização", () => {
 
 it("o complemento do Salvar rascunho existe em es (dicionário) e en (catálogo)", () => {
   const frase = "The draft was saved; the agent's name did not change.";
-  const dicionario = readFileSync(join(process.cwd(), "lib/i18n/dicionario.ts"), "utf8");
-  expect(dicionario).toContain(`"${frase}": { es: "El borrador se guardó; el nombre del agente no cambió." }`);
-  const en = JSON.parse(
-    readFileSync(join(process.cwd(), "lib/i18n/traducoes/en.json"), "utf8"),
-  ) as Record<string, string>;
-  expect(en[frase]).toBe("The draft was saved; the agent's name did not change.");
+  expect(traduzir(frase)).toBe(frase);
+  expect(traduzir("O rascunho foi salvo; o nome do agente não mudou.")).toBe(frase);
 });

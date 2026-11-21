@@ -204,41 +204,35 @@ describe("item 1 — o rodapé depois do mês legal vencido", () => {
 });
 
 describe("item 2 — o alarme é por IDIOMA do destinatário, não por país", () => {
-  it("Portugal fala pt-PT: o lang deixa de ser o pt-BR de mentira", async () => {
+  it("all recipient emails use English", async () => {
     const { html, text } = await alarme({ country: "PT" });
 
-    expect(html).toContain('<html lang="pt-PT">');
-    expect(html).not.toContain('lang="pt-BR"');
-    // Português: o "Acesse:" é a frase certa, não um vazamento.
+    expect(html).toContain('<html lang="en">');
     expect(text).toContain("Go to:");
   });
 
-  it("país que não fala português recebe o lang E o texto na língua dele", async () => {
+  it("a country profile does not switch system email copy out of English", async () => {
     const { html, text, subject } = await alarme({ country: "SL" });
 
-    expect(html).toContain('<html lang="es">');
-    expect(html).not.toContain('lang="pt-BR"');
-    expect(html).not.toContain("Go to:");
-    expect(text).toContain("Acceda:");
-    expect(text).toContain("[Solicitud del interesado]");
-    expect(subject).toContain("Solicitud 22222222 próxima al vencimiento");
-    expect(text).toContain(
-      "La solicitud #22222222 de Empresa <B> alcanzó el umbral D+5 (acceso a datos).",
-    );
-    expect(html).toContain("Ver solicitud en el panel");
-    expect(html).toContain("Hola,");
-    expect(html).toContain("Estado actual:");
+    expect(html).toContain('<html lang="en">');
+    expect(text).toContain("Go to:");
+    expect(text).toContain("[Data subject request]");
+    expect(subject).toContain("Request 22222222 close to the deadline");
+    expect(text).toContain("Request #22222222 from Empresa <B> reached the D+5 (data access) threshold.");
+    expect(html).toContain("View request in the dashboard");
+    expect(html).toContain("Hello,");
+    expect(html).toContain("Current status:");
     // A LEI não é do idioma: continua vindo do país (aqui, o RGPD de Portugal).
-    expect(text).toContain("RGPD");
-    // Nada de português sobrando no corpo de quem lê espanhol.
+    expect(text).toContain("GDPR");
+    // No translated locale leaks into system-generated copy.
     expect(`${subject}\n${html}\n${text}`).not.toContain("mais curto que o prazo legal");
-    expect(text).not.toContain("View request in the dashboard");
+    expect(text).not.toContain("Acceda:");
   });
 
-  it("o Brasil fala pt-BR: o lang e o Acesse: continuam os de sempre", async () => {
+  it("Brazil uses the same English system copy", async () => {
     const { html, text } = await alarme({ country: "BR" });
 
-    expect(html).toContain('<html lang="pt-BR">');
+    expect(html).toContain('<html lang="en">');
     expect(text).toContain("Go to:");
     expect(text).toContain("[LGPD]");
   });
@@ -248,8 +242,8 @@ describe("item 2 — o alarme é por IDIOMA do destinatário, não por país", (
     try {
       const { html, text } = await alarme({ country: "XT" });
 
-      expect(html).toContain('<html lang="es">');
-      expect(text).toContain("Plazo interno del sistema, más corto que el plazo legal.");
+      expect(html).toContain('<html lang="en">');
+      expect(text).toContain("System internal deadline, shorter than the legal deadline.");
       expect(text).not.toMatch(/RGPD|LGPD/);
     } finally {
       delete PERFIS_DO_PAIS.XT;
@@ -269,9 +263,9 @@ describe("o nome da organização chega verbatim, com `$` e chaves", () => {
   for (const nome of ["Ca$$h Store", "Loja $& Cia", "A$'B", "{limiar} Ltda"]) {
     it(`BR: "${nome}" sai igual no texto e no HTML`, async () => {
       const email = await alarme({ country: "BR", nome });
-      expect(email.text).toContain(`A solicitação LGPD #22222222 de ${nome} atingiu o limiar D+5 (acesso a dados).`);
+      expect(email.text).toContain(`The LGPD request #22222222 from ${nome} reached the threshold D+5 (data access).`);
       expect(email.html).toContain(
-        `A solicitação LGPD <strong>#22222222</strong> de <strong>${html(nome)}</strong> atingiu o limiar <strong>D+5 (acesso a dados)</strong>.`,
+        `The LGPD request <strong>#22222222</strong> from <strong>${html(nome)}</strong> reached the threshold <strong>D+5 (data access)</strong>.`,
       );
     });
   }

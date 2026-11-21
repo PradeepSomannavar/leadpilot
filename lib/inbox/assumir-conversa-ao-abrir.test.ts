@@ -84,7 +84,7 @@ describe("assumirConversaAoAbrir", () => {
     });
 
     await expect(assumirConversaAoAbrir("conv-1", { userId: EU, t })).resolves.toBe(false);
-    expect(toast.info).toHaveBeenCalledWith("A conversa neste número está com Ana.");
+    expect(toast.info).toHaveBeenCalledWith("The conversation on this number is with Ana.");
   });
 
   it("claim recusado por outro motivo: mostra o erro e devolve false", async () => {
@@ -103,6 +103,6 @@ describe("assumirConversaAoAbrir", () => {
     get.mockRejectedValueOnce(recusa(500));
 
     await expect(assumirConversaAoAbrir("conv-1", { userId: EU, t })).resolves.toBe(false);
-    expect(toast.info).toHaveBeenCalledWith("A conversa neste número está com outro atendente.");
+    expect(toast.info).toHaveBeenCalledWith("The conversation on this number is with another agent.");
   });
 });

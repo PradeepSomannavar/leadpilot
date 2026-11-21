@@ -66,7 +66,7 @@ describe("linhasDoRoteiro", () => {
 
   it("o roteiro padrão usa o nome da organização, sem marca fixa", () => {
     const textos = linhasDoRoteiro(ROTEIRO_PADRAO, { negocio: "Pet", quemLiga: "Caio", suaEmpresa: "Clínica Sol" }).map((l) => l.texto).join(" ");
-    expect(textos).toContain("da Clínica Sol");
+    expect(textos).toContain("from Clínica Sol");
     expect(textos).not.toContain("[sua empresa]");
   });
 
@@ -86,7 +86,7 @@ describe("linhasDoRoteiro", () => {
       quemLiga: "Caio",
     });
     expect(linhas).toEqual([
-      { tipo: "titulo", texto: "Opening" },
+      { tipo: "titulo", texto: "Abertura" },
       { tipo: "fala", marca: null, texto: "É da Pet Exemplo?" },
       { tipo: "fala", marca: "Resposta positiva", texto: "Sou o Caio." },
     ]);
@@ -113,7 +113,7 @@ describe("linhasDoRoteiro", () => {
       expect(texto).toContain("Clínica Sol");
       expect(texto).not.toMatch(/\[(?:nome do lead|nombre del lead|lead name|seu nome|tu nombre|your name|sua empresa|tu empresa|your company)\]/i);
     }
-    expect(roteiroPadrao("es")).toContain("Apertura");
+    expect(roteiroPadrao("es")).toContain("Opening");
     expect(roteiroPadrao("en")).toContain("Opening");
     expect(roteiroPadrao("tr")).toBe(roteiroPadrao("pt-BR"));
   });

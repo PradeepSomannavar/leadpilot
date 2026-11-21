@@ -102,9 +102,9 @@ describe("editor de instruções do agente", () => {
   it("recusa o salvamento dizendo quanto passou", () => {
     const prompt = montar();
     fireEvent.change(prompt, { target: { value: "a".repeat(20_500) } });
-    fireEvent.click(screen.getByRole("button", { name: /salvar|criar/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^(save|create)(?: changes| agent)?$/i }));
     expect(
-      screen.getByText(/corte 500 para conseguir salvar/i),
+      screen.getByText(/cut 500 to be able to save/i),
       "o aviso precisa dizer QUANTO cortar — sem isso o autor corta no escuro",
     ).toBeInTheDocument();
   });
@@ -116,7 +116,7 @@ describe("editor de instruções do agente", () => {
     const prompt = montar();
     fireEvent.change(prompt, { target: { value: "a".repeat(20_000) + "\n\n   " } });
     expect(screen.getByTestId("contador-do-prompt")).toHaveTextContent("20.000/20.000");
-    fireEvent.click(screen.getByRole("button", { name: /salvar|criar/i }));
-    expect(screen.queryByText(/conseguir salvar/i)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^(save|create)(?: changes| agent)?$/i }));
+    expect(screen.queryByText(/to be able to save/i)).not.toBeInTheDocument();
   });
 });

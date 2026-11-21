@@ -252,15 +252,15 @@ describe("ponto 4 — o resumo abre pela ÚLTIMA fala do cliente, com o motivo",
   it("(4b) o motivo da abertura também cabe no corte", () => {
     const resumo = montarResumoDoCaso(CONVERSA, MOTIVO);
     expect(resumo.slice(0, 160)).toContain("Reason");
-    expect(resumo.slice(0, 160)).toContain("prometeu humano");
+    expect(resumo.slice(0, 160)).toContain("promised a human");
   });
 
   it("(4c) o extrato completo continua no mesmo campo — é ele que a Central mostra", () => {
     const resumo = montarResumoDoCaso(CONVERSA, MOTIVO);
-    expect(resumo).toContain("Atendimento: Oi, bom dia! Sou a assistente virtual da Acme.");
-    expect(resumo).toContain("Cliente: Bom dia");
-    expect(resumo).toContain("Atendimento: Tem algum dia ou período melhor para o contato?");
-    expect(resumo).toContain(`Motivo: ${MOTIVO}`);
+    expect(resumo).toContain("Support: Oi, bom dia! Sou a assistente virtual da Acme.");
+    expect(resumo).toContain("Client: Bom dia");
+    expect(resumo).toContain("Support: Tem algum dia ou período melhor para o contato?");
+    expect(resumo).toContain(`Reason: ${MOTIVO}`);
   });
 
   it("(4d) sem fala do cliente o resumo não inventa cabeça: só o motivo", () => {

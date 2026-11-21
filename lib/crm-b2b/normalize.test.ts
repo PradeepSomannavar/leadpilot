@@ -69,7 +69,7 @@ describe("normalizePersonName", () => {
 });
 
 describe("suggestColumnMapping", () => {
-  it("reconhece cabeçalhos pt-BR", () => {
+  it("recognizes English headers", () => {
     const m = suggestColumnMapping(["Business", "CNPJ", "Person", "Phone", "Job title"]);
     expect(m.company_name).toBe("Business");
     expect(m.cnpj).toBe("CNPJ");

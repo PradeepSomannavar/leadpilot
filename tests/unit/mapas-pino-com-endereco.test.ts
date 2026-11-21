@@ -155,11 +155,11 @@ describe("a resposta do Google vira endereço aproximado", () => {
 
   it("o idioma dos nomes segue o da organização, pelo registro de idiomas", () => {
     expect(idiomaDaConsulta("en")).toBe("en");
-    expect(idiomaDaConsulta("es-MX")).toBe("es");
-    expect(idiomaDaConsulta("pt-BR")).toBe("pt-BR");
-    expect(idiomaDaConsulta(null)).toBe("pt-BR");
+    expect(idiomaDaConsulta("es-MX")).toBe("en");
+    expect(idiomaDaConsulta("pt-BR")).toBe("en");
+    expect(idiomaDaConsulta(null)).toBe("en");
     // Um idioma que o produto não serve cai no padrão, como na tela.
-    expect(idiomaDaConsulta("xx-YY")).toBe("pt-BR");
+    expect(idiomaDaConsulta("xx-YY")).toBe("en");
   });
 });
 
@@ -297,4 +297,3 @@ describe("o pino que chega pelo canal", () => {
     expect(f).not.toHaveBeenCalled();
   });
 });
-

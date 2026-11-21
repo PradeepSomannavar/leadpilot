@@ -12,17 +12,11 @@ import { lerPlanilha } from "./planilha";
  * traduzir nada. Este fake replica o comportamento de fallback: só a chave
  * que está no mapa mock é transformada; o resto sai como entrou.
  */
-const DICIONARIO_FAKE: Record<string, string> = {
-  "preço não reconhecido (": "PRECIO NO RECONOCIDO (",
-  " — escreva assim: 5.499,00": " — ESCRÍBALO ASÍ: 5.499,00",
-  "custo não reconhecido (": "COSTO NO RECONOCIDO (",
-  'código repetido na planilha ("{codigo}") — já está na linha {linha}':
-    'CÓDIGO REPETIDO EN LA PLANILLA ("{codigo}") — YA ESTÁ EN LA FILA {linha}',
-};
+const DICIONARIO_FAKE: Record<string, string> = {};
 const gritar = (texto: string): string => DICIONARIO_FAKE[texto] ?? texto;
 
 describe("lerPlanilha — mensagens de erro passam por t()", () => {
-  it("traduz a mensagem de preço não reconhecido por completo, incluindo o texto após o valor cru", () => {
+  it("returns the English price error, including the text after the raw value", () => {
     const csv = "codigo,nome,preco\nX1,Produto,abc\n";
     const resultado = lerPlanilha(csv, gritar);
     if ("erro" in resultado) throw new Error("não deveria ser erro de planilha inteira");
@@ -34,32 +28,32 @@ describe("lerPlanilha — mensagens de erro passam por t()", () => {
     expect(motivo).toBe('price not recognized ("abc") — write it like this: 5,499.00');
   });
 
-  it("traduz custo não reconhecido por completo", () => {
+  it("returns the English cost error", () => {
     const csv = "codigo,nome,preco,custo\nX1,Produto,10.00,xyz\n";
     const resultado = lerPlanilha(csv, gritar);
     if ("erro" in resultado) throw new Error("não deveria ser erro de planilha inteira");
     expect(resultado.erros[0]!.motivo).toBe('cost not recognized ("xyz")');
   });
 
-  it("traduz código repetido por completo", () => {
+  it("returns the English duplicate-code error", () => {
     const csv = "codigo,nome,preco\nDUP,Um,10.00\nDUP,Dois,20.00\n";
     const resultado = lerPlanilha(csv, gritar);
     if ("erro" in resultado) throw new Error("não deveria ser erro de planilha inteira");
     expect(resultado.erros[0]!.motivo).toBe('duplicate code in the spreadsheet ("DUP") — already on row 2');
   });
 
-  it("código repetido sem função t sai inteiro em português, com a linha da primeira ocorrência", () => {
+  it("duplicate-code error is English even without a translator", () => {
     const csv = "codigo,nome,preco\nDUP,Um,10.00\nDUP,Dois,20.00\n";
     const resultado = lerPlanilha(csv);
     if ("erro" in resultado) throw new Error("não deveria ser erro de planilha inteira");
     expect(resultado.erros[0]!.motivo).toBe('duplicate code in the spreadsheet ("DUP") — already on row 2');
   });
 
-  it("sem função t: comportamento idêntico ao de antes (degrada para o texto original)", () => {
+  it("without a translator, the default error remains English", () => {
     const csv = "codigo,nome,preco\nX1,Produto,abc\n";
     const resultado = lerPlanilha(csv);
     if ("erro" in resultado) throw new Error("não deveria ser erro de planilha inteira");
-    expect(resultado.erros[0]!.motivo).toBe('price not recognized ("abc") — write it like this: 5.499,00');
+    expect(resultado.erros[0]!.motivo).toBe('price not recognized ("abc") — write it like this: 5,499.00');
   });
 });
 
@@ -84,14 +78,7 @@ describe("lerPlanilha — mensagens de erro passam por t()", () => {
  * "sempre diga só uma coluna" satisfaria os outros dois casos e quebraria a
  * frase de quem manda uma planilha sem cabeçalho nenhum.
  */
-const ES: Record<string, string> = {
-  "A planilha precisa de uma coluna de nome. Encontrei: ":
-    "La planilla necesita una columna de nombre. Encontré: ",
-  "A planilha precisa de uma coluna de preço. Encontrei: ":
-    "La planilla necesita una columna de precio. Encontré: ",
-  "A planilha precisa de uma coluna de nome e de preço. Encontrei: ":
-    "La planilla necesita una columna de nombre y de precio. Encontré: ",
-};
+const ES: Record<string, string> = {};
 const espanhol = (texto: string): string => ES[texto] ?? texto;
 
 function recusa(csv: string, t?: (s: string) => string): string {
@@ -101,17 +88,16 @@ function recusa(csv: string, t?: (s: string) => string): string {
 }
 
 describe("lerPlanilha — a recusa nomeia a coluna que falta", () => {
-  it("tem nome, falta preço: pede PREÇO e não menciona a coluna que já existe", () => {
+  it("has a name, lacks price: asks for price without mentioning the existing column", () => {
     const erro = recusa("nome,marca\nCafé,Melitta\n");
     expect(erro).toBe("The spreadsheet needs a price column. Found: nome, marca.");
-    // A asserção que reprova a frase fixa: ela pediria "nome e de preço".
-    expect(erro).not.toContain("coluna de nome");
+    expect(erro).not.toContain("name column");
   });
 
-  it("tem preço, falta nome: pede NOME", () => {
+  it("has a price, lacks name: asks for name", () => {
     const erro = recusa("preco,marca\n9.90,Melitta\n");
     expect(erro).toBe("The spreadsheet needs a name column. Found: preco, marca.");
-    expect(erro).not.toContain("de preço");
+    expect(erro).not.toContain("price column");
   });
 
   it("faltam as duas: pede as duas", () => {
@@ -121,12 +107,12 @@ describe("lerPlanilha — a recusa nomeia a coluna que falta", () => {
     );
   });
 
-  it("em espanhol, a coluna que falta continua sendo a nomeada", () => {
+  it("the named missing column remains the same when a translator is supplied", () => {
     // A intenção do PR #600 — quem usa espanhol lê espanhol — sobrevive ao
     // conserto: o que não podia sobreviver era perder QUAL coluna falta.
     const erro = recusa("nome,marca\nCafé,Melitta\n", espanhol);
     expect(erro).toBe("The spreadsheet needs a price column. Found: nome, marca.");
-    expect(erro).not.toContain("de nombre");
+    expect(erro).not.toContain("name column");
   });
 });
 
@@ -160,8 +146,8 @@ describe("lerPlanilha — todo apelido de coluna cai no seu campo", () => {
 
   const APELIDOS: ReadonlyArray<readonly [campo: string, apelido: string]> = [
     // pt-BR / en (o que já existia)
-    ...["codigo", "code", "sku", "ref", "referencia", "reference", "cod"].map((a) => ["codigo", a] as const),
-    ...["nome", "produto", "descricao", "description", "titulo", "title", "item"].map((a) => ["nome", a] as const),
+    ...["codigo", "código", "code", "sku", "ref", "referencia", "referência", "reference", "cod"].map((a) => ["codigo", a] as const),
+    ...["nome", "produto", "descricao", "descrição", "description", "titulo", "título", "title", "item"].map((a) => ["nome", a] as const),
     ...["preco", "price", "valor", "preco de venda", "sale price", "venda"].map((a) => ["preco", a] as const),
     ...["custo", "preco de custo", "cost price", "compra"].map((a) => ["custo", a] as const),
     ...["marca", "fabricante"].map((a) => ["marca", a] as const),
@@ -235,9 +221,9 @@ describe("lerPlanilha — planilha em espanhol", () => {
     expect(resultado.produtos[0]).toMatchObject({ nome: "Livro", preco_cents: 3000, quantidade: 4 });
   });
 
-  it("sem coluna de nome nem de preço em espanhol, a recusa nomeia as duas e lista o que achou", () => {
+  it("when neither name nor price is present, the error names both and lists found headers", () => {
     expect(recusa("Marca;Categoría\nMelitta;Café\n")).toBe(
-      "A planilha precisa de uma coluna de nome e de preço. Encontrei: Marca, Categoría.",
+      "The spreadsheet needs a name column and a price column. Found: Marca, Categoría.",
     );
   });
 });

@@ -136,7 +136,7 @@ describe("a chave anterior deixa de valer, ou a auditoria não diz que deixou", 
     h.anteriores = { data: [{ id: "tok-a" }], error: null };
     h.revogadas = { data: null, error: { message: "timeout do pooler" } };
 
-    await expect(rotateIntegrationApiKey(ENTRADA)).rejects.toThrow(/revogação da chave anterior falhou/);
+    await expect(rotateIntegrationApiKey(ENTRADA)).rejects.toThrow(/revoking the previous key failed/);
     expect(revogacoesAuditadas()).toEqual([]);
     expect(inseridas()).toEqual([]);
   });
@@ -144,7 +144,7 @@ describe("a chave anterior deixa de valer, ou a auditoria não diz que deixou", 
   it("busca da anterior que falha NÃO vira 'não há anterior'", async () => {
     h.anteriores = { data: null, error: { message: "PostgREST fora" } };
 
-    await expect(rotateIntegrationApiKey(ENTRADA)).rejects.toThrow(/busca da chave anterior falhou/);
+    await expect(rotateIntegrationApiKey(ENTRADA)).rejects.toThrow(/looking up the previous key failed/);
     expect(inseridas()).toEqual([]);
   });
 

@@ -287,7 +287,7 @@ describe("planejarFeed: o plano da rodada", () => {
     expect(resultado.ok).toBe(true);
     if (!resultado.ok) return;
     expect(resultado.plano.desativar).toHaveLength(0);
-    expect(resultado.plano.recusa).toContain("6 de 10");
+    expect(resultado.plano.recusa).toContain("6 of 10");
   });
 
   it("controle: EXATAMENTE a metade (5 de 10) ainda desativa", () => {

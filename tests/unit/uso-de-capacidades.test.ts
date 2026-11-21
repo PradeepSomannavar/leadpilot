@@ -21,10 +21,10 @@ import {
 import { COBERTA_PELA_NATIVA } from "@/lib/mcp/tools/ferramentas-do-harness";
 
 const CATALOGO: ReadonlyArray<CapacidadeConhecida> = [
-  { name: "crm_ler", rotulo: "Ler a conversa", o_que_toca: "Support", risco: "seguro" },
-  { name: "crm_mover", rotulo: "Mover de etapa", o_que_toca: "Pipeline", risco: "atencao" },
+  { name: "crm_ler", rotulo: "Read the conversation", o_que_toca: "Support", risco: "seguro" },
+  { name: "crm_mover", rotulo: "Move to a stage", o_que_toca: "Pipeline", risco: "atencao" },
   { name: "crm_enviar", rotulo: "Send message", o_que_toca: "Support", risco: "critico" },
-  { name: "crm_pedir_ajuda", rotulo: "Pedir ajuda humana", o_que_toca: "Support", risco: "atencao" },
+  { name: "crm_pedir_ajuda", rotulo: "Ask a human for help", o_que_toca: "Support", risco: "atencao" },
 ];
 
 function uso(p: Partial<LinhaDeUso> & { tool_name: string }): LinhaDeUso {
@@ -76,7 +76,7 @@ describe("o sinal de cada capacidade", () => {
   it("parte falhando é 'falhando', com o número das duas pontas", () => {
     const [linha] = montar(["crm_mover"], [uso({ tool_name: "crm_mover", total: 10, falhas: 3 })]);
     expect(linha!.sinal).toBe("falhando");
-    expect(linha!.recomendacao).toContain("3 de 10");
+    expect(linha!.recomendacao).toContain("3 of 10");
   });
 
   it("usada só nas execuções de teste não conta como funcionando em produção", () => {
@@ -262,8 +262,7 @@ describe("capacidade que a ferramenta interna cobre no atendimento", () => {
     const linha = montarComCoberta([]).find((l) => l.name === "crm_search_knowledge");
     expect(linha).toBeDefined();
     expect(linha!.sinal).toBe("nunca_usada");
-    expect(linha!.recomendacao).toContain("In support conversations, when the agent has published reference material, the search is done by the agent's built-in tool, and that usage isn't included in this count:");
-    expect(linha!.recomendacao).toContain("In support conversations, when the agent has published reference material, the search is done by the agent's built-in tool, and that usage isn't included in this count:");
+    expect(linha!.recomendacao).toContain("isn't included in this count");
     expect(linha!.recomendacao).not.toMatch(/considere desligar/);
   });
 
@@ -275,8 +274,8 @@ describe("capacidade que a ferramenta interna cobre no atendimento", () => {
   it("⭐ nenhuma das duas promete que ligar ou desligar não muda o atendimento", () => {
     for (const nome of ["crm_search_knowledge", "crm_schedule_followup"]) {
       const r = montarComCoberta([]).find((l) => l.name === nome)!.recomendacao;
-      expect(r, nome).toContain("não entra nesta contagem");
-      expect(r, nome).not.toMatch(/não muda/);
+      expect(r, nome).toContain("isn't included in this count");
+      expect(r, nome).not.toMatch(/doesn't change/i);
     }
   });
 

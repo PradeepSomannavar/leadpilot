@@ -69,6 +69,6 @@ describe("identidade preservada na escrita", () => {
       .mockResolvedValue(new Response(JSON.stringify({ id: "other", etag: '"v2"' })));
     await expect(
       googleTransport("token", transport).write("calendar", "persisted-id", "PATCH", {}, '"etag"'),
-    ).rejects.toThrow("outra identidade");
+    ).rejects.toThrow("another event identity");
   });
 });

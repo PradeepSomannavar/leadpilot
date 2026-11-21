@@ -111,7 +111,7 @@ describe("ContactsTable — atalho de edição na linha (issue #2715)", () => {
   it("abre o EditContactDialog pré-preenchido com a linha", async () => {
     const user = userEvent.setup();
     renderTabela();
-    await user.click(screen.getByRole("button", { name: "Editar contato Web Speed" }));
+    await user.click(screen.getByRole("button", { name: "Edit contact Web Speed" }));
     // O mesmo diálogo da ficha: título e campo de nome já com o valor da linha.
     expect(await screen.findByText("Edit contact")).toBeInTheDocument();
     expect(screen.getByDisplayValue("Web Speed")).toBeInTheDocument();
@@ -120,7 +120,7 @@ describe("ContactsTable — atalho de edição na linha (issue #2715)", () => {
   it("fechar zera o state e o lápis reabre de novo", async () => {
     const user = userEvent.setup();
     renderTabela();
-    const botaoEditar = () => screen.getByRole("button", { name: "Editar contato Web Speed" });
+    const botaoEditar = () => screen.getByRole("button", { name: "Edit contact Web Speed" });
     await user.click(botaoEditar());
     await screen.findByText("Edit contact");
     await user.keyboard("{Escape}");
@@ -144,7 +144,7 @@ describe("ContactsTable — atalho de edição na linha (issue #2715)", () => {
     const linhaAnon = screen.getByText("Cliente Anonimizado #7").closest("tr") as HTMLElement;
     expect(within(linhaAnon).queryByRole("button", { name: /Edit contact/ })).toBeNull();
     expect(
-      within(linhaDoContato()).getByRole("button", { name: "Editar contato Web Speed" }),
+      within(linhaDoContato()).getByRole("button", { name: "Edit contact Web Speed" }),
     ).toBeInTheDocument();
   });
 });
@@ -209,7 +209,7 @@ describe("ContactsTable — seleção múltipla (#2484, F3)", () => {
       onAlternarSelecao: vi.fn(),
       onSelecionarTodosVisiveis: vi.fn(),
     });
-    expect(screen.getByRole("checkbox", { name: "Selecionar contato Web Speed" })).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Select contact Web Speed" })).toBeInTheDocument();
   });
 
   it("a borda da caixa DESMARCADA passa 3:1 contra a linha nos dois temas (WCAG 1.4.11)", () => {

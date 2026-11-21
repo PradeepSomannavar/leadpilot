@@ -105,7 +105,7 @@ describe("o logo do operador não some no tema escuro", () => {
     expect(
       fonte,
       "a prévia da aparência escura voltou a mostrar o logo cru — ela deixa de prever o que o app desenha",
-    ).toMatch(/Apar.ncia escura["')\s]*\s*&&\s*!escuroEmVigor\s*\?\s*["'`][^"'`]*bg-white/);
+    ).toMatch(/Dark appearance["')\s]*\s*&&\s*!escuroEmVigor\s*\?\s*["'`][^"'`]*bg-white/);
   });
 
   it("CONTROLE: as três superfícies continuam sendo as três que desenham o logo do operador", () => {

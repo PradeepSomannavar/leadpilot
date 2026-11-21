@@ -356,7 +356,7 @@ describe("a coluna 'Vence em' conta até o FIM do dia, não até a meia-noite UT
     for (let h = -48; h <= 48; h += 1) {
       for (const minuto of [0, 30]) {
         const instante = new Date(new Date(prazo).getTime() + h * 3_600_000 + minuto * 60_000);
-        const linhaDizAtraso = contagemDoPrazo(prazo, "received", t, instante).includes("atraso");
+        const linhaDizAtraso = contagemDoPrazo(prazo, "received", t, instante).includes("overdue");
         const seloDizVencido = computeRiskLevel(prazo, prazo, instante) === "expired";
         expect(
           linhaDizAtraso,
@@ -384,7 +384,7 @@ describe("a coluna 'Vence em' conta até o FIM do dia, não até a meia-noite UT
       formas.add(contagemDoPrazo(prazo, "received", t, instante));
     }
     const semNumero = (s: string) => s.replace(/^\d+[hd] /, "").trim();
-    expect([...new Set([...formas].map(semNumero))].sort()).toEqual(["overdue", "restantes"]);
+    expect([...new Set([...formas].map(semNumero))].sort()).toEqual(["overdue", "remaining"]);
   });
 
   it("o tradutor injetado é usado, com a frase como literal", () => {
@@ -471,12 +471,12 @@ describe("o rótulo da lista da organização mede até o FIM do dia do prazo", 
       const agora = new Date(new Date(prazo).getTime() + h * 3_600_000);
       formas.add(distanciaDoPrazo(prazo, t, agora).label.replace(/\d+/, "N"));
     }
-    expect([...formas].sort()).toEqual(["Nd atrasado", "overdue today", "em Nd", "em Nh"].sort());
+    expect([...formas].sort()).toEqual(["Nd overdue", "overdue today", "in Nd", "in Nh"].sort());
 
     // "em 2d" às 09h de 03/10 (o antigo dizia "em 1d")
     const doisDiasAntes = new Date("2026-10-03T12:00:00.000Z");
     expect(rotuloAntigo(doisDiasAntes)).toBe("em 1d"); // o defeito
-    expect(distanciaDoPrazo(prazo, t, doisDiasAntes).label).toBe("em 2d");
+    expect(distanciaDoPrazo(prazo, t, doisDiasAntes).label).toBe("in 2d");
   });
 
   it("o urgente passou a ser 48h até o fim, e não 48h até o início", () => {

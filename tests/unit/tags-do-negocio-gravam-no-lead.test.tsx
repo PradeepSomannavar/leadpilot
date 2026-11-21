@@ -138,7 +138,7 @@ describe("ContactTagsEditor no contexto de NEGÓCIO (#2979)", () => {
       />,
     );
 
-    await userEvent.click(screen.getByRole("button", { name: "Remover tag recompra" }));
+    await userEvent.click(screen.getByRole("button", { name: "Remove tag recompra" }));
 
     await waitFor(() => expect(patch).toHaveBeenCalledWith("/api/v1/leads/l-9", { tags: ["vip"] }));
     expect(urlsChamadas().some((u) => u.startsWith("/api/v1/contacts/"))).toBe(false);

@@ -390,7 +390,7 @@ export const camposDoFunilPatchSchema = z
     if (doNegocio > MAX_CAMPOS_DO_NEGOCIO) {
       ctx.addIssue({
         code: "custom",
-        message: `${MENSAGEM_DO_TETO_DE_CAMPOS_DO_NEGOCIO} Recebidos ${doNegocio}.`,
+        message: `${MENSAGEM_DO_TETO_DE_CAMPOS_DO_NEGOCIO} Received ${doNegocio}.`,
       });
     }
     // Uma issue só: cinco repetições da mesma chave não são cinco consertos.

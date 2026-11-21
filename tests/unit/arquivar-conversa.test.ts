@@ -246,7 +246,7 @@ describe("PATCH /conversations/[id] — arquivar (#923)", () => {
     expect(res.status).toBe(409);
     const body = (await res.json()) as { error: { code: string; message: string } };
     expect(body.error.code).toBe("conflict");
-    expect(body.error.message).toBe("O atendimento mudou. Atualize e tente novamente.");
+    expect(body.error.message).toBe("The conversation changed. Refresh and try again.");
     expect(acoesAuditadas()).not.toContain("conversation.archived");
   });
 

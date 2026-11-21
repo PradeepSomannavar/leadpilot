@@ -431,7 +431,7 @@ describe("#2593: o telefone informado pelo cliente", () => {
       transactional: {
         granted: true,
         granted_at: expect.any(String),
-        source: expect.stringContaining("aplicado automaticamente"),
+        source: expect.stringContaining("applied automatically"),
       },
     });
   });

@@ -146,9 +146,9 @@ export function montarAvisoDeCaso(aviso: AvisoDeCaso): string {
   const ciclo = aviso.atualizacao ? `ATUALIZACAO ${aviso.atualizacao.eventId} ` : "";
   if (aviso.respostaWhatsappHabilitada) {
     linhas.push(t("To guide the AI without talking to the customer directly, send:"));
-    linhas.push(`RESPONDER ${aviso.caseId} ${ciclo}<resposta ou decisão>`);
+    linhas.push(`RESPONDER ${aviso.caseId} ${ciclo}<reply or decision>`);
     linhas.push(t("To ask the AI to clarify something with the customer, send:"));
-    linhas.push(`PERGUNTAR ${aviso.caseId} ${ciclo}<pergunta ao cliente>`);
+    linhas.push(`PERGUNTAR ${aviso.caseId} ${ciclo}<question for the customer>`);
     linhas.push(t("The AI uses your guidance and the history to continue the conversation."));
   } else {
     linhas.push(t("Replying here doesn't reach the client — open the link to reply."));

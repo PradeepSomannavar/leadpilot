@@ -60,7 +60,7 @@ describe("o motivo da passagem acionada pela ferramenta", () => {
     expect(passagem.slice(0, 7)).toEqual([
       ids.tenantId, ids.leadId, ids.conversationId, null, "engine", "ferramenta_do_modelo", "critical_stage",
     ]);
-    expect(passagem[8]).toContain(`Por que a IA passou: ${FRASE_DO_MOTIVO.critical_stage}`);
+    expect(passagem[8]).toContain(`Why the AI handed it over: ${FRASE_DO_MOTIVO.critical_stage}`);
     expect(passagem[8]).toContain("Concluir o agendamento");
     expect(passagem[8]).not.toContain(FRASE_DO_MOTIVO.requested_human);
     const central = consulta(/insert into agent_inbox_items/).params;

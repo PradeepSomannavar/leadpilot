@@ -160,7 +160,7 @@ describe("1. o campo de moeda segue a moeda da organização", () => {
       fireEvent.click(screen.getByRole("button", { name: "Edit this pipeline's vocabulary and fields" }));
     const { unmount } = render(<PipelinesClient pipelines={[funil]} podeEditarConfig />);
     abrirEditor();
-    expect(screen.getAllByText("Moeda (EUR)").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Currency (EUR)").length).toBeGreaterThan(0);
     expect(screen.queryByText(/BRL/)).toBeNull();
     unmount();
 
@@ -173,7 +173,7 @@ describe("1. o campo de moeda segue a moeda da organização", () => {
   it("ao cadastrar um campo vindo da captação, o tipo moeda é o da organização", () => {
     render(<CadastrarCampo chave="orcamento" valor={1250} tipoInicial="currency" cadastrar={async () => true} />);
     fireEvent.click(screen.getByRole("button", { name: "Add as a lead field" }));
-    expect(screen.getAllByText("Moeda (EUR)").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Currency (EUR)").length).toBeGreaterThan(0);
     expect(screen.queryByText("Currency (BRL)")).toBeNull();
   });
 });
@@ -192,9 +192,9 @@ describe("2. o convite de equipe diz o papel pelo nome", () => {
       expiresAt: new Date("2026-10-28T12:00:00.000Z"),
       marca: MARCA,
     });
-    expect(html).toContain("<strong>Atendente</strong>");
+    expect(html).toContain("<strong>Agent</strong>");
     expect(html).not.toContain(">agent<");
-    expect(text.split("\n")[0]).toBe("You've been invited to Clínica Bem Viver as Atendente on Vendas Turbo.");
+    expect(text.split("\n")[0]).toBe("You've been invited to Clínica Bem Viver as Agent on Vendas Turbo.");
   });
 
   it("papel desconhecido continua aparecendo pelo código: nunca some", () => {

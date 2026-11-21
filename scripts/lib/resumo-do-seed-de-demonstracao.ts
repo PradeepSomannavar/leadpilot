@@ -28,8 +28,8 @@ export interface EstadoDaDemonstracao {
 
 /** Onde a pessoa vê o que o seed criou: o nome no menu, a rota e as abas, como a tela os escreve. */
 export const TELAS_DA_DEMONSTRACAO = [
-  { tela: "Webhooks", rota: "/app/webhooks", abas: ["Automações", "Atividade"] },
-  { tela: "Follow-ups", rota: "/app/ai/followups", abas: ["Fluxos", "Fila"] },
+  { tela: "Webhooks", rota: "/app/webhooks", abas: ["Automations", "Activity"] },
+  { tela: "Follow-ups", rota: "/app/ai/followups", abas: ["Flows", "Queue"] },
 ] as const;
 
 function quantos(n: number, singular: string, plural: string): string {
@@ -37,22 +37,22 @@ function quantos(n: number, singular: string, plural: string): string {
 }
 
 function nestaRodada(c: ContagemDaRodada, singular: string, plural: string): string {
-  return `${quantos(c.criadasAgora, singular, plural)} nesta rodada`;
+  return `${quantos(c.criadasAgora, singular, plural)} created this run`;
 }
 
 export function textoDoResumo(estado: EstadoDaDemonstracao): string {
   const { regras, execucoes, fluxo, inscricoes } = estado;
   const telas = TELAS_DA_DEMONSTRACAO.map(
-    ({ tela, rota, abas }) => `${tela} › abas ${abas.join(" e ")} (${rota})`,
+    ({ tela, rota, abas }) => `${tela} › tabs ${abas.join(" and ")} (${rota})`,
   ).join("; ");
   return (
-    `\n✅ Seed de automações e follow-ups completo. O que existe agora na organização de teste:` +
-    `\n   Automações: ${quantos(regras.existem, "regra", "regras")} de demonstração, ` +
-    `${quantos(regras.ligadas, "ligada", "ligadas")} (${nestaRodada(regras, "criada", "criadas")})` +
-    `\n   Atividade:  ${quantos(execucoes.existem, "execução", "execuções")} no histórico ` +
-    `(${nestaRodada(execucoes, "criada", "criadas")})` +
-    `\n   Follow-ups: fluxo "${fluxo.nome}" ${fluxo.ativo ? "ativo" : "NÃO ativo"}, ` +
-    `${quantos(inscricoes.existem, "inscrição", "inscrições")} (${nestaRodada(inscricoes, "criada", "criadas")})` +
-    `\n   Onde ver: ${telas}`
+    `\n✅ Automation and follow-up seed complete. Current state in the test organization:` +
+    `\n   Automations: ${quantos(regras.existem, "demo rule", "demo rules")}, ` +
+    `${quantos(regras.ligadas, "enabled", "enabled")} (${nestaRodada(regras, "rule", "rules")})` +
+    `\n   Activity: ${quantos(execucoes.existem, "run", "runs")} in history ` +
+    `(${nestaRodada(execucoes, "run", "runs")})` +
+    `\n   Follow-ups: flow "${fluxo.nome}" ${fluxo.ativo ? "active" : "NOT active"}, ` +
+    `${quantos(inscricoes.existem, "enrollment", "enrollments")} (${nestaRodada(inscricoes, "enrollment", "enrollments")})` +
+    `\n   Where to look: ${telas}`
   );
 }

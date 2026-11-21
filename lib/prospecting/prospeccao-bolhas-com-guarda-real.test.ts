@@ -274,7 +274,7 @@ describe("as bolhas depois da primeira, com a guarda real (revisão do PR #2680)
     const db = await rodarOTick();
 
     // A saída chegou no PRIMEIRO contato...
-    expect(envios[0], "a saída não está na 1ª bolha").toContain("responda PARAR");
+    expect(envios[0], "a saída não está na 1ª bolha").toContain("reply PARAR");
     // O ponto do PR: a campanha segue de pé. Com a guarda cheia em todas as
     // bolhas, o tick grava a pausa — e o motivo do erro é a recusa da própria
     // guarda (409, escopo `campanha`). `pausou[1][2]` é esse motivo.
@@ -286,7 +286,7 @@ describe("as bolhas depois da primeira, com a guarda real (revisão do PR #2680)
     // ela mesma produziu não recusa a própria continuação.
     expect(envios, "a abordagem parou na 1ª bolha").toHaveLength(3);
     // ...e a saída não depende da última bolha.
-    expect(envios.at(-1)).not.toContain("responda PARAR");
+    expect(envios.at(-1)).not.toContain("reply PARAR");
     // A guarda REAL foi exercida na 1ª bolha (é ela que carimba o cenário), e só
     // nela: nas seguintes vale a conferência leve.
     expect(guardasNaEntrada.chamadas).toBe(1);

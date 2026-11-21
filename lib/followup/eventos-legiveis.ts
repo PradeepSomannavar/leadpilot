@@ -44,18 +44,18 @@ import {
 
 /** "45 minutos", "4 horas", "2 dias" — arredondado para a maior unidade inteira. */
 export function duracaoLegivel(ms: number): string {
-  if (!Number.isFinite(ms) || ms < 0) return "tempo indefinido";
+  if (!Number.isFinite(ms) || ms < 0) return "undefined time";
   const minutos = Math.round(ms / 60_000);
   if (minutos < 1) return "less than a minute";
-  if (minutos < 60) return `${minutos} ${minutos === 1 ? "minuto" : "minutos"}`;
+  if (minutos < 60) return `${minutos} ${minutos === 1 ? "minute" : "minutes"}`;
   const horas = minutos / 60;
   if (horas < 24) {
     const h = Number.isInteger(horas) ? horas : Math.round(horas * 10) / 10;
-    return `${h} ${h === 1 ? "hora" : "horas"}`;
+    return `${h} ${h === 1 ? "hour" : "hours"}`;
   }
   const dias = horas / 24;
   const d = Number.isInteger(dias) ? dias : Math.round(dias * 10) / 10;
-  return `${d} ${d === 1 ? "dia" : "dias"}`;
+  return `${d} ${d === 1 ? "day" : "days"}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -138,13 +138,13 @@ const TIPO_DO_NO: Record<FlowNode["type"], string> = {
   internal_task: "Internal reminder",
   // #2065 — as duas ações que também não falam com o cliente.
   move_lead: "Move in the pipeline",
-  edit_lead_tag: "Editar tag",
+  edit_lead_tag: "Edit tag",
   end: "End",
 };
 
 const DESFECHO: Record<string, string> = {
-  converted: "converteu",
-  replied: "respondeu",
+  converted: "converted",
+  replied: "replied",
   exhausted: "ran out of attempts",
   opted_out: "asked to stop",
   handoff: "passed to a person",
@@ -166,13 +166,13 @@ export function resumoDoNo(node: FlowNode): NoDoDossie {
         ...base,
         resumo:
           node.config.mode === "fixed"
-            ? `espera ${duracaoLegivel(node.config.duration_ms)}${node.config.ate_o_horario ? " and only finishes during business hours" : ""}`
+            ? `waits ${duracaoLegivel(node.config.duration_ms)}${node.config.ate_o_horario ? " and only finishes during business hours" : ""}`
             : `adaptive wait, between ${duracaoLegivel(node.config.min_ms)} and ${duracaoLegivel(node.config.max_ms)}`,
       };
     case "condition":
       return {
         ...base,
-        resumo: `checks ${node.config.checks.length} ${node.config.checks.length === 1 ? "critério" : "critérios"} of the deal`,
+        resumo: `checks ${node.config.checks.length} ${node.config.checks.length === 1 ? "condition" : "conditions"} of the deal`,
       };
     case "ai_classify":
       return { ...base, resumo: `classifies the reply as: ${node.config.classes.join(", ")}` };
@@ -189,10 +189,10 @@ export function resumoDoNo(node: FlowNode): NoDoDossie {
     case "collect":
       return {
         ...base,
-        resumo: `pergunta "${node.config.label}" (campo ${node.config.key})`,
+        resumo: `asks "${node.config.label}" (field ${node.config.key})`,
       };
     case "skill":
-      return { ...base, resumo: `puxa a skill ${node.config.skill_name}` };
+      return { ...base, resumo: `loads the skill ${node.config.skill_name}` };
     case "action":
       return {
         ...base,
@@ -204,7 +204,7 @@ export function resumoDoNo(node: FlowNode): NoDoDossie {
               : "sends a ready-made template message",
       };
     case "internal_task": {
-      const prazo = node.config.vence_em_dias === 0 ? "hoje" : `em ${node.config.vence_em_dias} dia(s)`;
+      const prazo = node.config.vence_em_dias === 0 ? "today" : `in ${node.config.vence_em_dias} day(s)`;
       return { ...base, resumo: `creates the task "${node.config.titulo}" for ${prazo} — with no message to the customer` };
     }
     case "move_lead":
@@ -217,7 +217,7 @@ export function resumoDoNo(node: FlowNode): NoDoDossie {
           : "saves a tag on the lead, with no destination chosen yet — with no message to the customer",
       };
     case "end":
-      return { ...base, resumo: `encerra — ${DESFECHO[node.config.outcome] ?? node.config.outcome}` };
+      return { ...base, resumo: `ends — ${DESFECHO[node.config.outcome] ?? node.config.outcome}` };
   }
 }
 
@@ -544,7 +544,7 @@ export function descreveEvento(
       const quantas = Object.keys((p.esperas as Record<string, unknown> | undefined) ?? {}).length;
       return {
         titulo: "The agent decided how long to wait at each step",
-        detalhe: quantas > 0 ? `${quantas} ${quantas === 1 ? "espera planejada" : "esperas planejadas"}` : null,
+        detalhe: quantas > 0 ? `${quantas} ${quantas === 1 ? "planned wait" : "planned waits"}` : null,
         ...motor,
       };
     }
@@ -557,7 +557,7 @@ export function descreveEvento(
         ...motor,
       };
     case "turn_skipped":
-      return {titulo:"Follow-up ended with no new send",detalhe:texto(p.reason),...motor};
+      return { titulo: "Follow-up ended with no new send", detalhe: texto(p.reason), ...motor };
     case "cancelled_manual":
       return { titulo: "Canceled by a team member", detalhe: null, ...pessoa };
     case "replaced_by_rule":
@@ -645,6 +645,6 @@ export function descreveEvento(
         ...motor,
       };
     default:
-      return { titulo: "Step logged by the engine", detalhe: `código: ${evento.event_type}`, ...motor };
+      return { titulo: "Step logged by the engine", detalhe: `code: ${evento.event_type}`, ...motor };
   }
 }

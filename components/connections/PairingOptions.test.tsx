@@ -25,7 +25,7 @@ it("keeps QR available and only generates a code after an explicit request", asy
     expect.anything(),
   );
   expect(screen.queryByText("Connected!")).toBeNull();
-  expect((screen.getByRole("button", { name: "Aguarde 30s" }) as HTMLButtonElement).disabled).toBe(
+  expect((screen.getByRole("button", { name: "Please wait 30s" }) as HTMLButtonElement).disabled).toBe(
     true,
   );
   fireEvent.click(screen.getByRole("button", { name: "QR Code" }));
@@ -40,7 +40,7 @@ it("shows a failure and allows returning to QR without generating another code",
     target: { value: "5511999991234" },
   });
   fireEvent.click(screen.getByRole("button", { name: "Generate code" }));
-  await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Não foi possível"));
+  await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Couldn't generate the code. Try again."));
   fireEvent.click(screen.getByRole("button", { name: "QR Code" }));
   expect(screen.getByText("QR existente")).toBeTruthy();
   expect(h.post).toHaveBeenCalledTimes(1);

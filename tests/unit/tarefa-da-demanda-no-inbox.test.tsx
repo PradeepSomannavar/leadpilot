@@ -161,8 +161,8 @@ describe("TarefasDaDemanda — a seção do inbox", () => {
     expect(screen.getByText("Call back")).toBeTruthy();
     // O cabeçalho conta as abertas e as atrasadas com a MESMA régua do resto.
     const cabecalho = screen.getByRole("heading", { name: /Tasks for this request/ });
-    expect(cabecalho.textContent).toContain("1 aberta");
-    expect(cabecalho.textContent).toContain("1 atrasada");
+    expect(cabecalho.textContent).toContain("1 open");
+    expect(cabecalho.textContent).toContain("1 overdue");
   });
 
   it("quem só lê (viewer) vê as tarefas mas não o botão de criar", () => {

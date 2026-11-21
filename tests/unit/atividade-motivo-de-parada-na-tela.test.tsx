@@ -187,9 +187,9 @@ describe("aba Atividade: o motivo de parada chega em português, com o detalhe t
 
     expect(tela).toContain("This company left prices and negotiation to the team only, and the message written by the AI mentioned that in both attempts: nothing was sent, and the conversation stays with the AI.");
     expect(tela).not.toContain("passou para o atendimento humano");
-    expect(tela).toContain("Texto barrado: A consulta fica R$ 300,00.");
-    expect(tela).toContain("Texto barrado: Fica R$ 250,00 no pix.");
-    expect(tela).toContain("Trecho que acionou a trava: R$ 250,00");
+    expect(tela).toContain("Blocked text: A consulta fica R$ 300,00.");
+    expect(tela).toContain("Blocked text: Fica R$ 250,00 no pix.");
+    expect(tela).toContain("Excerpt that triggered the safeguard: R$ 250,00");
     expect(tela).not.toContain("commercial_requires_human");
   });
 

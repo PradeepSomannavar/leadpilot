@@ -200,7 +200,7 @@ describe("prévia em tempo real do modelo na janela fechada", () => {
     montar();
     await escolher(user, PROMO);
 
-    await user.type(screen.getByLabelText("cabeçalho — {{1}}"), "Ana");
+    await user.type(screen.getByLabelText("header — {{1}}"), "Ana");
     await user.type(screen.getByLabelText("corpo — {{1}}"), "R$20");
     await user.type(screen.getByLabelText("corpo — {{2}}"), "30/11");
     await user.type(screen.getByLabelText(/URL suffix/), "black-friday");

@@ -134,7 +134,7 @@ const AVISO_SO_TEXTO = "“Contains” only works with text. With a number, this
  * vazio" — uma regra com cara de pronta. É o estado em que toda regra nova
  * nasce, e o publish a recusa até alguém preencher.
  */
-export const VALOR_A_PREENCHER = "(a preencher)";
+export const VALOR_A_PREENCHER = "(to be filled in)";
 
 /**
  * Etapa cujo id não tem nome: apagada, de outra organização, ou a leitura dos
@@ -156,9 +156,9 @@ export function temFormaDeId(valor: string | number): boolean {
 }
 
 function passos(valor: string | number): string {
-  if (semValor(valor)) return `${VALOR_A_PREENCHER} passos`;
+  if (semValor(valor)) return `${VALOR_A_PREENCHER} steps`;
   const n = Number(valor);
-  return Number.isFinite(n) && Math.abs(n) === 1 ? `${valor} passo` : `${valor} passos`;
+  return Number.isFinite(n) && Math.abs(n) === 1 ? `${valor} step` : `${valor} steps`;
 }
 
 /**
@@ -171,7 +171,7 @@ const AVISO_DATA_PEDE_PRAZO =
 /** "1 dia" / "3 dias" — a frase da regra de data é lida por quem monta o fluxo. */
 function diasEmPalavras(valor: string | number): string {
   const n = Number(valor);
-  return Number.isFinite(n) && Math.abs(n) === 1 ? `${valor} dia` : `${valor} dias`;
+  return Number.isFinite(n) && Math.abs(n) === 1 ? `${valor} day` : `${valor} days`;
 }
 
 const AVISO_SO_DATA =
@@ -190,7 +190,7 @@ const COMPARADORES: Record<CampoDaCondicao, Record<OperadorDaCondicao, Comparado
       oferecido: true,
     },
     contains: {
-      rotulo: "contém",
+      rotulo: "contains",
       frase: (v) => `The lead's stage identifier contains ${aspas(v)}`,
       oferecido: false,
       aviso:
@@ -287,7 +287,7 @@ const COMPARADORES: Record<CampoDaCondicao, Record<OperadorDaCondicao, Comparado
       oferecido: true,
     },
     contains: {
-      rotulo: "contém",
+      rotulo: "contains",
       frase: (v) => `The number of steps contains ${aspas(v)}`,
       oferecido: false,
       aviso: AVISO_SO_TEXTO,
@@ -317,7 +317,7 @@ const COMPARADORES: Record<CampoDaCondicao, Record<OperadorDaCondicao, Comparado
       oferecido: true,
     },
     contains: {
-      rotulo: "contém",
+      rotulo: "contains",
       frase: (v) => `The previous step's outcome contains ${aspas(v)}`,
       oferecido: true,
     },
@@ -376,7 +376,7 @@ const COMPARADORES: Record<CampoDaCondicao, Record<OperadorDaCondicao, Comparado
       aviso: AVISO_DATA_PEDE_PRAZO,
     },
     contains: {
-      rotulo: "contém",
+      rotulo: "contains",
       frase: (v) => `The field's date contains ${aspas(v)}`,
       oferecido: false,
       aviso: AVISO_DATA_PEDE_PRAZO,
@@ -497,7 +497,7 @@ export const MODOS_DE_RAMIFICACAO: Record<ModoDeRamificacao, string> = {
 export const FRASE_DE_OUTROS_CASOS = "in the other cases";
 
 export const RAMOS_RESERVADOS_EM_FRASE: Record<RamoReservado, string> = {
-  [FALLBACK_BRANCH_ID]: "caminho normal",
+  [FALLBACK_BRANCH_ID]: "the normal path",
   [NO_REPLY_BRANCH_ID]: "when nobody replies",
   [CONDITION_TRUE_BRANCH_ID]: "when the condition is true",
   [CONDITION_FALSE_BRANCH_ID]: "when the condition is false",
@@ -551,7 +551,7 @@ export function fraseDaRegraSemNome(
   valor: string | number,
   nomes: NomesDeValor = {},
 ): string {
-  return `quando ${encaixa(fraseDaCondicao(campo, op, valor, nomes))}`;
+  return `when ${encaixa(fraseDaCondicao(campo, op, valor, nomes))}`;
 }
 
 export const RAMOS_RESERVADOS: Record<RamoReservado, string> = {

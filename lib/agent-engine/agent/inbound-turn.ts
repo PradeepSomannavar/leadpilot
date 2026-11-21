@@ -950,7 +950,7 @@ export { HANDOFF_REASON_ORCAMENTO };
  * durável (`buildHandoffSummary`), que também não custa token nenhum.
  */
 export const RESUMO_DO_HANDOFF_POR_ORCAMENTO =
-  "The AI stopped replying because this organization's monthly AI spending cap was reached — the lead did NOT ask for human support. Take over the conversation; to return it to automated support, adjust the cap in AI Usage › Budget and use \"Return to automation\" in the conversation header.";
+  "The AI stopped replying because this organization's monthly AI spending cap was reached — the lead did NOT ask for human support. Take over the conversation; to return it to automated support, adjust the cap in AI Usage › Budget and use \"Return to automatic\" in the conversation header.";
 
 /** Título do item da Central que este handoff abre — rótulo visível, logo constante. */
 export const TITULO_DO_HANDOFF_POR_ORCAMENTO = 'AI spending cap reached — take over the conversation';

@@ -202,6 +202,7 @@ export function useInboundMessageAlerts(): void {
         kind: "message_inbound",
         title: bits.title,
         body,
+        corpoDoCliente: row.type === "text" || typeof row.type !== "string",
         tag: conversationId ?? undefined,
         href: conversationId ? `/app/inbox?id=${conversationId}` : undefined,
         icon: bits.icon,

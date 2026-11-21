@@ -189,7 +189,7 @@ describe("A4: contador da verificação e o sem-site derivado", () => {
     const botao = await screen.findByRole("button", { name: /Check now/ });
     // c1 (site na web, sem veredito) + c4 (provisório já elegível). c2 é derivado
     // sem-site; c3 é definitivo; c5 está desmarcado.
-    expect(botao).toHaveTextContent("Verificar agora (2)");
+    expect(botao).toHaveTextContent("Check now (2)");
 
     const semSite = screen.getByRole("row", { name: /Sem site nenhum/ });
     expect(within(semSite).queryByText("To check")).toBeNull();
@@ -210,7 +210,7 @@ describe("Completar fichas: o botão ao lado de Verificar agora", () => {
         id: COMPLETA,
       }),
     );
-    expect(await screen.findByText("Fichas completadas: 2.")).toBeVisible();
+    expect(await screen.findByText("Records completed: 2.")).toBeVisible();
     expect(screen.queryByText(/Clique de novo/)).toBeNull();
   });
 
@@ -221,7 +221,7 @@ describe("Completar fichas: o botão ao lado de Verificar agora", () => {
     openPage();
     fireEvent.click(await screen.findByRole("button", { name: "Complete records" }));
     expect(
-      await screen.findByText("Fichas completadas: 100. Clique de novo para continuar."),
+      await screen.findByText("Records completed: 100. Click again to continue."),
     ).toBeVisible();
   });
 });
@@ -465,7 +465,7 @@ describe("H: o preparo automático na lista", () => {
     }));
     openPage();
     expect(await screen.findByText(/Websites checked:/)).toHaveTextContent(
-      "Sites verificados: 3 de 4 · Prévias: 1 de 4",
+      "Websites checked: 3 of 4 · Previews: 1 of 4",
     );
   });
 
@@ -473,7 +473,7 @@ describe("H: o preparo automático na lista", () => {
     openPage();
     fireEvent.click(await screen.findByRole("button", { name: /Imobiliária parcial/ }));
     const contador = await screen.findByText(/Websites checked:/);
-    expect(contador).toHaveTextContent("Sites verificados: 0 de 1");
+    expect(contador).toHaveTextContent("Websites checked: 0 of 1");
     expect(contador).not.toHaveTextContent("Previews");
   });
 
@@ -694,8 +694,8 @@ describe("WhatsApp conferido antes da abordagem (lib/prospecting/whatsapp.ts)", 
     openPage();
     // 7 empresas com telefone na campanha (c1–c5, c7, c8); 2 conferidas, 1 sem WhatsApp.
     expect(
-      await screen.findByText(/WhatsApp verificado: 2 de 7/),
-    ).toHaveTextContent("(1 sem WhatsApp, fora da abordagem)");
+      await screen.findByText(/1 no WhatsApp, left out of outreach/),
+    ).toHaveTextContent("(1 no WhatsApp, left out of outreach)");
     expect(within(screen.getByRole("row", { name: /Tem zap/ })).getByText("Has WhatsApp")).toBeVisible();
   });
 
@@ -730,7 +730,7 @@ describe("WhatsApp conferido antes da abordagem (lib/prospecting/whatsapp.ts)", 
  */
 describe("o aviso do agente (issue #4118)", () => {
   const RECUSA =
-    'O agente publicado não tem acesso ao funil "Clínicas" — marque o funil em "Em que negócios ele pode mexer". A campanha usa a versão publicada do agente: o ajuste só vale depois de publicar.';
+    'The published agent doesn\'t have access to the pipeline "Clínicas". Check that pipeline in "Organizes the system" › "Which deals it can work on". The campaign uses the agent\'s published version: the adjustment only applies after publishing.';
 
   it("traz o link do agente que o servidor apontou, e não o da lista", async () => {
     api.post.mockRejectedValueOnce(
@@ -855,10 +855,10 @@ describe("baixar a lista da campanha (issue #4360)", () => {
     );
     await abrirMenu();
 
-    const todas = await screen.findByRole("menuitem", { name: "Todas (2)" });
+    const todas = await screen.findByRole("menuitem", { name: "All (2)" });
     expect(todas).toHaveAttribute("href", `/api/v1/prospecting/${COMPLETA}/exportar?quem=todas`);
     // Nada para abordar: o item existe, diz zero e não vira link de arquivo vazio.
-    const soNaoAbordadas = screen.getByRole("menuitem", { name: "Só as não abordadas (0)" });
+    const soNaoAbordadas = screen.getByRole("menuitem", { name: "Only the ones not contacted (0)" });
     expect(soNaoAbordadas).toHaveAttribute("aria-disabled", "true");
     expect(soNaoAbordadas).not.toHaveAttribute("href");
     expect(screen.getByTestId("baixar-lista-fora")).toHaveTextContent(
@@ -883,14 +883,14 @@ describe("baixar a lista da campanha (issue #4360)", () => {
     );
     await abrirMenu();
 
-    const naoAbordadas = await screen.findByRole("menuitem", { name: "Só as não abordadas (3)" });
+    const naoAbordadas = await screen.findByRole("menuitem", { name: "Only the ones not contacted (3)" });
     expect(naoAbordadas).toHaveAttribute(
       "href",
       `/api/v1/prospecting/${COMPLETA}/exportar?quem=nao_abordadas`,
     );
-    expect(screen.getByRole("menuitem", { name: "Todas (3)" })).toBeVisible();
+    expect(screen.getByRole("menuitem", { name: "All (3)" })).toBeVisible();
     expect(screen.getByTestId("baixar-lista-fora")).toHaveTextContent(
-      "2 empresas ficam fora das duas listas porque pediram para parar, são contatos pessoais ou tiveram os dados apagados.",
+      "2 companies are left out of both lists because they asked to stop, are personal contacts or had their data deleted.",
     );
   });
 
@@ -970,7 +970,7 @@ describe("baixar a lista da campanha (issue #4360)", () => {
     const user = await abrirMenu();
     await waitFor(() => expect(pedidos).toHaveLength(1));
     pedido(pedidos, 0).resolver(TRES_NAO_ABORDADAS);
-    expect(await screen.findByRole("menuitem", { name: "Só as não abordadas (3)" })).toHaveAttribute(
+    expect(await screen.findByRole("menuitem", { name: "Only the ones not contacted (3)" })).toHaveAttribute(
       "href",
     );
 
@@ -985,7 +985,7 @@ describe("baixar a lista da campanha (issue #4360)", () => {
     }
 
     pedido(pedidos, 1).resolver({ ...TRES_NAO_ABORDADAS, nao_abordadas: 0 });
-    const soNaoAbordadas = await screen.findByRole("menuitem", { name: "Só as não abordadas (0)" });
+    const soNaoAbordadas = await screen.findByRole("menuitem", { name: "Only the ones not contacted (0)" });
     expect(soNaoAbordadas).toHaveAttribute("aria-disabled", "true");
     expect(soNaoAbordadas).not.toHaveAttribute("href");
     expect(screen.queryByText("Counting the companies…")).toBeNull();
@@ -996,7 +996,7 @@ describe("baixar a lista da campanha (issue #4360)", () => {
     const user = await abrirMenu();
     await waitFor(() => expect(pedidos).toHaveLength(1));
     pedido(pedidos, 0).resolver(TRES_NAO_ABORDADAS);
-    await screen.findByRole("menuitem", { name: "Só as não abordadas (3)" });
+    await screen.findByRole("menuitem", { name: "Only the ones not contacted (3)" });
 
     await fecharEReabrir(user);
     await waitFor(() => expect(pedidos).toHaveLength(2));
@@ -1018,7 +1018,7 @@ describe("baixar a lista da campanha (issue #4360)", () => {
     const user = await abrirMenu();
     await waitFor(() => expect(pedidos).toHaveLength(1));
     pedido(pedidos, 0).resolver(TRES_NAO_ABORDADAS);
-    await screen.findByRole("menuitem", { name: "Só as não abordadas (3)" });
+    await screen.findByRole("menuitem", { name: "Only the ones not contacted (3)" });
     await fecharEReabrir(user);
     await waitFor(() => expect(pedidos).toHaveLength(2));
     pedido(pedidos, 1).falhar(new Error("falhou"));
@@ -1030,7 +1030,7 @@ describe("baixar a lista da campanha (issue #4360)", () => {
     expect(screen.queryByRole("alert")).toBeNull();
 
     pedido(pedidos, 2).resolver(TRES_NAO_ABORDADAS);
-    expect(await screen.findByRole("menuitem", { name: "Só as não abordadas (3)" })).toHaveAttribute(
+    expect(await screen.findByRole("menuitem", { name: "Only the ones not contacted (3)" })).toHaveAttribute(
       "href",
       `/api/v1/prospecting/${COMPLETA}/exportar?quem=nao_abordadas`,
     );

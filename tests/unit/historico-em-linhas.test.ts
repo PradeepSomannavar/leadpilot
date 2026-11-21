@@ -66,9 +66,9 @@ const BASE: LeadContext["messages"] = [
   },
 ];
 
-/** As linhas de mensagem do bloco — tudo depois do rótulo "Mensagens (...)". */
+/** Message lines in the block — everything after the "Messages (...)" label. */
 function linhasDeMensagem(bloco: string[]): string[] {
-  const i = bloco.findIndex((l) => l.startsWith("Mensagens ("));
+  const i = bloco.findIndex((l) => l.startsWith("Messages ("));
   expect(i, "o rótulo das mensagens precisa existir").toBeGreaterThan(0);
   return bloco
     .slice(i + 1)

@@ -196,7 +196,7 @@ describe("a sétima cópia não nasce", () => {
     },
     {
       arquivo: "app/api/v1/channels/official/route.ts",
-      trecho: 'display_name: existente?.display_name || (validacao.verifiedName ?? "Canal oficial"),',
+      trecho: 'display_name: existente?.display_name || (validacao.verifiedName ?? "Official channel"),',
       motivo: "nome interno do CANAL oficial preservado ao salvar a credencial de novo, não de contato",
     },
     {

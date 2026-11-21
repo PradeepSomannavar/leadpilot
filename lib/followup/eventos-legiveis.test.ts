@@ -18,7 +18,7 @@ import { EVENTO_ACAO_ADIADA, EVENTO_CLASSIFICACAO_ESPERANDO, EVENTO_TURNO_DESCAR
 const espera: FlowNode = {
   id: "wait-1",
   type: "wait",
-  label: "Deixa esfriar",
+  label: "Let it cool",
   position: { x: 0, y: 0 },
   config: { mode: "fixed", duration_ms: 14_400_000 },
 };
@@ -28,7 +28,7 @@ const nos: Record<string, NoDoDossie> = {
   "action-1": resumoDoNo({
     id: "action-1",
     type: "action",
-    label: "Primeira cutucada",
+    label: "First nudge",
     position: { x: 0, y: 0 },
     config: { mode: "ai_message", prompt_hint: "lembre do orçamento enviado" },
   }),
@@ -47,15 +47,15 @@ function evento(over: Partial<Parameters<typeof descreveEvento>[0]> = {}) {
 
 describe("duracaoLegivel", () => {
   it("fala em minutos, horas e dias — a unidade que a pessoa usaria", () => {
-    expect(duracaoLegivel(1_800_000)).toBe("30 minutos");
-    expect(duracaoLegivel(3_600_000)).toBe("1 hora");
-    expect(duracaoLegivel(14_400_000)).toBe("4 horas");
-    expect(duracaoLegivel(172_800_000)).toBe("2 dias");
+    expect(duracaoLegivel(1_800_000)).toBe("30 minutes");
+    expect(duracaoLegivel(3_600_000)).toBe("1 hour");
+    expect(duracaoLegivel(14_400_000)).toBe("4 hours");
+    expect(duracaoLegivel(172_800_000)).toBe("2 days");
   });
 
   it("valor impossível não vira número esquisito na tela", () => {
-    expect(duracaoLegivel(Number.NaN)).toBe("tempo indefinido");
-    expect(duracaoLegivel(-1)).toBe("tempo indefinido");
+    expect(duracaoLegivel(Number.NaN)).toBe("undefined time");
+    expect(duracaoLegivel(-1)).toBe("undefined time");
   });
 });
 
@@ -78,7 +78,7 @@ describe("resumoDoNo", () => {
       type: "action",
       label: "Saudação",
       position: { x: 0, y: 0 },
-      config: { mode: "text", body: "Olá, qual é o seu nome?" },
+      config: { mode: "text", body: "Hello, what is your name?" },
     });
     expect(r.resumo).toBe("sends a fixed text");
   });
@@ -91,13 +91,13 @@ describe("resumoDoNo", () => {
       position: { x: 0, y: 0 },
       config: { mode: "smart", min_ms: 3_600_000, max_ms: 86_400_000 },
     });
-    expect(r.resumo).toBe("espera adaptativa, entre 1 hora e 1 dia");
+    expect(r.resumo).toBe("adaptive wait, between 1 hour and 1 day");
   });
 });
 
 describe("refDoNo — o alvo nunca some", () => {
   it("usa o nome que a pessoa deu ao passo", () => {
-    expect(refDoNo("wait-1", nos)).toBe("Deixa esfriar");
+    expect(refDoNo("wait-1", nos)).toBe("Let it cool");
   });
 
   it("passo fora do grafo pinado aparece DITO como id, não escondido", () => {
@@ -119,8 +119,8 @@ describe("descreveEvento", () => {
       nos, "pt-BR",
     );
     expect(r.titulo).toBe("Moved forward");
-    expect(r.detalhe).toBe("went to Primeira cutucada");
-    expect(r.onde).toBe("Deixa esfriar");
+    expect(r.detalhe).toBe("went to First nudge");
+    expect(r.onde).toBe("Let it cool");
     expect(r.autor).toBe("motor");
   });
 
@@ -130,7 +130,7 @@ describe("descreveEvento", () => {
       nos, "pt-BR",
     );
     expect(r.detalhe).toBe("flow_version_not_found");
-    expect(r.onde).toBe("Deixa esfriar");
+    expect(r.onde).toBe("Let it cool");
   });
 
   it("intervenção humana é marcada como humana — é o que separa decisão de automatismo", () => {
@@ -153,7 +153,7 @@ describe("descreveEvento", () => {
       "pt-BR",
     );
     expect(r.titulo).toBe("Held the sending until the allowed time");
-    expect(r.detalhe).toContain("envia em");
+    expect(r.detalhe).toContain("sends at");
     expect(r.autor).toBe("motor");
   });
 
@@ -197,7 +197,7 @@ describe("descreveEvento", () => {
       "pt-BR",
     );
     expect(r.titulo).toBe("The client didn't reply within the time limit");
-    expect(r.detalhe).toBe("went to Primeira cutucada");
+    expect(r.detalhe).toBe("went to First nudge");
   });
 
   it("o mover recusado diz que o card NÃO andou, com o motivo da recusa", () => {
@@ -224,9 +224,9 @@ describe("descreveEvento", () => {
 });
 
 describe("rotuloDaAresta", () => {
-  it("diz QUANDO o caminho é seguido, em português", () => {
+  it("says when the path is followed", () => {
     expect(rotuloDaAresta({ id: "e", source: "a", target: "b", priority: 0, condition: { type: "always" } })).toBe(
-      "caminho normal",
+      "the normal path",
     );
     expect(
       rotuloDaAresta({
@@ -254,9 +254,9 @@ describe("rotuloDaAresta", () => {
         source: "a",
         target: "b",
         priority: 0,
-        condition: { type: "class_match", value: "quente" },
+        condition: { type: "class_match", value: "warm" },
       }),
-    ).toBe("when the AI classifies the reply as “quente”");
+    ).toBe("when the AI classifies the reply as “warm”");
   });
 });
 
@@ -270,20 +270,20 @@ describe("rotuloDoStatus", () => {
 describe("rotuloDaAresta — a saída de escape depende de quem a tem", () => {
   const aresta = { id: "e", source: "a", target: "b", priority: 0, condition: { type: "always" as const } };
 
-  it("num nó de saída única é o caminho normal; num nó ramificado, o que sobra", () => {
-    expect(rotuloDaAresta(aresta, espera)).toBe("caminho normal");
+  it("a single exit uses the normal path; a branched node uses the fallback", () => {
+    expect(rotuloDaAresta(aresta, espera)).toBe("the normal path");
     const classify: FlowNode = {
       id: "ac1",
       type: "ai_classify",
-      label: "Interpreta",
+      label: "Classify",
       position: { x: 0, y: 0 },
       config: { classes: ["Interessado"], grace_timeout_ms: 900_000, target: "last_reply" },
     };
-    expect(rotuloDaAresta(aresta, classify)).toBe("nos outros casos");
+    expect(rotuloDaAresta(aresta, classify)).toBe("in the other cases");
   });
 
-  it("sem saber a origem, continua o caminho normal — não inventa ramificação", () => {
-    expect(rotuloDaAresta(aresta)).toBe("caminho normal");
+  it("without the source node, keeps the normal path instead of inventing a branch", () => {
+    expect(rotuloDaAresta(aresta)).toBe("the normal path");
   });
 });
 
@@ -291,13 +291,13 @@ describe("rotuloDaAresta — o ramo nomeado do grafo v2", () => {
   const classify: FlowNode = {
     id: "ac1",
     type: "ai_classify",
-    label: "Interpreta",
+      label: "Classify",
     position: { x: 0, y: 0 },
     config: {
-      classes: ["quente", "frio"],
+      classes: ["warm", "cold"],
       branches: [
-        { id: "b-quente", label: "quente" },
-        { id: "b-frio", label: "frio" },
+        { id: "b-quente", label: "warm" },
+        { id: "b-frio", label: "cold" },
       ],
       grace_timeout_ms: 900_000,
       target: "last_reply",
@@ -311,9 +311,9 @@ describe("rotuloDaAresta — o ramo nomeado do grafo v2", () => {
     condition: { type: "branch" as const, branch_id: branchId },
   });
 
-  it("usa o NOME que a pessoa deu ao ramo, que só existe no nó — e diz que quem julgou foi a IA", () => {
+  it("uses the branch name from the node and identifies the AI as the decision-maker", () => {
     expect(rotuloDaAresta(aresta("b-quente"), classify)).toBe(
-      "when the AI classifies the reply as “quente”",
+      "when the AI classifies the reply as “warm”",
     );
   });
 
@@ -331,13 +331,13 @@ describe("rotuloDaAresta — o ramo nomeado do grafo v2", () => {
     const condicao: FlowNode = {
       id: "c1",
       type: "condition",
-      label: "Confere o negócio",
+      label: "Check the deal",
       position: { x: 0, y: 0 },
       config: {
         branching: "per_check",
         combinator: "and",
         checks: [
-          { id: "r-quente", label: "Lead quente", field: "tag", op: "eq", value: "quente" },
+          { id: "r-quente", label: "Warm lead", field: "tag", op: "eq", value: "warm" },
           { id: "r-passos", field: "steps_taken", op: "gte", value: 3 },
         ],
       },
@@ -350,7 +350,7 @@ describe("rotuloDaAresta — o ramo nomeado do grafo v2", () => {
       condition: { type: "branch" as const, branch_id: id },
     });
 
-    expect(rotuloDaAresta(paraRamo("r-quente"), condicao)).toBe("when the rule “Lead quente” holds");
+    expect(rotuloDaAresta(paraRamo("r-quente"), condicao)).toBe("when the rule “Warm lead” holds");
     // Regra sem nome vira a condição POR EXTENSO — `regra-2` na tela é o que o
     // vocabulário existe para impedir.
     expect(rotuloDaAresta(paraRamo("r-passos"), condicao)).not.toContain("r-passos");
@@ -362,7 +362,7 @@ describe("rotuloDaAresta — o ramo nomeado do grafo v2", () => {
     const condicao: FlowNode = {
       id: "c1",
       type: "condition",
-      label: "Pagou?",
+      label: "Paid?",
       position: { x: 0, y: 0 },
       config: {
         branching: "per_check",
@@ -371,9 +371,9 @@ describe("rotuloDaAresta — o ramo nomeado do grafo v2", () => {
       },
     };
     const paraRegra = { id: "e", source: "c1", target: "x", priority: 0, condition: { type: "branch" as const, branch_id: "regra-1" } };
-    const nomes = { etapa: (id: string) => (id === ID_DA_ETAPA ? "Pago · Vendas" : null) };
+    const nomes = { etapa: (id: string) => (id === ID_DA_ETAPA ? "Paid · Sales" : null) };
 
-    expect(rotuloDaAresta(paraRegra, condicao, nomes)).toBe("quando the lead is in stage “Pago · Vendas”");
+    expect(rotuloDaAresta(paraRegra, condicao, nomes)).toBe("when the lead is in stage “Paid · Sales”");
   });
 
   it("os ramos reservados do contrato viram frase sem depender do nó", () => {
@@ -406,7 +406,7 @@ describe("os eventos que o plano de tempo trouxe", () => {
       nos, "pt-BR",
     );
     expect(r.titulo).toBe("The agent decided how long to wait at each step");
-    expect(r.detalhe).toBe("2 esperas planejadas");
+    expect(r.detalhe).toBe("2 planned waits");
   });
 
   it("desistir do plano é um FATO na timeline, não silêncio", () => {

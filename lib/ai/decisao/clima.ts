@@ -73,7 +73,7 @@ export const NIVEIS_DE_CLIMA = [
   "customer dissatisfied WITH THE SERVICE, without open hostility — complaining about delays, a reply that doesn't solve it or a curt charge",
   "customer just describing the problem that brought them here or exchanging information, without irritation toward whoever is replying (e.g.: \"I got blocked on Uber\")",
   "customer satisfied or cooperative",
-  "cliente entusiasmado, elogiando ou agradecendo",
+  "customer enthusiastic, complimenting or expressing thanks",
 ] as const;
 
 /**

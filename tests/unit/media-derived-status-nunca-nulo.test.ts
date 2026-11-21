@@ -204,7 +204,7 @@ describe("media_derived_status nunca fica nulo quando ninguém mais vai tentar (
     const gravado = ultimaGravacao();
     expect(gravado.media_derived_status, "sem a marca a linha ficaria nula para sempre").toBe("skipped");
     const metadata = gravado.metadata as Record<string, unknown>;
-    expect(String(metadata.media_derived_motivo ?? "")).toMatch(/midia_de_entrada|midia|entrada/);
+    expect(String(metadata.media_derived_motivo ?? "")).toMatch(/incoming media download|media/);
   });
 
   it("controle: tentativa que AINDA vai tentar de novo continua nula (nada é decidido cedo demais)", async () => {

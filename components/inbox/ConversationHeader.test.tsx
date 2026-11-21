@@ -491,7 +491,7 @@ describe("ConversationHeader — por qual número a resposta sai (Spec 31, B2)",
     render(<ConversationHeader conversation={comTelefone()} />);
 
     expect(screen.getByTestId("resposta-sai-por")).toHaveTextContent(
-      "A resposta sai por: +5511999990002",
+      "The reply goes out through: +5511999990002",
     );
   });
 

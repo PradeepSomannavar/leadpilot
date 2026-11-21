@@ -87,8 +87,8 @@ export interface EntradaClassificacaoInicial {
   nomeDoEnvio: string | null;
 }
 
-/** A frase exata que sinaliza "sem capacidade de investimento agora" — sinal forte pra D, não desqualificação. */
-const FRASE_SEM_CAPACIDADE = "I can't invest yet";
+/** Frases exatas já usadas pelas respostas guardadas que sinalizam falta de capacidade agora. */
+const FRASES_SEM_CAPACIDADE = new Set(["i can't invest yet", "ainda não posso investir"]);
 
 function normalizaTexto(v: unknown): string | null {
   return typeof v === "string" && v.trim() ? v.trim().toLowerCase() : null;
@@ -204,7 +204,7 @@ export function classificarLeadInicial(input: EntradaClassificacaoInicial): Resu
 
   // D via sinal FORTE e direto do respondente — não um corte de R$ inventado.
   const faixaViavel = normalizaTexto(input.customFields.viable_investment_range);
-  if (faixaViavel === FRASE_SEM_CAPACIDADE) {
+  if (faixaViavel && FRASES_SEM_CAPACIDADE.has(faixaViavel)) {
     return { status: "classificado", classe: "D", percentual };
   }
 

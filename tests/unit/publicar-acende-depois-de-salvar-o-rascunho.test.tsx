@@ -231,7 +231,7 @@ describe("o estado de salvamento do editor de agente (#3951)", () => {
 
     // Nada de props novas: é a mesma árvore que a pessoa tem na frente.
     await waitFor(() => expect(c.publicar()).toBeEnabled());
-    expect(c.publicar()).toHaveTextContent("Publicar v2");
+    expect(c.publicar()).toHaveTextContent("Publish v2");
     expect(c.salvar()).toBeDisabled();
     expect(c.motivo(), "a tela continua mandando salvar o rascunho").toBeNull();
   });
@@ -272,7 +272,7 @@ describe("o estado de salvamento do editor de agente (#3951)", () => {
     };
     const c = abrir({ draft: gravada, base: gravada });
     expect(c.publicar()).toBeEnabled();
-    expect(c.publicar()).toHaveTextContent("Publicar v2");
+    expect(c.publicar()).toHaveTextContent("Publish v2");
     expect(c.salvar()).toBeDisabled();
     expect(c.motivo()).toBeNull();
   });

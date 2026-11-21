@@ -96,10 +96,10 @@ describe("emitirEstado / verificarEstado", () => {
 
   it("recusa emitir sem a pessoa, ou com id que quebraria o separador", () => {
     expect(() => emitirEstado({ ...DADOS, userId: "" }, { segredo: SEGREDO, agora: AGORA })).toThrow(
-      /organizationId e userId/,
+      /organizationId and userId/,
     );
     expect(() =>
       emitirEstado({ ...DADOS, organizationId: "org.com.ponto" }, { segredo: SEGREDO, agora: AGORA }),
-    ).toThrow(/point/);
+    ).toThrow(/with a dot/);
   });
 });

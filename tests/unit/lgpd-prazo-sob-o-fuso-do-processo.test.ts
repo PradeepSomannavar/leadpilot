@@ -181,7 +181,7 @@ describe("a leitura do prazo não muda com o fuso do processo", () => {
     expect(vespera.balde).toBe("critical");
     expect(vespera.selo).toBe("at_risk");
     expect(vespera.colunaAdmin).toBe("23h remaining");
-    expect(vespera.colunaOrg).toEqual({ label: "em 23h", urgent: true });
+    expect(vespera.colunaOrg).toEqual({ label: "in 23h", urgent: true });
 
     // No dia do prazo, meio da manhã: continua sem atraso, e a contagem é do dia.
     expect(diaDoPrazoAgora.atraso).toBe(0);
@@ -189,8 +189,8 @@ describe("a leitura do prazo não muda com o fuso do processo", () => {
     expect(diaDoPrazoAgora.horas).toBe(12);
     expect(diaDoPrazoAgora.balde).toBe("critical");
     expect(diaDoPrazoAgora.selo).toBe("at_risk");
-    expect(diaDoPrazoAgora.colunaAdmin).toBe("12h restantes");
-    expect(diaDoPrazoAgora.colunaOrg).toEqual({ label: "em 12h", urgent: true });
+    expect(diaDoPrazoAgora.colunaAdmin).toBe("12h remaining");
+    expect(diaDoPrazoAgora.colunaOrg).toEqual({ label: "in 12h", urgent: true });
 
     // No dia seguinte: aí sim vencido, com um dia inteiro de atraso.
     expect(diaSeguinte.atraso).toBe(1);
@@ -198,7 +198,7 @@ describe("a leitura do prazo não muda com o fuso do processo", () => {
     expect(diaSeguinte.horas).toBe(-12);
     expect(diaSeguinte.balde).toBe("overdue");
     expect(diaSeguinte.selo).toBe("expired");
-    expect(diaSeguinte.colunaAdmin).toBe("12h em atraso");
+    expect(diaSeguinte.colunaAdmin).toBe("12h overdue");
     expect(diaSeguinte.colunaOrg).toEqual({ label: "overdue today", urgent: true });
   });
 });

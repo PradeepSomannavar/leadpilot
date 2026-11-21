@@ -88,7 +88,7 @@ describe("clicar num bloco vazio", () => {
     montar({ interacao: interacao() });
     expect(screen.getByTestId(`bloco-${DIA}-09:00`)).toHaveAttribute(
       "aria-label",
-      expect.stringContaining("Marcar às 09:20"),
+      expect.stringContaining("Book at 09:20"),
     );
   });
 
@@ -199,7 +199,7 @@ describe("o bloco recusado DIZ por quê — a razão sai da mesma conta que o ap
     montar({ interacao: interacao() });
     expect(screen.getByTestId(`bloco-${DIA}-07:00`)).toHaveAttribute(
       "aria-label",
-      expect.stringContaining("já passou"),
+      expect.stringContaining("this time has already passed"),
     );
   });
 });

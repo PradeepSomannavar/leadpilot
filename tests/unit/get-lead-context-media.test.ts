@@ -13,7 +13,7 @@ describe("fitToBudget — mídia no contexto", () => {
     const body = ctx.messages[0]!.body;
     expect(body).toContain("quero o tênis 42"); // conteúdo derivado presente
     expect(body).toContain("an audio"); // enquadrado pelo tipo
-    expect(body).toMatch(/não.*ver\/ouvir mídia/i); // instrução anti-reflexo de negação
+    expect(body).toMatch(/NEVER reply that you can't see\/hear media/i); // instrução anti-reflexo de negação
     expect(ctx.messages[0]!.type).toBe("audio");
     expect(ctx.messages[0]!.media_storage_path).toBe("p");
   });

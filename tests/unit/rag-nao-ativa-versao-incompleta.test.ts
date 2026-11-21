@@ -202,7 +202,7 @@ describe("indexarFonte — falha parcial não ativa versão", () => {
     // recusou, e este texto chega ao cliente no cartão da fonte.
     expect(resultado).toEqual({
       tipo: "erro",
-      detalhe: "embedding falhou no lote 0-1: quota estourou",
+      detalhe: "embedding failed in batch 0-1: quota estourou",
     });
     expect(markVersionFailed).toHaveBeenCalledWith("v-2", "org-1", "embed@lote 0-1: quota estourou");
     expect(markVersionReady).not.toHaveBeenCalled();

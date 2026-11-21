@@ -77,8 +77,8 @@ describe("CaseList", () => {
     expect(explicacao.textContent).toContain(
       'Cases show up here when a published agent with "Let the agent ask someone for a task and keep talking" turned on asks you for something.',
     );
-    expect(explicacao.textContent).toMatch(/agente publicado/);
-    expect(explicacao.textContent).toMatch(/vai para o Inbox/);
+    expect(explicacao.textContent).toContain("a published agent");
+    expect(explicacao.textContent).toContain("go to the Inbox");
     expect(screen.queryByText(/quando a ia precisar de você/i)).not.toBeInTheDocument();
   });
 });

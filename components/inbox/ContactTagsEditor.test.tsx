@@ -223,13 +223,13 @@ describe("ContactTagsEditor — criar só o que não existe (#3180)", () => {
 
   const campo = () => screen.getByLabelText("Add tag to contact");
   const sugestao = (tag: string) => screen.queryByRole("button", { name: `+ ${tag}` });
-  const opcaoDeCriar = () => screen.queryByRole("button", { name: /^Criar «/ });
+  const opcaoDeCriar = () => screen.queryByRole("button", { name: /^Create «/ });
   /** Os chips da lista, na ordem em que a tela os desenha. */
   const opcoes = () =>
     screen
       .getAllByRole("button")
       .map((b) => (b.textContent ?? "").replace(/\s+/g, " ").trim())
-      .filter((rotulo) => rotulo.startsWith("+ ") || rotulo.startsWith("Criar «"));
+      .filter((rotulo) => rotulo.startsWith("+ ") || rotulo.startsWith("Create «"));
 
   it("o Enter APLICA a etiqueta existente quando o texto casa por caixa e acento", async () => {
     const user = userEvent.setup();
@@ -254,7 +254,7 @@ describe("ContactTagsEditor — criar só o que não existe (#3180)", () => {
     expect(opcoes()).toEqual([
       "+ carteira-andreia",
       "+ carteira-danilo",
-      "Criar «carteira»",
+      "Create «carteira»",
     ]);
   });
 

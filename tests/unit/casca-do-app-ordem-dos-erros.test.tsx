@@ -65,7 +65,7 @@ describe("casca do /app: leituras paralelas não mudam a ordem dos erros nem dei
       auth: { getUser: async () => ({ data: { user: { id: U, user_metadata: {} } }, error: null }) },
     } as never);
     const { loadAuthUser } = await import("@/lib/auth/server");
-    await expect(loadAuthUser()).rejects.toThrow(/acompanhamento administrativo/);
+    await expect(loadAuthUser()).rejects.toThrow(/administrative support session/i);
   });
 
   it("loadAuthUser: sem sessao -> null e nenhuma leitura nem RPC", async () => {

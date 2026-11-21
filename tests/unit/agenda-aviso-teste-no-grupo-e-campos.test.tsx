@@ -92,7 +92,7 @@ describe("'Enviar teste' diz para onde foi", () => {
       expect(toast.success).toHaveBeenCalledWith("Test alert sent to the number and the group. Check WhatsApp."),
     );
     expect(screen.getByTestId("teste-enviado-para").textContent).toBe(
-      "Enviado para ••••6398 e para o grupo Equipe da agenda",
+      "Sent to ••••6398 and to the group Equipe da agenda",
     );
   });
 
@@ -130,7 +130,7 @@ describe("'Enviar teste' diz para onde foi", () => {
     );
     expect(toast.error).toHaveBeenCalledTimes(1);
     expect(String(toast.error.mock.calls[0]?.[0])).not.toMatch(/group/);
-    expect(screen.getByTestId("teste-enviado-para").textContent).toBe("Enviado para o grupo Equipe da agenda");
+    expect(screen.getByTestId("teste-enviado-para").textContent).toBe("Sent to the group Equipe da agenda");
   });
 
   it("controle: sem grupo salvo, a linha fala só do número", () => {

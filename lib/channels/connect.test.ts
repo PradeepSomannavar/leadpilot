@@ -67,14 +67,14 @@ it("a checagem de perfil é best-effort: falhou, vale a mensagem do caso", async
   vi.stubGlobal("fetch", respostasContas([], [], true));
   await expect(
     validatePartnerCredentials({ accountId: "b".repeat(24), apiKey: "chave-valida" }),
-  ).resolves.toMatchObject({ ok: false, reason: expect.stringContaining("não lista nenhuma conta") });
+  ).resolves.toMatchObject({ ok: false, reason: expect.stringContaining("doesn't list any account") });
 });
 
 it("recusa conta de outra rede e chave recusada como antes", async () => {
   vi.stubGlobal("fetch", respostasContas([{ ...contaZap, platform: "instagram" }]));
   await expect(
     validatePartnerCredentials({ accountId: "a".repeat(24), apiKey: "chave-valida" }),
-  ).resolves.toMatchObject({ ok: false, reason: expect.stringContaining("não de WhatsApp") });
+  ).resolves.toMatchObject({ ok: false, reason: expect.stringContaining("not WhatsApp") });
   vi.stubGlobal("fetch", async () => new Response("{}", { status: 401 }));
   await expect(
     validatePartnerCredentials({ accountId: "a".repeat(24), apiKey: "chave-errada" }),

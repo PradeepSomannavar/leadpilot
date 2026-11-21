@@ -38,8 +38,8 @@ describe("PainelDaAssinatura", () => {
     expect(screen.getByRole("heading").textContent).toContain("Básico");
     expect(screen.getByText(/^Free trial until/)).toBeTruthy();
     expect(container.querySelector('[data-uso="assentos"]')?.textContent).toBe("1 of 1");
-    expect(container.querySelector('[data-uso="canais"]')?.textContent).toBe("2 · sem limite");
-    expect(container.querySelector('[data-uso="ia"]')?.textContent).toContain("US$");
+    expect(container.querySelector('[data-uso="canais"]')?.textContent).toBe("2 · no limit");
+    expect(container.querySelector('[data-uso="ia"]')?.textContent).toContain("$");
   });
 
   it("primeiro pagamento pendente é separado do atraso de renovação", () => {
@@ -58,10 +58,10 @@ describe("PainelDaAssinatura", () => {
   it("a virada de dia é a da empresa: 23h em São Paulo (02h UTC) continua no mesmo dia", () => {
     const dados = { ...EM_TESTE, assinatura: { ...ASSINATURA_EM_TESTE, trial_ate: "2026-10-11T02:00:00Z" } };
     const { unmount } = render(<PainelDaAssinatura dados={dados} idioma="en" />);
-    expect(screen.getByText(/^Teste grátis até 10\/10\/2026/)).toBeTruthy();
+    expect(screen.getByText(/^Free trial until 10\/10\/26/)).toBeTruthy();
     unmount();
     // fuso gravado ilegível cai no padrão em vez de derrubar a tela
     render(<PainelDaAssinatura dados={{ ...dados, fuso: "Marte/Olimpo" }} idioma="en" />);
-    expect(screen.getByText(/^Teste grátis até 10\/10\/2026/)).toBeTruthy();
+    expect(screen.getByText(/^Free trial until 10\/10\/26/)).toBeTruthy();
   });
 });

@@ -205,7 +205,7 @@ describe("remarcar um SERVIÇO com outro tipo selecionado na grade", () => {
     montar([compromisso(AULA.id, "2026-09-16T13:40:00.000Z")]);
 
     fireEvent.click(screen.getByTestId("remarcar-a1"));
-    expect(screen.getByText(/Agendar\s+Aula Coletiva/)).not.toBeNull();
+    expect(screen.getByText(/Schedule\s+Aula Coletiva/)).not.toBeNull();
     expect(screen.queryByTestId("duracao-do-atendimento")).toBeNull();
     // A lista de horários do painel é a do serviço, e sem duração: quem manda é
     // a agenda publicada. (A grade atrás também consulta, com o tipo DELA.)

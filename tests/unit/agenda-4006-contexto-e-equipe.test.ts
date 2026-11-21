@@ -127,15 +127,15 @@ describe("#4006 · o bloco do negócio", () => {
     expect(bloco).toBe(
       [
         "<b>Deal:</b> Plano Anual – Clínica Rosa<br>",
-        "<b>Etapa:</b> Proposta enviada<br>",
+        "<b>Stage:</b> Sent proposal<br>",
         "<b>Products / services:</b>",
         "<ul>",
         "  <li>Implantação (1×)</li>",
         "  <li>Mensalidade (12×)</li>",
         "</ul>",
-        "<b>Cliente:</b> Rosa de Souza<br>",
-        "<b>Telefone:</b> (11) 98765-4321<br>",
-        '<a href="https://app.deskcomm.test/app/leads/555">Abrir no CRM</a>',
+        "<b>Client:</b> Rosa de Souza<br>",
+        "<b>Phone:</b> (11) 98765-4321<br>",
+        '<a href="https://app.deskcomm.test/app/leads/555">Open in CRM</a>',
       ].join("\n"),
     );
   });
@@ -418,10 +418,10 @@ describe("#4006 · o contexto lido do CRM", () => {
   it("leva negócio, etapa, produto e telefone do negócio vinculado", async () => {
     const db = dbFalso(dados);
     const bloco = await blocoDoNegocioDoEvento(db, ORG, agendamento, futuro);
-    expect(bloco).toContain("<b>Negócio:</b> Plano Anual – Clínica Rosa");
-    expect(bloco).toContain("<b>Etapa:</b> Proposta enviada");
+    expect(bloco).toContain("<b>Deal:</b> Plano Anual – Clínica Rosa");
+    expect(bloco).toContain("<b>Stage:</b> Sent proposal");
     expect(bloco).toContain("<li>Implantação (1×)</li>");
-    expect(bloco).toContain("<b>Telefone:</b>");
+    expect(bloco).toContain("<b>Phone:</b>");
   });
 
   it("compromisso que já passou não ganha bloco (reescrever o passado é mandar e-mail à toa)", async () => {

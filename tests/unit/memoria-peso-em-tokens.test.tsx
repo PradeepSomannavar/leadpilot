@@ -78,7 +78,7 @@ describe("PesoDaMemoria — a tela", () => {
   it("mostra caracteres e tokens", () => {
     render(<PesoDaMemoria content="Regra da casa." entries={[]} hoje={HOJE} limite={LIMITE} />);
     const peso = screen.getByTestId("memoria-peso").textContent ?? "";
-    expect(peso).toContain("14 caracteres");
+    expect(peso).toContain("14 characters");
     expect(peso).toContain(`≈${pesoDaMemoriaEmTokens("Regra da casa.", [], HOJE)} tokens`);
   });
 

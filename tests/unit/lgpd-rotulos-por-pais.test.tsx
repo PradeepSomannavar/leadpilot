@@ -157,9 +157,9 @@ describe("Portugal: o titular e o operador leem os termos do RGPD", () => {
     expect(payload.lei_rotulo).toBe("Direito exercido");
 
     const pdf = pdfDe(payload);
-    expect(pdf).toContain("Responsável pelo tratamento: Silva & Filhos ME");
-    expect(pdf).toContain("Encarregado da proteção de dados: dpo@sf.test");
-    expect(pdf).toContain("Direito exercido: RGPD art. 15.º (Regulamento (UE) 2016/679)");
+    expect(pdf).toContain("Controller: Silva & Filhos ME");
+    expect(pdf).toContain("Data Protection Officer (DPO): dpo@sf.test");
+    expect(pdf).toContain("Right exercised: RGPD art. 15.º (Regulation (EU) 2016/679)");
     expect(pdf, "o rodapé ainda chama os papéis pela lei brasileira").not.toMatch(
       /Controlador:|Encarregado \(DPO\)/,
     );
@@ -179,7 +179,7 @@ describe("Portugal: o titular e o operador leem os termos do RGPD", () => {
 });
 
 describe("Brasil: os termos continuam os da LGPD, e a citação é rotulada de direito", () => {
-  it("o PDF mantém Controlador e Encarregado (DPO), e rotula a citação de direito exercido", async () => {
+  it("the PDF uses English role labels and identifies the legal right", async () => {
     const payload = await payloadDe(null);
 
     // Doc 88: o `data.json` brasileiro não ganha chave nova — o rótulo sai do
@@ -189,9 +189,9 @@ describe("Brasil: os termos continuam os da LGPD, e a citação é rotulada de d
     expect(payload.lei_rotulo).toBeUndefined();
 
     const pdf = pdfDe(payload);
-    expect(pdf).toContain("Controlador: Silva & Filhos ME");
-    expect(pdf).toContain("Encarregado (DPO): dpo@sf.test");
-    expect(pdf).toContain("Direito exercido: LGPD Art. 18, II (Lei nº 13.709/2018)");
+    expect(pdf).toContain("Controller: Silva & Filhos ME");
+    expect(pdf).toContain("Data Protection Officer (DPO): dpo@sf.test");
+    expect(pdf).toContain("Right exercised: LGPD Art. 18, II (Lei nº 13.709/2018)");
     expect(pdf, "o art. 18 da LGPD é um direito, não uma base legal").not.toContain("Legal basis");
   });
 
@@ -210,7 +210,7 @@ describe("sem DPO, o rodapé e o cartão das alíneas falam a língua do PDF do 
     const pdf = pdfDe({ ...(await payloadDe("PT")), dpo_email: null });
 
     expect(pdf).toContain(
-      "Encarregado da proteção de dados: não informado pelo responsável pelo tratamento",
+      "Data Protection Officer (DPO): not provided by the controller",
     );
     expect(pdf, "o PDF português ainda diz 'controlador' em algum lugar").not.toMatch(/controlador/i);
   });
@@ -218,7 +218,7 @@ describe("sem DPO, o rodapé e o cartão das alíneas falam a língua do PDF do 
   it("Brasil: o rodapé sem DPO é o texto de sempre, byte a byte", async () => {
     const pdf = pdfDe({ ...(await payloadDe(null)), dpo_email: null });
 
-    expect(pdf).toContain("Encarregado (DPO): não informado pelo controlador");
+    expect(pdf).toContain("Data Protection Officer (DPO): not provided by the controller");
   });
 
   it("o cartão de Configurações cita a frase que o PDF português REALMENTE imprime", async () => {

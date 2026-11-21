@@ -148,7 +148,7 @@ describe("o editor de automações expõe o destino da etiqueta", () => {
 describe("o editor oferece etiquetas Google Ads por escolha explícita", () => {
   it("a caixa da ação salva mostra os campos em vez de pedir uma etiqueta literal", () => {
     render(<DescricaoDasEtiquetas tipo="add_tag" config={{ tags: [], google_ads_fields: ["campaign", "adgroup"] }} />);
-    expect(screen.getByText("Google Ads: Campanha, Grupo de anúncios")).toBeInTheDocument();
+    expect(screen.getByText("Google Ads: Campaign, Ad group")).toBeInTheDocument();
     expect(screen.queryByText("Write at least one tag")).toBeNull();
   });
 

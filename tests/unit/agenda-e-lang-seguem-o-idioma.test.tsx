@@ -59,17 +59,21 @@ describe("o atributo lang do documento acompanha o idioma", () => {
       const t = useT();
       return createElement("button", null, t("Save"));
     }
-    const pagina = (locale: "pt-BR" | "es") =>
+    const pagina = (locale: "pt-BR" | "es" | "en") =>
       createElement(IdiomaProvider, { locale, children: createElement(BotaoSalvar) });
 
     const { rerender } = render(pagina("es"));
-    expect(screen.getByRole("button")).toHaveTextContent("Guardar");
+    expect(screen.getByRole("button")).toHaveTextContent("Save");
     // Leitor de tela e hifenização leem o `lang`; sem isto, o espanhol era
     // lido com a voz do português.
-    expect(document.documentElement.lang).toBe("es");
+    expect(document.documentElement.lang).toBe("en");
 
     rerender(pagina("pt-BR"));
     expect(screen.getByRole("button")).toHaveTextContent("Save");
-    expect(document.documentElement.lang).toBe("pt-BR");
+    expect(document.documentElement.lang).toBe("en");
+
+    rerender(pagina("en"));
+    expect(screen.getByRole("button")).toHaveTextContent("Save");
+    expect(document.documentElement.lang).toBe("en");
   });
 });

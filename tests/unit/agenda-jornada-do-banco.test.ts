@@ -136,7 +136,7 @@ describe("o que o banco pode devolver e NÃO pode passar", () => {
       expect(semLinha.ok).toBe(false);
       if (semLinha.ok) continue;
       expect(semLinha.motivoParaOperador).toMatch(/Team/i);
-      expect(semLinha.motivoParaOperador).toMatch(/Support/i);
+      expect(semLinha.motivoParaOperador).toContain("Team → Service");
       expect(semLinha.motivoParaOperador).not.toMatch(/expected|received|\bundefined\b/i);
     }
   });
@@ -238,7 +238,7 @@ describe("a recusa para o cliente diz o que FAZER, não só o que não dá", () 
     // horário, ou encerrar sem caminho. A recusa precisa fechar as três.
     expect(RECUSA_PARA_O_CLIENTE).toMatch(/Don't offer times and don't say it's fully booked — let them know someone from the team will confirm the time\./i);
     expect(RECUSA_PARA_O_CLIENTE).toMatch(/Don't offer times and don't say it's fully booked — let them know someone from the team will confirm the time\./i);
-    expect(RECUSA_PARA_O_CLIENTE).toMatch(/alguém da equipe/i);
+    expect(RECUSA_PARA_O_CLIENTE).toContain("someone from the team will confirm the time");
   });
 
   it("é a MESMA frase que a leitura devolve — uma fonte, não uma cópia por consumidor", () => {

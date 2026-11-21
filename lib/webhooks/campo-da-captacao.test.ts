@@ -78,7 +78,7 @@ describe("comNovoCampo", () => {
     const r = comNovoCampo(existentes, "cidade", " Cidade ", "text");
     expect(r).toEqual({
       ok: true,
-      fields: [...existentes, { key: "cidade", label: "City", type: "text" }],
+      fields: [...existentes, { key: "cidade", label: "Cidade", type: "text" }],
     });
   });
   it("o que grava passa em customFieldSchema (a server action não vai recusar)", () => {

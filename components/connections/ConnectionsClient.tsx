@@ -193,7 +193,7 @@ export function frasesDoLoteDePausa(
     // ação em lote existe para evitar.
     const falhou =
       `${pausar ? t("We couldn't pause") : t("We couldn't resume")} ` +
-      `${contar(resultado.falharam.length, "canal", "canais", t)}: ${resultado.falharam.join(", ")}.`;
+      `${contar(resultado.falharam.length, "channel", "channels", t)}: ${resultado.falharam.join(", ")}.`;
     return { sucesso: null, erro: mudou ? `${falhou} ${mudou}.` : falhou };
   }
 

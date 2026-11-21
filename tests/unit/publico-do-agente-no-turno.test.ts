@@ -158,6 +158,6 @@ describe("turno REAL — o público que barra cala o turno (e o genérico não a
     // É o comportamento de ANTES do conserto: config null e sem o sinal ⇒ o
     // turno segue no agente genérico. Sem esta metade, o primeiro caso
     // passaria com o portão removido.
-    await expect(turno(poolDaConversa(), logFalso(), false)).rejects.toThrow(/config LLM/);
+    await expect(turno(poolDaConversa(), logFalso(), false)).rejects.toThrow(/resolving the LLM config/);
   });
 });

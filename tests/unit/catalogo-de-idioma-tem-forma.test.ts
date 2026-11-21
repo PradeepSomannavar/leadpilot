@@ -47,8 +47,7 @@ describe("todo catálogo de idioma", () => {
 
   it.each(catalogos)("$codigo: é de um idioma registrado, e não do padrão", ({ codigo }) => {
     expect(REGISTRO_DE_IDIOMAS.map((idioma) => idioma.codigo)).toContain(codigo);
-    // Em português a chave É o texto: um catálogo pt-BR só poderia divergir dela.
-    expect(codigo).not.toBe(IDIOMA_PADRAO);
+    expect(codigo).toBe(IDIOMA_PADRAO);
   });
 
   it.each(catalogos)("$codigo: é plano, de texto para texto não vazio", ({ entradas }) => {

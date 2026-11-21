@@ -13,7 +13,7 @@ describe("OwnerBadge", () => {
     render(<OwnerBadge ownerKind="user" ownerName="Maria Silva" />);
     expect(screen.getByText("Maria Silva")).toBeInTheDocument();
     expect(screen.getByText("MS")).toBeInTheDocument();
-    expect(screen.getByLabelText("Responsável: Maria Silva")).toBeInTheDocument();
+    expect(screen.getByLabelText("Owner: Maria Silva")).toBeInTheDocument();
   });
 
   it("cai para rótulo genérico quando o nome do owner é desconhecido", () => {
@@ -24,13 +24,13 @@ describe("OwnerBadge", () => {
 
   it("responsável que saiu da equipe: o nome fica e o rótulo avisa (#4265)", () => {
     render(<OwnerBadge ownerKind="user" ownerName="Maria Silva" foraDaEquipe />);
-    expect(screen.getByText("Maria Silva · Fora da equipe")).toBeInTheDocument();
-    expect(screen.getByLabelText("Responsável: Maria Silva · Fora da equipe")).toBeInTheDocument();
+    expect(screen.getByText("Maria Silva · No longer on the team")).toBeInTheDocument();
+    expect(screen.getByLabelText("Owner: Maria Silva · No longer on the team")).toBeInTheDocument();
   });
 
   it("saiu da equipe sem nome: rótulo genérico + aviso, nunca quebra", () => {
     render(<OwnerBadge ownerKind="user" ownerName={null} foraDaEquipe />);
-    expect(screen.getByText("Responsável · Fora da equipe")).toBeInTheDocument();
+    expect(screen.getByText("Owner · No longer on the team")).toBeInTheDocument();
     expect(screen.getByText("?")).toBeInTheDocument();
   });
 
@@ -52,14 +52,14 @@ describe("OwnerBadge", () => {
 
   it("agente: rótulo acessível traz nome · versão publicada", () => {
     render(<OwnerBadge ownerKind="ai" ownerName="Agente Beta" agentVersion={3} />);
-    expect(screen.getByLabelText("Responsável: Agente Beta · v3")).toBeInTheDocument();
+    expect(screen.getByLabelText("Owner: Agente Beta · v3")).toBeInTheDocument();
     // O nome fica visível no card; a versão vive no tooltip/rótulo.
     expect(screen.getByText("Agente Beta")).toBeInTheDocument();
   });
 
   it("agente sem versão publicada não inventa 'v'", () => {
     render(<OwnerBadge ownerKind="ai" ownerName="Agente Beta" agentVersion={null} />);
-    expect(screen.getByLabelText("Responsável: Agente Beta")).toBeInTheDocument();
+    expect(screen.getByLabelText("Owner: Agente Beta")).toBeInTheDocument();
   });
 
   it("nada de emoji ou badge 'AI' no dono agente", () => {

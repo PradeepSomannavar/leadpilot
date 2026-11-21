@@ -80,7 +80,7 @@ describe("quadro do funil — `?lead=` abre o negócio certo (#3004)", () => {
   it("abre o dossiê do negócio apontado, na etapa em que ele está", () => {
     montar("l-1");
     // O SEGUNDO negócio (não o primeiro da lista) e a etapa dele.
-    expect(screen.getByTestId("dossie-aberto")).toHaveTextContent("l-1@Contato");
+    expect(screen.getByTestId("dossie-aberto")).toHaveTextContent("l-1@Contact");
     expect(capturado.dossies).toEqual([
       { leadId: "l-1", stageName: "Contact", pipelineId: PIPELINE },
     ]);

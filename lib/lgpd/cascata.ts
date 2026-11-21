@@ -112,7 +112,7 @@ export const NOTA_REDIGIDA = "(anonimizado)";
  * anonimização", e poupa quem voltou a escrever depois (mensagem nova tem body
  * de verdade).
  */
-export const MENSAGEM_REDIGIDA = "[anonymized message]";
+export const MENSAGEM_REDIGIDA = "[mensagem anonimizada]";
 
 /**
  * Redação do `tool_calls` de uma run (issue #1957). Cada passo vira

@@ -37,7 +37,7 @@ describe("CaseReplyPanel", () => {
     expect(screen.getByText(/Waiting for the customer to respond — the AI will notify you once it has the information\./i)).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: /Complete/i })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
-    expect(screen.getByPlaceholderText(/escreva sua resposta/i)).toBeDisabled();
+    expect(screen.getByPlaceholderText("Write your response for the AI...")).toBeDisabled();
   });
 
   it("botão Enviar desabilitado com texto vazio, mesmo em awaiting_human", () => {
@@ -55,11 +55,11 @@ describe("CaseReplyPanel", () => {
       expect(radio).toHaveAttribute("aria-checked", "false");
     }
 
-    fireEvent.change(screen.getByPlaceholderText(/escreva sua resposta/i), {
+    fireEvent.change(screen.getByPlaceholderText("Write your response for the AI..."), {
       target: { value: "Preciso do e-mail do pedido" },
     });
     expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
-    expect(screen.getByText(/escolha uma das opções acima/i)).toBeInTheDocument();
+    expect(screen.getByText("Choose one of the options above to send.")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("radio", { name: /I need info from the customer/i }));
     expect(screen.getByRole("button", { name: "Send" })).not.toBeDisabled();
@@ -70,7 +70,7 @@ describe("CaseReplyPanel", () => {
     const { invalidateSpy } = renderWith("awaiting_human");
 
     fireEvent.click(screen.getByRole("radio", { name: /I need info from the customer/i }));
-    fireEvent.change(screen.getByPlaceholderText(/escreva sua resposta/i), {
+    fireEvent.change(screen.getByPlaceholderText("Write your response for the AI..."), {
       target: { value: "Qual seu CPF?" },
     });
 
@@ -92,7 +92,7 @@ describe("CaseReplyPanel", () => {
     renderWith("awaiting_human");
 
     fireEvent.click(screen.getByRole("radio", { name: /Complete/i }));
-    fireEvent.change(screen.getByPlaceholderText(/escreva sua resposta/i), {
+    fireEvent.change(screen.getByPlaceholderText("Write your response for the AI..."), {
       target: { value: "Concluído, avisei o cliente." },
     });
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
@@ -111,7 +111,7 @@ describe("CaseReplyPanel", () => {
 
     fireEvent.click(screen.getByRole("radio", { name: /Close without notifying the customer/i }));
     fireEvent.change(
-      screen.getByPlaceholderText(/por que este caso não precisa mais de resposta/i),
+      screen.getByPlaceholderText(/why this case no longer needs a reply/i),
       { target: { value: "o cliente comprou em outra loja" } },
     );
 
@@ -136,7 +136,7 @@ describe("CaseReplyPanel", () => {
     expect(screen.getByRole("button", { name: "Close case" })).toBeDisabled();
 
     fireEvent.change(
-      screen.getByPlaceholderText(/por que este caso não precisa mais de resposta/i),
+      screen.getByPlaceholderText(/why this case no longer needs a reply/i),
       { target: { value: "   " } },
     );
     expect(screen.getByRole("button", { name: "Close case" })).toBeDisabled();

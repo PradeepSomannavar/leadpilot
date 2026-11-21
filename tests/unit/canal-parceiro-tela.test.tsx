@@ -80,7 +80,7 @@ describe("estado inicial", () => {
     // que um segundo parceiro não exija mudar este componente.
     getMock.mockResolvedValue(desconectado);
     render(<CanalParceiroClient />);
-    expect(await screen.findByText(/Conectar por Zernio/)).toBeInTheDocument();
+    expect(await screen.findByText(/Connect via Zernio/)).toBeInTheDocument();
   });
 
   it("diz que não está conectado quando não está", async () => {
@@ -106,7 +106,7 @@ describe("estado inicial", () => {
     // quase sempre, e perdida quando a máquina está carregada (medido: duas
     // rodadas da suíte inteira, mesma árvore, desfechos diferentes).
     await waitFor(() =>
-      expect(campo).toHaveAttribute("placeholder", expect.stringMatching(/gravada/i)),
+      expect(campo).toHaveAttribute("placeholder", "saved — fill in to replace it"),
     );
     expect((campo as HTMLInputElement).value).toBe("");
     expect(campo).toHaveAttribute("type", "password");

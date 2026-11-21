@@ -75,7 +75,7 @@ describe("CredentialCard — editar/rotacionar", () => {
     const campoNome = await screen.findByLabelText("Name");
     expect((campoNome as HTMLInputElement).value).toBe("Production");
 
-    fireEvent.change(screen.getByLabelText(/nova chave/i), {
+    fireEvent.change(screen.getByLabelText("New key (optional)"), {
       target: { value: "sk-ant-api03-NOVA-1234567890" },
     });
     fireEvent.click(screen.getByRole("button", { name: /^Save$/i }));

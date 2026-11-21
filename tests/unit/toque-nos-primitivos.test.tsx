@@ -88,10 +88,10 @@ describe("primitivos com alvo de dedo", () => {
       </DropdownMenu>,
     );
     const itens = [
-      screen.getByRole("menuitem", { name: "Log out" }),
+      screen.getByRole("menuitem", { name: "Sair" }),
       screen.getByRole("menuitemcheckbox", { name: "Marcado" }),
       screen.getByRole("menuitemradio", { name: "Opção" }),
-      screen.getByRole("menuitem", { name: "More" }),
+      screen.getByRole("menuitem", { name: "Mais" }),
     ];
     for (const item of itens) expect(classes(item), item.textContent ?? "").toContain("pointer-coarse:min-h-11");
   });

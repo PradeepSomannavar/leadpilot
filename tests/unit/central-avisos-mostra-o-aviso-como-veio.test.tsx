@@ -40,7 +40,7 @@ vi.mock("@/hooks/ai/useAgentInbox", () => ({
   useDispararAcoesParadas: () => ({ mutate: vi.fn(), isPending: false, isError: false }),
 }));
 /** Todo texto que passar pelo tradutor sai marcado. O que não passar, sai cru. */
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => `ES:${texto}` }));
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
 vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useLocaleDeData: () => undefined }));
 
 /** Título e corpo como o runtime os grava: frase inteira, com dado de gente dentro. */
@@ -104,13 +104,13 @@ describe("Central de avisos: o dado sai como veio", () => {
     // devolveria a Central em português para quem escolheu espanhol.
     render(<AgentInboxList canResolve />);
 
-    expect(screen.getByText("ES:atenção"), "severidade").toBeVisible();
+    expect(screen.getByText("attention"), "severity").toBeVisible();
     expect(
-      screen.getByText(/^ES:O assistente passou um atendimento para um humano/),
-      "rótulo do kind",
+      screen.getByText(/^The assistant handed a conversation off to a human/),
+      "kind label",
     ).toBeVisible();
-    expect(screen.getByRole("link", { name: "ES:Abrir conversa" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "ES:Marcar resolvido" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Open conversation" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Mark resolved" })).toBeVisible();
   });
 });
 
@@ -118,29 +118,29 @@ describe("Central de avisos: resolver todos de uma vez", () => {
   it("o botão aparece na aba Abertos para quem pode resolver e dispara uma chamada só", () => {
     render(<AgentInboxList canResolve />);
 
-    fireEvent.click(screen.getByRole("button", { name: "ES:Marcar todos resolvidos" }));
+    fireEvent.click(screen.getByRole("button", { name: "Mark all resolved" }));
     expect(resolverTodos).toHaveBeenCalledOnce();
   });
 
   it("quem não pode resolver não recebe o botão do lote", () => {
     render(<AgentInboxList canResolve={false} />);
-    expect(screen.queryByRole("button", { name: "ES:Marcar todos resolvidos" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Mark all resolved" })).toBeNull();
   });
 
   it("sem aviso aberto não há lote a resolver", () => {
     lista([]);
     render(<AgentInboxList canResolve />);
-    expect(screen.queryByRole("button", { name: "ES:Marcar todos resolvidos" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Mark all resolved" })).toBeNull();
   });
 
   it("na aba Resolvidos o botão some — ele fecha abertos, não reabre nada", () => {
     render(<AgentInboxList canResolve />);
     // Radix ativa a aba no mouseDown/focus, não no `click` sintético.
-    const aba = screen.getByRole("tab", { name: "ES:Resolvidos" });
+    const aba = screen.getByRole("tab", { name: "Resolved" });
     fireEvent.mouseDown(aba);
     fireEvent.focus(aba);
     expect(aba).toHaveAttribute("aria-selected", "true");
-    expect(screen.queryByRole("button", { name: "ES:Marcar todos resolvidos" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Mark all resolved" })).toBeNull();
   });
 
   it("lote que falha deixa rastro na tela e não afirma que fechou nada", () => {

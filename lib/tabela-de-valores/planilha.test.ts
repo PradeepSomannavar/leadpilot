@@ -74,7 +74,7 @@ describe("lerPlanilhaDaTabelaDeValores", () => {
     const r = lerPlanilhaDaTabelaDeValores(
       planilha(["Description", "Valor de partida"], [["Consultation", "120,00"]]),
     );
-    expect("erro" in r && r.erro).toMatch(/Code/);
+    expect("erro" in r && r.erro).toMatch(/procedure's CODE/);
   });
 
   it("erro estrutural: sem coluna de valor, idem", () => {
@@ -149,4 +149,9 @@ describe("lerPlanilhaDaTabelaDeValores", () => {
 });
 
 describe("as recusas da planilha que a rota passa por t() têm espanhol", () => {
+  it("keeps the English validation message when passed through the dictionary", () => {
+    const r = lerPlanilhaDaTabelaDeValores(planilha(["Code", "Description"], [["1010", "Consultation"]]));
+    if (!("erro" in r)) throw new Error("Expected the missing value column to be rejected");
+    expect(traduzir(r.erro, "en")).toContain("The spreadsheet has no value column.");
+  });
 });

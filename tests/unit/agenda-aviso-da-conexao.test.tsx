@@ -280,7 +280,7 @@ describe("aviso da conexão do Google — cada desfecho no seu formato", () => {
       faixa.textContent ?? "",
       "sem dizer que não foi ela, a pessoa tenta consertar o que não está ao " +
         "alcance dela",
-    ).toMatch(/não é nada que você tenha feito/i);
+    ).toMatch(/it's nothing you did/i);
   });
 
   it("problema transitório oferece reconectar — o outro lado do par", () => {
@@ -296,7 +296,7 @@ describe("aviso da conexão do Google — cada desfecho no seu formato", () => {
       screen.getByTestId("aviso-conexao-google").textContent ?? "",
       "sem dizer para manter as caixas marcadas, a segunda tentativa repete a " +
         "primeira e a agenda nunca sincroniza",
-    ).toMatch(/marcad/i);
+    ).toMatch(/keep the boxes checked/i);
   });
 });
 
@@ -329,7 +329,7 @@ describe("aviso da conexão do Google — código que a tela não conhece", () =
       screen.getByTestId("aviso-conexao-google").textContent ?? "",
       "sem essa frase, um aviso vermelho no topo faz a pessoa parar de usar a " +
         "agenda inteira por causa de uma integração que ela nem tinha ainda",
-    ).toMatch(/continua funcionando/i);
+    ).toMatch(/keeps working normally/i);
   });
 });
 

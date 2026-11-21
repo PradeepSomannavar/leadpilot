@@ -642,7 +642,7 @@ describe("mídia do produto trocada ou apagada com a apresentação adiada (mate
     for (const k of copiasDaConversa(st.objects)) st.objects.delete(k);
 
     expect(await run()).toEqual({ handled: true, disposition: "completed" });
-    expect(f.sent.slice(enviadasNaPrimeira).map((input) => input.body)).toContain("Produto texto\n\nDescrição");
+    expect(f.sent.slice(enviadasNaPrimeira).map((input) => input.body)).toContain("Produto texto\n\nDescription");
   });
 });
 

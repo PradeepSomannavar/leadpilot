@@ -91,7 +91,7 @@ const ACOES: Array<[string, () => Promise<{ ok: boolean; error?: string }>]> = [
         legal_name: "Loja SA",
         cnpj: null,
         timezone: "America/Sao_Paulo",
-        locale: "pt-BR",
+        locale: "en",
         currency: "BRL",
         media_retention_days: 365,
         media_retention_enforced: true,

@@ -185,7 +185,7 @@ describe("EditContactDialog · etiquetas digitadas sem Enter (issue #2732)", () 
     await user.type(screen.getByLabelText("Add tag"), "sao paulo{Enter}");
 
     // O chip está na ficha (e só um): a sugestão some porque já foi escolhida.
-    expect(screen.getByLabelText("Remover etiqueta são paulo")).toBeInTheDocument();
+    expect(screen.getByLabelText("Remove tag são paulo")).toBeInTheDocument();
     expect(screen.queryByTestId("sugestao-sao paulo")).toBeNull();
 
     await user.click(screen.getByRole("button", { name: "Save" }));
@@ -238,7 +238,7 @@ describe("EditContactDialog · o pendente não sobrevive a fechar o diálogo (fi
     const salvo = { ...CONTATO, tags: ["cliente diamante"] };
     r.rerender(montar(salvo, false));
     r.rerender(montar(salvo, true));
-    await user.click(screen.getByLabelText("Remover etiqueta cliente diamante"));
+    await user.click(screen.getByLabelText("Remove tag cliente diamante"));
     await user.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(patches()).toHaveLength(2));
     expect(patches()[1]?.tags).toEqual([]);

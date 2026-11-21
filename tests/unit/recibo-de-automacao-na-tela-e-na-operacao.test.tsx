@@ -69,7 +69,7 @@ describe("o recibo protegido conserva uma causa útil para a tela e a operação
       falhaDeExecucaoParaRecibo("call_webhook", erro),
     );
     expect(texto).toContain("We couldn't complete the action.");
-    expect(texto).toContain("Detalhe técnico: TypeError · ECONNRESET");
+    expect(texto).toContain("Technical detail: TypeError · ECONNRESET");
     expect(operacao[0]?.falhas).toEqual([{ acao: "call_webhook", erro: "ECONNRESET" }]);
     expect(texto).not.toContain(PESSOAL);
     expect(JSON.stringify(operacao)).not.toContain(PESSOAL);
@@ -83,7 +83,7 @@ describe("o recibo protegido conserva uma causa útil para a tela e a operação
         detail: { reason: "whatsapp_falhou", error: PESSOAL },
       }),
     );
-    expect(texto).toContain("Detalhe técnico: whatsapp_falhou");
+    expect(texto).toContain("Technical detail: whatsapp_falhou");
     expect(texto).not.toContain("Não foi possível concluir a ação");
     expect(operacao[0]?.falhas).toEqual([{ acao: "notify_team", erro: "whatsapp_falhou" }]);
     expect(texto).not.toContain(PESSOAL);

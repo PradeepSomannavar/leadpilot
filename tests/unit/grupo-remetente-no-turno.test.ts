@@ -20,7 +20,7 @@ import { buildOpeningMessage } from "@/lib/agent-engine/agent/abertura/ritual";
 import type { LeadContext } from "@/lib/agent-engine/edge/crm/get-lead-context";
 
 const DONA = { name: "Dona", phone: "+5511999990000" };
-const CLIENTE = { name: "Client", phone: "+5511888880000" };
+const CLIENTE = { name: "Cliente", phone: "+5511888880000" };
 
 const contextoDeGrupo: LeadContext = {
   lead_id: "contato-do-grupo",
@@ -43,7 +43,7 @@ const contextoDeGrupo: LeadContext = {
 
 const contextoUmParaUm: LeadContext = {
   ...contextoDeGrupo,
-  contact: { ...contextoDeGrupo.contact, name: "Client", phone: "+5511888880000" },
+  contact: { ...contextoDeGrupo.contact, name: "Cliente", phone: "+5511888880000" },
   messages: [
     { direction: "inbound", body: "Bom dia, tudo bem?", sent_at: "2026-10-20T09:00:00-03:00" },
     { direction: "outbound", body: "Bom dia! Em que posso ajudar?", sent_at: "2026-10-20T09:01:00-03:00" },
@@ -86,7 +86,7 @@ describe("#2729 — a mensagem ATUAL do grupo também diz quem falou", () => {
   it("o JSON da mensagem atual carrega `remetente`, e a instrução manda responder a ela", () => {
     const texto = abertura(contextoDeGrupo, { texto: "Quanto custa o metro?", de: CLIENTE });
     expect(texto).toContain('"remetente":"Cliente · +5511888880000"');
-    expect(texto).toContain("é QUEM falou neste grupo");
+    expect(texto).toContain("WHO spoke in this group");
   });
 
   it("controle 1:1: a mensagem atual não ganha `remetente` nem instrução de grupo", () => {

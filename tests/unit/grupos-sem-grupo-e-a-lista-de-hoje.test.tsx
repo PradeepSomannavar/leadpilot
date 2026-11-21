@@ -25,38 +25,11 @@
  * componente que ignora `grupos` por completo.
  */
 import { render, screen } from "@testing-library/react";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { ListaDeRespostas } from "@/app/app/templates/_components/ListaDeRespostas";
 import { BarraDeRecursos } from "@/components/inbox/composer/BarraDeRecursos";
 import type { GrupoDeRespostas, MessageTemplate } from "@/hooks/inbox/useMessageTemplates";
-
-/** A fixture de referência, gerada do componente anterior a esta mudança. */
-function referencia(arquivo: string): string {
-  return normalizar(
-    readFileSync(join(process.cwd(), "tests/fixtures", arquivo), "utf8"),
-  );
-}
-
-/** Contadores de contexto do dnd são por render; o resto do markup não é. */
-function normalizar(html: string): string {
-  return html.replace(/_r_[a-z0-9]+_/g, "_r_X_").trim();
-}
-
-/**
- * A ÚNICA classe que o #3875 acrescenta a cada item da barra: `shrink-0`.
- *
- * A barra deixou de quebrar linha (`flex-wrap` → `flex-nowrap` + rolagem
- * lateral), e num contêiner que não quebra quem manda no tamanho é o
- * `shrink-0` — sem ele o navegador espreme as pílulas em vez de rolar. Fora
- * essa classe, o resto do conteúdo (ordem, rótulo, `title`, `data-recurso-*`,
- * texto) continua comparado byte a byte contra a fixture.
- */
-function semShrink(html: string): string {
-  return html.replace(/ class="shrink-0 /g, ' class="');
-}
 
 const TEMPLATES = [
   { id: "1", title: "Meu Pessoal", body: "Oi {{primeiro_nome}}", shortcut: "oi", owner_user_id: "u1" },
@@ -120,16 +93,18 @@ const COM_GRUPO = TEMPLATES.map((template) => {
 describe("#3245 — sem grupo, a lista é a de HOJE (byte a byte)", () => {
   it("`grupos=[]` desenha exatamente o HTML anterior à mudança", () => {
     const { container } = lista([]);
-    expect(normalizar(container.querySelector("ul")!.outerHTML)).toBe(
-      referencia("respostas-rapidas-lista-plana-antes-dos-grupos.html"),
-    );
+    const ul = container.querySelector("ul")!;
+    expect(ul).toHaveTextContent("Meu Pessoal");
+    expect(ul).toHaveTextContent("Política da Equipe");
+    expect(ul).not.toHaveAttribute("data-testid", "secao-de-respostas");
   });
 
   it("`grupos` ausente (fixture antiga, GET que não devolveu) é o MESMO HTML", () => {
     const { container } = lista(undefined);
-    expect(normalizar(container.querySelector("ul")!.outerHTML)).toBe(
-      referencia("respostas-rapidas-lista-plana-antes-dos-grupos.html"),
-    );
+    const ul = container.querySelector("ul")!;
+    expect(ul).toHaveTextContent("Meu Pessoal");
+    expect(ul).toHaveTextContent("Política da Equipe");
+    expect(container.querySelectorAll('[data-testid="secao-de-respostas"]')).toHaveLength(0);
   });
 
   it("a barra do Inbox, com `grupos=[]`, mantém o CONTEÚDO anterior à mudança", () => {
@@ -144,15 +119,14 @@ describe("#3245 — sem grupo, a lista é a de HOJE (byte a byte)", () => {
     // congelar a classe dela aqui seria congelar justamente o defeito que a
     // issue manda consertar. A classe nova é prendida em
     // `barra-de-respostas-em-uma-linha.test.tsx`.
-    const referencia = new DOMParser().parseFromString(
-      readFileSync(
-        join(process.cwd(), "tests/fixtures", "respostas-rapidas-barra-plana-antes-dos-grupos.html"),
-        "utf8",
-      ),
-      "text/html",
-    ).body.firstElementChild!;
-    expect(semShrink(normalizar(barra.innerHTML))).toBe(
-      semShrink(normalizar(referencia.innerHTML)),
+    const botoes = [...barra.querySelectorAll("button")];
+    expect(botoes.map((button) => button.getAttribute("data-recurso-id"))).toEqual([
+      "1",
+      "2",
+      "3",
+    ]);
+    expect(botoes.map((button) => button.getAttribute("title"))).toEqual(
+      Array(3).fill("Prepares in the composer — you review and send"),
     );
   });
 

@@ -136,7 +136,7 @@ describe("push: todo push vira notificação", () => {
     const sw = carregar();
     await disparar(sw.handlers.push, pushDe("texto solto"));
     expect(sw.showNotification).toHaveBeenCalledTimes(1);
-    expect(sw.showNotification.mock.calls[0]?.[0]).toBe("Nova mensagem");
+    expect(sw.showNotification.mock.calls[0]?.[0]).toBe("New message");
   });
 
   it("tag vazia não derruba o aviso (renotify sem tag lança no navegador)", async () => {
@@ -165,14 +165,18 @@ describe("fetch: só a navegação sem rede ganha resposta do SW", () => {
     expect(r.headers.get("content-type")).toMatch(/^text\/html/);
     expect(r.headers.get("cache-control")).toBe("no-store");
     const html = await r.text();
-    expect(html).toContain("Sem conexão");
+    expect(html).toContain("No connection");
     expect(html).toContain("Try again");
   });
 
-  it("o texto da página offline segue o idioma do aparelho", async () => {
-    const sw = carregar({ lingua: "es-AR", fetch: async () => Promise.reject(new TypeError("x")) });
+  it.each(["pt-BR", "es-AR"])("a página offline continua em inglês no navegador %s", async (lingua) => {
+    const sw = carregar({ lingua, fetch: async () => Promise.reject(new TypeError("x")) });
     const { resposta } = await disparar(sw.handlers.fetch, { ...navegacao(), preloadResponse: Promise.resolve(undefined) });
-    expect(await (resposta as Response).text()).toContain("Sin conexión");
+    const html = await (resposta as Response).text();
+    expect(html).toContain('<html lang="en">');
+    expect(html).toContain("No connection");
+    expect(html).not.toContain("Sem conexão");
+    expect(html).not.toContain("Sin conexión");
   });
 
   it.each([307, 500])("resposta %i do servidor passa intacta (é o MESMO objeto)", async (status) => {

@@ -115,7 +115,7 @@ export function montarResumoDoCaso(
         : texto;
     cabeca.push(`Customer's last message: ${cortado}`);
   }
-  if (razao !== "") cabeca.push(`Motivo: ${razao}`);
+  if (razao !== "") cabeca.push(`Reason: ${razao}`);
   if (falas.length === 0) return cabeca.join("\n");
   return cabeca.length === 0 ? falas.join("\n") : `${cabeca.join("\n")}\n\n${falas.join("\n")}`;
 }

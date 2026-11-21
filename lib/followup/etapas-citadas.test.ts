@@ -56,9 +56,9 @@ describe("carregaEtapasCitadas", () => {
     const r = await carregaEtapasCitadas(cliente, "org-1", [condicao("c1", [{ field: "lead_stage", op: "eq", value: ID_A }])]);
     expect(pedido.tabela).toBe("crm_stages");
     expect(pedido.filtros).toContainEqual(["organization_id", "org-1"]);
-    expect(r).toEqual({ ok: true, etapas: new Map([[ID_A, { nome: "Pago · Vendas", arquivada: true, isPerda: false, settingsDoFunil: null }]]) });
+    expect(r).toEqual({ ok: true, etapas: new Map([[ID_A, { nome: "Pago · Sales", arquivada: true, isPerda: false, settingsDoFunil: null }]]) });
     if (!r.ok) return;
-    expect(nomesDasEtapas(r.etapas).etapa?.(ID_A)).toBe("Pago · Vendas");
+    expect(nomesDasEtapas(r.etapas).etapa?.(ID_A)).toBe("Pago · Sales");
     expect(nomesDasEtapas(r.etapas).etapa?.(ID_B)).toBeNull();
   });
 

@@ -15,6 +15,6 @@ describe("ChannelLogo", () => {
   it("canal desconhecido ainda desenha um ícone", () => {
     const html = renderToStaticMarkup(createElement(ChannelLogo, { channel: null }));
     expect(html).toContain("<svg");
-    expect(html).toContain('aria-label="Canal"');
+    expect(html).toContain('aria-label="Channel"');
   });
 });

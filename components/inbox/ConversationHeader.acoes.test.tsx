@@ -95,7 +95,7 @@ vi.mock("@/components/inbox/ParticipantesDaConversa", () => ({
   DialogoDeConvite: () => null,
 }));
 vi.mock("@/components/inbox/SnoozeButton", () => ({
-  SnoozeButton: () => <button type="button">Lembrar</button>,
+  SnoozeButton: () => <button type="button">Remind</button>,
 }));
 
 /**

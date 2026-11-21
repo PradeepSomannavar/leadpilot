@@ -115,7 +115,7 @@ describe("o vigia e o motivo do número de pé", () => {
     expect(sincronizou).toHaveBeenCalledOnce();
     const args = sincronizou.mock.calls[0]!;
     expect(args[2]).toMatchObject({ status: "WORKING", detail: "numero_nao_recebe_mensagens" });
-    expect(args[5], "o aviso do defeito sai no idioma da organização").toBe("es");
+    expect(args[5], "unsupported locale falls back to English").toBe("en");
   });
 
   it("⭐ a sonda volta limpa: o motivo que o vigia gravou é limpo", async () => {

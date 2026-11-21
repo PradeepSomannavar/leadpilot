@@ -179,7 +179,7 @@ describe("módulo login_codex ligado — igual a antes", () => {
   it("o passo da chave do onboarding devolve a recusa do miolo e não grava o padrão", async () => {
     onboarding.guardar.mockResolvedValueOnce({ ok: false, motivo: "assinatura_so_pelo_login" });
     const r = await salvarChaveDaIa(formularioDaChave(ASSINATURA));
-    expect(r).toEqual({ ok: false, erro: expect.stringMatching(/login em IA › Credenciais/) });
+    expect(r).toEqual({ ok: false, erro: expect.stringMatching(/login button in AI › Credentials/) });
     expect(onboarding.padrao).not.toHaveBeenCalled();
   });
 });

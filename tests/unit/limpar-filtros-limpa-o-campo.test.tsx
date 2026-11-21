@@ -87,7 +87,7 @@ describe('"Limpar filtros" e o campo de busca', () => {
     // Espera o debounce (250 ms) entregar o termo ao dono do estado.
     await screen.findByText("zzqqxxnaoexiste", {}, { timeout: 2_000 });
 
-    await user.click(screen.getByRole("button", { name: "Clear filters" }));
+    await user.click(screen.getByRole("button", { name: "Limpar filtros" }));
 
     expect(campo, "o termo continuou escrito numa busca que não vale mais").toHaveValue("");
   });

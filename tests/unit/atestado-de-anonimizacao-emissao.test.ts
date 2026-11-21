@@ -133,7 +133,7 @@ describe("a emissão do atestado", () => {
     // controlador. Sem isto, "não contém" seria indistinguível de extração morta.
     expect(texto).toContain("11111111");
     expect(texto).toContain("Loja Exemplo LTDA");
-    expect(texto).toContain("were ANONYMIZED in this organization's systems,");
+    expect(texto.replace(/\s+/g, " ")).toContain("were ANONYMIZED in this organization's systems,");
     // Item 2 do CR: nenhuma citação de lei no arquivo.
     expect(texto).not.toMatch(/LGPD|RGPD|GDPR|art\.|artigo|Lei n/i);
   });

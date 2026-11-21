@@ -448,7 +448,7 @@ describe("crm_schedule_followup", () => {
     expect(res.motivo).toBe("instante_no_passado");
     // O ano corrente na mensagem é o que permite ao modelo somar o prazo.
     expect(res.mensagem).toContain(String(new Date().getUTCFullYear()));
-    expect(res.mensagem.toUpperCase()).toContain("AGORA");
+    expect(res.mensagem.toUpperCase()).toContain("NOW IS");
   });
 
   it("negócio sem cliente vinculado é recusado — não há para quem voltar a falar", async () => {

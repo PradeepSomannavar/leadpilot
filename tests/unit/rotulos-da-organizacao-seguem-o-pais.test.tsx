@@ -41,7 +41,7 @@ const BASE: TenantInput = {
   privacy_policy_url: null,
 };
 
-function tela(country: string | null, locale: "pt-BR" | "es" = "pt-BR") {
+function tela(country: string | null, locale: "en" = "en") {
   render(
     <IdiomaProvider locale={locale}>
       <TenantForm initial={{ ...BASE, country }} />
@@ -72,9 +72,9 @@ describe("os rótulos da organização seguem o perfil do país", () => {
     expect(screen.getByLabelText("CNPJ")).toBeTruthy();
   });
 
-  it("em espanhol os rótulos de Portugal saem traduzidos", () => {
-    tela("PT", "es");
-    expect(screen.getByLabelText("Denominación social")).toBeTruthy();
+  it("Portuguese corporate labels remain English for an English-only interface", () => {
+    tela("PT");
+    expect(screen.getByLabelText("Corporate name")).toBeTruthy();
     expect(screen.getByLabelText("NIPC")).toBeTruthy();
   });
 

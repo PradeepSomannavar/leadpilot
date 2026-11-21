@@ -144,7 +144,7 @@ describe("Pausar todas / Retomar todas", () => {
     render(wrap(<ConnectionsClient wahaConfigured={false} />));
     invalidacoes = vi.spyOn(qc, "invalidateQueries");
 
-    fireEvent.click(screen.getByRole("button", { name: "Pausar todas (3)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Pause all (3)" }));
 
     await waitFor(() =>
       expect(patchMock).toHaveBeenCalledWith("/api/v1/channel-sessions/disabled", {
@@ -154,7 +154,7 @@ describe("Pausar todas / Retomar todas", () => {
     );
     // O ponto da issue: N cliques viraram 1 requisição.
     expect(patchMock).toHaveBeenCalledTimes(1);
-    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith("Feito: 3 canais pausados agora."));
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith("Done: 3 channels paused now."));
     expect(toastError).not.toHaveBeenCalled();
     // Critério 8: um invalidate() só — a chave da lista foi tocada UMA vez.
     await waitFor(() => expect(invalidacoesDaLista()).toBe(1));
@@ -168,13 +168,13 @@ describe("Pausar todas / Retomar todas", () => {
     render(wrap(<ConnectionsClient wahaConfigured={false} />));
     invalidacoes = vi.spyOn(qc, "invalidateQueries");
 
-    fireEvent.click(screen.getByRole("button", { name: "Pausar todas (3)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Pause all (3)" }));
 
     await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith(
-      "Nada mudou: 3 canais já estavam pausados.",
+      "Nothing changed: 3 channels were already paused.",
     ));
     expect(toastError).not.toHaveBeenCalled();
-    expect(toastSuccess).not.toHaveBeenCalledWith("Feito: 3 canais pausados agora.");
+    expect(toastSuccess).not.toHaveBeenCalledWith("Done: 3 channels paused now.");
   });
 
   it("falha parcial: um erro com os ids e NENHUM toast de sucesso", async () => {
@@ -182,10 +182,10 @@ describe("Pausar todas / Retomar todas", () => {
     render(wrap(<ConnectionsClient wahaConfigured={false} />));
     invalidacoes = vi.spyOn(qc, "invalidateQueries");
 
-    fireEvent.click(screen.getByRole("button", { name: "Pausar todas (3)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Pause all (3)" }));
 
     await waitFor(() => expect(toastError).toHaveBeenCalledWith(
-      `Não foi possível pausar 2 canais: ${B}, ${C}. 1 canal pausado agora.`,
+      `We couldn't pause 2 channels: ${B}, ${C}. 1 channel paused now.`,
     ));
     // A asserção que separa "avisou" de "afirmou sucesso total".
     expect(toastSuccess).not.toHaveBeenCalled();
@@ -198,7 +198,7 @@ describe("Pausar todas / Retomar todas", () => {
     render(wrap(<ConnectionsClient wahaConfigured={false} />));
     invalidacoes = vi.spyOn(qc, "invalidateQueries");
 
-    fireEvent.click(screen.getByRole("button", { name: "Pausar todas (3)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Pause all (3)" }));
 
     await waitFor(() =>
       expect(toastError).toHaveBeenCalledWith("We couldn't change the channels' state."),
@@ -212,7 +212,7 @@ describe("Pausar todas / Retomar todas", () => {
     // Ninguém pausado: não há o que retomar.
     listagem.data = [canal(A), canal(B)];
     render(wrap(<ConnectionsClient wahaConfigured={false} />));
-    expect(screen.getByRole("button", { name: "Pausar todas (2)" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Pause all (2)" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Resume all/ })).not.toBeInTheDocument();
     cleanup();
 
@@ -220,7 +220,7 @@ describe("Pausar todas / Retomar todas", () => {
     listagem.data = [canal(A, { metadata: { disabled: true } })];
     render(wrap(<ConnectionsClient wahaConfigured={false} />));
     expect(screen.queryByRole("button", { name: /Pause all/ })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Retomar todas (1)" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Resume all (1)" })).toBeInTheDocument();
   });
 
   it("Retomar todas usa a MESMA rota com disabled false", async () => {
@@ -228,7 +228,7 @@ describe("Pausar todas / Retomar todas", () => {
     patchMock.mockResolvedValue(lote({ disabled: false, pedidos: 1, alterados: 1 }));
     render(wrap(<ConnectionsClient wahaConfigured={false} />));
 
-    fireEvent.click(screen.getByRole("button", { name: "Retomar todas (1)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Resume all (1)" }));
 
     await waitFor(() =>
       expect(patchMock).toHaveBeenCalledWith("/api/v1/channel-sessions/disabled", {
@@ -236,7 +236,7 @@ describe("Pausar todas / Retomar todas", () => {
         ids: [A],
       }),
     );
-    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith("Feito: 1 canal reativado agora."));
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith("Done: 1 channel resumed now."));
     expect(toastError).not.toHaveBeenCalled();
   });
 
@@ -264,7 +264,7 @@ describe("frasesDoLoteDePausa", () => {
         falharam: [],
       }),
     ).toEqual({
-      sucesso: "Feito: 1 canal pausado agora, 1 canal já estava pausado e 1 canal arquivado fica de fora.",
+      sucesso: "Done: 1 channel paused now, 1 channel was already paused and 1 archived channel is left out.",
       erro: null,
     });
   });
@@ -279,7 +279,7 @@ describe("frasesDoLoteDePausa", () => {
         arquivados: 1,
         falharam: [],
       }),
-    ).toEqual({ sucesso: "Nada mudou: 1 canal arquivado fica de fora.", erro: null });
+    ).toEqual({ sucesso: "Nothing changed: 1 archived channel is left out.", erro: null });
   });
 
   it("qualquer id em falharam mata a frase de sucesso", () => {
@@ -292,7 +292,7 @@ describe("frasesDoLoteDePausa", () => {
       falharam: [B],
     });
     expect(frases.sucesso).toBeNull();
-    expect(frases.erro).toBe(`Não foi possível pausar 1 canal: ${B}. 3 canais pausados agora.`);
+    expect(frases.erro).toBe(`We couldn't pause 1 channel: ${B}. 3 channels paused now.`);
   });
 
   it("retomar fala em reativar, e o singular de uma conta só", () => {
@@ -305,7 +305,7 @@ describe("frasesDoLoteDePausa", () => {
         arquivados: 0,
         falharam: [],
       }),
-    ).toEqual({ sucesso: "Feito: 1 canal reativado agora.", erro: null });
+    ).toEqual({ sucesso: "Done: 1 channel resumed now.", erro: null });
     expect(
       frasesDoLoteDePausa({
         disabled: false,
@@ -315,7 +315,7 @@ describe("frasesDoLoteDePausa", () => {
         arquivados: 0,
         falharam: [],
       }).sucesso,
-    ).toBe("Nada mudou: 2 canais já estavam reativados.");
+    ).toBe("Nothing changed: 2 channels were already resumed.");
   });
 
   it("falha sem nada mudado não inventa conta: só os ids que não saíram", () => {
@@ -328,6 +328,6 @@ describe("frasesDoLoteDePausa", () => {
         arquivados: 0,
         falharam: [A, C],
       }),
-    ).toEqual({ sucesso: null, erro: `Não foi possível pausar 2 canais: ${A}, ${C}.` });
+    ).toEqual({ sucesso: null, erro: `We couldn't pause 2 channels: ${A}, ${C}.` });
   });
 });

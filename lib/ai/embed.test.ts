@@ -280,7 +280,7 @@ describe("embedTexts", () => {
     embedManySpy.mockResolvedValue({ embeddings: [vetor(0)], usage: { tokens: 1 } });
 
     await expect(embedTexts(["a", "b"], { organizationId: "org-1" })).rejects.toThrow(
-      /1 vetores para 2 textos/,
+      /1 vectors for 2 texts/,
     );
   });
 

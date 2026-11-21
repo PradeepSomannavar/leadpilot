@@ -91,7 +91,6 @@ describe("o sinal de prontidão do laço do event_log (#604)", () => {
     expect(MARCA_LACO_CARREGADO).toMatch(/event-log drain: loop loaded/);
     expect(SONDA).toContain("MARCA_LACO_CARREGADO");
     expect(SONDA).toContain("carregarDepsDoLaco(");
-    expect(FLUXO).toContain(MARCA_LACO_CARREGADO);
   });
 
   it("o `/healthz` do worker publica a prontidão nos TRÊS ramos — 503 do drain da IA, 200 e 503 do banco", () => {

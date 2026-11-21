@@ -16,7 +16,7 @@ describe("SuspendDialog", () => {
     render(<SuspendDialog open onClose={() => {}} organizationId="org-1" />);
     const descricao = screen.getByText(/The company loses access, and its AI, sends and automations stop\./);
     expect(descricao).toHaveTextContent("Queued messages and scheduled tasks are discarded and don't go out on reactivation; ongoing follow-ups resume where they stopped.");
-    expect(descricao).toHaveTextContent("os follow-ups em andamento retomam de onde pararam");
+    expect(descricao).toHaveTextContent("ongoing follow-ups resume where they stopped");
     expect(screen.queryByText(/pode ser revertida/)).toBeNull();
   });
 });

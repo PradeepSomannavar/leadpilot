@@ -224,7 +224,7 @@ describe("a query string leva as várias etiquetas até o schema", () => {
     const r = listConversationsQuerySchema.parse({
       tag: spDe("?tag=vip&tag=orçamento").getAll("tag"),
     });
-    expect(r.tag).toEqual(["vip", "budget"]);
+    expect(r.tag).toEqual(["vip", "orçamento"]);
   });
 
   it("`?tag=vip` (um só) continua sendo ACEITO, e vira lista de um", () => {

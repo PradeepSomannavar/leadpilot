@@ -49,7 +49,7 @@ describe("vinculoAtivo", () => {
   it('falha de leitura LANÇA — não devolve o `null` de "não há vínculo"', async () => {
     h.erro = { message: "conexão caiu" };
 
-    await expect(vinculoAtivo("u1")).rejects.toThrow(/vínculo ativo/);
+    await expect(vinculoAtivo("u1")).rejects.toThrow(/active membership/);
   });
 
   it("conta sem vínculo continua devolvendo `null` — o caso legítimo não muda", async () => {

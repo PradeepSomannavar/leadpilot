@@ -241,7 +241,7 @@ describe("o count ausente não pode virar 'varri o catálogo inteiro'", () => {
     expect(msg, `afirmou um tamanho que ninguém mediu: ${msg}`).not.toMatch(/null/i);
     // E, na dúvida, DECLARA a dúvida — ficar em silêncio não é o conserto.
     expect(msg, `não declarou que o tamanho do catálogo é desconhecido: ${msg}`).toMatch(
-      /não informou|não sei|desconhecid/i,
+      /didn't report|I don't know|unknown/i,
     );
   });
 

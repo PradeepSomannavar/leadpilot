@@ -76,9 +76,9 @@ describe("painel do inbox — leads recentes dizem funil, etapa e status traduzi
 
     const um = await screen.findByTestId("inbox-lead-l-1");
     const dois = screen.getByTestId("inbox-lead-l-2");
-    expect(um.textContent).toContain("GMN Advogados · Novo");
+    expect(um.textContent).toContain("GMN Advogados · New");
     expect(um.textContent).toContain("Open");
-    expect(dois.textContent).toContain("Padrão · Qualificação");
+    expect(dois.textContent).toContain("Default · Qualificação");
     expect(dois.textContent).toContain("Won");
     expect(`${um.textContent}${dois.textContent}`).not.toMatch(/\b(open|won)\b/);
   });
@@ -100,7 +100,7 @@ describe("painel do inbox — leads recentes dizem funil, etapa e status traduzi
     const linha = (await screen.findByTestId("inbox-lead-l-1")).querySelector<HTMLElement>(
       "[title]",
     );
-    expect(linha?.title).toBe(`${longo} · Proposta enviada`);
+    expect(linha?.title).toBe(`${longo} · Sent proposal`);
     expect(linha?.className).toContain("line-clamp-2");
     expect(linha?.className).not.toContain("truncate");
   });
@@ -137,7 +137,7 @@ describe("painel do inbox — leads recentes dizem funil, etapa e status traduzi
     renderPainel();
 
     const linha = await screen.findByTestId("inbox-lead-unico");
-    expect(linha.textContent).toContain("GMN Advogados · Novo");
+    expect(linha.textContent).toContain("GMN Advogados · New");
     expect(linha.textContent).toContain("Lost");
     expect(linha.textContent).not.toMatch(/\blost\b/);
   });

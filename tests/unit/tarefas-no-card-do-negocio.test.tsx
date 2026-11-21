@@ -128,8 +128,8 @@ describe("TarefasDoNegocio — a seção Tarefas do dossiê", () => {
     render(<TarefasDoNegocio leadId="l-1" contactId="c-1" podeEditar aberto />);
 
     const cabecalho = screen.getByRole("heading", { name: /Tasks/ });
-    expect(cabecalho.textContent).toContain("2 abertas");
-    expect(cabecalho.textContent).toContain("1 atrasada");
+    expect(cabecalho.textContent).toContain("2 open");
+    expect(cabecalho.textContent).toContain("1 overdue");
   });
 
   it("quem só lê (viewer) vê as tarefas mas não o botão de criar", () => {
@@ -165,11 +165,11 @@ describe("TarefasNoCard — o selo do card no quadro", () => {
 
   it("⭐ diz quantas estão abertas e quantas venceram, por extenso para o leitor de tela", () => {
     render(<TarefasNoCard tarefas={{ abertas: 3, atrasadas: 1 }} />);
-    expect(screen.getByRole("img", { name: "3 tarefas abertas · 1 atrasada" })).toBeTruthy();
+    expect(screen.getByRole("img", { name: "3 open tasks · 1 overdue" })).toBeTruthy();
   });
 
   it("sem atraso, não menciona atraso", () => {
     render(<TarefasNoCard tarefas={{ abertas: 1, atrasadas: 0 }} />);
-    expect(screen.getByRole("img", { name: "1 tarefa aberta" })).toBeTruthy();
+    expect(screen.getByRole("img", { name: "1 open task" })).toBeTruthy();
   });
 });

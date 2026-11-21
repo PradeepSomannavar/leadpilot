@@ -137,12 +137,12 @@ describe("a ferramenta distingue os dois parâmetros", () => {
   it("⭐ contact_id diz que é a PESSOA, e cita o campo do contexto do turno", () => {
     const d = shape.contact_id?.description ?? "";
     expect(d, "contact_id não tem descrição: o modelo escolhe entre os dois no escuro").not.toBe("");
-    expect(/pessoa|contato/i.test(d)).toBe(true);
+    expect(d).toMatch(/person|contact/i);
   });
 
   it("⭐ lead_id diz que é o NEGÓCIO do funil, não a pessoa", () => {
     const d = shape.lead_id?.description ?? "";
     expect(d, "lead_id não tem descrição").not.toBe("");
-    expect(/negóci|funil|oportunidade/i.test(d)).toBe(true);
+    expect(d).toMatch(/deal|pipeline|opportunity/i);
   });
 });

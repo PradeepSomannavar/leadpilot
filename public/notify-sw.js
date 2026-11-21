@@ -13,7 +13,7 @@
 
 /* Os avisos que a própria página também mostra quando está aberta (mesma tag). */
 const PREFIXOS_COM_AVISO_LOCAL = ["msg", "lead-assigned", "lead-won", "lead-lost", "mention"];
-const PADRAO = { title: "Nova mensagem", body: "", tag: "msg", href: "/app/inbox", icon: "" };
+const PADRAO = { title: "New message", body: "", tag: "msg", href: "/app/inbox", icon: "" };
 
 function janelaDoApp(cliente) {
   try {
@@ -173,16 +173,6 @@ self.addEventListener("notificationclick", (event) => {
  * alcança o SW. Nenhum nome de marca, contato ou mensagem.
  */
 const TEXTOS_OFFLINE = {
-  pt: {
-    titulo: "Sem conexão",
-    texto: "Não foi possível abrir agora. Confira a internet e toque em Tentar de novo.",
-    botao: "Tentar de novo",
-  },
-  es: {
-    titulo: "Sin conexión",
-    texto: "No fue posible abrir ahora. Revisa la conexión a internet y toca Intentar de nuevo.",
-    botao: "Intentar de nuevo",
-  },
   en: {
     titulo: "No connection",
     texto: "This page couldn't open right now. Check your internet and tap Try again.",
@@ -191,8 +181,7 @@ const TEXTOS_OFFLINE = {
 };
 
 function paginaOffline() {
-  const pedida = String((self.navigator && self.navigator.language) || "").slice(0, 2).toLowerCase();
-  const lingua = TEXTOS_OFFLINE[pedida] ? pedida : "pt";
+  const lingua = "en";
   const t = TEXTOS_OFFLINE[lingua];
   const html = `<!doctype html>
 <html lang="${lingua}">

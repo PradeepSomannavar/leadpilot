@@ -42,9 +42,9 @@ afterEach(cleanup);
 
 describe("as situações, em frases", () => {
   it.each([
-    [{ estado: "trial" as const, trial_ate: "2026-10-20T12:00:00Z", assinaturas_vivas: 1 }, /^Teste grátis até \d{2}\/\d{2}\/\d{4} · 1ª cobrança agendada$/],
-    [{ estado: "em_atraso" as const, vencida_desde: "2026-10-05T12:00:00Z" }, /^Em atraso desde \d{2}\/\d{2}\/\d{4}$/],
-    [{ cancela_no_fim: true }, /^Cancelada, acesso até \d{2}\/\d{2}\/\d{4}$/],
+    [{ estado: "trial" as const, trial_ate: "2026-10-20T12:00:00Z", assinaturas_vivas: 1 }, /^Free trial until 10\/20\/26 · 1st charge scheduled$/],
+    [{ estado: "em_atraso" as const, vencida_desde: "2026-10-05T12:00:00Z" }, /^Overdue since 10\/5\/26$/],
+    [{ cancela_no_fim: true }, /^Canceled, access until 11\/1\/26$/],
   ])("%j", (a, frase) => {
     render(<PainelDaAssinatura dados={painel(a)} idioma="en" />);
     expect(screen.getByText(frase)).toBeTruthy();
@@ -52,7 +52,7 @@ describe("as situações, em frases", () => {
 
   it("o plano agendado aparece com a data em que vale", () => {
     render(<PainelDaAssinatura dados={painel({ plano_agendado: { id: "plano-b", nome: "Professional" } })} idioma="en" />);
-    expect(screen.getByText(/Novo plano a partir de \d{2}\/\d{2}\/\d{4}: Profissional/)).toBeTruthy();
+    expect(screen.getByText("New plan starting 11/1/26: Professional")).toBeTruthy();
   });
 });
 
@@ -139,7 +139,7 @@ describe("AcoesDaAssinatura", () => {
     await u.click(screen.getByRole("button", { name: "Change plan" }));
     await u.selectOptions(screen.getByLabelText("New plan"), "plano-b");
     await u.click(screen.getByRole("button", { name: "Confirm change" }));
-    expect((await screen.findByRole("status")).textContent).toMatch(/O novo plano vale a partir de \d{2}\/\d{2}/);
+    expect((await screen.findByRole("status")).textContent).toBe("The new plan applies from 11/01.");
     expect(h.post).toHaveBeenCalledWith("/api/v1/cobranca/assinatura/plano", { plano_id: "plano-b" });
   });
 
@@ -150,7 +150,7 @@ describe("AcoesDaAssinatura", () => {
     await u.click(screen.getByRole("button", { name: "Cancel subscription" }));
     expect(h.post).not.toHaveBeenCalled();
     await u.click(screen.getByRole("button", { name: "Confirm cancellation" }));
-    expect((await screen.findByRole("status")).textContent).toMatch(/Você mantém o acesso até \d{2}\/\d{2}/);
+    expect((await screen.findByRole("status")).textContent).toBe("You keep access until 11/01.");
   });
 
   it("voltou do checkout: relê uma vez e dá o recado, sem repetir a frase do painel", async () => {

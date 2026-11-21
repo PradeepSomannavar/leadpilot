@@ -38,6 +38,7 @@ export interface DestinoDaPaleta {
   href: string;
   label: string;
   description: string;
+  termosDeBusca?: readonly string[];
   /** Id do grupo; a ordem e o rótulo vêm de `grupos`. */
   group: string;
   icon: PhosphorIcon;
@@ -157,6 +158,7 @@ function Resultados({
       const casaCategoria = categoriaAtiva === "todos" || d.group === categoriaAtiva;
       if (!casaCategoria) return false;
       if (!termo) return true;
+      if (d.termosDeBusca?.some((alias) => normalizar(alias).includes(termo))) return true;
       return normalizar(`${d.label} ${d.description} ${rotuloGrupo.get(d.group) ?? ""}`).includes(
         termo,
       );

@@ -50,9 +50,9 @@ describe("a etapa de perda sem motivo vira AÇÃO para o humano, não incidente"
     });
 
     expect(aviso).not.toBeNull();
-    expect(aviso!.title.toLowerCase()).toContain("perdido");
-    expect(aviso!.title.toLowerCase()).toContain("motivo");
-    expect(aviso!.body).toContain("informe o motivo");
+    expect(aviso!.title.toLowerCase()).toContain("deal as lost");
+    expect(aviso!.title.toLowerCase()).toContain("reason");
+    expect(aviso!.body).toContain("requires a reason");
   });
 
   it("a instrução leva à ação que PERGUNTA o motivo — não ao arrasto, que devolve o card", () => {
@@ -133,7 +133,7 @@ describe("a etapa de perda sem motivo vira AÇÃO para o humano, não incidente"
       etapaDoFunil: "Cancelado pelo paciente",
     });
     expect(aviso!.body).toContain("Cancelado pelo paciente");
-    expect(aviso!.body).not.toContain("lost");
+    expect(aviso!.body).not.toContain('"lost"');
   });
 });
 

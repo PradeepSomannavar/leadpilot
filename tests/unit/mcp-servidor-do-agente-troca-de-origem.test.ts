@@ -141,7 +141,7 @@ describe("servidor novo: o DCR registra o endereço de retorno DESTE servidor", 
     expect(registros).toEqual([
       {
         redirectUri: expect.stringMatching(new RegExp(`/api/v1/mcp-oauth/callback/${ID_NOVO}$`)),
-        nomeDoCliente: "Marca — Clínica Sorriso",
+      nomeDoCliente: "Branding — Clínica Sorriso",
       },
     ]);
     expect(r.ok && r.data.redirectUri).toBe(registros[0]!.redirectUri);

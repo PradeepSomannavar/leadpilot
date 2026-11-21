@@ -93,8 +93,8 @@ describe("#4312 — o aviso do negócio aberto no diálogo de Transferir", () =>
     await escolherAna();
 
     const aviso = await screen.findByTestId("aviso-negocio-fica");
-    expect(aviso).toHaveTextContent("O negócio aberto deste contato continua com Ana Lima");
-    expect(aviso).toHaveTextContent("a conversa vai sem ele");
+    expect(aviso).toHaveTextContent("This contact's open deal stays with Ana Lima");
+    expect(aviso).toHaveTextContent("the conversation goes without it");
     // O outro aviso do negócio não aparece: uma resposta só.
     expect(screen.queryByTestId("aviso-negocio-acompanha")).toBeNull();
   });
@@ -105,7 +105,7 @@ describe("#4312 — o aviso do negócio aberto no diálogo de Transferir", () =>
     await escolherAna();
 
     const aviso = await screen.findByTestId("aviso-negocio-fica");
-    expect(aviso).toHaveTextContent("continua com você");
+    expect(aviso).toHaveTextContent("stays with you");
   });
 
   it("card sem responsável: o aviso não inventa um 'outro atendente' (prova de tela do #4530, 2c)", async () => {

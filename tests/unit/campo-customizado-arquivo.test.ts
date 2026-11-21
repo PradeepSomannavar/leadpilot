@@ -293,7 +293,7 @@ describe("ArquivosNoCard", () => {
 
     expect(screen.getByTestId("arquivos-do-campo-documentos")).toHaveTextContent("1");
     expect(screen.queryByText("contrato.pdf")).toBeNull();
-    expect(screen.getByRole("link", { name: "Abrir arquivo: voucher.pdf" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Open file: voucher.pdf" })).toHaveAttribute(
       "href",
       caminhoDaMidiaDoAnexo(NEGOCIO, ANEXO_2),
     );

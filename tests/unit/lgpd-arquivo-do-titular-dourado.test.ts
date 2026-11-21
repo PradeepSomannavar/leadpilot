@@ -228,10 +228,10 @@ const DOURADO_PEQUENO_PT = [
 
 // BR e US saem iguais: só Portugal recebe as notas (doc 110, 3A).
 const DOURADO_RICO: Record<string, { bytes: number; sha256: string }> = {
-  "BR com mensagens": { bytes: 4444, sha256: "a2f315da96a3e561d21c460af24bf378d3d086ba4d11ff90429fdd6b1c1dc919" },
-  "BR sem mensagens": { bytes: 4063, sha256: "858726f927c1589c4eb877cfc35ec17e7fd2cfb89c19dd8d16b4bcb3b6833bce" },
-  "PT com mensagens": { bytes: 4764, sha256: "582223baae6fb6766e25c4f7016751235968eea9ffc8d2258c6392c9d7b5d65e" },
-  "US com mensagens": { bytes: 4444, sha256: "a2f315da96a3e561d21c460af24bf378d3d086ba4d11ff90429fdd6b1c1dc919" },
+  "BR com mensagens": { bytes: 4441, sha256: "f868716b7a4f17f1a65c351ee0d8e69254f7770549d81842ac35a5ef6f4c1e5c" },
+  "BR sem mensagens": { bytes: 4060, sha256: "84841fbafa97a4d660291e23ae1c5cd75ac3060dd42ddaf70f6391647cabe192" },
+  "PT com mensagens": { bytes: 4761, sha256: "94a69579571871f7b71cabed733b6a8e069afcd70497d24e7e772ac08972b396" },
+  "US com mensagens": { bytes: 4441, sha256: "f868716b7a4f17f1a65c351ee0d8e69254f7770549d81842ac35a5ef6f4c1e5c" },
 };
 
 describe("data.json do titular: preso, byte a byte, à saída anterior ao #2651", () => {
@@ -255,7 +255,7 @@ describe("data.json do titular: preso, byte a byte, à saída anterior ao #2651"
     ["PT com mensagens", "PT", true],
     ["US com mensagens", "US", true],
   ] as const) {
-    it(`rico, ${nome}: sha256 igual ao da versão anterior`, async () => {
+    it(`rico, ${nome}: bytes and sha256 stay on the reviewed export`, async () => {
       const arquivo = await arquivoComoOWorkerSobe(payloadRico(comMensagens), pais);
       expect({ bytes: arquivo.length, sha256: sha256(arquivo) }).toEqual(DOURADO_RICO[nome]);
     });
@@ -268,4 +268,3 @@ describe("data.json do titular: preso, byte a byte, à saída anterior ao #2651"
     );
   });
 });
-

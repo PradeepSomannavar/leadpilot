@@ -258,13 +258,13 @@ describe("aplicaAvisoDeAgendamento", () => {
     expect(mundo.enviadas).toHaveLength(1);
     const corpo = mundo.enviadas[0]!;
     expect(corpo).toContain("new appointment");
-    expect(corpo).toContain("Cliente: Maria");
+    expect(corpo).toContain("Client: Maria");
     expect(corpo).not.toContain("Souza");
-    expect(corpo).toContain("Serviço: Limpeza");
+    expect(corpo).toContain("Service: Limpeza");
     // 13:30 UTC = 10:30 em São Paulo.
     expect(corpo).toContain("10:30");
-    expect(corpo).toContain("Profissional: Ana");
-    expect(corpo).toContain("Origem: IA");
+    expect(corpo).toContain("Professional: Ana");
+    expect(corpo).toContain("Source: AI");
     expect(mundo.auditadas).toEqual(["agenda.aviso_whatsapp_enviado"]);
   });
 
@@ -273,7 +273,7 @@ describe("aplicaAvisoDeAgendamento", () => {
       deps(TARDE),
       evento("appointment.rescheduled", "ev1", TARDE, { autor: "google" }),
     );
-    expect(mundo.enviadas[0]).toContain("Origem: Google Agenda");
+    expect(mundo.enviadas[0]).toContain("Source: Google Calendar");
     expect(mundo.enviadas[0]).toContain("appointment rescheduled");
   });
 

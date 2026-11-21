@@ -136,12 +136,12 @@ describe("faixa da Inbox — quebra em vez de esconder aba (#2745)", () => {
       "archived",
     ]);
     expect(screen.getAllByRole("tab").map((a) => a.textContent?.replace(/\s+/g, ""))).toEqual([
-      "Automático12",
-      "Fila47",
-      "Minhas8",
-      "Todas130",
-      "Fechadas25",
-      "Arquivadas9",
+      "Automatic12",
+      "Queue47",
+      "Mine8",
+      "All130",
+      "Closed25",
+      "Archived9",
     ]);
   });
 });

@@ -685,8 +685,8 @@ describe("o gate na cadeia", () => {
     const v = concessaoSemLastroGate.evaluate(baseCtx({ body: "Seu reembolso foi aprovado.", lastroComercial: l }));
     if (v.pass) throw new Error("devia vetar");
     expect(v.detail).toEqual({ sem_lastro: "termo:aprovacao" });
-    expect(v.reason).toContain("Reescreva sem repetir aprovação, nem para negar.");
-    expect(v.reason).toContain("diga que não encontrou esse registro");
+    expect(v.reason).toContain("Rewrite without repeating aprovação, not even to deny it.");
+    expect(v.reason).toContain("say you didn't find that record");
   });
 
   it("não é veto irrevogável — a correção do turno mudo pode pedir outra tentativa", () => {

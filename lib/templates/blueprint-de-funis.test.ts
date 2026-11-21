@@ -239,7 +239,7 @@ describe("nomeDeCopia — import nunca sobrescreve", () => {
 
 describe("funilJaAplicado — reaplicar não duplica", () => {
   const etapas = [
-    { nome: "New", cor: "#22C55E", is_won: false, is_lost: false },
+    { nome: "Novo", cor: "#22C55E", is_won: false, is_lost: false },
     { nome: "Won", cor: null, is_won: true, is_lost: false },
   ];
   const item = { nome: "Clínica", descricao: null, etapas };

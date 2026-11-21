@@ -157,7 +157,7 @@ describe("a mensagem diz QUAL campo e QUAL número", () => {
       t,
     );
     expect(texto).toContain("3");
-    expect(texto.toLowerCase()).toContain("exemplo");
+    expect(texto.toLowerCase()).toContain("no example");
   });
 
   it("a tradução recebida é a que sai — a chave é o texto em português", () => {

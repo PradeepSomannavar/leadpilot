@@ -98,7 +98,7 @@ describe("o que a tela EXPLICA", () => {
 
   it("organização sem nenhum funil recebe instrução, não uma lista vazia", () => {
     render(<FunisDoAgente funis={[]} value={[]} onChange={() => {}} />);
-    expect(screen.getByText(/Create one in Pipelines to enable the assistant\./i)).toBeInTheDocument();
+    expect(screen.getByText(/Create one in Deal boards to enable the assistant\./i)).toBeInTheDocument();
   });
 });
 
@@ -110,7 +110,7 @@ describe("linguagem", () => {
       <FunisDoAgente funis={TODOS} value={[ANDREA.id]} onChange={() => {}} />,
     );
     const texto = container.textContent ?? "";
-    for (const proibida of ["escopo", "pipeline_ids", "pipeline", "uuid", "array", "permission"]) {
+    for (const proibida of ["escopo", "pipeline_ids", "uuid", "array", "permission"]) {
       expect(texto.toLowerCase(), `a palavra "${proibida}" vazou para a tela`).not.toContain(
         proibida,
       );
@@ -120,7 +120,7 @@ describe("linguagem", () => {
   it("o texto principal diz o que ACONTECE, não o nome do campo", () => {
     const { container } = render(<FunisDoAgente funis={TODOS} value={[]} onChange={() => {}} />);
     const texto = container.textContent ?? "";
-    expect(texto).toMatch(/It talks with any client, but only moves, edits, or closes deals in the pipelines checked here\./i);
+    expect(texto).toMatch(/It can talk to any customer, but only move, edit, or close deals on the boards you select\./i);
   });
 });
 

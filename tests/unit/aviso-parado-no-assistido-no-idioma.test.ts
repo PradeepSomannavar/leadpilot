@@ -57,7 +57,7 @@ describe("aviso de automação parada no assistido", () => {
     expect(lidos).toContainEqual(["organizations.id", ORG]);
     expect(inseridos[0]!.title).toBe("Automation waiting for approval to talk to the customer");
     expect(String(inseridos[0]!.body)).toContain('"Proposta $& "{acoes}""');
-    expect(String(inseridos[0]!.body)).toContain("(WhatsApp, correo, mensaje de la IA, secuencia, Avisar a otro sistema (webhook), decisión de la IA)");
+    expect(String(inseridos[0]!.body)).toContain("(WhatsApp, email, AI message, sequence, Notify another system (webhook), AI decision)");
     expect(texto()).not.toMatch(PORTUGUES);
   });
 
@@ -65,7 +65,7 @@ describe("aviso de automação parada no assistido", () => {
     await avisarAcoesParadas(admin(null), { ...entrada, ruleName: "Sent proposal", tipos: ["send_email"] });
     expect(inseridos[0]!.title).toBe("Automation waiting for approval to talk to the customer");
     expect(inseridos[0]!.body).toBe(
-      'An AI action in assisted mode triggered the automation "Proposta enviada", and what talks to the customer was held (e-mail). The rest of the automation already ran. Send it if you want the message to go out; mark it as resolved to dismiss.',
+      'An AI action in assisted mode triggered the automation "Sent proposal", and what talks to the customer was held (email). The rest of the automation already ran. Send it if you want the message to go out; mark it as resolved to dismiss.',
     );
   });
 });
@@ -74,7 +74,7 @@ describe("aviso de sequência parada no assistido", () => {
   it.each([1, 3])("organização em espanhol, %i sequência(s): tudo em espanhol", async (quantas) => {
     await avisarSequenciaParada(admin("es"), { organizationId: ORG, leadId: "lead-1", quantas });
     expect(inseridos[0]!.title).toBe("Sequence waiting for approval to talk to the customer");
-    expect(String(inseridos[0]!.body)).toContain(quantas === 1 ? "una secuencia" : "3 secuencias");
+    expect(String(inseridos[0]!.body)).toContain(quantas === 1 ? "a follow-up sequence, and" : "3 follow-up sequences, and");
     expect(texto()).not.toMatch(PORTUGUES);
     expect(texto()).not.toContain("{quantas}");
   });

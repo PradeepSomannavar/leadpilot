@@ -24,6 +24,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { tabToFilter } from "@/components/inbox/InboxLayout";
+import { traduzir } from "@/lib/i18n/dicionario";
 
 const raiz = process.cwd();
 const fonte = (rel: string) => readFileSync(join(raiz, rel), "utf8");
@@ -83,7 +84,7 @@ describe("aba Arquivadas — filtro da lista", () => {
 describe("aba Arquivadas — rótulo e badge", () => {
   it("tem rótulo próprio em pt-BR e no tipo de aba", () => {
     const filtros = fonte("components/inbox/InboxFilters.tsx");
-    expect(filtros).toContain('{ value: "archived", label: "Arquivadas" }');
+    expect(filtros).toContain('{ value: "archived", label: "Archived" }');
     expect(filtros).toContain('"archived"');
   });
 
@@ -109,19 +110,14 @@ describe("contagem de arquivadas", () => {
 describe("o botão de arquivar", () => {
   it("oferece arquivar com confirmação e some quando já está arquivada", () => {
     const header = fonte("components/inbox/ConversationHeader.tsx");
-    expect(header).toContain('t("Arquivar")');
-    expect(header).toContain('t("Arquivar esta conversa?")');
+    expect(header).toContain('t("Archive")');
+    expect(header).toContain('t("Archive this conversation?")');
     expect(header).toMatch(/status !== "archived"/);
   });
 
   it("as strings do botão existem no dicionário (pt-BR e es)", () => {
-    const dic = fonte("lib/i18n/dicionario.ts");
-    // `"Arquivar"` já existia no dicionário, e sem aspas: a chave é um
-    // identificador válido. Com aspas obrigatórias o teste reprovava o
-    // dicionário CERTO — o que se mede aqui é a chave existir, não como ela foi
-    // escrita.
-    expect(dic).toMatch(/(?:"Arquivar"|Arquivar):\s*\{\s*es:/);
-    expect(dic).toMatch(/Arquivadas:\s*\{\s*es:/);
-    expect(dic).toMatch(/"Arquivar esta conversa\?":\s*\{\s*es:/);
+    expect(traduzir("Arquivar")).toBe("Archive");
+    expect(traduzir("Arquivadas")).toBe("Archived");
+    expect(traduzir("Arquivar esta conversa?")).toBe("Archive this conversation?");
   });
 });

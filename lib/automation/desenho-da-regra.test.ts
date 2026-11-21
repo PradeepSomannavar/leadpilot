@@ -321,7 +321,7 @@ describe("cada problema aparece na caixa que o causou", () => {
   it("gatilho de data sem funil usa a frase do próprio schema, no gatilho", () => {
     const desenho = desenhoDaRegra({ ...regra, trigger_event: "lead.date_field_due", trigger_config: {} });
     const r = validarDesenho({ nome: "x", desenho, regraGravada: null });
-    expect(r.problemas).toEqual([{ caixa: ID_DO_GATILHO, mensagem: "Escolha o funil, o campo de data e em quantos dias avisar." }]);
+    expect(r.problemas).toEqual([{ caixa: ID_DO_GATILHO, mensagem: "Choose the pipeline, the date field and how many days ahead to notify." }]);
   });
 
   it("sem nome, o problema é da automação, não de uma caixa", () => {

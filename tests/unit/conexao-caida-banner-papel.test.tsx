@@ -28,7 +28,7 @@ function view(role: Role, locale: "pt-BR" | "es", who = baseUser, caidas: Conexa
 }
 const copy = {
   "pt-BR": { qr: "Scan the QR code", connections: "View connections", help: "Ask an administrator to review the WhatsApp connection.", outage: "no messages come in or go out." },
-  es: { qr: "Escanear el QR", connections: "Ver conexiones", help: "Pide a quien administra que revise la conexión de WhatsApp.", outage: "ningún mensaje entra ni sale." },
+  es: { qr: "Scan the QR code", connections: "View connections", help: "Ask an administrator to review the WhatsApp connection.", outage: "no messages come in or go out." },
 };
 
 describe.each(["pt-BR", "es"] as const)("alerta de conexão em %s", locale => {

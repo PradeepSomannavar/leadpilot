@@ -28,11 +28,11 @@ import { precoParaCentavos } from "@/lib/schemas/produtos";
  * lados, então as formas novas entram sem acento.
  */
 const COLUNAS: Record<string, readonly string[]> = {
-  codigo: ["codigo", "código", "sku", "ref", "referencia", "referência", "cod"],
-  nome: ["nome", "produto", "descricao", "descrição", "titulo", "título", "item", "nombre", "producto", "descripcion", "articulo"],
-  preco: ["preco", "preço", "valor", "preco de venda", "preço de venda", "sale price", "venda", "precio", "precio de venta", "venta"],
-  custo: ["custo", "preco de custo", "preço de custo", "cost price", "compra", "costo", "coste", "precio de costo", "precio de coste"],
-  marca: ["marca", "fabricante"],
+  codigo: ["codigo", "código", "code", "sku", "ref", "referencia", "referência", "reference", "cod"],
+  nome: ["nome", "produto", "descricao", "descrição", "description", "titulo", "título", "title", "item", "nombre", "producto", "descripcion", "descripción", "articulo", "artículo"],
+  preco: ["preco", "preço", "price", "valor", "preco de venda", "preço de venda", "sale price", "venda", "precio", "precio de venta", "venta"],
+  custo: ["custo", "preco de custo", "preço de custo", "cost price", "purchase", "compra", "costo", "coste", "precio de costo", "precio de coste"],
+  marca: ["marca", "brand", "branding", "fabricante"],
   categoria: ["categoria", "tipo", "departamento"],
   capacidade: ["capacidade", "armazenamento", "capacidad", "almacenamiento"],
   quantidade: ["quantidade", "estoque", "qtd", "qtde", "qty", "cantidad", "existencias", "stock"],

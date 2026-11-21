@@ -40,24 +40,24 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_SENTIMENT_THRESHOLD, SENTIMENT_SYSTEM_PROMPT } from "@/lib/ai/prompts/sentiment";
 
 /** Medidas na issue: uma que NÃO pode cair na passagem, uma que DEVE cair. */
-const ANCORAS_DE_RELATO = ["Fui bloqueado na Uber"];
-const ANCORAS_DE_HOSTILIDADE = ["isso é um absurdo"];
+const ANCORAS_DE_RELATO = ["I got blocked on Uber"];
+const ANCORAS_DE_HOSTILIDADE = ["this is absurd"];
 
 /** O vocabulário de quem está brigando com o ATENDIMENTO (não com o assunto). */
 const HOSTILIDADE = [
-  "hostilidade",
-  "ameaça",
-  "xingamento",
-  "pedido agressivo",
-  "falar com uma pessoa",
-  "cobrança fechada",
+  "hostility",
+  "threat",
+  "swearing",
+  "aggressive demand",
+  "talk to a person",
+  "chargeback",
 ];
 
 /** O vocabulário de quem só conta o problema que o trouxe até aqui. */
-const RELATO = ["relat", "descrev", "problema que o trouxe"];
+const RELATO = ["description of the problem", "problem the person has"];
 
 /** Presunções de nicho que a issue apontou — nenhuma pode sobrar. */
-const PRESUNCOES = ["e-commerce", "produto/entrega", "decepcão com produto"];
+const PRESUNCOES = ["e-commerce", "product/delivery", "disappointment with a product"];
 
 interface Faixa {
   de: number;
@@ -107,7 +107,7 @@ describe("a régua mede hostilidade com o atendimento, não o assunto da mensage
     }
     // E ele precisa dizer do que se trata: atendimento de quem conversa com a
     // equipe, em qualquer nicho.
-    expect(SENTIMENT_SYSTEM_PROMPT).toContain("atendimento");
+    expect(SENTIMENT_SYSTEM_PROMPT).toContain("support team");
   });
 
   it("a frase do relato está numa faixa que NÃO aciona a passagem", () => {

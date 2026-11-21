@@ -45,19 +45,29 @@ const DIAS_A_FRENTE_PADRAO = 7;
 const OPCOES_FALADAS = 3;
 
 const MESES = [
-  "janeiro",
-  "fevereiro",
-  "março",
-  "abril",
-  "maio",
-  "junho",
-  "julho",
-  "agosto",
-  "setembro",
-  "outubro",
-  "novembro",
-  "dezembro",
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
 ] as const;
+
+const DIAS_FALADOS: Readonly<Record<string, string>> = {
+  domingo: "Sunday",
+  "segunda-feira": "Monday",
+  "terça-feira": "Tuesday",
+  "quarta-feira": "Wednesday",
+  "quinta-feira": "Thursday",
+  "sexta-feira": "Friday",
+  sábado: "Saturday",
+};
 
 /**
  * O contrato que o bridge consome. Tudo devolve TEXTO pronto para o modelo
@@ -114,16 +124,15 @@ export interface ContextoDaAgendaNaVoz {
 
 // ─── fala ────────────────────────────────────────────────────────────────────
 
-/** "segunda-feira 10/11 às 14:00" → "segunda-feira, 10 de novembro, às 14 horas". */
+/** "segunda-feira 10/11 às 14:00" → "Monday, November 10, at 2 PM". */
 export function falarQuando(quando: string): string {
   const m = /^(\S+) (\d{2})\/(\d{2}) às (\d{2}):(\d{2})$/.exec(quando.trim());
   if (!m) return quando.trim();
-  const [, diaDaSemana, dia, mes, hora, minuto] = m;
-  const horaFalada = minuto === "00" ? `${Number(hora)} horas` : `${Number(hora)} e ${Number(minuto)}`;
-  return `${diaDaSemana}, ${Number(dia)} ${MESES[Number(mes) - 1] ?? ""}, at ${horaFalada}`.replace(
-    "de ,",
-    "de",
-  );
+  const [, diaDaSemana = "", dia, mes, hora, minuto] = m;
+  const mesFalado = MESES[Number(mes) - 1];
+  if (!mesFalado) return quando.trim();
+  const horaFalada = `${Number(hora) % 12 || 12}${minuto === "00" ? "" : `:${minuto}`} ${Number(hora) < 12 ? "AM" : "PM"}`;
+  return `${DIAS_FALADOS[diaDaSemana] ?? diaDaSemana}, ${mesFalado} ${Number(dia)}, at ${horaFalada}`;
 }
 
 /** A hora de um `quando` — "14:00". Vazia quando o rótulo não é o esperado. */
@@ -156,7 +165,7 @@ function duasFrases(texto: string): string {
 function juntarFalado(itens: string[]): string {
   if (itens.length === 0) return "";
   if (itens.length === 1) return itens[0]!;
-  return `${itens.slice(0, -1).join(", ")} e ${itens.at(-1)!}`;
+  return `${itens.slice(0, -1).join(", ")} and ${itens.at(-1)!}`;
 }
 
 function textoDe(valor: unknown): string {
@@ -270,7 +279,7 @@ export function montarAgendaDaVoz(entrada: ContextoDaAgendaNaVoz): AgendaDaVoz {
       .slice(0, 2)
       .map((h) => falarQuando(h.quando));
     if (opcoes.length === 0) return "";
-    return ` Tenho ${juntarFalado(opcoes)}.`;
+    return ` I have ${juntarFalado(opcoes)}.`;
   }
 
   async function compromissosFuturos(): Promise<CompromissoFalado[]> {
@@ -305,7 +314,7 @@ export function montarAgendaDaVoz(entrada: ContextoDaAgendaNaVoz): AgendaDaVoz {
         .slice(0, OPCOES_FALADAS)
         .map((t) =>
           t.duracao_minutos
-            ? `${t.nome}, ${t.duracao_minutos} minutos`
+            ? `${t.nome}, ${t.duracao_minutos} ${t.duracao_minutos === 1 ? "minute" : "minutes"}`
             : t.nome,
         );
       return duasFrases(`The services are: ${juntarFalado(falados)}. Which one do you want?`);
@@ -464,7 +473,7 @@ export function montarAgendaDaVoz(entrada: ContextoDaAgendaNaVoz): AgendaDaVoz {
             `I set aside ${falarQuando(quando)} for you. The time is reserved and the team will confirm.`,
           );
         }
-        return duasFrases(`Pronto: marquei ${falarQuando(quando)}.`);
+        return duasFrases(`Done: I booked ${falarQuando(quando)}.`);
       }
 
       const lido = z.object(crmRescheduleAppointment.inputSchema).safeParse(args);

@@ -315,7 +315,7 @@ describe("os três exemplos da tabela, dublados", () => {
 
 describe("a guarda de promessa não muda — frase neutra verdadeira continua passando", () => {
   it("o prompt da F4-02 segue dizendo que descrição de horário/empresa NÃO é promessa", () => {
-    expect(PROMISE_SEMANTIC_INSTRUCTION).toContain("descrições de horário/empresa");
+    expect(PROMISE_SEMANTIC_INSTRUCTION).toMatch(/IT'S NOT A PROMISE \(isPromise=false\):[^\n]*descriptions of hours\/company/i);
   });
 
   it("'abrimos às 8h' não é promessa para a F4-02", () => {

@@ -61,7 +61,7 @@ describe("entregarAviso com canal", () => {
     expect(opcoes.style?.borderLeft).toBe("3px solid var(--color-canal-whatsapp)");
     expect(opcoes.icon, "o aviso não carrega marca nenhuma").toBeDefined();
     // O que o leitor de tela lê — em texto, não em cor.
-    expect(renderToStaticMarkup(opcoes.icon as ReactElement)).toContain("Canal: WhatsApp");
+    expect(renderToStaticMarkup(opcoes.icon as ReactElement)).toContain("Channel: WhatsApp");
   });
 
   it("Telegram: faixa azul e nome da rede em texto", () => {
@@ -69,7 +69,7 @@ describe("entregarAviso com canal", () => {
 
     const opcoes = opcoesDoUltimoToast();
     expect(opcoes.style?.borderLeft).toBe("3px solid var(--color-canal-telegram)");
-    expect(renderToStaticMarkup(opcoes.icon as ReactElement)).toContain("Canal: Telegram");
+    expect(renderToStaticMarkup(opcoes.icon as ReactElement)).toContain("Channel: Telegram");
   });
 
   it("canal desconhecido não quebra o aviso: faixa neutra e nenhum logo inventado", () => {
@@ -115,8 +115,8 @@ describe("aderecosDoAviso", () => {
 describe("MarcaDoCanal", () => {
   it("o nome do canal vai em TEXTO escondido, e o ícone fica fora da árvore acessível", () => {
     const html = renderToStaticMarkup(createElement(MarcaDoCanal, { canal: "instagram" }));
-    expect(html).toContain("Canal: Instagram");
-    expect(html).toMatch(/sr-only[^>]*>Canal: Instagram</);
+    expect(html).toContain("Channel: Instagram");
+    expect(html).toMatch(/sr-only[^>]*>Channel: Instagram</);
     expect(html).toContain('aria-hidden="true"');
   });
 });

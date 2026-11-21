@@ -89,7 +89,7 @@ describe("mostra POR ONDE a conversa entrou — o canal da empresa, nunca o clie
     // #2383 (critério 5): a linha de selos é `flex-wrap`; sem limite o nome
     // "Centro Automotivo Norte" levaria a faixa inteira para fora da coluna.
     pintar(comCanal({ phone_number: null, display_name: "Centro Automotivo Norte" }), true);
-    const badge = screen.getByTitle("Entrou por Centro Automotivo Norte");
+    const badge = screen.getByTitle("Came in through Centro Automotivo Norte");
     expect(badge.className).toContain("max-w-");
     expect(badge.className).toContain("truncate");
     expect(badge.querySelector("span.truncate")).not.toBeNull();
@@ -97,15 +97,15 @@ describe("mostra POR ONDE a conversa entrou — o canal da empresa, nunca o clie
 
   it("explica o rótulo no title — o número solto não diz o que é", () => {
     pintar(comCanal({ phone_number: "+19392301037", display_name: null }), true);
-    expect(screen.getByTitle("Entrou por +19392301037")).toBeInTheDocument();
+    expect(screen.getByTitle("Came in through +19392301037")).toBeInTheDocument();
   });
 
   it("não confunde com o número do CLIENTE", () => {
     // O contato tem +595999; o canal tem +1939. O que aparece no badge é o da
     // EMPRESA — trocar os dois faria o atendente ligar para si mesmo.
     pintar(comCanal({ phone_number: "+19392301037", display_name: null }), true);
-    expect(screen.getByTitle("Entrou por +19392301037")).toBeInTheDocument();
-    expect(screen.queryByTitle("Entrou por +595999")).not.toBeInTheDocument();
+    expect(screen.getByTitle("Came in through +19392301037")).toBeInTheDocument();
+    expect(screen.queryByTitle("Came in through +595999")).not.toBeInTheDocument();
   });
 });
 

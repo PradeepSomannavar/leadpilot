@@ -249,8 +249,8 @@ describe("(a) com agenda injetada", () => {
         "confirmar_agendamento",
       ]),
     );
-    expect(sessao().instructions).toContain("cuida da agenda da empresa");
-    expect(sessao().instructions).toContain("PERGUNTE se pode confirmar");
+    expect(sessao().instructions).toContain("take care of the company's calendar");
+    expect(sessao().instructions).toContain("ASK whether you can confirm");
   });
 });
 
@@ -262,7 +262,7 @@ describe("(b) sem agenda injetada", () => {
     const nomes = nomesDasTools();
     expect(nomes).toEqual(["encerrar_chamada"]);
     expect(nomes).not.toContain("preparar_agendamento");
-    expect(sessao().instructions).not.toContain("cuida da agenda da empresa");
+    expect(sessao().instructions).not.toContain("take care of the company's calendar");
   });
 });
 

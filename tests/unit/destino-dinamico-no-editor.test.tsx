@@ -141,7 +141,7 @@ describe("a caixa da automação descreve o destino", () => {
       </QueryClientProvider>,
     );
 
-    expect(await screen.findByText(/Responsável do negócio · Dono da carteira do contato/)).toBeTruthy();
+    expect(await screen.findByText(/Deal owner · Contact's portfolio owner/)).toBeTruthy();
     // O nome do fallback chega depois da lista de membros; a frase é a MESMA.
     expect(await screen.findByText(/Ana Souza/)).toBeTruthy();
   });

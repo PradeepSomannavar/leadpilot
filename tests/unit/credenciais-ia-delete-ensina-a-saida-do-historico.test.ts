@@ -155,7 +155,7 @@ describe("DELETE /api/v1/ai/credentials/:id ensina a saída do histórico", () =
     expect(body.error.message).toContain("It's already out of draft");
     // E diz a saída REAL: editar a credencial no lugar (o id não muda).
     expect(body.error.message).toContain("Edit credential");
-    expect(body.error.message).toContain("não pode ser excluída enquanto esse histórico existir");
+    expect(body.error.message).toContain("can't be deleted while that history exists");
     // A instrução impossível para versão congelada não aparece mais.
     expect(body.error.message).not.toContain("Point that version to another key");
     expect(body.error.message).not.toContain("Point those versions to another key");
@@ -187,8 +187,8 @@ describe("DELETE /api/v1/ai/credentials/:id ensina a saída do histórico", () =
 
     expect(body.error.message).toContain("2 agent versions");
     expect(body.error.message).toContain("Triagem v3");
-    expect(body.error.message).toContain("Atendimento v2");
-    expect(body.error.message).toContain("Repontar a versão em rascunho não desbloqueia a exclusão");
+    expect(body.error.message).toContain("Support v2");
+    expect(body.error.message).toContain("Repointing the draft version doesn't unlock the deletion");
     expect(body.error.message).toContain("Edit credential");
     expect(body.error.message).not.toContain("Point those versions to another key");
     expect(body.error.details).toMatchObject({ count: 2, immutable_count: 1 });

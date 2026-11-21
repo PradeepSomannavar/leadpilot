@@ -38,9 +38,9 @@ export const TOOLS_GOVERNANCA = declararTools([
   {
     name: "crm_manage_tags",
     category: "write",
-    rotulo: "Apply tags",
+    rotulo: "Apply labels",
     explicacao:
-      "Adds or removes tags on a conversation, client, or opportunity, to organize and filter the operation later.",
+      "Adds or removes labels on a conversation, client, or opportunity, to organize and filter the operation later.",
     oQueToca: "Operation organization",
     risco: "atencao",
     pacotes: ["organizar", "atender"],

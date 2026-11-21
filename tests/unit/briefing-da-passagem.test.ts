@@ -86,14 +86,14 @@ describe("montarBriefingDaPassagem — o texto que quem assume vai ler", () => {
 
     // A ordem não é gosto: quem assume lê de cima para baixo e a primeira linha
     // decide se ele responde ou encaminha. O motivo vem antes de tudo.
-    expect(pos("Por que a IA passou:")).toBeLessThan(pos("O que o cliente quer"));
-    expect(pos("O que o cliente quer")).toBeLessThan(pos("What the AI already tried:"));
-    expect(pos("What the AI already tried:")).toBeLessThan(pos("palavras dele"));
+    expect(pos("Why the AI handed it over:")).toBeLessThan(pos("What the customer wants"));
+    expect(pos("What the customer wants")).toBeLessThan(pos("What the AI already tried:"));
+    expect(pos("What the AI already tried:")).toBeLessThan(pos("their own words"));
     // E o bloco de hoje fica por último — é a compatibilidade com o gate de
     // formato de `declaracao-do-turno.test.ts`, que mede a ordem relativa entre
     // a declaração e os compromissos.
-    expect(pos("palavras dele")).toBeLessThan(pos("Compromissos:"));
-    expect(b.body.indexOf("quer remarcar")).toBeLessThan(pos("Compromissos:"));
+    expect(pos("their own words")).toBeLessThan(pos("Commitments:"));
+    expect(pos("quer remarcar")).toBeLessThan(pos("Commitments:"));
   });
 
   it("o motivo aparece como FRASE em português, nunca como código do banco", () => {
@@ -160,7 +160,7 @@ describe("montarBriefingDaPassagem — o texto que quem assume vai ler", () => {
   it("sem fala pendente, `notes` é null e o bloco não aparece", () => {
     const b = montarBriefingDaPassagem({ checkpoint: CHECKPOINT, motivo: { codigo: "requested_human" } });
     expect(b.notes).toBeNull();
-    expect(b.body).not.toContain("palavras dele");
+    expect(b.body).not.toContain("their own words");
   });
 
   it("o `title` não repete o que a declaração já diz, e cai para ela quando o modelo cala", () => {
@@ -183,9 +183,9 @@ describe("montarBriefingDaPassagem — o texto que quem assume vai ler", () => {
         razaoHumana: "não consigo aprovar isso sozinho",
       },
     });
-    expect(b.body).toContain("Caso: Desconto acima da política");
+    expect(b.body).toContain("Case: Desconto acima da política");
     expect(b.body).toContain("O cliente pede 20%");
-    expect(b.body).toContain("Bloqueio: A política permite 10%");
+    expect(b.body).toContain("Blocker: A política permite 10%");
     expect(b.body).toContain("The person who escalated wrote:");
     expect(b.body).toContain("não consigo aprovar isso sozinho");
     // O texto de quem escalou é livre e vai para a coluna `content` — é dado, e
@@ -251,9 +251,9 @@ describe("buildHandoffSummary — o adaptador não muda o caminho que já existi
     // passagem enriquecida tem.
     const resumo = buildHandoffSummary(CHECKPOINT);
     expect(resumo).toContain("conversa em andamento");
-    expect(resumo).toContain("Compromissos: enviar orçamento");
-    expect(resumo).not.toContain("Por que a IA passou:");
-    expect(resumo).not.toContain("palavras dele");
+    expect(resumo).toContain("Commitments: enviar orçamento");
+    expect(resumo).not.toContain("Why the AI handed it over:");
+    expect(resumo).not.toContain("their own words");
     expect(resumo).not.toContain("What the AI already tried:");
   });
 
@@ -277,10 +277,10 @@ describe("D11 — a equipe sabe quando foi o Jev que percebeu a irritação", ()
 
   it("o resumo da passagem e o aviso da Central ganham a marca", () => {
     expect(montarBriefingDaPassagem({ checkpoint: null, motivo: comJev }).body).toContain(
-      `O cliente demonstrou irritação na conversa ${MARCA_DO_JEV}`,
+      `The client showed irritation in the conversation ${MARCA_DO_JEV}`,
     );
     expect(corpoCurtoDoAviso({ motivoCodigo: "low_sentiment", percebidoPeloJev: true }, (t) => t)).toContain(
-      `O cliente demonstrou irritação na conversa ${MARCA_DO_JEV}`,
+      `The client showed irritation in the conversation ${MARCA_DO_JEV}`,
     );
   });
 
@@ -308,15 +308,16 @@ describe("campos coletados — o dado determinístico que um fluxo recolheu", ()
       checkpoint: CHECKPOINT,
       camposColetados: { nome: "Maria", exame: "Hemograma" },
     });
-    expect(b.body).toContain("Dados coletados automaticamente (confira antes de usar):");
+    expect(b.body).toContain("Data collected automatically (check before using):");
     expect(b.body).toContain("• nome: Maria");
     expect(b.body).toContain("• exame: Hemograma");
-    expect(b.body.indexOf("Dados coletados")).toBeLessThan(b.body.indexOf("Contexto acumulado"));
+    expect(b.body).toContain("Accumulated context");
+    expect(b.body.indexOf("Data collected automatically")).toBeLessThan(b.body.indexOf("Accumulated context"));
   });
 
   it("sem título de outro lugar, os rótulos dos campos identificam o cartão na lista", () => {
     const b = montarBriefingDaPassagem({ checkpoint: null, camposColetados: { nome: "Maria", exame: "Hemograma" } });
-    expect(b.title).toBe("Dados coletados: nome, exame");
+    expect(b.title).toBe("Collected data: nome, exame");
   });
 
   it("campo em branco é descartado; valor aparado no teto (o cartão não vira página)", () => {

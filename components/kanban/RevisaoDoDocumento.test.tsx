@@ -115,7 +115,7 @@ describe("a revisão do documento no card (#3316)", () => {
 
     render(<RevisaoDoDocumento leadId="l1" podeDecidir />);
 
-    const campo = await screen.findByRole("textbox", { name: /Corrigir Localizador/ });
+    const campo = await screen.findByRole("textbox", { name: /Correct Localizador/ });
     // O input nasce com o valor PROPOSTO: corrigir é editar o que está lá, não
     // digitar tudo de novo.
     expect(campo).toHaveValue("ABC123");

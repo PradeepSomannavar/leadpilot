@@ -45,9 +45,9 @@ describe("ParaIntegrar — dados não-secretos da conexão", () => {
       <ParaIntegrar
         campos={[]}
         ajuda={<p>ajuda</p>}
-        aviso={<>Um número tem um único webhook.</>}
+        aviso={<>A number has a single webhook.</>}
       />,
     );
-    expect(screen.getByText("A number has a single webhook.")).toBeInTheDocument();
+    expect(screen.getByText(/number has a single webhook/i)).toBeInTheDocument();
   });
 });

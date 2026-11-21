@@ -59,7 +59,7 @@ const CONVERSA = "33333333-3333-4333-8333-333333333333";
  * então o valor esperado é derivado dela, não redigitado. Redigitar faria este
  * arquivo reprovar por mudança de formatação em vez de por perda de contexto.
  */
-const RESUMO_DO_CHECKPOINT = "Compromissos: enviar orçamento";
+const RESUMO_DO_CHECKPOINT = "Commitments: enviar orçamento";
 
 function poolFalso(opts: { falhaEm?: string } = {}) {
   const chamadas: Array<{ sql: string; params: unknown[] }> = [];
@@ -217,7 +217,7 @@ describe("a escolta do orçamento", () => {
     expect(
       RESUMO_DO_HANDOFF_POR_ORCAMENTO,
       "o resumo precisa dizer que o lead NÃO pediu humano — senão quem assume responde a um pedido que não houve",
-    ).toMatch(/não pediu atendimento humano/iu);
+    ).toContain("the lead did NOT ask for human support");
   });
 
   it("o lead é AVISADO, e antes de a trava ser armada", async () => {

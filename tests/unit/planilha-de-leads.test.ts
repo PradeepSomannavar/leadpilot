@@ -26,7 +26,7 @@ function ok(conteudo: string) {
 describe("leitura da planilha de leads", () => {
   it("planilha vazia é recusada com motivo, não devolve lista vazia", () => {
     // Lista vazia lê-se como "importei zero leads com sucesso".
-    expect(lerPlanilhaDeLeads("")).toEqual({ erro: expect.stringContaining("vazia") });
+    expect(lerPlanilhaDeLeads("")).toEqual({ erro: expect.stringContaining("empty") });
   });
 
   it("sem coluna que NOMEIE o negócio, recusa ANTES de processar as linhas", () => {
@@ -66,7 +66,7 @@ describe("leitura da planilha de leads", () => {
   it("linha sem nenhum nome é recusada, não vira card genérico", () => {
     const r = ok("nome,valor\n,100\nBruno,200");
     expect(r.leads.map((l) => l.title)).toEqual(["Bruno"]);
-    expect(r.erros[0]!.motivo).toContain("no name");
+    expect(r.erros[0]!.motivo).toContain("no deal name and no contact name");
   });
 
   it("telefone com máscara vira E.164; o ilegível NÃO derruba o negócio", () => {

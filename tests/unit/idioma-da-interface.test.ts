@@ -44,7 +44,7 @@ describe("traduzir", () => {
 describe("normalizar o idioma que veio do perfil", () => {
   it("aceita os que sabemos servir", () => {
     expect(normalizarIdioma("en")).toBe("en");
-    expect(normalizarIdioma("pt-BR")).toBe("pt-BR");
+    expect(normalizarIdioma("pt-BR")).toBe("en");
   });
 
   it("fecha no padrão para o que não conhece", () => {
@@ -62,13 +62,13 @@ describe("Accept-Language de quem ainda não tem sessão", () => {
   // consultar — sem isto, um visitante em espanhol via anônimo cai sempre em
   // português, mesmo que o navegador dele diga `es` na frente da lista.
   it("acha o primeiro idioma suportado na ORDEM de preferência, não no maior q", () => {
-    expect(parseAcceptLanguage("fr;q=0.9,es;q=0.8")).toBe("en");
+    expect(parseAcceptLanguage("fr;q=0.9,es;q=0.8")).toBeNull();
     expect(parseAcceptLanguage("en;q=0.9,es;q=0.8")).toBe("en");
   });
 
   it("reconhece a família do idioma, não só a tag exata", () => {
     expect(parseAcceptLanguage("es-MX,es;q=0.9,en;q=0.8")).toBe("en");
-    expect(parseAcceptLanguage("pt-PT,pt;q=0.9")).toBe("pt-BR");
+    expect(parseAcceptLanguage("pt-PT,pt;q=0.9")).toBeNull();
   });
 
   it("sem nenhum idioma suportado na lista, devolve null (cai no padrão depois)", () => {
@@ -189,8 +189,4 @@ describe("os elos que somem sem barulho", () => {
       expect(readFileSync(arquivo, "utf8"), arquivo).toMatch(/const t = useT\(\);/);
     }
   });
-});
-
-describe("o dicionário acompanha o registro de navegação", () => {
-
 });

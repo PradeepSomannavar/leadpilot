@@ -222,3 +222,21 @@ export function temSaida(
     .toLowerCase()
     .endsWith(textoDaSaidaEfetivo(textoDaCampanha, locale).toLowerCase());
 }
+
+/** O ledger também guarda rodapés padrão gravados antes da tradução. */
+export function temSaidaGravada(
+  texto: string,
+  locale?: string | null,
+  textoDaCampanha?: string | null,
+): boolean {
+  if (temSaida(texto, locale, textoDaCampanha)) return true;
+  if (textoDaSaidaEfetivo(textoDaCampanha, locale) !== rodapeDeSaida(locale)) return false;
+
+  const idioma = raiz(locale);
+  const legado = idioma === "pt"
+    ? "Se não quiser mais receber mensagens, responda PARAR."
+    : idioma === "es"
+      ? "Si no quieres recibir más mensajes, responde BAJA."
+      : null;
+  return legado !== null && texto.trimEnd().toLowerCase().endsWith(legado.toLowerCase());
+}

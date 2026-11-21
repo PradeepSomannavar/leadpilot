@@ -49,7 +49,7 @@ describe("Publicar v? — o texto que o operador lê", () => {
     const texto = abrir(versao({ version_number: 8 }), versao({}));
 
     expect(texto, "jargão de status voltou para a tela").not.toMatch(/superseded/i);
-    expect(texto).toContain("A versão atual (v7) continua guardada no histórico, mas deixa de atender.");
+    expect(texto).toContain("The current version (v7) stays saved in the history, but stops handling conversations.");
   });
 
   it("sem versão publicada, diz que é a primeira e não fala de 'versão atual'", () => {
@@ -81,13 +81,13 @@ describe("Publicar v? — o texto que o operador lê", () => {
 
     expect(texto, "'chars' voltou ao diálogo").not.toMatch(/chars/i);
     expect(texto).not.toContain("+65");
-    expect(texto).toContain("65 caracteres a mais");
+    expect(texto).toContain("65 more characters");
   });
 
   it("prompt encurtado conta para menos, sem sinal negativo solto", () => {
     const texto = abrir(versao({ version_number: 8 }), versao({ system_prompt: "p".repeat(165) }));
 
-    expect(texto).toContain("65 caracteres a menos");
+    expect(texto).toContain("65 fewer characters");
     expect(texto).not.toContain("-65");
   });
 });

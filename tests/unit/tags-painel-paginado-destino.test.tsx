@@ -66,8 +66,8 @@ function abrir(acao: "Merge" | "Rename") {
   fireEvent.click(screen.getAllByRole("button", { name: acao })[0]!);
 }
 
-const AVISO_INEXISTENTE = /Essa etiqueta não existe/;
-const AVISO_JUNTA = /Este nome já existe no vocabulário/;
+const AVISO_INEXISTENTE = /That tag doesn't exist/;
+const AVISO_JUNTA = /This name already exists in the vocabulary/;
 
 describe("juntar na tela paginada", () => {
   it("⭐ destino que não existe em página nenhuma: avisa e trava o Confirmar", async () => {

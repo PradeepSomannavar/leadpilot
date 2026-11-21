@@ -61,9 +61,9 @@ const ERRO_EM_PORTUGUES: Record<string, string> = {
 function recomendado(etapa: EtapaAberta): Pick<Rascunho, "label" | "category"> | null {
   const nome = etapa.nome.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
   if (etapa.primeira) return { label: "New lead", category: "CONTACT" };
-  if (/qualific|problema|interess|diagnost/.test(nome))
+  if (/qualific|qualified|problema|interess|interest|diagnost|diagnos/.test(nome))
     return { label: "Qualified lead", category: "QUALIFIED_LEAD" };
-  if (/orcament|proposta|cotac/.test(nome))
+  if (/orcament|propost|proposal|quote|cotac/.test(nome))
     return { label: "Quote sent", category: "REQUEST_QUOTE" };
   if (/agend|consulta|visita|reuniao/.test(nome))
     return { label: "Appointment", category: "BOOK_APPOINTMENT" };

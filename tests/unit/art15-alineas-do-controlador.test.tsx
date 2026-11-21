@@ -211,14 +211,12 @@ describe("o cartão de Configurações › Empresa", () => {
       "art15-prazo_conservacao",
     ]);
     const rotulos = [...document.querySelectorAll("label")].map((l) => l.textContent ?? "");
-    for (const letra of ["Purposes of processing (point (a))", "Data recipients (point (c))", "alínea d)"]) {
+    for (const letra of ["Purposes of processing (point (a))", "Data recipients (point (c))", "Data retention period (point (d))"]) {
       expect(rotulos.join(" ")).toContain(letra);
     }
-    // O que a tela avisa é o que o PDF DESTE país faz com o vazio: em Portugal
-    // o papel é "responsável pelo tratamento", não "controlador" (#2344). O elo
-    // com o PDF renderizado é medido em `lgpd-rotulos-por-pais.test.tsx`.
-    expect(screen.getByText(/«não informado pelo responsável pelo tratamento»/)).toBeTruthy();
-    expect(document.body.textContent).not.toMatch(/controlador/i);
+    // A tela e o PDF devem explicar o mesmo resultado para campos vazios.
+    expect(screen.getByText(/«not provided by the controller»/)).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/controlador|responsável pelo tratamento/i);
   });
 
   it("salvar manda os três textos para /api/v1/settings/art15", async () => {

@@ -260,7 +260,7 @@ function blocoDoCheckpoint(
   // prometido a ela — é o que decide a próxima frase que ele vai digitar.
   const declarado = renderDeclaracaoParaHumano(declaracao);
   if (declarado !== "") partes.push(declarado);
-  if (checkpoint.commitments.length > 0) partes.push(`Compromissos: ${checkpoint.commitments.join("; ")}`);
+  if (checkpoint.commitments.length > 0) partes.push(`Commitments: ${checkpoint.commitments.join("; ")}`);
   if (checkpoint.objections.length > 0) partes.push(`Objections: ${checkpoint.objections.join("; ")}`);
   if (checkpoint.next_action) partes.push(`Next action: ${checkpoint.next_action}`);
   return partes.join("\n");
@@ -294,7 +294,7 @@ export function montarBriefingDaPassagem(e: EntradaDoBriefing): BriefingDaPassag
   const title =
     limpo(e.declaradoPeloModelo?.cliente_quer) ??
     limpo(intencoes) ??
-    (campos.length > 0 ? `Dados coletados: ${campos.map((c) => c.rotulo).join(", ")}`.slice(0, 300) : null);
+    (campos.length > 0 ? `Collected data: ${campos.map((c) => c.rotulo).join(", ")}`.slice(0, 300) : null);
 
   // Precedência declarada, e não "o que estiver preenchido": o texto de quem
   // ACIONOU a passagem é mais específico que a razão registrada no caso, e é ele
@@ -353,11 +353,11 @@ ${doCheckpoint}`,
   }
 
   if (e.caso) {
-    const doCaso: string[] = [`Caso: ${e.caso.titulo}`];
+    const doCaso: string[] = [`Case: ${e.caso.titulo}`];
     const resumo = limpo(e.caso.summary);
     if (resumo !== null) doCaso.push(resumo);
     const bloqueio = limpo(e.caso.blocker);
-    if (bloqueio !== null) doCaso.push(`Bloqueio: ${bloqueio}`);
+    if (bloqueio !== null) doCaso.push(`Blocker: ${bloqueio}`);
     const razao = limpo(e.caso.razaoHumana);
     if (razao !== null) doCaso.push(`The person who escalated wrote: "${razao}"`);
     blocos.push(doCaso.join("\n"));

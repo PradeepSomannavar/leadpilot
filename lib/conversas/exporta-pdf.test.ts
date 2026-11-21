@@ -312,15 +312,15 @@ describe("conversas/exporta-pdf", () => {
     expect(p2).toBeLessThan(p3);
 
     // Autor + horário, na MESMA linha, acima do corpo da mensagem.
-    expect(texto).toContain("José da Silva · 01/09/2026 09:00 · recebida");
-    expect(texto).toContain("José da Silva · 01/09/2026 09:02 · recebida");
-    expect(texto).toContain("Ana Souza · 01/09/2026 09:05 · enviada");
+    expect(texto).toContain("José da Silva · 01/09/2026 09:00 · received");
+    expect(texto).toContain("José da Silva · 01/09/2026 09:02 · received");
+    expect(texto).toContain("Ana Souza · 01/09/2026 09:05 · sent");
 
     // Cabeçalho datado, com quem baixou e o controlador no rodapé.
     expect(texto).toContain("Conversation history");
     expect(texto).toContain("José da Silva · whatsapp");
-    expect(texto).toContain("Mensagens: 3");
-    expect(texto).toContain("Exportado por: Carlos Supervisor em 03/10/2026 12:30");
+    expect(texto).toContain("Messages: 3");
+    expect(texto).toContain("Exported by: Carlos Supervisor on 03/10/2026 12:30");
     expect(texto).toContain("Clínica Bem Viver LTDA");
   });
 
@@ -387,8 +387,8 @@ describe("conversas/exporta-pdf", () => {
 
     const texto = await extractPdfText(Buffer.from(await res.arrayBuffer()));
     expect(texto).toContain("Primeira mensagem do cliente");
-    expect(texto).toContain("José da Silva · 01/09/2026 09:00 · recebida");
-    expect(texto).toContain("Ana Souza · 01/09/2026 09:05 · enviada");
+    expect(texto).toContain("José da Silva · 01/09/2026 09:00 · received");
+    expect(texto).toContain("Ana Souza · 01/09/2026 09:05 · sent");
 
     // Audit: quem, qual conversa e QUANTAS linhas — nunca o corpo da mensagem.
     expect(audit).toHaveBeenCalledWith({
@@ -459,7 +459,7 @@ describe("conversas/exporta-pdf", () => {
     if (!pdf.ok) return;
     const texto = await extractPdfText(pdf.buffer);
     expect(texto).toContain("page 1 of 1");
-    expect(texto).not.toContain("page 1 of 1");
+    expect(texto).not.toContain("página 1 de 1");
     expect(texto).toContain("Carlos Supervisor on 03/10/2026 12:30");
     expect(texto).not.toContain("Carlos Supervisor em");
   });
@@ -506,7 +506,7 @@ describe("conversas/exporta-pdf", () => {
     expect(audit).not.toHaveBeenCalled();
   });
   it("o aviso de corte aparece só quando a conversa PASSA do limite, e as mais antigas é que saem", async () => {
-    const AVISO = "Atenção: esta conversa ultrapassa o limite de mensagens por arquivo";
+    const AVISO = "Note: this conversation exceeds the message limit per file";
     const conversaCom = (n: number) =>
       clienteFalso((tabelas) => {
         tabelas.messages = Array.from({ length: n }, (_, i) => ({

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
@@ -121,7 +121,7 @@ it("⛔ confirmar o reenvio dispara `resend`, e não `deliver`", async () => {
     delivery_authorization_current: true,
   });
   fireEvent.click(screen.getByRole("button", { name: "Send again" }));
-  fireEvent.click(screen.getByRole("button", { name: "Send again" }));
+  fireEvent.click(within(screen.getByRole("dialog", { name: "Confirm resend" })).getByRole("button", { name: "Send again" }));
   await waitFor(() =>
     expect(api.post).toHaveBeenCalledWith(
       expect.stringContaining("/resend"),
@@ -202,11 +202,11 @@ it("cópia só anuncia sucesso quando o helper confirma e permite tentar de novo
 });
 
 it.each([
-  ["not_requested", "Enlace aún no solicitado"],
-  ["pending", "Creando enlace de Google Meet"],
-  ["ready", "Enlace de Google Meet listo"],
-  ["failed", "No se pudo confirmar el enlace"],
-  ["cancelled", "Solicitud de enlace cancelada"],
+  ["not_requested", "Link not requested yet"],
+  ["pending", "Creating Google Meet link"],
+  ["ready", "Google Meet link ready"],
+  ["failed", "Couldn't confirm the link"],
+  ["cancelled", "Link request canceled"],
 ])("estado %s aparece em espanhol", (state, label) => {
   show({ ...initial, state }, "es");
   expect(screen.getByRole("status")).toHaveTextContent(label);
@@ -220,12 +220,12 @@ it("ações e falha de cópia em espanhol não caem no português", async () => 
     { ...initial, state: "ready", url: "https://meet.google.com/abc-defg-hij", destinations: [] },
     "es",
   );
-  expect(screen.getByRole("link", { name: "Abrir reunión" })).toBeInTheDocument();
-  expect(screen.getByLabelText("Conversación que recibirá el enlace")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Open meeting" })).toBeInTheDocument();
+  expect(screen.getByLabelText("Conversation that will receive the link")).toBeInTheDocument();
   expect(
-    screen.getByText("No hay ninguna atención abierta para este contacto"),
+    screen.getByText("No open conversation for this contact"),
   ).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Enviar enlace al cliente" })).toBeDisabled();
-  fireEvent.click(screen.getByRole("button", { name: "Copiar enlace" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent("No se pudo copiar.");
+  expect(screen.getByRole("button", { name: "Send link to client" })).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: "Copy link" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't copy.");
 });

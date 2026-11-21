@@ -126,7 +126,7 @@ describe("listagem que falhou não vira 'primeira instalação'", () => {
 
     render(wrap(<ConnectionsClient wahaConfigured />));
 
-    expect(screen.getByText(/continua aparecendo nesta lista/)).toBeInTheDocument();
+    expect(screen.getByText(/keep showing up in this list/)).toBeInTheDocument();
   });
 
   it("bolinha da sidebar não diz 'Nenhuma conexão' quando a lista falhou", () => {
@@ -143,7 +143,7 @@ describe("Excluir sem o serviço de WhatsApp ativo", () => {
   it("fica desabilitado para o número pareado por QR, dizendo por quê", () => {
     render(wrap(<ConnectionsClient wahaConfigured={false} />));
 
-    const botao = screen.getByRole("button", { name: /^Excluir Vendas — indisponível/ });
+    const botao = screen.getByRole("button", { name: /^Delete Sales — unavailable/ });
     expect(botao).toBeDisabled();
   });
 
@@ -152,7 +152,7 @@ describe("Excluir sem o serviço de WhatsApp ativo", () => {
 
     render(wrap(<ConnectionsClient wahaConfigured={false} />));
 
-    expect(screen.getByRole("button", { name: "Excluir Oficial" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Delete Oficial" })).toBeEnabled();
   });
 });
 
@@ -170,7 +170,7 @@ describe("Reconectar não é oferecido a quem não vive no transporte", () => {
 
     expect(screen.queryByRole("button", { name: /Reconnect/ })).not.toBeInTheDocument();
     // Não-vacuidade: o card É o do canal oficial, e as ações dele continuam lá.
-    expect(screen.getByRole("button", { name: "Excluir Oficial" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Delete Oficial" })).toBeInTheDocument();
   });
 
   it("número pareado por QR continua recebendo o botão", () => {
@@ -185,39 +185,39 @@ describe("diálogo de exclusão diz a verdade antes do clique", () => {
     getMock.mockResolvedValue({ data: { deletion_impact: IMPACTO_ARQUIVA } });
 
     render(wrap(<ConnectionsClient wahaConfigured />));
-    fireEvent.click(screen.getByRole("button", { name: "Excluir Vendas" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete Sales" }));
 
     await waitFor(() =>
       expect(getMock).toHaveBeenCalledWith("/api/v1/channel-sessions/canal-1?impact=1"),
     );
-    expect(await screen.findByText("Continua no inbox: 12 conversas e 340 mensagens.")).toBeInTheDocument();
+    expect(await screen.findByText("Stays in the inbox: 12 conversations and 340 messages.")).toBeInTheDocument();
     expect(
-      screen.getByText("Fica salvo, mas sem número — para de atender: 1 roteador de IA."),
+      screen.getByText("Stays saved, but without a number — stops responding: 1 AI router."),
     ).toBeInTheDocument();
     // A promessa antiga: valia só para o número pareado por QR, e mesmo nele
     // dizia que "só o canal é removido".
-    expect(screen.queryByText(/escanear o QR de novo/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/só o canal é removido/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/scan the QR again/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/only the channel is removed/i)).not.toBeInTheDocument();
   });
 
   it("não deixa confirmar enquanto não sabe o que vai acontecer", async () => {
     getMock.mockReturnValue(new Promise(() => {}));
 
     render(wrap(<ConnectionsClient wahaConfigured />));
-    fireEvent.click(screen.getByRole("button", { name: "Excluir Vendas" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete Sales" }));
 
     const confirmar = await screen.findByRole("button", { name: "Delete" });
     expect(confirmar).toBeDisabled();
-    expect(screen.getByText(/Verificando o que está ligado/)).toBeInTheDocument();
+    expect(screen.getByText(/Checking what's linked to this number/i)).toBeInTheDocument();
   });
 
   it("preflight que falhou não vira promessa: admite que não sabe", async () => {
     getMock.mockRejectedValue(new Error("500"));
 
     render(wrap(<ConnectionsClient wahaConfigured />));
-    fireEvent.click(screen.getByRole("button", { name: "Excluir Vendas" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete Sales" }));
 
-    expect(await screen.findByText(/Não foi possível verificar o que está ligado/)).toBeInTheDocument();
+    expect(await screen.findByText(/Couldn't check what's linked to this number/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Delete" })).toBeEnabled();
   });
 
@@ -228,7 +228,7 @@ describe("diálogo de exclusão diz a verdade antes do clique", () => {
     });
 
     render(wrap(<ConnectionsClient wahaConfigured />));
-    fireEvent.click(screen.getByRole("button", { name: "Excluir Vendas" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete Sales" }));
     fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
 
     await waitFor(() =>
@@ -236,7 +236,7 @@ describe("diálogo de exclusão diz a verdade antes do clique", () => {
     );
     await waitFor(() =>
       expect(toastSuccess).toHaveBeenCalledWith(
-        "Canal removido. 12 conversas continuam no inbox.",
+        "Channel removed. 12 conversations continue in the inbox.",
       ),
     );
   });
@@ -259,7 +259,7 @@ describe("frasesDoImpacto", () => {
       history: { conversations: 0, messages: 0, agent_versions: 2, voice_calls: 0 },
       configuration: { ai_routers: 0, channel_knobs: 0, before_send_traces: 0 },
     });
-    expect(frases).toEqual(["Fica salvo, mas sem número — para de atender: 2 versões de agente."]);
+    expect(frases).toEqual(["Stays saved, but without a number — stops responding: 2 agent versions."]);
   });
 
   it("chamada de voz pendurada: a frase aparece, e o número dela é o que o painel mostra", () => {
@@ -276,7 +276,7 @@ describe("frasesDoImpacto", () => {
       history: { conversations: 0, messages: 0, agent_versions: 0, voice_calls: 3 },
       configuration: { ai_routers: 0, channel_knobs: 0, before_send_traces: 0 },
     });
-    expect(frases).toEqual(["Continua no inbox: 3 chamadas de voz."]);
+    expect(frases).toEqual(["Stays in the inbox: 3 voice calls."]);
   });
 
   it("uma chamada só: a frase vai no singular", () => {
@@ -285,7 +285,7 @@ describe("frasesDoImpacto", () => {
       history: { conversations: 0, messages: 0, agent_versions: 0, voice_calls: 1 },
       configuration: { ai_routers: 0, channel_knobs: 0, before_send_traces: 0 },
     });
-    expect(frases).toEqual(["Continua no inbox: 1 chamada de voz."]);
+    expect(frases).toEqual(["Stays in the inbox: 1 voice call."]);
   });
 
   it("só auditoria pendurada: explica o arquivamento em vez de prometer que não há nada", () => {

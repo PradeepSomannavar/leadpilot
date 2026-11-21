@@ -452,7 +452,7 @@ describe("ExtensionsManager", () => {
     await user.click(await screen.findByRole("switch", { name: "Active in the CRM" }));
     await user.click(screen.getByTestId(`extension-save-${INSTALLATION}`));
 
-    expect(await screen.findByText(/O limite de extensões ativas foi atingido/)).toBeVisible();
+    expect(await screen.findByText(/The active extension limit has been reached/)).toBeVisible();
     expect(screen.queryByText(/Outra pessoa alterou esta extensão/)).toBeNull();
   });
 
@@ -596,9 +596,9 @@ describe("ExtensionsManager", () => {
     expect(
       screen.getByText("equipe-exemplo/rotina-comercial 1.0.0 → 1.1.0 · 2 organizations with it active"),
     ).toBeVisible();
-    expect(screen.getByText("equipe-exemplo/rotina-comercial@1.0.0 · 1 organização desativada")).toBeVisible();
+    expect(screen.getByText("equipe-exemplo/rotina-comercial@1.0.0 · 1 organization deactivated")).toBeVisible();
     expect(
-      screen.getByText("equipe-exemplo/rotina-comercial 1.0.0 → 1.1.0 · 1 organização com ela ativa"),
+      screen.getByText("equipe-exemplo/rotina-comercial 1.0.0 → 1.1.0 · 1 organization with it active"),
     ).toBeVisible();
     expect(router.refresh).not.toHaveBeenCalled();
   });
@@ -1475,14 +1475,14 @@ describe("ExtensionsManager", () => {
     renderManager();
 
     expect(await screen.findByTestId(`extension-local-receipt-${RECEIPT.id}`)).toHaveTextContent(
-      "Remoção da instalação · equipe-exemplo/rotina-comercial@1.1.0",
+      "Removal from installation · equipe-exemplo/rotina-comercial@1.1.0",
     );
   });
 
   it.each([
-    ["revert", "Desfazer a última troca · "],
-    ["update", "Atualização ou troca de versão · "],
-    ["install", "Instalação · "],
+    ["revert", "Undo the last switch · "],
+    ["update", "Update or version switch · "],
+    ["install", "Installation · "],
   ] as const)("o pedido pendente de %s tem título próprio", async (kind, titulo) => {
     persistPendingReceipt(window.localStorage, ACTOR, ORG_A, {
       ...RECEIPT,
@@ -1606,7 +1606,7 @@ describe("ExtensionsManager", () => {
     renderManager();
 
     expect(
-      await screen.findByText("equipe-exemplo/rotina-comercial 1.1.0 → 1.0.0 · nenhuma organização com ela ativa"),
+      await screen.findByText("equipe-exemplo/rotina-comercial 1.1.0 → 1.0.0 · no organization with it active"),
     ).toBeVisible();
   });
 

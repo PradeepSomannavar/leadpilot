@@ -44,7 +44,7 @@ describe("o fechamento recebe as ferramentas do turno como texto", () => {
 
   it("a reserva feita segue visível, com o texto do assistant intacto", () => {
     expect(serializada).toContain("Vou reservar.");
-    expect(serializada).toContain("[ferramenta crm_book_appointment chamada com");
+    expect(serializada).toContain("[tool crm_book_appointment called with");
     expect(serializada).toContain("quarta, 03/07 às 17:00");
     expect(achatada.at(-1)).toEqual({ role: "assistant", content: "Pronto, ficou para quarta às 17h." });
   });

@@ -204,14 +204,14 @@ describe("editor de agente — a tela", () => {
     acoes.salvar.mockResolvedValue({
       ok: false,
       error: "agent_name_taken",
-      message: "Já existe um agente com esse nome. O rascunho foi salvo; o nome do agente não mudou.",
+      message: "An agent with this name already exists. The draft was saved; the agent's name did not change.",
     });
     const { campo } = abrirEditor("es");
     fireEvent.change(campo("name"), { target: { value: "Recepción" } });
-    fireEvent.click(screen.getByRole("button", { name: /guardar borrador/i }));
+    fireEvent.click(screen.getByRole("button", { name: /save draft/i }));
     await waitFor(() => expect(acoes.salvar).toHaveBeenCalled());
     expect(await screen.findByTestId("erro-do-nome")).toHaveTextContent(
-      "Ya existe un agente con este nombre. El borrador se guardó; el nombre del agente no cambió.",
+      "An agent with this name already exists. The draft was saved; the agent's name did not change.",
     );
   });
 
@@ -242,7 +242,7 @@ describe("editor de agente — a tela", () => {
     fireEvent.change(campo("priority"), { target: { value: "5000" } });
     fireEvent.click(screen.getByRole("button", { name: /Save draft/i }));
     await waitFor(() =>
-      expect(screen.getByText(/ordem de preferência vai de 0 a 1000/i)).toBeInTheDocument(),
+      expect(screen.getByText(/preference order ranges from 0 to 1000/i)).toBeInTheDocument(),
     );
     expect(acoes.salvar, "mandou um valor que o servidor recusa").not.toHaveBeenCalled();
   });
@@ -634,7 +634,7 @@ describe("editor de agente — quando falar: o cliente pede (#4345)", () => {
   it("a ajuda diz quem continua recebendo texto", () => {
     abrirComVoz("quando_pede");
     expect(
-      screen.getByText(/quem pede para continuar no texto segue recebendo texto/i),
+      screen.getByText(/Anyone who asks to continue in text keeps receiving text/i),
     ).toBeInTheDocument();
   });
 
@@ -654,7 +654,7 @@ describe("editor de agente — quando falar: o cliente pede (#4345)", () => {
   it("em espanhol o rótulo novo sai do dicionário", () => {
     const container = abrirComVoz("quando_pede", "es");
     expect(container.querySelector("#voz_quando")).toHaveTextContent(
-      "Cuando el cliente envíe o pida audio",
+      "When the customer sends or asks for audio",
     );
   });
 });

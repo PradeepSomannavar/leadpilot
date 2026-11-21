@@ -212,7 +212,7 @@ describe("curinga DIGITADO interpola no envio (#2891)", () => {
     expect(sendMutate).toHaveBeenCalledTimes(1);
     expect(sendMutate.mock.calls[0]![0]).toMatchObject({
       conversation_id: "conv-1",
-      body: "Oi Rafael, tudo bem?",
+      body: "Hi Rafael, how are you?",
       type: "text",
     });
   });
@@ -224,7 +224,7 @@ describe("curinga DIGITADO interpola no envio (#2891)", () => {
     await enviarDigitando("Hi {{primeiro_nome}}, how are you?");
 
     expect(sendMutate).toHaveBeenCalledTimes(1);
-    expect(sendMutate.mock.calls[0]![0]).toMatchObject({ body: "Oi Rafael, tudo bem?" });
+    expect(sendMutate.mock.calls[0]![0]).toMatchObject({ body: "Hi Rafael, how are you?" });
   });
 
   it("{{nome}} digitado sai como o nome completo", async () => {
@@ -256,7 +256,7 @@ describe("curinga DIGITADO interpola no envio (#2891)", () => {
 
     await enviarDigitando("Hi {{primeiro_nome}}, how are you?", "enter");
 
-    expect(sendMutate.mock.calls[0]![0]).toMatchObject({ body: "Oi Rafael, tudo bem?" });
+    expect(sendMutate.mock.calls[0]![0]).toMatchObject({ body: "Hi Rafael, how are you?" });
   });
 });
 

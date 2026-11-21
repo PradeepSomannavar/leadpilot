@@ -183,8 +183,8 @@ describe("funil arquivado — o caminho de volta (#979)", () => {
 
     expect(res.status).toBe(422);
     const texto = await mensagem(res);
-    expect(texto).toContain("«Clientes» é o funil de clientes");
-    expect(texto).toContain("Marque OUTRO funil como funil de clientes");
+    expect(texto).toContain("«Clients» is the client pipeline");
+    expect(texto).toContain("Mark ANOTHER pipeline as the client pipeline");
     // Nenhuma escrita: nem `is_archived: true` sai.
     expect(db.escritas.filter((e) => e.table === "crm_pipelines")).toHaveLength(0);
   });

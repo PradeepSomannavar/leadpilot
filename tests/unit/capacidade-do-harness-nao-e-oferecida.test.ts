@@ -126,8 +126,8 @@ describe("capacidade do harness não é oferecida como marcável", () => {
   it("o motivo que a tela mostra é pt-BR e não vaza nome de marca para o cliente", () => {
     for (const { id, motivo } of FERRAMENTAS_DO_HARNESS) {
       expect(motivo, id).toBe(motivoDoHarness(id));
-      // pt-BR, frase inteira: é o texto que ocupa o lugar do checkbox morto.
-      expect(motivo).toMatch(/[áéíóúãõç]| o agente|Não há/);
+      // Frase inteira, em inglês: é o texto que ocupa o lugar do checkbox morto.
+      expect(motivo).toMatch(/The agent|There's|doesn't|isn't/i);
     }
     // Capacidade fora da lista não tem motivo — a função não inventa.
     expect(motivoDoHarness("crm_nome_que_nao_existe")).toBeNull();

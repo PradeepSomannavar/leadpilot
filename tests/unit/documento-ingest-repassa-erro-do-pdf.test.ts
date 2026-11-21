@@ -90,7 +90,7 @@ describe("extrairTextoDoArquivo — onde a causa da falha de PDF vai parar", () 
     const { extrairTextoDoArquivo } = await import("@/lib/ai/rag/ingest/documento");
 
     // O que a PESSOA lê: a frase única, e não o nome de um pacote npm.
-    await expect(extrairTextoDoArquivo("org/material.pdf")).rejects.toThrow(/imagens escaneadas/);
+    await expect(extrairTextoDoArquivo("org/material.pdf")).rejects.toThrow(/only scanned images/i);
     await expect(extrairTextoDoArquivo("org/material.pdf")).rejects.not.toThrow(
       /@napi-rs\/canvas/,
     );
@@ -111,7 +111,7 @@ describe("extrairTextoDoArquivo — onde a causa da falha de PDF vai parar", () 
 
     const { extrairTextoDoArquivo } = await import("@/lib/ai/rag/ingest/documento");
 
-    await expect(extrairTextoDoArquivo("org/material.pdf")).rejects.toThrow(/imagens escaneadas/);
+    await expect(extrairTextoDoArquivo("org/material.pdf")).rejects.toThrow(/only scanned images/i);
     expect(log.mock.calls.filter((c) => /extracao-pdf/.test(c.join(" ")))).toHaveLength(0);
   });
 });

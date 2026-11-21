@@ -34,13 +34,13 @@ describe("extractCsvText", () => {
 
   it("recusa arquivo só com cabeçalho", () => {
     expect(() => extractCsvText(Buffer.from("nome,telefone"))).toThrow(
-      /só tem cabeçalho/,
+      /only has a header/,
     );
   });
 
   it("recusa quando nenhuma linha tem conteúdo", () => {
     expect(() => extractCsvText(Buffer.from("nome,telefone\n,\n,"))).toThrow(
-      /nenhuma linha tem conteúdo/,
+      /no row has content to index/,
     );
   });
 
@@ -56,7 +56,7 @@ describe("extractCsvText", () => {
     const linhas = Array.from({ length: CSV_MAX_LINHAS_DE_DADOS + 1 }, (_, i) => `${i}`).join("\n");
     const csv = `id\n${linhas}`;
     expect(() => extractCsvText(Buffer.from(csv))).toThrow(
-      new RegExp(`limite para material de conhecimento é ${CSV_MAX_LINHAS_DE_DADOS}`),
+      new RegExp(`limit for knowledge material is ${CSV_MAX_LINHAS_DE_DADOS}`),
     );
   });
 

@@ -454,7 +454,7 @@ describe("a janela é do fuso de quem lê, e o pedido é validado", () => {
 
   it.each([
     ["?de=2026-09-30&ate=2026-09-01", 422, "The start date is after the end date."],
-    ["?de=2026-01-01&ate=2026-09-30", 422, "no máximo 90"],
+    ["?de=2026-01-01&ate=2026-09-30", 422, "covers at most 90"],
     ["?de=01/09/2026&ate=2026-09-30", 422, "Invalid query."],
     ["?tz=Marte/Cratera", 422, "Invalid query."],
     // Formato certo, calendário impossível: o regex deixava passar, `diasDeJanela`

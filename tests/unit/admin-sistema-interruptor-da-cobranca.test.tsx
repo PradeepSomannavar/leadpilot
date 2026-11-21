@@ -35,19 +35,19 @@ describe("/admin/sistema — o interruptor da cobrança", () => {
     render(<FormularioDeModulos ligados={["cobranca"]} escondidos={[]} suspensasPorCobranca={2} />);
     const chave = screen.getByRole("switch", { name: NOME });
     expect(chave.getAttribute("aria-checked")).toBe("true");
-    expect(screen.getByText(/serão liberadas ao desligar/).textContent).toContain("2");
+    expect(screen.getByText(/will be released when turning off/).textContent).toContain("2");
     await userEvent.setup().click(chave);
     expect(h.salvar).toHaveBeenCalledWith({ modulo: "cobranca", ligado: false });
   });
 
   it("ligada e sem suspensas: nenhum aviso", () => {
     render(<FormularioDeModulos ligados={["cobranca"]} escondidos={[]} suspensasPorCobranca={0} />);
-    expect(screen.queryByText(/serão liberadas ao desligar/)).toBeNull();
+    expect(screen.queryByText(/will be released when turning off/)).toBeNull();
   });
 
   it("contagem que falhou não vira zero: o aviso diz que não deu para contar", () => {
     render(<FormularioDeModulos ligados={["cobranca"]} escondidos={[]} suspensasPorCobranca={null} />);
-    expect(screen.getByText(/Não deu para contar/)).toBeTruthy();
+    expect(screen.getByText(/couldn't count the companies/)).toBeTruthy();
   });
 
   it("liberação que falhou: o interruptor volta a ligado e a frase diz que nada mudou e o que fazer", async () => {
@@ -58,7 +58,7 @@ describe("/admin/sistema — o interruptor da cobrança", () => {
     render(<FormularioDeModulos ligados={["cobranca"]} escondidos={[]} suspensasPorCobranca={2} />);
     const chave = screen.getByRole("switch", { name: NOME });
     await userEvent.setup().click(chave);
-    expect(await screen.findByText(/nada foi mudado/)).toBeTruthy();
+    expect(await screen.findByText(/nothing was changed/)).toBeTruthy();
     expect(chave.getAttribute("aria-checked")).toBe("true");
   });
 });

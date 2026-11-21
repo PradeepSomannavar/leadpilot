@@ -48,20 +48,19 @@ const CODIGO_INLINE = /`([^`]+)`/g;
  */
 const MOEDA_BRL = /R\$\s?(\d+(?:\.\d{3})*)(?:,(\d{2}))?/g;
 
-const UNIDADES = ["zero", "um", "dois", "três", "quatro", "cinco", "seis", "sete", "oito", "nove"];
+const UNIDADES = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
 const DEZ_A_DEZENOVE = [
-  "dez", "onze", "doze", "treze", "catorze", "quinze", "dezesseis", "dezessete", "dezoito", "dezenove",
+  "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen",
 ];
-const DEZENAS = ["", "", "vinte", "trinta", "quarenta", "cinquenta", "sessenta", "setenta", "oitenta", "noventa"];
+const DEZENAS = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
 const CENTENAS = [
-  "", "cento", "duzentos", "trezentos", "quatrocentos", "quinhentos",
-  "seiscentos", "setecentos", "oitocentos", "novecentos",
+  "", "one hundred", "two hundred", "three hundred", "four hundred", "five hundred",
+  "six hundred", "seven hundred", "eight hundred", "nine hundred",
 ];
 
 /** 0–999 por extenso. `cem` é a forma exata (não "cento") quando não há resto. */
 function grupoDeTres(n: number): string {
   if (n === 0) return "";
-  if (n === 100) return "cem";
   const partes: string[] = [];
   const centena = Math.floor(n / 100);
   const resto = n % 100;
@@ -72,10 +71,10 @@ function grupoDeTres(n: number): string {
     else {
       const dezena = Math.floor(resto / 10);
       const unidade = resto % 10;
-      partes.push(unidade === 0 ? DEZENAS[dezena]! : `${DEZENAS[dezena]} e ${UNIDADES[unidade]}`);
+      partes.push(unidade === 0 ? DEZENAS[dezena]! : `${DEZENAS[dezena]}-${UNIDADES[unidade]}`);
     }
   }
-  return partes.join(" e ");
+  return partes.join(" ");
 }
 
 /**
@@ -93,33 +92,25 @@ export function porExtenso(n: number): string {
 
   const partes: string[] = [];
   if (milhoes > 0) {
-    partes.push(milhoes === 1 ? "one million" : `${grupoDeTres(milhoes)} milhões`);
+    partes.push(`${grupoDeTres(milhoes)} million`);
   }
   if (milhares > 0) {
-    partes.push(milhares === 1 ? "mil" : `${grupoDeTres(milhares)} mil`);
+    partes.push(`${grupoDeTres(milhares)} thousand`);
   }
   if (unidade > 0) {
     partes.push(grupoDeTres(unidade));
-  }
-  // "e" entre o ÚLTIMO par quando o grupo final é < 100 ("mil e cinco") OU é
-  // uma centena REDONDA ("mil e cem", "mil e duzentos") — mas NÃO quando a
-  // centena tem resto próprio ("mil duzentos e trinta e quatro": o "e" já
-  // mora dentro de "duzentos e trinta e quatro", um segundo não entra ali).
-  if (partes.length > 1 && unidade > 0 && (unidade < 100 || unidade % 100 === 0)) {
-    const ultimo = partes.pop()!;
-    return `${partes.join(" ")} e ${ultimo}`;
   }
   return partes.join(" ");
 }
 
 function moedaPorExtenso(inteiros: string, centavosStr: string | undefined): string {
   const valor = Number(inteiros.replace(/\./g, ""));
-  const reais = valor === 1 ? "um real" : `${porExtenso(valor)} reais`;
+  const reais = valor === 1 ? "one Brazilian real" : `${porExtenso(valor)} Brazilian reals`;
   if (centavosStr === undefined) return reais;
   const centavos = Number(centavosStr);
   if (centavos === 0) return reais;
-  const centavosTexto = centavos === 1 ? "one cent" : `${porExtenso(centavos)} centavos`;
-  return `${reais} e ${centavosTexto}`;
+  const centavosTexto = centavos === 1 ? "one cent" : `${porExtenso(centavos)} cents`;
+  return `${reais} and ${centavosTexto}`;
 }
 
 /** Teto de caracteres do texto FALADO — nota de voz de 3 minutos ninguém ouve, e custa por caractere. */

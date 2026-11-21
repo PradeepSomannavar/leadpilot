@@ -162,7 +162,7 @@ describe("iniciar", () => {
     emUso = 1;
     const erro = await recusa(iniciarConexaoUmClique(admin, ctx, opcoes));
     expect(erro.code).toBe("plan_limit_reached");
-    expect(erro.message).toMatch(/1 número/);
+    expect(erro.message).toMatch(/1 connected number/);
     expect(h.garantirPerfil).not.toHaveBeenCalled();
     expect(h.urlDaPagina).not.toHaveBeenCalled();
   });
@@ -322,7 +322,7 @@ describe("concluir", () => {
       sessionId: "sessao-nova",
       apiKey: "chave-da-instalacao",
       publicBase: "https://crm.exemplo.com",
-      nome: "Marca Exemplo · um clique",
+      nome: "Marca Exemplo · one click",
       legado: null,
     });
   });

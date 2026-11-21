@@ -38,7 +38,7 @@ import {
 
 /** O ponteiro do fluxo — a política de handoff decide o que um atendimento humano faz com a inscrição. */
 export const PONTEIRO_DE_DEMONSTRACAO = {
-  name: "Retomada de contato (demonstração)",
+  name: "Contact follow-up (demo)",
   handoff_policy: "pause",
   trigger_config: { kind: "manual" },
 } as const;

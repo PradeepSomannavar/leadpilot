@@ -139,7 +139,7 @@ describe("BulkActionBar — F2 (#2484): perdido em lote", () => {
     expect(onClear).toHaveBeenCalled();
     // A confirmação de que deu certo: sem ela o lote some do quadro em silêncio
     // (prova de tela de 14/10 — o "atribuir" em lote já avisava, o "perder" não).
-    expect(toastSuccess).toHaveBeenCalledWith("2 marcados como perdidos.");
+    expect(toastSuccess).toHaveBeenCalledWith("2 marked as lost.");
   });
 
   it("sem motivo a ação não confirma: nenhuma escrita sai", async () => {
@@ -168,11 +168,11 @@ describe("BulkActionBar — o card é o NEGÓCIO do funil (#3811)", () => {
   });
 
 
-  it("sem vocabulário: '1 Negócio selecionado', nunca o nome da pessoa", () => {
+  it("sem vocabulário: '1 Deal selected', nunca o nome da pessoa", () => {
     render(
       <BulkActionBar selectedIds={["lead-1"]} stages={STAGES} pipelineId="p-1" tagsExistentes={[]} onClear={vi.fn()} />,
     );
-    expect(screen.getByText(/^1 Negócio selecionado$/)).toBeInTheDocument();
+    expect(screen.getByText(/^1 Deal selected$/)).toBeInTheDocument();
   });
 
   it("o vocabulário do funil vence: no e-commerce o card é 'Pedido', não 'Cliente'", async () => {
@@ -187,11 +187,11 @@ describe("BulkActionBar — o card é o NEGÓCIO do funil (#3811)", () => {
         vocabulary={{ lead: "Client", deal: "Pedido" }}
       />,
     );
-    expect(screen.getByText(/^1 Pedido selecionado$/)).toBeInTheDocument();
+    expect(screen.getByText(/^1 Pedido selected$/)).toBeInTheDocument();
     expect(screen.queryByText(/Client/)).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Delete" }));
-    expect(await screen.findByText("Excluir 1 Pedido?")).toBeInTheDocument();
+    expect(await screen.findByText("Delete 1 Pedido?")).toBeInTheDocument();
   });
 });
 

@@ -22,7 +22,7 @@ const RAIZ = process.cwd();
 const SEGUNDA_RODADA: EstadoDaDemonstracao = {
   regras: { existem: 3, ligadas: 3, criadasAgora: 0 },
   execucoes: { existem: 3, criadasAgora: 0 },
-  fluxo: { nome: "Retomada de contato (demonstração)", ativo: true },
+  fluxo: { nome: "Contact follow-up (demo)", ativo: true },
   inscricoes: { existem: 4, criadasAgora: 0 },
 };
 
@@ -53,10 +53,11 @@ function rotuloNoMenu(rota: string): string | undefined {
 describe("resumo do seed de demonstração", () => {
   it("numa rodada repetida diz o que existe, e que nada foi criado agora", () => {
     const texto = textoDoResumo(SEGUNDA_RODADA);
-    expect(texto).toContain("3 regras de demonstração, 3 ligadas (0 criadas nesta rodada)");
-    expect(texto).toContain("3 execuções no histórico (0 criadas nesta rodada)");
-    expect(texto).toContain("4 inscrições (0 criadas nesta rodada)");
-    expect(texto).not.toMatch(/\b0 (execuções|inscrições)\b/);
+    expect(texto).toContain("Automations: 3 demo rules, 3 enabled (0 rules created this run)");
+    expect(texto).toContain("Activity: 3 runs in history (0 runs created this run)");
+    expect(texto).toContain("4 enrollments (0 enrollments created this run)");
+    expect(texto).not.toContain("Activity: 0 runs in history");
+    expect(texto).not.toContain("0 enrollments (");
   });
 
   it("não afirma fluxo ativo nem regra ligada que o banco não tem", () => {
@@ -65,15 +66,15 @@ describe("resumo do seed de demonstração", () => {
       regras: { existem: 3, ligadas: 1, criadasAgora: 0 },
       fluxo: { ...SEGUNDA_RODADA.fluxo, ativo: false },
     });
-    expect(texto).toContain("3 regras de demonstração, 1 ligada");
-    expect(texto).toContain('"Retomada de contato (demonstração)" NÃO ativo');
+    expect(texto).toContain("3 demo rules, 1 enabled");
+    expect(texto).toContain('"Contact follow-up (demo)" NOT active');
   });
 
   it("o instrumento lê as abas das telas (controle)", () => {
     // Sem isto, uma regex que deixasse de casar devolveria lista vazia e o caso
     // abaixo reprovaria por outro motivo — ou, afrouxado, passaria medindo nada.
     expect(abasDaRota("/app/webhooks")).toEqual(expect.arrayContaining(["Receive data", "Automations"]));
-    expect(abasDaRota("/app/webhooks")).not.toContain("Regras");
+    expect(abasDaRota("/app/webhooks")).not.toContain("Rules");
   });
 
   it("toda tela e toda aba que o resumo manda olhar existem com esse nome", () => {
@@ -84,7 +85,7 @@ describe("resumo do seed de demonstração", () => {
       for (const aba of abas) {
         expect(reais, `${tela} não tem a aba "${aba}"`).toContain(aba);
       }
-      expect(texto).toContain(`${tela} › abas ${abas.join(" e ")} (${rota})`);
+      expect(texto).toContain(`${tela} › tabs ${abas.join(" and ")} (${rota})`);
     }
   });
 });

@@ -134,7 +134,7 @@ describe("criação conversacional apenas propõe", () => {
   });
   it("não inventa uma proposta de sucesso quando a IA responde fora do contrato", () => {
     expect(() => parseAgentChatReply("Criei o agente!", context, "Model")).toThrow(
-      /n[aã]o consegui/i,
+      /couldn't organize that AI response/i,
     );
   });
   it("recusa mensagens de sistema e históricos sem limite", () => {

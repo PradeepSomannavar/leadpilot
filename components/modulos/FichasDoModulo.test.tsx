@@ -57,7 +57,7 @@ describe("FichasDoModulo", () => {
 
     render(<FichasDoModulo modulo="odontograma" objeto="marcacao" contatoId="c1" />);
 
-    await waitFor(() => expect(screen.getByText(/125,00/)).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/125\.00/)).toBeTruthy());
     expect(screen.queryByText("12500")).toBeNull();
   });
 
@@ -110,7 +110,7 @@ describe("FichasDoModulo", () => {
     render(<FichasDoModulo modulo="odontograma" objeto="marcacao" contatoId="c1" />);
 
     await waitFor(() => expect(fetchFalso).toHaveBeenCalled());
-    expect(screen.queryByText(/Não foi possível carregar/i)).toBeNull();
+    expect(screen.queryByText(/We couldn't load/i)).toBeNull();
     expect(screen.queryByText("Odontograma")).toBeNull();
     expect(screen.queryByRole("table")).toBeNull();
   });
@@ -125,7 +125,7 @@ describe("FichasDoModulo", () => {
       </div>,
     );
 
-    expect(await screen.findByText(/não foi possível/i)).toBeTruthy();
+    expect(await screen.findByText(/We couldn't load/i)).toBeTruthy();
     // O que importa: o conteúdo ao lado continua lá.
     expect(screen.getByText("Resto da ficha")).toBeTruthy();
   });

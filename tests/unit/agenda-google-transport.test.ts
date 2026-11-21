@@ -176,6 +176,6 @@ describe("receiver HTTP real: protocolos Google", () => {
 
 it("GET não aceita outro id como confirmação do recurso exato", async () => {
  respond = (_q,r) => r.end(JSON.stringify({ id: "outro-id", etag: '\"v2\"' }));
- await expect(api().get("destination", "event /exact")).rejects.toThrow("outra identidade");
+  await expect(api().get("destination", "event /exact")).rejects.toThrow("another event identity");
  expect(requests).toHaveLength(1);
 });

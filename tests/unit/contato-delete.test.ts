@@ -180,7 +180,7 @@ describe("deleteContactHandler", () => {
       // #1925: o 409 entrega o QUE barrou em `details.vinculos`, para a tela
       // montar a frase e o link para a Agenda em vez do texto genérico fixo.
       details: {
-        vinculos: ["1 compromisso(s) na agenda"],
+      vinculos: ["1 appointment(s) on the calendar"],
         por_tabela: { calendar_appointments: 1 },
       },
     });
@@ -194,7 +194,7 @@ describe("deleteContactHandler", () => {
       action: "contact.delete_blocked",
       resourceId: CONTATO,
       organizationId: ORG,
-      metadata: { motivo: "vinculo_restrict", vinculos: ["1 compromisso(s) na agenda"], apagados: [] },
+      metadata: { motivo: "vinculo_restrict", vinculos: ["1 appointment(s) on the calendar"], apagados: [] },
     });
   });
 

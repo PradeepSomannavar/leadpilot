@@ -161,6 +161,7 @@ export function consentSemASemInteresse(consent: unknown): Consent | null {
  * primeiro é o que o Cold Call grava (`lib/cold-call/regras.ts`).
  */
 const ROTULOS_EQUIVALENTES = new Set([
+  "not interested",
   "nao tem interesse",
   "nao tenho interesse",
   "sem interesse",

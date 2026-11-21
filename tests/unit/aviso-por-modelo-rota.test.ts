@@ -105,11 +105,11 @@ describe("PUT — o modelo escolhido", () => {
 
   it("cada motivo da regra vira recusa própria, ANTES do banco e sem auditoria", async () => {
     const casos = [
-      ["outra_conexao", 422, "aviso_modelo_invalido", "não é da conexão escolhida"],
-      ["inexistente", 422, "aviso_modelo_invalido", "não existe mais"],
-      ["nao_aprovado", 422, "aviso_modelo_invalido", "não está aprovado"],
-      ["variaveis", 422, "aviso_modelo_invalido", "uma variável só"],
-      ["indeterminado", 503, "unavailable", "Tente de novo"],
+      ["outra_conexao", 422, "aviso_modelo_invalido", "doesn't belong to the chosen connection"],
+      ["inexistente", 422, "aviso_modelo_invalido", "no longer exists in this account"],
+      ["nao_aprovado", 422, "aviso_modelo_invalido", "is not approved yet"],
+      ["variaveis", 422, "aviso_modelo_invalido", "needs exactly one variable"],
+      ["indeterminado", 503, "unavailable", "Try again in a moment"],
     ] as const;
     for (const [motivo, status, code, frase] of casos) {
       vi.clearAllMocks();

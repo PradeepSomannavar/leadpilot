@@ -139,6 +139,6 @@ describe("apresentação estática", () => {
     writeText.mockRejectedValue(new Error("bloqueado"));
     (vista.querySelector('[data-demo="copiar"]') as HTMLButtonElement).click();
     await Promise.resolve();
-    expect(vista.querySelector('[role="status"]')?.textContent).toContain("Não foi possível copiar");
+    expect(vista.querySelector('[role="status"]')?.textContent).toContain("Could not copy");
   });
 });

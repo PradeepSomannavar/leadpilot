@@ -262,7 +262,7 @@ describe("#3644 · a regra pura", () => {
       agora: new Date("2026-10-13T12:00:00.000Z"),
     });
     expect(d).toMatchObject({ cliente: true, posVenda: false, diasDesdeAVenda: 12 });
-    expect(d.motivo).toBe(`Cliente voltou a escrever · última venda há 12 dias (Vendas, ${VALOR})`);
+    expect(d.motivo).toBe(`Customer wrote again · last sale 12 days ago (Sales, ${VALOR})`);
   });
 
   it("só perdida (nenhuma ganha) NÃO vira cliente", () => {
@@ -319,15 +319,15 @@ describe("#3644 · a regra pura", () => {
       venda: { ...venda, fechadaEm: null },
     });
     expect(d).toMatchObject({ cliente: true, posVenda: false, diasDesdeAVenda: null });
-    expect(d.motivo).toBe(`Cliente voltou a escrever · última venda registrada (Vendas, ${VALOR})`);
+    expect(d.motivo).toBe(`Customer wrote again · last sale recorded (Sales, ${VALOR})`);
   });
 
   it("texto da timeline: 'hoje', singular, e sem parêntese vazio", () => {
-    expect(motivoDaVolta(venda, 0)).toBe(`Cliente voltou a escrever · última venda hoje (Vendas, ${VALOR})`);
-    expect(motivoDaVolta(venda, 1)).toContain("last sale há 1 dia");
+    expect(motivoDaVolta(venda, 0)).toBe(`Customer wrote again · last sale today (Sales, ${VALOR})`);
+    expect(motivoDaVolta(venda, 1)).toContain("last sale 1 day ago");
     expect(
       motivoDaVolta({ ...venda, pipelineNome: null, valorCents: null }, 5),
-    ).toBe("Cliente voltou a escrever · última venda há 5 dias");
+    ).toBe("Customer wrote again · last sale 5 days ago");
   });
 
   it("diasDesde nunca é negativo (relógio torto não vira 'há -3 dias')", () => {
@@ -361,8 +361,8 @@ describe("#3644 · o caminho real (garantirLeadDaConversa)", () => {
     expect(c.argumentos).toMatchObject({ p_pipeline: FUNIL_CLIENTES });
 
     const atividade = atividadeDoLead();
-    expect(atividade?.reason).toContain("Cliente voltou a escrever · última venda há 12 dias");
-    expect(atividade?.reason).toContain(`(Vendas, ${VALOR})`);
+    expect(atividade?.reason).toContain("Customer wrote again · last sale 12 days ago");
+    expect(atividade?.reason).toContain(`(Sales, ${VALOR})`);
     expect(atividade?.payload).toMatchObject({ cliente: true, venda_anterior_id: "venda-1" });
   });
 

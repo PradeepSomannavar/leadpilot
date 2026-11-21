@@ -124,11 +124,11 @@ describe("ContatoNoCard", () => {
     expect(screen.getByText("+5511999998888")).toBeInTheDocument();
     expect(screen.getByText("ana@exemplo.com")).toBeInTheDocument();
 
-    const instagram = screen.getByRole("link", { name: "Abrir Instagram" });
+    const instagram = screen.getByRole("link", { name: "Open Instagram" });
     expect(instagram).toHaveAttribute("href", "https://www.instagram.com/loja");
     expect(instagram).toHaveAttribute("target", "_blank");
     expect(instagram).toHaveAttribute("rel", expect.stringContaining("noopener"));
-    expect(screen.getByRole("link", { name: "Abrir Google Meu Negócio" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Open Google Business Profile" })).toHaveAttribute(
       "href",
       "https://maps.app.goo.gl/x",
     );
@@ -161,7 +161,7 @@ describe("ContatoNoCard", () => {
       </div>,
     );
 
-    fireEvent.click(screen.getByRole("link", { name: "Abrir Site" }));
+    fireEvent.click(screen.getByRole("link", { name: "Open Website" }));
 
     expect(abrirDossie).not.toHaveBeenCalled();
   });
@@ -342,7 +342,7 @@ describe("ContatoDoNegocio — o escritor das pessoas relacionadas (a #3083 F1)"
 
     expect(screen.getByText("João Souza")).toBeInTheDocument();
     expect(screen.getByText("(Pagante)")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Remover João Souza" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove João Souza" }));
 
     expect(removerParticipante).toHaveBeenCalledWith(
       "c-2",

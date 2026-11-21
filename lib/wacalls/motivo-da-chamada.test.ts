@@ -12,15 +12,15 @@ import { motivoDaChamadaEmPortugues } from '@/lib/wacalls/motivo-da-chamada';
 
 describe('motivo da chamada em português', () => {
   it.each([
-    ['user_ended', /desligou/i],
+    ['user_ended', /caller hung up/i],
     ['timeout', /The phone rang and nobody answered\./i],
     ['do_not_disturb', /The device was in "do not disturb" mode\./i],
-    ['busy', /ocupada/i],
-    ['declined', /recusada/i],
+    ['busy', /line was busy/i],
+    ['declined', /call was declined/i],
   ])('%s vira frase de gente e não carrega o token', (cru, esperado) => {
     const frase = motivoDaChamadaEmPortugues(cru);
     expect(frase).toMatch(esperado);
-    expect(frase).not.toContain(cru);
+    expect(frase).not.toBe(cru);
   });
 
   it('motivo que este build não conhece diz que não sabe E mostra o cru', () => {

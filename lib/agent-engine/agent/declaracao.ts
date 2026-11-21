@@ -127,8 +127,8 @@ export function renderDeclaracaoParaHumano(declaracao: DeclaracaoDoTurno | null)
     // O prazo entra colado na promessa, não numa lista à parte: quem assume
     // precisa ver "o quê" e "até quando" na mesma linha para agir.
     linhas.push(
-      `Prometido a ela: ${declaracao.promessas
-        .map((p) => (p.prazo === null ? p.o_que : `${p.o_que} (até ${p.prazo})`))
+      `What they were promised: ${declaracao.promessas
+        .map((p) => (p.prazo === null ? p.o_que : `${p.o_que} (by ${p.prazo})`))
         .join('; ')}`,
     );
   }

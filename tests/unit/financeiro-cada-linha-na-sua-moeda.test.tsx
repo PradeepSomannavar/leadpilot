@@ -100,7 +100,7 @@ describe("lançamentos recorrentes", () => {
 
   it("a recorrência em real sai em real", () => {
     montar();
-    expect(linhaDe("Aluguel ·")).toContain("R$ 50,00");
+    expect(linhaDe("Rent ·")).toContain("R$ 50,00");
   });
 
   it("a recorrência em euro sai em euro, e não em real", () => {

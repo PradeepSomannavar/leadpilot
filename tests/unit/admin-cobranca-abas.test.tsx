@@ -76,13 +76,13 @@ describe("Dunning schedule", () => {
   it("salva a tolerância e mostra a linha do tempo com os dias", async () => {
     const u = userEvent.setup();
     render(<ReguaDaCobranca tolerancia={7} />);
-    expect(screen.getByText(/Dia 5:/)).toBeTruthy();
+    expect(screen.getByText(/Day 5:/)).toBeTruthy();
     // #2753: a tolerância é de pagamento atrasado; o trial não a espera.
-    expect(screen.getByText(/O teste grátis que acaba sem pagamento não espera por ela/)).toBeTruthy();
+    expect(screen.getByText(/A free trial that ends without payment doesn't wait for it/)).toBeTruthy();
     const campo = screen.getByLabelText("Grace days");
     await u.clear(campo);
     await u.type(campo, "10");
-    expect(screen.getByText(/Dia 8:/)).toBeTruthy();
+    expect(screen.getByText(/Day 8:/)).toBeTruthy();
     await u.click(screen.getByRole("button", { name: "Save dunning schedule" }));
     await waitFor(() => expect(h.patch).toHaveBeenCalledWith("/api/v1/admin/cobranca/regua", { tolerancia_dias: 10 }));
   });
@@ -140,7 +140,7 @@ describe("Conexão com o Asaas (PR 3b)", () => {
     expect(screen.queryByText(/recorrentes/)).toBeNull();
     await userEvent.setup().selectOptions(screen.getByLabelText("Provider"), "asaas");
     expect((screen.getByLabelText("Asaas API key") as HTMLInputElement).placeholder).toBe("$aact_hmlg_…");
-    expect(screen.getByText(/No Asaas: menu Integrações/)).toBeTruthy();
+    expect(screen.getByText(/In Asaas: menu Integrations/)).toBeTruthy();
     expect(screen.getByText("https://crm.exemplo.com/api/v1/webhooks/cobranca/asaas")).toBeTruthy();
   });
 

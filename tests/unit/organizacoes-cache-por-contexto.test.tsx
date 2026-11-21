@@ -37,7 +37,7 @@ describe("cache autenticado por usuário e organização", () => {
 
 function TransitionControls() {
   const transition = useOrganizationTransition();
-  return <><button onClick={() => transition.begin("Loading")}>Trocar</button><button onClick={transition.cancel}>Falhou</button></>;
+  return <><button onClick={() => transition.begin("Loading")}>Switch</button><button onClick={transition.cancel}>Failed</button></>;
 }
 it("guarda sobrevive refresh RSC da org e pode cancelar na falha", () => {
   const shell = (org: string) => <Providers><AuthProvider user={user} activeOrg={{ orgId: org, name: org, role: "admin" }}><TransitionControls /></AuthProvider></Providers>;

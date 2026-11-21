@@ -314,7 +314,7 @@ describe("channel-pause-scheduler — o cron aplica a janela", () => {
     expect(sincronizarAvisoDePausa).toHaveBeenCalledWith(
       db,
       { id: CANAL_A, organization_id: ORG },
-      expect.objectContaining({ agora: inicio, autor: expect.stringContaining("janela") }),
+      expect.objectContaining({ agora: inicio, autor: "the scheduled maintenance window" }),
     );
 
     vi.mocked(sincronizarAvisoDePausa).mockClear();

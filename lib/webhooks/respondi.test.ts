@@ -90,7 +90,27 @@ describe("mapRespondiPayload — o bug real (payload aninhado)", () => {
 
   it("título do card prioriza empresa + contato", () => {
     const m = mapRespondiPayload(FIXTURE);
-    expect(respondiLeadTitle(m)).toBe("Unnamed lead");
+    expect(respondiLeadTitle(m)).toBe("Exemplo Incorporadora — Maria Exemplo");
+  });
+
+  it("reconhece aliases em inglês sem perder os campos e o consentimento", () => {
+    const m = mapRespondiPayload({
+      form: { form_id: "english-form" },
+      respondent: {
+        answers: {
+          "What's your name?": "Ana Example",
+          "What's your best email?": "ana@example.test",
+          "What's your company's name?": "Example Co",
+          "Contact authorization": "Yes",
+        },
+      },
+    });
+    expect(m).toMatchObject({
+      name: "Ana Example",
+      email: "ana@example.test",
+      companyName: "Example Co",
+      consent: { granted: true, detectedVia: "text_label" },
+    });
   });
 });
 
@@ -112,7 +132,7 @@ describe("mapRespondiPayload — campos ausentes (Respondi não manda tudo sempr
   it("sem nome de empresa: título cai pro nome da pessoa, nunca um rótulo genérico fixo", () => {
     const m = mapRespondiPayload(semEmpresaNemUtm);
     expect(m.companyName).toBeNull();
-    expect(respondiLeadTitle(m)).toBe("Unnamed lead");
+    expect(respondiLeadTitle(m)).toBe("João Sozinho");
   });
 
   it("sem sinal de consentimento nenhum: recusa por padrão, nunca concessão por omissão", () => {
@@ -175,7 +195,7 @@ describe("mapRespondiPayload — consentimento recusado (decisão 10: nunca vira
       respondent: {
         answers: {
           "Qual é o seu nome?": "Aceitou Sem Raw",
-          "Autorização de contato": "Accepted",
+          "Autorização de contato": "Aceito",
         },
       },
     };

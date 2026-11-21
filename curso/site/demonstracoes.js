@@ -82,9 +82,9 @@ window.criarDemonstracoes = function (opcoes) {
     if (b.dataset.demo === 'copiar') {
       try {
         await navigator.clipboard.writeText(location.href);
-        if (recado && recado.isConnected) recado.textContent = 'Link copiado.';
+        if (recado && recado.isConnected) recado.textContent = 'Link copied.';
       } catch {
-        if (recado && recado.isConnected) recado.textContent = 'Não foi possível copiar. Copie o endereço na barra do navegador.';
+        if (recado && recado.isConnected) recado.textContent = 'Could not copy. Copy the address from your browser bar.';
       }
     } else {
       if (document.fullscreenElement || document.body.classList.contains('demo-tela-cheia')) { sairTela(); b.textContent = 'Tela cheia'; return; }

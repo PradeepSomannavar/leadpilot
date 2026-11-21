@@ -7,19 +7,15 @@ import { renderTemplate } from "@/lib/automation/template";
 import {
   RAIZES_DE_CAMPO as RAIZES_DA_CAMPANHA,
   renderizar,
-  VARIAVEIS_DA_CAMPANHA,
 } from "@/lib/campanhas/renderizador";
 import { valorDaFonte, type FonteDeVariavel } from "@/lib/channels/meta/variaveis-do-fluxo";
 import { interpolateTemplate } from "@/lib/inbox/template-vars";
 import { substituirVariaveis } from "@/lib/propostas/documento/variaveis";
 import {
   ARQUIVOS_DOS_RESOLVEDORES,
-  DICA_DO_CURINGA,
-  GRUPOS_DE_VARIAVEL,
   LACUNAS_CONHECIDAS,
   RAIZES_DE_CAMPO,
   RESOLVEDORES,
-  ROTULO_DO_GRUPO,
   SENTIDOS_DIVERGENTES,
   SUFIXO_DE_CURINGA,
   VARIAVEIS_DO_CATALOGO,
@@ -143,7 +139,7 @@ describe("o catálogo descreve o que o Inbox e a campanha fazem, variável por v
   const casos: { token: string; inbox: string; campanha: string }[] = [
     { token: "{{nome}}", inbox: "Ana Souza", campanha: "Ana Souza" },
     { token: "{{primeiro_nome}}", inbox: "Ana", campanha: "Ana" },
-    { token: "{{saudacao}}", inbox: "Boa tarde", campanha: "Boa tarde" },
+    { token: "{{saudacao}}", inbox: "Good afternoon", campanha: "Good afternoon" },
     { token: "{{lead.gancho}}", inbox: "{{lead.gancho}}", campanha: "do bolo" },
     {
       token: "{{contato.gancho}}",
@@ -416,7 +412,7 @@ describe("a divergência entre as fontes não fica escondida", () => {
     );
     expect(
       renderTemplate("Bom dia, {{primeiro_nome}}! {{saudacao}}", CONTEXTO, undefined, AGORA_INBOX),
-    ).toBe("Bom dia, Ana! Boa tarde");
+    ).toBe("Bom dia, Ana! Good afternoon");
   });
 
   it("na campanha, token desconhecido fica literal E entra em `desconhecidas`", () => {

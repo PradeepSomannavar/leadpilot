@@ -500,9 +500,9 @@ describe("canal oficial direto — limites e exemplos ANTES da plataforma", () =
     const j = (await res.json()) as {
       error: { code: string; message: string; details: Record<string, unknown> };
     };
-    expect(j.error.details).toMatchObject({ campo: "body", atual: 1500, limite: 1024 });
+    expect(j.error.details).toMatchObject({ campo: "corpo", atual: 1500, limite: 1024 });
     // A mensagem nomeia o campo, em vez de "erro ao criar modelo".
-    expect(j.error.message).toContain("corpo");
+    expect(j.error.message).toContain("body");
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(h.sync).not.toHaveBeenCalled();
     expect(h.audit).not.toHaveBeenCalled();
@@ -590,4 +590,3 @@ describe("canal oficial direto — limites e exemplos ANTES da plataforma", () =
     expect(h.sync).toHaveBeenCalledTimes(1);
   });
 });
-

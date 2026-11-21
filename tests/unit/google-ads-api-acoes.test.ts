@@ -85,7 +85,7 @@ describe("ações de conversão", () => {
       incluirEmConversoes: false,
       sufixo: "ab12c",
     });
-    expect(r).toEqual({ ok: true, dados: { id: "555", nome: "Lead qualificado #ab12c" } });
+    expect(r).toEqual({ ok: true, dados: { id: "555", nome: "Qualified lead #ab12c" } });
     const [url, init] = fetchSpy.mock.calls[0]!;
     expect(String(url)).toMatch(/\/customers\/1234567890\/conversionActions:mutate$/);
     const headers = (init as RequestInit).headers as Record<string, string>;
@@ -94,7 +94,7 @@ describe("ações de conversão", () => {
     expect(headers.authorization).toBe("Bearer AT");
     const corpo = JSON.parse(String((init as RequestInit).body));
     expect(corpo.operations[0].create).toMatchObject({
-      name: "Lead qualificado #ab12c",
+      name: "Qualified lead #ab12c",
       type: "UPLOAD_CLICKS",
       category: "QUALIFIED_LEAD",
       primaryForGoal: false,

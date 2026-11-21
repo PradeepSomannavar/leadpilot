@@ -106,7 +106,7 @@ describe("o motivo do cancelamento nomeia a trava de repetição (#4428)", () =>
     expect(r.kind).toBe("skipped");
     const motivo = (r as { kind: "skipped"; reason: string }).reason;
     expect(motivo).toMatch(/The repetition safeguard \(anti-ban\) held this send:/);
-    expect(motivo).toMatch(/3 vez/);
+    expect(motivo).toMatch(/3 time\(s\)/);
     expect(motivo).not.toContain("{n}");
     expect(motivo).not.toBe(GENERICO);
   });
@@ -195,7 +195,4 @@ describe("as outras causas de cancelamento continuam com o texto de hoje (#4428)
 
     expect(r).toEqual({ kind: "skipped", reason: GENERICO });
   });
-});
-
-describe("o motivo novo sai traduzido no idioma de quem lê (#4428)", () => {
 });

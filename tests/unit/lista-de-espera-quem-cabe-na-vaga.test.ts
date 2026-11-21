@@ -341,10 +341,10 @@ describe("o texto da oferta", () => {
   it("diz o dia, a hora, o serviço, a duração e ATÉ QUANDO responder", () => {
     const expiraEm = new Date("2026-11-03T11:45:00.000Z"); // 08:45 local
     const texto = textoDaOferta(vaga(), servico(), expiraEm);
-    expect(texto).toContain("terça-feira 03/11 às 09:00");
+    expect(texto).toContain("Tuesday 03/11 às 09:00");
     expect(texto).toContain("Limpeza");
     expect(texto).toContain("60 min");
     expect(texto).toContain("08:45");
-    expect(texto.toLowerCase()).toContain("sim");
+    expect(texto.toLowerCase()).toContain("reply yes");
   });
 });

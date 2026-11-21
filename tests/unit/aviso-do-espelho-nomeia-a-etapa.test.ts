@@ -150,10 +150,10 @@ describe("o aviso do espelho nomeia a etapa do FUNIL, não o passo interno (#314
     expect(a.motivo).toBe("perda_sem_motivo");
     // O nome atravessou o caminho REAL: etapas → resolvedor → sync → espelho.
     expect(a.nomeDaEtapa).toBe("Lost");
-    expect(a.corpo).toContain("Lost");
+    expect(a.corpo).toContain('should go to "Lost"');
     // O defeito da issue: o passo interno do agente no texto para humano.
-    expect(a.corpo).not.toContain("lost");
-    expect(a.titulo).not.toContain("lost");
+    expect(a.corpo).not.toContain('should go to "lost"');
+    expect(a.titulo).toBe("The assistant tried to mark a deal as lost — and that requires a reason");
   });
 
   it("(b) o nome é o do FUNIL do tenant — em espanhol, e sem tradução nossa", async () => {
@@ -163,8 +163,8 @@ describe("o aviso do espelho nomeia a etapa do FUNIL, não o passo interno (#314
 
     expect(a.motivo).toBe("perda_sem_motivo");
     expect(a.nomeDaEtapa).toBe("Perdido por precio");
-    expect(a.corpo).toContain("Perdido por precio");
-    expect(a.corpo).not.toContain("lost");
+    expect(a.corpo).toContain('should go to "Perdido por precio"');
+    expect(a.corpo).not.toContain('should go to "lost"');
   });
 
   it("(c) sem nome resolvido o aviso cai em texto legível — e não vaza o rótulo interno", async () => {
@@ -236,6 +236,6 @@ describe("o aviso do espelho nomeia a etapa do FUNIL, não o passo interno (#314
 
     expect(aviso!.body).toContain("the pipeline's destination stage");
     expect(aviso!.body).not.toContain('""');
-    expect(aviso!.body).not.toContain("lost");
+    expect(aviso!.body).not.toContain('should go to "lost"');
   });
 });

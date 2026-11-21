@@ -86,7 +86,7 @@ describe("nomes financeiros no contrato compartilhado com o atendimento", () => 
     );
     // Membro conhecido sem nome não vira "Sem nome": a régua do #3023 dá
     // `Atendente <sufixo do hash do id>` — estável e sem uuid na tela.
-    expect(within(pessoas).getByRole("option", { name: "Atendente CIHS" })).toHaveValue(
+    expect(within(pessoas).getByRole("option", { name: "Agent CIHS" })).toHaveValue(
       "pessoa-sem-nome",
     );
     const titulo = screen.getByRole("heading", { name: "Commission", level: 2 });
@@ -96,8 +96,8 @@ describe("nomes financeiros no contrato compartilhado com o atendimento", () => 
     ).toBeVisible();
     // A regra da pessoa sem nome mostra o rótulo do helper; só o id DESCONHECIDO
     // (que não está na equipe) cai em "alguém".
-    expect(within(secao).getAllByText("alguém · 10%")).toHaveLength(1);
-    expect(within(secao).getAllByText("Atendente CIHS · 10%")).toHaveLength(1);
+    expect(within(secao).getAllByText("someone · 10%")).toHaveLength(1);
+    expect(within(secao).getAllByText("Agent CIHS · 10%")).toHaveLength(1);
   });
 
   it("Faturamento nomeia a pessoa pelo full_name; null e desconhecido seguem «Sem responsável»", async () => {
@@ -111,7 +111,7 @@ describe("nomes financeiros no contrato compartilhado com o atendimento", () => 
       within(tabela).getAllByRole("cell", { name: /^No owner$/ }),
     ).toHaveLength(2);
     expect(
-      within(tabela).getAllByRole("cell", { name: /^Atendente CIHS$/ }),
+      within(tabela).getAllByRole("cell", { name: /^Agent CIHS$/ }),
     ).toHaveLength(1);
   });
 });

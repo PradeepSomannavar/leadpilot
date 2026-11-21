@@ -8,6 +8,7 @@ import {
 } from "./settings";
 
 describe("profileSchema", () => {
+  // Título histórico preservado; a conversão tornou o locale legado somente para leitura.
   it("accepts pt-BR locale + valid timezone", () => {
     const r = profileSchema.safeParse({
       full_name: "Rafael",
@@ -15,7 +16,12 @@ describe("profileSchema", () => {
       timezone: "America/Sao_Paulo",
       avatar_url: null,
     });
-    expect(r.success).toBe(true);
+    expect(r.success).toBe(false);
+    if (!r.success) expect(r.error.issues.map((issue) => issue.path)).toEqual([["locale"]]);
+  });
+
+  it("accepts English with a valid timezone", () => {
+    expect(profileSchema.safeParse({ full_name: "Rafael", locale: "en", timezone: "America/Sao_Paulo", avatar_url: null }).success).toBe(true);
   });
 
   it("rejects unknown locale", () => {
@@ -29,7 +35,7 @@ describe("profileSchema", () => {
 
   it("rejects invalid avatar_url", () => {
     const r = profileSchema.safeParse({
-      locale: "pt-BR",
+      locale: "en",
       timezone: "UTC",
       avatar_url: "not a url",
     });
@@ -38,7 +44,7 @@ describe("profileSchema", () => {
 
   it("coerces empty avatar_url to null", () => {
     const r = profileSchema.safeParse({
-      locale: "pt-BR",
+      locale: "en",
       timezone: "UTC",
       avatar_url: "",
     });
@@ -54,7 +60,7 @@ describe("tenantSchema", () => {
       legal_name: "Acme LTDA",
       cnpj: "12345678000190",
       timezone: "America/Sao_Paulo",
-      locale: "pt-BR",
+      locale: "en",
       currency: "BRL",
       media_retention_days: 90,
       media_retention_enforced: true,
@@ -69,7 +75,8 @@ describe("tenantSchema", () => {
       display_name: "Acme",
       legal_name: "Acme",
       timezone: "UTC",
-      locale: "pt-BR",
+      locale: "en",
+      currency: "BRL",
       media_retention_days: 5,
     });
     expect(r.success).toBe(false);
@@ -80,7 +87,7 @@ describe("tenantSchema", () => {
       display_name: "Acme",
       legal_name: "Acme",
       timezone: "UTC",
-      locale: "pt-BR",
+      locale: "en",
       currency: "BRL",
       media_retention_days: 90,
       media_retention_enforced: true,
@@ -107,7 +114,7 @@ describe("tenantSchema", () => {
       display_name: "Acme",
       legal_name: "Acme",
       timezone: "UTC",
-      locale: "pt-BR",
+      locale: "en",
       media_retention_days: 90,
     });
     expect(r.success).toBe(false);

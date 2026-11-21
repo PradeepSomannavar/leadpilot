@@ -93,7 +93,7 @@ describe("UsageFilters — Tipo de uso", () => {
     expect(substituir.mock.calls.at(-1)?.[0]).toBe("?invocation_kind=stage_classifier");
   });
 
-  it("traduz o rótulo para espanhol", { timeout: TETO_MS }, async () => {
+  it("mantém o rótulo em inglês mesmo com locale espanhol", { timeout: TETO_MS }, async () => {
     const user = usuario();
     render(
       <IdiomaProvider locale="es">
@@ -101,7 +101,7 @@ describe("UsageFilters — Tipo de uso", () => {
       </IdiomaProvider>,
     );
 
-    expect(await opcoesDoTipo(user)).toEqual(["All", "Responder al cliente"]);
+    expect(await opcoesDoTipo(user)).toEqual(["All", "Respond to the client"]);
   });
 
   it("um purpose escolhido que não está no período continua visível, cru", { timeout: TETO_MS }, async () => {

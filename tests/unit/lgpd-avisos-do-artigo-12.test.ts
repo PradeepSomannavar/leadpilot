@@ -186,21 +186,21 @@ describe("o texto é o de FORA do Brasil — o ramo brasileiro saiu inteiro", ()
     expect(codigo, "há linha em pt-BR no módulo do aviso").not.toContain("pt-BR");
   });
 
-  it("o documento é pt-PT e o aviso de apagamento fala como Portugal fala", () => {
+  it("the erasure notice is sent in English", () => {
     const t = montarAvisoArt12(aviso());
 
-    expect(t.html).toContain('<html lang="pt-PT">');
-    expect(t.subject).toContain("O seu pedido de dados pessoais foi atendido");
+    expect(t.html).toContain('<html lang="en">');
+    expect(t.subject).toContain("Your personal data request was fulfilled");
     expect(t.html).not.toContain("LGPD");
-    expect(t.text).toContain("O seu pedido");
+    expect(t.text).toContain("Your request to erase personal data was fulfilled");
   });
 
   it("o rótulo da linha da lei vem do PERFIL — `Direito exercido`, não `Base legal` fixo", () => {
     const t = montarAvisoArt12(aviso({ desfecho: "recusa", motivo: "pedido duplicado" }));
 
-    expect(t.html).toContain("Direito exercido: RGPD art. 15.º");
+    expect(t.html).toContain("Right exercised: RGPD art. 15.º");
     expect(t.html, "o rótulo fixo voltou ao e-mail").not.toContain("Legal basis");
-    expect(t.text).toContain("Direito exercido: RGPD art. 15.º");
+    expect(t.text).toContain("Right exercised: RGPD art. 15.º");
   });
 
   it("país sem lei revisada não cita lei nenhuma — nem a brasileira", () => {

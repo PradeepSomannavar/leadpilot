@@ -73,14 +73,14 @@ export function FunisDoAgente({ funis, value, onChange, cobertura, disabled = fa
         <h3 className="text-sm font-medium">{t("Which deals it can touch")}</h3>
         <p className="text-xs text-muted-foreground">
           {t(
-            "Check the pipelines this assistant manages. It talks with any client, but only moves, edits, or closes deals in the pipelines checked here.",
+            "Check the deal boards this assistant manages. It can talk to any customer, but only move, edit, or close deals on the boards you select.",
           )}
         </p>
       </div>
 
       {funis.length === 0 ? (
         <p className="text-xs text-muted-foreground">
-          {t("You don't have any pipelines yet. Create one in Pipelines to enable the assistant.")}
+          {t("You don't have any deal boards yet. Create one in Deal boards to enable the assistant.")}
         </p>
       ) : (
         <div className="space-y-2" data-testid="agente-funis">

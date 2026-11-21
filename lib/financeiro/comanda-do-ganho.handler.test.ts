@@ -366,7 +366,7 @@ describe("(a) qualquer caminho para `won` abre a comanda, com a opção ligada",
     );
     expect(banco.escritasDe("sales")).toHaveLength(1);
     expect(banco.escritasDe("sale_items")[0]?.dados).toMatchObject({
-      description: "Pedido · Vendas",
+      description: "Pedido · Sales",
       unit_price_cents: 150_000,
     });
     expect(banco.escritasDe("crm_lead_links")[0]?.dados).toMatchObject({
@@ -588,7 +588,7 @@ describe("(e) o título do negócio não é copiado para o financeiro", () => {
     expect(JSON.stringify(banco.escritasFinanceiras())).not.toContain("Maria");
     expect(JSON.stringify(banco.escritasFinanceiras())).not.toContain("98888");
     expect(banco.escritasDe("sale_items")[0]?.dados).toMatchObject({
-      description: "Pedido · Vendas",
+      description: "Pedido · Sales",
     });
   });
 });

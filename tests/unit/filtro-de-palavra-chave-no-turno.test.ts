@@ -10,10 +10,10 @@
  * cada turno:
  *
  *  - FORA do filtro: o turno ENCERRA sem chegar ao modelo (resolve, e o log do
- *    portão aparece). Remover o portão faz este caso virar `/config LLM/` —
+ *    portão aparece). Remover o portão faz este caso virar `/LLM config/` —
  *    VERMELHO, que é a cerca que faltava.
  *  - DENTRO do filtro: o turno segue até a primeira chamada de modelo, que
- *    para por falta de config de LLM na org (`/config LLM/`). É o mesmo ponto
+ *    para por falta de config de LLM na org (`/LLM config/`). É o mesmo ponto
  *    de parada de `turno-le-em-paralelo.test.ts`, e é o que prova que o turno
  *    NÃO foi calado.
  *
@@ -303,7 +303,7 @@ describe("turno REAL — o filtro que PARA e o que SEGUE", () => {
       texto("inbound", "camiseta azul, tamanho M", 3),
     );
 
-    // Resolve (não chega a `/config LLM/`): o portão encerrou o turno.
+    // Resolve (não chega a `/LLM config/`): o portão encerrou o turno.
     await expect(turno(pool, FILTRO, log)).resolves.toBeUndefined();
     expect(mensagensDeLog(log).some((m) => m.includes("turno pulado"))).toBe(true);
     expect(mocks.passagem, "nada aqui pede humano").not.toHaveBeenCalled();
@@ -317,7 +317,7 @@ describe("turno REAL — o filtro que PARA e o que SEGUE", () => {
 
     // O ponto de parada é a primeira chamada de modelo, sem config de LLM na
     // org: chegar aqui é a prova de que o turno atravessou o portão.
-    await expect(turno(pool, FILTRO, logFalso())).rejects.toThrow(/config LLM/);
+    await expect(turno(pool, FILTRO, logFalso())).rejects.toThrow(/LLM config/);
   });
 
   it("CONTROLE — sem filtro nenhum a mesma mensagem segue (o portão não é o turno)", async () => {
@@ -325,7 +325,7 @@ describe("turno REAL — o filtro que PARA e o que SEGUE", () => {
       [texto("outbound", "Hi!", 0), texto("inbound", "camiseta azul, tamanho M", 3)],
       texto("inbound", "camiseta azul, tamanho M", 3),
     );
-    await expect(turno(pool, null, logFalso())).rejects.toThrow(/config LLM/);
+    await expect(turno(pool, null, logFalso())).rejects.toThrow(/LLM config/);
   });
 });
 
@@ -342,7 +342,7 @@ describe("ponto 3 do CR — a RAJADA é julgada pelo conjunto", () => {
     );
 
     // Lendo só a mensagem fixada ("oi"), o turno morria no portão.
-    await expect(turno(pool, FILTRO, logFalso())).rejects.toThrow(/config LLM/);
+    await expect(turno(pool, FILTRO, logFalso())).rejects.toThrow(/LLM config/);
   });
 
   it("rajada em que nenhuma mensagem casa continua parando", async () => {
@@ -367,7 +367,7 @@ describe("ponto 2 do CR — mídia chega como [audio], não como null", () => {
 
     // `corpoDaMensagem` compõe `[audio]`; se o portão testasse `corpo === null`,
     // este turno seria calado (era o defeito medido pelo mantenedor).
-    await expect(turno(pool, FILTRO, logFalso())).rejects.toThrow(/config LLM/);
+    await expect(turno(pool, FILTRO, logFalso())).rejects.toThrow(/LLM config/);
   });
 });
 
@@ -446,7 +446,7 @@ describe("#3142 — o filtro decide a ENTRADA, não cada mensagem", () => {
 
     // O ponto de parada é a primeira chamada de modelo (sem config de LLM na
     // org): chegar aqui é a prova de que o turno atravessou o portão.
-    await expect(turno(pool, FILTRO, log, "sem-roteador")).rejects.toThrow(/config LLM/);
+    await expect(turno(pool, FILTRO, log, "sem-roteador")).rejects.toThrow(/LLM config/);
     expect(
       mensagensDeLog(log).some((m) => m.includes("turno pulado")),
       "o turno de quem já respondeu não pode ser calado pelo filtro",
@@ -467,7 +467,7 @@ describe("#3142 — o filtro decide a ENTRADA, não cada mensagem", () => {
       COMPRA_AZUL,
     );
 
-    await expect(turno(pool, FILTRO, log, "com-roteador")).rejects.toThrow(/config LLM/);
+    await expect(turno(pool, FILTRO, log, "com-roteador")).rejects.toThrow(/LLM config/);
     expect(mensagensDeLog(log).some((m) => m.includes("turno pulado"))).toBe(false);
   });
 
@@ -525,7 +525,7 @@ describe("#3142 — o filtro decide a ENTRADA, não cada mensagem", () => {
       COMPRA_AZUL,
     );
     await expect(turno(pool, FILTRO, logFalso(), "com-roteador", "agente-vendas")).rejects.toThrow(
-      /config LLM/,
+      /LLM config/,
     );
   });
 
@@ -571,7 +571,7 @@ describe("#3142 — o filtro decide a ENTRADA, não cada mensagem", () => {
 
   it("CONTROLE — sem filtro configurado o turno segue idêntico (com ou sem âncora)", async () => {
     const pool = poolCom([texto("outbound", "Hi!", 0), COMPRA_AZUL], COMPRA_AZUL);
-    await expect(turno(pool, null, logFalso(), "com-roteador")).rejects.toThrow(/config LLM/);
+    await expect(turno(pool, null, logFalso(), "com-roteador")).rejects.toThrow(/LLM config/);
   });
 
   it("CONTROLE — o engajamento NÃO vence o pedido de humano (a ordem do início do turno fica)", async () => {
@@ -600,7 +600,7 @@ describe("#3142 — o filtro decide a ENTRADA, não cada mensagem", () => {
     const quebrado = lerFiltroDePalavraChave({ filters: { keyword_regex: "(orçamento" } });
     expect(quebrado).toBeNull();
     const pool = poolCom([texto("outbound", "Hi!", 0), COMPRA_AZUL], COMPRA_AZUL);
-    await expect(turno(pool, quebrado, logFalso())).rejects.toThrow(/config LLM/);
+    await expect(turno(pool, quebrado, logFalso())).rejects.toThrow(/LLM config/);
   });
 });
 

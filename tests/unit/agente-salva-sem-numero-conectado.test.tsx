@@ -177,7 +177,7 @@ describe("editor do agente sem número conectado", () => {
 
   it("explica o que falta sem acusar erro, e aponta onde conectar", () => {
     abrirEditor();
-    expect(screen.getByText(/No numbers connected yet/i)).toBeInTheDocument();
+    expect(screen.getByText(/No number connected yet/i)).toBeInTheDocument();
     const atalho = screen.getByRole("link", { name: /Connect WhatsApp/i });
     expect(atalho).toHaveAttribute("href", "/app/connections");
   });
@@ -187,7 +187,7 @@ describe("editor do agente sem número conectado", () => {
     expect(botaoPublicar()).toBeDisabled();
     const dica = botaoPublicar().closest("span")?.getAttribute("title") ?? "";
     expect(dica).toMatch(/WhatsApp number/i);
-    expect(dica, "a dica não diz que o trabalho está guardado").toMatch(/rascunho está salvo/i);
+    expect(dica, "a dica não diz que o trabalho está guardado").toMatch(/the draft is saved/i);
   });
 
   // ─── O defeito 2 ─────────────────────────────────────────────────────────

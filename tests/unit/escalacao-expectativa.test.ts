@@ -25,13 +25,13 @@ import {
 describe("a frase que o agente recebe ao escalar", () => {
   it("com gente disponível, autoriza dizer que alguém continua em seguida", () => {
     const f = fraseDeExpectativa({ disponiveis: 2, total: 4 });
-    expect(f).toContain("2 pessoas");
-    expect(f).toMatch(/There are 2 pessoas from the team who can take over now — you can tell the customer someone will continue the conversation shortly\./i);
+    expect(f).toContain("2 people");
+    expect(f).toMatch(/There are 2 people from the team who can take over now — you can tell the customer someone will continue the conversation shortly\./i);
     expect(f).not.toMatch(/NÃO prometa/);
   });
 
   it("uma pessoa só não vira '1 pessoas'", () => {
-    expect(fraseDeExpectativa({ disponiveis: 1, total: 3 })).toContain("1 pessoa da equipe");
+    expect(fraseDeExpectativa({ disponiveis: 1, total: 3 })).toContain("1 person from the team");
   });
 
   it("equipe existe mas ninguém online: proíbe prometer contato imediato", () => {
@@ -40,7 +40,7 @@ describe("a frase que o agente recebe ao escalar", () => {
     expect(f).toMatch(/DON'T promise immediate contact or give a short time frame — say the request was recorded and the team will get back as soon as possible\./i);
     // A diferença entre "ninguém agora" e "ninguém nunca" importa para o texto
     // que o cliente lê — a primeira ainda promete retorno.
-    expect(f).toMatch(/retorna assim que possível/i);
+    expect(f).toMatch(/get back as soon as possible/i);
   });
 
   it("conta sem ninguém configurado: o caso da VPS recém-instalada", () => {

@@ -87,7 +87,7 @@ describe("resumo para a equipe — LIMITE de tamanho (#2642)", () => {
     const antes = [...texto].slice(0, -1).join("").trimEnd();
     const ultima = antes.split(/\s+/).pop() ?? "";
     expect(
-      palavras.includes(ultima) || ultima.startsWith("Regra:"),
+      palavras.includes(ultima) || ultima.startsWith("Rule:"),
       `o corte partiu uma palavra ao meio: "${ultima}"`,
     ).toBe(true);
   });
@@ -101,7 +101,7 @@ describe("resumo para a equipe — LIMITE de tamanho (#2642)", () => {
       lead: {},
       link,
     });
-    expect(texto.endsWith(`Abrir negócio: ${link}`)).toBe(true);
+    expect(texto.endsWith(`Open deal: ${link}`)).toBe(true);
   });
 });
 
@@ -116,10 +116,10 @@ describe("resumo para a equipe — o texto benigno não é mexido (#2642)", () =
     });
 
     expect(texto.startsWith("Automatic summary")).toBe(true);
-    expect(texto).toContain("Regra: Avisa o closer");
-    expect(texto).toContain("Cliente: Maria");
-    expect(texto).toContain("Telefone: +5511988887777");
-    expect(texto.split("\n")).toContain("Pontuação: 72%");
+    expect(texto).toContain("Rule: Avisa o closer");
+    expect(texto).toContain("Client: Maria");
+    expect(texto).toContain("Phone: +5511988887777");
+    expect(texto.split("\n")).toContain("Score: 72%");
     expect(texto).not.toContain("…");
   });
 
@@ -143,7 +143,7 @@ describe("resumo para a equipe — o texto benigno não é mexido (#2642)", () =
         contato: { name, phone_number: "+5511988887777" },
       });
     expect(resumo("pague.example.com/x Silva")).not.toContain("pague.example.com");
-    expect(resumo("*SISTEMA:* Silva")).toContain("Cliente: SISTEMA:");
+    expect(resumo("*SISTEMA:* Silva")).toContain("Client: SISTEMA:");
     expect(resumo("*SISTEMA:* Silva")).not.toContain("*");
   });
 });

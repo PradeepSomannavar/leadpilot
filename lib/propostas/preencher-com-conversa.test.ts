@@ -10,7 +10,7 @@ describe("montarTranscricao", () => {
       { direction: "inbound", body: "Gerar contato de comprador" },
     ]);
     expect(t).toBe(
-      "Cliente: Quero um site para minha imobiliária\nAtendente: Claro! Qual o objetivo principal do site?\nCliente: Gerar contato de comprador",
+      "Client: Quero um site para minha imobiliária\nAgent: Claro! Qual o objetivo principal do site?\nClient: Gerar contato de comprador",
     );
   });
 

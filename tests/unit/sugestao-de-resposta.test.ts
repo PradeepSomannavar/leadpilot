@@ -188,7 +188,7 @@ describe("o código do veto vira a causa em linguagem de quem opera", () => {
     expect(contradita.texto).not.toBe(semApoio.texto);
     expect(contradita.texto).toMatch(/The reply stated a fact that the reference material CONTRADICTS\./);
     expect(contradita.texto).not.toMatch(/The reply stated a fact with no support in the reference material\./);
-    expect(semApoio.texto).toMatch(/sem apoio/);
+    expect(semApoio.texto).toMatch(/no support in the reference material/);
     expect(semApoio.texto).not.toMatch(/CONTRADIZ/);
   });
 

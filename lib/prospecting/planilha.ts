@@ -24,11 +24,11 @@ type Campo = "name" | "phone" | "website" | "category" | "address" | "emails" | 
 
 /** Formas aceitas de cada coluna, sem acento e sem caixa (inclui espanhol). */
 const COLUNAS: Record<Campo, readonly string[]> = {
-  name: ["empresa", "nome", "nome fantasia", "razao social", "negocio", "nombre"],
+  name: ["empresa", "nome", "nome fantasia", "razao social", "negocio", "nombre", "business", "company", "name"],
   phone: ["telefone", "celular", "whatsapp", "fone", "phone", "telefono", "movil"],
   website: ["site", "website", "url", "pagina", "sitio web"],
-  category: ["segmento", "categoria", "ramo", "nicho", "rubro"],
-  address: ["endereco", "cidade", "local", "direccion"],
+  category: ["segmento", "categoria", "ramo", "nicho", "rubro", "segment", "category"],
+  address: ["endereco", "cidade", "local", "direccion", "address", "city"],
   emails: ["email", "e-mail", "correo"],
   socials: ["instagram", "facebook", "linkedin", "redes"],
 };

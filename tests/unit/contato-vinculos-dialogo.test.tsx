@@ -167,7 +167,7 @@ describe("GET /api/v1/contacts/[id]/vinculos — a pré-checagem", () => {
 
     expect(status).toBe(200);
     expect((body as unknown as { data: unknown }).data).toEqual({
-      vinculos: ["1 compromisso(s) na agenda"],
+      vinculos: ["1 appointment(s) on the calendar"],
       por_tabela: { calendar_appointments: 1 },
     });
   });
@@ -244,8 +244,8 @@ describe("diálogo 'Excluir contato?' — o aviso antes do clique", () => {
     // aviso. Esperar o título é o que separa "ainda não chegou a prévia" de
     // "não havia vínculo para avisar".
     expect(await screen.findByText("Delete contact?")).toBeInTheDocument();
-    expect(screen.queryByText(/Este contato tem/)).toBeNull();
-    expect(screen.getByText(/e a conversa associada, se houver/)).toBeInTheDocument();
+    expect(screen.queryByText(/This contact has/i)).toBeNull();
+    expect(screen.getByText(/and the associated conversation, if any/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     // `mutateAsync` entra na fila do react-query: a chamada da rota vem no

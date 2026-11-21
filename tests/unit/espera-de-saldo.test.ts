@@ -159,12 +159,12 @@ describe("o que vai para o banco", () => {
       "org-1",
       "other",
       "critical",
-      "La IA se quedó sin saldo en el proveedor",
-      expect.stringContaining("Recarga el saldo en la cuenta del proveedor"),
+      "The AI is out of balance with the provider",
+      expect.stringContaining("Top up the balance in the provider's account"),
       "ai_provider_credential",
       "cred-1",
     ]);
-    expect(insert.params[4]).toMatch(/Proveedor: anthropic$/);
+    expect(insert.params[4]).toMatch(/Provider: anthropic$/);
     // dedupe por kind + título: um aviso aberto por organização
     expect(insert.params.slice(7)).toEqual([false, true]);
   });
@@ -174,7 +174,7 @@ describe("o que vai para o banco", () => {
     await avisarFaltaDeSaldo(db, "org-1", new Error(ANTHROPIC));
     expect(consultas[2]?.params.slice(3, 7)).toEqual([
       "The AI is out of balance with the provider",
-      expect.stringContaining("Provedor: anthropic"),
+      expect.stringContaining("Provider: anthropic"),
       null,
       null,
     ]);
@@ -184,6 +184,6 @@ describe("o que vai para o banco", () => {
     const { db, consultas } = bancoFalso([[/from organizations/, [{ locale: "es" }]]]);
     await encerrarAvisoDeFaltaDeSaldo(db, "org-1");
     expect(consultas[1]?.sql).toMatch(/set status = 'resolved', resolved_at = now\(\)/);
-    expect(consultas[1]?.params).toEqual(["org-1", "La IA se quedó sin saldo en el proveedor"]);
+    expect(consultas[1]?.params).toEqual(["org-1", "The AI is out of balance with the provider"]);
   });
 });

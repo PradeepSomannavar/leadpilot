@@ -31,7 +31,7 @@ describe("toolPartsAsText drops thinking parts", () => {
     expect(JSON.stringify(out)).not.toContain("signature-of-conversation-A");
     const text = parts.map((p) => p.text).join("|");
     expect(text).toContain("Sending it now.");
-    expect(text).toContain("[ferramenta send_message chamada com");
+    expect(text).toContain("[tool send_message called with");
   });
 
   it("an assistant message with only reasoning is omitted instead of left empty", () => {

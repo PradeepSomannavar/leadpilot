@@ -85,23 +85,24 @@ type RespondiField =
   | "consent";
 
 const RESPONDI_QUESTION_ALIASES: Record<RespondiField, string[]> = {
-  name: ["What's your name?"],
-  phone: ["What's the best WhatsApp number to talk about this analysis?"],
-  email: ["What's your best email?"],
-  company_name: ["What's your company's name?"],
-  instagram_or_site: ["What's the company's Instagram or website?"],
-  city_state: ["In which city and state does your company operate?"],
-  segment: ["What's your company's industry?", "What's your company's industry?"],
-  role: ["What's your role in the company?"],
-  monthly_revenue_range: ["What's the company's average monthly revenue?"],
-  current_marketing_structure: ["How does your company handle marketing and customer service today?"],
-  current_marketing_investment: ["How much does your company currently invest in marketing per month?"],
+  name: ["Qual é o seu nome?", "What's your name?"],
+  phone: ["Qual é o melhor WhatsApp para falarmos sobre essa análise?", "What's the best WhatsApp number to talk about this analysis?"],
+  email: ["Qual é o seu melhor e-mail?", "What's your best email?"],
+  company_name: ["Qual é o nome da sua empresa?", "What's your company's name?"],
+  instagram_or_site: ["Qual é o Instagram ou site da empresa?", "What's the company's Instagram or website?"],
+  city_state: ["Em qual cidade e estado sua empresa atua?", "In which city and state does your company operate?"],
+  segment: ["Qual é o seguimento da sua empresa?", "Qual é o segmento da sua empresa?", "What's your company's industry?"],
+  role: ["Qual é a sua função na empresa?", "What's your role in the company?"],
+  monthly_revenue_range: ["Qual é o faturamento médio mensal da empresa?", "What's the company's average monthly revenue?"],
+  current_marketing_structure: ["Como sua empresa faz marketing e atendimento hoje?", "How does your company handle marketing and customer service today?"],
+  current_marketing_investment: ["Quanto sua empresa investe atualmente em marketing por mês?", "How much does your company currently invest in marketing per month?"],
   viable_investment_range: [
+    "Considerando estratégia, tecnologia, atendimento e mídia, qual faixa de investimento seria viável para sua empresa crescer?",
     "Considering strategy, technology, customer service and media, what investment range would be viable for your company to grow?",
   ],
-  commercial_challenge: ["Today, what's your company's main sales challenge?"],
-  start_timeline: ["When do you plan to start improving this operation?"],
-  consent: ["Contact authorization"],
+  commercial_challenge: ["Hoje, qual é o principal desafio comercial da sua empresa?", "Today, what's your company's main sales challenge?"],
+  start_timeline: ["Quando você pretende começar a melhorar essa operação?", "When do you plan to start improving this operation?"],
+  consent: ["Autorização de contato", "Contact authorization"],
 };
 
 /** Campos que viram custom_fields diretamente (fora nome/telefone/email/consentimento, que têm destino próprio). */

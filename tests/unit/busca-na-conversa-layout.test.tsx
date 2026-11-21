@@ -91,7 +91,7 @@ vi.mock("@/components/inbox/ConversationHeader", () => ({
     botaoBuscaRef?: RefObject<HTMLButtonElement | null>;
   }) => (
     <button ref={botaoBuscaRef} onClick={onBuscar} aria-expanded={buscaAberta}>
-      Buscar nesta conversa
+      Search this conversation
     </button>
   ),
 }));

@@ -32,7 +32,7 @@ function bancoCom(config: unknown, consultas: unknown[][]): Queryable {
   } as unknown as Queryable;
 }
 
-const LINHA_DO_OFERTAS = "O que esta campanha vende, em ordem:";
+const LINHA_DO_OFERTAS = "What this campaign sells, in order:";
 
 describe("prospectingConversationContext — o que o agente lê sobre as ofertas", () => {
   it("três ofertas: a linha traz os três rótulos de tela, na ordem da campanha", async () => {
@@ -43,7 +43,7 @@ describe("prospectingConversationContext — o que o agente lê sobre as ofertas
       CONVERSA,
     );
     expect(texto).toContain(
-      "O que esta campanha vende, em ordem: Site profissional; Automação do atendimento (CRM); Automações e integrações (N8N).",
+      `${LINHA_DO_OFERTAS} Professional website; Support automation (CRM); Automations and integrations (N8N).`,
     );
   });
 
@@ -54,7 +54,7 @@ describe("prospectingConversationContext — o que o agente lê sobre as ofertas
       CONVERSA,
     );
     expect(texto).toContain(
-      `${LINHA_DO_OFERTAS} Automações e integrações (N8N); Site profissional.`,
+      `${LINHA_DO_OFERTAS} Automations and integrations (N8N); Professional website.`,
     );
   });
 
@@ -66,7 +66,7 @@ describe("prospectingConversationContext — o que o agente lê sobre as ofertas
     expect(texto).not.toContain(LINHA_DO_OFERTAS);
     expect(texto).not.toContain("Professional website");
     expect(texto).toContain(
-      "Critérios de qualificação a confirmar com a pessoa: Confirmar se a clínica recebe agendamentos pelo WhatsApp.\nConverse naturalmente, uma pergunta por vez.",
+      "Qualification criteria to confirm with the person: Confirmar se a clínica recebe agendamentos pelo WhatsApp.\nTalk naturally, one question at a time.",
     );
   });
 
@@ -76,13 +76,13 @@ describe("prospectingConversationContext — o que o agente lê sobre as ofertas
       ORG_A,
       CONVERSA,
     );
-    const posicaoDosCriterios = texto.indexOf("Critérios de qualificação a confirmar com a pessoa:");
+    const posicaoDosCriterios = texto.indexOf("Qualification criteria to confirm with the person:");
     const posicaoDaLinha = texto.indexOf(LINHA_DO_OFERTAS);
-    const posicaoDaConversa = texto.indexOf("Converse naturalmente, uma pergunta por vez.");
+    const posicaoDaConversa = texto.indexOf("Talk naturally, one question at a time.");
     expect(posicaoDosCriterios).toBeGreaterThan(0);
     expect(posicaoDaLinha).toBeGreaterThan(posicaoDosCriterios);
     expect(posicaoDaConversa).toBeGreaterThan(posicaoDaLinha);
-    expect(texto).toContain("Objetivo definido pelo operador: Apresente o serviço para clínicas da região.");
+    expect(texto).toContain("Goal defined by the operator: Apresente o serviço para clínicas da região.");
   });
 
   it("isolamento: a consulta da campanha filtra pela organização recebida, não por outra", async () => {

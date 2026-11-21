@@ -521,7 +521,7 @@ export function ScheduleDialog({
                 Cancelar
               </Button>
               <Button disabled={isPending} onClick={salvar}>
-                Salvar
+                {t("Save")}
               </Button>
             </>
           )}
@@ -631,7 +631,7 @@ export function RoutingCard({ canManage }: { canManage: boolean }) {
               onClick={() => update.mutate(current, { onSuccess: () => setDraft(null) })}
               className="w-full sm:w-auto"
             >
-              Salvar
+              {t("Save")}
             </Button>
           </div>
         ) : null}
@@ -804,7 +804,7 @@ export function AttendantsClient({ canManage, organizationTimezone, setoresLigad
                           max={1000}
                           defaultValue={capacity}
                           className="h-8 w-20"
-                          aria-label={`Capacidade de ${a.name}`}
+                          aria-label={`${t("Capacity of")} ${a.name}`}
                           onBlur={(e) => {
                             const next = Number(e.target.value);
                             if (Number.isInteger(next) && next >= 1 && next !== capacity) {
@@ -850,7 +850,7 @@ export function AttendantsClient({ canManage, organizationTimezone, setoresLigad
                       >
                         <Switch
                           checked={!!a.availability?.is_available}
-                          aria-label={`Disponibilidade de ${a.name}`}
+                          aria-label={`${t("Availability of")} ${a.name}`}
                           onCheckedChange={(v) =>
                             patch.mutate({ userId: a.userId, patch: { is_available: v } })
                           }

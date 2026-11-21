@@ -44,19 +44,19 @@ describe("idiomaDaOrganizacao", () => {
     query: vi.fn(async () => ({ rows: locale === undefined ? [] : [{ locale }] })),
   });
   it.each([
-    ["es", "es"],
+    ["es", "en"],
     ["es-MX", "en"],
     ["en", "en"],
-    [null, "pt-BR"],
-    [undefined, "pt-BR"],
-    ["fr-FR", "pt-BR"],
+    [null, "en"],
+    [undefined, "en"],
+    ["fr-FR", "en"],
   ])("locale %s → %s", async (locale, esperado) => {
     expect(await idiomaDaOrganizacao(db(locale as string | null | undefined) as never, ORG)).toBe(esperado);
   });
 });
 
 describe("startSearch", () => {
-  it("sem idioma: português do Brasil e país Brasil, como sempre", async () => {
+  it("without an explicit language, the low-level provider keeps its legacy pt-BR default", async () => {
     await startSearch("k", BUSCA);
     expect(corpo()).toMatchObject({ language: "pt-BR", countryCode: "br" });
   });
@@ -79,7 +79,7 @@ describe("createSearch leva o idioma da organização até a busca", () => {
   }
   it.each([
     ["en", "en", false],
-    [null, "en", true],
+    [null, "en", false],
   ])("locale %s → language %s (país Brasil: %s)", async (locale, language, comPais) => {
     const db = fakeDb(locale);
     await createSearch(db.pool as never, {} as never, ORG, "77777777-7777-4777-8777-777777777777", BUSCA);

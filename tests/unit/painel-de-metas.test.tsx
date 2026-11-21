@@ -161,7 +161,7 @@ describe("MetaDoMesPanel", () => {
     ).toContain("500,00");
     expect(container.textContent).toContain("One-time sold");
     expect(container.textContent).toContain("New recurring (monthly)");
-    expect(container.textContent).toContain("1 negócio com recorrência");
+    expect(container.textContent).toContain("1 deal with recurring revenue");
     // A fronteira: 3.500 não existe em lugar nenhum do painel.
     expect(container.textContent).not.toContain("3.500");
     expect(container.textContent).not.toContain("NaN");
@@ -235,7 +235,7 @@ describe("MetaDoMesPanel", () => {
     expect(container.textContent).not.toContain("NaN");
   });
 
-  it("fala espanhol", () => {
+  it("stays English-only when the profile requests Spanish", () => {
     comIdioma(
       createElement(MetaDoMesPanel, {
         estado: "vazio",
@@ -245,7 +245,7 @@ describe("MetaDoMesPanel", () => {
       }),
       "es",
     );
-    expect(screen.getByText("Meta del mes")).toBeTruthy();
-    expect(screen.getByText(/Ninguna meta registrada/)).toBeTruthy();
+    expect(screen.getByText("Monthly goal")).toBeTruthy();
+    expect(screen.getByText(/No goal registered/)).toBeTruthy();
   });
 });

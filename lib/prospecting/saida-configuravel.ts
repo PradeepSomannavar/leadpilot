@@ -16,7 +16,7 @@ import type { Queryable } from "@/lib/agent-engine/queue/queue";
 import {
   comSaida,
   rodapeDeSaida,
-  temSaida,
+  temSaidaGravada,
   textoDaSaidaEfetivo,
 } from "@/lib/prospecting/rodape-de-saida";
 
@@ -245,7 +245,7 @@ export async function enviarComSaidaConfiguravel(
         // ponytail: a decisão vem da 1ª mensagem física; numa resposta fatiada
         // em bolhas o rodapé mora na última, e o reprocesso sai sem ele.
         const { body, locale, texto_da_saida } = guardada[0];
-        if (body !== null && temSaida(body, locale, texto_da_saida))
+        if (body !== null && temSaidaGravada(body, locale, texto_da_saida))
           corpo = comSaida(corpo, locale, texto_da_saida);
       } else {
         r = await contarEnvioAutomatico(db, organizationId, conversationId);

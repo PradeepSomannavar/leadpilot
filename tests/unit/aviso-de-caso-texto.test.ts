@@ -96,18 +96,18 @@ describe("montarAvisoDeCaso", () => {
   it("leva tipo, assunto, primeiro nome, o que precisa, por que travou e o link", () => {
     const texto = montarAvisoDeCaso(BASE);
     expect(texto).toContain("Acme CRM");
-    expect(texto).toContain("Tipo: Pagamento");
-    expect(texto).toContain("Assunto: Desconto acima da política");
-    expect(texto).toContain("Cliente: Maria");
-    expect(texto).toContain("O que o cliente precisa: 15% de desconto no plano anual");
-    expect(texto).toContain("Por que a IA travou: a política permite até 10%");
+    expect(texto).toContain("Type: Payment");
+    expect(texto).toContain("Subject: Desconto acima da política");
+    expect(texto).toContain("Client: Maria");
+    expect(texto).toContain("What the customer needs: 15% de desconto no plano anual");
+    expect(texto).toContain("Why the AI got stuck: a política permite até 10%");
     expect(texto).toContain(BASE.link);
   });
 
   it("ensina a equipe a responder com o id do caso e a IA retoma o cliente", () => {
     const texto = montarAvisoDeCaso(BASE);
-    expect(texto).toContain(`RESPONDER ${BASE.caseId} <resposta ou decisão>`);
-    expect(texto).toContain(`PERGUNTAR ${BASE.caseId} <pergunta ao cliente>`);
+    expect(texto).toContain(`RESPONDER ${BASE.caseId} <reply or decision>`);
+    expect(texto).toContain(`PERGUNTAR ${BASE.caseId} <question for the customer>`);
     expect(texto).toContain("The AI uses your guidance and the history to continue the conversation.");
   });
 
@@ -139,13 +139,13 @@ describe("montarAvisoDeCaso", () => {
   it("linha sem conteúdo não aparece — o aviso não afirma que há assunto quando não há", () => {
     const texto = montarAvisoDeCaso({ ...BASE, blocker: null, nomeDoCliente: null });
     expect(texto).not.toContain("Why the AI got stuck");
-    expect(texto).not.toContain("Cliente:");
-    expect(texto).toContain("Tipo: Pagamento");
+    expect(texto).not.toContain("Client:");
+    expect(texto).toContain("Type: Payment");
   });
 
   it("tipo desconhecido cai no genérico em vez de vazar o identificador cru", () => {
     expect(montarAvisoDeCaso({ ...BASE, kind: "kind_que_esta_imagem_nao_conhece" })).toContain(
-      "Tipo: Outro",
+      "Type: Other",
     );
   });
 
@@ -156,7 +156,7 @@ describe("montarAvisoDeCaso", () => {
       title: "Promessa não cumprida",
       summary: "eu te mando o boleto em 5 minutos",
     });
-    expect(texto).toContain("Assunto: A IA prometeu algo e travou");
+    expect(texto).toContain("Subject: The AI promised something and got stuck");
     expect(texto).not.toContain("Promessa não cumprida");
     expect(texto).toContain("(assembled automatically; check the conversation)");
   });
@@ -174,8 +174,8 @@ it("o retorno mostra a resposta sanitizada e os comandos do ciclo, preservando o
   const eventId = "88888888-8888-4888-8888-888888888888";
   const texto = montarAvisoDeCaso({ ...BASE, atualizacao: { eventId, ask: "Qual opção?", info: "Primeira https://mal.example" } });
   expect(texto).toContain("case update waiting for you");
-  expect(texto).toContain("Pergunta da equipe: Qual opção?");
-  expect(texto).toContain("Nova informação do cliente: Primeira");
+  expect(texto).toContain("Team question: Qual opção?");
+  expect(texto).toContain("New information from the customer: Primeira");
   expect(texto).not.toContain("mal.example");
   expect(texto).toContain(`RESPONDER ${BASE.caseId} ATUALIZACAO ${eventId}`);
   expect(texto).toContain(`PERGUNTAR ${BASE.caseId} ATUALIZACAO ${eventId}`);

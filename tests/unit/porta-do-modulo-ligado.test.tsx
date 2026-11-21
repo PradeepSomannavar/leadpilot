@@ -30,6 +30,7 @@ import { caminhoDaPorta, ondeOModuloAparece } from "@/lib/navigation/onde-o-modu
 import { MODULOS_NA_TELA } from "@/app/admin/(protected)/sistema/_form";
 import { combinarInterfaces, destinosDaInterface, permitidos } from "@/lib/navigation/interface";
 import { MODULOS_OPCIONAIS, type ModuloOpcional } from "@/lib/instalacao/modulos";
+import { entradaDoCatalogo } from "@/lib/i18n/catalogos";
 
 /**
  * ⚠️ `NAV_CATALOG` é UNIÃO DE TIPOS LITERAIS, não `NavMetadata[]`: cada entrada tem só os
@@ -319,9 +320,10 @@ describe("a spec de e2e cita o caminho que a fonte produz", () => {
       "utf8",
     );
     const primeira = ondeOModuloAparece("crm_b2b")[0]!;
+    const traduzir = (texto: string) => entradaDoCatalogo("en", texto) ?? texto;
     const esperado = primeira.hub
-      ? `${primeira.grupo} › ${primeira.hub} › ${primeira.label}`
-      : `${primeira.grupo} › ${primeira.label}`;
+      ? `${traduzir(primeira.grupo)} › ${traduzir(primeira.hub)} › ${traduzir(primeira.label)}`
+      : `${traduzir(primeira.grupo)} › ${traduzir(primeira.label)}`;
 
     /**
      * ⚠️ SÓ OS LITERAIS DE `getByText`, nunca o arquivo inteiro.

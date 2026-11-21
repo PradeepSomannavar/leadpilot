@@ -5,7 +5,7 @@ import { IDIOMA_PADRAO, idiomaDelNavegador } from "@/lib/i18n/idiomas";
 describe("idiomaDelNavegador", () => {
   it("variantes regionais do espanhol viram es", () => {
     expect(idiomaDelNavegador(["es-MX", "en", "en"])).toBe("en");
-    expect(idiomaDelNavegador(["es-419"])).toBe("es");
+    expect(idiomaDelNavegador(["es-419"])).toBe("en");
   });
 
   it("mantém português do Brasil", () => {

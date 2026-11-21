@@ -110,8 +110,8 @@ describe("briefing do Operador", () => {
       contactId: "33333333-3333-4333-8333-333333333333",
       conversationId: "22222222-2222-4222-8222-222222222222",
     });
-    expect(texto).toContain("lead_id=(sem card)");
-    expect(texto).toContain("não chame ferramentas de lead");
+    expect(texto).toContain("lead_id=(no card)");
+    expect(texto).toContain("don't call lead tools");
   });
 });
 

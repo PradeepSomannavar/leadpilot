@@ -101,7 +101,7 @@ describe("recusaDoEnvioDeModelo: o prefixo que o envio de modelo grava", () => {
     ["meta_100: Parameter name is missing or empty", { codigo: "100", textoDoProvedor: "Parameter name is missing or empty" }],
     ["datafy_erro: build_failed", { codigo: "erro", textoDoProvedor: "build_failed" }],
     ["meta_4: (#4) Application request limit reached", { codigo: "4", textoDoProvedor: "(#4) Application request limit reached" }],
-    ["template_missing: promo (pt_BR) isn't in the mirror", { codigo: "template_missing", textoDoProvedor: "promo (pt_BR) não está no espelho" }],
+     ["template_missing: promo (pt_BR) isn't in the mirror", { codigo: "template_missing", textoDoProvedor: "promo (pt_BR) isn't in the mirror" }],
   ])("%s", (texto, esperado) => {
     expect(recusaDoEnvioDeModelo(texto)).toEqual(esperado);
   });

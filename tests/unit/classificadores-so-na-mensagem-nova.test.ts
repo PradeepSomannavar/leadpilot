@@ -127,7 +127,7 @@ describe("buildClassifierMessage", () => {
     const texto = buildClassifierMessage(contexto(30), "qualifying", "Quer 3 licenças, decide com o sócio.");
     expect(texto).toContain(`mensagem ${30 - MENSAGENS_PARA_O_ESTAGIO}`);
     expect(texto).not.toContain(`mensagem ${30 - MENSAGENS_PARA_O_ESTAGIO - 1}\n`);
-    expect(texto).toContain("## Resumo do que veio antes\nQuer 3 licenças, decide com o sócio.");
+    expect(texto).toContain("## Summary of what came before\nQuer 3 licenças, decide com o sócio.");
   });
 
   it("resumo vazio não abre seção", () => {
@@ -149,7 +149,7 @@ describe("buildClassifierMessage", () => {
       }),
       "negotiating",
     );
-    expect(texto).toContain("## Última proposta\nrecusada (motivo: achou caro)");
+    expect(texto).toContain("## Last proposal\nrecusada (motivo: achou caro)");
   });
 
   it("fica bem menor que o JSON inteiro de antes", () => {

@@ -355,7 +355,7 @@ describe("campanha COM mídia: o arquivo vai junto da 1ª abordagem", () => {
       media_mime: "image/jpeg",
     });
     expect(envios[0]!.body, "a legenda não levou o texto da 1ª bolha").toBeTruthy();
-    expect(envios[0]!.body, "a saída não está na legenda").toContain("responda PARAR");
+    expect(envios[0]!.body, "a saída não está na legenda").toContain("reply PARAR");
     // Nenhuma bolha depois da primeira leva o arquivo: o texto segue sozinho.
     for (const seguinte of envios.slice(1)) {
       expect(seguinte.type).toBe("text");
@@ -397,7 +397,7 @@ describe("campanha COM mídia: o arquivo vai junto da 1ª abordagem", () => {
     // E o candidato ficou com o motivo, em vez de seguir em silêncio.
     const falhou = sqls.find((q) => q.sql.includes("set status='failed',error=$3"));
     expect(falhou?.params?.[2], "o motivo da recusa não chegou ao candidato").toContain(
-      "não está no Storage desta instalação",
+      "isn't in this installation's Storage",
     );
   });
 });
@@ -433,7 +433,7 @@ describe("teto diário de mídia por número (doc 358 › 2A)", () => {
     expect(enviosComMidia()).toHaveLength(0);
     expect(envios.length).toBeGreaterThan(0);
     for (const envio of envios) expect(envio.type).toBe("text");
-    expect(envios[0]!.body, "a saída não está na 1ª bolha").toContain("responda PARAR");
+    expect(envios[0]!.body, "a saída não está na 1ª bolha").toContain("reply PARAR");
     // Não trava: nem o candidato falha, nem a campanha pausa.
     // (A varredura de `sending` antigos do tick também diz `status='failed'`; a
     // falha DESTE candidato é a que leva o motivo em `$3`.)
@@ -462,7 +462,7 @@ describe("campanha SEM mídia: nada muda", () => {
       expect(envio.type).toBe("text");
       expect(envio.media_url).toBeUndefined();
     }
-    expect(envios[0]!.body, "a saída não está na 1ª bolha").toContain("responda PARAR");
+    expect(envios[0]!.body, "a saída não está na 1ª bolha").toContain("reply PARAR");
     // A trilha de sempre, sem o campo da mídia.
     const metadata = (mocks.audit.mock.calls[0]?.[0] as { metadata: Record<string, unknown> })
       .metadata;

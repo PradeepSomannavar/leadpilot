@@ -349,7 +349,7 @@ describe("catalog-feed-sync — o teto proporcional é FALHA da rodada", () => {
 
     const [resultado] = (await sincronizarFontes(clienteFalso as never))!;
 
-    expect(resultado!.falhou).toContain("10 de 12");
+    expect(resultado!.falhou).toContain("10 of 12");
     expect(estado.escritas.filter((e) => e.tabela === "catalog_products")).toEqual([]);
     const rastro = estado.escritas.find((e) => e.tabela === "catalog_feed_sources" && e.tipo === "update");
     expect(rastro?.valor).toMatchObject({ falhas_seguidas: 3 });

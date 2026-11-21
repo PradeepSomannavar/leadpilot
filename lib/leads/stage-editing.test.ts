@@ -26,9 +26,9 @@ describe('validarNomeDeEtapa', () => {
     expect(validarNomeDeEtapa('Proposal', etapas, 'e2').ok).toBe(true);
   });
 
-  it('compara ignorando caixa e espaços nas pontas — "  proposta " colide', () => {
+  it('compara ignorando caixa e espaços nas pontas — "  Proposal " colide', () => {
     // Sem isto o usuário cria duas etapas que ele lê como a mesma.
-    expect(validarNomeDeEtapa('  proposta ', etapas, null).ok).toBe(false);
+    expect(validarNomeDeEtapa('  Proposal ', etapas, null).ok).toBe(false);
   });
 
   it('dobra acento e espaço interno — "Pos  Venda" é a mesma coluna que "Pós venda"', () => {

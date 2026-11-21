@@ -90,11 +90,11 @@ export function diasDesde(fechadaEm: string | null, agora: Date = new Date()): n
   return Math.max(0, Math.floor((agora.getTime() - quando) / UM_DIA_MS));
 }
 
-/** "hoje" / "há 1 dia" / "há 12 dias" — sem zero nem singular torto. */
+/** "today" / "1 day ago" / "12 days ago" — without awkward zero or singular. */
 function textoDoTempo(dias: number | null): string | null {
   if (dias === null) return null;
-  if (dias === 0) return "hoje";
-  return `há ${dias} ${dias === 1 ? "dia" : "dias"}`;
+  if (dias === 0) return "today";
+  return `${dias} ${dias === 1 ? "day" : "days"} ago`;
 }
 
 /**

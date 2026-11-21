@@ -58,20 +58,20 @@ export const TOOLS_OPERACAO = declararTools([
   {
     name: "crm_list_stages",
     category: "read",
-    rotulo: "View the stages of a pipeline",
+    rotulo: "View the steps in a sales funnel",
     explicacao:
-      "Shows a pipeline's columns in the order they appear on the board, with each one's win probability and cooling window, so the agent knows where it can put each deal and how long without movement is still normal.",
-    oQueToca: "Sales pipeline",
+      "Shows the sales funnel's columns in board order, with each one's win probability and cooling window, so the agent knows where it can put each deal and how long without movement is still normal.",
+    oQueToca: "Sales funnel",
     risco: "seguro",
     pacotes: ["organizar", "vender"],
   },
   {
     name: "crm_create_stage",
     category: "write",
-    rotulo: "Create a pipeline stage",
+    rotulo: "Create a sales funnel step",
     explicacao:
-      "Adds a new column at the end of the pipeline, when the company's way of working has a step that isn't on the board yet.",
-    oQueToca: "Sales pipeline",
+      "Adds a new column at the end of the sales funnel, when the company's way of working has a step that isn't on the board yet.",
+    oQueToca: "Sales funnel",
     risco: "atencao",
     pacotes: ["organizar"],
     apenasHumano: true,
@@ -79,10 +79,10 @@ export const TOOLS_OPERACAO = declararTools([
   {
     name: "crm_update_stage",
     category: "write",
-    rotulo: "Rename or reorder a stage",
+    rotulo: "Rename or reorder a step",
     explicacao:
-      "Renames a pipeline column, changes its place in the order, sets which of them a deal is considered closed or lost in, adjusts the win probability the pipeline forecast uses and sets how long without movement the stage is considered cooling.",
-    oQueToca: "Sales pipeline",
+      "Renames a sales funnel column, changes its place in the order, sets which one marks a deal as closed or lost, adjusts the win probability used in the sales forecast and sets how long without movement the step is considered cooling.",
+    oQueToca: "Sales funnel",
     risco: "atencao",
     pacotes: ["organizar"],
     apenasHumano: true,
@@ -90,10 +90,10 @@ export const TOOLS_OPERACAO = declararTools([
   {
     name: "crm_archive_stage",
     category: "write",
-    rotulo: "Archive a pipeline stage",
+    rotulo: "Archive a sales funnel step",
     explicacao:
       "Removes a column from the board and moves the deals that were in it to another column you choose. The history stays saved.",
-    oQueToca: "Sales pipeline",
+    oQueToca: "Sales funnel",
     risco: "critico",
     pacotes: ["organizar"],
     apenasHumano: true,
@@ -103,9 +103,9 @@ export const TOOLS_OPERACAO = declararTools([
   {
     name: "crm_list_tags",
     category: "read",
-    rotulo: "View tags in use",
+    rotulo: "View labels in use",
     explicacao:
-      "Shows which tags the company already uses and in how many conversations, so the agent reuses them instead of inventing a similar one.",
+      "Shows which labels the company already uses and in how many conversations, so the agent reuses them instead of inventing a similar one.",
     oQueToca: "Operation organization",
     risco: "seguro",
     pacotes: ["organizar", "atender"],
@@ -159,7 +159,7 @@ export const TOOLS_OPERACAO = declararTools([
     category: "write",
     rotulo: "Create an automatic contact intake",
     explicacao:
-      "Opens a new address for the company's website to send contacts straight into a pipeline. From then on it starts receiving outside contacts on its own.",
+      "Opens a new address for the company's website to send contacts straight into a sales funnel. From then on it starts receiving outside contacts on its own.",
     oQueToca: "Automatic contact intake",
     risco: "critico",
     pacotes: ["organizar"],

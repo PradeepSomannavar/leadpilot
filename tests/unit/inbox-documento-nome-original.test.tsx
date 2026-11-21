@@ -132,7 +132,7 @@ describe("DocumentCard", () => {
     // O nome inteiro segue acessível no link, mesmo com o texto truncado.
     expect(
       screen.getByRole("link", {
-        name: /baixar Relatorio_Vendas_Outubro\.xlsx \(12,0 MB\)/i,
+        name: /Download Relatorio_Vendas_Outubro\.xlsx \(12,0 MB\)/i,
       }),
     ).toBeInTheDocument();
   });
@@ -229,7 +229,7 @@ describe("DocumentCard — download com nome original", () => {
       />,
     );
     expect(mediaDownloadSrc("m9")).toBe("/api/v1/messages/m9/media?baixar=1");
-    const baixar = screen.getByRole("link", { name: /baixar Orcamento Assinado\.pdf/i });
+    const baixar = screen.getByRole("link", { name: /Download Orcamento Assinado\.pdf/i });
     expect(baixar).toHaveAttribute("href", "/api/v1/messages/m9/media?baixar=1");
   });
 

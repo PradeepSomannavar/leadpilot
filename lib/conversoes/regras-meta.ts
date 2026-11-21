@@ -107,9 +107,9 @@ export function eventoRecomendadoParaMeta(
   conexaoDiretaConfigurada: boolean,
 ): EventoDaMeta | null {
   const nome = nomeDaEtapa.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-  if (/orcament|proposta|cotac/.test(nome)) return "InitiateCheckout";
+  if (/orcament|propost|proposal|cotac/.test(nome)) return "InitiateCheckout";
   if (/agend|consulta|visita|reuniao/.test(nome)) return "LeadSubmitted";
-  if (/qualific|interess|diagnost/.test(nome)) {
+  if (/qualific|qualified|interess|interest|diagnost|diagnos/.test(nome)) {
     return eventoDaEtapaTemSaida("QualifiedLead", conexaoDiretaConfigurada) ? "QualifiedLead" : null;
   }
   return null;

@@ -92,7 +92,7 @@ export const TOOLS_RETENCAO = declararTools([
     rotulo: "Close the deal as won or lost",
     explicacao:
       "Closes the opportunity by stating whether it was won or lost and why, so what's already over stops being chased.",
-    oQueToca: "Sales pipeline",
+    oQueToca: "Sales funnel",
     // `critico` porque encerrar é o desfecho: o negócio sai do quadro, some do
     // radar e das cobranças, e voltar atrás é trabalho manual. Nunca entra ligado
     // por pacote — exige marcação explícita de quem configura.

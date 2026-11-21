@@ -194,7 +194,7 @@ describe("emitLeadActivity", () => {
 describe("stageChangeReason", () => {
   it("com os dois nomes, diz de onde para onde", () => {
     expect(stageChangeReason("Avaliação", "Sent proposal")).toBe(
-      "Moved from Avaliação to Proposta enviada",
+      "Moved from Avaliação to Sent proposal",
     );
   });
 

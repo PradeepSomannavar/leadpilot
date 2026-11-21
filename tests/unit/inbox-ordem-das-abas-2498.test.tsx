@@ -91,12 +91,12 @@ describe("as seis abas, na ordem pedida pela #2498", () => {
       ([, value, label]) => `${value}=${label}`,
     );
     expect(pares).toEqual([
-      "ai=Automático",
-      "unassigned=Fila",
-      "mine=Minhas",
-      "all=Todas",
-      "closed=Fechadas",
-      "archived=Arquivadas",
+      "ai=Automatic",
+      "unassigned=Queue",
+      "mine=Mine",
+      "all=All",
+      "closed=Closed",
+      "archived=Archived",
     ]);
   });
 

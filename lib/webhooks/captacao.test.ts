@@ -63,7 +63,7 @@ describe("motivoDaRecusaDaCriacao (#2297, caminho 4)", () => {
   it("os rótulos novos dizem a causa, sem repetir a frase do funil/etapa", () => {
     expect(MOTIVO_DA_RECUSA_LABEL.recusa_da_regra).toContain("The data arrived, but the required-fields rule rejected the deal:");
     expect(MOTIVO_DA_RECUSA_LABEL.erro_inesperado).toContain("The data arrived, but creating the deal failed for another reason — it's not the source's pipeline or stage.");
-    expect(MOTIVO_DA_RECUSA_LABEL.erro_ao_criar_lead).toContain("funil e a etapa da fonte");
+    expect(MOTIVO_DA_RECUSA_LABEL.erro_ao_criar_lead).toContain("source's pipeline and stage");
   });
 
 });

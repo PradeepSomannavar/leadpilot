@@ -95,11 +95,11 @@ export function corpoDoAviso(achados: Colisao[], naBase: string[]): string {
 export function corpoResolvido(): string {
   return [
     MARCADOR,
-    "## Resolvido — o número da sua migration está livre",
+    "## Resolved — your migration number is available",
     "",
-    "Numa rodada anterior eu avisei que um número deste PR tinha sido tomado. Na medição de agora, contra a `main` atual, nenhuma migration deste PR disputa número nem timestamp. Obrigado por renumerar.",
+    "A previous check warned that this PR's migration number was taken. The current check against `main` found no number or timestamp conflicts in this PR. Thanks for renumbering.",
     "",
-    "<sub>Eu **não** meço ordem semântica: duas migrations podem não disputar número e mesmo assim depender da ordem entre si. Isso continua sendo leitura humana.</sub>",
+    "<sub>This check does **not** measure semantic order: two migrations may have no number conflict and still depend on their order. That still requires human review.</sub>",
   ].join("\n");
 }
 

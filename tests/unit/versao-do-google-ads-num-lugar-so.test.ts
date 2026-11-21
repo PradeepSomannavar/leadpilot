@@ -100,7 +100,7 @@ describe("erro sem JSON vira motivo legível", () => {
     if (r.tipo !== "permanente") throw new Error("inalcançável");
     expect(r.detalhe).not.toMatch(/[<>]/);
     expect(r.detalhe).toContain(VERSAO_DA_API_DO_GOOGLE_ADS);
-    expect(r.detalhe).toMatch(/disabled/);
+    expect(r.detalhe).toMatch(/deactivated/);
   });
 
   it("outro status sem JSON: diz o status, sem a pista da versão", () => {

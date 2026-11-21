@@ -91,9 +91,9 @@ function dbCom(resposta: { data: unknown; error: { message: string } | null }) {
 }
 
 describe("lerTelaBloqueada", () => {
-  it("chave ausente → 'nome', com o idioma da organização", async () => {
+  it("chave ausente → 'nome', com fallback ao idioma suportado", async () => {
     const { db, filtros } = dbCom({ data: { settings: {}, locale: "es" }, error: null });
-    expect(await lerTelaBloqueada(db, "org-1")).toEqual({ modo: "nome", idioma: "es" });
+    expect(await lerTelaBloqueada(db, "org-1")).toEqual({ modo: "nome", idioma: "en" });
     expect(filtros).toEqual([["organizations", "id", "org-1"]]);
   });
 

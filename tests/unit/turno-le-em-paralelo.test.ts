@@ -136,7 +136,7 @@ async function turnoAteOModelo(pool: ReturnType<typeof poolQueAnota>) {
       buildOpening: () => "",
     } as never),
     // O ponto de parada: a primeira chamada de modelo. Todas as leituras medidas vêm antes.
-  ).rejects.toThrow(/config LLM/);
+  ).rejects.toThrow(/resolving the LLM config/);
 }
 
 describe("turno inbound — leituras da abertura", () => {

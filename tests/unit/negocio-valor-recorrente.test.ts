@@ -207,8 +207,8 @@ describe("a régua do recorrente (pura)", () => {
 
   it("escreve o rótulo de quem vende por mês e não inventa um para quem não tem", () => {
     const rotulo = rotuloDaRecorrencia(MENSALIDADE, "monthly", "BRL", { semCentavos: true });
-    expect(rotulo).toMatch(/500\/mês$/);
-    expect(rotulo).toMatch(/^R\$\s*500\/mês$/);
+    expect(rotulo).toMatch(/500\/month$/);
+    expect(rotulo).toMatch(/^R\$\s*500\/month$/);
     expect(rotuloDaRecorrencia(null, null, "BRL")).toBeNull();
   });
 });
@@ -459,7 +459,7 @@ describe("o card do funil", () => {
     montarCard(comRecorrente);
     const valor = screen.getByTestId("card-valor");
     expect(valor).toHaveTextContent(/3\.000/);
-    expect(valor).toHaveTextContent(/500\/mês/);
+    expect(valor).toHaveTextContent(/500\/month/);
     // CONTROLE: 3.500 é a soma que a fatia não faz.
     expect(valor).not.toHaveTextContent(/3\.500/);
   });
@@ -603,7 +603,7 @@ describe("o painel lateral do atendimento", () => {
     expect(comRecorrente).toHaveTextContent(/3\.000/);
     // O painel mostra CENTAVOS como o resto do dossiê ("R$ 500,00/mês"); o card
     // é quem abre mão deles, porque a linha dele tem altura fixa.
-    expect(comRecorrente).toHaveTextContent(/500,00\/mês/);
+    expect(comRecorrente).toHaveTextContent(/500,00\/month/);
 
     const soUnico = screen.getByTestId("inbox-lead-l-unico");
     expect(soUnico).toHaveTextContent(/1\.200/);
@@ -636,7 +636,7 @@ describe("a última compra do contato", () => {
     render(createElement(UltimasCompras, { compras }));
     const linha = screen.getByTestId("compra-l-ganho");
     expect(linha).toHaveTextContent(/3\.000/);
-    expect(linha).toHaveTextContent(/500,00\/mês/);
+    expect(linha).toHaveTextContent(/500,00\/month/);
   });
 });
 

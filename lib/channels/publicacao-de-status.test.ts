@@ -452,8 +452,8 @@ describe("lerPublico — a régua é o dígito, não a máscara", () => {
   });
 
   it("recusa o que não é telefone, dizendo QUAL entrada errou", () => {
-    expect(() => lerPublico(["abc"])).toThrow(/contato_invalido: a entrada 1 /);
-    expect(() => lerPublico(["5515999999999", "1234"])).toThrow(/contato_invalido: a entrada 2 /);
+    expect(() => lerPublico(["abc"])).toThrow(/contato_invalido: entry 1 /);
+    expect(() => lerPublico(["5515999999999", "1234"])).toThrow(/contato_invalido: entry 2 /);
   });
 
   it("a recusa diz a posição e NÃO repete a entrada: a mensagem vai para a auditoria", () => {

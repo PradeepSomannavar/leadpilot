@@ -98,7 +98,7 @@ describe("a ficha do contato mostra os links", () => {
 
     const linha = linhaDeLinks();
     expect(linha).not.toBeNull();
-    const site = screen.getByRole("link", { name: "Abrir Site" });
+    const site = screen.getByRole("link", { name: "Open Website" });
     expect(site).toHaveAttribute("href", "https://exemplo.com.br/");
     expect(site).toHaveAttribute("target", "_blank");
     expect(site).toHaveAttribute("rel", "noopener noreferrer");
@@ -116,6 +116,6 @@ describe("a ficha do contato mostra os links", () => {
     abrirFicha({ link_site: "javascript:alert(1)" });
 
     expect(linhaDeLinks()).toBeNull();
-    expect(screen.queryByRole("link", { name: "Abrir Site" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Open Website" })).toBeNull();
   });
 });

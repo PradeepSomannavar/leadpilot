@@ -36,7 +36,7 @@ const CAMPOS: CustomFieldDef[] = [
     key: "outro_servico",
     label: "Outro serviço (qual?)",
     type: "text",
-    mostrar_quando: { campo: "tipo_servico", contem: "Other" },
+    mostrar_quando: { campo: "tipo_servico", contem: "Outro" },
   },
 ];
 
@@ -386,7 +386,7 @@ describe("CustomFieldsEditor — lista pesquisável com MÚLTIPLA ESCOLHA (#3182
 
   it("remover um chip tira só ele", () => {
     render(<Harness inicial={["consolidadora-a", "seguradora-c"]} />);
-    fireEvent.click(screen.getByRole("button", { name: "Remover Consolidadora A" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove Consolidadora A" }));
     expect(screen.queryByText("Consolidadora A")).toBeNull();
     expect(screen.getByText("Seguradora C")).toBeTruthy();
   });
@@ -517,7 +517,7 @@ describe("CustomFieldsEditor — múltipla escolha compacta (#2979)", () => {
   it("remover um chip tira só ele do registro", () => {
     let gravado: unknown;
     render(<Harness inicial={["servico-2", "cruzeiro"]} aoGravar={(v) => (gravado = v)} />);
-    fireEvent.click(screen.getByRole("button", { name: "Remover Cruzeiro" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove Cruzeiro" }));
     expect(gravado).toEqual(["servico-2"]);
     expect(screen.queryByText("Cruzeiro")).toBeNull();
   });

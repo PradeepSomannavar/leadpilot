@@ -145,7 +145,7 @@ describe("quem edita o limite é quem a action aceita", () => {
     banco.settings = { memoria_da_ia: { limite_do_aviso_tokens: 3_000 } };
     await abrir();
     expect(screen.queryByRole("spinbutton")).toBeNull();
-    expect(screen.getByTestId("memoria-limite").textContent).toContain("3.000");
+    expect(screen.getByTestId("memoria-limite").textContent).toContain("3,000");
   });
 
   it("platform admin com papel de gerente não recebe o campo que a action recusaria", async () => {

@@ -299,7 +299,7 @@ describe("o aviso da Central: adendo em vez de descarte", () => {
     const aviso = chamadas.find((c) => c.sql.includes("agent_inbox_items"));
     const corpo = String(aviso?.params?.[2] ?? "");
     expect(corpo).toContain("The client asked to speak with a person");
-    expect(corpo, "rótulo visível é contrato").toContain("JÁ FOI avisado");
+    expect(corpo, "rótulo visível é contrato").toContain("HAS ALREADY been notified");
     expect(corpo, "código de constraint não é texto para uma pessoa ler").not.toContain(
       "requested_human",
     );
@@ -326,7 +326,7 @@ describe("o aviso da Central: adendo em vez de descarte", () => {
     );
     const aviso = chamadas.find((c) => c.sql.includes("agent_inbox_items"));
     const corpo = String(aviso?.params?.[2] ?? "");
-    expect(corpo).not.toContain("JÁ FOI avisado");
+    expect(corpo).not.toContain("HAS ALREADY been notified");
     expect(corpo).toContain("The alert stayed queued (the channel is down) — the client hasn't received it yet.");
   });
 });
@@ -390,8 +390,8 @@ describe("o motor do CRM grava a passagem", () => {
     });
     const passagem = inseridos.find((i) => i.tabela === "passagens_de_atendimento");
     const aviso = inseridos.find((i) => i.tabela === "agent_inbox_items");
-    expect(String(passagem?.linha.body)).toContain("O cliente demonstrou irritação na conversa (percebido pelo Jev)");
-    expect(String(aviso?.linha.body)).toContain("O cliente demonstrou irritação na conversa (percebido pelo Jev)");
+    expect(String(passagem?.linha.body)).toContain("The client showed irritation in the conversation (detected by Jev)");
+    expect(String(aviso?.linha.body)).toContain("The client showed irritation in the conversation (detected by Jev)");
   });
 
   it("D11: sem o Jev na medição, nenhuma marca (controle)", async () => {

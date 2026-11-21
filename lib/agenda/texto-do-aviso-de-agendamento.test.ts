@@ -28,14 +28,14 @@ const BASE = {
 describe("montarAvisoDeAgendamento", () => {
   it("traz primeiro nome, serviço, dia e hora local, profissional e origem", () => {
     const texto = montarAvisoDeAgendamento({ ...BASE, evento: "appointment.created", origem: "ai" });
-    expect(texto.split("\n")[0]).toBe("📅 Clínica Sol: novo agendamento");
-    expect(texto).toContain("Cliente: Maria");
+    expect(texto.split("\n")[0]).toBe("📅 Clínica Sol: new appointment");
+    expect(texto).toContain("Client: Maria");
     expect(texto).not.toMatch(/Souza|Pereira/);
-    expect(texto).toContain("Serviço: Limpeza de pele");
-    expect(texto).toMatch(/Quando: .*23\/10.*10:30/);
-    expect(texto).toContain("Profissional: Ana");
+    expect(texto).toContain("Service: Limpeza de pele");
+    expect(texto).toMatch(/When: .*10\/23.*10:30/);
+    expect(texto).toContain("Professional: Ana");
     expect(texto).not.toContain("Lima");
-    expect(texto).toContain("Origem: IA");
+    expect(texto).toContain("Source: AI");
   });
 
   it("a hora é a do fuso da EMPRESA, não a do servidor", () => {
@@ -46,15 +46,15 @@ describe("montarAvisoDeAgendamento", () => {
       origem: "user",
     });
     expect(texto).toContain("09:30");
-    expect(texto).toContain("Origem: Equipe");
+    expect(texto).toContain("Source: Team");
   });
 
   it("remarcado e cancelado têm título e ícone próprios", () => {
     expect(montarAvisoDeAgendamento({ ...BASE, evento: "appointment.rescheduled", origem: "google" })).toMatch(
-      /^🔁 Clínica Sol: agendamento remarcado[\s\S]*Origem: Google Agenda/,
+      /^🔁 Clínica Sol: appointment rescheduled[\s\S]*Source: Google Calendar/,
     );
     expect(montarAvisoDeAgendamento({ ...BASE, evento: "appointment.cancelled", origem: "user" })).toMatch(
-      /^❌ Clínica Sol: agendamento cancelado/,
+      /^❌ Clínica Sol: appointment canceled/,
     );
   });
 
@@ -67,11 +67,11 @@ describe("montarAvisoDeAgendamento", () => {
       evento: "appointment.created",
       origem: "system",
     });
-    expect(texto).not.toContain("Cliente:");
+    expect(texto).not.toContain("Client:");
     expect(texto).not.toContain("Service:");
-    expect(texto).not.toContain("Profissional:");
-    expect(texto).toContain("Quando:");
-    expect(texto).toContain("Origem: Sistema");
+    expect(texto).not.toContain("Professional:");
+    expect(texto).toContain("When:");
+    expect(texto).toContain("Source: System");
   });
 
   it("a marca é a que veio do chamador — nenhuma fixa", () => {
@@ -110,16 +110,16 @@ describe("montarResumoDoDia", () => {
       daNoite: [{ evento: "appointment.created", inicio: new Date("2026-10-24T12:00:00.000Z"), cliente: "Pedro Alves" }],
     });
     const linhas = texto.split("\n");
-    expect(linhas[0]).toMatch(/^☀️ Clínica Sol: agenda de hoje \(.*23\/10\)$/);
+    expect(linhas[0]).toMatch(/^☀️ Clínica Sol: today's schedule \(.*10\/23\)$/);
     const nove = linhas.findIndex((l) => l.startsWith("09:00"));
     const quatorze = linhas.findIndex((l) => l.startsWith("14:00"));
     expect(nove).toBeGreaterThan(0);
     expect(quatorze).toBeGreaterThan(nove);
-    expect(linhas[nove]).toBe("09:00 · Maria · Limpeza · com Ana");
-    expect(linhas[quatorze]).toBe("14:00 · João · Retorno");
+    expect(linhas[nove]).toBe("09:00 · Maria · Limpeza · with Ana");
+    expect(linhas[quatorze]).toBe("14:00 · João · Follow-up");
     expect(texto).toContain("Total: 2");
     expect(texto).toContain("Overnight (10 p.m. to 7 a.m.):");
-    expect(texto).toMatch(/• novo agendamento · .* · Pedro/);
+    expect(texto).toMatch(/• new appointment · .* · Pedro/);
   });
 
   it("dia vazio diz que não há agendamento, com total zero", () => {
@@ -133,14 +133,14 @@ describe("montarResumoDoDia", () => {
     });
     expect(texto).toContain("No appointments for today.");
     expect(texto).toContain("Total: 0");
-    expect(texto).not.toContain("Durante a noite");
+    expect(texto).not.toContain("Overnight");
   });
 });
 
 describe("montarTesteDoAvisoDeAgendamento", () => {
   it("diz que é um teste e o que vai chegar", () => {
     const texto = montarTesteDoAvisoDeAgendamento({ marca: "Clínica Sol", idioma: "en" });
-    expect(texto).toContain("Clínica Sol: teste do aviso de agendamento");
-    expect(texto).toContain("Às 7h chega o resumo do dia.");
+    expect(texto).toContain("Clínica Sol: appointment alert test");
+    expect(texto).toContain("At 7 a.m. the day's summary arrives.");
   });
 });

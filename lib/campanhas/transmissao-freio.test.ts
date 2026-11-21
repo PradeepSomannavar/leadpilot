@@ -988,7 +988,7 @@ describe("cancelar a campanha por broadcast", () => {
   describe("uma frase só, com tudo o que há para conferir", () => {
     it("cada frase de parada não confirmada fala do envio e do rascunho", () => {
       for (const frase of [DETALHE_CANCELAMENTO_RECUSADO, DETALHE_CANCELAMENTO_SEM_CONEXAO, DETALHE_ENVIO_PODE_CONTINUAR]) {
-        expect(frase).toMatch(/Canceled in the CRM, but the provider rejected canceling the broadcast, and sending may continue\./);
+        expect(frase).toMatch(/Canceled in the CRM, but .* and sending may continue\./);
         expect(frase).toMatch(/Check their broadcast dashboard to see whether sending stopped and delete the draft, if it's still there\./);
       }
     });

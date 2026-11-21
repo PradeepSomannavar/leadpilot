@@ -119,7 +119,7 @@ test('concorrência e replay só fazem uma tentativa externa', async () => {
   await aplicaAvisoHandoff(f.deps, f.row);
   assert.equal(f.chamadas.length, 1);
   assert.equal(f.marca()!.estado, 'enviado');
-  assert.equal(f.admin.linhas.agent_inbox_items[0]!.body.split('Aviso à equipe').length - 1, 1);
+  assert.equal(f.admin.linhas.agent_inbox_items[0]!.body.split('Team notification').length - 1, 1);
 });
 
 test('timeout depois da reserva é incerto, nunca autoriza reenvio', async () => {
@@ -128,7 +128,7 @@ test('timeout depois da reserva é incerto, nunca autoriza reenvio', async () =>
   await aplicaAvisoHandoff(f.deps, f.row); f.avancar(600_000);
   await aplicaAvisoHandoff(f.deps, f.row);
   assert.equal(f.chamadas.length, 1); assert.equal(f.marca()!.estado, 'incerto');
-  assert.match(f.admin.linhas.agent_inbox_items[0]!.body, /Não haverá reenvio automático/);
+  assert.match(f.admin.linhas.agent_inbox_items[0]!.body, /There will be no automatic resend/);
 });
 
 test('crash após reserva e antes do transporte não abre uma segunda tentativa', async () => {
@@ -224,8 +224,18 @@ test('recibo substitui só sua própria linha e conserva adendos da Central', ()
   const incerto = corpoComResultadoHandoff(original, EVENT, { estado: 'incerto', em: NOW });
   const enviado = corpoComResultadoHandoff(incerto, EVENT, { estado: 'enviado', em: NOW });
   assert.match(enviado, /^Passagem\nAdendo humano/);
-  assert.equal(enviado.split('Aviso à equipe').length - 1, 1);
-  assert.match(enviado, /aceito pelo canal/);
+  assert.equal(enviado.split(`Team notification (${EVENT}): `).length - 1, 1);
+  assert.match(enviado, /accepted by the WhatsApp channel/);
+});
+
+test('substitui o recibo legado do mesmo evento sem alterar outras linhas', () => {
+  const outroRecibo = 'Aviso à equipe (outro-evento): aceito pelo canal de WhatsApp.';
+  const original = `Passagem\nAviso à equipe (${EVENT}): entrega não confirmada.\n${outroRecibo}\nAdendo humano`;
+  const enviado = corpoComResultadoHandoff(original, EVENT, { estado: 'enviado', em: NOW });
+  assert.equal(
+    enviado,
+    `Passagem\n${outroRecibo}\nAdendo humano\nTeam notification (${EVENT}): accepted by the WhatsApp channel.`,
+  );
 });
 
 test('link usa a rota real e remove query e fragmento da configuração', () => {

@@ -23,12 +23,12 @@ describe("ListaDeLinks", () => {
       />,
     );
 
-    const instagram = screen.getByRole("link", { name: "Abrir Instagram" });
+    const instagram = screen.getByRole("link", { name: "Open Instagram" });
     expect(instagram).toHaveAttribute("href", "https://www.instagram.com/loja");
     expect(instagram).toHaveAttribute("target", "_blank");
     expect(instagram).toHaveAttribute("rel", "noopener noreferrer");
     expect(instagram).toHaveTextContent("IG");
-    expect(screen.getByRole("link", { name: "Abrir Site" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Open Website" })).toHaveAttribute(
       "href",
       "https://exemplo.com.br/",
     );
@@ -72,7 +72,7 @@ describe("ListaDeLinks", () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole("link", { name: "Abrir Site" }));
+    fireEvent.click(screen.getByRole("link", { name: "Open Website" }));
 
     expect(aoClicar).toHaveBeenCalledTimes(1);
   });

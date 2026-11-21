@@ -199,8 +199,8 @@ describe("encaminhar: o toast diz a verdade sobre o desfecho", () => {
   // O texto livre do TRANSPORTE pode trazer o endereço interno do serviço: com
   // frase própria no código, vale a frase; sem ela, a genérica.
   it.each([
-    ["waha_error", "Couldn't forward: Não conseguimos falar com o serviço de WhatsApp. Confira se ele está no ar."],
-    ["codigo_sem_frase", "Couldn't forward: Não foi possível enviar esta mensagem."],
+    ["waha_error", "Couldn't forward: We couldn't reach the WhatsApp service. Check that it's up and running."],
+    ["codigo_sem_frase", "Couldn't forward: This message couldn't be sent."],
   ])("o texto cru do canal não chega ao toast (%s)", async (error_code, esperado) => {
     post.mockResolvedValueOnce({
       data: {

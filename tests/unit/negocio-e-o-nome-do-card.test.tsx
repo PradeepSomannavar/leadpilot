@@ -243,16 +243,16 @@ describe("o funil chama o card de NEGÓCIO (#3811)", () => {
     const { container } = montarCard();
 
     const cartao = screen.getByRole("group", { name: /^Deal:/ });
-    expect(cartao.getAttribute("aria-label")).toBe(`Business: ${LEAD.title}`);
+    expect(cartao.getAttribute("aria-label")).toBe(`Deal: ${LEAD.title}`);
     expect(screen.getByRole("button", { name: "Deal actions" })).toBeInTheDocument();
-    expect(container.textContent).not.toMatch(/pipeline/i);
+    expect(container.textContent).not.toMatch(/business/i);
   });
 
   it("o quadro vazio diz 'Nenhum negócio neste funil ainda.'", () => {
     const { container } = montarQuadroVazio();
 
     expect(screen.getByText("No deals in this pipeline yet.")).toBeInTheDocument();
-    expect(container.textContent).not.toMatch(/pipeline/i);
+    expect(container.textContent).not.toMatch(/business/i);
   });
 
 });

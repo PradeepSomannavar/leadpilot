@@ -238,8 +238,8 @@ describe("interpretarRetencao — o knob nunca derruba o produto", () => {
     });
     expect(r.dias).toBe(RETENCAO_TETO_DIAS);
     expect(r.aviso).toBe(
-      `AUDIT_LOG_RETENTION_DAYS=9999999 está acima do teto de ${RETENCAO_TETO_DIAS} dias — ` +
-        `usando ${RETENCAO_TETO_DIAS}.`,
+      `AUDIT_LOG_RETENTION_DAYS=9999999 is above the cap of ${RETENCAO_TETO_DIAS} days — ` +
+        `using ${RETENCAO_TETO_DIAS}.`,
     );
   });
 

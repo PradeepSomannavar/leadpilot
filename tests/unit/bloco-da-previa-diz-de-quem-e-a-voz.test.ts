@@ -45,23 +45,23 @@ const SANDBOX_ANTES =
 
 describe("bloco do modo de prévia — assisted fala como o atendente", () => {
   it("⛔ o assisted NÃO recebe o bloco de MODO PRÉVIA (é o defeito do #3757)", () => {
-    expect(blocoDoModoDePrevia("assisted")).not.toContain("MODO PRÉVIA");
+    expect(blocoDoModoDePrevia("assisted")).not.toContain("PREVIEW MODE:");
   });
 
   it("o assisted recebe o bloco de MODO ASSISTIDO, dizendo de quem é a voz", () => {
     const bloco = blocoDoModoDePrevia("assisted");
-    expect(bloco.startsWith("MODO ASSISTIDO:")).toBe(true);
-    expect(bloco).toContain("RASCUNHO");
-    expect(bloco).toContain("atendente humano");
-    expect(bloco).toContain("em nome dele");
-    expect(bloco).toContain("primeira pessoa");
+    expect(bloco).toMatch(/^ASSISTED MODE:/);
+    expect(bloco).toContain("DRAFT");
+    expect(bloco).toContain("human agent will review and send");
+    expect(bloco).toContain("on their behalf");
+    expect(bloco).toContain("Write in the first person");
   });
 
   it("o assisted proíbe falar como IA e proíbe propor passar o atendimento", () => {
     const bloco = blocoDoModoDePrevia("assisted");
-    expect(bloco).toContain("Don't speak as an assistant or as an AI, don't say you'll notify, call or transfer to someone, and don't propose handing off the conversation.");
-    expect(bloco).toContain("Don't speak as an assistant or as an AI, don't say you'll notify, call or transfer to someone, and don't propose handing off the conversation.");
-    expect(bloco).toContain("não proponha passar o atendimento");
+    expect(bloco).toContain("Don't speak as an assistant or as an AI");
+    expect(bloco).toContain("don't say you'll notify, call or transfer to someone");
+    expect(bloco).toContain("don't propose handing off the conversation");
   });
 
   it("a garantia de que NADA é enviado sobrevive à separação", () => {
@@ -79,9 +79,9 @@ describe("bloco do modo de prévia — sandbox é o controle (não muda)", () =>
 
   it("o sandbox não fala do atendente humano — ele é o teste do próprio agente", () => {
     const bloco = blocoDoModoDePrevia("sandbox");
-    expect(bloco).not.toContain("MODO ASSISTIDO");
-    expect(bloco).not.toContain("atendente humano");
-    expect(bloco).not.toContain("primeira pessoa");
+    expect(bloco).not.toContain("ASSISTED MODE:");
+    expect(bloco).not.toContain("human agent");
+    expect(bloco).not.toContain("first person");
   });
 
   it("os dois blocos são DIFERENTES — controle negativo da função", () => {
@@ -99,8 +99,8 @@ describe("o call site do turno entrega o bloco do TIPO da prévia", () => {
   });
 
   it("o literal de MODO PRÉVIA existe UMA vez — dentro do mapa, e não no call site", () => {
-    const ocorrencias = fonte.split("'MODO PRÉVIA:").length - 1;
+    const ocorrencias = fonte.split("'PREVIEW MODE:").length - 1;
     expect(ocorrencias).toBe(1);
-    expect(fonte).not.toContain("blocosResidentes.push(\n      '" + "MODO PRÉVIA:");
+    expect(fonte).not.toMatch(/blocosResidentes\.push\(\s*['"]PREVIEW MODE:/);
   });
 });

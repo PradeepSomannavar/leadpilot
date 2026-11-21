@@ -330,7 +330,7 @@ describe("conversa da Ouvidoria no WhatsApp", () => {
 
     expect(resumo).toEqual({ tratado: true, motivo: "resumir" });
     expect(ultimoTextoDe(registroPortas)).toContain("o pedido atrasou duas semanas");
-    expect(ultimoTextoDe(registroPortas)).toContain("CONFIRMAR");
+    expect(ultimoTextoDe(registroPortas)).toContain("Reply CONFIRM");
     expect(rascunhoGravado(registro)?.estado).toBe("confirmando");
     expect(registro.tabelas.ouvidoria_manifestacoes).toHaveLength(0);
   });
@@ -369,8 +369,8 @@ describe("conversa da Ouvidoria no WhatsApp", () => {
     expect(linha.organization_id).toBe(ORG_ID);
 
     // O texto enviado carrega o protocolo DAQUELA linha — não um inventado.
-    expect(ultimoTextoDe(registroPortas)).toContain(`Protocolo ${String(linha.protocolo)}`);
-    expect(ultimoTextoDe(registroPortas)).toMatch(/Protocolo OUV-\d{8}-[0-9A-F]{8}/);
+    expect(ultimoTextoDe(registroPortas)).toContain(`Reference number ${String(linha.protocolo)}`);
+    expect(ultimoTextoDe(registroPortas)).toMatch(/Reference number OUV-\d{8}-[0-9A-F]{8}/);
     expect(confirma.manifestacao?.protocolo).toBe(String(linha.protocolo));
 
     // E o rascunho é limpo: a conversa não fica presa em "confirmando".
@@ -425,7 +425,7 @@ describe("conversa da Ouvidoria no WhatsApp", () => {
     expect(retry.motivo).toBe("registrar");
     expect(registro.tabelas.ouvidoria_manifestacoes).toHaveLength(1);
     const linha = registro.tabelas.ouvidoria_manifestacoes[0] as Record<string, unknown>;
-    expect(ultimoTextoDe(registroPortas)).toContain(`Protocolo ${String(linha.protocolo)}`);
+    expect(ultimoTextoDe(registroPortas)).toContain(`Reference number ${String(linha.protocolo)}`);
   });
 
   it("CANCELAR descarta sem gravar e limpa o rascunho", async () => {

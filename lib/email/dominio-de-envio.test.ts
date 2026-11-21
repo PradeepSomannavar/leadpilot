@@ -207,11 +207,11 @@ describe("DMARC e estado oficial permanecem separados", () => {
   it("preserva os avisos de pct, relatório e alinhamento sem prever entrega", () => {
     const pct = diagnostico([["v=DMARC1; p=reject; pct=25; rua=mailto:d@lojadaana.com"]]);
     expect(pct.registros.at(-1)?.estado).toBe("atencao");
-    expect(pct.avisos.some((a) => a.includes("pct abaixo de 100"))).toBe(true);
+    expect(pct.avisos.some((a) => a.includes("pct below 100"))).toBe(true);
     expect(pct.registros.at(-1)?.encontrado).toContain("pct=25");
     const semRelatorio = diagnostico([["v=DMARC1; p=reject; adkim=s"]]);
     expect(semRelatorio.avisos.some((a) => a.includes("rua="))).toBe(true);
-    expect(semRelatorio.avisos.some((a) => a.includes("estrito"))).toBe(true);
+    expect(semRelatorio.avisos.some((a) => a.includes("strict alignment"))).toBe(true);
   });
   it.each([
     "v=DMARC1; p=quarantine; rua=mailto:dmarc@lojadaana.com",

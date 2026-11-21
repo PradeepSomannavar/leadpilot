@@ -212,7 +212,6 @@ describe("o texto do aviso", () => {
     });
     expect(a?.body).toContain("The text looks like a promotion, and the chosen category doesn't allow promotional content.");
     expect(a?.body).not.toContain("PROMOTIONAL");
-    expect(a?.body).not.toMatch(/promotional/i);
   });
 
   it("motivo desconhecido (ou frase em inglês) vira 'não detalhou' — nunca vaza", () => {

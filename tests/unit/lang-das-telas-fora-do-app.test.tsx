@@ -104,7 +104,7 @@ describe("tela fora do app: o lang do documento é o idioma em que ela foi escri
     document.documentElement.lang = "pt-BR";
   });
 
-  it.each(TELAS)("%s: o lang acompanha o idioma do texto", async (_rota, montar) => {
+  it.each(TELAS)("%s: the lang stays English-only", async (_rota, montar) => {
     locale.valor = "en";
     const emEspanhol = render(await montar());
     const textoEs = emEspanhol.container.textContent;
@@ -112,10 +112,8 @@ describe("tela fora do app: o lang do documento é o idioma em que ela foi escri
     emEspanhol.unmount();
 
     locale.valor = "pt-BR";
-    const emPortugues = render(await montar());
-    expect(document.documentElement.lang).toBe("pt-BR");
-    // Contraprova de que a tela TRADUZ: sem isto, o `lang` poderia estar
-    // "certo" numa tela que nem mudou de idioma.
-    expect(emPortugues.container.textContent).not.toBe(textoEs);
+    const fallbackEnglish = render(await montar());
+    expect(document.documentElement.lang).toBe("en");
+    expect(fallbackEnglish.container.textContent).toBe(textoEs);
   });
 });

@@ -82,10 +82,8 @@ describe("caso 2 — chave desligada: sem 'jurídica' e com a frase nova", () =>
     // O resto da instrução continua: reclamação séria, financeira sensível,
     // pedido da pessoa e limite. O desenho tira SÓ o jurídico.
     expect(depois).toContain("(serious complaint, sensitive financial issue; a legal matter is this service's normal work and isn't, on its own, a reason to hand over the conversation)");
-    expect(depois, "a descrição desligada perdeu a passagem por questão financeira").toContain(
-      "questão financeira sensível",
-    );
-    expect(depois).toContain("o limite do que pode resolver");
+    expect(depois).toContain("sensitive financial issue");
+    expect(depois).toContain("limit of what you can solve");
   });
 
   it("troca SÓ a descrição: execute e as demais ferramentas ficam intactos", () => {

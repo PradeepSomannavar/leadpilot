@@ -123,10 +123,10 @@ describe("cláusula 9 — quem não declarou não aparece como declarante", () =
   it.each(COM_SEDE_NO_CATALOGO)("%s entra pela SEDE, nunca como 'declaração do provedor'", (id) => {
     const texto = clausulaDeTransferenciaInternacional([id]);
 
-    expect(texto).toContain("sede nos Estados Unidos");
+    expect(texto).toContain("headquarters in the United States");
     // A frase do defeito: "conforme a declaração de cada provedor".
-    expect(texto).not.toContain("declaração do provedor");
-    expect(texto).not.toContain("conforme a declaração de cada provedor");
+    expect(texto).not.toContain("provider's declaration");
+    expect(texto).not.toContain("as declared by each provider");
     // Data de declaração não existe para quem não declarou — e a da DeepSeek
     // (12/11/2026) é o que uma data de declaração parece.
     expect(texto).not.toContain("12/11/2026");
@@ -139,7 +139,7 @@ describe("cláusula 9 — quem não declarou não aparece como declarante", () =
   it.each([
     ["anthropic", "Anthropic", "there's no declaration of the processing region recorded in the system"],
     ["openai", "OpenAI", "declares data residency per project, and the region depends on the operator's account"],
-    ["openai-assinatura", "OpenAI pela assinatura", "there's no declaration of the processing region recorded in the system"],
+    ["openai-assinatura", "OpenAI through the subscription", "there's no declaration of the processing region recorded in the system"],
     ["google", "Google", "doesn't declare the processing region"],
     ["openrouter", "OpenRouter", "the processing region varies with each call, depending on the model"],
     ["typesafe", "TypeSafe AI", "there's no declaration of the processing region recorded in the system"],
@@ -147,13 +147,13 @@ describe("cláusula 9 — quem não declarou não aparece como declarante", () =
     const texto = clausulaDeTransferenciaInternacional([id]);
 
     expect(texto).toContain(
-      `${nome} (sede nos Estados Unidos — de quem recebe o conteúdo; ${regiao}, consulte a política do provedor)`,
+      `${nome} (headquarters in the United States — of whoever receives the content; ${regiao}, see the provider's policy)`,
     );
   });
 
   it("a OpenAI nunca aparece como quem não declara a região", () => {
     const texto = clausulaDeTransferenciaInternacional(["openai", "openai-assinatura"]);
-    expect(texto).not.toContain("não declara");
+    expect(texto).not.toContain("doesn't declare");
   });
 
   it("provedor que não declara NADA continua aparecendo, com a frase própria", () => {
@@ -166,9 +166,9 @@ describe("cláusula 9 — quem não declarou não aparece como declarante", () =
   it("endpoint próprio não vira sede nem declaração", () => {
     const texto = clausulaDeTransferenciaInternacional(["custom"]);
 
-    expect(texto).toContain("Provedor personalizado (on the operator's server)");
-    expect(texto).not.toContain("declaração do provedor");
-    expect(texto).not.toContain("sede nos Estados Unidos");
+    expect(texto).toContain("Custom provider (on the operator's server)");
+    expect(texto).not.toContain("provider's declaration");
+    expect(texto).not.toContain("headquarters in the United States");
   });
 });
 
@@ -187,12 +187,12 @@ describe("cláusula 9 — quem declarou aparece com fonte e data", () => {
       CATALOGO.filter((p) => p.pais !== "operador").map((p) => p.id),
     );
 
-    expect(texto.match(/declaração do provedor/g)).toHaveLength(1);
+    expect(texto.match(/provider's declaration/g)).toHaveLength(1);
     expect(texto).toContain("DeepSeek (China — provider's declaration, consulted on 12/11/2026)");
     // As seis sedes aparecem como sede, e a frase do defeito não volta em
     // nenhuma forma.
-    expect(texto.match(/sede nos Estados Unidos/g)).toHaveLength(6);
-    expect(texto).not.toContain("conforme a declaração de cada provedor");
+    expect(texto.match(/headquarters in the United States/g)).toHaveLength(6);
+    expect(texto).not.toContain("as declared by each provider");
   });
 
   it("a data da declaração sai do provedor, não do catálogo", () => {

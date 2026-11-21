@@ -1421,7 +1421,7 @@ export function CRMSidePanel({
                       cor precisa ler a mesma informação. */}
                   <div className={cn("mt-0.5", semPasso ? "font-medium" : "text-muted-foreground")}>
                     {d.proximo_passo === PROXIMO_PASSO_DA_MENSAGEM_NOVA
-                      ? t("Reply to the client's new message")
+                      ? t(PROXIMO_PASSO_DA_MENSAGEM_NOVA)
                       : (d.proximo_passo ?? t("No next step set"))}
                   </div>
                   {/* A SAÍDA. Sem ela esta seção só denunciava: o atendente via o

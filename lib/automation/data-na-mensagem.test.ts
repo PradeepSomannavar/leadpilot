@@ -42,10 +42,10 @@ function contexto(
 }
 
 describe("(a) {{campo|data}} formata no idioma da organização", () => {
-  it("pt-BR (o padrão do produto) devolve dd/mm/aaaa", () => {
+  it("English (the product default) returns mm/dd/yyyy", () => {
     expect(
       renderTemplate("Obra em {{data_inicio|data}}", contexto({ data_inicio: "2026-11-16" })),
-    ).toBe("Obra em 16/11/2026");
+    ).toBe("Obra em 11/16/2026");
   });
 
   it("en-US devolve mm/dd/aaaa — a ordem é do idioma, não do produto", () => {
@@ -237,7 +237,7 @@ describe("(f) mensagem real de automação com duas datas", () => {
     const corpo =
       "Oi {{primeiro_nome}}! Sua reserva é de {{data_inicio|data}} a {{data_fim|data}}. Qualquer coisa, é só responder aqui.";
     expect(renderTemplate(corpo, contexto(campos))).toBe(
-      "Oi Ana! Sua reserva é de 16/11/2026 a 01/12/2026. Qualquer coisa, é só responder aqui.",
+      "Oi Ana! Sua reserva é de 11/16/2026 a 12/01/2026. Qualquer coisa, é só responder aqui.",
     );
   });
 
@@ -247,9 +247,9 @@ describe("(f) mensagem real de automação com duas datas", () => {
       "<p>Olá, {{nome}}.</p><p>Começamos em {{data_inicio|data}} e terminamos em {{data_fim|data}}.</p>";
     const assuntoPronto = renderTemplate(assunto, contexto(campos));
     const corpoPronto = renderTemplate(corpo, contexto(campos));
-    expect(assuntoPronto).toBe("Reserva confirmada para 16/11/2026");
+    expect(assuntoPronto).toBe("Reserva confirmada para 11/16/2026");
     expect(corpoPronto).toBe(
-      "<p>Olá, Ana.</p><p>Começamos em 16/11/2026 e terminamos em 01/12/2026.</p>",
+      "<p>Olá, Ana.</p><p>Começamos em 11/16/2026 e terminamos em 12/01/2026.</p>",
     );
     expect(corpoPronto).not.toContain("2026-11-16");
     expect(corpoPronto).not.toContain("{{");
@@ -261,6 +261,6 @@ describe("(f) mensagem real de automação com duas datas", () => {
         "Oi {{primeiro_nome}}, sua reserva é {{data_inicio|data}}.",
         contexto(campos),
       ),
-    ).toBe("Oi Ana, sua reserva é 16/11/2026.");
+    ).toBe("Oi Ana, sua reserva é 11/16/2026.");
   });
 });

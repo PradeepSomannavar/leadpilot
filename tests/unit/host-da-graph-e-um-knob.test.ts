@@ -431,7 +431,7 @@ describe("CONTROLE DE VACUIDADE — o receptor viu requisição, alguma", () => 
         url: "meta-media:987654321",
         hintMime: "audio/ogg",
       }),
-    ).rejects.toThrow(/host de mídia inesperado/);
+    ).rejects.toThrow(/unexpected media host/);
     // O LOOKUP, esse sim, tem de ter chegado ao receptor.
     expect(chegadas.slice(antes).some((c) => c.caminho === "/v19.0/987654321")).toBe(true);
 

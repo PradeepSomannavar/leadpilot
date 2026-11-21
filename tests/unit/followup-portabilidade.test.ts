@@ -289,9 +289,9 @@ describe("importação: os problemas saem no idioma de quem lê", () => {
     expect(r.success).toBe(false);
     if (!r.success)
       expect(problemasDoArquivo(r.error)).toEqual([
-        'format: Entrada inválida: esperava "followup_flow"',
-        'flow.name: Entrada inválida: esperava um texto, recebeu um valor "undefined"',
-        'flow.graph: Entrada inválida: esperava um objeto, recebeu um valor "undefined"',
+        'format: Invalid input: expected "followup_flow"',
+        "flow.name: Invalid input: expected string, received undefined",
+        "flow.graph: Invalid input: expected object, received undefined",
       ]);
   });
 

@@ -224,7 +224,7 @@ describe("painel do inbox — Levar para outro funil", () => {
 
     const novo = await screen.findByTestId("inbox-lead-l-2");
     expect(novo.getAttribute("aria-pressed")).toBe("true");
-    expect(novo.textContent).toContain("Funil Destino · Novo");
+    expect(novo.textContent).toContain("Funil Destino · New");
     expect(novo.textContent).toContain("Open");
     // A origem segue na lista, agora ENCERRADA.
     const origem = screen.getByTestId("inbox-lead-l-1");

@@ -9,6 +9,19 @@ import { detectUrgencySignal } from "@/lib/agent-engine/guardrails/sinal-de-urge
  */
 
 const URGENT: readonly string[] = [
+  "This is urgent, I need help",
+  "There is a life-threatening emergency",
+  "The motorcycle caught fire!",
+  "I smell something burning near the dashboard",
+  "Smoke is coming from the battery compartment",
+  "I got an electric shock when I touched it",
+  "The brakes don't work",
+  "I have no brakes, what should I do?",
+  "The battery is overheating and I'm worried",
+  "There are sparks coming from the motor",
+  "There's a gas leak",
+  "I can't breathe",
+  "Someone fainted and is bleeding",
   "isso é urgente, preciso de ajuda",
   "socorro, não sei o que fazer",
   "a moto pegou fogo!",

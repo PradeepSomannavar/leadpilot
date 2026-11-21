@@ -314,13 +314,13 @@ describe("a reserva de formato do fechamento passa por cima do binding do ponto 
 
   it("cerca: a flag fora do fechamento LANÇA antes de qualquer chamada ao provedor", async () => {
     const { chamada, chamadas } = await fechamento({ purpose: "stage_classifier", reservaDeFormato: true });
-    await expect(chamada).rejects.toThrow("reservaDeFormato só existe para o fechamento do turno");
+    await expect(chamada).rejects.toThrow("reservaDeFormato only exists for the turn closing");
     expect(chamadas).toHaveLength(0);
   });
 
   it("cerca: a flag sem o override do agente LANÇA antes de qualquer chamada ao provedor", async () => {
     const { chamada, chamadas } = await fechamento({ reservaDeFormato: true, semOverride: true });
-    await expect(chamada).rejects.toThrow("reservaDeFormato só existe para o fechamento do turno");
+    await expect(chamada).rejects.toThrow("reservaDeFormato only exists for the turn closing");
     expect(chamadas).toHaveLength(0);
   });
 });

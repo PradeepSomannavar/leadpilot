@@ -40,7 +40,7 @@ function grafo(node: FlowNode): FlowGraph {
 }
 function banco() {
   return new Map([
-    [PERDA, { nome: "Perdido · Vendas", arquivada: false, isPerda: true, settingsDoFunil: { lost_reasons: ["No budget"] } }],
+    [PERDA, { nome: "Lost · Sales", arquivada: false, isPerda: true, settingsDoFunil: { lost_reasons: ["No budget"] } }],
     [COMUM, { nome: "Proposta · Vendas", arquivada: false, isPerda: false, settingsDoFunil: null }],
   ]);
 }
@@ -138,7 +138,7 @@ describe("carregaEtapasCitadas — lê is_lost e os motivos do funil", () => {
     expect(r).toEqual({
       ok: true,
       etapas: new Map([
-        [PERDA, { nome: "Perdido · Vendas", arquivada: false, isPerda: true, settingsDoFunil: { lost_reasons: ["No budget"] } }],
+        [PERDA, { nome: "Lost · Sales", arquivada: false, isPerda: true, settingsDoFunil: { lost_reasons: ["No budget"] } }],
       ]),
     });
   });

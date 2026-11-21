@@ -18,22 +18,22 @@
  * quanto pela montagem do briefing (`lib/escalacao/briefing-da-passagem.ts`).
  */
 
-/** Substantivo pt-br por tipo de mídia (p/ o enquadramento do derivado). */
+/** Media noun by type for the derived-content frame. */
 const MEDIA_NOUN: Record<string, string> = {
   image: 'an image',
   video: 'a video',
   audio: 'an audio',
-  document: 'um documento (PDF)',
+  document: 'a document (PDF)',
   sticker: 'a sticker',
 };
 
-/** O rótulo curto que a PESSOA lê no lugar da moldura, por tipo de mídia. */
+/** Short label a person reads in place of the frame, by media type. */
 const ROTULO_PARA_QUEM_LE: Record<string, string> = {
-  image: '[imagem]',
-  video: '[vídeo]',
-  audio: '[áudio]',
-  document: '[documento]',
-  sticker: '[figurinha]',
+  image: '[image]',
+  video: '[video]',
+  audio: '[audio]',
+  document: '[document]',
+  sticker: '[sticker]',
 };
 
 /** Como toda mídia enquadrada começa — `textoDoClienteNaUltimaMensagem` a reconhece por ela. */
@@ -78,7 +78,7 @@ export const MARCADOR_IMAGEM_NAO_VISTA =
 /** O tipo de mídia que a primeira linha da moldura declara, ou `null`. */
 function tipoDaMoldura(primeiraLinha: string): string | null {
   for (const [tipo, noun] of Object.entries(MEDIA_NOUN)) {
-    if (primeiraLinha.includes(` ele enviou ${noun} `)) return tipo;
+    if (primeiraLinha.includes(` they sent ${noun} `)) return tipo;
   }
   return null;
 }

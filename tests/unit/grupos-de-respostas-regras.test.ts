@@ -156,7 +156,7 @@ describe("#3245 — a busca do atendente ATRAVESSA os grupos", () => {
 describe("#4070 — a busca das respostas rápidas ignora acento", () => {
   const COM_ACENTO = [
     // a1 tem o ACENTO só no TÍTULO (sem atalho): é o caso que a issue relata.
-    { id: "a1", title: "Budget", body: "Segue o orçamento.", shortcut: null, grupo_id: "g-obj", owner_user_id: null },
+    { id: "a1", title: "Orçamento", body: "Segue o orçamento.", shortcut: null, grupo_id: "g-obj", owner_user_id: null },
     { id: "a2", title: "Orcamento simples", body: "Versão sem acento.", shortcut: null, grupo_id: null, owner_user_id: null },
     { id: "a3", title: "Deadline", body: "Chega em 5 dias.", shortcut: "prazo", grupo_id: "g-prazo", owner_user_id: null },
   ] as const;
@@ -175,18 +175,18 @@ describe("#4070 — a busca das respostas rápidas ignora acento", () => {
     // não casa com `orcamento` por `includes`. Aqui o que importa é que a1 está
     // lá — e que o texto que a tela mostra continua sendo o do cadastro.
     expect(achados.map((r) => r.id)).toContain("a1");
-    expect(achados.find((r) => r.id === "a1")!.title).toBe("Budget");
+    expect(achados.find((r) => r.id === "a1")!.title).toBe("Orçamento");
   });
 
   it("⭐ 'Orçamento' (com acento digitado) acha a resposta cadastrada SEM acento", () => {
-    expect(ids("Budget")).toEqual(["a1", "a2"]);
+    expect(ids("Orçamento")).toEqual(["a1", "a2"]);
     // E a grafia do cadastro não foi tocada: a2 continua sem acento na tela.
-    expect(filtrarRespostas(COM_ACENTO, "Budget", GRUPOS_ACENTO)[1]!.title).toBe("Orcamento simples");
+    expect(filtrarRespostas(COM_ACENTO, "Orçamento", GRUPOS_ACENTO)[1]!.title).toBe("Orcamento simples");
   });
 
   it("caixa e acento somados: '/orcamento', '/Orçamento' e '/ORCAMENTO' caem no mesmo lugar", () => {
     const esperado = ids("orcamento");
-    for (const grafia of ["orcamento", "Budget", "ORCAMENTO", "ORÇAMENTO"]) {
+    for (const grafia of ["orcamento", "Orçamento", "ORCAMENTO", "ORÇAMENTO"]) {
       expect(ids(grafia), `"${grafia}" não achou as mesmas respostas`).toEqual(esperado);
     }
   });

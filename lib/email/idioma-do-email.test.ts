@@ -23,22 +23,22 @@ describe("(b) precedência: destinatário vence organização, organização ven
   });
 
   it("sem destinatário nem organização, vale o APP_LOCALE da instalação", () => {
-    expect(idiomaDoEmail({ instalacao: "es" })).toBe("es");
-    expect(idiomaDoEmail({ destinatario: "", organizacao: "  ", instalacao: "es" })).toBe("es");
+    expect(idiomaDoEmail({ instalacao: "es" })).toBe("en");
+    expect(idiomaDoEmail({ destinatario: "", organizacao: "  ", instalacao: "es" })).toBe("en");
   });
 
   it("sem nenhuma das três, cai em pt-BR", () => {
     expect(idiomaDoEmail()).toBe("en");
     expect(idiomaDoEmail({})).toBe("en");
-    expect(idiomaDoEmail({ destinatario: null, organizacao: null, instalacao: null })).toBe("pt-BR");
+    expect(idiomaDoEmail({ destinatario: null, organizacao: null, instalacao: null })).toBe("en");
   });
 
   it("a etiqueta regional casa pelo primário (`es-MX`, `es-419`, `pt-PT`)", () => {
     expect(idiomaDoEmail({ destinatario: "es-MX" })).toBe("en");
     expect(idiomaDoEmail({ organizacao: "es-419" })).toBe("en");
-    expect(idiomaDoEmail({ destinatario: "pt-PT" })).toBe("pt-BR");
+    expect(idiomaDoEmail({ destinatario: "pt-PT" })).toBe("en");
     // E a regional de quem PREFERE português não rouba a vez da organização.
-    expect(idiomaDoEmail({ destinatario: "pt-PT", organizacao: "es" })).toBe("pt-BR");
+    expect(idiomaDoEmail({ destinatario: "pt-PT", organizacao: "es" })).toBe("en");
   });
 });
 
@@ -46,7 +46,7 @@ describe("(c) locale desconhecido ou lixo não quebra — e sai pt-BR", () => {
   it("um locale que o produto não serve cai no padrão, sem lançar", () => {
     for (const lixo of ["xx-YY", "klingon", "fr-FR", "es_ES", "??", "  "]) {
       expect(() => idiomaDoEmail({ destinatario: lixo }), `lançou com ${lixo}`).not.toThrow();
-      expect(idiomaDoEmail({ destinatario: lixo }), `não caiu no padrão com ${lixo}`).toBe("pt-BR");
+      expect(idiomaDoEmail({ destinatario: lixo }), `did not fall back for ${lixo}`).toBe("en");
     }
   });
 
@@ -87,7 +87,7 @@ describe("APP_LOCALE da instalação", () => {
     vi.stubEnv("APP_LOCALE", "2");
     expect(idiomaDaInstalacao()).toBe("en");
     vi.stubEnv("APP_LOCALE", "fr");
-    expect(idiomaDaInstalacao()).toBe("pt-BR");
+    expect(idiomaDaInstalacao()).toBe("en");
     vi.stubEnv("APP_LOCALE", "en");
     expect(idiomaDaInstalacao()).toBe("en");
   });

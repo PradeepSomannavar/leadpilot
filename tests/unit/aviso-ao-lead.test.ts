@@ -73,8 +73,8 @@ describe("motivoDoAviso traduz o que o banco grava", () => {
 describe("o texto respeita o estado REAL da equipe", () => {
   it("instalação sem ninguém configurado: registra, não promete prazo", () => {
     const t = textoDoAviso("pediu_humano", { disponiveis: 0, total: 0 }, LEAD);
-    expect(t).toMatch(/registr|anotad|primeira oportunidade/i);
-    expect(t).not.toMatch(/aguard/i);
+    expect(t).toMatch(/recorded|noted|first opportunity/i);
+    expect(t).not.toMatch(/wait|stay here/i);
   });
 
   it("leitura falhou é tratado como 'não sei' — mesma cautela", () => {
@@ -85,13 +85,13 @@ describe("o texto respeita o estado REAL da equipe", () => {
 
   it("equipe existe mas ninguém livre: não convida a aguardar", () => {
     const t = textoDoAviso("pediu_humano", { disponiveis: 0, total: 3 }, LEAD);
-    expect(t).toMatch(/ninguém|não há atendente/i);
-    expect(t).not.toMatch(/aguarde só um momento|é só aguardar/i);
+    expect(t).toMatch(/nobody is (?:available|free)|no agent available/i);
+    expect(t).not.toMatch(/wait|stay here/i);
   });
 
   it("com gente livre: convida a aguardar na conversa", () => {
     const t = textoDoAviso("pediu_humano", { disponiveis: 2, total: 3 }, LEAD);
-    expect(t).toMatch(/aguard|fica por aqui/i);
+    expect(t).toMatch(/wait|stay here/i);
   });
 
   it("os três estados produzem fechos DIFERENTES", () => {
@@ -109,9 +109,9 @@ describe("quem pediu para PARAR não recebe oferta de atendimento", () => {
   it("confirma a parada e não fala em atendente, fila nem espera", () => {
     for (const estado of ESTADOS) {
       const t = textoDoAviso("suspeita_de_opt_out", estado.quem, LEAD);
-      expect(t, estado.rotulo).toMatch(/parar|encerro|não mando/i);
+      expect(t, estado.rotulo).toMatch(/stop(?:ping)?|won't send/i);
       expect(t, estado.rotulo).not.toMatch(/Agent/i);
-      expect(t, estado.rotulo).not.toMatch(/aguard|fila/i);
+      expect(t, estado.rotulo).not.toMatch(/wait|stay here|queue/i);
     }
   });
 
@@ -220,16 +220,16 @@ describe("o aviso sai no idioma da organização", () => {
   });
 
   it("o estado da equipe muda o fecho em espanhol como muda em português", () => {
-    expect(textoDoAviso("outro", { disponiveis: 0, total: 0 }, LEAD, "es")).toMatch(/registrad|anotado|primera oportunidad/i);
-    expect(textoDoAviso("outro", { disponiveis: 0, total: 3 }, LEAD, "es")).toMatch(/no hay/i);
-    expect(textoDoAviso("outro", { disponiveis: 2, total: 3 }, LEAD, "es")).toMatch(/espera|quédate/i);
+    expect(textoDoAviso("outro", { disponiveis: 0, total: 0 }, LEAD, "es")).toMatch(/recorded|noted|first opportunity/i);
+    expect(textoDoAviso("outro", { disponiveis: 0, total: 3 }, LEAD, "es")).toMatch(/nobody is (?:available|free)|no one available/i);
+    expect(textoDoAviso("outro", { disponiveis: 2, total: 3 }, LEAD, "es")).toMatch(/wait|stay here/i);
   });
 
   it("quem pediu para parar, em espanhol, não recebe convite para esperar", () => {
     for (const estado of ESTADOS) {
       const t = textoDoAviso("suspeita_de_opt_out", estado.quem, LEAD, "es");
-      expect(t, estado.rotulo).toMatch(/dejo de|no se envían|detengo/i);
-      expect(t, estado.rotulo).not.toMatch(/espera|cola/i);
+      expect(t, estado.rotulo).toMatch(/stop(?:ping)?|no more automatic messages/i);
+      expect(t, estado.rotulo).not.toMatch(/wait|stay here|queue/i);
     }
   });
 

@@ -104,9 +104,9 @@ describe("volta das subtelas de Configurações", () => {
   it("o cabeçalho aponta para o índice e o rótulo sai do dicionário", () => {
     const fonte = fs.readFileSync(COMPONENTE, "utf8");
     expect(fonte).toContain('href="/app/settings"');
-    expect(fonte).toContain('traduzir("Voltar para Configurações", idioma)');
-    // Texto solto no JSX continuaria em português para quem lê em espanhol.
-    expect(fonte).not.toMatch(/>\s*Voltar para Configurações\s*</);
+    expect(fonte).toContain('traduzir("Back to Settings", idioma)');
+    // Texto solto no JSX continuaria sem passar pelo dicionário.
+    expect(fonte).not.toMatch(/>\s*Back to Settings\s*</);
   });
 
 });

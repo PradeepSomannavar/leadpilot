@@ -37,7 +37,7 @@ describe("a instrução do checkpoint declara O QUANDO da próxima ação", () =
     // Sem referencial, "próxima ação" no fecho do turno é ambígua entre "o que
     // eu acabei de fazer" e "o que farei depois" — e o modelo grava a primeira.
     expect(
-      /depois da resposta/i.test(CHECKPOINT_INSTRUCTION),
+      /after the reply/i.test(CHECKPOINT_INSTRUCTION),
       "a instrução não diz que a próxima ação vem DEPOIS da resposta que o agente está esperando",
     ).toBe(true);
   });
@@ -46,7 +46,7 @@ describe("a instrução do checkpoint declara O QUANDO da próxima ação", () =
     // Dizer o que É não basta quando o erro tem um atrator forte. A negação é o
     // que separa a instrução nova da anterior para um modelo pequeno.
     expect(
-      /nunca a pergunta que você acabou de fazer/i.test(CHECKPOINT_INSTRUCTION),
+      /never the question you just asked/i.test(CHECKPOINT_INSTRUCTION),
       "a instrução não proíbe gravar como próxima ação a pergunta que acabou de sair",
     ).toBe(true);
   });
@@ -82,14 +82,14 @@ describe("o bloco do checkpoint declara a precedência do histórico", () => {
     // histórico que o contradiz.
     const t = blocos();
     expect(
-      /antes da última mensagem/i.test(t),
+      /before the customer.s last message/i.test(t),
       "o cabeçalho do checkpoint não diz que ele é anterior à última mensagem do cliente",
     ).toBe(true);
   });
 
   it("⭐ e diz quem manda quando os dois discordam", () => {
     expect(
-      /o histórico manda|prevalece o histórico|vale o histórico/i.test(blocos()),
+      /the history wins/i.test(blocos()),
       "o cabeçalho não declara a precedência: com checkpoint e histórico discordando, o modelo não sabe qual seguir",
     ).toBe(true);
   });
@@ -117,7 +117,7 @@ describe("cadastro vazio não se apresenta como fato", () => {
     ).join("\n");
 
     expect(
-      /não confirmado no cadastro|pode já ter sido dito|cadastro pode estar vazio/i.test(t),
+      /isn't confirmed in the profile|may already have been said|check there before asking again/i.test(t),
       "o contexto apresenta `email: null` como fato — o modelo lê 'não tem e-mail' com autoridade de cadastro e ignora o histórico onde o cliente acabou de dizer",
     ).toBe(true);
   });
@@ -133,6 +133,6 @@ describe("cadastro vazio não se apresenta como fato", () => {
       false,
     ).join("\n");
 
-    expect(/não confirmado no cadastro/i.test(t)).toBe(false);
+    expect(/isn't confirmed in the profile/i.test(t)).toBe(false);
   });
 });

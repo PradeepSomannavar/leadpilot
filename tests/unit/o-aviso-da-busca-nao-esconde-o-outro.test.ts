@@ -39,8 +39,8 @@ describe("os dois avisos somam, e o relaxamento vem primeiro", () => {
     // resposta inteira muda. "Qual dos dois" é a pergunta seguinte, e só faz
     // sentido depois.
     const m = avisosDaBusca({ empate: true, ignorados: ["512"] });
-    const ondeRelax = m.indexOf("não há produto");
-    const ondeEmpate = m.indexOf("Pergunte qual é");
+    const ondeRelax = m.indexOf("there's no product");
+    const ondeEmpate = m.indexOf("more than one product equally matches");
 
     // ⚠️ AS DUAS PRESENÇAS PRIMEIRO, E ISSO NÃO É ZELO. Só o `toBeLessThan`
     // passa VAZIO quando o relaxamento some: `indexOf` devolve -1, e -1 é menor
@@ -53,9 +53,9 @@ describe("os dois avisos somam, e o relaxamento vem primeiro", () => {
 
   it("cada um sozinho continua saindo sozinho", () => {
     expect(avisosDaBusca({ empate: true, ignorados: [] })).toMatch(/Ask which one before giving a price\./);
-    expect(avisosDaBusca({ empate: true, ignorados: [] })).not.toMatch(/não há produto/);
+    expect(avisosDaBusca({ empate: true, ignorados: [] })).not.toMatch(/there's no product/);
     expect(avisosDaBusca({ empate: false, ignorados: ["2"] })).toMatch(/there's no product with 2 in this store's catalog\./);
-    expect(avisosDaBusca({ empate: false, ignorados: ["2"] })).not.toMatch(/Pergunte qual é/);
+    expect(avisosDaBusca({ empate: false, ignorados: ["2"] })).not.toMatch(/more than one product equally matches/);
   });
 
   it("busca exata não manda aviso nenhum (controle positivo)", () => {
@@ -80,6 +80,6 @@ describe("o caso REAL que produz os dois ao mesmo tempo", () => {
       empate: r.achados[0]!.nota === r.achados[1]!.nota,
       ignorados: r.ignorados,
     });
-    expect(m, "o agente perguntaria 128 ou 256 a quem pediu 512").toMatch(/não há produto com 512/);
+    expect(m, "the agent would ask 128 or 256 when the customer asked for 512").toMatch(/there's no product with 512/);
   });
 });

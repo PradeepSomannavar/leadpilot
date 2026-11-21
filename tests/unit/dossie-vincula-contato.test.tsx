@@ -174,7 +174,7 @@ describe("dossiê — vincular contato a um negócio que já existe (#852)", () 
     fireEvent.change(busca, { target: { value: "joão" } });
     await waitFor(() => expect(useContactList).toHaveBeenCalledWith({ search: "joão", limit: 5 }));
 
-    fireEvent.click(screen.getByRole("button", { name: "Vincular João Souza" }));
+    fireEvent.click(screen.getByRole("button", { name: "Link João Souza" }));
 
     await waitFor(() =>
       expect(api.patch).toHaveBeenCalledWith("/api/v1/leads/l-1", { contact_id: "c-2" }),
@@ -193,7 +193,7 @@ describe("dossiê — vincular contato a um negócio que já existe (#852)", () 
   it("⭐ depois de vincular, o dossiê mostra o contato SEM recarregar a página", async () => {
     montar();
     fireEvent.click(screen.getByRole("button", { name: "Link contact" }));
-    fireEvent.click(screen.getByRole("button", { name: "Vincular João Souza" }));
+    fireEvent.click(screen.getByRole("button", { name: "Link João Souza" }));
 
     // A prova é o bloco do contato: o parágrafo do estado vazio sai e entra a
     // ficha de quem foi vinculado (telefone incluído, que vem do contato).
@@ -221,7 +221,7 @@ describe("dossiê — vincular contato a um negócio que já existe (#852)", () 
     );
     montar();
     fireEvent.click(screen.getByRole("button", { name: "Link contact" }));
-    fireEvent.click(screen.getByRole("button", { name: "Vincular João Souza" }));
+    fireEvent.click(screen.getByRole("button", { name: "Link João Souza" }));
 
     const erro = await screen.findByTestId("erro-ao-vincular");
     expect(erro).toHaveTextContent("O contato é de outra organização.");
@@ -236,7 +236,7 @@ describe("dossiê — vincular contato a um negócio que já existe (#852)", () 
     api.patch.mockRejectedValue(new Error("boom"));
     montar();
     fireEvent.click(screen.getByRole("button", { name: "Link contact" }));
-    fireEvent.click(screen.getByRole("button", { name: "Vincular João Souza" }));
+    fireEvent.click(screen.getByRole("button", { name: "Link João Souza" }));
 
     expect(await screen.findByTestId("erro-ao-vincular")).toHaveTextContent(
       "We couldn't link the contact.",

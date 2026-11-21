@@ -63,7 +63,7 @@ describe("avaliação da resposta no botão Testar", () => {
     const semantico = r.naoAvaliados.find((n) => n.gate === "semantic_promise");
     expect(semantico?.porque).toContain("this text check doesn't call a model; the engine preview may call an additional model");
     expect(semantico?.porque).not.toMatch(/não gasta|sem (?:chamada|custo)/i);
-    expect(semantico?.porque).toMatch(/modelo|prévia/i);
+    expect(semantico?.porque).toContain("doesn't call a model; the engine preview may call an additional model");
   });
 
   it("o motivo de cada não-avaliado é escrito para o DONO DO NEGÓCIO", () => {

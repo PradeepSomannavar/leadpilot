@@ -100,8 +100,8 @@ describe("aviso na Central ao entrar numa etapa marcada", () => {
       severity: "info",
       ref_kind: "lead",
       ref_id: LEAD,
-      title: "Negocio entró en «Pedido confirmado»",
-      body: "Abre el negocio para dar el siguiente paso. Este aviso se pidió en la configuración de la etapa.",
+      title: "Deal entered «Pedido confirmado»",
+      body: "Open the deal to take the next step. This alert was requested in the stage settings.",
     });
   });
 

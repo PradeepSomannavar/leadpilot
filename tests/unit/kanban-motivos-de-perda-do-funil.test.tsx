@@ -36,7 +36,7 @@ import { NAV_DESTINATIONS } from "@/lib/navigation/registry";
 // para um lugar que o menu não tem. Lido do catálogo para não envelhecer.
 const crm = NAV_GROUPS.find((g) => g.id === "crm")!;
 const etapas = NAV_DESTINATIONS.find((d) => d.href === "/app/settings/tenant/pipelines")!;
-const ONDE_CADASTRAR = `cadastre em ${crm.label} › ${crm.hub!.label} › ${etapas.label}.`;
+const ONDE_CADASTRAR = `add it in ${crm.label} › ${crm.hub!.label} › ${etapas.label}.`;
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { LoseLeadDialog } from "@/components/kanban/LoseLeadDialog";

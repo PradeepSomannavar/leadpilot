@@ -110,8 +110,8 @@ describe("SyncPhoneContactsDialog — retomada", () => {
     await usuario.click(await screen.findByRole("button", { name: "Sync" }));
 
     // A tela mostra o resumo da passada e oferece CONTINUAR (não recomeçar).
-    expect(await screen.findByText("1000 lido(s) no aparelho")).toBeInTheDocument();
-    expect(screen.getByText("500 importado(s)")).toBeInTheDocument();
+    expect(await screen.findByText("1000 read from the device")).toBeInTheDocument();
+    expect(screen.getByText("500 imported")).toBeInTheDocument();
     const continuar = await screen.findByRole("button", { name: "Continue where it left off" });
     // Enquanto há cursor, "Sincronizar de novo" (que volta ao zero) não aparece.
     expect(screen.queryByRole("button", { name: "Sync again" })).toBeNull();
@@ -128,7 +128,7 @@ describe("SyncPhoneContactsDialog — retomada", () => {
 
     // A agenda acabou: some o aviso de teto e volta o "Sincronizar de novo".
     expect(await screen.findByRole("button", { name: "Sync again" })).toBeInTheDocument();
-    expect(screen.queryByText(/bateu no teto/i)).toBeNull();
+    expect(screen.queryByText(/hit the cap/i)).toBeNull();
     expect(screen.queryByRole("button", { name: "Continue where it left off" })).toBeNull();
   });
 
@@ -139,8 +139,8 @@ describe("SyncPhoneContactsDialog — retomada", () => {
     montar();
     await usuario.click(await screen.findByRole("button", { name: "Sync" }));
 
-    expect(await screen.findByText("12 importado(s)")).toBeInTheDocument();
-    expect(screen.queryByText(/bateu no teto/i)).toBeNull();
+    expect(await screen.findByText("12 imported")).toBeInTheDocument();
+    expect(screen.queryByText(/hit the cap/i)).toBeNull();
     expect(screen.queryByRole("button", { name: "Continue where it left off" })).toBeNull();
     expect(screen.getByRole("button", { name: "Sync again" })).toBeInTheDocument();
     expect(corposEnviados()).toEqual([{ channel_session_id: "canal-1", offset: 0 }]);
@@ -161,7 +161,7 @@ describe("SyncPhoneContactsDialog — o motivo da falha (#4102)", () => {
       erroDaRota(
         409,
         "channel_acervo_desligado",
-        "A agenda do celular não pode ser lida: ligue a opção 'Guardar o histórico anterior à vinculação' em Conexões e conecte o número de novo. Sem ela o aparelho não entrega a agenda.",
+        "The phone's contacts can't be read: turn on the 'Keep history from before linking' option in Connections and connect the number again. Without this option the device doesn't deliver the contacts.",
       ),
     );
 
@@ -172,12 +172,12 @@ describe("SyncPhoneContactsDialog — o motivo da falha (#4102)", () => {
     const aviso = await screen.findByRole("alert");
     expect(aviso).toHaveTextContent("Keep history from before linking");
     // O dano do relato era justamente a frase de número fora do ar.
-    expect(aviso).not.toHaveTextContent(/did not respond/i);
-    expect(aviso).not.toHaveTextContent(/está conectado/i);
+    expect(aviso).not.toHaveTextContent(/didn't respond/i);
+    expect(aviso).not.toHaveTextContent(/it's connected/i);
     // E o caminho: um atalho para a tela onde a opção mora.
     expect(screen.getByRole("link", { name: "Open Connections" })).toHaveAttribute("href", "/app/connections");
     // O toast também conta a causa certa — e não a de conexão.
-    expect(vi.mocked(toast.error)).toHaveBeenCalledWith(expect.stringContaining("Guardar o histórico"));
+    expect(vi.mocked(toast.error)).toHaveBeenCalledWith(expect.stringContaining("Keep history from before linking"));
   });
 
   it("timeout real continua dizendo que o WhatsApp não respondeu, sem prometer opção nenhuma", async () => {
@@ -194,8 +194,8 @@ describe("SyncPhoneContactsDialog — o motivo da falha (#4102)", () => {
     await usuario.click(await screen.findByRole("button", { name: "Sync" }));
 
     const aviso = await screen.findByRole("alert");
-    expect(aviso).toHaveTextContent("did not respond");
-    expect(aviso).not.toHaveTextContent(/Guardar o histórico/i);
+    expect(aviso).toHaveTextContent("didn't respond");
+    expect(aviso).not.toHaveTextContent(/Keep history from before linking/i);
     expect(screen.queryByRole("link", { name: "Open Connections" })).toBeNull();
   });
 });

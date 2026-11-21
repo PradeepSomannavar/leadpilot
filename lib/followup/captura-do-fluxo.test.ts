@@ -154,7 +154,7 @@ describe("valorBateComTipo — o flow_collect do modelo respeita o tipo", () => 
   });
 
   it("select recusa valor fora das opções", () => {
-    const c = campo("select", { key: "cor", label: "Color", options: ["Blue", "Vermelha"] });
+    const c = campo("select", { key: "cor", label: "Color", options: ["Azul", "Vermelha"] });
     expect(valorBateComTipo(c, "verde")).toBe(false);
     expect(valorBateComTipo(c, "azul")).toBe(true);
   });
@@ -231,14 +231,14 @@ describe("revisão adversarial do PR 2", () => {
   });
 
   it("opção é PALAVRA inteira; opção de 1–2 letras só vale sozinha", () => {
-    expect(textoCitaAOpcao("quero ver outras cores", "Other")).toBe(false);
-    expect(textoCitaAOpcao("vou de outra, então", "Other")).toBe(true);
+    expect(textoCitaAOpcao("quero ver outras cores", "Outra")).toBe(false);
+    expect(textoCitaAOpcao("vou de outra, então", "Outra")).toBe(true);
     expect(textoCitaAOpcao("quero ver a moto grande", "G")).toBe(false);
     expect(textoCitaAOpcao("G", "G")).toBe(true);
     // Opção "A" (plano A/B) e o artigo "a": palavra inteira não basta.
     expect(textoCitaAOpcao("quero a moto", "A")).toBe(false);
     expect(textoCitaAOpcao("tem tamanho G e M?", "M")).toBe(false);
-    const cor = { key: "cor", label: "Color", type: "select" as const, options: ["Other", "Blue"] };
+    const cor = { key: "cor", label: "Color", type: "select" as const, options: ["Outra", "Azul"] };
     expect(classificarInbound(cor, "quero ver outras cores").resultado).not.toBe("respondeu");
   });
 
@@ -249,4 +249,3 @@ describe("revisão adversarial do PR 2", () => {
     expect(respostaTemLastro(ano, "2000", "é uma 2000", { perguntaAtual: true })).toBe(true);
   });
 });
-

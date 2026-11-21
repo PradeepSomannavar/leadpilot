@@ -62,12 +62,12 @@ describe("a regra: 107 turnos, UM aviso", () => {
     expect(decisoes[0].titulo).toBe(TITULO_DO_AVISO_DE_ASSINATURA);
     // O corpo fala com quem atende, e diz que a cota não é o problema: foi a
     // primeira hipótese de quem olhou o caso.
-    expect(decisoes[0].corpo).toContain("IA não responde aos clientes");
-    expect(decisoes[0].corpo).toContain("cota da assinatura NÃO é o problema");
+    expect(decisoes[0].corpo).toContain("the AI doesn't reply to customers");
+    expect(decisoes[0].corpo).toContain("The subscription quota is NOT the problem");
     // O rótulo cru da fatia 3 vira frase — `refresh_token_revoked` não pode
     // aparecer na tela de quem administra um negócio.
     expect(decisoes[0].corpo).not.toContain("refresh_token_revoked");
-    expect(decisoes[0].corpo).toContain("revogou o acesso da conta");
+    expect(decisoes[0].corpo).toContain("OpenAI revoked the account's access");
   });
 
   it("⭐ o login voltando RESOLVE o item aberto — e nada acontece se ele não existia", () => {
@@ -88,7 +88,7 @@ describe("a regra: 107 turnos, UM aviso", () => {
     const corpo = corpoDoAvisoDeAssinatura("falha:refresh_token_revoked");
     expect(corpo).toContain("OpenAI revoked the account's access — someone disconnected, or the token was changed outside of here");
     expect(corpo).not.toContain("the login renewal failed for no identified reason");
-    expect(corpoDoAvisoDeAssinatura("falha")).toContain("sem motivo identificado");
+    expect(corpoDoAvisoDeAssinatura("falha")).toContain("the login renewal failed for no identified reason");
   });
 
   it("recusa que NÃO é de login não anuncia conta desconectada", () => {

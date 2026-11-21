@@ -132,7 +132,7 @@ Novo`;
     const realChangelog = readFileSync(join(__dirname, "../../CHANGELOG.md"), "utf8");
     const section = extractChangelogSection(realChangelog, "1.0.0");
     expect(section?.requiresAttention).toContain("Node 22");
-    expect(section?.body).not.toContain("Node 22 é obrigatório");
+    expect(section?.body).not.toContain("Node 22 is required");
     expect(section?.body).not.toContain("Requires attention");
   });
 
@@ -159,8 +159,8 @@ describe("markdownParaTextoSimples", () => {
     const section = extractChangelogSection(realChangelog, "1.0.0");
     const limpo = markdownParaTextoSimples(section!.requiresAttention!);
     expect(limpo).not.toMatch(/[*`#]/);
-    expect(limpo).toContain("Node 22 é obrigatório para desenvolvimento.");
-    expect(limpo).toContain("WebSocket global");
+    expect(limpo).toContain("Node 22 is required for development.");
+    expect(limpo).toContain("global WebSocket");
     expect(limpo).toMatch(/^•\s/);
   });
 

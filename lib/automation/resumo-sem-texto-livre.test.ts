@@ -180,10 +180,10 @@ async function textoDoEmail(): Promise<string> {
 const ROTULOS = [
   "Automatic summary",
   "Lead summary for the team",
-  "Regra: ",
-  "Cliente: ",
-  "Telefone: ",
-  "Valor: ",
+  "Rule: ",
+  "Client: ",
+  "Phone: ",
+  "Value: ",
   "Score:",
   "Open deal:",
 ];
@@ -207,14 +207,14 @@ describe.each([
 
   it("os dados de forma fixa e o atalho para a ficha estão lá", async () => {
     const saida = await texto();
-    expect(saida).toContain("Regra: Avisa o closer quando o negócio for ganho");
-    expect(saida).toContain("Cliente: Maria");
+    expect(saida).toContain("Rule: Avisa o closer quando o negócio for ganho");
+    expect(saida).toContain("Client: Maria");
     expect(saida).not.toContain("da Silva");
-    expect(saida).toContain("Telefone: +5511988887777");
+    expect(saida).toContain("Phone: +5511988887777");
     expect(saida, "o título do negócio é texto livre").not.toContain("Deal:");
-    expect(saida).toContain(`Valor: ${formatarMoeda(120_000, "BRL")}`);
-    expect(saida.split("\n")).toContain("Pontuação: 72%");
-    expect(saida).toContain(`Abrir negócio: https://crm.acme.com.br/app/leads/${LEAD}`);
+    expect(saida).toContain(`Value: ${formatarMoeda(120_000, "BRL")}`);
+    expect(saida.split("\n")).toContain("Score: 72%");
+    expect(saida).toContain(`Open deal: https://crm.acme.com.br/app/leads/${LEAD}`);
   });
 
   it("toda linha tem um rótulo conhecido", async () => {

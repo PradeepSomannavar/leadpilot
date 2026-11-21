@@ -148,7 +148,7 @@ describe("emailDoAdminDaEmpresa (o e-mail do cliente quando o dono gera o link)"
 
   it("⭐ o Auth falhou na leitura do único admin: lança (500), nunca null (409 'sem admin com e-mail' falso)", async () => {
     const { admin } = montar((c) => ({ data: c.tabela === "platform_admins" ? [] : [{ user_id: "ana" }] }), { authFalhaPara: ["ana"] });
-    await expect(emailDoAdminDaEmpresa(admin, ORG)).rejects.toThrow("e-mail de admin ilegível");
+    await expect(emailDoAdminDaEmpresa(admin, ORG)).rejects.toThrow("unreadable admin email");
   });
 
   it("lança se a leitura dos donos falhar: sem ela, o e-mail do dono poderia ir para o provedor", async () => {

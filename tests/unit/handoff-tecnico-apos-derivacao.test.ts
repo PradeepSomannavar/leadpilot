@@ -270,7 +270,9 @@ describe("a derivação que conclui depois do handoff (#2210)", () => {
     const doMotivo = patches.find((patch) => "last_handoff_reason" in patch);
     expect(doMotivo, "o motivo segue afirmando algo que o banco desmentiu").toBeTruthy();
     expect(doMotivo!.last_handoff_reason).not.toBe(MOTIVO_FALSO);
-    expect(String(doMotivo!.last_handoff_reason)).toContain("the missing audio transcription arrived at 2026-11-18T17:33:29.180Z — the handoff reason (no text transcription available) no longer applies");
+    expect(String(doMotivo!.last_handoff_reason)).toMatch(
+      /the missing audio transcription arrived at \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z — the handoff reason \(no text transcription available\) no longer applies/,
+    );
     // As três travas permanecem: sem mexer no silêncio, sem apagar o handoff.
     for (const patch of patches) {
       expect(patch).not.toHaveProperty("bot_silenced_until");

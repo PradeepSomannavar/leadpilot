@@ -41,12 +41,12 @@ export interface DadosDaFicha {
 
 /** Nota do Google em texto pt-BR: `4.9` → `4,9` (uma casa, sempre). */
 function notaEmTexto(nota: number): string {
-  return nota.toFixed(1).replace(".", ",");
+  return nota.toFixed(1);
 }
 
 /** `37 avaliações` / `1 avaliação`. */
 function avaliacoesEmTexto(total: number): string {
-  return `${total} ${total === 1 ? "avaliação" : "avaliações"}`;
+  return `${total} ${total === 1 ? "review" : "reviews"}`;
 }
 
 /**
@@ -62,7 +62,7 @@ export function fichaDoGoogle(dados: DadosDaFicha): string | null {
       ? avaliacoesEmTexto(dados.reviews)
       : null;
   if (nota && total) return `rating ${nota} with ${total}`;
-  if (nota) return `nota ${nota}`;
+  if (nota) return `rating ${nota}`;
   if (total) return total;
   return null;
 }
@@ -134,9 +134,10 @@ export function linhaDoTelefone(dados: DadosDaFicha): string | null {
   const tipo = tipoDeTelefone(dados.phone);
   if (!tipo) return null;
   const veredito = dados.whatsapp;
-  if (!veredito) return tipo;
+  const rotulo = tipo === "celular" ? "mobile" : "landline";
+  if (!veredito) return rotulo;
   const quando = dataLegivel(veredito.verificado_em);
-  return `${tipo} — ${veredito.existe ? "with WhatsApp" : "without WhatsApp"} (checked on ${quando})`;
+  return `${rotulo} — ${veredito.existe ? "with WhatsApp" : "without WhatsApp"} (checked on ${quando})`;
 }
 
 /**
@@ -147,9 +148,9 @@ export function linhaDoTelefone(dados: DadosDaFicha): string | null {
 export function sinaisDaEmpresa(dados: DadosDaFicha): Record<string, string> {
   const sinais: Record<string, string> = {};
   const ficha = fichaDoGoogle(dados);
-  if (ficha) sinais["Ficha do Google"] = ficha;
+  if (ficha) sinais["Google listing"] = ficha;
   const redes = redesComNome(dados);
-  if (redes) sinais["Redes"] = redes;
+  if (redes) sinais["Social profiles"] = redes;
   const telefone = linhaDoTelefone(dados);
   if (telefone) sinais["Phone"] = telefone;
   return sinais;

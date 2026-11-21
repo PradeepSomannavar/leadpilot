@@ -35,7 +35,7 @@ vi.mock("@/app/actions/auth/requestPasswordReset", () => ({
 
 import { ForgotPasswordForm } from "@/components/auth/ForgotPasswordForm";
 
-const AVISO_NOVO = /A recuperação de senha não está disponível nesta instalação/i;
+const AVISO_NOVO = /Password recovery isn't available in this installation/i;
 const GENERICO = /Couldn't send the email\. Please try again/i;
 
 async function enviar(email = "dono@revenda.test") {
@@ -64,7 +64,7 @@ describe("a tela de esqueci a senha", () => {
     // #3039: a frase afirma só o que o CRM sabe. Com SMTP posto à mão no `.env` do
     // Supabase o serviço de login TEM por onde enviar, e o CRM não enxerga aquele
     // arquivo: falar do serviço de login, ou de "nenhum e-mail", seria afirmar sem saber.
-    expect(alerta.textContent).toMatch(/sem SMTP nem Resend configurados no CRM/);
+    expect(alerta.textContent).toMatch(/without SMTP or Resend set up in the CRM/);
     expect(alerta.textContent).not.toMatch(/e-mail nenhum|serviço de login/);
   });
 

@@ -16,7 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  * ponto pelo provedor da organização — uma instalação que responde pelo OpenAI
  * não pode ler no boot que "nenhuma chave de IA" está configurada.
  */
-const PREFIXO = "[env] Nenhuma chave de IA";
+const PREFIXO = "[env] No AI key";
 
 function ambienteMinimo(): void {
   vi.stubEnv("NODE_ENV", "test");
@@ -58,7 +58,7 @@ describe("aviso de chave de IA no boot", () => {
     const aviso = avisos.find((texto) => texto.startsWith(PREFIXO));
 
     expect(aviso).toBeDefined();
-    expect(aviso).toContain("no ambiente");
+    expect(aviso).toContain("in the environment");
     expect(aviso).toContain("AI › Credentials");
     expect(aviso).not.toContain("o agente vai pular toda resposta");
     expect(aviso).not.toContain("ai_gateway_key_missing");

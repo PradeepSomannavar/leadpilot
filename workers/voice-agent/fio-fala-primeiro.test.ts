@@ -156,7 +156,7 @@ describe("ponte de voz: quem fala primeiro", () => {
       session: { instructions: string };
     };
     expect(sessao.session.instructions).toMatch(/^Você é a Ana\./);
-    expect(sessao.session.instructions).toContain("Fale primeiro");
+    expect(sessao.session.instructions).toContain("Speak first");
   });
 
   it("sem falaPrimeiro: espera o cliente, nada de response.create nem da instrução de abertura", async () => {
@@ -167,7 +167,7 @@ describe("ponte de voz: quem fala primeiro", () => {
     const sessao = JSON.parse(fakes.ultimoWs!.send.mock.calls[0]![0] as string) as {
       session: { instructions: string };
     };
-    expect(sessao.session.instructions).not.toContain("Fale primeiro");
+    expect(sessao.session.instructions).not.toContain("Speak first");
   });
 });
 

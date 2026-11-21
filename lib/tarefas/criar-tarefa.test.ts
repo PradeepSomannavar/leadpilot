@@ -30,7 +30,7 @@ describe("interpolarTitulo", () => {
         lead: { id: "l1", title: "Renovação do contrato" },
         contact: { id: "c1", name: "Ana Souza" },
       }),
-    ).toBe("Ligar para Ana Souza sobre Renovação do contrato");
+    ).toBe("Call Ana Souza about Renovação do contrato");
   });
 
   it("prefere name (o nome de cadastro) e cai para display_name (o pushName)", () => {

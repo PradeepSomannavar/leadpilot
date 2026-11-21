@@ -99,7 +99,7 @@ describe("formulário de modelo — a largura cabe em 375px", () => {
 
   it("o seletor de idioma não tem largura fixa abaixo de `sm`", async () => {
     const form = await abrirFormulario();
-    const idioma = form.querySelector<HTMLElement>('[aria-label="Idioma"]');
+    const idioma = form.querySelector<HTMLElement>('[aria-label="Language"]');
     const cls = classes(idioma);
     // `w-56` (224px) solto era metade do orçamento de 343px; a largura fixa só
     // pode existir daí para cima.
@@ -111,7 +111,7 @@ describe("formulário de modelo — a largura cabe em 375px", () => {
   it("a prévia quebra palavra longa em vez de alargar o balão", async () => {
     const form = await abrirFormulario();
     // A prévia só existe depois de haver conteúdo — vazio, ela é um convite.
-    await userEvent.type(form.querySelector<HTMLElement>('[aria-label="Conteúdo"]')!, "Hola {{1}}");
+    await userEvent.type(form.querySelector<HTMLElement>('[aria-label="Content"]')!, "Hola {{1}}");
     const previa = form.querySelector<HTMLElement>("[data-previa-do-modelo]");
     expect(classes(previa)).toContain("max-w-full");
     expect(classes(form.querySelector("[data-previa-do-modelo] p.whitespace-pre-wrap"))).toContain(
@@ -141,7 +141,7 @@ describe("aba do canal oficial — o formulário é o mesmo, e com o mesmo conse
     expect(filhos.length, "o grid do formulário tem dois filhos (campos e prévia)").toBe(2);
     for (const filho of filhos) expect(classes(filho)).toContain("min-w-0");
 
-    const idioma = classes(form.querySelector<HTMLElement>('[aria-label="Idioma"]'));
+    const idioma = classes(form.querySelector<HTMLElement>('[aria-label="Language"]'));
     expect(idioma).toContain("w-full");
     expect(idioma).toContain("sm:w-56");
   });

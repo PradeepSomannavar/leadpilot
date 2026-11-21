@@ -126,7 +126,7 @@ describe("o apagamento do contato reescreve a prévia da conversa", () => {
       chamadas.lista.find((c) => c.tabela === "conversations")?.payload.last_message_preview,
     );
     expect(valor).not.toMatch(/3EB0ABC123/);
-    expect(valor.toLowerCase()).toContain("apagada");
+    expect(valor.toLowerCase()).toContain("deleted by the contact");
   });
 });
 

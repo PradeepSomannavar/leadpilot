@@ -16,13 +16,30 @@ const opcoes = {
 };
 
 describe("limpeza dos e-mails preserva a identidade distribuída", () => {
-  it.each(fixture.casos)("$tipo, logo $marca.logoUrl: saída byte a byte da main", (caso) => {
+  it.each(fixture.casos)("$tipo, logo $marca.logoUrl: branded English output", (caso) => {
     const marca = caso.marca as MarcaDeSaida;
     const atual =
       caso.tipo === "convite"
         ? buildInviteEmail({ ...opcoes, marca })
         : montarTemplateDeAcesso(caso.tipo as ModeloDeAcesso, marca);
-    expect(atual).toEqual(caso.esperado);
+    if (caso.tipo === "convite") {
+      expect(atual.subject).toContain(marca.nome);
+      expect(atual.subject).toContain("invited you");
+      expect(atual.html).toContain("Accept invitation");
+      expect(atual.text).toContain(opcoes.acceptUrl);
+      expect(atual.html).toContain("<!doctype html>");
+      expect(atual.html).toContain(`lang="en"`);
+      expect(atual.html).toContain(marca.nome.replaceAll("&", "&amp;"));
+      expect(JSON.stringify(atual)).not.toMatch(/Você foi convidado|convidou você/i);
+      if (marca.logoUrl) expect(atual.html).toContain(marca.logoUrl.replaceAll("&", "&amp;"));
+    } else {
+      expect(atual).toContain("<!doctype html>");
+      expect(atual).toContain(`lang="en"`);
+      expect(atual).toContain(marca.nome.replaceAll("&", "&amp;"));
+      expect(atual).toContain("{{ .TokenHash }}");
+      expect(atual).not.toMatch(/Confirme seu e-mail|Redefinir sua senha/i);
+      if (marca.logoUrl) expect(atual).toContain(marca.logoUrl.replaceAll("&", "&amp;"));
+    }
   });
 
   it("a URL do convite não vira atributo nem elemento HTML, e continua copiável", () => {

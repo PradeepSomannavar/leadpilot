@@ -47,9 +47,9 @@ describe("GruposSheet", () => {
       )
       .mockReturnValueOnce(resposta({ code: "filtro_nao_confirmado", message: "x" }, 502));
     render(<GruposSheet channelId="s1" onClose={() => {}} />);
-    const chave = await screen.findByRole("switch", { name: /^A/ });
+    const chave = await screen.findByRole("switch", { name: /^A$/ });
     fireEvent.click(chave);
-    await waitFor(() => expect(screen.getByText(/não confirmou/i)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/WhatsApp didn't confirm the change/i)).toBeInTheDocument());
     expect(chave).not.toBeChecked();
   });
 
@@ -114,7 +114,7 @@ describe("GruposSheet", () => {
       ]),
     );
     render(<GruposSheet channelId="s1" onClose={() => {}} />);
-    expect(await screen.findByText("2 de 3 ligados")).toBeInTheDocument();
+    expect(await screen.findByText("2 of 3 enabled")).toBeInTheDocument();
   });
 
   it("'Desligar todos' fica oculto sem nenhum grupo ligado", async () => {
@@ -198,7 +198,7 @@ describe("GruposSheet", () => {
       target: { value: "cliente" },
     });
     expect(screen.queryByRole("button", { name: "Turn on all" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Ligar os 1 do filtro" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Turn on the 1 in the filter" })).toBeInTheDocument();
   });
 
   it("'Ligar todos' age só sobre os visíveis desligados — já ligado e filtrado fora ficam de fora", async () => {
@@ -224,10 +224,10 @@ describe("GruposSheet", () => {
       target: { value: "cliente" },
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Ligar os 1 do filtro" }));
+    fireEvent.click(screen.getByRole("button", { name: "Turn on the 1 in the filter" }));
     fireEvent.click(await screen.findByRole("button", { name: "Turn on all anyway" }));
 
-    await waitFor(() => expect(screen.getByText("2 de 3 ligados")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("2 of 3 enabled")).toBeInTheDocument());
 
     const putsDeLigar = fetchMock.mock.calls.filter(
       (call: unknown[]) => (call[1] as RequestInit | undefined)?.method === "PUT",
@@ -250,12 +250,12 @@ describe("GruposSheet", () => {
     await screen.findByText("A");
     fireEvent.click(screen.getByRole("button", { name: "Turn on all" }));
 
-    expect(await screen.findByText(/2 grupos vão ligar e aparecer no chat/i)).toBeInTheDocument();
+    expect(await screen.findByText(/2 groups will turn on and appear in the chat/i)).toBeInTheDocument();
     expect(
-      screen.getByText(/grupos pessoais e de família desta lista também vão aparecer/i),
+      screen.getByText(/personal and family groups in this list will also appear/i),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/passa a enviar mensagens de todos os grupos/i),
+      screen.getByText(/WhatsApp will send messages from every group to the system/i),
     ).toBeInTheDocument();
   });
 
@@ -270,7 +270,7 @@ describe("GruposSheet", () => {
     await screen.findByText("A");
     fireEvent.click(screen.getByRole("button", { name: "Turn on all" }));
 
-    expect(await screen.findByText(/1 grupos vão ligar e aparecer no chat/i)).toBeInTheDocument();
+    expect(await screen.findByText(/1 groups will turn on and appear in the chat/i)).toBeInTheDocument();
     expect(
       screen.queryByText(/passa a enviar mensagens de todos os grupos/i),
     ).not.toBeInTheDocument();
@@ -342,7 +342,7 @@ describe("GruposSheet", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Turn on all anyway" }));
 
     await waitFor(() =>
-      expect(screen.getByText(/Falhou em "A" depois de ligar 0/i)).toBeInTheDocument(),
+      expect(screen.getByText(/Failed at "A" after turning on 0/i)).toBeInTheDocument(),
     );
   });
 
@@ -368,7 +368,7 @@ describe("GruposSheet", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Turn off all anyway" }));
 
     await waitFor(() =>
-      expect(screen.getByText(/Falhou em "A" depois de desligar 0/i)).toBeInTheDocument(),
+      expect(screen.getByText(/Failed at "A" after turning off 0/i)).toBeInTheDocument(),
     );
   });
 
@@ -409,7 +409,7 @@ describe("GruposSheet", () => {
     );
     render(<GruposSheet channelId="s1" onClose={() => {}} />);
     await screen.findByText("A");
-    const chave = within(screen.getByText("A").closest("li")!).getByRole("switch", {
+    const chave = within(screen.getByText("A", { exact: true }).closest("li")!).getByRole("switch", {
       name: /Allow the AI to reply in this group/i,
     });
     expect(chave).not.toBeChecked();
@@ -440,7 +440,7 @@ describe("GruposSheet", () => {
     );
     render(<GruposSheet channelId="s1" onClose={() => {}} />);
     await screen.findByText("A");
-    const chave = within(screen.getByText("A").closest("li")!).getByRole("switch", {
+    const chave = within(screen.getByText("A", { exact: true }).closest("li")!).getByRole("switch", {
       name: /Allow the AI to reply in this group/i,
     });
 

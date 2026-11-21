@@ -62,9 +62,9 @@ describe("dadosDoFormularioDoContexto — rótulo do funil no lugar da chave cru
     });
     const r = await dadosDoFormularioDoContexto(ctx(admin, { id: "l1", pipeline_id: PIPELINE }));
     expect(r.dados).toMatchObject({
-      Nome: "Maria Teste",
+      Name: "Maria Teste",
       "Serviço que precisa": "projeto_customizado",
-      Mensagem: "quero orçamento",
+      Message: "quero orçamento",
       qtd: "3",
     });
     expect(r.dados).not.toHaveProperty("servico");
@@ -113,6 +113,6 @@ describe("dadosDoFormularioDoContexto — rótulo do funil no lugar da chave cru
       },
     });
     const r = await dadosDoFormularioDoContexto(ctx(admin, { id: "l1", pipeline_id: PIPELINE }));
-    expect(r.dados.Nome).toBe("Maria Teste");
+    expect(r.dados.Name).toBe("Maria Teste");
   });
 });

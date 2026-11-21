@@ -33,7 +33,6 @@ import { env } from "@/lib/env";
 import { valorDaInstalacao } from "@/lib/instalacao/config";
 import { citacaoDaLei, PAIS_PADRAO, perfilDoPais, type PerfilDoPais } from "@/lib/legal/perfil-do-pais";
 import { traduzir } from "@/lib/i18n/dicionario";
-import { idiomaDoTexto } from "@/lib/i18n/idiomas";
 import { diaDoPrazo, diasAtePrazo, diasDeAtraso, prazoEmBr } from "./sla";
 import type { LgpdRequest } from "./types";
 
@@ -168,8 +167,8 @@ export async function triggerSlaAlarm(
       // e o "Acesse:", que só existe em português. O país continua decidindo a
       // LEI (`noBrasil`): língua e lei são coisas ortogonais, e um país pode
       // falar português sem ser o Brasil.
-      const idioma = perfil.idioma;
-      const t = (texto: string) => traduzir(texto, idiomaDoTexto(idioma));
+      const idioma = "en";
+      const t = (texto: string) => traduzir(texto, "en");
 
       // O Brasil fica byte a byte igual; fora dele, o rótulo não nomeia lei.
       // `store_redact` é a Nuvemshop avisando que o lojista desinstalou o app
@@ -194,12 +193,12 @@ export async function triggerSlaAlarm(
       // O rótulo vem do PERFIL do país (issue #2344): o art. 18 da LGPD é um
       // DIREITO do titular, não uma base legal. O Brasil declara "Direito
       // exercido"; o `??` cobre só perfil construído à mão em teste.
-      const rotulo = perfil.lei?.rotuloNoDocumento ?? "Legal basis";
+      const rotulo = "Right exercised";
       const rodapeHtml = noBrasil
         ? `${rotulo}: LGPD Law No. 13,709/2018, Art. 18. Mandatory SLA under current regulations.`
         : rodapeForaDoBrasil;
       const rodapeTexto = noBrasil
-        ? `${rotulo}: LGPD Lei nº 13.709/2018, Art. 18.`
+        ? `${rotulo}: LGPD Law No. 13,709/2018, Art. 18.`
         : rodapeForaDoBrasil;
 
       const subject = `${etiqueta} ${t("Request {id} close to the deadline").replace("{id}", shortId)}`;

@@ -127,8 +127,6 @@ export function perfilDaEmpresaNova(pistas: PistasDoCadastro): PerfilDaEmpresaNo
   const locale = normalizarIdioma(daTela ?? parseAcceptLanguage(pistas.acceptLanguage));
 
   // Em pt-BR a empresa nasce como sempre nasceu: só o idioma, que é o default.
-  if (locale === "en") return { locale };
-
   const fusoBruto = pistas.fuso?.trim() ?? "";
   // Só um fuso que as telas de configuração conseguem MOSTRAR: fora da lista, o
   // <select> de Configurações exibiria São Paulo enquanto a coluna guarda outro.

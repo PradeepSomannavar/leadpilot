@@ -31,14 +31,14 @@ describe("o defeito do número no cartão de Conexões", () => {
   it("⭐ em espanhol", () => {
     abrir("WORKING", DETALHE_NAO_RECEBE, "es");
     expect(screen.getByTestId("defeito-do-numero")).toHaveTextContent(
-      "Meta informa que este número no recibe mensajes. Vuelve a conectar el número.",
+      "Meta reports that this number is not receiving messages. Reconnect the number.",
     );
   });
 
   it("envio restrito: o código da plataforma no texto", () => {
     abrir("WORKING", `${PREFIXO_ENVIO_RESTRITO}131042`, "es");
     expect(screen.getByTestId("defeito-do-numero")).toHaveTextContent(
-      "Meta restringió el envío de este número (código 131042).",
+      "Meta restricted sending from this number (code 131042).",
     );
   });
 

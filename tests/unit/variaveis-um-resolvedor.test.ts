@@ -70,10 +70,10 @@ describe("a mesma frase, o mesmo contato, as quatro telas", () => {
   it("`{{saudacao}}, {{primeiro_nome}}!` sai igual nas quatro", () => {
     const saidas = nasQuatroTelas("{{saudacao}}, {{primeiro_nome}}!");
     expect(saidas).toEqual({
-      inbox: "Boa tarde, Ana!",
-      automacao: "Boa tarde, Ana!",
-      followup: "Boa tarde, Ana!",
-      campanha: "Boa tarde, Ana!",
+      inbox: "Good afternoon, Ana!",
+      automacao: "Good afternoon, Ana!",
+      followup: "Good afternoon, Ana!",
+      campanha: "Good afternoon, Ana!",
     });
   });
 

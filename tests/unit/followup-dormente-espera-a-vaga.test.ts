@@ -418,6 +418,6 @@ describe("o motivo do cancelamento sai no idioma de quem lê", () => {
 
   it("a tela do acompanhamento passa o motivo pelo tradutor, e não o mostra cru", () => {
     const fonte = readFileSync("app/app/ai/followups/enrollments/[id]/_components/DossieDoFollowup.tsx", "utf8");
-    expect(fonte).toMatch(/\{t\("Motivo"\)\}: \{t\(data\.cancel_reason\)\}/);
+    expect(fonte).toMatch(/\{t\("Reason"\)\}: \{t\(data\.cancel_reason\)\}/);
   });
 });

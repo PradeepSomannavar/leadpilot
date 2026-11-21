@@ -137,7 +137,7 @@ describe('#2555 a prévia avalia a janela de RESPOSTA, não a de disparo', () =>
 
     const r = evaluateBeforeSend({ ...semResposta, body: RESPOSTA });
     expect(r.veto?.code).toBe('outside_window');
-    expect(r.veto?.message).toMatch(/sending window/);
+    expect(r.veto?.message).toMatch(/outside the .* window/);
   });
 });
 

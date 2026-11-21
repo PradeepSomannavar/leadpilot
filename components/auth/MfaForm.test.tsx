@@ -37,7 +37,7 @@ const { verifyMfa } = await import("@/app/actions/auth/verifyMfa");
  */
 function digitarCodigo(valor = "123456") {
   for (let i = 0; i < valor.length; i++) {
-    const campo = screen.getByLabelText(`Dígito ${i + 1}`);
+    const campo = screen.getByLabelText(`Digit ${i + 1}`);
     act(() => {
       fireEvent.change(campo, { target: { value: valor[i]! } });
     });

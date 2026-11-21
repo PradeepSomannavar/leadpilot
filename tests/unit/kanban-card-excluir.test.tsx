@@ -94,7 +94,7 @@ describe("menu do card — Excluir", () => {
     await user.click(screen.getByRole("button", { name: "Deal actions" }));
     await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
 
-    expect(await screen.findByText('Excluir "Proposta da ACME"?')).toBeTruthy();
+    expect(await screen.findByText('Delete "Proposta da ACME"?')).toBeTruthy();
     expect(post).not.toHaveBeenCalled();
     // Qual gate, e não só "algum gate": é `pipeline.move_card` que decide se
     // Excluir aparece, a mesma chave que a rota em lote cobra.
@@ -116,7 +116,7 @@ describe("menu do card — Excluir", () => {
 
     await user.click(screen.getByRole("button", { name: "Deal actions" }));
     await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
-    await screen.findByText('Excluir "Proposta da ACME"?');
+    await screen.findByText('Delete "Proposta da ACME"?');
 
     expect(await screen.findByText(/0002\/2026/)).toBeTruthy();
   });
@@ -128,7 +128,7 @@ describe("menu do card — Excluir", () => {
 
     await user.click(screen.getByRole("button", { name: "Deal actions" }));
     await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
-    await screen.findByText('Excluir "Proposta da ACME"?');
+    await screen.findByText('Delete "Proposta da ACME"?');
 
     expect(screen.queryByText(/stays in Proposals/)).toBeNull();
   });
@@ -139,11 +139,11 @@ describe("menu do card — Excluir", () => {
 
     await user.click(screen.getByRole("button", { name: "Deal actions" }));
     await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
-    await screen.findByText('Excluir "Proposta da ACME"?');
+    await screen.findByText('Delete "Proposta da ACME"?');
 
     await user.click(screen.getByRole("button", { name: "Cancel" }));
 
-    await waitFor(() => expect(screen.queryByText('Excluir "Proposta da ACME"?')).toBeNull());
+    await waitFor(() => expect(screen.queryByText('Delete "Proposta da ACME"?')).toBeNull());
     expect(post).not.toHaveBeenCalled();
   });
 
@@ -153,7 +153,7 @@ describe("menu do card — Excluir", () => {
 
     await user.click(screen.getByRole("button", { name: "Deal actions" }));
     await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
-    await screen.findByText('Excluir "Proposta da ACME"?');
+    await screen.findByText('Delete "Proposta da ACME"?');
 
     const confirmar = screen.getByRole("button", { name: "Delete" });
     await user.click(confirmar);
@@ -177,7 +177,7 @@ describe("menu do card — Excluir", () => {
 
     await user.click(screen.getByRole("button", { name: "Deal actions" }));
     await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
-    await screen.findByText('Excluir "Proposta da ACME"?');
+    await screen.findByText('Delete "Proposta da ACME"?');
     abrirDossie.mockReset();
 
     // O overlay: o irmão do conteúdo dentro do portal, o que cobre a tela.

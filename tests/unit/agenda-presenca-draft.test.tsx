@@ -48,28 +48,26 @@ function open(locale = "pt-BR") {
       </QueryClientProvider>
     </IdiomaProvider>,
   );
-  return screen.findByLabelText(
-    locale === "es" ? "Motivo de cancelación" : "Cancellation reason",
-  );
+  return screen.findByLabelText("Cancellation reason");
 }
 it.each([
   {
     locale: "pt-BR",
     time_zone: "America/Sao_Paulo",
-    interval: "29 de ago. de 2026, 23:30 – 30 de ago. de 2026, 00:30",
-    recorded: "Presença registrada pela equipe: 30 de ago. de 2026, 01:45",
+    interval: "Aug 29, 2026, 23:30 – Aug 30, 2026, 00:30",
+    recorded: "Attendance recorded by the team: Aug 30, 2026, 01:45",
   },
   {
     locale: "es",
     time_zone: "America/Sao_Paulo",
-    interval: "29 ago 2026, 23:30 – 30 ago 2026, 0:30",
-    recorded: "Asistencia registrada por el equipo: 30 ago 2026, 1:45",
+    interval: "Aug 29, 2026, 23:30 – Aug 30, 2026, 00:30",
+    recorded: "Attendance recorded by the team: Aug 30, 2026, 01:45",
   },
   {
     locale: "pt-BR",
     time_zone: "Asia/Tokyo",
-    interval: "30 de ago. de 2026 11:30 – 12:30",
-    recorded: "Presença registrada pela equipe: 30 de ago. de 2026, 13:45",
+    interval: "Aug 30, 2026, 11:30 – 12:30",
+    recorded: "Attendance recorded by the team: Aug 30, 2026, 13:45",
   },
 ])(
   "datas em $locale usam $time_zone, inclusive o dia final e o registro",

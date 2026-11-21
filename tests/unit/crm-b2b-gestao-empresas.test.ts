@@ -309,7 +309,7 @@ describe("exclusão segura de empresa", () => {
     await expect(deleteCompanyHandler(banco, CTX, "u-1", EMPRESA)).rejects.toMatchObject({
       status: 409,
       code: "conflict",
-      message: expect.stringContaining("2 pessoa(s)"),
+      message: expect.stringContaining("2 person(s) linked"),
     });
     expect(deletes).toEqual([]);
     expect(audit).not.toHaveBeenCalled();

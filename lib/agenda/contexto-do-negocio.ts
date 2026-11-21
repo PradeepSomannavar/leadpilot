@@ -93,7 +93,7 @@ export function montarBlocoDoNegocio(contexto: ContextoDoNegocio | null | undefi
   ];
 
   const etapa = contexto?.etapa?.trim();
-  if (etapa) linhas.push(`<b>Etapa:</b> ${escaparHtml(etapa)}<br>`);
+  if (etapa) linhas.push(`<b>Stage:</b> ${escaparHtml(etapa)}<br>`);
 
   const produtos = (contexto?.produtos ?? []).filter((p) => p.descricao.trim());
   if (produtos.length) {
@@ -107,11 +107,11 @@ export function montarBlocoDoNegocio(contexto: ContextoDoNegocio | null | undefi
   const telefone = contexto?.cliente?.telefone?.trim();
   // Contato anonimizado (LGPD) chega aqui com os dois nulos, e as duas linhas
   // simplesmente não existem — não é "Cliente: Sem nome".
-  if (nome) linhas.push(`<b>Cliente:</b> ${escaparHtml(nome)}<br>`);
-  if (telefone) linhas.push(`<b>Telefone:</b> ${escaparHtml(telefone)}<br>`);
+  if (nome) linhas.push(`<b>Client:</b> ${escaparHtml(nome)}<br>`);
+  if (telefone) linhas.push(`<b>Phone:</b> ${escaparHtml(telefone)}<br>`);
 
   const link = contexto?.link?.trim();
-  if (link) linhas.push(`<a href="${escaparHtml(link)}">Abrir no CRM</a>`);
+  if (link) linhas.push(`<a href="${escaparHtml(link)}">Open in CRM</a>`);
 
   return linhas.join("\n");
 }

@@ -123,7 +123,7 @@ describe("a descrição do campo ensina o modelo", () => {
 
     expect(descricao).toContain("concrete next action agreed with the lead (what and by when; e.g.:"); // o que faz a frase ser concreta
     expect(descricao).toContain("\"Respond to the client\" isn't a next action:");
-    expect(descricao).toContain("não envie este campo");
+    expect(descricao).toContain("don't send this field");
   });
 });
 

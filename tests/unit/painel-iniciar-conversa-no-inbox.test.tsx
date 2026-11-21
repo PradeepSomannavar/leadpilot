@@ -301,7 +301,7 @@ describe("Painel Iniciar conversa no Inbox (#2813)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Create conversation" }));
 
     await waitFor(() => expect(pushMock).toHaveBeenCalledWith("/app/inbox?id=conv-9"));
-    expect(toastInfo).toHaveBeenCalledWith("A conversa neste número está com Ana.");
+    expect(toastInfo).toHaveBeenCalledWith("The conversation on this number is with Ana.");
     expect(showApiErrorMock).not.toHaveBeenCalled();
     expect(cliquesDoPost().map(([caminho]) => caminho)).toEqual(["/api/v1/conversations/conv-9/claim"]);
   });

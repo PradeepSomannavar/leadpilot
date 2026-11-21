@@ -350,7 +350,7 @@ describe("a cópia GRAVADA no Storage não carrega o que a anonimização apagou
     // documento limpo de extração morta.
     expect(texto).toContain(PEDIDO);
     expect(texto).toContain("Loja Exemplo LTDA");
-    expect(texto).toContain("were ANONYMIZED in this organization's systems,");
+    expect(texto.replace(/\s+/g, " ")).toContain("were ANONYMIZED in this organization's systems,");
 
     // O que a cascata apagou — do contato E do payload — não pode estar na cópia.
     expect(texto, "a cópia guardou o nome do titular").not.toContain(PII.nome);

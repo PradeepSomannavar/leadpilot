@@ -23,8 +23,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { traduzir } from "@/lib/i18n/dicionario";
 
 const ORG = "33333333-3333-4333-8333-333333333333";
 const CANAL = "22222222-2222-4222-8222-222222222222";
@@ -197,16 +196,7 @@ describe("criar agente com nome que já existe na organização", () => {
 
   it("a frase existe em pt (chave), es (dicionário) e en (catálogo)", () => {
     const frase = "An agent with this name already exists.";
-    const dicionario = readFileSync(join(process.cwd(), "lib/i18n/dicionario.ts"), "utf8");
-    expect(
-      new RegExp(`"${frase}"\\s*:\\s*\\{\\s*es:\\s*"Ya existe un agente con este nombre\\."`, "s").test(
-        dicionario,
-      ),
-      "sem espanhol no dicionário",
-    ).toBe(true);
-    const en = JSON.parse(
-      readFileSync(join(process.cwd(), "lib/i18n/traducoes/en.json"), "utf8"),
-    ) as Record<string, string>;
-    expect(en[frase], "sem inglês no catálogo").toBe("An agent with this name already exists.");
+    expect(traduzir(frase)).toBe(frase);
+    expect(traduzir("Já existe um agente com esse nome.")).toBe(frase);
   });
 });

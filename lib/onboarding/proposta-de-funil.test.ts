@@ -61,7 +61,7 @@ describe("os quadros prontos", () => {
   it("nenhum pacote fala a língua de manual de vendas", () => {
     // O dono de uma clínica não chama ninguém de "MQL", e a régua desta sessão é
     // que nenhum nome técnico aparece no wizard.
-    const jargao = /\b(MQL|SQL|lead scoring|prospec|funil de topo|fundo de funil|nutri)\w*/i;
+    const jargao = /\b(MQL|SQL|lead scoring|prospecção|prospecções|funil de topo|fundo de funil|nutri)\w*/i;
     const sujos = PACOTES.flatMap((p) =>
       p.proposta.etapas.filter((e) => jargao.test(e.nome)).map((e) => `${p.id}: ${e.nome}`),
     );
@@ -84,8 +84,8 @@ describe("normalizar", () => {
       nome: "  Agendamentos  ",
       etapas: [{ nome: " Novo   contato ", passo: "new" }],
     });
-    expect(p.nome).toBe("Appointments");
-    expect(p.etapas[0]?.nome).toBe("New contact");
+    expect(p.nome).toBe("Agendamentos");
+    expect(p.etapas[0]?.nome).toBe("Novo contato");
   });
 
   it("junta as colunas que a pessoa leria como a mesma", () => {

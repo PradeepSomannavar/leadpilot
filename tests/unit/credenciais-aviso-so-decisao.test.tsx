@@ -185,7 +185,7 @@ describe("tela de Credenciais — onde a chave do Jev trabalha", () => {
     ambiente([]);
     banco.settings = { jev: { ligado: true, modo: "observacao", aceite: ACEITE } };
     await abrir([JEV, ANTHROPIC]);
-    expect(screen.getByTestId("credencial-usada-em")).toHaveTextContent("Usada em: Medir o clima da conversa");
+    expect(screen.getByTestId("credencial-usada-em")).toHaveTextContent("Used in: Measure the conversation's mood");
     // Só na chave do Jev: a de conversa não ganha a linha.
     expect(screen.getAllByTestId("credencial-usada-em")).toHaveLength(1);
   });
@@ -203,7 +203,7 @@ describe("tela de Credenciais — onde a chave do Jev trabalha", () => {
     api.get.mockResolvedValue({ data: [JEV, ANTHROPIC] });
     await qc.invalidateQueries();
     expect(await screen.findByTestId("credencial-usada-em")).toHaveTextContent(
-      "Usada em: Medir o clima da conversa",
+      "Used in: Measure the conversation's mood",
     );
   });
 

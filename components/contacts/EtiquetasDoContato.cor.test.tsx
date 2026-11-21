@@ -287,7 +287,7 @@ describe("EditContactDialog — a ficha entrega a paleta a quem pode mexer no vo
       />,
     );
 
-    await user.click(await screen.findByRole("button", { name: "Cor da etiqueta VIP" }));
+    await user.click(await screen.findByRole("button", { name: "Tag color VIP" }));
     await user.click(await screen.findByRole("button", { name: "Purple" }));
 
     await waitFor(() =>
@@ -316,7 +316,7 @@ describe("EditContactDialog — a ficha entrega a paleta a quem pode mexer no vo
 
     await user.click(await screen.findByTestId("sugestao-vip"));
     // Sem paleta: o chip entra na ficha, que é o comportamento de antes.
-    expect(await screen.findByRole("button", { name: "Remover etiqueta VIP" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Remove tag VIP" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Add tag" })).toBeNull();
     expect(apiClient.post).not.toHaveBeenCalled();
   });

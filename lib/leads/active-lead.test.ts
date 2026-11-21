@@ -179,7 +179,7 @@ describe("resolveActiveLeadForContact — tenancy", () => {
         ],
         { defaultPipelineId: DEFAULT_PIPE },
       ),
-    ).toThrow(/organizações diferentes/);
+    ).toThrow(/candidates from 2 different organizations/);
   });
 
   // Estourar é para BUG DE CHAMADOR. Ambiguidade de negócio dentro da mesma org

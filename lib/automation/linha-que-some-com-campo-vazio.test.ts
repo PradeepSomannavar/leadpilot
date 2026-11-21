@@ -103,8 +103,8 @@ describe("(a) a linha do rótulo some quando o campo está vazio", () => {
   });
 });
 
-describe("(b) bloco com valor e data no idioma da organização, na mesma linha", () => {
-  it("`{{#data_inicio}}` + `{{data_inicio|data}}` sai 20/11/2026 em pt-BR", () => {
+describe("(b) block with a value and date in the organization's language on the same line", () => {
+  it("`{{#data_inicio}}` + `{{data_inicio|data}}` uses the English date format", () => {
     const corpo = [
       "Seguro contratado.",
       "{{#data_inicio}}🗓️ Início: {{data_inicio|data}}{{/data_inicio}}",
@@ -112,11 +112,11 @@ describe("(b) bloco com valor e data no idioma da organização, na mesma linha"
     ].join("\n");
 
     expect(renderTemplate(corpo, contexto({ data_inicio: "2026-11-20" }))).toBe(
-      ["Seguro contratado.", "🗓️ Início: 20/11/2026"].join("\n"),
+      ["Seguro contratado.", "🗓️ Início: 11/20/2026"].join("\n"),
     );
   });
 
-  it("o mesmo corpo em espanhol mantém dia antes do mês", () => {
+  it("the same body keeps the English date format in Spanish locale", () => {
     const corpo = "{{#data_inicio}}Inicio: {{data_inicio|data}}{{/data_inicio}}";
     expect(renderTemplate(corpo, contexto({ data_inicio: "2026-11-20" }, { idioma: "es" }))).toBe(
       "Inicio: 11/20/2026",

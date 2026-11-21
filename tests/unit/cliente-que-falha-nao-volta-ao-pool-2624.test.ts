@@ -458,7 +458,7 @@ describe('#2624 · agent-setup.ts (setupProspectingAgent)', () => {
 
     await expect(
       setupProspectingAgent(pool, {} as never, { orgId: ORG, userId: USER_ID, requestId: ORG }, INPUT_SETUP),
-    ).rejects.toThrow('Não foi possível preparar o agente');
+    ).rejects.toThrow("Couldn't prepare the agent. Check the settings and try again.");
 
     // o rollback (best-effort) roda e o erro original é o que o pg-pool recebe.
     expect(comandosDaTransacao(cliente)).toContain('rollback');

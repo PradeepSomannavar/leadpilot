@@ -59,7 +59,7 @@ describe("BarraDeAcoesEmLote", () => {
     render(<BarraDeAcoesEmLote quantidade={3} pendente={false} {...h} />);
 
     expect(screen.getByTestId("barra-de-acoes-em-lote")).toBeInTheDocument();
-    expect(screen.getByText("3 conversas selecionadas")).toBeInTheDocument();
+    expect(screen.getByText("3 conversations selected")).toBeInTheDocument();
 
     await user.click(screen.getByTestId("lote-fechar"));
     expect(h.onFechar).toHaveBeenCalledTimes(1);
@@ -82,7 +82,7 @@ describe("BarraDeAcoesEmLote", () => {
     // 4.44:1 no escuro, em texto de 12px — abaixo dos 4,5:1 da WCAG 1.4.3.
     const barra = screen.getByTestId("barra-de-acoes-em-lote");
     const fundo = tokenDaClasse(barra.className, "bg");
-    const frente = tokenDaClasse(screen.getByText("3 conversas selecionadas").className, "text");
+    const frente = tokenDaClasse(screen.getByText("3 conversations selected").className, "text");
     for (const tema of ["claro", "escuro"] as const) {
       expect(
         contrasteNoTema(frente, fundo, tema),

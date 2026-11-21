@@ -78,8 +78,8 @@ describe("1. resolução das variáveis", () => {
     if (r.ok) return;
     expect(r.problemas).toEqual([
       "{{1}} without a source chosen in the step",
-      '{{2}} vazio neste contato (campo "vacio" do negócio)',
-      '{{3}} vazio neste contato (campo "ciudad" do negócio)',
+      '{{2}} empty for this contact (deal field "vacio")',
+      '{{3}} empty for this contact (deal field "ciudad")',
     ]);
   });
 
@@ -99,7 +99,7 @@ describe("1. resolução das variáveis", () => {
     );
     expect(r).toEqual({
       ok: false,
-      problemas: ["{{1}} do cabeçalho isn't text, and the flow only fills in text"],
+      problemas: ["{{1}} in the header isn't text, and the flow only fills in text"],
     });
   });
 

@@ -46,7 +46,7 @@ describe("aviso de revisão por IA no seletor de país", () => {
     const texto = aviso.textContent ?? "";
     expect(texto).toContain("The GDPR citation (Article 15 of Regulation (EU) 2016/679) was checked against the official text in an AI-made review, with no lawyer in Portugal. The system's deadlines (7 and 15 business days) are shorter than the legal deadline of one month, and the access report does not yet include all the information required by Article 15. Changing the country changes the rule for the contact's document: from then on, a CPF sent via API, import, or integration is rejected as an invalid NIF. The system does not replace your data protection officer: confirm with them the texts sent to data subjects, especially in marketing campaigns, which in Portugal generally require prior consent (Law 41/2004, art. 13-A).");
     expect(texto).toContain("The GDPR citation (Article 15 of Regulation (EU) 2016/679) was checked against the official text in an AI-made review, with no lawyer in Portugal. The system's deadlines (7 and 15 business days) are shorter than the legal deadline of one month, and the access report does not yet include all the information required by Article 15. Changing the country changes the rule for the contact's document: from then on, a CPF sent via API, import, or integration is rejected as an invalid NIF. The system does not replace your data protection officer: confirm with them the texts sent to data subjects, especially in marketing campaigns, which in Portugal generally require prior consent (Law 41/2004, art. 13-A).");
-    expect(texto).toContain("em regra, exigem consentimento prévio (Lei 41/2004, art. 13.º-A)");
+    expect(texto).toContain("generally require prior consent (Law 41/2004, art. 13-A)");
   });
 
   it("Brasil (escrito ou vazio): nenhum aviso", () => {
@@ -61,6 +61,6 @@ describe("aviso de revisão por IA no seletor de país", () => {
 
   it("em espanhol o aviso sai traduzido", () => {
     tela("PT", "es");
-    expect(screen.getByTestId("aviso-revisao-por-ia").textContent).toContain("revisión hecha por IA");
+    expect(screen.getByTestId("aviso-revisao-por-ia").textContent).toContain("AI-made review, with no lawyer in Portugal");
   });
 });

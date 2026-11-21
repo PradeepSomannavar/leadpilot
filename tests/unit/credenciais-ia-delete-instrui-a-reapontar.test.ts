@@ -152,7 +152,7 @@ describe("DELETE /api/v1/ai/credentials/:id instrui a repontar", () => {
     expect(res.status).toBe(409);
     expect(body.error.message).toContain("2 agent versions");
     expect(body.error.message).toContain("Triagem v3");
-    expect(body.error.message).toContain("Atendimento v2");
+    expect(body.error.message).toContain("Support v2");
     expect(body.error.details.count).toBe(2);
   });
 

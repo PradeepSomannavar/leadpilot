@@ -69,7 +69,7 @@ describe("DocumentCard", () => {
       "href",
       "/api/v1/messages/m5/media",
     );
-    const link = screen.getByRole("link", { name: /baixar documento pdf \(3,0 MB\)/i });
+    const link = screen.getByRole("link", { name: /Download Document PDF \(3,0 MB\)/i });
     expect(link).toHaveAttribute("href", "/api/v1/messages/m5/media?baixar=1");
     expect(link).toHaveAttribute("target", "_blank");
   });

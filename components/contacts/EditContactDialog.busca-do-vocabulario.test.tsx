@@ -109,7 +109,7 @@ function envolver(ui: ReactNode) {
 
 const campo = () => screen.getByLabelText("Add tag");
 /** A sugestão pelo rótulo que ela mesma anuncia (o chip com papel de botão). */
-const sugestao = (tag: string) => screen.queryByRole("button", { name: `Adicionar etiqueta: ${tag}` });
+const sugestao = (tag: string) => screen.queryByRole("button", { name: `Add tag: ${tag}` });
 
 /** A cor de FUNDO aplicada, no MESMO formato que o navegador usa. */
 function mesmaCor(el: HTMLElement | null, hex: string): boolean {
@@ -181,7 +181,7 @@ describe("a ficha pergunta ao vocabulário curado, como o Inbox (issue #3144)", 
       ),
     );
     const achada = await screen.findByRole("button", {
-      name: "Adicionar etiqueta: cliente diamante",
+      name: "Add tag: cliente diamante",
     });
     // E sai PINTADA com o tom que ela tem no Inbox: a cor vem do mesmo mapa
     // (`ProvedorDeCoresDasEtiquetas`), não da lista que a tela já tinha em mãos —
@@ -199,7 +199,7 @@ describe("a ficha pergunta ao vocabulário curado, como o Inbox (issue #3144)", 
     );
 
     await user.type(campo(), "diam");
-    await user.click(await screen.findByRole("button", { name: "Adicionar etiqueta: cliente diamante" }));
+    await user.click(await screen.findByRole("button", { name: "Add tag: cliente diamante" }));
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(() =>
@@ -237,8 +237,8 @@ describe("a ficha pergunta ao vocabulário curado, como o Inbox (issue #3144)", 
 
     expect(screen.getByText("No tags on this contact.")).toBeTruthy();
     await user.type(campo(), "diam");
-    await user.click(await screen.findByRole("button", { name: "Adicionar etiqueta: cliente diamante" }));
-    expect(screen.getByRole("button", { name: "Remover etiqueta cliente diamante" })).toBeTruthy();
+    await user.click(await screen.findByRole("button", { name: "Add tag: cliente diamante" }));
+    expect(screen.getByRole("button", { name: "Remove tag cliente diamante" })).toBeTruthy();
   });
 
   it("a falha da leitura do vocabulário aparece na ficha, como no Inbox", async () => {

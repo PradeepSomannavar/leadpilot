@@ -163,7 +163,7 @@ describe("estado (state assinado)", () => {
   it("lança com segredo curto demais", () => {
     expect(() =>
       emitirEstado({ organizationId: ORG, userId: USER }, { segredo: "curto", agora: new Date() }),
-    ).toThrow(/curto demais/);
+    ).toThrow(/missing or too short/i);
   });
 });
 

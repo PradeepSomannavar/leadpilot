@@ -259,7 +259,7 @@ describe("desfecho distinto, caso humano único, nunca duplica", () => {
     expect(bloco).toContain("!openedCaseThisTurn");
     expect(bloco).toContain("hasOpenCaseForContact(pool, tenantId, input.conversationId)");
     // A FALHA continua visível pelo log mesmo com cases desligados.
-    expect(bloco).toContain("runLog.error(`${desfechoTerminal} — sem nenhuma mensagem entregue`");
+    expect(bloco).toContain("runLog.error(`${desfechoTerminal} — with no message delivered`");
   });
 
   it("um caso por turno: `caso.ok` gateia o move do funil e a falha fica visível", () => {

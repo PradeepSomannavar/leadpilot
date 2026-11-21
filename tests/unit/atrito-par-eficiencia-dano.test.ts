@@ -418,7 +418,7 @@ describe("repetição depois da passagem — o laço de retorno", () => {
     // o índice perde a única coisa que ele tinha.
     expect(medida!.nota).toContain("4");
     expect(medida!.nota).toContain("10");
-    expect(medida!.nota).toMatch(/0,7/);
+    expect(medida!.nota).toContain("Threshold of 0.7");
     expect(medida!.nota).toMatch(/24h/);
   });
 

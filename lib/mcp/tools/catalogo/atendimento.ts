@@ -117,7 +117,7 @@ export const TOOLS_ATENDIMENTO = declararTools([
     category: "read",
     rotulo: "View a conversation",
     explicacao:
-      "Opens a conversation's details: who's handling it, tags applied, and how long the client has been waiting.",
+      "Opens a conversation's details: who's handling it, labels applied, and how long the client has been waiting.",
     oQueToca: "Support",
     risco: "seguro",
     pacotes: ["atender", "escalar"],

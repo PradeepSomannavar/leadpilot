@@ -91,7 +91,7 @@ describe("configuracaoDoAmbiente", () => {
     // de defesa sem defender. O que fica aqui é a prova da garantia real.
     vi.resetModules();
     process.env.NEXT_PUBLIC_APP_URL = "";
-    await expect(import("@/lib/env")).rejects.toThrow(/Variáveis de ambiente inválidas/);
+    await expect(import("@/lib/env")).rejects.toThrow(/Invalid environment variables/);
   });
 
   it("espaço em branco não conta como configurado", async () => {

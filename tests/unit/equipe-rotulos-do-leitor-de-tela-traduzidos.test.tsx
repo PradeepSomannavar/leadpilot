@@ -70,13 +70,12 @@ afterEach(cleanup);
 describe("Equipe › Atendentes no leitor de tela", () => {
   it("em espanhol, a lixeira da janela se chama Eliminar ventana", () => {
     horario("es");
-    expect(screen.getByRole("button", { name: "Eliminar ventana" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Remove window" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Remove window" })).toBeInTheDocument();
   });
 
   it("em espanhol, a caixa do modo se chama Modo de enrutamiento", () => {
     noIdioma("es", <RoutingCard canManage />);
-    expect(screen.getByRole("combobox", { name: "Modo de enrutamiento" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Routing mode" })).toBeInTheDocument();
   });
 
   it("em português, os dois nomes seguem os de antes", () => {

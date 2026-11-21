@@ -71,7 +71,7 @@ describe("a faixa fechada na semana", () => {
     // 48px por hora, a grade começa às 07h: 14:00 → 7h × 48 = 336px; 1h30 → 72px.
     expect(faixa.style.top).toBe("336px");
     expect(faixa.style.height).toBe("72px");
-    expect(faixa).toHaveTextContent("Fechado · Banco");
+    expect(faixa).toHaveTextContent("Closed · Bank");
     expect(faixa).toHaveTextContent("14:00–15:30");
     expect(screen.getAllByTestId("fechamento-parcial")).toHaveLength(1);
   });
@@ -123,7 +123,7 @@ describe("a faixa fechada na semana", () => {
 
   it("com duas pessoas na grade, a faixa diz de quem é o fechamento", () => {
     grade([PARCIAL], { pessoas: [ANA, BRUNO] });
-    expect(coluna("2026-11-03").getByTestId("fechamento-parcial")).toHaveTextContent("Fechado · Ana · Banco");
+    expect(coluna("2026-11-03").getByTestId("fechamento-parcial")).toHaveTextContent("Closed · Ana · Bank");
   });
 
   it("com uma pessoa só, o nome não aparece (todo fechamento é dela)", () => {
@@ -136,7 +136,7 @@ describe("a faixa fechada no mês", () => {
   it("a célula do dia diz que está fechado, com a faixa quando é só uma parte", () => {
     grade([PARCIAL, DIA_TODO], { visao: "mes" });
     expect(within(screen.getByTestId("celula-mes-2026-11-03")).getByTestId("fechamento-mes-parcial")).toHaveTextContent(
-      "14:00–15:30 Fechado",
+      "14:00–15:30 Closed",
     );
     expect(within(screen.getByTestId("celula-mes-2026-11-05")).getByTestId("fechamento-mes-dia-todo")).toHaveTextContent(
       /^Closed$/,

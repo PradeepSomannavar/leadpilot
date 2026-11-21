@@ -124,9 +124,9 @@ describe("formulários de conversão", () => {
         podeCriarAcao
       />,
     );
-    expect(screen.getByTestId("etapas-enviando").textContent).toContain("0 de 3");
+    expect(screen.getByTestId("etapas-enviando").textContent).toContain("0 of 3");
     fireEvent.click(screen.getByRole("button", { name: "Use the recommended setup" }));
-    expect(screen.getByTestId("etapas-enviando").textContent).toContain("2 de 3");
+    expect(screen.getByTestId("etapas-enviando").textContent).toContain("2 of 3");
     const criar = screen.getAllByRole("button", { name: "Create in Google" });
     fireEvent.click(criar[0]!);
     await waitFor(() =>
@@ -137,9 +137,7 @@ describe("formulários de conversão", () => {
       }),
     );
     fireEvent.change(
-      screen.getByLabelText("Conversion action (ID)", {
-        selector: "#acao-22222222-2222-4222-8222-222222222222",
-      }),
+      screen.getAllByPlaceholderText("123456789")[1]!,
       {
         target: { value: "42" },
       },

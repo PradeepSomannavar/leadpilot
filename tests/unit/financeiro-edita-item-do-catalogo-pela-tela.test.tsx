@@ -230,7 +230,7 @@ describe("editar item do catálogo financeiro pela tela (#2641)", () => {
   it("edita um lançamento recorrente com os mesmos campos da criação", async () => {
     await montar();
     const bloco = await secao("Every month");
-    await editarItem(bloco, "Aluguel ·");
+    await editarItem(bloco, "Rent ·");
 
     expect(valorDe(bloco, "Entry name").value).toBe("Rent");
     expect(valorDe(bloco, "Value").value).toBe("2500,00");
@@ -279,7 +279,7 @@ describe("editar item do catálogo financeiro pela tela (#2641)", () => {
     ).toBeInTheDocument();
 
     const recorrencias = await secao("Every month");
-    await editarItem(recorrencias, "Aluguel ·");
+    await editarItem(recorrencias, "Rent ·");
     fireEvent.click(salvarDe(recorrencias));
     expect(
       await within(recorrencias).findByRole("button", { name: "Add" }),

@@ -115,7 +115,7 @@ function rotear(opts: { abertura?: () => Response; erroContato?: boolean; canais
       return resposta({
         data: Array.from({ length: opts.canais ?? 0 }, (_, i) => ({
           id: `canal-${i + 1}`,
-          display_name: `Canal ${i + 1}`,
+          display_name: `Channel ${i + 1}`,
           provider: DEFAULT_CHANNEL_PROVIDER,
           status: "WORKING",
           phone_number: `+551198765430${i}`,
@@ -190,7 +190,7 @@ describe("NewLeadDialog · salvar e iniciar conversa (#3483)", () => {
       montar();
       await user.type(screen.getByLabelText("Title"), "Negócio ainda em edição");
       await user.type(screen.getByLabelText("Description"), "Condição combinada com o cliente");
-      await user.type(screen.getByLabelText(/^Valor \(/), "123,45");
+      await user.type(screen.getByLabelText(/^Value \(/), "123,45");
       await user.click(screen.getByRole("button", { name: "Create contact" }));
       const cadastro = screen.getByRole("dialog", { name: "New contact" });
       expect(
@@ -216,7 +216,7 @@ describe("NewLeadDialog · salvar e iniciar conversa (#3483)", () => {
       expect(screen.queryByRole("dialog", { name: "New contact" })).not.toBeInTheDocument();
       expect(screen.getByLabelText("Title")).toHaveValue("Negócio ainda em edição");
       expect(screen.getByLabelText("Description")).toHaveValue("Condição combinada com o cliente");
-      expect(screen.getByLabelText(/^Valor \(/)).toHaveValue("123,45");
+      expect(screen.getByLabelText(/^Value \(/)).toHaveValue("123,45");
       expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/api/v1/leads"))).toBe(
         false,
       );

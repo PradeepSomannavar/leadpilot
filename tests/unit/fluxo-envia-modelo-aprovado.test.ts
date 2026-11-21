@@ -220,7 +220,7 @@ describe("passo `template` apontado para um modelo aprovado do canal", () => {
     expect(runBeforeSend).not.toHaveBeenCalled();
     const r = resultado(completeFollowupTurn);
     expect(r.kind).toBe("skipped");
-    expect(r.reason).toContain("{{1}} sem origem");
+    expect(r.reason).toContain("{{1}} without a source");
   });
 
   it("controle: texto pronto de Ajustes → Modelos continua saindo como TEXTO", async () => {

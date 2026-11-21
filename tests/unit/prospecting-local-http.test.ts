@@ -501,7 +501,7 @@ describe("#2942 provedor local-http (engine de scraping self-hosted)", () => {
       BUSCA,
     );
     expect(campanha.search_status).toBe("unknown");
-    expect(String(campanha.error)).toContain("did not respond");
+    expect(String(campanha.error)).toContain("didn't respond");
     expect(fetch.mock.calls.every((c) => !String(c[0]).includes("api.apify.com"))).toBe(true);
 
     // URL sem esquema (o erro de digitação mais provável de quem digita "localhost:8080").

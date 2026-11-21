@@ -45,7 +45,7 @@ describe("parseImportFile — XLSX", () => {
     expect(r).toEqual({
       ok: true,
       sheet: {
-        headers: ["Business", "CNPJ", "Person", "Phone"],
+        headers: ["Empresa", "CNPJ", "Pessoa", "Telefone"],
         rows: [
           ["Silva & Filhos", "11222333000181", "José Silva", "(85) 99999-1111"],
           ["Só a empresa", "", "", ""],
@@ -69,7 +69,7 @@ describe("parseImportFile — XLSX", () => {
     expect(r).toEqual({
       ok: true,
       sheet: {
-        headers: ["Business", "CNPJ"],
+        headers: ["Empresa", "CNPJ"],
         rows: [["ACME", "11.222.333/0001-81"]],
         rowNumbers: [2],
       },

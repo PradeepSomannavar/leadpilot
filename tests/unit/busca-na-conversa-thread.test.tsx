@@ -117,7 +117,7 @@ describe("ChatThread: busca nas mensagens carregadas", () => {
     expect(achadas).toHaveLength(2);
     expect(achadas[0]).toContain("Qual o valor do BOLETO?");
     expect(achadas[1]).toContain("segue o boleto");
-    expect(screen.getByRole("status")).toHaveTextContent("Resultados nas mensagens carregadas: 2");
+    expect(screen.getByRole("status")).toHaveTextContent("Results in loaded messages: 2");
     // O anel é o que o atendente enxerga; o atributo sozinho não pinta nada.
     const bolha = container.querySelector('[data-search-match="true"] [data-testid="message-bubble"]');
     expect(bolha?.className).toContain("ring-2");

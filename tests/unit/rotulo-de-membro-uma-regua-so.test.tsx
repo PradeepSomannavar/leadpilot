@@ -97,7 +97,7 @@ describe("a régua do rótulo de membro (#3023)", () => {
 
   it("sem nome e sem e-mail: `Atendente` + sufixo do hash, nunca o uuid", () => {
     const rotulo = rotuloDoMembro({ full_name: null, email: null, user_id: UUID }, t);
-    expect(rotulo).toBe(`Atendente ${sufixoDoMembro(UUID)}`);
+    expect(rotulo).toBe(`Agent ${sufixoDoMembro(UUID)}`);
     // A régua da issue, em três negativas: nada de uuid inteiro, nada dos oito
     // primeiros caracteres, nada de uuid cru.
     expect(rotulo).not.toContain(UUID);
@@ -131,7 +131,7 @@ describe("as telas da issue mostram o rótulo do helper", () => {
       .getAllByRole("option")
       .map((o) => o.textContent ?? "");
     expect(opcoes).toContain("Ana Lima");
-    expect(opcoes).toContain(`Atendente ${sufixoDoMembro(UUID)}`);
+    expect(opcoes).toContain(`Agent ${sufixoDoMembro(UUID)}`);
     for (const opcao of opcoes) expect(opcao).not.toContain("4fa3917a");
   });
 
@@ -149,7 +149,7 @@ describe("as telas da issue mostram o rótulo do helper", () => {
     const rotulos = within(lista)
       .getAllByRole("option")
       .map((o) => o.textContent ?? "");
-    expect(rotulos).toContain(`Atendente ${sufixoDoMembro(UUID)}`);
+    expect(rotulos).toContain(`Agent ${sufixoDoMembro(UUID)}`);
     expect(rotulos.some((r) => r.includes("4fa3917a"))).toBe(false);
   });
 
@@ -168,7 +168,7 @@ describe("as telas da issue mostram o rótulo do helper", () => {
     const rotulos = within(lista)
       .getAllByRole("option")
       .map((o) => o.textContent ?? "");
-    expect(rotulos).toContain(`Atendente ${sufixoDoMembro(UUID)}`);
+    expect(rotulos).toContain(`Agent ${sufixoDoMembro(UUID)}`);
     expect(rotulos.some((r) => r.includes("4fa3917a"))).toBe(false);
   });
 });
