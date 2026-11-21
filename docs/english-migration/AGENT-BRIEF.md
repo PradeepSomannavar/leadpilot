@@ -20,7 +20,10 @@ You are working on one ticket of the LeadPilot English migration.
    - Never force-push a shared branch.
    - Never commit secrets or `.env*` files.
 5. **Do not edit `docs/english-migration/TRACKER.md`.** The owner ticks tickets after merging; parallel edits there would conflict.
-6. **Don't reformat.**
+6. **Partial is fine, broken is not.**
+   - Tickets are big. If you can't finish, open the PR with the files you completed, all checks green.
+   - List the unfinished files under **"Remaining"** in the PR. The owner re-runs the ticket for the rest.
+7. **Don't reformat.**
    - Don't run Prettier or ESLint `--fix` over whole files.
    - Change only the lines you translate, so diffs stay reviewable and parallel PRs merge cleanly.
 
@@ -136,5 +139,6 @@ Checks: typecheck exit=0 · eslint exit=0 · vitest <files> exit=0 (x passed)
 Already failing before this change (not caused by it): <list or "none">
 
 Left in Portuguese (why): <list or "none">
+Remaining (not done in this PR): <files or "none">
 Needed outside scope: <list or "none">
 ```
