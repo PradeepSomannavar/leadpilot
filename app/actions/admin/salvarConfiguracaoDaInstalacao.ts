@@ -8,41 +8,41 @@ import { MENSAGEM_DA_RECUSA_DE_ESCRITA } from "@/lib/auth/recusa-de-escrita-de-a
 import { acharChave } from "@/lib/instalacao/catalogo";
 import { estadoParaTela, gravarPelaTela, voltarAoAmbiente, type EstadoParaTela } from "@/lib/instalacao/config";
 
-/** `ok: true` carrega o ESTADO NOVO da chave, relido depois da escrita. */
+/** `ok: true` carries the NEW STATE of the key, read back after the write. */
 export type ResultadoDaGravacao =
   | { ok: true; estado: EstadoParaTela }
   | { ok: false; erro: string };
 
-/** Grava uma chave da instalação pela tela. */
+/** Saves an installation key from the settings screen. */
 export async function salvarConfiguracaoDaInstalacao(
-  chave: string,
-  valor: string,
+  key: string,
+  value: string,
 ): Promise<ResultadoDaGravacao> {
-  const escrita = await escritaDeAdminOuRecusa();
-  if (!escrita.ok) return { ok: false, erro: MENSAGEM_DA_RECUSA_DE_ESCRITA[escrita.error] };
-  const { user } = escrita.ctx;
+  const writeAccess = await escritaDeAdminOuRecusa();
+  if (!writeAccess.ok) return { ok: false, erro: MENSAGEM_DA_RECUSA_DE_ESCRITA[writeAccess.error] };
+  const { user } = writeAccess.ctx;
 
-  const doCatalogo = acharChave(chave);
-  if (!doCatalogo || doCatalogo.controle !== "edita" || doCatalogo.telaDona === "cobranca") {
-    // Falha fechada: chave fora do catálogo, ou que a tela mostra só como
-    // diagnóstico, não é editável nem por caminho alternativo.
+  const catalogEntry = acharChave(key);
+  if (!catalogEntry || catalogEntry.controle !== "edita" || catalogEntry.telaDona === "cobranca") {
+    // Fail closed: a key outside the catalog, or shown only for diagnostics,
+    // cannot be edited even through an alternate path.
     return { ok: false, erro: "This setting can't be changed here." };
   }
 
-  const limpo = valor.trim();
-  if (limpo.length === 0) {
+  const trimmed = value.trim();
+  if (trimmed.length === 0) {
     return { ok: false, erro: "Enter a value, or use “Back to default” to clear it." };
   }
 
-  const r = await gravarPelaTela(chave, limpo, {
-    ehSegredo: doCatalogo.natureza === "segredo",
+  const r = await gravarPelaTela(key, trimmed, {
+    ehSegredo: catalogEntry.natureza === "segredo",
     ator: user.id,
   });
 
   if (!r.ok) {
     if (r.motivo === "sem_chave_de_cifra") {
-      // Falha fechada na AÇÃO, aberta na INFORMAÇÃO: não grava em claro, e diz
-      // em português o que falta em vez de devolver o erro técnico da cifra.
+      // Fail closed for the ACTION and open for INFORMATION: do not save plaintext;
+      // explain what is missing in Portuguese instead of returning the underlying encryption error.
       return {
         ok: false,
         erro:
@@ -59,33 +59,33 @@ export async function salvarConfiguracaoDaInstalacao(
     resourceType: "platform_config",
     resourceId: null,
     metadata: {
-      chave,
-      // NUNCA o valor. Os últimos 4 caracteres identificam QUAL credencial ficou
-      // lá sem revelá-la — mesma decisão de `ai_provider_credentials`.
-      last4: doCatalogo.natureza === "segredo" ? limpo.slice(-4) : undefined,
-      natureza: doCatalogo.natureza,
+      chave: key,
+      // NEVER the value. The last 4 characters show WHICH credential was saved
+      // without revealing it — the same decision as in `ai_provider_credentials`.
+      last4: catalogEntry.natureza === "segredo" ? trimmed.slice(-4) : undefined,
+      natureza: catalogEntry.natureza,
     },
   });
 
   revalidatePath("/admin/configuracao");
-  return { ok: true, estado: await estadoParaTela(chave, doCatalogo.natureza === "segredo") };
+  return { ok: true, estado: await estadoParaTela(key, catalogEntry.natureza === "segredo") };
 }
 
 /**
- * Apaga a linha e devolve a palavra ao arquivo de instalação — o "voltar ao
- * padrão". Sem linha, o resolvedor lê o `.env` de novo e pode semear outra vez.
+ * Deletes the row and falls back to the installation file — "restore
+ * default." With no row, the resolver reads `.env` again and can reseed the key.
  */
-export async function voltarConfiguracaoAoPadrao(chave: string): Promise<ResultadoDaGravacao> {
-  const escrita = await escritaDeAdminOuRecusa();
-  if (!escrita.ok) return { ok: false, erro: MENSAGEM_DA_RECUSA_DE_ESCRITA[escrita.error] };
-  const { user } = escrita.ctx;
+export async function voltarConfiguracaoAoPadrao(key: string): Promise<ResultadoDaGravacao> {
+  const writeAccess = await escritaDeAdminOuRecusa();
+  if (!writeAccess.ok) return { ok: false, erro: MENSAGEM_DA_RECUSA_DE_ESCRITA[writeAccess.error] };
+  const { user } = writeAccess.ctx;
 
-  const doCatalogo = acharChave(chave);
-  if (!doCatalogo || doCatalogo.controle !== "edita" || doCatalogo.telaDona === "cobranca") {
+  const catalogEntry = acharChave(key);
+  if (!catalogEntry || catalogEntry.controle !== "edita" || catalogEntry.telaDona === "cobranca") {
     return { ok: false, erro: "This setting can't be changed here." };
   }
 
-  const r = await voltarAoAmbiente(chave);
+  const r = await voltarAoAmbiente(key);
   if (!r.ok) return { ok: false, erro: "Couldn't clear right now. Try again in a moment." };
 
   await audit({
@@ -94,9 +94,9 @@ export async function voltarConfiguracaoAoPadrao(chave: string): Promise<Resulta
     actingAsPlatformAdmin: true,
     resourceType: "platform_config",
     resourceId: null,
-    metadata: { chave },
+    metadata: { chave: key },
   });
 
   revalidatePath("/admin/configuracao");
-  return { ok: true, estado: await estadoParaTela(chave, doCatalogo.natureza === "segredo") };
+  return { ok: true, estado: await estadoParaTela(key, catalogEntry.natureza === "segredo") };
 }

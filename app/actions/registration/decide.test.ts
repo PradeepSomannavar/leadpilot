@@ -13,25 +13,25 @@ vi.mock("@/lib/auth/provision", () => ({ ensureTenantForUser: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 
-const PEDIDO = {
+const REQUEST = {
   id: "44444444-4444-4444-8444-444444444444",
   user_id: "11111111-1111-4111-8111-111111111111",
   requested_organization_name: "Clínica Boa Vista",
 };
 
-function banco({
-  pedido = PEDIDO as typeof PEDIDO | null,
-  emailConfirmado = true,
+function mockDatabase({
+  pedido: request = REQUEST as typeof REQUEST | null,
+  emailConfirmado: isEmailConfirmed = true,
   metadata = {} as Record<string, unknown>,
-}: { pedido?: typeof PEDIDO | null; emailConfirmado?: boolean; metadata?: Record<string, unknown> } = {}) {
-  const atualizacao = vi.fn();
-  const update = vi.fn((valores: Record<string, unknown>) => {
-    atualizacao(valores);
+}: { pedido?: typeof REQUEST | null; emailConfirmado?: boolean; metadata?: Record<string, unknown> } = {}) {
+  const updateSpy = vi.fn();
+  const update = vi.fn((values: Record<string, unknown>) => {
+    updateSpy(values);
     return { eq: () => ({ eq: async () => ({ error: null }) }) };
   });
   vi.mocked(createAdminClient).mockReturnValue({
     from: () => ({
-      select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: pedido, error: null }) }) }) }),
+      select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: request, error: null }) }) }) }),
       update,
     }),
     auth: {
@@ -39,9 +39,9 @@ function banco({
         getUserById: vi.fn(async () => ({
           data: {
             user: {
-              id: PEDIDO.user_id,
+              id: REQUEST.user_id,
               email: "dono@exemplo.com.br",
-              email_confirmed_at: emailConfirmado ? "2026-09-22T10:00:00Z" : null,
+              email_confirmed_at: isEmailConfirmed ? "2026-09-22T10:00:00Z" : null,
               user_metadata: metadata,
             },
           },
@@ -49,7 +49,7 @@ function banco({
       },
     },
   } as never);
-  return { atualizacao };
+  return { atualizacao: updateSpy };
 }
 
 describe("decideRegistrationRequest", () => {
@@ -61,19 +61,19 @@ describe("decideRegistrationRequest", () => {
     });
   });
 
-  it("⭐ aprovar cria a empresa com o nome do pedido e fecha o pedido", async () => {
-    const { atualizacao } = banco();
+  it("⭐ approving creates the company with the requested name and closes the request", async () => {
+    const { atualizacao: updateSpy } = mockDatabase();
     const { decideRegistrationRequest } = await import("./decide");
 
     await expect(
-      decideRegistrationRequest({ requestId: PEDIDO.id, decision: "approve" }),
+      decideRegistrationRequest({ requestId: REQUEST.id, decision: "approve" }),
     ).resolves.toEqual({ ok: true });
 
-    const [usuario, opcoes] = vi.mocked(ensureTenantForUser).mock.calls[0]!;
-    expect(usuario.id).toBe(PEDIDO.user_id);
-    expect(usuario.user_metadata?.org_name).toBe("Clínica Boa Vista");
-    expect(opcoes?.source).toBe("signup");
-    expect(atualizacao).toHaveBeenCalledWith(expect.objectContaining({ status: "approved" }));
+    const [user, options] = vi.mocked(ensureTenantForUser).mock.calls[0]!;
+    expect(user.id).toBe(REQUEST.user_id);
+    expect(user.user_metadata?.org_name).toBe("Clínica Boa Vista");
+    expect(options?.source).toBe("signup");
+    expect(updateSpy).toHaveBeenCalledWith(expect.objectContaining({ status: "approved" }));
     expect(audit).toHaveBeenCalledWith(
       expect.objectContaining({
         action: "registration.approved",
@@ -82,68 +82,68 @@ describe("decideRegistrationRequest", () => {
     );
   });
 
-  it("⭐ o plano escolhido no cadastro chega à empresa aprovada (#2846) — e só ele, não a metadata inteira", async () => {
-    banco({ metadata: { cobranca_plan_id: "55555555-5555-4555-8555-555555555555", org_name: "Client's name", invite_token: "x" } });
+  it("⭐ the approved company receives the plan selected at sign-up (#2846), not the full metadata", async () => {
+    mockDatabase({ metadata: { cobranca_plan_id: "55555555-5555-4555-8555-555555555555", org_name: "Client's name", invite_token: "x" } });
     const { decideRegistrationRequest } = await import("./decide");
 
-    await expect(decideRegistrationRequest({ requestId: PEDIDO.id, decision: "approve" })).resolves.toEqual({ ok: true });
-    const [usuario] = vi.mocked(ensureTenantForUser).mock.calls[0]!;
-    expect(usuario.user_metadata).toEqual({
+    await expect(decideRegistrationRequest({ requestId: REQUEST.id, decision: "approve" })).resolves.toEqual({ ok: true });
+    const [user] = vi.mocked(ensureTenantForUser).mock.calls[0]!;
+    expect(user.user_metadata).toEqual({
       org_name: "Clínica Boa Vista",
       cobranca_plan_id: "55555555-5555-4555-8555-555555555555",
     });
   });
 
-  it("⭐ recusar não cria empresa nenhuma", async () => {
-    const { atualizacao } = banco();
+  it("⭐ rejecting does not create a company", async () => {
+    const { atualizacao: updateSpy } = mockDatabase();
     const { decideRegistrationRequest } = await import("./decide");
 
     await expect(
-      decideRegistrationRequest({ requestId: PEDIDO.id, decision: "reject" }),
+      decideRegistrationRequest({ requestId: REQUEST.id, decision: "reject" }),
     ).resolves.toEqual({ ok: true });
     expect(ensureTenantForUser).not.toHaveBeenCalled();
-    expect(atualizacao).toHaveBeenCalledWith(expect.objectContaining({ status: "rejected" }));
+    expect(updateSpy).toHaveBeenCalledWith(expect.objectContaining({ status: "rejected" }));
   });
 
-  it("⭐ e-mail que o provedor não confirmou não vira empresa, e o servidor não o confirma", async () => {
-    const { atualizacao } = banco({ emailConfirmado: false });
+  it("⭐ an email the provider has not confirmed does not yield a company, and the server does not confirm it", async () => {
+    const { atualizacao: updateSpy } = mockDatabase({ emailConfirmado: false });
     const { decideRegistrationRequest } = await import("./decide");
 
     await expect(
-      decideRegistrationRequest({ requestId: PEDIDO.id, decision: "approve" }),
+      decideRegistrationRequest({ requestId: REQUEST.id, decision: "approve" }),
     ).resolves.toEqual({ ok: false, error: "account_unavailable" });
     expect(ensureTenantForUser).not.toHaveBeenCalled();
-    expect(atualizacao).not.toHaveBeenCalled();
+    expect(updateSpy).not.toHaveBeenCalled();
   });
 
-  it("pedido já decidido (ou inexistente) não é decidido de novo", async () => {
-    banco({ pedido: null });
+  it("does not decide an already resolved or missing request again", async () => {
+    mockDatabase({ pedido: null });
     const { decideRegistrationRequest } = await import("./decide");
 
     await expect(
-      decideRegistrationRequest({ requestId: PEDIDO.id, decision: "approve" }),
+      decideRegistrationRequest({ requestId: REQUEST.id, decision: "approve" }),
     ).resolves.toEqual({ ok: false, error: "not_found" });
     expect(ensureTenantForUser).not.toHaveBeenCalled();
   });
 
-  it("nenhum arquivo do cadastro com aprovação confirma e-mail pelo servidor", async () => {
-    // O bloqueador publicado no #714: confirmar e-mail sem prova de posse.
-    // A confirmação é do provedor de auth, pelo link que ele manda.
+  it("no approval-based sign-up file confirms email from the server", async () => {
+    // The blocker reported in #714: confirming an email without proof of ownership.
+    // The auth provider confirms it through the link it sends.
     const { readFileSync } = await import("node:fs");
     const { join } = await import("node:path");
-    for (const arquivo of [
+    for (const file of [
       "app/actions/registration/decide.ts",
       "lib/auth/registration-requests.ts",
       "app/actions/auth/recoverOrganization.ts",
       "app/actions/auth/signUp.ts",
     ]) {
-      const fonte = readFileSync(join(process.cwd(), arquivo), "utf8");
-      expect(fonte, arquivo).not.toMatch(/email_confirm\s*:|updateUserById/);
+      const source = readFileSync(join(process.cwd(), file), "utf8");
+      expect(source, file).not.toMatch(/email_confirm\s*:|updateUserById/);
     }
   });
 
-  it("id que não é uuid para no Zod", async () => {
-    banco();
+  it("rejects a non-UUID ID at Zod validation", async () => {
+    mockDatabase();
     const { decideRegistrationRequest } = await import("./decide");
 
     await expect(

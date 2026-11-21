@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const deps = vi.hoisted(() => ({ gravar: vi.fn(), voltar: vi.fn(), audit: vi.fn() }));
 
-// A ação passa por `escritaDeAdminOuRecusa` (cerca admin-escrita-exige-scope-full, regra D:
-// arquivo "use server" não chama `requirePlatformAdminEscrita` direto).
+// The action goes through `escritaDeAdminOuRecusa` (admin-escrita-exige-scope-full guard, rule D:
+// a "use server" file does not call `requirePlatformAdminEscrita` directly).
 vi.mock("@/lib/auth/escritaDeAdminOuRecusa", () => ({
   escritaDeAdminOuRecusa: async () => ({ ok: true, ctx: { user: { id: "dono" } } }),
 }));
@@ -12,8 +12,8 @@ vi.mock("@/lib/audit", () => ({ audit: deps.audit }));
 vi.mock("@/lib/instalacao/config", () => ({
   gravarPelaTela: deps.gravar,
   voltarAoAmbiente: deps.voltar,
-  estadoParaTela: async (chave: string) => ({
-    chave, fonte: "banco", configurado: true, last4: null, ehSegredo: false, valorVisivel: null,
+  estadoParaTela: async (key: string) => ({
+    chave: key, fonte: "banco", configurado: true, last4: null, ehSegredo: false, valorVisivel: null,
   }),
 }));
 
@@ -21,7 +21,7 @@ import { CATALOGO_DA_INSTALACAO } from "@/lib/instalacao/catalogo";
 
 import { salvarConfiguracaoDaInstalacao, voltarConfiguracaoAoPadrao } from "./salvarConfiguracaoDaInstalacao";
 
-const DA_COBRANCA = CATALOGO_DA_INSTALACAO.filter((c) => c.telaDona === "cobranca").map((c) => c.chave);
+const BILLING_KEYS = CATALOGO_DA_INSTALACAO.filter((c) => c.telaDona === "cobranca").map((c) => c.chave);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -29,26 +29,26 @@ beforeEach(() => {
   deps.voltar.mockResolvedValue({ ok: true });
 });
 
-describe("as chaves da cobrança só se escrevem pela tela de Cobrança", () => {
-  it("controle: a sonda enxerga as seis chaves da cobrança (Stripe e Asaas)", () => {
-    expect(DA_COBRANCA).toHaveLength(6);
+describe("billing keys can only be written from the Billing screen", () => {
+  it("control: the probe sees all six billing keys (Stripe and Asaas)", () => {
+    expect(BILLING_KEYS).toHaveLength(6);
   });
 
-  it.each(DA_COBRANCA)("salvar %s pela ação genérica é recusado sem gravar nem auditar", async (chave) => {
-    const r = await salvarConfiguracaoDaInstalacao(chave, "valor-qualquer-1234");
+  it.each(BILLING_KEYS)("salvar %s pela ação genérica é recusado sem gravar nem auditar", async (key) => {
+    const r = await salvarConfiguracaoDaInstalacao(key, "valor-qualquer-1234");
     expect(r).toEqual({ ok: false, erro: "This setting can't be changed here." });
     expect(deps.gravar).not.toHaveBeenCalled();
     expect(deps.audit).not.toHaveBeenCalled();
   });
 
-  it.each(DA_COBRANCA)("voltar %s ao padrão pela ação genérica é recusado sem apagar", async (chave) => {
-    const r = await voltarConfiguracaoAoPadrao(chave);
+  it.each(BILLING_KEYS)("voltar %s ao padrão pela ação genérica é recusado sem apagar", async (key) => {
+    const r = await voltarConfiguracaoAoPadrao(key);
     expect(r).toEqual({ ok: false, erro: "This setting can't be changed here." });
     expect(deps.voltar).not.toHaveBeenCalled();
     expect(deps.audit).not.toHaveBeenCalled();
   });
 
-  it("controle: uma chave de outra tela continua gravando", async () => {
+  it("control: a key from another screen can still be saved", async () => {
     const r = await salvarConfiguracaoDaInstalacao("SUPPORT_EMAIL", "ajuda@exemplo.com");
     expect(r.ok).toBe(true);
     expect(deps.gravar).toHaveBeenCalledWith("SUPPORT_EMAIL", "ajuda@exemplo.com", expect.objectContaining({ ehSegredo: false }));

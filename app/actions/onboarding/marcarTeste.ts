@@ -1,19 +1,19 @@
 "use server";
 
-/** Server Actions do passo "Ver ele atender". */
+/** Server Actions for the "Watch it handle customer service" step. */
 import { redirect } from "next/navigation";
 
 import { audit } from "@/lib/audit";
 import { requireOnboardingCtx, patchOnboardingState } from "./_shared";
 
-export async function marcarTesteFeito(respondeu: boolean): Promise<void> {
+export async function marcarTesteFeito(didRespond: boolean): Promise<void> {
   const ctx = await requireOnboardingCtx();
-  await patchOnboardingState(ctx.orgId, { teste: { respondeu } });
+  await patchOnboardingState(ctx.orgId, { teste: { respondeu: didRespond } });
   await audit({
     action: "onboarding.agente_testado",
     actorUserId: ctx.userId,
     organizationId: ctx.orgId,
-    metadata: { respondeu },
+    metadata: { respondeu: didRespond },
   });
   redirect("/onboarding");
 }

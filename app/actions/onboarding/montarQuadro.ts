@@ -1,6 +1,6 @@
 "use server";
 
-/** O PASSO "ONDE ELE ORGANIZA": pedir o quadro à IA e gravá-lo. */
+/** THE "WHERE IT ORGANIZES" STEP: ask AI for a board and save it. */
 import { redirect } from "next/navigation";
 import { generateText } from "ai";
 
@@ -18,47 +18,47 @@ import {
 import { escolherPacotePorTexto, sugerirFunil, type Sugestao } from "@/lib/onboarding/sugerir-funil";
 import { requireOnboardingCtx, patchOnboardingState, loadOnboardingState, OnboardingError } from "./_shared";
 
-/** O funil que o gatilho semeou — o que a pessoa tem antes deste passo. */
+/** The pipeline the trigger seeded — what the person has before this step. */
 export interface QuadroAtual {
   pipelineId: string;
   nome: string;
   colunas: string[];
 }
 
-/** A versão publicada do funcionário criado no passo anterior. */
-async function cerebroDoFuncionario(
+/** The published version of the agent created in the previous step. */
+async function loadAgentModel(
   admin: ReturnType<typeof createAdminClient>,
   orgId: string,
 ): Promise<{ provider: string; model: string; apiKey: string } | { erro: string }> {
-  const { data: agente } = await admin
+  const { data: agent } = await admin
     .from("ai_agents")
     .select("published_version_id")
     .eq("organization_id", orgId)
     .eq("is_default", true)
     .maybeSingle();
 
-  const versionId = agente?.published_version_id as string | null | undefined;
+  const versionId = agent?.published_version_id as string | null | undefined;
   if (!versionId) {
-    // Quem pulou o passo de treinar, ou ficou com o agente em rascunho por não
-    // ter número, chega aqui sem cérebro. Não é erro: é o quadro pronto.
+    // Anyone who skipped training or whose agent stayed a draft for lack of a number
+    // arrives without an active agent. That is not an error: use the ready-made board.
     return { erro: "your employee isn't live yet" };
   }
 
-  const { data: versao } = await admin
+  const { data: version } = await admin
     .from("ai_agent_versions")
     .select("provider, model, credential_id")
     .eq("id", versionId)
     .eq("organization_id", orgId)
     .maybeSingle();
-  if (!versao) return { erro: "couldn't find your employee's settings" };
+  if (!version) return { erro: "couldn't find your employee's settings" };
 
-  const provider = String(versao.provider ?? "");
-  const model = String(versao.model ?? "");
+  const provider = String(version.provider ?? "");
+  const model = String(version.model ?? "");
   if (!provider || !model) return { erro: "your employee has no model set" };
 
-  // Mesma ordem do turno de produção e do ensaio: a credencial cadastrada vence,
-  // e na falta dela vale a chave que veio na instalação.
-  const credentialId = versao.credential_id as string | null;
+  // Same order as in production and trial turns: the saved credential wins;
+  // otherwise, use the key supplied at installation.
+  const credentialId = version.credential_id as string | null;
   if (credentialId) {
     try {
       const cred = await loadCredential(credentialId, orgId);
@@ -68,36 +68,36 @@ async function cerebroDoFuncionario(
     }
   }
 
-  const daInstalacao = chaveDePlataforma(provider);
-  if (!daInstalacao) return { erro: `this installation has no ${provider} key` };
-  return { provider, model, apiKey: daInstalacao };
+  const installationKey = chaveDePlataforma(provider);
+  if (!installationKey) return { erro: `this installation has no ${provider} key` };
+  return { provider, model, apiKey: installationKey };
 }
 
-async function carregarQuadroAtual(
+async function loadCurrentBoard(
   admin: ReturnType<typeof createAdminClient>,
   orgId: string,
 ): Promise<QuadroAtual | null> {
-  const { data: funil } = await admin
+  const { data: pipeline } = await admin
     .from("crm_pipelines")
     .select("id, name")
     .eq("organization_id", orgId)
     .eq("is_default", true)
     .eq("is_archived", false)
     .maybeSingle();
-  if (!funil) return null;
+  if (!pipeline) return null;
 
-  const { data: etapas } = await admin
+  const { data: stages } = await admin
     .from("crm_stages")
     .select("name, position")
     .eq("organization_id", orgId)
-    .eq("pipeline_id", funil.id)
+    .eq("pipeline_id", pipeline.id)
     .eq("is_archived", false)
     .order("position");
 
   return {
-    pipelineId: funil.id as string,
-    nome: String(funil.name ?? ""),
-    colunas: (etapas ?? []).map((e) => String(e.name ?? "")),
+    pipelineId: pipeline.id as string,
+    nome: String(pipeline.name ?? ""),
+    colunas: (stages ?? []).map((e) => String(e.name ?? "")),
   };
 }
 
@@ -106,46 +106,46 @@ export interface DadosDoPasso {
   sugestao: Sugestao;
 }
 
-/** O que a tela precisa para se desenhar: o quadro que existe hoje e a proposta. */
-export async function dadosDoPasso(orgId: string, negocio: string): Promise<DadosDoPasso> {
+/** What the screen needs to render: the current board and the proposal. */
+export async function dadosDoPasso(orgId: string, business: string): Promise<DadosDoPasso> {
   const admin = createAdminClient();
-  const atual = await carregarQuadroAtual(admin, orgId);
+  const current = await loadCurrentBoard(admin, orgId);
 
-  let oQueFaz = "";
+  let businessActivity = "";
   try {
     const { state } = await loadOnboardingState(orgId);
-    oQueFaz = state.welcome?.o_que_faz ?? "";
+    businessActivity = state.welcome?.o_que_faz ?? "";
   } catch {
-    oQueFaz = "";
+    businessActivity = "";
   }
 
-  const ctx = { nome: negocio, oQueFaz };
-  const cerebro = await cerebroDoFuncionario(admin, orgId);
+  const ctx = { nome: business, oQueFaz: businessActivity };
+  const agentModel = await loadAgentModel(admin, orgId);
 
-  if ("erro" in cerebro) {
+  if ("erro" in agentModel) {
     return {
-      atual,
+      atual: current,
       sugestao: {
         origem: "pacote",
-        pacote: escolherPacotePorTexto(`${negocio} ${oQueFaz}`),
-        porque: cerebro.erro,
+        pacote: escolherPacotePorTexto(`${business} ${businessActivity}`),
+        porque: agentModel.erro,
       },
     };
   }
 
-  const sugestao = await sugerirFunil(ctx, async ({ system, prompt }) => {
+  const suggestion = await sugerirFunil(ctx, async ({ system, prompt }) => {
     const r = await generateText({
-      model: buildModel(cerebro.provider, cerebro.apiKey, cerebro.model),
+      model: buildModel(agentModel.provider, agentModel.apiKey, agentModel.model),
       system,
       prompt,
-      // Teto baixo de propósito: são sete linhas de JSON. Um modelo que resolva
-      // discursar bate no teto em vez de queimar o crédito de quem acabou de …
+      // Deliberately low cap: seven lines of JSON. A model that gets verbose
+      // hits the cap instead of burning credit for someone who just …
       maxOutputTokens: 900,
     });
     return r.text;
   });
 
-  return { atual, sugestao };
+  return { atual: current, sugestao: suggestion };
 }
 
 export type ResultadoDoQuadro =
@@ -153,13 +153,13 @@ export type ResultadoDoQuadro =
   | {
       ok: false;
       /**
-       * Em português e já explicado — as recusas da função do banco são estados
-       * NORMAIS do produto (funil com negócio, etapa usada por webhook), não …
+       * In Portuguese, with an explanation — the database function rejects NORMAL
+       * product states (a pipeline with a deal, a stage used by a webhook), not …
        */
       erro: string;
     };
 
-/** Grava o quadro que a pessoa aprovou na tela. */
+/** Saves the board the person approved on screen. */
 export async function aplicarQuadro(formData: FormData): Promise<ResultadoDoQuadro> {
   let ctx;
   try {
@@ -169,44 +169,44 @@ export async function aplicarQuadro(formData: FormData): Promise<ResultadoDoQuad
     throw err;
   }
 
-  let bruta: unknown;
+  let rawProposal: unknown;
   try {
-    bruta = JSON.parse(String(formData.get("quadro") ?? "null"));
+    rawProposal = JSON.parse(String(formData.get("quadro") ?? "null"));
   } catch {
     return { ok: false, erro: "Couldn't read the board. Reload the page and try again." };
   }
 
-  // Revalida do lado de cá: o que chega de um formulário é entrada externa,
-  // mesmo tendo saído daqui há dois minutos.
-  const proposta: PropostaDeFunil = normalizarProposta(
-    (bruta ?? {}) as { nome?: unknown; etapas?: unknown },
+  // Validate again here: anything submitted by a form is external input,
+  // even if it came from here two minutes ago.
+  const proposal: PropostaDeFunil = normalizarProposta(
+    (rawProposal ?? {}) as { nome?: unknown; etapas?: unknown },
   );
-  const veredito = validarProposta(proposta);
-  if (!veredito.ok) return { ok: false, erro: veredito.erros.join(" ") };
+  const verdict = validarProposta(proposal);
+  if (!verdict.ok) return { ok: false, erro: verdict.erros.join(" ") };
 
   const admin = createAdminClient();
-  const atual = await carregarQuadroAtual(admin, ctx.orgId);
-  if (!atual) return { ok: false, erro: "Couldn't find this company's board." };
+  const current = await loadCurrentBoard(admin, ctx.orgId);
+  if (!current) return { ok: false, erro: "Couldn't find this company's board." };
 
-  // O slug do funil não pode colidir com o de outro funil da organização
-  // (`uniq_crm_pipelines_org_slug`). O do próprio funil sai da lista:
-  const { data: outros } = await admin
+  // The pipeline slug cannot collide with another pipeline in the organization
+  // (`uniq_crm_pipelines_org_slug`). Exclude this pipeline's own slug from the list:
+  const { data: others } = await admin
     .from("crm_pipelines")
     .select("slug")
     .eq("organization_id", ctx.orgId)
-    .neq("id", atual.pipelineId);
+    .neq("id", current.pipelineId);
   const slug = slugDeNome(
-    proposta.nome,
-    (outros ?? []).map((p) => String(p.slug ?? "")),
+    proposal.nome,
+    (others ?? []).map((p) => String(p.slug ?? "")),
     "funil",
   );
 
-  const { data: resposta, error } = await admin.rpc("fn_aplicar_quadro_do_onboarding", {
+  const { data: response, error } = await admin.rpc("fn_aplicar_quadro_do_onboarding", {
     p_organization_id: ctx.orgId,
-    p_pipeline_id: atual.pipelineId,
-    p_nome: proposta.nome,
+    p_pipeline_id: current.pipelineId,
+    p_nome: proposal.nome,
     p_slug: slug,
-    p_etapas: etapasParaGravar(proposta, slugDeNome).map((e) => ({
+    p_etapas: etapasParaGravar(proposal, slugDeNome).map((e) => ({
       nome: e.nome,
       slug: e.slug,
       position: e.position,
@@ -218,15 +218,15 @@ export async function aplicarQuadro(formData: FormData): Promise<ResultadoDoQuad
 
   if (error) return { ok: false, erro: `Couldn't save the board: ${error.message}` };
 
-  const r = (resposta ?? {}) as { ok?: boolean; motivo?: string; quantos?: number };
+  const r = (response ?? {}) as { ok?: boolean; motivo?: string; quantos?: number };
   if (!r.ok) {
-    return { ok: false, erro: explicarRecusa(r.motivo, r.quantos) };
+    return { ok: false, erro: explainRejection(r.motivo, r.quantos) };
   }
 
-  const origem = String(formData.get("origem") ?? "pacote") === "ia" ? "ia" : "pacote";
+  const source = String(formData.get("origem") ?? "pacote") === "ia" ? "ia" : "pacote";
   try {
     await patchOnboardingState(ctx.orgId, {
-      funil: { pipeline_id: atual.pipelineId, origem, etapas: proposta.etapas.length },
+      funil: { pipeline_id: current.pipelineId, origem: source, etapas: proposal.etapas.length },
     });
   } catch (err) {
     if (err instanceof OnboardingError) return { ok: false, erro: "I saved the board, but couldn't record the step. Try continuing again." };
@@ -238,19 +238,19 @@ export async function aplicarQuadro(formData: FormData): Promise<ResultadoDoQuad
     actorUserId: ctx.userId,
     organizationId: ctx.orgId,
     resourceType: "crm_pipeline",
-    resourceId: atual.pipelineId,
-    metadata: { origem, etapas: proposta.etapas.length, nome: proposta.nome },
+    resourceId: current.pipelineId,
+    metadata: { origem: source, etapas: proposal.etapas.length, nome: proposal.nome },
   });
 
   redirect("/onboarding");
 }
 
-/** As recusas da função do banco, ditas para quem não sabe o que é uma FK. */
-function explicarRecusa(motivo: string | undefined, quantos: number | undefined): string {
-  switch (motivo) {
+/** Database function rejections explained for someone who does not know what an FK is. */
+function explainRejection(reason: string | undefined, count: number | undefined): string {
+  switch (reason) {
     case "funil_com_negocios":
       return (
-        `This board already has ${quantos ?? "alguns"} customer(s) in it, so changing the columns now would leave them with nowhere to go. You can adjust the columns later, in CRM › See everything in CRM › Pipeline stages.`
+        `This board already has ${count ?? "alguns"} customer(s) in it, so changing the columns now would leave them with nowhere to go. You can adjust the columns later, in CRM › See everything in CRM › Pipeline stages.`
       );
     case "etapa_em_uso_por_webhook":
       return (
@@ -266,8 +266,8 @@ function explicarRecusa(motivo: string | undefined, quantos: number | undefined)
 export async function pularQuadro(): Promise<void> {
   const ctx = await requireOnboardingCtx();
   await patchOnboardingState(ctx.orgId, { funil: { skipped: true } });
-  // Pular também é decisão, e é a que deixa o quadro de e-commerce de pé numa
-  // clínica:
+  // Skipping is also a decision, and it is what leaves the e-commerce board in place
+  // at a clinic:
   await audit({
     action: "onboarding.quadro_pulado",
     actorUserId: ctx.userId,

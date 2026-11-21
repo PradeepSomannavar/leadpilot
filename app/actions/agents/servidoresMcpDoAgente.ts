@@ -1,7 +1,7 @@
 "use server";
 /**
- * Server actions dos SERVIDORES MCP DO AGENTE (migration 9095) — a seção
- * "Servidores MCP" da tela do agente.
+ * Server actions for the AGENT'S MCP SERVERS (migration 9095) — the
+ * "MCP Servers" section of the agent screen.
  */
 import { randomUUID } from "node:crypto";
 
@@ -56,35 +56,35 @@ export type ErroDaAcao =
 
 export type Resultado<T> = { ok: true; data: T } | { ok: false; error: ErroDaAcao };
 
-/** O que a tela vê de um servidor: sem segredo, com os hosts que ele alcança. */
+/** What the screen sees for a server: the hosts it can reach, but no secret. */
 export interface ServidorNaTela extends ServidorDoAgente {
   hosts: string[];
   redirectUri: string;
 }
 
-function naTela(s: ServidorDoAgente): ServidorNaTela {
+function toScreenView(s: ServidorDoAgente): ServidorNaTela {
   return { ...s, hosts: hostsDoServidor(s.endpoint, s.oauth), redirectUri: urlDoCallbackMcp(s.id) };
 }
 
-async function exigirAdminDoAgente(agentId: string, escrita: boolean) {
+async function requireAgentAdmin(agentId: string, forWrite: boolean) {
   const user = await loadAuthUser();
   if (!user) return { ok: false as const, error: "unauthenticated" as const };
-  if (escrita && supportWriteError(user.support)) return { ok: false as const, error: "forbidden_role" as const };
+  if (forWrite && supportWriteError(user.support)) return { ok: false as const, error: "forbidden_role" as const };
   const org = await resolveActiveOrg(user);
   if (!org) return { ok: false as const, error: "forbidden_tenant" as const };
   if (ROLE_RANK[org.role] < ROLE_RANK.admin) return { ok: false as const, error: "forbidden_role" as const };
   const admin = createAdminClient();
   if (!(await moduloLigado(admin, "mcp_por_agente"))) return { ok: false as const, error: "modulo_desligado" as const };
   if (!UUID.test(agentId)) return { ok: false as const, error: "validation_failed" as const };
-  const { data: agente } = await admin
+  const { data: agent } = await admin
     .from("ai_agents")
     .select("id")
     .eq("organization_id", org.orgId)
     .eq("id", agentId)
     .maybeSingle();
-  if (!agente) return { ok: false as const, error: "agente_inexistente" as const };
-  // O admin client não é tipado com `Database`: o `.select()` aceita qualquer
-  // coluna.
+  if (!agent) return { ok: false as const, error: "agente_inexistente" as const };
+  // The admin client is not typed with `Database`: `.select()` accepts any
+  // column.
   const { data: orgRow } = await admin
     .from("organizations")
     .select("display_name")
@@ -99,22 +99,22 @@ async function exigirAdminDoAgente(agentId: string, escrita: boolean) {
   };
 }
 
-/** Lista os servidores do agente (sem segredo). */
+/** Lists the agent's servers (without secrets). */
 export async function listarServidoresMcpDoAgente(agentId: string): Promise<Resultado<ServidorNaTela[]>> {
-  const g = await exigirAdminDoAgente(agentId, false);
+  const g = await requireAgentAdmin(agentId, false);
   if (!g.ok) return g;
-  const lista = await lerServidoresDoAgente(g.admin, g.orgId, agentId);
-  return { ok: true, data: lista.map((s) => naTela(semSegredo(s))) };
+  const servers = await lerServidoresDoAgente(g.admin, g.orgId, agentId);
+  return { ok: true, data: servers.map((s) => toScreenView(semSegredo(s))) };
 }
 
 /**
- * Descoberta OAuth do endereço (sem gravar) — o "Testar conexão" do modo
+ * Discovers OAuth at the address (without saving) — "Test connection" in
  * `oauth_por_contato`.
  */
 export async function descobrirOauthDoServidor(
   agentId: string,
   endpoint: string,
-  servidorId?: string,
+  serverId?: string,
 ): Promise<
   Resultado<{
     emissor: string;
@@ -125,7 +125,7 @@ export async function descobrirOauthDoServidor(
     redirectUri: string | null;
   }>
 > {
-  const g = await exigirAdminDoAgente(agentId, false);
+  const g = await requireAgentAdmin(agentId, false);
   if (!g.ok) return g;
   try {
     conferirEndpointDoServidor(endpoint);
@@ -142,7 +142,7 @@ export async function descobrirOauthDoServidor(
         temRegistroDinamico: Boolean(d.registration_endpoint),
         temRevogacao: Boolean(d.revocation_endpoint),
         hosts: hostsDoServidor(endpoint, { ...d, cliente_dinamico: false, descoberto_em: "" }),
-        redirectUri: servidorId && UUID.test(servidorId) ? urlDoCallbackMcp(servidorId) : null,
+        redirectUri: serverId && UUID.test(serverId) ? urlDoCallbackMcp(serverId) : null,
       },
     };
   } catch (err) {
@@ -151,126 +151,126 @@ export async function descobrirOauthDoServidor(
 }
 
 /**
- * Cria (sem `servidorId`) ou edita um servidor. Para `oauth_por_contato`, faz a
- * descoberta e — sem `client_id` informado e com `registration_endpoint` — o …
+ * Creates (without `servidorId`) or edits a server. For `oauth_por_contato`, it runs
+ * discovery and — if no `client_id` was supplied and a `registration_endpoint` exists — …
  */
 export async function salvarServidorMcpDoAgente(
   agentId: string,
-  servidorId: string | null,
-  entradaBruta: unknown,
-  idNovo?: string,
+  serverId: string | null,
+  rawInput: unknown,
+  newId?: string,
 ): Promise<Resultado<ServidorNaTela>> {
-  const g = await exigirAdminDoAgente(agentId, true);
+  const g = await requireAgentAdmin(agentId, true);
   if (!g.ok) return g;
-  const parsed = EntradaDoServidorSchema.safeParse(entradaBruta);
+  const parsed = EntradaDoServidorSchema.safeParse(rawInput);
   if (!parsed.success) return { ok: false, error: "validation_failed" };
-  const entrada = parsed.data;
+  const input = parsed.data;
   try {
-    conferirEndpointDoServidor(entrada.endpoint);
+    conferirEndpointDoServidor(input.endpoint);
   } catch {
     return { ok: false, error: "endpoint_inseguro" };
   }
 
-  const existentes = await lerServidoresDoAgente(g.admin, g.orgId, agentId);
-  const atual = servidorId ? existentes.find((s) => s.id === servidorId) ?? null : null;
-  if (servidorId && !atual) return { ok: false, error: "servidor_inexistente" };
-  if (!atual && existentes.length >= LIMITE_DE_SERVIDORES_POR_AGENTE) return { ok: false, error: "limite_de_servidores" };
-  // O id nasce AQUI no cadastro: o endereço de retorno é por servidor e vai no
-  // registro dinâmico, antes do INSERT.
-  const idDoServidor = atual?.id ?? (idNovo && UUID.test(idNovo) ? idNovo : randomUUID());
+  const existing = await lerServidoresDoAgente(g.admin, g.orgId, agentId);
+  const current = serverId ? existing.find((s) => s.id === serverId) ?? null : null;
+  if (serverId && !current) return { ok: false, error: "servidor_inexistente" };
+  if (!current && existing.length >= LIMITE_DE_SERVIDORES_POR_AGENTE) return { ok: false, error: "limite_de_servidores" };
+  // The ID is created HERE: the callback URL is per server and is sent in the
+  // dynamic registration, before the INSERT.
+  const resolvedServerId = current?.id ?? (newId && UUID.test(newId) ? newId : randomUUID());
 
-  // Slug estável: nasce do nome e NÃO muda na edição (mudaria o nome que o
-  // modelo vê e as ferramentas já escolhidas pareceriam outras).
-  let slug = atual?.slug ?? slugDoNome(entrada.nome);
-  if (!atual) {
-    const ocupados = new Set(existentes.map((s) => s.slug));
-    for (let n = 2; ocupados.has(slug); n += 1) slug = `${slugDoNome(entrada.nome).slice(0, 14)}${n}`;
+  // Stable slug: derived from the name and DOES NOT change on edit (changing it
+  // would change the name the model sees and make already selected tools look different).
+  let slug = current?.slug ?? slugDoNome(input.nome);
+  if (!current) {
+    const takenSlugs = new Set(existing.map((s) => s.slug));
+    for (let n = 2; takenSlugs.has(slug); n += 1) slug = `${slugDoNome(input.nome).slice(0, 14)}${n}`;
   }
 
-  const colunas: Record<string, unknown> = {
-    nome: entrada.nome,
-    endpoint: entrada.endpoint,
-    modo_autenticacao: entrada.modo,
-    escopos_pedidos: entrada.modo === "oauth_por_contato" ? entrada.escoposPedidos : [],
-    escrita_delegada: entrada.modo === "oauth_por_contato" && entrada.escritaDelegada,
-    retencao_apos_encerramento_horas: entrada.retencaoHoras,
-    ativo: entrada.ativo,
+  const columns: Record<string, unknown> = {
+    nome: input.nome,
+    endpoint: input.endpoint,
+    modo_autenticacao: input.modo,
+    escopos_pedidos: input.modo === "oauth_por_contato" ? input.escoposPedidos : [],
+    escrita_delegada: input.modo === "oauth_por_contato" && input.escritaDelegada,
+    retencao_apos_encerramento_horas: input.retencaoHoras,
+    ativo: input.ativo,
   };
 
-  // Chave: vazio = manter a atual (edição) — só o modo `chave_estatica` a usa.
-  if (entrada.modo === "chave_estatica") {
-    if (entrada.chave !== "") Object.assign(colunas, cifrar("chave", entrada.chave), { chave_last4: ultimos4(entrada.chave) });
-    else if (!atual?.chave) return { ok: false, error: "validation_failed" };
+  // Key: empty = keep the current one on edit — only `chave_estatica` mode uses it.
+  if (input.modo === "chave_estatica") {
+    if (input.chave !== "") Object.assign(columns, cifrar("chave", input.chave), { chave_last4: ultimos4(input.chave) });
+    else if (!current?.chave) return { ok: false, error: "validation_failed" };
   } else {
-    Object.assign(colunas, apagado("chave"), { chave_last4: null });
+    Object.assign(columns, apagado("chave"), { chave_last4: null });
   }
 
-  if (entrada.modo === "oauth_por_contato") {
-    const mudouEndereco = !atual || atual.endpoint !== entrada.endpoint || !atual.oauth;
-    let metadados: MetadadosOauth | null = mudouEndereco ? null : atual!.oauth;
-    let clientId = entrada.oauthClientId || (mudouEndereco ? "" : atual?.oauthClientId ?? "");
+  if (input.modo === "oauth_por_contato") {
+    const hasEndpointChanged = !current || current.endpoint !== input.endpoint || !current.oauth;
+    let metadata: MetadadosOauth | null = hasEndpointChanged ? null : current!.oauth;
+    let clientId = input.oauthClientId || (hasEndpointChanged ? "" : current?.oauthClientId ?? "");
     try {
-      if (!metadados) {
-        const d = await descobrir(entrada.endpoint);
-        const { metodosDeAutenticacaoNoToken, ...resto } = d;
-        metadados = {
-          ...resto,
+      if (!metadata) {
+        const d = await descobrir(input.endpoint);
+        const { metodosDeAutenticacaoNoToken: tokenAuthMethods, ...rest } = d;
+        metadata = {
+          ...rest,
           cliente_dinamico: false,
           descoberto_em: new Date().toISOString(),
-          metodos_no_token: metodosDeAutenticacaoNoToken,
+          metodos_no_token: tokenAuthMethods,
         };
       }
       if (!clientId) {
-        if (!metadados.registration_endpoint) return { ok: false, error: "sem_cliente" };
-        clientId = await registrarCliente(metadados.registration_endpoint, {
-          redirectUri: urlDoCallbackMcp(idDoServidor),
-          // A marca da SAÍDA (white-label): o nome que o cliente final lê na
-          // tela de consentimento do terceiro é o da instalação/organização.
+        if (!metadata.registration_endpoint) return { ok: false, error: "sem_cliente" };
+        clientId = await registrarCliente(metadata.registration_endpoint, {
+          redirectUri: urlDoCallbackMcp(resolvedServerId),
+          // OUTBOUND branding (white-label): the name the end customer sees on
+          // the third party's consent screen is the installation or organization name.
           nomeDoCliente: `${(await marcaDaSaida(g.orgId)).nome} — ${g.orgNome}`.trim(),
-          escopos: entrada.escoposPedidos,
+          escopos: input.escoposPedidos,
         });
-        metadados = { ...metadados, cliente_dinamico: true };
+        metadata = { ...metadata, cliente_dinamico: true };
       }
     } catch (err) {
       return { ok: false, error: err instanceof ErroDeOauth ? err.codigo : "descoberta_falhou" };
     }
-    colunas.oauth_metadados = metadados;
-    colunas.oauth_client_id = clientId;
-    // Cliente do registro dinâmico é público: segredo NUNCA é gravado (um campo
-    // de senha autopreenchido pelo navegador não pode virar credencial).
-    if (metadados.cliente_dinamico) Object.assign(colunas, apagado("oauth_client_secret"));
-    else if (entrada.oauthClientSecret !== "") Object.assign(colunas, cifrar("oauth_client_secret", entrada.oauthClientSecret));
-    else if (mudouEndereco) Object.assign(colunas, apagado("oauth_client_secret"));
+    columns.oauth_metadados = metadata;
+    columns.oauth_client_id = clientId;
+    // The dynamically registered client is public: NEVER save a secret (a
+    // browser-autofilled password field must not become a credential).
+    if (metadata.cliente_dinamico) Object.assign(columns, apagado("oauth_client_secret"));
+    else if (input.oauthClientSecret !== "") Object.assign(columns, cifrar("oauth_client_secret", input.oauthClientSecret));
+    else if (hasEndpointChanged) Object.assign(columns, apagado("oauth_client_secret"));
   } else {
-    Object.assign(colunas, { oauth_metadados: {}, oauth_client_id: null }, apagado("oauth_client_secret"));
+    Object.assign(columns, { oauth_metadados: {}, oauth_client_id: null }, apagado("oauth_client_secret"));
   }
 
-  // Trocou a ORIGEM dos tokens (endereço, modo ou cliente OAuth)? Os acessos
-  // de contato emitidos pela configuração antiga são revogados nela e apagados …
+  // Did the token SOURCE change (address, mode, or OAuth client)? Contact access
+  // granted under the old configuration is revoked there and deleted …
   if (
-    atual?.modo === "oauth_por_contato" &&
-    (entrada.modo !== "oauth_por_contato" ||
-      atual.endpoint !== entrada.endpoint ||
-      (colunas.oauth_client_id ?? null) !== atual.oauthClientId)
+    current?.modo === "oauth_por_contato" &&
+    (input.modo !== "oauth_por_contato" ||
+      current.endpoint !== input.endpoint ||
+      (columns.oauth_client_id ?? null) !== current.oauthClientId)
   ) {
-    await revogarAcessosDoServidor(g.admin, atual);
+    await revogarAcessosDoServidor(g.admin, current);
   }
 
-  const gravacao = atual
-    ? g.admin.from("ai_agent_mcp_servers").update(colunas).eq("organization_id", g.orgId).eq("id", atual.id)
+  const write = current
+    ? g.admin.from("ai_agent_mcp_servers").update(columns).eq("organization_id", g.orgId).eq("id", current.id)
     : g.admin.from("ai_agent_mcp_servers").insert({
-        ...colunas,
-        id: idDoServidor,
+        ...columns,
+        id: resolvedServerId,
         organization_id: g.orgId,
         agent_id: agentId,
         slug,
         created_by: g.user.id,
       });
-  const { error } = await gravacao;
+  const { error } = await write;
   if (error) return { ok: false, error: "erro_ao_gravar" };
 
-  const salvo = (await lerServidoresDoAgente(g.admin, g.orgId, agentId)).find((s) => s.id === idDoServidor);
-  if (!salvo) return { ok: false, error: "erro_ao_gravar" };
+  const saved = (await lerServidoresDoAgente(g.admin, g.orgId, agentId)).find((s) => s.id === resolvedServerId);
+  if (!saved) return { ok: false, error: "erro_ao_gravar" };
 
   await audit({
     action: "agent.mcp_servidor_salvo",
@@ -279,38 +279,38 @@ export async function salvarServidorMcpDoAgente(
     resourceType: "ai_agent",
     resourceId: agentId,
     metadata: {
-      servidor_id: salvo.id,
-      criado: !atual,
-      modo: salvo.modo,
-      endpoint: hostDoEndpoint(salvo.endpoint),
-      escrita_delegada: salvo.escritaDelegada,
-      cliente_dinamico: salvo.oauth?.cliente_dinamico ?? false,
+      servidor_id: saved.id,
+      criado: !current,
+      modo: saved.modo,
+      endpoint: hostDoEndpoint(saved.endpoint),
+      escrita_delegada: saved.escritaDelegada,
+      cliente_dinamico: saved.oauth?.cliente_dinamico ?? false,
     },
   });
   revalidatePath(`/app/ai/agents/${agentId}`);
-  return { ok: true, data: naTela(semSegredo(salvo)) };
+  return { ok: true, data: toScreenView(semSegredo(saved)) };
 }
 
 /**
- * Remove o servidor. Antes, REVOGA no terceiro todas as credenciais de contato
- * dele (melhor esforço); a FK em cascata apaga as linhas e os pedidos.
+ * Removes the server. First REVOKES all its contact credentials at the third party
+ * (best effort); the cascading FK deletes the rows and requests.
  */
 export async function removerServidorMcpDoAgente(
   agentId: string,
-  servidorId: string,
+  serverId: string,
 ): Promise<Resultado<{ revogadas: number }>> {
-  const g = await exigirAdminDoAgente(agentId, true);
+  const g = await requireAgentAdmin(agentId, true);
   if (!g.ok) return g;
-  if (!UUID.test(servidorId)) return { ok: false, error: "validation_failed" };
-  const servidor = await lerServidor(g.admin, g.orgId, servidorId);
-  if (!servidor || servidor.agentId !== agentId) return { ok: false, error: "servidor_inexistente" };
+  if (!UUID.test(serverId)) return { ok: false, error: "validation_failed" };
+  const server = await lerServidor(g.admin, g.orgId, serverId);
+  if (!server || server.agentId !== agentId) return { ok: false, error: "servidor_inexistente" };
 
-  const revogadas = servidor.modo === "oauth_por_contato" ? await revogarAcessosDoServidor(g.admin, servidor) : 0;
+  const revokedCount = server.modo === "oauth_por_contato" ? await revogarAcessosDoServidor(g.admin, server) : 0;
   const { error } = await g.admin
     .from("ai_agent_mcp_servers")
     .delete()
     .eq("organization_id", g.orgId)
-    .eq("id", servidorId);
+    .eq("id", serverId);
   if (error) return { ok: false, error: "erro_ao_gravar" };
 
   await audit({
@@ -319,35 +319,35 @@ export async function removerServidorMcpDoAgente(
     organizationId: g.orgId,
     resourceType: "ai_agent",
     resourceId: agentId,
-    metadata: { servidor_id: servidorId, modo: servidor.modo, endpoint: hostDoEndpoint(servidor.endpoint), credenciais_revogadas: revogadas },
+    metadata: { servidor_id: serverId, modo: server.modo, endpoint: hostDoEndpoint(server.endpoint), credenciais_revogadas: revokedCount },
   });
   revalidatePath(`/app/ai/agents/${agentId}`);
-  return { ok: true, data: { revogadas } };
+  return { ok: true, data: { revogadas: revokedCount } };
 }
 
-/** As ferramentas que o servidor anuncia, para o seletor do editor. */
+/** The tools the server advertises, for the selector in the editor. */
 export async function listarFerramentasDoServidorMcpDoAgente(
   agentId: string,
-  servidorId: string,
+  serverId: string,
 ): Promise<Resultado<{ origem: "servidor" | "vistas_em_turnos"; ferramentas: Array<{ name: string; description?: string; somenteLeitura?: boolean }> }>> {
-  const g = await exigirAdminDoAgente(agentId, false);
+  const g = await requireAgentAdmin(agentId, false);
   if (!g.ok) return g;
-  if (!UUID.test(servidorId)) return { ok: false, error: "validation_failed" };
-  const servidor = await lerServidor(g.admin, g.orgId, servidorId);
-  if (!servidor || servidor.agentId !== agentId) return { ok: false, error: "servidor_inexistente" };
-  if (servidor.modo === "oauth_por_contato") {
-    return { ok: true, data: { origem: "vistas_em_turnos", ferramentas: servidor.oauth?.ferramentas_vistas ?? [] } };
+  if (!UUID.test(serverId)) return { ok: false, error: "validation_failed" };
+  const server = await lerServidor(g.admin, g.orgId, serverId);
+  if (!server || server.agentId !== agentId) return { ok: false, error: "servidor_inexistente" };
+  if (server.modo === "oauth_por_contato") {
+    return { ok: true, data: { origem: "vistas_em_turnos", ferramentas: server.oauth?.ferramentas_vistas ?? [] } };
   }
   try {
-    const ferramentas = await listarFerramentasDoServidor({
-      endpoint: servidor.endpoint,
-      chave: servidor.modo === "chave_estatica" ? servidor.chave : null,
+    const tools = await listarFerramentasDoServidor({
+      endpoint: server.endpoint,
+      chave: server.modo === "chave_estatica" ? server.chave : null,
     });
     return {
       ok: true,
       data: {
         origem: "servidor",
-        ferramentas: ferramentas.map((f) => ({
+        ferramentas: tools.map((f) => ({
           name: f.name,
           ...(f.description ? { description: f.description } : {}),
           ...(f.somenteLeitura ? { somenteLeitura: true } : {}),

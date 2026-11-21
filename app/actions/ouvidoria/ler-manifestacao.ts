@@ -1,6 +1,6 @@
 "use server";
 
-/** LER UMA MANIFESTAÇÃO DA OUVIDORIA (#3611, fatia 1). */
+/** READ AN OMBUDSMAN REPORT (#3611, slice 1). */
 import { acessoDaOuvidoria } from "@/lib/ouvidoria/acesso";
 import { lerManifestacao, type ManifestacaoLida } from "@/lib/ouvidoria/leitura";
 import { createClient } from "@/lib/supabase/server";
@@ -15,17 +15,17 @@ export type ResultadoDaLeituraDaOuvidoria =
 export async function lerManifestacaoDaOuvidoria(
   id: string,
 ): Promise<ResultadoDaLeituraDaOuvidoria> {
-  const acesso = await acessoDaOuvidoria();
-  if (!acesso.ok) return acesso;
+  const access = await acessoDaOuvidoria();
+  if (!access.ok) return access;
 
-  // Cliente de SESSÃO de propósito: a RLS da 9040 (organização + admin) é a
-  // segunda cerca, e ela só existe neste caminho.
+  // Use the SESSION client on purpose: RLS from 9040 (organization + admin) is
+  // the second guard, and it only applies on this path.
   const supabase = await createClient();
-  const resultado = await lerManifestacao({ supabase, organizationId: acesso.org.orgId }, id);
+  const result = await lerManifestacao({ supabase, organizationId: access.org.orgId }, id);
 
-  if (resultado.ok) return resultado;
+  if (result.ok) return result;
   return {
     ok: false,
-    error: resultado.erro === "erro_ao_ler" ? "erro_ao_ler" : "not_found",
+    error: result.erro === "erro_ao_ler" ? "erro_ao_ler" : "not_found",
   };
 }
