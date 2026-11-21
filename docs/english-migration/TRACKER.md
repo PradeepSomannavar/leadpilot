@@ -13,7 +13,7 @@ Branch: `feat/english-code` (from tag `checkpoint/ui-english` = `854d64ba1`).
 - [x] P0.3 install ts-morph in work folder; copy reusable tools into `tools/english-migration/`
 - [x] P0.4 write `tools/english-migration/rename.ts` (symbol rename + move, dry-run)
 - [x] P0.5 write `tools/english-migration/scan.ts` (Portuguese leftovers report)
-- [ ] P0.gate typecheck; tag `en-phase-0`
+- [x] P0.gate typecheck; tag `en-phase-0`
 
 ## Phase 1 — comments and JSDoc
 - [ ] P1.00 comment extract/apply tool (TS scanner; line-based for SQL/shell)
