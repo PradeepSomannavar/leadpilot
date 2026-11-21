@@ -73,7 +73,7 @@ Shell/SQL comments — [tickets/W1-SH-SQL.md](tickets/W1-SH-SQL.md):
 ## W2 — naming maps (all parallel, start now with W1) — [tickets/W2-maps.md](tickets/W2-maps.md)
 
 - [x] W2-EXP-01 (#3 — 938 entries; 37 exported constants left for G1)
-- [ ] W2-EXP-02
+- [x] W2-EXP-02 (#5 — 1524 entries, 29 terms)
 - [x] W2-EXP-03 (#4 — 778 entries, 36 terms)
 - [ ] W2-EXP-04
 - [ ] W2-EXP-05
